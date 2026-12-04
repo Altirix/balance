@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { MAX_PUSH_EVENTS, type ClientEvent, type EventType } from '@balance/schema';
 import type { Database } from './client';
-import { events, groups, type EventRow } from './schema/index';
+import { devices, events, groups, type EventRow } from './schema/index';
 
 /** Transaction handle passed to `Database.transaction` callbacks. */
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -231,32 +231,88 @@ export async function appendEvents(
   return db.transaction((tx) => appendInTransaction(tx, groupId, clientEvents));
 }
 
-/** Input of `createGroup`: the token hash and the client's `group.created` event. */
-export interface CreateGroupInput {
-  tokenHash: Uint8Array;
-  event: ClientEvent;
+/** Device row written with a new group (data model `devices`). Dates only (07 Privacy). */
+export interface CreateGroupDevice {
+  deviceId: string;
+  memberId: string;
+  /** Local calendar date in the group time zone, `YYYY-MM-DD` (D28). */
+  date: string;
 }
 
 /**
- * Creates the group row from a `group.created` event and appends that event as seq 1, in one
- * transaction. The group ID is the event's `group_id`.
+ * Input of `createGroup`: the token hash, the client's `group.created` event, optional follow-up
+ * events for the same group (such as the creator's `member.added`), and an optional device row.
  */
-export async function createGroup(db: Database, input: CreateGroupInput): Promise<AppendResult> {
-  const { event, tokenHash } = input;
+export interface CreateGroupInput {
+  tokenHash: Uint8Array;
+  event: ClientEvent;
+  followUp?: readonly ClientEvent[];
+  device?: CreateGroupDevice;
+}
+
+/** Thrown when the group ID or token hash of a new group is already in use. */
+export class GroupExistsError extends Error {
+  constructor() {
+    super('Group already exists');
+    this.name = 'GroupExistsError';
+  }
+}
+
+/** Thrown when an initial event is not `inserted` (for example, a reused event ID). Rolls back. */
+export class CreateGroupRejectedError extends Error {
+  readonly results: AppendResult[];
+  constructor(results: AppendResult[]) {
+    super('Initial group events were not all inserted');
+    this.name = 'CreateGroupRejectedError';
+    this.results = results;
+  }
+}
+
+/**
+ * Creates the group row from a `group.created` event, appends that event as seq 1 and the
+ * follow-up events as seq 2 to n, and writes the device row, all in one transaction. The group ID
+ * is the event's `group_id`. Every event must be `inserted`, else nothing is stored.
+ */
+export async function createGroupWithEvents(
+  db: Database,
+  input: CreateGroupInput,
+): Promise<AppendResult[]> {
+  const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
     throw new TypeError('createGroup needs a group.created event');
   return db.transaction(async (tx) => {
-    await tx.insert(groups).values({
-      id: event.group_id,
-      tokenHash,
-      name: event.payload.name,
-      baseCurrency: event.payload.base_currency,
-      timeZone: event.payload.time_zone,
-    });
-    const [result] = await appendInTransaction(tx, event.group_id, [event]);
-    if (result === undefined) throw new Error('Group event was not appended');
-    return result;
+    const created = await tx
+      .insert(groups)
+      .values({
+        id: event.group_id,
+        tokenHash,
+        name: event.payload.name,
+        baseCurrency: event.payload.base_currency,
+        timeZone: event.payload.time_zone,
+      })
+      .onConflictDoNothing()
+      .returning({ id: groups.id });
+    if (created.length === 0) throw new GroupExistsError();
+    const results = await appendInTransaction(tx, event.group_id, [event, ...followUp]);
+    if (results.some((r) => r.status !== 'inserted')) throw new CreateGroupRejectedError(results);
+    if (device !== undefined) {
+      await tx.insert(devices).values({
+        groupId: event.group_id,
+        deviceId: device.deviceId,
+        lastMemberId: device.memberId,
+        firstSeen: device.date,
+        lastSeen: device.date,
+      });
+    }
+    return results;
   });
+}
+
+/** Creates a group with only its `group.created` event at seq 1. See `createGroupWithEvents`. */
+export async function createGroup(db: Database, input: CreateGroupInput): Promise<AppendResult> {
+  const [result] = await createGroupWithEvents(db, input);
+  if (result === undefined) throw new Error('Group event was not appended');
+  return result;
 }
 
 /**

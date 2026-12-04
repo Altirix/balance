@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import type { Database } from '../src/db/client';
 
-const app = createApp({ config: { maxBodyBytes: 16, version: '1.2.3' } });
+// These tests reach no database route, so an empty stand-in is enough.
+const db = {} as Database;
+
+const app = createApp({ config: { maxBodyBytes: 16, version: '1.2.3' }, db });
 
 describe('app', () => {
   it('health returns status and version', async () => {
@@ -39,7 +43,7 @@ describe('app', () => {
   });
 
   it('error handler returns stable shape without details', async () => {
-    const failing = createApp({ config: { maxBodyBytes: 16, version: 'x' } });
+    const failing = createApp({ config: { maxBodyBytes: 16, version: 'x' }, db });
     failing.get('/boom', () => {
       throw new Error('secret detail');
     });

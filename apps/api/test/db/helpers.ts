@@ -5,7 +5,7 @@ import { ClientEvent, newId } from '@balance/schema';
 import type { Database } from '../../src/db/client';
 import { dbSchema } from '../../src/db/client';
 import { createGroup } from '../../src/db/event-store';
-import { hashGroupToken, newGroupToken } from '../../src/db/group-token';
+import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { MIGRATIONS_FOLDER } from '../../src/db/migrate';
 
 /** Fresh in-memory PGlite database with all migrations applied. */

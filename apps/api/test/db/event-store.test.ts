@@ -9,7 +9,7 @@ import {
   readEvents,
   toStoredEventJson,
 } from '../../src/db/event-store';
-import { hashGroupToken, newGroupToken } from '../../src/db/group-token';
+import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { events, groups } from '../../src/db/schema/index';
 import { groupUpdated, memberAdded, openTestDb, seedGroup, type TestDb } from './helpers';
 
