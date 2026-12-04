@@ -15,6 +15,13 @@
       "when": 1796405977903,
       "tag": "0001_events_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796413685683,
+      "tag": "0002_pin_grants",
+      "breakpoints": true
     }
   ]
 }

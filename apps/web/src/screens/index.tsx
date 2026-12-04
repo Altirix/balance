@@ -16,7 +16,7 @@ export { GroupHome, SettleUp } from './balances';
 
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
 export { Activity, DeletedView } from './activity';
-export const Summaries = () => <Placeholder title={t.screens.summaries.title} />;
+export { Summary as Summaries } from './summary';
 
 export const More = () => (
   <Placeholder title={t.screens.more.title}>
