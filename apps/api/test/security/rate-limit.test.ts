@@ -2,7 +2,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { newGroupToken } from '../../src/auth/token';
 import { newId } from '@balance/schema';
 import { DEFAULT_LIMITS } from '../../src/config';
-import { createRateLimiter, normalizeIp, takeAll } from '../../src/security/rate-limit';
+import { Hono } from 'hono';
+import {
+  createRateLimiter,
+  createRateLimits,
+  normalizeIp,
+  takeAll,
+} from '../../src/security/rate-limit';
+import { createWorkGate } from '../../src/security/work-gate';
 import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import {
   createGroup,
@@ -112,6 +119,33 @@ describe('token bucket', () => {
     l.take('c');
     l.take('d');
     expect(l.size()).toBeLessThanOrEqual(3);
+  });
+
+  it('R3: fail closed never drops a bucket in use; a new key waits until one refills', () => {
+    const l = createRateLimiter({
+      budget: { max: 2, windowSeconds: 100 },
+      maxKeys: 2,
+      failClosed: true,
+    });
+    l.take('target');
+    l.take('target');
+    expect(l.take('target').allowed).toBe(false);
+    // Filling the map with other keys cannot push the used bucket out.
+    expect(l.take('a').allowed).toBe(true);
+    expect(l.take('a').allowed).toBe(true);
+    const refused = l.take('b');
+    expect(refused.allowed).toBe(false);
+    expect(l.check('b').allowed).toBe(false);
+    // The wait is until the first bucket can be dropped: both are empty, a full refill is 100 s.
+    expect(refused.retryAfterSeconds).toBe(100);
+    expect(l.size()).toBe(2); // `b` was never stored
+    expect(l.take('target').allowed).toBe(false);
+    // Known keys keep working while the map is full.
+    sec(50);
+    expect(l.take('a').allowed).toBe(true);
+    // Once a bucket is full again it is dropped, and a new key fits.
+    sec(100);
+    expect(l.take('b').allowed).toBe(true);
   });
 
   it('maps addresses to keys', () => {
@@ -508,5 +542,96 @@ describe('proxy header', () => {
     });
     expect((await failing(app, '203.0.113.30', 'garbage')).status).toBe(401);
     await expectRateLimited(await failing(app, '203.0.113.30', 'other garbage'));
+  });
+});
+
+describe('PIN work (R1)', () => {
+  /** Runs `body` with a real Hono context of one request from `ip`. */
+  async function withContext<T>(
+    ip: string,
+    body: (c: Parameters<Parameters<Hono['get']>[1]>[0]) => T,
+  ): Promise<T> {
+    let out: T | undefined;
+    const app = new Hono();
+    app.get('/x', (c) => {
+      out = body(c);
+      return c.text('ok');
+    });
+    await app.request('/x', {}, socket(ip));
+    return out as T;
+  }
+
+  it('a right PIN gives back only the wrong-PIN tokens, never the check tokens', async () => {
+    const rate = createRateLimits({
+      limits: {
+        ...DEFAULT_LIMITS.rate,
+        pinCheckPerIp: { max: 3, windowSeconds: 900 },
+        pinCheckPerGroup: { max: 100, windowSeconds: 900 },
+        pinAttemptPerIp: { max: 1, windowSeconds: 900 },
+      },
+      trustedProxyHops: 0,
+    });
+    for (let i = 0; i < 3; i += 1) {
+      const hold = await withContext('203.0.113.1', (c) => rate.reservePinWork(c, 'g', 'verify'));
+      expect(hold).not.toBeInstanceOf(Response);
+      if (!(hold instanceof Response)) hold.settle(true);
+    }
+    const fourth = await withContext('203.0.113.1', (c) => rate.reservePinWork(c, 'g', 'verify'));
+    expect(fourth).toBeInstanceOf(Response);
+    expect((fourth as Response).status).toBe(429);
+  });
+
+  it('caps hash runs at once and refuses over the wait queue before any budget is used', async () => {
+    const rate = createRateLimits({
+      limits: {
+        ...DEFAULT_LIMITS.rate,
+        pinHashSlots: { running: 1, queued: 1 },
+        pinCheckPerIp: { max: 2, windowSeconds: 900 },
+      },
+      trustedProxyHops: 0,
+    });
+    const ip = '203.0.113.2';
+    const first = await withContext(ip, (c) => rate.reservePinWork(c, 'g', 'hash'));
+    const second = await withContext(ip, (c) => rate.reservePinWork(c, 'g', 'hash'));
+    const third = await withContext(ip, (c) => rate.reservePinWork(c, 'g', 'hash'));
+    if (first instanceof Response || second instanceof Response) throw new Error('refused');
+    expect(third).toBeInstanceOf(Response);
+    expect((third as Response).status).toBe(429);
+    expect((third as Response).headers.get('retry-after')).toBe('1');
+    let secondRan = false;
+    void second.ready.then(() => {
+      secondRan = true;
+    });
+    await Promise.resolve();
+    expect(secondRan).toBe(false);
+    first.settle(false);
+    await second.ready;
+    expect(secondRan).toBe(true);
+    second.settle(false);
+    // The refused third request used no check token: the budget of 2 is now spent by the two
+    // that ran, so the next one is refused by the budget, not before.
+    const fourth = await withContext(ip, (c) => rate.reservePinWork(c, 'g', 'hash'));
+    expect((fourth as Response).status).toBe(429);
+    expect(Number((fourth as Response).headers.get('retry-after'))).toBeGreaterThan(1);
+  });
+
+  it('work gate: running and waiting never pass their caps, a waiter that leaves frees its place', async () => {
+    const gate = createWorkGate({ running: 2, queued: 1 });
+    const a = gate.enter();
+    const b = gate.enter();
+    const c = gate.enter();
+    expect(gate.enter()).toBeNull();
+    expect(gate.running()).toBe(2);
+    expect(gate.waiting()).toBe(1);
+    c?.release();
+    expect(gate.waiting()).toBe(0);
+    const d = gate.enter();
+    a?.release();
+    a?.release(); // a second release changes nothing
+    await d?.ready;
+    expect(gate.running()).toBe(2);
+    b?.release();
+    d?.release();
+    expect(gate.running()).toBe(0);
   });
 });

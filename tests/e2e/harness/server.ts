@@ -2,15 +2,20 @@
  * Test servers, run as one child process of the global setup (through tsx, so the TypeScript
  * sources of @balance/api load as they are):
  *  1. the real API app on PGlite (in memory) with the real migrations and test limits;
- *  2. a static server for the built web app that proxies /v1 to the API, with the real
+ *  2. a control server (127.0.0.1, test only, never in apps/api) that runs one tick of the
+ *     recurring worker against the same database with a clock that the test chooses;
+ *  3. a static server for the built web app that proxies /v1 to the API, with the real
  *     security headers. The browser sees one origin, as in production.
- * Prints one JSON line with the two ports, then runs until it is killed.
+ * Prints one JSON line with the three ports, then runs until it is killed.
  */
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { createApp, dbSchema, MIGRATIONS_FOLDER, parseLimits, type Database } from '@balance/api';
+import { createFoldingStateLoader } from '@balance/api/store';
+import { runTick, silentLog } from '../../../apps/worker/src/index.ts';
+import { startControlServer } from './control-server.ts';
 import { listenFetchApp } from './node-adapter.ts';
 import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
 import { readCaddyHeaders } from './security-headers.ts';
@@ -30,6 +35,12 @@ async function main(): Promise<void> {
   });
   const api = await listenFetchApp(app);
 
+  // The worker has its own state loader, as in production, where it is another process.
+  const loader = createFoldingStateLoader();
+  const control = await startControlServer((now) =>
+    runTick({ db: pg as unknown as Database, loader, batchSize: 50, log: silentLog }, now),
+  );
+
   const headers = readCaddyHeaders(SECURITY_HEADERS_FILE);
   const web = await startStaticServer({
     root: WEB_DIST,
@@ -38,7 +49,7 @@ async function main(): Promise<void> {
     apiPort: api.port,
   });
 
-  console.log(JSON.stringify({ web: web.port, api: api.port }));
+  console.log(JSON.stringify({ web: web.port, api: api.port, control: control.port }));
   const stop = () => process.exit(0);
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);

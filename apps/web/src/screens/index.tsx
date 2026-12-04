@@ -28,6 +28,9 @@ export const More = () => (
         <Link to="/more/presets">{t.presets.title}</Link>
       </li>
       <li>
+        <Link to="/more/recurring">{t.recurring.title}</Link>
+      </li>
+      <li>
         <Link to="/more/settings">{t.screens.more.settings}</Link>
       </li>
     </ul>
@@ -36,6 +39,7 @@ export const More = () => (
 
 export { Members } from './members';
 export { PresetEditor, Presets } from './presets';
+export { Recurring, RecurringEditor } from './recurring';
 export { Settings } from './settings';
 
 export { JoinLink } from './join';

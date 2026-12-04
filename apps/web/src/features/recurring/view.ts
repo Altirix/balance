@@ -68,7 +68,8 @@ export function billSchedule(
       return { status: 'paused', next: null, upcoming: [], due: false, broken: false };
     }
     const next = result.due[0] ?? result.nextDue;
-    if (next === null) return { status: 'ended', next: null, upcoming: [], due: false, broken: false };
+    if (next === null)
+      return { status: 'ended', next: null, upcoming: [], due: false, broken: false };
     const upcoming = [next, ...nextOccurrences(bill.data, next, 2)];
     return { status: 'active', next, upcoming, due: next <= today, broken: false };
   } catch (error) {

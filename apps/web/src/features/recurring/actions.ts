@@ -20,10 +20,7 @@ function check(payload: RecurringCreatedPayload, baseCurrency: string): void {
 }
 
 /** Save a new bill: `recurring.created`. Returns the new bill ID. */
-export async function createRecurring(
-  who: Who,
-  payload: RecurringCreatedPayload,
-): Promise<string> {
+export async function createRecurring(who: Who, payload: RecurringCreatedPayload): Promise<string> {
   const billId = newId();
   await queueEvent(who, (deviceId, state) => {
     check(payload, state.group?.data.base_currency ?? payload.currency);

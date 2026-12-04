@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { appendEvents } from '../../src/db/event-store';
+import { appendEvents, SERVER_CALLER } from '../../src/db/event-store';
 import { eventStorageBytes } from '../../src/security/quota';
 import { safeErrorLabel } from '../../src/security/safe-error';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
@@ -39,7 +39,7 @@ describe('storage accounting is close to real disk use (F18)', () => {
     let estimate = 0;
     for (let b = 0; b < count / 100; b += 1) {
       const batch = Array.from({ length: 100 }, (_, i) => make(groupId, b * 100 + i));
-      const out = await appendEvents(t.db, groupId, batch, { loader });
+      const out = await appendEvents(t.db, groupId, batch, { loader, caller: SERVER_CALLER });
       expect(out.accepted).toBe(true);
       estimate += batch.reduce((s, e) => s + eventStorageBytes(e.payload), 0);
     }

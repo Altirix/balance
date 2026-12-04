@@ -37,9 +37,9 @@ flowchart LR
 | M2-07 | Undo action in the activity log | Sonnet | Done, verified | Nothing |
 | M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | Done, verified | Nothing |
 | M2-14 | Group PIN, link rotation, leave group on this device | Opus | Built and verified. Review found no High finding. A fix round for R1 to R9 is in flight (Opus). | Verify the fix round. Findings are in section 2a. |
-| M2-08 | Recurring bill screens | Sonnet | In flight, with M2-13 | Verify or redo |
+| M2-08 | Recurring bill screens | Sonnet | Done. 323 web tests and 13 of 13 end-to-end by the agent. Full check at close-out. | Re-run the full check set |
 | M2-12 | Property tests: roster, recurrence, rollback | Sonnet | Done, verified. No defect found. | Nothing |
-| M2-13 | Playwright: rollback (done, spec 10), recurring catch-up (spec 13) | Sonnet | In flight, with M2-08 | Verify or redo |
+| M2-13 | Playwright: rollback (spec 10), recurring catch-up (spec 13) | Sonnet | Done, same state as M2-08 | Re-run the full check set |
 
 ### In flight means this
 
@@ -154,6 +154,8 @@ Start when M2 is closed.
 | Item | Detail | Owner |
 |---|---|---|
 | PIN choices to confirm | PIN is 6 to 12 digits (D03 fixed no format). The hash is scrypt from `node:crypto`, not Argon2id, to avoid a new dependency. PIN and link changes are not in the activity log, because no event type exists. | Product owner |
+| Equal split bills and new members | A recurring bill with an equal split keeps its member list. A member who joins later is not added to future runs. Decide: fixed list, or all active members on the run date. | Product owner |
+| Recurring badge label | The "Recurring" mark in the expense list is hidden from screen readers. Add it to the row label. | Small web fix |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
 | Loader-owned draft | A push copies maps for about 110 ms at 100,000 entities. | Later, performance |

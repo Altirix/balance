@@ -12,6 +12,9 @@ describe('limits file', () => {
       sync?: unknown;
     };
     delete base.rate.groupCreateGlobal;
+    delete base.rate.pinCheckPerGroup;
+    delete base.rate.pinCheckPerIp;
+    delete base.rate.pinHashSlots;
     delete base.quota.maxInstanceGroups;
     delete base.quota.maxInstanceStorageBytes;
     delete base.sync;

@@ -28,6 +28,7 @@ import {
   takenOccurrences,
   type OccurrenceClaim,
 } from './recurring';
+import { assertCredentials, type RequestCredentials } from './group-security';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
@@ -51,12 +52,24 @@ export interface AppendResult {
   event: EventRow | null;
 }
 
-/** Dependencies and switches of an append. */
-export interface AppendOptions {
+/**
+ * Who asks for an append (M2-14 R2). Required, so no caller skips the credential check by leaving
+ * something out.
+ *
+ * | Kind | Used by | Under the group row lock |
+ * |---|---|---|
+ * | `client` | a push or a group create | the token hash and, when the group has a PIN, the grant are checked again |
+ * | `server` | the recurring worker, store tests | no client credential to check |
+ */
+export type AppendCaller = { kind: 'client'; credentials: RequestCredentials } | { kind: 'server' };
+
+/** The caller of server work: the recurring worker (D18). */
+export const SERVER_CALLER = Object.freeze({ kind: 'server' } as const);
+
+/** Dependencies of an append that do not depend on the caller. */
+interface AppendBase {
   /** Source of the current group state for semantic validation. */
   loader: GroupStateLoader;
-  /** Accept `author_kind: system` events. Only a worker path may set it (D18, D29). */
-  allowSystemAuthor?: boolean;
   /**
    * Group quota (D25), enforced after the group row lock, so it cannot be raced. Throws
    * `QuotaExceededError` and the transaction rolls back. Left out, nothing is limited.
@@ -69,6 +82,19 @@ export interface AppendOptions {
    */
   instance?: InstanceGuard;
 }
+
+/**
+ * Dependencies and switches of an append. A client caller can never allow system authors: only
+ * the server caller may set `allowSystemAuthor` (D18, D29).
+ */
+export type AppendOptions = AppendBase &
+  (
+    | { caller: Extract<AppendCaller, { kind: 'client' }>; allowSystemAuthor?: false }
+    | { caller: Extract<AppendCaller, { kind: 'server' }>; allowSystemAuthor?: boolean }
+  );
+
+/** Options of a group create: the caller is the client whose token makes the group. */
+export type CreateGroupOptions = AppendBase;
 
 /** Outcome of an append that stored every new event. */
 export interface AppendOutcome {
@@ -266,11 +292,21 @@ export async function appendInTransaction(
   // The row lock serialises appends for one group: head_seq + 1 is gapless (I02), and the state
   // loaded below stays current until commit.
   const [group] = await tx
-    .select({ headSeq: groups.headSeq, storageBytes: groups.storageBytes })
+    .select({
+      headSeq: groups.headSeq,
+      storageBytes: groups.storageBytes,
+      tokenHash: groups.tokenHash,
+      pinHash: groups.pinHash,
+    })
     .from(groups)
     .where(eq(groups.id, groupId))
     .for('update');
   if (group === undefined) throw new GroupNotFoundError();
+  // A push whose headers passed auth before a rotation or a PIN change committed must not store
+  // anything after it (M2-14 R2): the body can arrive long after `groupAuth` ran.
+  if (options.caller.kind === 'client') {
+    await assertCredentials(tx, groupId, group, options.caller.credentials);
+  }
 
   const ids = [...new Set(clientEvents.map((e) => e.id))];
   const known = new Map<string, EventRow>();
@@ -517,7 +553,7 @@ export class GroupExistsError extends Error {
 export async function createGroupWithEvents(
   db: Database,
   input: CreateGroupInput,
-  options: AppendOptions,
+  options: CreateGroupOptions,
 ): Promise<AppendResult[]> {
   const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
@@ -546,7 +582,11 @@ export async function createGroupWithEvents(
       .onConflictDoNothing()
       .returning({ id: groups.id });
     if (created.length === 0) throw new GroupExistsError();
-    const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], options);
+    // The group row was made with this token hash just now and has no PIN yet.
+    const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], {
+      ...options,
+      caller: { kind: 'client', credentials: { tokenHash, grantHash: null } },
+    });
     if (appended.results.some((r) => r.status !== 'inserted')) {
       throw new EventsRejectedError(appended.results, 0);
     }
@@ -570,7 +610,7 @@ export async function createGroupWithEvents(
 export async function createGroup(
   db: Database,
   input: CreateGroupInput,
-  options: AppendOptions,
+  options: CreateGroupOptions,
 ): Promise<AppendResult> {
   const [result] = await createGroupWithEvents(db, input, options);
   if (result === undefined) throw new Error('Group event was not appended');

@@ -1,4 +1,4 @@
-import { and, count, eq, ne } from 'drizzle-orm';
+import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
 import { groups, pinGrants } from './schema/index';
 import { sqlState } from './storable';
@@ -37,15 +37,7 @@ export class GrantRevokedError extends Error {
   }
 }
 
-/** The group holds the most grants allowed. */
-export class PinDevicesFullError extends Error {
-  constructor() {
-    super('Too many PIN grants');
-    this.name = 'PinDevicesFullError';
-  }
-}
-
-/** A new token or grant hash is already stored (a collision or a reused value). */
+/** A new token hash is already stored (a collision or a reused value). */
 export class SecretInUseError extends Error {
   constructor() {
     super('Secret hash in use');
@@ -78,6 +70,34 @@ async function lockGroup(
   return { pinHash: row.pinHash };
 }
 
+/** Credentials of a client request, as hashes, that a write checks again under the row lock. */
+export interface RequestCredentials {
+  /** SHA-256 of the Bearer token of the request. */
+  tokenHash: Uint8Array;
+  /** SHA-256 of the PIN grant of the request, or null when it showed none. */
+  grantHash: Uint8Array | null;
+}
+
+/**
+ * Checks, with the group row already locked by the caller, that the credentials of a request
+ * still open the group (M2-14 R2): the token hash is the stored one, and when the group has a
+ * PIN, the grant is still stored. A rotation or a PIN change that committed after the request
+ * passed `groupAuth` makes it fail like `lockGroup` does. `row` is the locked group row.
+ */
+export async function assertCredentials(
+  tx: Transaction,
+  groupId: string,
+  row: { tokenHash: Uint8Array; pinHash: string | null },
+  credentials: RequestCredentials,
+): Promise<void> {
+  if (!tokenHashesEqual(row.tokenHash, credentials.tokenHash)) {
+    throw new CredentialsChangedError();
+  }
+  if (row.pinHash === null) return;
+  const shown = credentials.grantHash;
+  if (shown === null || !(await grantExists(tx, groupId, shown))) throw new GrantRevokedError();
+}
+
 /** Runs a statement and turns a unique violation into `SecretInUseError`. */
 async function unique<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -90,6 +110,7 @@ async function unique<T>(run: () => Promise<T>): Promise<T> {
 
 /** A grant to store for one device. */
 export interface NewGrant {
+  /** Device that asked. Information only: grants are keyed by their hash (M2-14 R4). */
   deviceId: string;
   grantHash: Uint8Array;
   /** `YYYY-MM-DD`. */
@@ -97,8 +118,11 @@ export interface NewGrant {
 }
 
 /**
- * Stores the grant of a device, replacing an earlier grant of the same device ID. Refuses a new
- * device when the group already holds `maxGrants` grants.
+ * Stores a grant (M2-14 R4, R5, R7). Grants are keyed by (group, grant hash), so a request can
+ * only add its own grant: it never replaces the grant of another device, whatever device ID it
+ * sends. A retry with the same grant changes nothing. At `maxGrants` the oldest grants of the
+ * group are dropped to make room; those devices must enter the PIN again. Only a holder of the
+ * token and the right PIN gets here, under the PIN check budget.
  */
 async function putGrant(
   tx: Transaction,
@@ -106,31 +130,34 @@ async function putGrant(
   grant: NewGrant,
   maxGrants: number,
 ): Promise<void> {
-  const [others] = await tx
+  if (await grantExists(tx, groupId, grant.grantHash)) return;
+  const [held] = await tx
     .select({ n: count() })
     .from(pinGrants)
-    .where(and(eq(pinGrants.groupId, groupId), ne(pinGrants.deviceId, grant.deviceId)));
-  if ((others?.n ?? 0) >= maxGrants) throw new PinDevicesFullError();
-  await unique(() =>
-    tx
-      .insert(pinGrants)
-      .values({
-        groupId,
-        deviceId: grant.deviceId,
-        grantHash: grant.grantHash,
-        createdOn: grant.date,
-      })
-      .onConflictDoUpdate({
-        target: [pinGrants.groupId, pinGrants.deviceId],
-        set: { grantHash: grant.grantHash, createdOn: grant.date },
-      }),
-  );
+    .where(eq(pinGrants.groupId, groupId));
+  const over = (held?.n ?? 0) - maxGrants + 1;
+  if (over > 0) {
+    const oldest = tx
+      .select({ id: pinGrants.id })
+      .from(pinGrants)
+      .where(eq(pinGrants.groupId, groupId))
+      .orderBy(asc(pinGrants.id))
+      .limit(over);
+    await tx.delete(pinGrants).where(inArray(pinGrants.id, oldest));
+  }
+  await tx.insert(pinGrants).values({
+    groupId,
+    deviceId: grant.deviceId,
+    grantHash: grant.grantHash,
+    createdOn: grant.date,
+  });
 }
 
 async function revokeAllGrants(tx: Transaction, groupId: string): Promise<void> {
   await tx.delete(pinGrants).where(eq(pinGrants.groupId, groupId));
 }
 
+/** True when the group stores a grant with this hash. Constant-time compare of the hash. */
 async function grantExists(tx: Transaction, groupId: string, hash: Uint8Array): Promise<boolean> {
   const [row] = await tx
     .select({ grantHash: pinGrants.grantHash })
@@ -177,7 +204,7 @@ export async function storePin(db: Database, input: SetPinInput): Promise<void> 
     if (pinHash !== input.expectedPinHash) throw new PinChangedError();
     await tx.update(groups).set({ pinHash: input.newPinHash }).where(eq(groups.id, input.groupId));
     await revokeAllGrants(tx, input.groupId);
-    // The new PIN has no grants yet, so the cap cannot refuse this one.
+    // The new PIN has no grants yet, so the cap drops nothing.
     await putGrant(tx, input.groupId, input.grant, Number.MAX_SAFE_INTEGER);
   });
 }

@@ -7,9 +7,10 @@ import {
   PullQuery,
   PushRequest,
 } from '@balance/schema';
-import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import { groupAuth, pinRequired, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import type { Database } from '../db/client';
 import { appendEvents, GroupNotFoundError, readEvents, toStoredEventJson } from '../db/event-store';
+import { CredentialsChangedError, GrantRevokedError } from '../db/group-security';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
@@ -126,18 +127,26 @@ export function eventRoutes(
       );
       return c.json(body, 400);
     }
+    const { tokenHash, grantHash } = c.get('credentials');
     let outcome;
     try {
+      // The credentials are checked again under the group row lock: the body may arrive after a
+      // rotation or a PIN change that cut them off (M2-14 R2).
       outcome = await appendEvents(db, group.id, checked.events, {
         loader,
         quota,
         instance: options.instance,
+        caller: { kind: 'client', credentials: { tokenHash, grantHash } },
       });
     } catch (err) {
       if (err instanceof QuotaExceededError) return quotaResponse(c, err);
       if (err instanceof InstanceFullError) return instanceFullResponse(c);
-      // The group was purged after auth: the token no longer opens a group.
-      if (err instanceof GroupNotFoundError) return unauthorized(c);
+      // The group was purged, or its link rotated, after auth: the token no longer opens it.
+      if (err instanceof GroupNotFoundError || err instanceof CredentialsChangedError) {
+        return unauthorized(c);
+      }
+      // A PIN change after auth revoked the grant of the request.
+      if (err instanceof GrantRevokedError) return pinRequired(c);
       throw err;
     }
     const results = outcome.results.map(wire);

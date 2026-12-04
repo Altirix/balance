@@ -2,8 +2,9 @@ import { isIP } from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { GroupAuthEnv } from '../auth/group-auth';
-import type { LimitsConfig, RateBudget } from '../config';
+import type { LimitsConfig, RateBudget, WorkSlots } from '../config';
 import { errorBody } from '../http/errors';
+import { createWorkGate } from './work-gate';
 
 /** Error code of every 429 response. */
 export const RATE_LIMITED_CODE = 'rate_limited';
@@ -32,6 +33,12 @@ export interface RateLimiter {
 export interface RateLimiterOptions {
   budget: RateBudget;
   maxKeys: number;
+  /**
+   * At the key cap, refuse a new key instead of dropping the least recently used one (M2-14 R3).
+   * A bucket that is still in use is then never forgotten, so filling the map cannot refill it.
+   * For budgets that guard secrets (the PIN budgets). Default false.
+   */
+  failClosed?: boolean;
   now?: () => number;
 }
 
@@ -43,10 +50,13 @@ interface Bucket {
 /**
  * Token bucket with capacity `budget.max` that refills evenly over `budget.windowSeconds`.
  * Keys live only in this Map. A bucket that has refilled to full is the same as no bucket, so it
- * is dropped. At the key cap the least recently used key goes first. Nothing is logged or written.
+ * is dropped. At the key cap full buckets go first; then the least recently used key goes, or,
+ * with `failClosed`, a new key is refused until some bucket is full again. Nothing is logged or
+ * written.
  */
 export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   const { budget, maxKeys } = options;
+  const failClosed = options.failClosed ?? false;
   const now = options.now ?? (() => Date.now());
   const capacity = budget.max;
   const perMs = budget.max / (budget.windowSeconds * 1000);
@@ -73,16 +83,35 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     return { allowed: false, retryAfterSeconds: Math.max(1, seconds) };
   }
 
+  /**
+   * Fail closed only: null when a new key fits, else the refusal. The wait is until the bucket
+   * that refills first is full, so it can be dropped.
+   */
+  function noRoom(key: string, t: number): TakeResult | null {
+    if (!failClosed || buckets.has(key) || buckets.size < maxKeys) return null;
+    sweep(t);
+    if (buckets.size < maxKeys) return null;
+    let soonest = Number.POSITIVE_INFINITY;
+    for (const b of buckets.values()) soonest = Math.min(soonest, capacity - refilled(b, t));
+    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(soonest / perMs / 1000)) };
+  }
+
   return {
-    check: (key) => verdict(read(key, now())),
+    check(key) {
+      const t = now();
+      return noRoom(key, t) ?? verdict(read(key, t));
+    },
     take(key) {
       const t = now();
+      const full = noRoom(key, t);
+      if (full !== null) return full;
       const tokens = read(key, t);
       const result = verdict(tokens);
       if (!result.allowed) return result;
       buckets.delete(key); // re-insert so the Map order is least recently used first
       if (buckets.size >= maxKeys) {
         sweep(t);
+        // Fail closed never gets here: `noRoom` refused a new key, and a known key was deleted.
         while (buckets.size >= maxKeys) {
           const oldest = buckets.keys().next();
           if (oldest.done === true) break;
@@ -207,11 +236,26 @@ export interface CreateReservation {
   settle(outcome: CreateOutcome): void;
 }
 
-/** A hold on the PIN attempt budgets, made before a PIN check and settled after it. */
-export interface PinAttempt {
-  /** Settles the hold. A right PIN gives both tokens back. Call once. */
+/** What a PIN request does with the slow hash. */
+export type PinWorkKind =
+  /** Checks a PIN against the stored hash (and may hash a new one). Uses the attempt budgets. */
+  | 'verify'
+  /** Only hashes a new PIN: the first PIN of a group. */
+  | 'hash';
+
+/** A hold on the PIN budgets and on a hash slot, made before the slow work and settled after. */
+export interface PinWork {
+  /** Resolves when a hash slot is free. Run the hash only after it. */
+  ready: Promise<void>;
+  /**
+   * Frees the hash slot. For `verify`, a right PIN gives the attempt tokens back; the check
+   * tokens are never given back. Call once, also when the work failed.
+   */
   settle(correct: boolean): void;
 }
+
+/** Retry-After of a PIN request refused because every hash slot and wait place is taken. */
+export const PIN_BUSY_RETRY_SECONDS = 1;
 
 /** Middleware set for the API. Build once for each app, so the counters are per process. */
 export interface RateLimits {
@@ -227,27 +271,43 @@ export interface RateLimits {
    */
   chargeAuthFailure(c: Context): TakeResult;
   /**
-   * Holds one PIN attempt from the IP budget, then from the group budget, in one step, before the
-   * slow PIN check. Returns the 429 response when either is empty. Holding first (not checking
-   * after a failure) means a burst of parallel guesses cannot pass a stale check (F16). A right
-   * PIN gives the tokens back, so only wrong PINs use the budgets. Only a holder of the group
-   * token reaches this, and a device with a grant never does, so a stranger cannot lock out
-   * members who already entered the PIN (F3).
+   * Holds what a PIN request needs before its slow scrypt work, in this order (M2-14 R1):
+   *
+   * | Step | Refused with |
+   * |---|---|
+   * | A hash slot or a place in the short wait queue (`pinHashSlots`) | 429, nothing used |
+   * | One token of the PIN check budgets of the IP and the group, never given back | 429 |
+   * | For `verify`, one token of the wrong-PIN budgets of the IP and the group | 429 |
+   *
+   * The budgets are taken in one atomic step, so a burst of parallel requests cannot pass a stale
+   * check (F16). A right PIN gives the wrong-PIN tokens back, not the check tokens, so a right
+   * PIN cannot buy unlimited hash work. Only a holder of the group token reaches this, and the
+   * sync of a device with a grant never does, so nobody can lock out members who already entered
+   * the PIN (F3).
    */
-  reservePinAttempt(c: Context, groupId: string): PinAttempt | Response;
-  /** Refills the PIN budget of a group. Called after a link rotation cut out the old link. */
+  reservePinWork(c: Context, groupId: string, kind: PinWorkKind): PinWork | Response;
+  /** Refills the PIN budgets of a group. Called after a link rotation cut out the old link. */
   resetPinAttempts(groupId: string): void;
   /** Push budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
   push: MiddlewareHandler<GroupAuthEnv>;
   /** Pull budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
   pull: MiddlewareHandler<GroupAuthEnv>;
+  /**
+   * Push budgets for the unlock route: the IP bucket of push, and a group bucket of its own. The
+   * group part must not be the push bucket of the group: a stranger with only the link could then
+   * spend it and stop the sync of members who hold a grant (F3).
+   */
+  unlock: MiddlewareHandler<GroupAuthEnv>;
 }
+
+/** Key prefix of the unlock buckets in the push group limiter. Group IDs are UUIDs. */
+const UNLOCK_KEY_PREFIX = 'unlock:';
 
 /** Builds the rate limit middleware from the limits file. */
 export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const { limits, trustedProxyHops } = options;
-  const make = (budget: RateBudget) =>
-    createRateLimiter({ budget, maxKeys: limits.maxTrackedKeys, now: options.now });
+  const make = (budget: RateBudget, failClosed = false) =>
+    createRateLimiter({ budget, maxKeys: limits.maxTrackedKeys, failClosed, now: options.now });
   const create = make(limits.groupCreate);
   const createGlobal = make(limits.groupCreateGlobal);
   const authFail = make(limits.authFailure);
@@ -255,16 +315,20 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const pushIp = make(limits.pushPerIp);
   const pullGroup = make(limits.pullPerGroup);
   const pullIp = make(limits.pullPerIp);
-  const pinGroup = make(limits.pinAttemptPerGroup);
-  const pinIp = make(limits.pinAttemptPerIp);
+  // PIN budgets fail closed (R3): filling the key map must not refill a used bucket.
+  const pinGroup = make(limits.pinAttemptPerGroup, true);
+  const pinIp = make(limits.pinAttemptPerIp, true);
+  const checkGroup = make(limits.pinCheckPerGroup, true);
+  const checkIp = make(limits.pinCheckPerIp, true);
+  const pinGate = createWorkGate(limits.pinHashSlots);
 
-  const both = (byGroup: RateLimiter, byIp: RateLimiter) =>
+  const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
     createMiddleware<GroupAuthEnv>(async (c, next) => {
       // The IP is first. A request that its IP budget refuses must not use the group budget,
       // which the whole group shares. One atomic step, so a burst cannot pass a stale check.
       const r = takeAll([
         [byIp, clientIpKey(c, trustedProxyHops)],
-        [byGroup, c.get('group').id],
+        [byGroup, `${groupKeyPrefix}${c.get('group').id}`],
       ]);
       if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
       await next();
@@ -295,20 +359,37 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
       // take is atomic. An empty bucket refuses and stays empty.
       return authFail.take(clientIpKey(c, trustedProxyHops));
     },
-    reservePinAttempt(c, groupId) {
+    reservePinWork(c, groupId, kind) {
+      // The slot first: a request refused for load uses no budget.
+      const slot = pinGate.enter();
+      if (slot === null) return tooManyRequests(c, PIN_BUSY_RETRY_SECONDS);
       const ip = clientIpKey(c, trustedProxyHops);
-      // The IP is first, so an IP that is over its budget does not use the group budget.
-      const r = takeAll([
-        [pinIp, ip],
-        [pinGroup, groupId],
-      ]);
-      if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
+      // The IP buckets are first, so an IP over its budget is the reason given.
+      const buckets: BucketRef[] =
+        kind === 'verify'
+          ? [
+              [checkIp, ip],
+              [pinIp, ip],
+              [checkGroup, groupId],
+              [pinGroup, groupId],
+            ]
+          : [
+              [checkIp, ip],
+              [checkGroup, groupId],
+            ];
+      const r = takeAll(buckets);
+      if (!r.allowed) {
+        slot.release();
+        return tooManyRequests(c, r.retryAfterSeconds);
+      }
       let settled = false;
       return {
+        ready: slot.ready,
         settle(correct) {
           if (settled) return;
           settled = true;
-          if (!correct) return;
+          slot.release();
+          if (kind !== 'verify' || !correct) return;
           pinIp.refund(ip);
           pinGroup.refund(groupId);
         },
@@ -316,8 +397,10 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     },
     resetPinAttempts(groupId) {
       pinGroup.reset(groupId);
+      checkGroup.reset(groupId);
     },
     push: both(pushGroup, pushIp),
     pull: both(pullGroup, pullIp),
+    unlock: both(pushGroup, pushIp, UNLOCK_KEY_PREFIX),
   };
 }

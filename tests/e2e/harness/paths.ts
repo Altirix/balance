@@ -17,3 +17,4 @@ export const LIMITS_FILE = resolve(here, 'limits.e2e.json');
 /** Environment variables that the global setup fills for the tests. */
 export const ENV_BASE_URL = 'E2E_BASE_URL';
 export const ENV_API_URL = 'E2E_API_URL';
+export const ENV_CONTROL_URL = 'E2E_CONTROL_URL';

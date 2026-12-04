@@ -10,7 +10,7 @@ export const recurring = {
   errorFailed: 'The change was not saved. Try again.',
   mark: 'Recurring',
   markLink: (title: string) => `Recurring bill: ${title}`,
-  markDeleted: 'Recurring (bill deleted)',
+  markDeleted: 'The bill was deleted.',
   detailLabel: 'Made by',
   detailLink: (title: string) => `Recurring bill ${title}`,
   schedule: {
@@ -80,7 +80,8 @@ export const recurring = {
     splitSummary: (method: string) => `Split: ${method}`,
     splitEdit: 'Edit',
     splitEditLabel: 'Edit split',
-    splitMembers: (names: string) => `Members: ${names}`,
+    splitMembers: (names: string) => `Members: ${names}.`,
+    splitMembersHeading: 'Members in the split',
     splitNote:
       'Each run uses the members who are active on its date. Members who left are left out.',
     sharesLabel: 'Shares of one run',

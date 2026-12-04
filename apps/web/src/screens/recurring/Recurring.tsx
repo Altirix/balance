@@ -136,7 +136,9 @@ export function Recurring() {
                         {(schedule.due ? r.row.nextDue : r.row.next)(dates[0] ?? '')}
                       </span>
                       {dates.length > 1 ? (
-                        <span className="field__hint">{r.row.upcoming(dates.slice(1).join(', '))}</span>
+                        <span className="field__hint">
+                          {r.row.upcoming(dates.slice(1).join(', '))}
+                        </span>
                       ) : null}
                     </>
                   )}
@@ -158,9 +160,7 @@ export function Recurring() {
                       <button
                         type="button"
                         className="button"
-                        onClick={() =>
-                          void run(() => deleteRecurring(who, bill), r.deleted(title))
-                        }
+                        onClick={() => void run(() => deleteRecurring(who, bill), r.deleted(title))}
                       >
                         {r.confirmYes}
                       </button>

@@ -8,6 +8,7 @@ import {
   groups,
   OCCURRENCE_EXISTS_REASON,
   recurringOccurrences,
+  SERVER_CALLER,
 } from '@balance/api/store';
 import { occurrenceEvent } from '../src/occurrence';
 import {
@@ -168,6 +169,7 @@ describe('recurring worker tick', () => {
     const edited = occurrenceEvent(state, g.groupId, bill, '2027-01-15');
     const out = await appendEvents(t.db, g.groupId, [edited], {
       loader,
+      caller: SERVER_CALLER,
       allowSystemAuthor: true,
     });
     expect(out.results[0]?.status).toBe('id_reuse');
@@ -193,7 +195,10 @@ describe('recurring worker tick', () => {
       { type: 'expense.created', entity_type: 'expense', entity_id: newId() },
       posted?.row.payload,
     );
-    const out = await appendEvents(t.db, g.groupId, [copy], { loader: createFoldingStateLoader() });
+    const out = await appendEvents(t.db, g.groupId, [copy], {
+      loader: createFoldingStateLoader(),
+      caller: SERVER_CALLER,
+    });
     expect(out.accepted).toBe(false);
     expect(out.results[0]?.reason).toBe(OCCURRENCE_EXISTS_REASON);
   });
