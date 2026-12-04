@@ -133,7 +133,7 @@ describe('randomized sync property', () => {
         const local = await log(actor.device.db, w.groupId);
         expect(local).toEqual(w.server.log.slice(0, local.length));
         const inLog = new Set(local.map((e) => e.id));
-        expect((await outbox(actor.device.db)).filter((r) => inLog.has(r.id))).toEqual([]);
+        expect((await outbox(actor.device.db)).filter((r) => inLog.has(r.id as (typeof local)[number]['id']))).toEqual([]);
       };
 
       for (let step = 0; step < STEPS; step++) {
