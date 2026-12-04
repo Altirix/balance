@@ -1,11 +1,15 @@
 import { PresetSplit, RecurringCreatedPayload } from '@balance/schema';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   buildOccurrenceExpense,
   RecurrenceError,
   type OccurrenceExpenseInput,
 } from '../../src/recurrence/index';
+import { applyPreset } from '../../src/preset/index';
+import { allocate } from '../../src/money/index';
 import { validateExpenseInvariants } from '../../src/projection/invariants';
+import { fcParams } from '../support/fc-config';
 import { KIND, uid } from '../projection/builders';
 
 const A = uid(KIND.member, 1);
@@ -127,7 +131,16 @@ describe('buildOccurrenceExpense', () => {
       input({ bill: b, preset: PRESET_50_30_20, roster: { activeMemberIds: new Set([A, B]) } }),
     );
     expect(shareMap(result)).toEqual({ [A]: 6249, [B]: 3750 });
-    expect(result.payload.split.method).toBe('weight');
+    // Percent stays percent: the remaining percents are rescaled to 100% (section 6.3).
+    expect(result.payload.split).toEqual({
+      method: 'percent',
+      inputs: {
+        participants: [
+          { member_id: A, basis_points: 6250 },
+          { member_id: B, basis_points: 3750 },
+        ],
+      },
+    });
     expect(result.payload.preset_id).toBe(PRESET);
     expect(result.droppedMemberIds).toEqual([C]);
   });
@@ -311,5 +324,73 @@ describe('buildOccurrenceExpense', () => {
     ],
   ])('rejects %s', (_name, patch, code) => {
     expectCode(() => buildOccurrenceExpense(input(patch)), code);
+  });
+});
+
+describe('recurrence and applyPreset agree (one preset rule, section 6.3)', () => {
+  const pool = [1, 2, 3, 4, 5, 6].map((n) => uid(KIND.member, n));
+
+  const presetArb = fc
+    .record({
+      method: fc.constantFrom('percent', 'weight'),
+      rows: fc.uniqueArray(
+        fc.record({ member: fc.constantFrom(...pool), weight: fc.integer({ min: 0, max: 1000 }) }),
+        { selector: (r) => r.member, minLength: 1, maxLength: pool.length },
+      ),
+    })
+    .filter(({ rows }) => rows.some((r) => r.weight > 0))
+    .map(({ method, rows }) => {
+      const ids = rows.map((r) => r.member);
+      if (method === 'weight') {
+        return PresetSplit.parse({
+          method,
+          inputs: {
+            participants: rows.map((r) => ({ member_id: r.member, thousandths: r.weight })),
+          },
+        });
+      }
+      const bp = allocate(
+        10_000,
+        ids,
+        rows.map((r) => r.weight),
+      );
+      return PresetSplit.parse({
+        method,
+        inputs: { participants: ids.map((member_id, i) => ({ member_id, basis_points: bp[i] })) },
+      });
+    });
+
+  it('gives the same split and shares as a manual expense for any preset and roster', () => {
+    fc.assert(
+      fc.property(
+        presetArb,
+        fc.subarray(pool),
+        fc.integer({ min: 1, max: 9_999_999_999_999 }),
+        (preset, active, amount) => {
+          const b = bill({ preset_id: PRESET, split: null, amount });
+          const manual = applyPreset({ name: 'P', split: preset }, amount, 'GBP', active);
+          let recurring;
+          try {
+            recurring = buildOccurrenceExpense(
+              input({ bill: b, preset, roster: { activeMemberIds: active } }),
+            );
+          } catch (error) {
+            expect(manual.ok).toBe(false);
+            expect((error as RecurrenceError).code).toBe('NO_ACTIVE_MEMBERS');
+            return;
+          }
+          expect(manual.ok).toBe(true);
+          if (!manual.ok) return;
+          expect(recurring.payload.split).toEqual(manual.split);
+          expect(recurring.payload.shares.map((s) => [s.member_id, s.amount])).toEqual(
+            manual.shares.map((s) => [s.member_id, s.amount]),
+          );
+          expect(recurring.fallbackEqual).toBe(
+            manual.warnings.some((w) => w.code === 'FALLBACK_EQUAL'),
+          );
+        },
+      ),
+      fcParams(),
+    );
   });
 });
