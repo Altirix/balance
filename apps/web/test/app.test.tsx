@@ -1,10 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
+import { resetAll, seedGroup } from './helpers';
+
+afterEach(resetAll);
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -34,8 +37,9 @@ describe('app shell', () => {
   });
 
   it('bottom nav has five links and they navigate', async () => {
+    await seedGroup();
     renderAt('/group');
-    const nav = screen.getByRole('navigation', { name: en.nav.label });
+    const nav = await screen.findByRole('navigation', { name: en.nav.label });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual([
       en.nav.balances,

@@ -1,0 +1,56 @@
+import type { SplitErrorCode } from '@balance/core';
+import { t } from '../../i18n';
+import { formatAmount } from '../../features/expenses/format';
+import { formatScaled, type AmountError } from '../../features/expenses/money-input';
+import type { SplitBalance, SplitEvaluation } from '../../features/expenses/split-draft';
+import type { TitleError } from '../../features/expenses/expense-draft';
+
+const f = t.expenses.form.errors;
+
+/** Message for an amount field. Names the field and says what to do. */
+export function amountMessage(error: AmountError, digits: number, currency: string): string {
+  switch (error) {
+    case 'empty':
+    case 'zero':
+      return f.amountEmpty;
+    case 'negative':
+      return f.amountNegative;
+    case 'range':
+      return f.amountRange;
+    case 'precision':
+      return f.amountPrecision(digits, currency);
+    case 'invalid':
+      return f.amountInvalid;
+  }
+}
+
+export function titleMessage(error: TitleError): string {
+  return error === 'title' ? f.title : f.titleLong;
+}
+
+export function splitErrorMessage(code: SplitErrorCode): string {
+  return t.expenses.split.errors[code];
+}
+
+/** Text of the totals bar for a balance that is not 0. Null when balanced or pending. */
+export function gapMessage(balance: SplitBalance, currency: string): string | null {
+  const s = t.expenses.split;
+  if (balance.kind === 'short' || balance.kind === 'over') {
+    const short = balance.kind === 'short';
+    if (balance.unit === 'percent') {
+      const text = formatScaled(balance.gap, 2);
+      return short ? s.shortPercent(text) : s.overPercent(text);
+    }
+    const text = formatAmount(balance.gap, currency);
+    return short ? s.shortMoney(text) : s.overMoney(text);
+  }
+  return null;
+}
+
+/** The one message that explains why a split is not valid, or null. */
+export function splitProblem(evaluation: SplitEvaluation, currency: string): string | null {
+  const gap = gapMessage(evaluation.balance, currency);
+  if (gap !== null) return gap;
+  if (evaluation.error !== null) return splitErrorMessage(evaluation.error);
+  return null;
+}

@@ -1,0 +1,328 @@
+/* Balances (group home) and Settle up screens. Uses tokens only. */
+.balances,
+.settle {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.balances__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.balances__top-text {
+  min-width: 0;
+}
+
+.balances__group {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.balances__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.balances__section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.balances__section h2,
+.settle h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.balances__latest {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.my-balance__line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.my-balance__status {
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.my-balance__amount {
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+
+.card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* Balance rows: avatar, name and state, bar, signed amount. */
+.balance-list,
+.transfer-list,
+.payment-list,
+.preview-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.balance-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(48px, 30%) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.balance-row__avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-pill-bg);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.balance-row__who {
+  display: grid;
+  min-width: 0;
+}
+
+.balance-row__name {
+  overflow-wrap: anywhere;
+}
+
+.balance-row__state {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.balance-row__amount {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The track has a centre line. A positive bar grows right, a negative bar grows left. */
+.balance-row__bar {
+  position: relative;
+  height: 16px;
+  background:
+    linear-gradient(var(--color-dot), var(--color-dot)) center / 1px 100% no-repeat,
+    transparent;
+}
+
+.balance-row__fill {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 50%;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+
+.balance-row[data-direction='owes'] .balance-row__fill {
+  left: auto;
+  right: 50%;
+  background: var(--color-pill-bg);
+  border: 1px solid var(--color-dot);
+}
+
+.balance-row[data-direction='settled'] .balance-row__fill {
+  display: none;
+}
+
+/* Transfer cards */
+.transfer-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-4);
+  border: 1.5px solid var(--color-dot);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.transfer-card::after {
+  content: '\203A';
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.transfer-card__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.transfer-card--quiet {
+  border-width: 1px;
+  border-color: var(--color-border);
+}
+
+/* Empty state */
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-5) 0;
+}
+
+.empty-state__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* Floating add-expense button, above the bottom navigation. */
+.fab {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--size-nav) + var(--space-4) + env(safe-area-inset-bottom));
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+  text-decoration: none;
+}
+
+.fab__plus {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 3px 100% no-repeat;
+}
+
+.button.balances__settle {
+  /* Keep the floating add button off the Settle up button. */
+  width: calc(100% - 72px);
+}
+
+/* Payments */
+.payment-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.payment-row__main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.payment-row__date {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Settle up */
+.settle__pair {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.settle__choose {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.amount-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.amount-field__symbol {
+  position: absolute;
+  left: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.amount-field .amount-field__input {
+  padding-left: calc(var(--space-3) + 1.2em);
+  padding-right: calc(var(--space-3) + 2.5em);
+  min-height: 56px;
+  border-width: 2px;
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.amount-field__edit {
+  position: absolute;
+  right: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+.warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-error);
+  border-radius: var(--radius-sm);
+}
+
+.settle__actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px dashed var(--color-dot);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.confirm p {
+  margin: 0;
+}
+
+.confirm__title {
+  font-weight: 700;
+}
