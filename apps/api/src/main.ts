@@ -1,0 +1,47 @@
+import { serve } from '@hono/node-server';
+import { createApp } from './app';
+import { ConfigError, loadConfig, LOG_LEVELS, type LogLevel } from './config';
+
+function makeLog(level: LogLevel) {
+  const min = LOG_LEVELS.indexOf(level);
+  return (at: LogLevel, message: string): void => {
+    if (LOG_LEVELS.indexOf(at) >= min && level !== 'silent') {
+      console.log(JSON.stringify({ level: at, msg: message }));
+    }
+  };
+}
+
+function main(): void {
+  let config;
+  try {
+    config = loadConfig();
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+
+  const log = makeLog(config.logLevel);
+  const app = createApp({ config });
+  const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+    log('info', `listening on port ${info.port}`);
+  });
+
+  let closing = false;
+  const shutdown = (signal: string): void => {
+    if (closing) return;
+    closing = true;
+    log('info', `received ${signal}, shutting down`);
+    const timer = setTimeout(() => process.exit(1), 10_000);
+    timer.unref();
+    server.close((err) => {
+      process.exit(err ? 1 : 0);
+    });
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
+main();
