@@ -225,9 +225,9 @@ export const ExactSplitInputs = z.strictObject({
 export const PercentSplitInputs = z.strictObject({
   participants: memberRows(
     z.strictObject({
-        member_id: MemberId,
-        basis_points: z.int().min(0).max(BASIS_POINTS_TOTAL),
-      }),
+      member_id: MemberId,
+      basis_points: z.int().min(0).max(BASIS_POINTS_TOTAL),
+    }),
   ),
 });
 
@@ -235,9 +235,9 @@ export const PercentSplitInputs = z.strictObject({
 export const WeightSplitInputs = z.strictObject({
   participants: memberRows(
     z.strictObject({
-        member_id: MemberId,
-        thousandths: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
-      }),
+      member_id: MemberId,
+      thousandths: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
+    }),
   ),
 });
 
