@@ -11,3 +11,4 @@ export * from './events/index';
 export * from './envelope';
 export * from './sync';
 export * from './groups';
+export * from './categories';
