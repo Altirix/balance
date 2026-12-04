@@ -1,8 +1,9 @@
 /**
  * Error codes for split and payer validation.
  * Spec codes: section 2.3 (EXPENSE_ZERO, NO_PARTICIPANTS, UNKNOWN_MEMBER, PAYERS_SUM_MISMATCH,
- * SIGN_MISMATCH) and section 1.3 (MONEY_NOT_INTEGER, MONEY_OUT_OF_RANGE).
- * The spec gives no code for the other rules of section 2.2, so this unit names them.
+ * SIGN_MISMATCH), section 1.3 (MONEY_NOT_INTEGER, MONEY_OUT_OF_RANGE) and section 3
+ * (NO_ASSIGNED_ITEMS, RECEIPT_TOTAL_MISMATCH).
+ * The spec gives no code for the other rules of sections 2.2 and 3, so these units name them.
  */
 export type SplitErrorCode =
   | 'EXPENSE_ZERO'
@@ -20,7 +21,14 @@ export type SplitErrorCode =
   | 'WEIGHT_OUT_OF_RANGE'
   | 'WEIGHT_SUM_ZERO'
   | 'METHOD_NOT_IMPLEMENTED'
-  | 'METHOD_UNKNOWN';
+  | 'METHOD_UNKNOWN'
+  | 'NO_ASSIGNED_ITEMS'
+  | 'RECEIPT_TOTAL_MISMATCH'
+  | 'ITEM_UNASSIGNED'
+  | 'ITEM_WEIGHT_SUM_ZERO'
+  | 'ITEM_AMOUNT_NEGATIVE'
+  | 'ITEM_DISCOUNT_EXCEEDS_ITEMS'
+  | 'ITEM_REFUND_UNSUPPORTED';
 
 /** Error thrown by split and payer functions. Read `code` for a stable machine-readable reason. */
 export class SplitError extends Error {

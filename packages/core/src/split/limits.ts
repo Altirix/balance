@@ -14,3 +14,6 @@ export const SPLIT_MIN_PARTICIPANTS = 1;
 
 /** Fewest payer lines an expense can have (section 2.5). */
 export const SPLIT_MIN_PAYERS = 1;
+
+/** Largest assignment weight of one item assignee (section 3.2, schema `ItemAssignee`). */
+export const SPLIT_ITEM_WEIGHT_MAX = MAX_WEIGHT_THOUSANDTHS;

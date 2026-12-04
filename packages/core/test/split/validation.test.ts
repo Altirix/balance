@@ -182,12 +182,12 @@ describe('weight method', () => {
 });
 
 describe('method dispatch', () => {
-  it('rejects the item method with METHOD_NOT_IMPLEMENTED', () => {
+  it('dispatches the item method to its handler', () => {
     const item = {
       method: 'item',
       inputs: { items: [], discount: 0, tax: 0, tax_included: false, tip: 0 },
     } as unknown as Split;
-    expect(codeOf(() => computeShares(100, item, context))).toBe('METHOD_NOT_IMPLEMENTED');
+    expect(codeOf(() => computeShares(100, item, context))).toBe('NO_ASSIGNED_ITEMS');
   });
 
   it('rejects an unknown method with METHOD_UNKNOWN', () => {

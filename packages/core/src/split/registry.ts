@@ -1,14 +1,6 @@
-import { SplitError } from './errors';
+import { itemShares } from './item';
 import { equalShares, exactShares, percentShares, weightShares } from './methods';
-import type { SplitHandler, SplitHandlerRegistry } from './types';
-
-/** Placeholder for the item split. M1-04 replaces this entry with its handler. */
-const itemNotImplemented: SplitHandler<'item'> = () => {
-  throw new SplitError(
-    'METHOD_NOT_IMPLEMENTED',
-    'split method "item" is not implemented in this unit (M1-03); it comes in M1-04',
-  );
-};
+import type { SplitHandlerRegistry } from './types';
 
 /**
  * The handler for each split method. `computeShares()` looks the method up here.
@@ -19,5 +11,5 @@ export const SPLIT_HANDLERS: SplitHandlerRegistry = {
   exact: exactShares,
   percent: percentShares,
   weight: weightShares,
-  item: itemNotImplemented,
+  item: itemShares,
 };
