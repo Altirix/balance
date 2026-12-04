@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { newId, StoredEvent } from '@balance/schema';
+import {
+  CreateGroupResponse,
+  GroupResponse,
+  newId,
+  PushRejectedResponse,
+  StoredEvent,
+} from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
-import { hashGroupToken } from '../../src/auth/token';
+import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { toStoredEventJson } from '../../src/db/event-store';
 import { devices, events, groups } from '../../src/db/schema/index';
-import { CreateGroupResponse, GroupResponse } from '../../src/routes/groups.schema';
 import { openTestDb, type TestDb } from '../db/helpers';
 
 const DEVICE = 'device-route-1';
@@ -86,20 +91,24 @@ function createBody(extra: string[] = []) {
   return { body, groupId, creatorId };
 }
 
-function post(body: unknown): Promise<Response> {
+/** Posts a create request with `token` in the Authorization header (null: no header). */
+function post(body: unknown, token: string | null = newGroupToken()): Promise<Response> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token !== null) headers.authorization = `Bearer ${token}`;
   return Promise.resolve(
     app.request('/v1/groups', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: typeof body === 'string' ? body : JSON.stringify(body),
     }),
   );
 }
 
 async function create(extra: string[] = []) {
-  const res = await post(createBody(extra).body);
+  const token = newGroupToken();
+  const res = await post(createBody(extra).body, token);
   expect(res.status).toBe(201);
-  return CreateGroupResponse.parse(await res.json());
+  return { ...CreateGroupResponse.parse(await res.json()), token };
 }
 
 function get(path: string, headers: Record<string, string> = {}): Promise<Response> {
@@ -118,12 +127,13 @@ async function allRowsText(): Promise<string> {
 }
 
 describe('POST /v1/groups', () => {
-  it('creates the group and returns its token once', async () => {
-    const res = await post(createBody(['Ben']).body);
+  it('creates the group with the client token and never echoes the token', async () => {
+    const token = newGroupToken();
+    const res = await post(createBody(['Ben']).body, token);
     expect(res.status).toBe(201);
-    const body = CreateGroupResponse.parse(await res.json());
-    expect(body.token).toHaveLength(22);
-    expect(Buffer.from(body.token, 'base64url')).toHaveLength(16);
+    const text = await res.text();
+    expect(text).not.toContain(token);
+    const body = CreateGroupResponse.parse(JSON.parse(text));
     expect(body.head_seq).toBe(3);
     expect(body.results.map((r) => [r.status, r.seq])).toEqual([
       ['inserted', 1],
@@ -186,19 +196,121 @@ describe('POST /v1/groups', () => {
     expect(await t.db.select().from(groups)).toHaveLength(0);
   });
 
-  it('returns 409 for a reused group ID or event ID and rolls back', async () => {
+  it('rejects a missing or malformed token with 400 and stores nothing', async () => {
+    const token = newGroupToken();
+    const bad = [
+      null,
+      `${token}=`,
+      token.slice(1),
+      `${token.slice(0, 21)}B`,
+      `${token.slice(0, 21)}+`,
+      `${token}A`,
+      newId(),
+    ];
+    for (const value of bad) {
+      const res = await post(createBody().body, value);
+      expect(res.status).toBe(400);
+      const text = await res.text();
+      expect(JSON.parse(text)).toMatchObject({ error: { code: 'invalid_token' } });
+      if (value !== null) expect(text).not.toContain(value);
+    }
+    const basic = await app.request('/v1/groups', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Basic ${token}` },
+      body: JSON.stringify(createBody().body),
+    });
+    expect(basic.status).toBe(400);
+    expect(await t.db.select().from(groups)).toHaveLength(0);
+  });
+
+  it('returns the same 201 for a retry with the same ID, token, and events', async () => {
+    const first = createBody(['Ben']);
+    const token = newGroupToken();
+    const a = await post(first.body, token);
+    expect(a.status).toBe(201);
+    const original = await a.json();
+    // Another device joins before the retry arrives: the replay still matches the first answer.
+    const ben = await app.request(`/v1/groups/${first.groupId}/events`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        events: [{ ...first.body.events[1], id: newId(), entity_id: newId() }],
+      }),
+    });
+    expect(ben.status).toBe(200);
+    for (let i = 0; i < 2; i += 1) {
+      const retry = await post(first.body, token);
+      expect(retry.status).toBe(201);
+      expect(await retry.json()).toEqual(original);
+    }
+    expect(await t.db.select().from(events).where(eq(events.groupId, first.groupId))).toHaveLength(
+      4,
+    );
+    expect(await t.db.select().from(devices)).toHaveLength(1);
+  });
+
+  it('returns one uniform 409 for the same group ID with another token or other events', async () => {
+    const first = createBody();
+    const token = newGroupToken();
+    expect((await post(first.body, token)).status).toBe(201);
+    const otherEvents = createBody();
+    otherEvents.body.events = otherEvents.body.events.map((e) => ({
+      ...e,
+      group_id: first.groupId,
+      ...(e.type === 'group.created' ? { entity_id: first.groupId } : {}),
+    }));
+    const changed = structuredClone(first.body);
+    (changed.events[0]!.payload as { name: string }).name = 'Flat 9';
+    const more = structuredClone(first.body);
+    more.events.push({ ...more.events[1]!, id: newId(), entity_id: newId() });
+    const attempts = [
+      await post(first.body, newGroupToken()),
+      await post(otherEvents.body, token),
+      await post(changed, token),
+      await post(more, token),
+    ];
+    const bodies = [];
+    for (const res of attempts) {
+      expect(res.status).toBe(409);
+      bodies.push(await res.text());
+    }
+    expect(new Set(bodies).size).toBe(1);
+    expect(JSON.parse(bodies[0]!)).toEqual({
+      error: { code: 'group_exists', message: 'Group ID is already in use.' },
+    });
+    expect(bodies[0]).not.toContain(token);
+  });
+
+  it('returns 409 when the token already opens another group', async () => {
+    const token = newGroupToken();
+    expect((await post(createBody().body, token)).status).toBe(201);
+    const res = await post(createBody().body, token);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: 'group_exists' } });
+  });
+
+  it('returns 422 for a reused event ID or an invalid initial event and rolls back', async () => {
     const first = createBody();
     expect((await post(first.body)).status).toBe(201);
-    const again = await post(first.body);
-    expect(again.status).toBe(409);
-    expect(await again.json()).toMatchObject({ error: { code: 'group_exists' } });
-
     const reuse = createBody();
     reuse.body.events[1]!.id = first.body.events[1]!.id;
     const res = await post(reuse.body);
-    expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: { code: 'events_rejected' } });
+    expect(res.status).toBe(422);
+    const body = PushRejectedResponse.parse(await res.json());
+    expect(body.error.code).toBe('events_rejected');
+    expect(body.results.map((r) => r.status)).toEqual(['aborted', 'id_reuse']);
     expect(await t.db.select().from(groups).where(eq(groups.id, reuse.groupId))).toHaveLength(0);
+
+    const overlap = createBody();
+    (overlap.body.events[1]!.payload as { periods: unknown[] }).periods = [
+      { join_date: '2026-01-01', leave_date: null },
+      { join_date: '2026-02-01', leave_date: null },
+    ];
+    const bad = await post(overlap.body);
+    expect(bad.status).toBe(422);
+    const badBody = PushRejectedResponse.parse(await bad.json());
+    expect(badBody.results[1]).toMatchObject({ status: 'invalid', code: 'INVARIANT_VIOLATION' });
+    expect(await t.db.select().from(groups).where(eq(groups.id, overlap.groupId))).toHaveLength(0);
   });
 });
 

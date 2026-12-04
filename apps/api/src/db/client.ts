@@ -16,6 +16,9 @@ export type DbSchema = typeof schema;
  */
 export type Database = PgDatabase<PgQueryResultHKT, DbSchema>;
 
+/** Transaction handle passed to `Database.transaction` callbacks. */
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+
 /** Pool and Drizzle instance for production. Call `close()` on shutdown. */
 export interface DbClient {
   db: NodePgDatabase<DbSchema>;

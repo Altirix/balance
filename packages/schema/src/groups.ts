@@ -1,15 +1,42 @@
-// These API schemas belong in packages/schema (sync.ts) and should move there; this unit may not
-// edit that package.
 import { z } from 'zod';
-import {
-  ClientEvent,
-  CurrencyCode,
-  GroupId,
-  PushResult,
-  SYSTEM_DEVICE_ID,
-  TimeZone,
-} from '@balance/schema';
-import { GROUP_TOKEN_LENGTH, MAX_INITIAL_MEMBERS } from '../constants';
+import { ClientEvent } from './envelope';
+import { GroupId, SYSTEM_DEVICE_ID } from './ids';
+import { CurrencyCode, TimeZone } from './primitives';
+import { PushResult } from './sync';
+
+/** Bytes of entropy in a group token (D01: 128 bits). */
+export const GROUP_TOKEN_BYTES = 16;
+
+/** Characters in an encoded group token: base64url without padding of `GROUP_TOKEN_BYTES`. */
+export const GROUP_TOKEN_LENGTH = Math.ceil((GROUP_TOKEN_BYTES * 8) / 6);
+
+/**
+ * Canonical group token: 21 base64url characters, then one character whose 4 unused low bits are
+ * zero (16 bytes give 128 bits; 22 characters hold 132). Only one string encodes each token.
+ */
+const GROUP_TOKEN_PATTERN = new RegExp(`^[A-Za-z0-9_-]{${GROUP_TOKEN_LENGTH - 1}}[AQgw]$`);
+
+/**
+ * Group token as sent in `Authorization: Bearer <token>`: 128 random bits from
+ * `crypto.getRandomValues`, base64url without padding (D01). The client makes it.
+ */
+export const GroupToken = z
+  .string()
+  .length(GROUP_TOKEN_LENGTH)
+  .regex(GROUP_TOKEN_PATTERN, 'Expected a canonical base64url group token');
+/** Group token type. */
+export type GroupToken = z.infer<typeof GroupToken>;
+
+/** True when the value is a canonical encoded group token. Never throws. */
+export function isGroupTokenFormat(value: unknown): value is string {
+  return GroupToken.safeParse(value).success;
+}
+
+/**
+ * Largest number of `member.added` events in a create request: the creator plus members typed on
+ * the create form (05 User flows 3a). The docs give no limit; this is a chosen guard.
+ */
+export const MAX_INITIAL_MEMBERS = 50;
 
 /** True when the runtime knows the IANA time zone name (D28). */
 export function isKnownTimeZone(timeZone: string): boolean {
@@ -24,7 +51,8 @@ export function isKnownTimeZone(timeZone: string): boolean {
 type Path = (string | number)[];
 
 /**
- * Body of `POST /v1/groups`. The client makes all IDs and events (D06, data model section 3):
+ * Body of `POST /v1/groups`. The token goes in `Authorization: Bearer <token>`, not here.
+ * The client makes all IDs and events (D06, data model section 3):
  * `events[0]` is `group.created` for entity `group_id`; `events[1]` is the creator's
  * `member.added`; any further events are `member.added` for members typed on the create form.
  * The creator member authors every event from one device, with base version 0 and no batch.
@@ -73,12 +101,12 @@ export const CreateGroupRequest = z
 export type CreateGroupRequest = z.infer<typeof CreateGroupRequest>;
 
 /**
- * Response body of `POST /v1/groups` (201). `token` is the raw group token, sent only here and
- * only once. `results` has one push result for each request event, in order.
+ * Response body of `POST /v1/groups` (201). `results` has one `inserted` result for each request
+ * event, in order, and `head_seq` is the number of request events. A retry with the same group
+ * ID, token, and events gets the same body again.
  */
 export const CreateGroupResponse = z.strictObject({
   group_id: GroupId,
-  token: z.string().length(GROUP_TOKEN_LENGTH),
   head_seq: z.int().min(1),
   results: z.array(PushResult),
 });

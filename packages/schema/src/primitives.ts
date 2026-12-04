@@ -220,7 +220,7 @@ export const Payer = z.strictObject({
 export type Payer = z.infer<typeof Payer>;
 
 /** Kinds of expense item rows (data model `expense_items.kind`). */
-export const ItemKind = z.enum(['item', 'tax', 'tip']);
+export const ItemKind = z.enum(['item', 'discount', 'tax', 'tip']);
 /** Item kind type. */
 export type ItemKind = z.infer<typeof ItemKind>;
 
