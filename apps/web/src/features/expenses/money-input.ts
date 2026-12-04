@@ -4,8 +4,7 @@ import { MoneyError, currencyExponent, parseMoney } from '@balance/core';
 export type AmountError = 'empty' | 'invalid' | 'negative' | 'zero' | 'range' | 'precision';
 
 export type AmountResult =
-  | { ok: true; amount: number }
-  | { ok: false; error: AmountError; digits: number };
+  { ok: true; amount: number } | { ok: false; error: AmountError; digits: number };
 
 /**
  * Clean text that a person typed or pasted into a money field (docs/05 "Money input").
@@ -46,9 +45,7 @@ export function parseAmountText(
   const digits = currencyExponent(currency);
   const text = raw.trim();
   if (text === '') {
-    return options.emptyIsZero
-      ? { ok: true, amount: 0 }
-      : { ok: false, error: 'empty', digits };
+    return options.emptyIsZero ? { ok: true, amount: 0 } : { ok: false, error: 'empty', digits };
   }
   if (text.startsWith('-')) return { ok: false, error: 'negative', digits };
   try {

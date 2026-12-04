@@ -291,8 +291,8 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
   }
   const receiptTotal = preview.receipt.total;
   let error: SplitErrorCode | null = preview.saveError;
-  if (lines.length === 0) error = 'NO_ASSIGNED_ITEMS';
-  else if (ctx.refund) error = 'ITEM_REFUND_UNSUPPORTED';
+  if (ctx.refund) error = 'ITEM_REFUND_UNSUPPORTED';
+  else if (lines.length === 0) error = 'NO_ASSIGNED_ITEMS';
 
   let shares: ShareLine[] | null = null;
   let split: Split | null = null;
@@ -393,7 +393,10 @@ export function draftFromSplit(
         method: 'exact',
         included: split.inputs.participants.map((p) => p.member_id),
         exact: Object.fromEntries(
-          split.inputs.participants.map((p) => [p.member_id, amountToInputText(p.amount, currency)]),
+          split.inputs.participants.map((p) => [
+            p.member_id,
+            amountToInputText(p.amount, currency),
+          ]),
         ),
       };
     case 'percent':

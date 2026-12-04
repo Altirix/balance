@@ -121,7 +121,11 @@ export function ItemEditor(props: ItemEditorProps) {
                   type="button"
                   className="item-line__assign"
                   aria-pressed={pressed}
-                  aria-label={s.toggleLine(label, priceText, assigned ? s.assignedTo(names) : s.notAssigned)}
+                  aria-label={s.toggleLine(
+                    label,
+                    priceText,
+                    assigned ? s.assignedTo(names) : s.notAssigned,
+                  )}
                   onClick={() => toggleAssign(line)}
                 >
                   <span className="item-line__text" aria-hidden="true">
@@ -242,9 +246,7 @@ export function ItemEditor(props: ItemEditorProps) {
             ) : null}
             <li className="owes__row owes__row--total">
               <span>{s.receiptTotal}</span>
-              <span className="owes__amount">
-                {formatAmount(preview.receipt.total, currency)}
-              </span>
+              <span className="owes__amount">{formatAmount(preview.receipt.total, currency)}</span>
             </li>
           </ul>
         ) : null}

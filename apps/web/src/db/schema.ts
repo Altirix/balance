@@ -5,7 +5,7 @@ import type { ClientEvent, StoredEvent } from '@balance/schema';
 export const DB_NAME = 'balance';
 
 /** Current schema version. Bump and add an upgrade step for every store change. */
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 /** `groups`: one row per group on this device. The token lives here and nowhere else. */
 export interface GroupRow {
@@ -28,15 +28,31 @@ export interface MetaRow {
 /** `events`: the confirmed log. Indexed by [group_id+seq] and [group_id+entity_id]. */
 export type EventRow = StoredEvent;
 
-/** `outbox`: pending events with their push state. */
-export type OutboxState = 'pending' | 'sending' | 'error';
+/**
+ * `outbox`: local events with their push state (02 Architecture 6a). Writers add rows with
+ * `state: 'pending'`; only the sync engine (src/sync) moves them on. `pending` and `sending` wait
+ * for the server; `confirmed` is stored on the server and leaves the outbox when the pull brings
+ * it into `events`; `rejected` is refused by the server and stays for the member to see.
+ * `error` is a legacy value from version 1 and means `pending`.
+ */
+export type OutboxState = 'pending' | 'sending' | 'error' | 'confirmed' | 'rejected';
+/** One outbox row. Fields after `event` are optional, so rows from version 1 stay valid. */
 export type OutboxRow = {
   id: string;
   group_id: string;
   local_order: number;
   state: OutboxState;
+  /** Server reason of a rejected event (display only), else null. */
   error: string | null;
   event: ClientEvent;
+  /** Push attempts so far. */
+  attempts?: number;
+  /** Machine-readable reject code, for example `invalid` push code `INVARIANT_VIOLATION`. */
+  error_code?: string | null;
+  /** Server seq of a confirmed event. */
+  seq?: number | null;
+  /** Server conflict flag of a confirmed event (D07). */
+  conflict?: boolean;
 };
 
 /**
@@ -110,7 +126,7 @@ export class BalanceDb extends Dexie {
 
   constructor(name: string = DB_NAME) {
     super(name);
-    this.version(DB_VERSION).stores({
+    this.version(1).stores({
       groups: 'group_id',
       meta: 'key',
       events: 'id, [group_id+seq], [group_id+entity_id]',
@@ -126,6 +142,19 @@ export class BalanceDb extends Dexie {
       rates: '[date+base+quote]',
       conflicts: 'event_id, group_id, seen',
     });
+    // Version 2: outbox rows gain push fields and states (src/sync). No index changes.
+    this.version(2)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('outbox')
+          .toCollection()
+          .modify((row: OutboxRow) => {
+            if (row.state === 'error' || row.state === 'sending') row.state = 'pending';
+            row.attempts ??= 0;
+            row.error_code ??= null;
+          }),
+      );
   }
 }
 

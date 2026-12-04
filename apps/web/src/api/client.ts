@@ -1,4 +1,12 @@
-import { PullResponse, type ClientEvent, type StoredEvent } from '@balance/schema';
+import {
+  EVENTS_REJECTED_CODE,
+  PullResponse,
+  PushRejectedResponse,
+  PushResponse,
+  type ClientEvent,
+  type PushResult,
+  type StoredEvent,
+} from '@balance/schema';
 import { API_BASE_URL, API_PREFIX } from '../config';
 
 /** Why a call failed. `network`: no answer. `http`: the server refused. `response`: bad reply. */
@@ -50,6 +58,17 @@ function errorCode(body: unknown): string {
 
 /** One JSON request. No retries: callers decide. Never logs the token. */
 async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
+  const { status, ok, json } = await send(path, options);
+  if (!ok) throw new ApiError('http', status, errorCode(json));
+  if (json === undefined) throw new ApiError('response', status, 'invalid_response');
+  return json;
+}
+
+/** One JSON request that returns the status with the body. Throws only for no answer. */
+async function send(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ status: number; ok: boolean; json: unknown }> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.token !== undefined) headers.Authorization = `Bearer ${options.token}`;
   const init: RequestInit = { method: options.method ?? 'GET', headers };
@@ -72,9 +91,7 @@ async function request(path: string, options: RequestOptions = {}): Promise<unkn
   } catch {
     json = undefined;
   }
-  if (!response.ok) throw new ApiError('http', response.status, errorCode(json));
-  if (json === undefined) throw new ApiError('response', response.status, 'invalid_response');
-  return json;
+  return { status: response.status, ok: response.ok, json };
 }
 
 /** Group metadata from `GET /v1/groups/{id}`. */
@@ -195,4 +212,41 @@ export async function createGroup(
     headSeq: typeof json.head_seq === 'number' ? json.head_seq : events.length,
     seqById,
   };
+}
+
+/**
+ * Reply to a push. `accepted` (200): every new event is stored. `rejected` (422
+ * `events_rejected`): nothing new is stored; each result says why. Results are in push order.
+ */
+export type PushOutcome =
+  | { kind: 'accepted'; results: PushResult[]; headSeq: number }
+  | { kind: 'rejected'; results: PushResult[]; headSeq: number };
+
+/**
+ * `POST /v1/groups/{id}/events`: push up to `MAX_PUSH_EVENTS` client events, atomic and
+ * idempotent by event ID (D06). Any other non-2xx answer throws `ApiError`.
+ */
+export async function pushEvents(
+  groupId: string,
+  token: string,
+  events: readonly ClientEvent[],
+  signal?: AbortSignal,
+): Promise<PushOutcome> {
+  const { status, ok, json } = await send(`/groups/${encodeURIComponent(groupId)}/events`, {
+    method: 'POST',
+    token,
+    body: { events },
+    ...(signal ? { signal } : {}),
+  });
+  if (ok) {
+    const parsed = PushResponse.safeParse(json);
+    if (!parsed.success) throw new ApiError('response', status, 'invalid_response');
+    return { kind: 'accepted', results: parsed.data.results, headSeq: parsed.data.head_seq };
+  }
+  if (status === 422 && errorCode(json) === EVENTS_REJECTED_CODE) {
+    const parsed = PushRejectedResponse.safeParse(json);
+    if (!parsed.success) throw new ApiError('response', status, 'invalid_response');
+    return { kind: 'rejected', results: parsed.data.results, headSeq: parsed.data.head_seq };
+  }
+  throw new ApiError('http', status, errorCode(json));
 }

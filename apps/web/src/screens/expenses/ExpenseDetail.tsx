@@ -53,7 +53,11 @@ export function ExpenseDetail() {
   return (
     <section aria-labelledby="screen-title">
       <div className="screen-top">
-        <Link className="button button--secondary screen-top__back" to="/expenses" aria-label={t.expenses.common.back}>
+        <Link
+          className="button button--secondary screen-top__back"
+          to="/expenses"
+          aria-label={t.expenses.common.back}
+        >
           {'‹'}
         </Link>
         <h1 id="screen-title">{data.title}</h1>
@@ -148,14 +152,13 @@ export function ExpenseDetail() {
         >
           <h2 id="confirm-title">{d.confirmTitle}</h2>
           <p id="confirm-body">{d.confirmBody}</p>
-          {failed ? <Notice tone="error" role="alert">{d.deleteFailed}</Notice> : null}
+          {failed ? (
+            <Notice tone="error" role="alert">
+              {d.deleteFailed}
+            </Notice>
+          ) : null}
           <div className="button-row">
-            <button
-              type="button"
-              className="button"
-              disabled={busy}
-              onClick={() => void remove()}
-            >
+            <button type="button" className="button" disabled={busy} onClick={() => void remove()}>
               {d.confirmYes}
             </button>
             <button
@@ -174,7 +177,11 @@ export function ExpenseDetail() {
           <Link className="button" to={`/expenses/${record.id}/edit`}>
             {d.edit}
           </Link>
-          <button type="button" className="button button--secondary" onClick={() => setConfirming(true)}>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => setConfirming(true)}
+          >
             {d.delete}
           </button>
         </div>

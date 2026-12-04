@@ -21,10 +21,7 @@ import {
   memberName,
   selectableMembers,
 } from '../../features/expenses/members';
-import {
-  useExpenseScreenContext,
-  type ExpenseScreenContext,
-} from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { Avatar, MoneyField, Notice, Switch } from './fields';
 import { amountMessage, splitProblem, titleMessage } from './messages';
 import { SplitEditor } from './SplitEditor';
@@ -137,7 +134,8 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     (attempted || evaluation.amountError.error !== 'empty')
       ? amountMessage(evaluation.amountError.error, evaluation.amountError.digits, currency)
       : null;
-  const titleError = attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null;
+  const titleError =
+    attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null;
   const dateError = attempted && evaluation.dateError ? f.errors.date : null;
   const payerError = attempted && evaluation.payerError ? f.errors.payer : null;
   const splitError =

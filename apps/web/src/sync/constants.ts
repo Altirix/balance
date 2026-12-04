@@ -1,0 +1,55 @@
+import { MAX_PULL_LIMIT, MAX_PUSH_EVENTS } from '@balance/schema';
+
+/** Most events in one push: the server limit. */
+export const PUSH_BATCH_MAX_EVENTS = MAX_PUSH_EVENTS;
+
+/**
+ * Most payload bytes in one push, counted as the server counts them (compact JSON of each
+ * payload plus `PUSH_EVENT_OVERHEAD_BYTES`). Kept below the server default of 262,144.
+ */
+export const PUSH_BATCH_MAX_BYTES = 240_000;
+
+/** Fixed bytes the server adds for each event when it measures a push. */
+export const PUSH_EVENT_OVERHEAD_BYTES = 256;
+
+/** Events asked for in each pull. */
+export const PULL_PAGE_LIMIT = MAX_PULL_LIMIT;
+
+/** Guard against a server that never stops saying `has_more` in one sync run. */
+export const PULL_MAX_PAGES = 1_000;
+
+/** Guard against a push loop that makes no progress in one sync run. */
+export const PUSH_MAX_ROUNDS = 1_000;
+
+/** First retry delay after a failed sync, in milliseconds. */
+export const BACKOFF_BASE_MS = 1_000;
+
+/** Longest retry delay, in milliseconds. */
+export const BACKOFF_MAX_MS = 5 * 60_000;
+
+/**
+ * Share of each delay that is random (equal jitter): the delay is between
+ * `(1 - BACKOFF_JITTER)` and 1 times the exponential value.
+ */
+export const BACKOFF_JITTER = 0.5;
+
+/** Failures in a row before the pill shows "Cannot sync. Retry". */
+export const FAILURES_BEFORE_ERROR = 3;
+
+/**
+ * Failures in a row before automatic retries stop. A trigger (online, visible tab, new local
+ * change, or the Retry tap) starts again from zero.
+ */
+export const MAX_AUTO_RETRIES = 8;
+
+/** Pull interval while the tab is visible, in milliseconds. SSE replaces it in M3. */
+export const PERIODIC_PULL_MS = 60_000;
+
+/** Lifetime of the IndexedDB sync lease when Web Locks are missing, in milliseconds. */
+export const LOCK_LEASE_MS = 30_000;
+
+/** Wait before trying again when another tab holds the sync lock, in milliseconds. */
+export const LOCK_BUSY_RETRY_MS = 2_000;
+
+/** Prefix of the Web Lock name and of the lease key in `meta`. One lock for each group. */
+export const LOCK_NAME_PREFIX = 'balance-sync:';
