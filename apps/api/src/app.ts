@@ -1,18 +1,25 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
-import type { ApiConfig } from './config';
+import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig } from './config';
 import type { Database } from './db/client';
 import { errorBody } from './http/errors';
 import { eventRoutes } from './routes/events';
 import { groupRoutes } from './routes/groups';
+import { cors } from './security/cors';
+import { createRateLimits } from './security/rate-limit';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
 
 export type { ErrorBody } from './http/errors';
 
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
-  config: Pick<ApiConfig, 'maxBodyBytes' | 'version'>;
+  config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
+    Partial<Pick<ApiConfig, 'trustProxy' | 'corsAllowedOrigins'>>;
+  /** Rate limits and group quota. Defaults to `DEFAULT_LIMITS`. Tests may pass looser ones. */
+  limits?: LimitsConfig;
+  /** Clock in milliseconds for the rate limiters. For tests. */
+  now?: () => number;
   db: Database;
   /**
    * Called with each unhandled error before the generic 500. Report only safe fields: database
@@ -30,7 +37,16 @@ export const API_PREFIX = '/v1';
 export function createApp(deps: AppDeps): Hono {
   const { config, db } = deps;
   const loader = deps.stateLoader ?? createFoldingStateLoader();
+  const limits = deps.limits ?? DEFAULT_LIMITS;
+  const rate = createRateLimits({
+    limits: limits.rate,
+    trustProxy: config.trustProxy ?? false,
+    now: deps.now,
+  });
   const app = new Hono();
+
+  // Same-origin by default. Self-hosters that split origins list them in config.
+  app.use('*', cors(config.corsAllowedOrigins ?? []));
 
   app.use('*', async (c, next) => {
     await next();
@@ -49,8 +65,13 @@ export function createApp(deps: AppDeps): Hono {
 
   const v1 = new Hono();
   v1.get('/healthz', (c) => c.json({ status: 'ok', version: config.version }));
-  v1.route('/', groupRoutes(db, loader));
-  v1.route('/', eventRoutes(db, loader));
+  // Failed auth budget for every route but the health check. Health must work for monitors.
+  v1.use('*', async (c, next) =>
+    c.req.path === `${API_PREFIX}/healthz` ? next() : rate.authFailure(c, next),
+  );
+  v1.on('POST', '/groups', rate.groupCreate);
+  v1.route('/', groupRoutes(db, loader, limits.quota));
+  v1.route('/', eventRoutes(db, loader, limits.quota, rate));
   app.route(API_PREFIX, v1);
 
   app.notFound((c) => c.json(errorBody('not_found', 'Route not found.'), 404));

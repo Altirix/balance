@@ -5,6 +5,8 @@ import type { Database } from '../db/client';
 import { appendEvents, GroupNotFoundError, readEvents, toStoredEventJson } from '../db/event-store';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
+import type { RateLimits } from '../security/rate-limit';
+import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { toPushResult } from '../sync/wire';
 
@@ -17,19 +19,25 @@ export const EVENTS_PATH = '/groups/:id/events';
  * `GET /groups/:id/events?after=&limit=` pulls one page of the log in seq order.
  * A token for another group, or a path ID that is not its group, gets the uniform 401.
  */
-export function eventRoutes(db: Database, loader: GroupStateLoader): Hono<GroupAuthEnv> {
+export function eventRoutes(
+  db: Database,
+  loader: GroupStateLoader,
+  quota: GroupQuota,
+  limits: Pick<RateLimits, 'push' | 'pull'>,
+): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
   routes.use(EVENTS_PATH, groupAuth(db));
 
-  routes.post(EVENTS_PATH, async (c) => {
+  routes.post(EVENTS_PATH, limits.push, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const parsed = await parseJsonBody(c, PushRequest);
     if (!parsed.ok) return parsed.response;
     let outcome;
     try {
-      outcome = await appendEvents(db, group.id, parsed.data.events, { loader });
+      outcome = await appendEvents(db, group.id, parsed.data.events, { loader, quota });
     } catch (err) {
+      if (err instanceof QuotaExceededError) return quotaResponse(c, err);
       // The group was purged after auth: the token no longer opens a group.
       if (err instanceof GroupNotFoundError) return unauthorized(c);
       throw err;
@@ -46,7 +54,7 @@ export function eventRoutes(db: Database, loader: GroupStateLoader): Hono<GroupA
     return c.json({ results, head_seq: outcome.headSeq }, 200);
   });
 
-  routes.get(EVENTS_PATH, async (c) => {
+  routes.get(EVENTS_PATH, limits.pull, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const query = PullQuery.safeParse(c.req.query());

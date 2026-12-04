@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import type { ProjectionState } from '../../src/index';
+import { allocate, type ProjectionState } from '../../src/index';
 import {
   body,
   expensePayload,
@@ -40,10 +40,14 @@ function pick<T>(items: readonly T[], n: number): T | undefined {
   return items.length === 0 ? undefined : items[n % items.length];
 }
 
-/** Splits `amount` evenly over `ids` (trunc toward 0, remainder to the first). */
+/** Splits `amount` equally over `ids` as the equal method does (D10), so shares match the split. */
 function evenShares(amount: number, ids: readonly string[]): [string, number][] {
-  const q = Math.trunc(amount / ids.length);
-  return ids.map((id, i) => [id, i === 0 ? amount - q * (ids.length - 1) : q]);
+  const parts = allocate(
+    amount,
+    ids,
+    ids.map(() => 1),
+  );
+  return ids.map((id, i) => [id, parts[i] as number]);
 }
 
 /** Foreign-currency expense with a provisional rate `rate` (integer factor). */

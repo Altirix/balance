@@ -37,6 +37,7 @@ export {
   splitMemberIds,
   validateExpenseInvariants,
   validateMemberPeriods,
+  validateSharesMatchSplit,
   validateSplitInvariants,
   type ExpenseInvariantOptions,
 } from './invariants';

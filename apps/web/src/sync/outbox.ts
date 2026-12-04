@@ -1,0 +1,195 @@
+import type { ClientEvent, PushResult, StoredEvent } from '@balance/schema';
+import type { BalanceDb, OutboxRow, OutboxState } from '../db/schema';
+import { PUSH_EVENT_OVERHEAD_BYTES } from './constants';
+
+const MAX_ORDER = Number.MAX_SAFE_INTEGER;
+
+/** States that wait for a push. `sending` after a reload means the reply was never read. */
+const WAITING: ReadonlySet<OutboxState> = new Set<OutboxState>(['pending', 'sending', 'error']);
+
+/** True when the row still needs a push. */
+export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
+  return WAITING.has(row.state);
+}
+
+/** Outbox rows of one group in local order, every state. */
+export function loadGroupOutbox(db: BalanceDb, groupId: string): Promise<OutboxRow[]> {
+  return db.outbox
+    .where('[group_id+local_order]')
+    .between([groupId, 0], [groupId, MAX_ORDER], true, true)
+    .toArray();
+}
+
+/** Rows of one group that wait for the server: the "n waiting" count of the pill. */
+export async function countWaiting(db: BalanceDb, groupId: string): Promise<number> {
+  return (await loadGroupOutbox(db, groupId)).filter(isWaiting).length;
+}
+
+/** Bytes the server counts for one event in a push: compact payload JSON plus row overhead. */
+export function eventBytes(event: ClientEvent): number {
+  return new TextEncoder().encode(JSON.stringify(event.payload)).length + PUSH_EVENT_OVERHEAD_BYTES;
+}
+
+/**
+ * Next batch in local order: waiting rows only, at most `maxEvents`, and within `maxBytes`
+ * (the first row always goes, so one large event can still be sent alone). Rows that do not wait
+ * are skipped; they never block the rows behind them.
+ */
+export function selectBatch(
+  rows: readonly OutboxRow[],
+  maxEvents: number,
+  maxBytes: number,
+): OutboxRow[] {
+  const batch: OutboxRow[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    if (!isWaiting(row)) continue;
+    const size = eventBytes(row.event);
+    if (batch.length > 0 && (batch.length >= maxEvents || bytes + size > maxBytes)) break;
+    batch.push(row);
+    bytes += size;
+  }
+  return batch;
+}
+
+/**
+ * Marks waiting rows as `sending` and counts the attempt, in one transaction. Returns the events
+ * of the rows that still wait, in the given order; rows that a pull or another tab moved on are
+ * left out.
+ */
+export async function markSending(db: BalanceDb, ids: readonly string[]): Promise<ClientEvent[]> {
+  return db.transaction('rw', db.outbox, async () => {
+    const rows = await db.outbox.bulkGet([...ids]);
+    const events: ClientEvent[] = [];
+    for (const row of rows) {
+      if (row === undefined || !isWaiting(row)) continue;
+      await db.outbox.update(row.id, { state: 'sending', attempts: (row.attempts ?? 0) + 1 });
+      events.push(row.event);
+    }
+    return events;
+  });
+}
+
+/** Puts `sending` rows back to `pending` after a push without a usable reply. */
+export async function revertSending(db: BalanceDb, ids: readonly string[]): Promise<void> {
+  await db.transaction('rw', db.outbox, async () => {
+    for (const row of await db.outbox.bulkGet([...ids])) {
+      if (row?.state === 'sending') await db.outbox.update(row.id, { state: 'pending' });
+    }
+  });
+}
+
+/** What one push reply did to the outbox. */
+export interface PushTally {
+  /** Stored on the server (`inserted` or `duplicate`). */
+  confirmed: number;
+  /** Conflicts among the confirmed events (D07). */
+  conflicts: number;
+  /** Refused for good (`invalid`, `id_reuse`). */
+  rejected: number;
+  /** Valid but not stored because another event failed; pending again. */
+  aborted: number;
+  /** Refused by the group quota; pending again. */
+  quota: number;
+  /** Sent but missing from the reply, or a reply that makes no sense; pending again. */
+  unknown: number;
+}
+
+/**
+ * Applies a push reply to the outbox in ONE transaction. Confirmed events become `confirmed`
+ * with their seq and conflict flag (or leave the outbox if a pull already stored them); the
+ * pull then moves them into the log, so the log stays a gapless prefix of the server log.
+ * `invalid` and `id_reuse` become `rejected` and are kept. Everything else goes back to
+ * `pending` for a later push with the same event IDs.
+ */
+export async function applyPushResults(
+  db: BalanceDb,
+  groupId: string,
+  sentIds: readonly string[],
+  results: readonly PushResult[],
+): Promise<PushTally> {
+  const byId = new Map(results.map((r) => [String(r.id), r]));
+  const tally: PushTally = {
+    confirmed: 0,
+    conflicts: 0,
+    rejected: 0,
+    aborted: 0,
+    quota: 0,
+    unknown: 0,
+  };
+  await db.transaction('rw', db.outbox, db.events, async () => {
+    for (const id of sentIds) {
+      const row = await db.outbox.get(id);
+      if (row === undefined || row.group_id !== groupId || !isWaiting(row)) continue;
+      const r = byId.get(id);
+      const status = r?.status;
+      if (r !== undefined && (status === 'inserted' || status === 'duplicate') && r.seq !== null) {
+        tally.confirmed += 1;
+        if (r.conflict) tally.conflicts += 1;
+        if ((await db.events.get(id)) !== undefined) {
+          await db.outbox.delete(id);
+        } else {
+          await db.outbox.update(id, {
+            state: 'confirmed',
+            seq: r.seq,
+            conflict: r.conflict,
+            error: null,
+            error_code: null,
+          });
+        }
+      } else if (r !== undefined && (status === 'invalid' || status === 'id_reuse')) {
+        tally.rejected += 1;
+        await db.outbox.update(id, {
+          state: 'rejected',
+          error: r.reason,
+          error_code: r.code ?? r.status,
+        });
+      } else {
+        if (status === 'aborted') tally.aborted += 1;
+        else if (status === 'quota') tally.quota += 1;
+        else tally.unknown += 1;
+        await db.outbox.update(id, { state: 'pending' });
+      }
+    }
+  });
+  return tally;
+}
+
+/** Marks one waiting row as rejected without a server verdict, for example a broken event. */
+export async function rejectLocally(db: BalanceDb, id: string, code: string): Promise<void> {
+  await db.transaction('rw', db.outbox, async () => {
+    const row = await db.outbox.get(id);
+    if (row !== undefined && isWaiting(row)) {
+      await db.outbox.update(id, { state: 'rejected', error: null, error_code: code });
+    }
+  });
+}
+
+/** Removes a rejected row after the member saw it (02 Architecture 6a: Rejected to Discarded). */
+export async function discardRejected(db: BalanceDb, id: string): Promise<void> {
+  await db.transaction('rw', db.outbox, async () => {
+    const row = await db.outbox.get(id);
+    if (row?.state === 'rejected') await db.outbox.delete(id);
+  });
+}
+
+const SERVER_FIELDS = new Set(['seq', 'entity_version', 'conflict', 'server_ts']);
+
+function canonicalJson(value: unknown, top = false): string {
+  if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([k, v]) => v !== undefined && !(top && SERVER_FIELDS.has(k)))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * True when a stored event is the same client event: every client field equal, server fields
+ * ignored. The server compares the same content to tell `duplicate` from `id_reuse` (I03).
+ */
+export function sameClientEvent(a: StoredEvent | ClientEvent, b: StoredEvent | ClientEvent): boolean {
+  return canonicalJson(a, true) === canonicalJson(b, true);
+}

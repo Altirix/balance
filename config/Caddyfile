@@ -1,0 +1,43 @@
+# Balance edge: TLS, the built web app, and the /v1 proxy to the API.
+# Set SITE_ADDRESS to your domain. The default is for local tests only.
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	# No access log. Client IPs stay out of files (07 Privacy).
+	log {
+		output discard
+	}
+
+	import security-headers.caddy
+
+	# The API. Caddy sets X-Forwarded-For to the client IP and drops any value the client sent.
+	# Set TRUST_PROXY=true for the API only when this proxy is the only way in.
+	handle /v1/* {
+		# Flush at once so Server-Sent Events are not buffered.
+		reverse_proxy {$API_UPSTREAM:api:8787} {
+			flush_interval -1
+		}
+	}
+
+	root * {$WEB_ROOT:/srv/web}
+
+	# Hashed files never change under the same name. A missing one is a plain 404.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		# The group link page must never be cached. The link fragment stays on the device.
+		@group path /g /g/*
+		header @group Cache-Control "no-store"
+
+		# The app shell and the service worker must be checked on every load.
+		@shell path / /index.html /sw.js /manifest.webmanifest
+		header @shell Cache-Control "no-cache"
+
+		# Client routes such as /g and /new serve index.html.
+		try_files {path} /index.html
+		file_server
+	}
+}

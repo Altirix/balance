@@ -18,6 +18,7 @@ import {
 } from '../db/event-store';
 import { errorBody } from '../http/errors';
 import { parseJsonBody } from '../http/request';
+import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { toPushResult, type PushResultJson } from '../sync/wire';
 
@@ -53,7 +54,11 @@ export const INVALID_TOKEN_CODE = 'invalid_token';
  * `POST /groups` creates a group with a client-made token (D01), retry safe;
  * `GET /groups/:id` returns group metadata for the group of the bearer token.
  */
-export function groupRoutes(db: Database, loader: GroupStateLoader): Hono<GroupAuthEnv> {
+export function groupRoutes(
+  db: Database,
+  loader: GroupStateLoader,
+  quota: GroupQuota,
+): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
 
   routes.post('/groups', async (c) => {
@@ -86,7 +91,7 @@ export function groupRoutes(db: Database, loader: GroupStateLoader): Hono<GroupA
             date: localDate(event.payload.time_zone),
           },
         },
-        { loader },
+        { loader, quota },
       );
     } catch (err) {
       if (err instanceof GroupExistsError) {
@@ -103,6 +108,8 @@ export function groupRoutes(db: Database, loader: GroupStateLoader): Hono<GroupA
           head_seq: 0,
         };
         return c.json(body, 422);
+      } else if (err instanceof QuotaExceededError) {
+        return quotaResponse(c, err);
       } else {
         throw err;
       }
