@@ -120,19 +120,19 @@ This file is the source of truth. All other documents obey it.
 | Deploy | Docker Compose. Each config in its own file. |
 | Test | Vitest, fast-check (property tests for money), Playwright |
 
-## 7. Open decisions (owner: product owner)
+## 7. Closed and open decisions
 
-| # | Question | Recommendation |
-|---|---|---|
-| O1 | Licence | AGPL-3.0, self-hostable |
-| O2 | Funding without ads or paywalls | Donations, optional paid hosting for scan volume |
-| O3 | Inactive group retention | Delete after 24 months with a warning banner |
-| O4 | End-to-end encryption | Not in v1. It blocks server recurring bills and scan. |
-| O5 | Second rate provider | Select in M3 |
-| O6 | Frontend framework | React (recommended) or SvelteKit |
-| O7 | Base currency change after group creation | Not in v1 |
-| O8 | Receipt images go to an external vision model provider | Accept, with consent for each scan (D20) |
-| O9 | Log snapshots for fast first load of large groups | Add when a group passes 5,000 events |
+| # | Question | Status | Decision |
+|---|---|---|---|
+| O1 | Licence | Closed | AGPL-3.0, self-hostable |
+| O2 | Funding without ads or paywalls | Closed | Donations. A scan quota for each group limits cost. |
+| O3 | Inactive group retention | Closed | Delete after 24 months with a warning banner |
+| O4 | End-to-end encryption | Closed | Not in v1. It blocks server recurring bills and scan. |
+| O5 | Second rate provider | Open | Select in M3 |
+| O6 | Frontend framework | Closed | React |
+| O7 | Base currency change after group creation | Closed | Not in v1 |
+| O8 | Receipt images go to an external vision model provider | Closed | Accept, with consent for each scan (D20) |
+| O9 | Log snapshots for fast first load of large groups | Closed | Add when a group passes 5,000 events |
 
 ## 8. Agent model rule for work units
 
