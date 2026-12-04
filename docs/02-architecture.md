@@ -135,6 +135,46 @@ Choice: the token is in the URL fragment. Format: `https://host/g#t=<token>&g=<g
 
 A 128-bit random token needs no slow hash. SHA-256 gives a direct index lookup.
 
+### 4a. Group PIN and link rotation (D03, D26)
+
+| Secret | Made by | On the device | On the server | Sent as |
+|---|---|---|---|---|
+| Group token | Device (128 bits) | `groups.token` in IndexedDB | SHA-256 in `groups.token_hash` | `Authorization: Bearer` |
+| Group PIN | Member (6 to 12 digits) | Never stored | scrypt with salt in `groups.pin_hash` | JSON body of PIN calls only |
+| PIN grant | Device (128 bits) | `groups.grant` in IndexedDB | SHA-256 in `pin_grants`, one row for each group and device | `X-Pin-Grant` header |
+
+| Event | Effect |
+|---|---|
+| PIN set or changed | Every grant is revoked. The device that made the change keeps a new grant. |
+| PIN removed | Every grant is revoked. The token alone opens the group. |
+| Link rotated | The token hash is replaced in one transaction. The old token gets 401 at once. Every grant is revoked. The rotating device keeps a new grant. The group PIN budget is refilled. |
+| Wrong PIN | One token from the PIN budget of the IP and of the group. A right PIN gives the token back. |
+
+A device makes a new token or grant and saves it in `next_token` or `next_grant` before the call. A lost answer cannot lose the key: on the next 401 or 403 the device tries the saved pair and keeps it when the server accepts it. A rotation retry with the new token as Bearer is a no-op success.
+
+```mermaid
+sequenceDiagram
+  actor A as Member on device A
+  participant DA as Device A
+  participant API as API
+  participant DB as Postgres
+  participant DBB as Device B
+  A->>DA: Get a new link
+  DA->>DA: Make token N and grant G, save as next pair
+  DA->>API: POST /groups/{id}/link, Bearer old token, grant, body N and G
+  API->>DB: Lock group row, check token and grant, set token hash, delete grants, store G
+  API-->>DA: 200 pin_set
+  DA->>DA: Use N and G, outbox unchanged
+  DBB->>API: Push with old token
+  API-->>DBB: 401
+  DBB->>DBB: Held, show paste field
+  DBB->>API: Paste new link, GET /groups/{id} with N
+  API-->>DBB: 403 pin_required
+  DBB->>API: POST /groups/{id}/unlock, PIN and new grant
+  API-->>DBB: 200
+  DBB->>API: Push held outbox with N and grant
+```
+
 ## 5. Sequence diagrams
 
 ### 5a. Open group link first time and select member
@@ -378,7 +418,7 @@ stateDiagram-v2
   Sending --> Pending : network error, backoff
   Sending --> Rejected : validation error 4xx
   Sending --> Held : auth error 401 or 403
-  Held --> Pending : token valid again
+  Held --> Pending : new link pasted or PIN entered
   Rejected --> Discarded : member discards
   Rejected --> Pending : member fixes, new event replaces it
   Confirmed --> [*] : moved to log
@@ -389,7 +429,7 @@ stateDiagram-v2
 |---|---|---|
 | Pending, Sending, Blocked | Yes | Offline or syncing |
 | Rejected | No | Error with reason |
-| Held | Yes | Link not valid |
+| Held | Yes | Link not valid, or PIN needed |
 | Confirmed | Yes, from log | None |
 
 A conflict is not a rejection. The server accepts it and sets the conflict flag.
@@ -442,6 +482,10 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | POST | `/scan` | Receipt image to scan job. Returns 202 and a job ID. Image not stored. | Group token, scan quota |
 | GET | `/scan/{job}` | Job status. Returns the draft when done. Draft is deleted after the first read. | Group token |
 | GET | `/export?format=json\|csv` | Full log as JSON or projection as CSV. PDF is built on the client. | Group token |
+| POST | `/groups/{id}/unlock` | Body: PIN, new grant, device ID. A right PIN stores the grant. | Group token, PIN budget |
+| POST | `/groups/{id}/pin` | Set or change the PIN. Body: current PIN (when set), new PIN, new grant, device ID. Revokes all grants. | Group token and grant, PIN budget |
+| POST | `/groups/{id}/pin/remove` | Remove the PIN. Body: current PIN. Revokes all grants. | Group token and grant, PIN budget |
+| POST | `/groups/{id}/link` | Rotate the link (D26). Body: new token, new grant, device ID. Revokes all grants. | Group token and grant |
 | GET | `/healthz` | Liveness. | None |
 
 | Push result status | Meaning | Client action |
@@ -462,7 +506,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Group link leak (chat forward, screenshot) | PIN option (D03). Immutable log and rollback undo damage (D05). Activity log shows device IDs. A member can rotate the link (D26). |
 | Token leak by URL path, query, or Referer | Token only in the fragment. `Referrer-Policy: no-referrer`. Fragment removed after load. API reads token only from header. Logs redact `Authorization`. |
 | Token brute force | 128-bit random token. Rate limit on failed auth for each IP. Same 401 for all failures. |
-| PIN brute force | Attempt limit for each group and device. Exponential backoff. PIN hash with Argon2id. |
+| PIN brute force | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP (`config/limits.json`). A device with a grant never needs the budget, so a stranger cannot lock it out. Rotation refills the group budget. PIN hash with scrypt and a salt. Constant-time compares. |
 | Upload abuse | Max 2 MB for each file. Magic byte check for WebP and JPEG. Group storage quota (D25). `X-Content-Type-Options: nosniff`. Files served with `Content-Disposition: attachment` unless image. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Cells that start with `=`, `+`, `-`, `@` get a leading quote. |
@@ -472,7 +516,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
 | Quota exhaustion and DoS | Rate limits for events, scans, and uploads for each group and IP. Body size limits. Page limit 500. SSE connection limit for each group. |
 | Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |
-| Lost or stolen device | "Leave group on this device" clears IndexedDB data for that group. |
+| Lost or stolen device | "Leave group on this device" clears the token, grant, and data of that group in IndexedDB. Another member can rotate the link. |
 | Server data exposure | Only token hashes stored. TLS everywhere. Data is not end-to-end encrypted (O4). |
 | Third-party tracking | No third-party scripts. CSP `default-src 'self'` (D24). |
 

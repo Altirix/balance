@@ -23,7 +23,8 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | Group name, member names | Server database and device | Show the group | Until group delete, or inactive limit (O3) | Link holders, server operator |
 | Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
 | Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
-| Group PIN (when set) | Server stores a salted hash | Guard a leaked link | Until changed or group delete | Nobody (hash only) |
+| Group PIN (when set) | Server stores a salted scrypt hash. Devices never store it. | Guard a leaked link | Until changed or group delete | Nobody (hash only) |
+| PIN grant | Device keeps it. Server stores its SHA-256 hash with the device ID and a date. | Skip the PIN on a device that entered it | Until PIN change, PIN removal, link rotation, or group delete | Nobody (hash only) |
 | Device ID | Device and event records | Mark who made each event (D02) | Same as group | Link holders, server operator |
 | Selected member | Device only | Skip "Who are you?" | Until the user clears site data | The user |
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
@@ -78,16 +79,18 @@ flowchart LR
 | What can a holder do? | Read all data. Add and edit expenses. Record settlements. Roll back events. Upload attachments. Change member names. |
 | What can a holder not do? | Read other groups. Read the token hash. Erase the log by rollback (D05). |
 | Who is a holder in the log? | The member the holder selects. The server does not check it. A holder can act as any member. |
-| What does the PIN add? | A device that opens the link must enter the PIN first (D03). |
+| What does the PIN add? | A device that opens the link must enter the PIN first (D03). The PIN is a guard, not encryption. The server operator can still read the data. |
+| What does "Leave group on this device" do? | It removes the token, grant, and group data from this device only. It warns first when changes are not sent yet. |
 | What if the link leaks? | Follow the steps below. |
 
 ```mermaid
 flowchart TD
     L["Link leaks"] --> P["Set a PIN (D03)"]
-    P --> R["Rotate the link in settings"]
-    R --> O["Old link stops working"]
+    P --> R["Get a new link in Settings"]
+    R --> O["Old link stops working and all PIN grants end"]
     O --> S["Share the new link with members only"]
-    S --> A["Check the activity log for unknown changes"]
+    S --> M["Members paste the new link and enter the PIN"]
+    M --> A["Check the activity log for unknown changes"]
     A --> B{"Bad events found?"}
     B -- "yes" --> RB["Roll back to a clean state (D05)"]
     B -- "no" --> DONE["Done"]
@@ -105,7 +108,10 @@ flowchart TD
 | No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Review after v1. |
 | Server operator access | A self-hoster or host admin with database access can read events. | Self-host is possible. Licence per O1. |
 | IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | Compose files disable reverse proxy access logs by default. |
-| Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation (M2-14). |
+| Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation (M2-14) exist. |
+| A link holder can set a PIN | A holder of a leaked link with no PIN set can set a PIN and lock out members who have no grant. | Same trust as today: a holder can already change all data. The operator can clear `pin_hash`. |
+| Wrong PINs can block new devices for a while | A holder of a leaked link can use up the group PIN budget. Devices that already entered the PIN are not affected. | A member with a grant rotates the link. That refills the budget. |
+| Grant device ID is a claim | A PIN holder can claim another device ID and replace that device's grant. That device then asks for the PIN again. | Accepted. |
 | Link exposure outside our control | Chat apps, browser history, and screenshots can expose a link. | `Referrer-Policy: no-referrer`. User advice in the app. |
 | Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). |
 | Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime has no outside route. |
