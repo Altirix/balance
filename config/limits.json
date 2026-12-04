@@ -15,7 +15,10 @@
     "_push": "Event push, counted for each group and for each client IP. Only requests with a valid token count. The IP budget is used first, so a refused IP does not use the group budget.",
     "pullPerGroup": { "max": 600, "windowSeconds": 60 },
     "pullPerIp": { "max": 1200, "windowSeconds": 60 },
-    "_pull": "Event pull, counted for each group and for each client IP. Looser than push."
+    "_pull": "Event pull, counted for each group and for each client IP. Looser than push.",
+    "pinAttemptPerGroup": { "max": 10, "windowSeconds": 900 },
+    "pinAttemptPerIp": { "max": 20, "windowSeconds": 900 },
+    "_pinAttempt": "Optional. Wrong group PIN entries, counted for each group and for each client IP. Strict. A right PIN gives its token back. Only a holder of the group link can try a PIN. A device that already entered the PIN holds a grant and never needs this budget. A link rotation refills the group budget."
   },
   "quota": {
     "_doc": "Storage limits. The group limits are checked inside the push transaction. Counted bytes are an estimate of disk use (payload at 4/3 plus 400 bytes for each event).",
@@ -28,7 +31,9 @@
     "maxInstanceGroups": 100000,
     "_maxInstanceGroups": "Optional. Most groups on the instance. Exact: group creation is serialised. Over it gives 413 instance_full for a new group.",
     "maxInstanceStorageBytes": 10737418240,
-    "_maxInstanceStorageBytes": "Optional. Most counted bytes on the instance, 10 GiB. Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create or a push that adds events. Reads keep working. Set it below your disk size."
+    "_maxInstanceStorageBytes": "Optional. Most counted bytes on the instance, 10 GiB. Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create or a push that adds events. Reads keep working. Set it below your disk size.",
+    "maxPinGrantsPerGroup": 500,
+    "_maxPinGrantsPerGroup": "Optional. Most devices that hold a PIN grant in one group. Over it a new device gets 409 pin_devices_full. A PIN change clears every grant."
   },
   "sync": {
     "_doc": "Optional section.",

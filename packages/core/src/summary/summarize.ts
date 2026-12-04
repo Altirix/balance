@@ -36,7 +36,12 @@ interface CategoryInfo {
  * Resolves an expense category id. A custom category in the state wins, then a seed id, and
  * anything else becomes "other". The id is any string: expenses may carry a UUID or a seed id.
  */
-function resolveCategory(state: SummarySource, id: string): CategoryInfo {
+function resolveCategory(
+  state: SummarySource,
+  rawId: string,
+  aliases?: ReadonlyMap<string, string>,
+): CategoryInfo {
+  const id = aliases?.get(rawId) ?? rawId;
   const custom = Object.hasOwn(state.categories, id) ? state.categories[id] : undefined;
   if (custom !== undefined) {
     return {
@@ -117,7 +122,7 @@ export function summarize(
     if (!inRange(data.expense_date, range)) continue;
     count += 1;
     total += data.base_amount;
-    const info = resolveCategory(state, data.category_id);
+    const info = resolveCategory(state, data.category_id, options.categoryAliases);
     categoryInfo.set(info.categoryId, info);
     add(categoryTotals, info.categoryId, data.base_amount);
     add(categoryCounts, info.categoryId, 1);

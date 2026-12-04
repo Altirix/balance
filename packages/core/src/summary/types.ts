@@ -16,6 +16,11 @@ export interface SummaryOptions {
    * with 0 for months without spending. When false, only months with expenses appear.
    */
   readonly fillEmptyMonths?: boolean;
+  /**
+   * Maps an expense `category_id` to another id before the lookup, for example a legacy fixed
+   * category UUID to a seed id. Ids that are not in the map are used as they are.
+   */
+  readonly categoryAliases?: ReadonlyMap<string, string>;
 }
 
 /** Spending of one category. */

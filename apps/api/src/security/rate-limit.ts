@@ -22,6 +22,8 @@ export interface RateLimiter {
   check(key: string): TakeResult;
   /** Gives one token back, up to the capacity. For work that turned out not to count. */
   refund(key: string): void;
+  /** Fills the bucket of a key again (forgets it). */
+  reset(key: string): void;
   /** Number of keys tracked now. Never above the cap. */
   size(): number;
 }
@@ -97,6 +99,9 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       const tokens = Math.min(capacity, refilled(b, t) + 1);
       if (tokens >= capacity) buckets.delete(key);
       else buckets.set(key, { tokens, at: t });
+    },
+    reset(key) {
+      buckets.delete(key);
     },
     size: () => buckets.size,
   };
@@ -202,6 +207,12 @@ export interface CreateReservation {
   settle(outcome: CreateOutcome): void;
 }
 
+/** A hold on the PIN attempt budgets, made before a PIN check and settled after it. */
+export interface PinAttempt {
+  /** Settles the hold. A right PIN gives both tokens back. Call once. */
+  settle(correct: boolean): void;
+}
+
 /** Middleware set for the API. Build once for each app, so the counters are per process. */
 export interface RateLimits {
   /**
@@ -215,6 +226,17 @@ export interface RateLimits {
    * valid token never reaches it, so this budget cannot lock out a member (F3).
    */
   chargeAuthFailure(c: Context): TakeResult;
+  /**
+   * Holds one PIN attempt from the IP budget, then from the group budget, in one step, before the
+   * slow PIN check. Returns the 429 response when either is empty. Holding first (not checking
+   * after a failure) means a burst of parallel guesses cannot pass a stale check (F16). A right
+   * PIN gives the tokens back, so only wrong PINs use the budgets. Only a holder of the group
+   * token reaches this, and a device with a grant never does, so a stranger cannot lock out
+   * members who already entered the PIN (F3).
+   */
+  reservePinAttempt(c: Context, groupId: string): PinAttempt | Response;
+  /** Refills the PIN budget of a group. Called after a link rotation cut out the old link. */
+  resetPinAttempts(groupId: string): void;
   /** Push budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
   push: MiddlewareHandler<GroupAuthEnv>;
   /** Pull budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
@@ -233,6 +255,8 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const pushIp = make(limits.pushPerIp);
   const pullGroup = make(limits.pullPerGroup);
   const pullIp = make(limits.pullPerIp);
+  const pinGroup = make(limits.pinAttemptPerGroup);
+  const pinIp = make(limits.pinAttemptPerIp);
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter) =>
     createMiddleware<GroupAuthEnv>(async (c, next) => {
@@ -270,6 +294,28 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     chargeAuthFailure(c) {
       // take is atomic. An empty bucket refuses and stays empty.
       return authFail.take(clientIpKey(c, trustedProxyHops));
+    },
+    reservePinAttempt(c, groupId) {
+      const ip = clientIpKey(c, trustedProxyHops);
+      // The IP is first, so an IP that is over its budget does not use the group budget.
+      const r = takeAll([
+        [pinIp, ip],
+        [pinGroup, groupId],
+      ]);
+      if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
+      let settled = false;
+      return {
+        settle(correct) {
+          if (settled) return;
+          settled = true;
+          if (!correct) return;
+          pinIp.refund(ip);
+          pinGroup.refund(groupId);
+        },
+      };
+    },
+    resetPinAttempts(groupId) {
+      pinGroup.reset(groupId);
     },
     push: both(pushGroup, pushIp),
     pull: both(pullGroup, pullIp),

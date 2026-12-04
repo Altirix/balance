@@ -4,6 +4,7 @@ import { useGroupState } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import { formatAmount } from '../../features/settlements/money';
 import {
+  CATEGORY_ALIASES,
   DEFAULT_RANGE_KEY,
   MAX_MONTH_BARS,
   RANGE_KEYS,
@@ -31,7 +32,8 @@ export function Summary() {
   const range = useMemo(() => rangeFor(key, today, custom), [key, today, custom]);
   const backwards = isBackwards(range);
   const result = useMemo(
-    () => (state && !backwards ? summarize(state, range) : null),
+    () =>
+      state && !backwards ? summarize(state, range, { categoryAliases: CATEGORY_ALIASES }) : null,
     [state, range, backwards],
   );
 

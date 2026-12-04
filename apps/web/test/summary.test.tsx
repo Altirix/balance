@@ -5,6 +5,7 @@ import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
+import { categoryIdOf } from '../src/features/expenses/categories';
 import { rangeFor, formatPercent } from '../src/features/summary';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
@@ -173,5 +174,25 @@ describe('summary screen', () => {
     await userEvent.type(screen.getByLabelText(s.customTo), '2030-05-01');
     expect(await screen.findByRole('alert')).toHaveTextContent(s.customBackwards);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('legacy category ids', () => {
+  it('show the seed icon and name', async () => {
+    await seedBalancesGroup({
+      names: ['Ana'],
+      expenses: [
+        {
+          title: 'Shop',
+          date: TODAY,
+          categoryId: categoryIdOf('food'),
+          payers: { Ana: 4000 },
+          shares: { Ana: 4000 },
+        },
+      ],
+    });
+    renderSummary();
+    const table = await screen.findByRole('table', { name: s.categoryTable });
+    expect(within(table).getByRole('row', { name: /Food/ })).toHaveTextContent('🛒');
   });
 });

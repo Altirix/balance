@@ -190,6 +190,17 @@ function source(
 }
 
 describe('summarize with seed ids', () => {
+  it('maps aliased ids to seed categories', () => {
+    const legacy = uid(KIND.entity, 5);
+    const aliases = new Map([[legacy, 'food']]);
+    const s = summarize(
+      source([{ cat: legacy, amount: 600, date: '2026-01-01', a: 0, deleted: false }]),
+      ALL,
+      { categoryAliases: aliases },
+    );
+    expect(s.byCategory[0]).toMatchObject({ categoryId: 'food', icon: '🛒' });
+  });
+
   it('uses seed icons and labels', () => {
     const s = summarize(
       source([{ cat: 'rent', amount: 600, date: '2026-01-01', a: 0, deleted: false }]),

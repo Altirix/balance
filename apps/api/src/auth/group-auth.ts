@@ -1,12 +1,13 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import { PIN_GRANT_HEADER, PIN_REQUIRED_CODE } from '@balance/schema';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { AUTH_CHALLENGE_HEADER, AUTH_HEADER, AUTH_SCHEME } from '../constants';
 import type { Database } from '../db/client';
-import { groups } from '../db/schema/index';
+import { groups, pinGrants } from '../db/schema/index';
 import { errorBody } from '../http/errors';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
-import { hashGroupToken, readBearerToken, tokenHashesEqual } from './token';
+import { hashGroupToken, isGroupTokenFormat, readBearerToken, tokenHashesEqual } from './token';
 
 /** Group that the request token opened. The token hash and PIN hash are not exposed. */
 export interface AuthenticatedGroup {
@@ -15,11 +16,35 @@ export interface AuthenticatedGroup {
   baseCurrency: string;
   timeZone: string;
   headSeq: number;
+  /** True when the group has a PIN (D03). */
+  pinSet: boolean;
+}
+
+/**
+ * Credentials that opened the group, for routes that change them (PIN and link rotation). Hashes
+ * only. Never put any of them in a response, an error, or a log.
+ */
+export interface GroupCredentials {
+  /** SHA-256 of the Bearer token of the request. */
+  tokenHash: Uint8Array;
+  /** Stored PIN hash, or null when the group has no PIN. */
+  pinHash: string | null;
+  /** SHA-256 of the valid PIN grant of the request, or null (no PIN, or not checked). */
+  grantHash: Uint8Array | null;
 }
 
 /** Hono environment of routes behind `groupAuth`: `c.get('group')` is the authenticated group. */
 export interface GroupAuthEnv {
-  Variables: { group: AuthenticatedGroup };
+  Variables: { group: AuthenticatedGroup; credentials: GroupCredentials };
+}
+
+/** Options of `groupAuth`. */
+export interface GroupAuthOptions {
+  /**
+   * When the group has a PIN, also require a valid PIN grant (default true). Only the unlock
+   * route turns this off: it is where a device gets its grant.
+   */
+  requireGrant?: boolean;
 }
 
 /** Error code of the uniform 401. */
@@ -32,6 +57,15 @@ export const UNAUTHORIZED_CODE = 'unauthorized';
 export function unauthorized(c: Context): Response {
   c.header(AUTH_CHALLENGE_HEADER, AUTH_SCHEME);
   return c.json(errorBody(UNAUTHORIZED_CODE, 'Missing or invalid group token.'), 401);
+}
+
+/**
+ * The 403 for a request whose token is valid but whose group has a PIN and the request has no
+ * valid grant. The device asks the member for the PIN. It is not charged to any budget: the
+ * request already proved the 128-bit token, and a grant has 128 bits too.
+ */
+export function pinRequired(c: Context): Response {
+  return c.json(errorBody(PIN_REQUIRED_CODE, 'This group needs its PIN on this device.'), 403);
 }
 
 /**
@@ -48,7 +82,12 @@ export function unauthorized(c: Context): Response {
  * guessed at any request rate, and the lookup compares a hash, so it leaks no timing about
  * the token. A request with no well-formed token is refused without a database read.
  */
-export function groupAuth(db: Database, limits?: Pick<RateLimits, 'chargeAuthFailure'>) {
+export function groupAuth(
+  db: Database,
+  limits?: Pick<RateLimits, 'chargeAuthFailure'>,
+  options: GroupAuthOptions = {},
+) {
+  const requireGrant = options.requireGrant ?? true;
   const reject = (c: Context): Response => {
     const budget = limits?.chargeAuthFailure(c);
     if (budget !== undefined && !budget.allowed)
@@ -67,18 +106,47 @@ export function groupAuth(db: Database, limits?: Pick<RateLimits, 'chargeAuthFai
         baseCurrency: groups.baseCurrency,
         timeZone: groups.timeZone,
         headSeq: groups.headSeq,
+        pinHash: groups.pinHash,
       })
       .from(groups)
       .where(eq(groups.tokenHash, hash))
       .limit(1);
     if (row === undefined || !tokenHashesEqual(row.tokenHash, hash)) return reject(c);
+    let grantHash: Uint8Array | null = null;
+    if (row.pinHash !== null && requireGrant) {
+      grantHash = await findGrant(db, row.id, c.req.header(PIN_GRANT_HEADER));
+      if (grantHash === null) return pinRequired(c);
+    }
     c.set('group', {
       id: row.id,
       name: row.name,
       baseCurrency: row.baseCurrency,
       timeZone: row.timeZone,
       headSeq: row.headSeq,
+      pinSet: row.pinHash !== null,
     });
+    c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash });
     await next();
   });
+}
+
+/**
+ * Finds the PIN grant of a request in a group. Returns its hash when the header holds a
+ * well-formed grant whose hash is stored for this group, else null. The grant has 128 random
+ * bits, so like the token it needs no slow hash, and the hashes are compared in constant time.
+ */
+export async function findGrant(
+  db: Pick<Database, 'select'>,
+  groupId: string,
+  header: string | undefined,
+): Promise<Uint8Array | null> {
+  const grant = header?.trim();
+  if (grant === undefined || !isGroupTokenFormat(grant)) return null;
+  const hash = hashGroupToken(grant);
+  const [row] = await db
+    .select({ grantHash: pinGrants.grantHash })
+    .from(pinGrants)
+    .where(and(eq(pinGrants.groupId, groupId), eq(pinGrants.grantHash, hash)))
+    .limit(1);
+  return row !== undefined && tokenHashesEqual(row.grantHash, hash) ? hash : null;
 }
