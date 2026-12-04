@@ -11,9 +11,9 @@ function trimSlashes(value: string): string {
 
 /**
  * Base URL of the API. Empty means same origin, so requests go to `/v1/...` on the page origin.
- * The page CSP (`connect-src 'self'`) blocks other origins. Set `VITE_API_BASE_URL` only when
- * the CSP in config/security-headers.caddy also lists that API origin, and the API allows it with
- * `CORS_ALLOWED_ORIGINS`.
+ * Leave it empty in production: the CSP allows `connect-src 'self'` and the API has no CORS
+ * setting, so an API on another origin is not supported (deploy/README.md, "Same origin only").
+ * The variable exists for local tooling that serves the API from a different local address.
  */
 export const API_BASE_URL: string = trimSlashes(readEnv(import.meta.env.VITE_API_BASE_URL));
 

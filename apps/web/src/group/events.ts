@@ -1,7 +1,7 @@
 import { ClientEvent, isKnownTimeZone, newId } from '@balance/schema';
+import { buildEnvelope, EVENT_SCHEMA_VERSION, type EventAuthor } from './envelope';
 
-/** Event schema version written by this client. */
-export const EVENT_SCHEMA_VERSION = 1;
+export { EVENT_SCHEMA_VERSION };
 
 /** Time zone used when the wanted one is not known. */
 const FALLBACK_TIME_ZONE = 'UTC';
@@ -37,34 +37,12 @@ export function deviceTimeZone(): string {
   }
 }
 
-interface Envelope {
-  groupId: string;
-  deviceId: string;
-  authorMemberId: string;
-  now: Date;
-}
-
-function envelope(e: Envelope, entityId: string) {
-  return {
-    id: newId(),
-    group_id: e.groupId,
-    entity_id: entityId,
-    base_version: 0,
-    author_kind: 'member' as const,
-    author_member_id: e.authorMemberId,
-    device_id: e.deviceId,
-    batch_id: null,
-    client_ts: e.now.toISOString(),
-    schema_version: EVENT_SCHEMA_VERSION,
-  };
-}
-
 /** `member.added` for a new member who joins today in the group time zone. */
 export function buildMemberAdded(
-  e: Envelope & { memberId: string; name: string; joinDate: string },
+  e: EventAuthor & { memberId: string; name: string; joinDate: string },
 ): ClientEvent {
   return ClientEvent.parse({
-    ...envelope(e, e.memberId),
+    ...buildEnvelope(e, e.memberId),
     type: 'member.added',
     entity_type: 'member',
     payload: {
@@ -104,7 +82,7 @@ export function buildCreateGroupEvents(input: CreateGroupInput): CreateGroupEven
   const base = { groupId, deviceId: input.deviceId, authorMemberId: creatorId, now };
 
   const created = ClientEvent.parse({
-    ...envelope(base, groupId),
+    ...buildEnvelope(base, groupId),
     type: 'group.created',
     entity_type: 'group',
     payload: {

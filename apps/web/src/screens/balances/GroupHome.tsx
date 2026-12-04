@@ -5,7 +5,7 @@ import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf, type ActionScope } from '../../features/settlements/actions';
 import { formatAmount, formatSigned } from '../../features/settlements/money';
-import { shareGroupLink } from '../../features/settlements/share';
+import { shareGroupLink } from '../../group/share';
 import { buildBalanceView, type BalanceView } from '../../features/settlements/view';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
