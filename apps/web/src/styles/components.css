@@ -235,3 +235,15 @@
   flex: 1 1 100%;
   margin: 0;
 }
+
+/* Screen shown when the app fails to draw. */
+.crash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--size-content-max);
+  margin: var(--space-4) auto;
+  padding: var(--space-4);
+  text-align: center;
+}

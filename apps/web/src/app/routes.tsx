@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
+import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';
 import {
   Activity,
@@ -28,6 +29,7 @@ import {
 export const routes: RouteObject[] = [
   {
     element: <AppShell withNav={false} />,
+    errorElement: <CrashScreen />,
     children: [
       { path: '/', element: <Landing /> },
       { path: '/new', element: <CreateGroup /> },
@@ -37,6 +39,7 @@ export const routes: RouteObject[] = [
   },
   {
     element: <AppShell withNav />,
+    errorElement: <CrashScreen />,
     children: [
       {
         // Group screens need a known group and a chosen member.
@@ -60,6 +63,7 @@ export const routes: RouteObject[] = [
   },
   {
     element: <AppShell withNav={false} />,
+    errorElement: <CrashScreen />,
     children: [{ path: '*', element: <NotFound /> }],
   },
 ];

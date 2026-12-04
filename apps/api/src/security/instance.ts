@@ -2,11 +2,12 @@ import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { Transaction } from '../db/client';
 import { groups } from '../db/schema/index';
+import { INSTANCE_FULL_CODE } from '@balance/schema';
 import { errorBody } from '../http/errors';
 import type { GroupQuota } from './quota';
 
-/** Error code (413) of a create or push that the whole instance refuses because it is full. */
-export const INSTANCE_FULL_CODE = 'instance_full';
+// Error code (413) of a create or push that a full instance refuses. Shared with the web client.
+export { INSTANCE_FULL_CODE };
 
 /** Which instance cap a refused request hit. */
 export type InstanceFullKind = 'groups' | 'storage_bytes';

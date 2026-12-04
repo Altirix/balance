@@ -1,15 +1,13 @@
 import type { Context } from 'hono';
 import type { LimitsConfig } from '../config';
+import { BATCH_TOO_LARGE_CODE, QUOTA_EXCEEDED_CODE } from '@balance/schema';
 import { errorBody } from '../http/errors';
 
 /** Group quota limits from config/limits.json (D25). */
 export type GroupQuota = LimitsConfig['quota'];
 
-/** Error code (413) of a push or create that this group's quota refuses: events, members, bytes. */
-export const QUOTA_EXCEEDED_CODE = 'quota_exceeded';
-
-/** Error code (413) of a request that is too large by itself, whatever the group holds. */
-export const BATCH_TOO_LARGE_CODE = 'batch_too_large';
+// Error codes of the 413 answers. They are in packages/schema, because the web client reads them.
+export { BATCH_TOO_LARGE_CODE, QUOTA_EXCEEDED_CODE };
 
 /**
  * Storage accounting (F18). The counter is an estimate of the Postgres disk use of one event, row

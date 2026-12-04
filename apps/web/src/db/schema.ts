@@ -53,6 +53,10 @@ export type OutboxRow = {
   seq?: number | null;
   /** Server conflict flag of a confirmed event (D07). */
   conflict?: boolean;
+  /** Entity version after a confirmed event, as the server counted it. */
+  entity_version?: number | null;
+  /** Server time of storage of a confirmed event. */
+  server_ts?: string | null;
 };
 
 /**

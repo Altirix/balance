@@ -169,6 +169,15 @@ export interface CreateGroupResult {
   headSeq: number;
   /** Sequence number per event ID, from the push results. */
   seqById: Map<string, number>;
+  /** Server facts per event ID, from the push results. */
+  serverById: Map<string, ServerFacts>;
+}
+
+/** What the server says about one stored event. */
+export interface ServerFacts {
+  seq: number;
+  entityVersion: number;
+  serverTs: string;
 }
 
 /**
@@ -200,10 +209,17 @@ export async function createGroup(
     throw new ApiError('response', 201, 'invalid_response');
   }
   const seqById = new Map<string, number>();
+  const serverById = new Map<string, ServerFacts>();
   if (Array.isArray(json.results)) {
     for (const r of json.results) {
-      if (isRecord(r) && typeof r.id === 'string' && typeof r.seq === 'number') {
-        seqById.set(r.id, r.seq);
+      if (!isRecord(r) || typeof r.id !== 'string' || typeof r.seq !== 'number') continue;
+      seqById.set(r.id, r.seq);
+      if (typeof r.entity_version === 'number' && typeof r.server_ts === 'string') {
+        serverById.set(r.id, {
+          seq: r.seq,
+          entityVersion: r.entity_version,
+          serverTs: r.server_ts,
+        });
       }
     }
   }
@@ -211,6 +227,7 @@ export async function createGroup(
     groupId: json.group_id,
     headSeq: typeof json.head_seq === 'number' ? json.head_seq : events.length,
     seqById,
+    serverById,
   };
 }
 

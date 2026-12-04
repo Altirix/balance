@@ -1,3 +1,4 @@
+import { DATA_REJECTED_CODE } from '@balance/schema';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -86,7 +87,7 @@ export function createApp(deps: AppDeps): Hono {
     // A database data exception caused by request input is the client's problem, never a 500.
     // Stable code, fixed text, no detail.
     if (isInputDataError(err)) {
-      return c.json(errorBody('data_rejected', 'A value in the request cannot be stored.'), 422);
+      return c.json(errorBody(DATA_REJECTED_CODE, 'A value in the request cannot be stored.'), 422);
     }
     deps.onUnhandledError?.(err);
     // Never echo error details or request data to the client.

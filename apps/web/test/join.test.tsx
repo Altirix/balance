@@ -175,7 +175,7 @@ describe('join by link', () => {
     renderAt('/g');
     await user.click(await screen.findByRole('button', { name: s.notListed }));
     await user.click(screen.getByRole('button', { name: s.add }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(s.errorName);
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.errorName(MAX_MEMBER_NAME_LENGTH));
     expect(await getDb().outbox.count()).toBe(0);
   });
 });

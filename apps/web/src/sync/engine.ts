@@ -14,10 +14,17 @@ import {
 import { createGroupLock, LockLostError, type LockMode } from './lock';
 import { isWaiting, loadGroupOutbox } from './outbox';
 import { GroupGoneError, LogMismatchError, pullToHead, SeqGapError, type PullFn } from './pull';
-import { pushOutbox, PushQuotaError, type PushFn } from './push';
+import {
+  pushOutbox,
+  PushInstanceFullError,
+  PushQuotaError,
+  type PushFn,
+  type PushSummary,
+} from './push';
 
 /** Why the last run failed. Null after a good run. */
-export type SyncProblem = 'network' | 'server' | 'response' | 'gap' | 'mismatch' | 'quota';
+export type SyncProblem =
+  'network' | 'server' | 'response' | 'gap' | 'mismatch' | 'quota' | 'instance_full';
 
 /** Public state of one engine, for the UI. */
 export interface EngineStatus {
@@ -35,6 +42,8 @@ export interface EngineStatus {
   linkInvalid: boolean;
   /** When the next automatic retry runs (ms since epoch), or null. */
   nextRetryAt: number | null;
+  /** The server saw an event time far ahead of its clock: show the one-time clock notice. */
+  clockAhead: boolean;
 }
 
 /** How one run ended. */
@@ -76,6 +85,8 @@ export interface SyncEngine {
   requestSync(trigger?: SyncTrigger): void;
   /** Runs now, or right after the current run. Resolves when that run ends. */
   syncNow(trigger?: SyncTrigger): Promise<RunResult>;
+  /** Hides the clock notice for good on this device. */
+  dismissClockNotice(): Promise<void>;
 }
 
 function classify(err: unknown): SyncProblem | 'link' | 'busy' | 'gone' | null {
@@ -88,13 +99,22 @@ function classify(err: unknown): SyncProblem | 'link' | 'busy' | 'gone' | null {
   if (err instanceof SeqGapError) return 'gap';
   if (err instanceof LogMismatchError) return 'mismatch';
   if (err instanceof PushQuotaError) return 'quota';
+  if (err instanceof PushInstanceFullError) return 'instance_full';
   if (err instanceof LockLostError) return 'busy';
   if (err instanceof GroupGoneError) return 'gone';
   return null;
 }
 
+/** Key in `meta` that marks the clock notice as seen on this device. */
+const CLOCK_NOTICE_KEY = 'clock_notice_seen';
+
 /** Problems the member should see at once, without waiting for repeated failures. */
-const LOUD: ReadonlySet<SyncProblem> = new Set<SyncProblem>(['gap', 'mismatch', 'quota']);
+const LOUD: ReadonlySet<SyncProblem> = new Set<SyncProblem>([
+  'gap',
+  'mismatch',
+  'quota',
+  'instance_full',
+]);
 
 /**
  * Makes the sync engine for one group. One run: push the outbox in local order, then pull after
@@ -125,6 +145,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     error: false,
     linkInvalid: false,
     nextRetryAt: null,
+    clockAhead: false,
   });
   const patch = (p: Partial<EngineStatus>) => {
     status.set((s) => ({ ...s, ...p }));
@@ -133,6 +154,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (p.error !== undefined) setSyncError(p.error);
   };
 
+  /** The group quota refused the push: no more pushes until the member asks again. */
+  let pushStopped = false;
+  let clockNoticeChecked = false;
   let started = false;
   let stopped = false;
   let current: Promise<RunResult> | null = null;
@@ -162,6 +186,31 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     patch({ waiting: rows.filter(isWaiting).length });
   };
 
+  /** Shows the clock notice once: not again after it was dismissed on this device. */
+  async function noteClockAhead(): Promise<void> {
+    if (clockNoticeChecked) return;
+    clockNoticeChecked = true;
+    const seen = await db.meta.get(CLOCK_NOTICE_KEY);
+    if (seen === undefined) patch({ clockAhead: true });
+  }
+
+  async function dismissClockNotice(): Promise<void> {
+    patch({ clockAhead: false });
+    await db.meta.put({ key: CLOCK_NOTICE_KEY, value: true });
+  }
+
+  /** Counts a failed run and plans the next try with backoff. */
+  function fail(problem: SyncProblem): RunResult {
+    const failures = status.get().failures + 1;
+    patch({
+      failures,
+      problem,
+      error: failures >= FAILURES_BEFORE_ERROR || LOUD.has(problem),
+    });
+    if (failures < MAX_AUTO_RETRIES) schedule(backoffDelay(failures, random));
+    return 'failed';
+  }
+
   async function runOnce(): Promise<RunResult> {
     if (stopped) return 'stopped';
     if (status.get().linkInvalid) {
@@ -177,14 +226,41 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     patch({ running: true, waiting, nextRetryAt: null });
     if (report && waiting > 0) setSyncing(true);
     try {
+      const refusal: { kind: 'quota' | 'instance_full' | null } = { kind: null };
       const out = await lock.run(async (renew) => {
-        await pushOutbox(db, groupId, token, push, renew);
+        const summary: PushSummary = {
+          requests: 0,
+          confirmed: 0,
+          conflicts: 0,
+          rejected: 0,
+          clockAhead: false,
+        };
+        if (!pushStopped) {
+          try {
+            await pushOutbox(db, groupId, token, push, renew, summary);
+          } catch (err) {
+            // A full group or server refuses pushes only. Reads still work, so pull anyway.
+            if (err instanceof PushQuotaError) refusal.kind = 'quota';
+            else if (err instanceof PushInstanceFullError) refusal.kind = 'instance_full';
+            else throw err;
+          }
+        }
         await pullToHead(db, groupId, token, pull, pullLimit, renew);
+        if (summary.clockAhead) await noteClockAhead();
       });
       if (!out.acquired) {
         schedule(LOCK_BUSY_RETRY_MS);
         return 'busy';
       }
+      if (refusal.kind === 'quota' || (pushStopped && waiting > 0)) {
+        // Stop pushing. The data stays on this device. No automatic retry: the group stays full
+        // until a member frees space, so only a deliberate trigger tries again.
+        pushStopped = true;
+        patch({ problem: 'quota', error: true });
+        return 'failed';
+      }
+      if (refusal.kind === 'instance_full') return fail('instance_full');
+      pushStopped = false;
       patch({ failures: 0, problem: null, error: false });
       return 'done';
     } catch (err) {
@@ -203,14 +279,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         stop();
         return 'stopped';
       }
-      const failures = status.get().failures + 1;
-      patch({
-        failures,
-        problem: kind,
-        error: failures >= FAILURES_BEFORE_ERROR || LOUD.has(kind),
-      });
-      if (failures < MAX_AUTO_RETRIES) schedule(backoffDelay(failures, random));
-      return 'failed';
+      return fail(kind);
     } finally {
       patch({ running: false });
       if (report) setSyncing(false);
@@ -219,6 +288,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   function syncNow(trigger: SyncTrigger = 'manual'): Promise<RunResult> {
+    if (trigger === 'retry' || trigger === 'manual' || trigger === 'start') pushStopped = false;
     if (trigger !== 'periodic' && trigger !== 'backoff') {
       // A fresh reason to try: the failure cap starts again.
       if (status.get().failures >= MAX_AUTO_RETRIES) patch({ failures: 0 });
@@ -318,5 +388,5 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (report) setSyncing(false);
   }
 
-  return { groupId, status, start, stop, requestSync, syncNow };
+  return { groupId, status, start, stop, requestSync, syncNow, dismissClockNotice };
 }

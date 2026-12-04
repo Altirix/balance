@@ -96,6 +96,18 @@ export type PushResponse = z.infer<typeof PushResponse>;
  */
 export const EVENTS_REJECTED_CODE = 'events_rejected';
 
+/** Error code (413) of a request that is too large by itself: send fewer events at once. */
+export const BATCH_TOO_LARGE_CODE = 'batch_too_large';
+
+/** Error code (413) of a push or create that the group quota refuses. Retrying does not help. */
+export const QUOTA_EXCEEDED_CODE = 'quota_exceeded';
+
+/** Error code (413) of a push or create that a full server refuses. Try again later. */
+export const INSTANCE_FULL_CODE = 'instance_full';
+
+/** Error code (422) of a request with a value the database cannot store. No event is stored. */
+export const DATA_REJECTED_CODE = 'data_rejected';
+
 /**
  * Response body of a rejected push (422). Nothing new was stored. Each result is `duplicate`
  * (stored before), `id_reuse` or `invalid` (the failing events), or `aborted` (valid alone).

@@ -6,6 +6,8 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import {
+  BATCH_TOO_LARGE_CODE,
+  DATA_REJECTED_CODE,
   MAX_PULL_LIMIT,
   PushRequest,
   type ClientEvent,
@@ -79,8 +81,12 @@ export class FakeServer {
   script: NetAction[] = [];
   /** Action when the script is empty. */
   mode: NetAction = 'ok';
-  /** Most events one push may hold before a 413 (body size stand-in). */
+  /** Most events one push may hold before a 413 `batch_too_large` (body size stand-in). */
   maxBatch = Infinity;
+  /** Event IDs that the database cannot store: a push that holds one gets 422 `data_rejected`. */
+  unstorableIds = new Set<string>();
+  /** True: every stored event is reported with `clock_ahead: true`. */
+  clockAhead = false;
   /** Seq left out of the next pull page once, to make a gap. */
   dropFromNextPull: number | null = null;
   /** Every request the server saw, in order. */
@@ -134,7 +140,10 @@ export class FakeServer {
     this.requests.push({ kind: 'push', ids: parsed.data.events.map((e) => e.id) });
     this.pushedIds.push(...parsed.data.events.map((e) => e.id));
     if (parsed.data.events.length > this.maxBatch) {
-      return json({ error: { code: 'payload_too_large', message: 'x' } }, 413);
+      return json({ error: { code: BATCH_TOO_LARGE_CODE, message: 'x' } }, 413);
+    }
+    if (parsed.data.events.some((e) => this.unstorableIds.has(e.id))) {
+      return json({ error: { code: DATA_REJECTED_CODE, message: 'x' } }, 422);
     }
     const out = this.append(parsed.data.events);
     if (!out.accepted) {
@@ -170,8 +179,8 @@ export class FakeServer {
             conflict: stored.conflict,
             code: null,
             reason: null,
-            entity_version: null,
-            server_ts: null,
+            entity_version: stored.entity_version,
+            server_ts: stored.server_ts,
             clock_ahead: false,
           });
         } else {
@@ -235,9 +244,9 @@ export class FakeServer {
         conflict: stored.conflict,
         code: null,
         reason: null,
-        entity_version: null,
-        server_ts: null,
-        clock_ahead: false,
+        entity_version: stored.entity_version,
+        server_ts: stored.server_ts,
+        clock_ahead: this.clockAhead,
       });
     }
     if (failed) {

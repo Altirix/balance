@@ -95,6 +95,8 @@ export interface PushTally {
   unknown: number;
   /** Rows that a pull or another tab moved on while the push was in flight. */
   gone: number;
+  /** Confirmed events whose client time is far ahead of the server clock. */
+  clockAhead: number;
 }
 
 /**
@@ -119,6 +121,7 @@ export async function applyPushResults(
     quota: 0,
     unknown: 0,
     gone: 0,
+    clockAhead: 0,
   };
   await db.transaction('rw', db.outbox, db.events, async () => {
     for (const id of sentIds) {
@@ -132,6 +135,7 @@ export async function applyPushResults(
       if (r !== undefined && (status === 'inserted' || status === 'duplicate') && r.seq !== null) {
         tally.confirmed += 1;
         if (r.conflict) tally.conflicts += 1;
+        if (r.clock_ahead) tally.clockAhead += 1;
         if ((await db.events.get(id as EventRow['id'])) !== undefined) {
           await db.outbox.delete(id);
         } else {
@@ -139,6 +143,8 @@ export async function applyPushResults(
             state: 'confirmed',
             seq: r.seq,
             conflict: r.conflict,
+            entity_version: r.entity_version,
+            server_ts: r.server_ts,
             error: null,
             error_code: null,
           });
@@ -161,12 +167,20 @@ export async function applyPushResults(
   return tally;
 }
 
-/** Marks one waiting row as rejected without a server verdict, for example a broken event. */
-export async function rejectLocally(db: BalanceDb, id: string, code: string): Promise<void> {
+/**
+ * Marks one waiting row as rejected without a per-event server verdict, for example a broken
+ * event or one the server cannot store. `reason` is a fixed text for display.
+ */
+export async function rejectLocally(
+  db: BalanceDb,
+  id: string,
+  code: string,
+  reason: string | null = null,
+): Promise<void> {
   await db.transaction('rw', db.outbox, async () => {
     const row = await db.outbox.get(id);
     if (row !== undefined && isWaiting(row)) {
-      await db.outbox.update(id, { state: 'rejected', error: null, error_code: code });
+      await db.outbox.update(id, { state: 'rejected', error: reason, error_code: code });
     }
   });
 }

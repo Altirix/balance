@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { ExpenseRecord } from '@balance/core';
+import { MAX_TITLE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -66,6 +67,10 @@ interface ExpenseFormProps {
   /** The saved expense when editing. */
   expense?: ExpenseRecord;
 }
+
+/** First and last date the date field accepts (same range as the schema). */
+const MIN_DATE = `${MIN_YEAR}-01-01`;
+const MAX_DATE = `${MAX_YEAR}-12-31`;
 
 const FIELD_IDS = {
   amount: 'expense-amount',
@@ -243,6 +248,8 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         id={FIELD_IDS.date}
         className="input"
         type="date"
+        min={MIN_DATE}
+        max={MAX_DATE}
         value={draft.date}
         onChange={(e) => changeDate(e.target.value)}
         aria-invalid={dateError ? true : undefined}
@@ -318,7 +325,7 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
             id={FIELD_IDS.title}
             className="input"
             value={draft.title}
-            maxLength={200}
+            maxLength={MAX_TITLE_LENGTH}
             autoComplete="off"
             onChange={(e) => patch({ title: e.target.value })}
             aria-invalid={titleError ? true : undefined}

@@ -1,4 +1,10 @@
-import { ClientEvent } from '@balance/schema';
+import {
+  BATCH_TOO_LARGE_CODE,
+  ClientEvent,
+  DATA_REJECTED_CODE,
+  INSTANCE_FULL_CODE,
+  QUOTA_EXCEEDED_CODE,
+} from '@balance/schema';
 import { ApiError, type PushOutcome } from '../api/client';
 import type { BalanceDb } from '../db/schema';
 import { PUSH_BATCH_MAX_BYTES, PUSH_BATCH_MAX_EVENTS, PUSH_MAX_ROUNDS } from './constants';
@@ -27,11 +33,31 @@ export class PushQuotaError extends Error {
   }
 }
 
+/** The whole server is full (413 `instance_full`). Data stays local; the engine retries later. */
+export class PushInstanceFullError extends Error {
+  constructor() {
+    super('Server is full');
+    this.name = 'PushInstanceFullError';
+  }
+}
+
 /** Reject code for an outbox event that fails the client event schema before any push. */
 export const CLIENT_INVALID_CODE = 'CLIENT_INVALID';
 
 /** Reject code for a single event that the server refuses with 400 `invalid_request`. */
 export const REQUEST_INVALID_CODE = 'INVALID_REQUEST';
+
+/** Reject code for a single event that is too large for one push (413 `batch_too_large`). */
+export const EVENT_TOO_LARGE_CODE = 'EVENT_TOO_LARGE';
+
+/** Reject code for a single event with a value the server cannot store (422 `data_rejected`). */
+export const DATA_REJECTED_REJECT_CODE = 'DATA_REJECTED';
+
+/** Fixed reason kept with an event that is too large. Shown only as a hint; no event data. */
+export const EVENT_TOO_LARGE_REASON = 'The event is too large for the server';
+
+/** Fixed reason kept with an event that has a value the server cannot store. */
+export const DATA_REJECTED_REASON = 'A value in the event cannot be stored';
 
 /** Summary of one push loop. */
 export interface PushSummary {
@@ -40,15 +66,23 @@ export interface PushSummary {
   confirmed: number;
   conflicts: number;
   rejected: number;
+  /** A confirmed event had a client time far ahead of the server clock. */
+  clockAhead: boolean;
 }
 
 function httpStatus(err: unknown): number | undefined {
   return err instanceof ApiError && err.kind === 'http' ? err.status : undefined;
 }
 
+function httpCode(err: unknown): string | undefined {
+  return err instanceof ApiError && err.kind === 'http' ? err.code : undefined;
+}
+
 /**
  * Pushes the waiting outbox rows of a group in local order until none is left. Batches respect
- * the server limits; a 413 or 400 halves the batch until the culprit is alone. Each reply is
+ * the server limits; `batch_too_large`, `data_rejected`, or a 400 halves the batch until the
+ * culprit is alone and is rejected. `quota_exceeded` and `instance_full` stop the push and keep
+ * the outbox (`PushQuotaError`, `PushInstanceFullError`). Each reply is
  * applied in one transaction (`applyPushResults`). Aborted events are pushed again without the
  * failing ones; their relative order never changes, so events of one entity stay in order.
  * Network and server errors throw after the rows return to `pending`; the next run retries
@@ -60,8 +94,14 @@ export async function pushOutbox(
   token: string,
   push: PushFn,
   beforeRequest: () => Promise<void> = async () => {},
+  summary: PushSummary = {
+    requests: 0,
+    confirmed: 0,
+    conflicts: 0,
+    rejected: 0,
+    clockAhead: false,
+  },
 ): Promise<PushSummary> {
-  const summary: PushSummary = { requests: 0, confirmed: 0, conflicts: 0, rejected: 0 };
   let maxEvents = PUSH_BATCH_MAX_EVENTS;
   for (let round = 0; round < PUSH_MAX_ROUNDS; round++) {
     const rows = (await loadGroupOutbox(db, groupId)).filter(isWaiting);
@@ -92,23 +132,33 @@ export async function pushOutbox(
     } catch (err) {
       await revertSending(db, sentIds);
       const status = httpStatus(err);
-      if ((status === 413 || status === 400) && sentIds.length > 1) {
+      const code = httpCode(err);
+      if (status === 413 && code === INSTANCE_FULL_CODE) throw new PushInstanceFullError();
+      if (status === 413 && code === QUOTA_EXCEEDED_CODE) throw new PushQuotaError();
+      // A request the server cannot take as sent: split it until one event is the culprit.
+      const split =
+        (status === 413 && code === BATCH_TOO_LARGE_CODE) ||
+        (status === 422 && code === DATA_REJECTED_CODE) ||
+        status === 400;
+      if (!split) throw err;
+      if (sentIds.length > 1) {
         maxEvents = Math.ceil(sentIds.length / 2);
         continue;
       }
-      if (status === 400 && sentIds.length === 1) {
-        await rejectLocally(db, sentIds[0] as string, REQUEST_INVALID_CODE);
-        summary.rejected += 1;
-        continue;
-      }
-      if (status === 413) throw new PushQuotaError();
-      throw err;
+      const only = sentIds[0] as string;
+      if (status === 400) await rejectLocally(db, only, REQUEST_INVALID_CODE);
+      else if (status === 413) {
+        await rejectLocally(db, only, EVENT_TOO_LARGE_CODE, EVENT_TOO_LARGE_REASON);
+      } else await rejectLocally(db, only, DATA_REJECTED_REJECT_CODE, DATA_REJECTED_REASON);
+      summary.rejected += 1;
+      continue;
     }
 
     const tally = await applyPushResults(db, groupId, sentIds, outcome.results);
     summary.confirmed += tally.confirmed;
     summary.conflicts += tally.conflicts;
     summary.rejected += tally.rejected;
+    if (tally.clockAhead > 0) summary.clockAhead = true;
     if (tally.quota > 0) throw new PushQuotaError();
     // A reply that moves nothing forward would loop: treat it as a bad reply and back off.
     if (tally.unknown > 0 || tally.confirmed + tally.rejected + tally.gone === 0) {

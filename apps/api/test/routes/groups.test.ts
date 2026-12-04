@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { GroupResponse, newId, StoredEvent } from '@balance/schema';
+import {
+  CreateGroupResponse,
+  GroupResponse,
+  newId,
+  PushRejectedResponse,
+  StoredEvent,
+} from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
@@ -8,7 +14,6 @@ import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { toStoredEventJson } from '../../src/db/event-store';
 import { devices, events, groups } from '../../src/db/schema/index';
 import { openTestDb, type TestDb } from '../db/helpers';
-import { CreateGroupResponseWire, PushRejectedResponseWire } from '../wire';
 
 const DEVICE = 'device-route-1';
 const UNAUTHORIZED = {
@@ -105,7 +110,7 @@ async function create(extra: string[] = []) {
   const token = newGroupToken();
   const res = await post(createBody(extra).body, token);
   expect(res.status).toBe(201);
-  return { ...CreateGroupResponseWire.parse(await res.json()), token };
+  return { ...CreateGroupResponse.parse(await res.json()), token };
 }
 
 function get(path: string, headers: Record<string, string> = {}): Promise<Response> {
@@ -130,7 +135,7 @@ describe('POST /v1/groups', () => {
     expect(res.status).toBe(201);
     const text = await res.text();
     expect(text).not.toContain(token);
-    const body = CreateGroupResponseWire.parse(JSON.parse(text));
+    const body = CreateGroupResponse.parse(JSON.parse(text));
     expect(body.head_seq).toBe(3);
     expect(body.results.map((r) => [r.status, r.seq])).toEqual([
       ['inserted', 1],
@@ -296,7 +301,7 @@ describe('POST /v1/groups', () => {
     reuse.body.events[1]!.id = first.body.events[1]!.id;
     const res = await post(reuse.body);
     expect(res.status).toBe(422);
-    const body = PushRejectedResponseWire.parse(await res.json());
+    const body = PushRejectedResponse.parse(await res.json());
     expect(body.error.code).toBe('events_rejected');
     expect(body.results.map((r) => r.status)).toEqual(['aborted', 'id_reuse']);
     expect(await t.db.select().from(groups).where(eq(groups.id, reuse.groupId))).toHaveLength(0);
@@ -308,7 +313,7 @@ describe('POST /v1/groups', () => {
     ];
     const bad = await post(overlap.body);
     expect(bad.status).toBe(422);
-    const badBody = PushRejectedResponseWire.parse(await bad.json());
+    const badBody = PushRejectedResponse.parse(await bad.json());
     expect(badBody.results[1]).toMatchObject({ status: 'invalid', code: 'INVARIANT_VIOLATION' });
     expect(await t.db.select().from(groups).where(eq(groups.id, overlap.groupId))).toHaveLength(0);
   });

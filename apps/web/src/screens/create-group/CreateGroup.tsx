@@ -1,11 +1,18 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GroupCreatedPayload, type StoredEvent } from '@balance/schema';
+import {
+  GroupCreatedPayload,
+  MAX_GROUP_NAME_LENGTH,
+  MAX_MEMBER_NAME_LENGTH,
+  type StoredEvent,
+} from '@balance/schema';
 import { createGroup } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { buildCreateGroupEvents, deviceTimeZone, type CreateGroupEvents } from '../../group/events';
 import { buildGroupLink } from '../../group/link';
-import { cleanMemberName, saveGroup, toStoredEvent } from '../../group/local';
+import { nameProblem } from '../../group/name-check';
+import { confirmedEvent } from '../../group/confirmed-event';
+import { cleanMemberName, saveGroup } from '../../group/local';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 import { currencyOptions, defaultCurrency, timeZoneOptions } from './currencies';
@@ -82,9 +89,29 @@ export function CreateGroup() {
     const cleanOthers = otherNames.map(cleanMemberName);
 
     const next: Errors = {};
-    if (!groupName.success) next.name = strings.errorName;
-    if (creatorName === null) next.yourName = strings.errorYourName;
-    if (cleanOthers.some((n) => n === null)) next.otherMembers = strings.errorMemberName;
+    if (!groupName.success) {
+      const problem = nameProblem(name, MAX_GROUP_NAME_LENGTH);
+      next.name =
+        problem === 'chars'
+          ? strings.errorNameChars
+          : problem === 'long'
+            ? strings.errorNameLong(MAX_GROUP_NAME_LENGTH)
+            : strings.errorName;
+    }
+    if (creatorName === null) {
+      const problem = nameProblem(yourName, MAX_MEMBER_NAME_LENGTH);
+      next.yourName =
+        problem === 'chars'
+          ? strings.errorYourNameChars
+          : problem === 'long'
+            ? strings.errorYourNameLong(MAX_MEMBER_NAME_LENGTH)
+            : strings.errorYourName;
+    }
+    if (cleanOthers.some((n) => n === null)) {
+      next.otherMembers = otherNames.some((n) => nameProblem(n, MAX_MEMBER_NAME_LENGTH) === 'chars')
+        ? strings.errorMemberChars
+        : strings.errorMemberName(MAX_MEMBER_NAME_LENGTH);
+    }
     if (!groupName.success || creatorName === null || cleanOthers.some((n) => n === null)) {
       setErrors(next);
       return;
@@ -110,7 +137,7 @@ export function CreateGroup() {
       const result = await createGroup(clientToken, events);
       const token = clientToken;
       const stored: StoredEvent[] = events.map((e, i) =>
-        toStoredEvent(e, result.seqById.get(e.id) ?? i + 1),
+        confirmedEvent(e, result.seqById.get(e.id) ?? i + 1, result.serverById.get(e.id)),
       );
       await saveGroup({
         groupId,
@@ -143,7 +170,7 @@ export function CreateGroup() {
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            maxLength={100}
+            maxLength={MAX_GROUP_NAME_LENGTH}
             autoComplete="off"
             autoCapitalize="words"
             placeholder={s.groupNameHint}
@@ -220,7 +247,7 @@ export function CreateGroup() {
             className="input"
             value={yourName}
             onChange={(e) => setYourName(e.target.value)}
-            maxLength={100}
+            maxLength={MAX_MEMBER_NAME_LENGTH}
             autoComplete="given-name"
             autoCapitalize="words"
             aria-invalid={errors.yourName ? true : undefined}
@@ -255,7 +282,7 @@ export function CreateGroup() {
               value={value}
               onChange={(e) => setOther(index, e.target.value)}
               onKeyDown={(e) => onOtherKeyDown(e, index)}
-              maxLength={100}
+              maxLength={MAX_MEMBER_NAME_LENGTH}
               autoComplete="off"
               autoCapitalize="words"
               enterKeyHint="next"
