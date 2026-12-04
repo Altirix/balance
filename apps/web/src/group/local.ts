@@ -80,9 +80,10 @@ export async function loadState(
 ): Promise<ProjectionState> {
   const [events, outbox] = await Promise.all([loadEvents(groupId, db), loadOutbox(groupId, db)]);
   const confirmed = events.length > 0 ? project(events, groupId) : emptyState(groupId);
+  // A rejected event is kept for the member to see but is not part of the state (02 Arch 6a).
   return applyPending(
     confirmed,
-    outbox.map((r) => r.event),
+    outbox.filter((r) => r.state !== 'rejected').map((r) => r.event),
   ).state;
 }
 
@@ -119,7 +120,7 @@ export function cleanMemberName(raw: string): string | null {
 
 /** Count the outbox and show it in the sync pill. */
 export async function refreshPendingCount(db: BalanceDb = getDb()): Promise<void> {
-  setPendingCount(await db.outbox.count());
+  setPendingCount(await db.outbox.where('state').anyOf('pending', 'sending', 'error').count());
 }
 
 /**

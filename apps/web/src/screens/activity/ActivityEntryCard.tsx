@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { t } from '../../i18n';
+import { formatWhen, type ActivityEntry } from '../../features/activity';
+
+/** Lines that an entry shows before the member opens the rest. */
+const COLLAPSED_LINES = 2;
+
+interface Props {
+  entry: ActivityEntry;
+  timeZone: string;
+  /** ID of this device, to label its own entries. */
+  ownDeviceId: string | null;
+}
+
+function deviceLabel(entry: ActivityEntry, ownDeviceId: string | null): string | null {
+  const a = t.activity;
+  if (entry.deviceId === 'system') return a.devices.system;
+  if (entry.deviceId !== null && entry.deviceId === ownDeviceId) return a.devices.thisDevice;
+  return null;
+}
+
+function targetPath(entry: ActivityEntry): string | null {
+  const target = entry.target;
+  if (target === null) return null;
+  return target.kind === 'open'
+    ? `/expenses/${target.entityId}`
+    : `/activity/deleted/${target.entityId}`;
+}
+
+/** One entry of the feed: sentence, time and device, change summary, conflict notice. */
+export function ActivityEntryCard({ entry, timeZone, ownDeviceId }: Props) {
+  const a = t.activity;
+  const [open, setOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const when = formatWhen(entry.at, timeZone);
+  const device = deviceLabel(entry, ownDeviceId);
+  const hidden = Math.max(0, entry.lines.length - COLLAPSED_LINES);
+  const lines = open ? entry.lines : entry.lines.slice(0, COLLAPSED_LINES);
+  const path = targetPath(entry);
+  const detailsId = `activity-lines-${entry.key}`;
+  const versionsId = `activity-versions-${entry.key}`;
+
+  return (
+    <li className="activity-entry">
+      <p className="activity-entry__sentence">{entry.sentence}</p>
+      <p className="activity-entry__meta">
+        <time dateTime={entry.at}>{when}</time>
+        {device === null ? null : <span>{` · ${device}`}</span>}
+        {entry.pending ? <span className="activity-badge">{a.pending}</span> : null}
+      </p>
+
+      {entry.conflict === null ? null : (
+        <p className="activity-entry__conflict">{a.conflict.notice}</p>
+      )}
+
+      {lines.length > 0 ? (
+        <div className="activity-entry__body">
+          <ul className="activity-entry__lines" id={detailsId}>
+            {lines.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+          {/* M2: the Rollback button goes in this slot (wireframe element 5). */}
+          <div className="activity-entry__action" />
+        </div>
+      ) : null}
+
+      <div className="activity-entry__actions">
+        {hidden > 0 ? (
+          <button
+            type="button"
+            className="activity-link-button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? a.details.hide : `${a.details.show} (${a.details.more(hidden)})`}
+          </button>
+        ) : null}
+        {entry.conflict !== null && entry.conflict.length > 0 ? (
+          <button
+            type="button"
+            className="activity-link-button"
+            aria-expanded={versionsOpen}
+            aria-controls={versionsId}
+            onClick={() => setVersionsOpen(!versionsOpen)}
+          >
+            {versionsOpen ? a.conflict.hide : a.conflict.show}
+          </button>
+        ) : null}
+        {path !== null && entry.target !== null ? (
+          <Link className="activity-link-button" to={path}>
+            {entry.target.label}
+          </Link>
+        ) : null}
+      </div>
+
+      {versionsOpen && entry.conflict !== null ? (
+        <div className="activity-versions" id={versionsId} role="group" aria-label={a.conflict.versionsLabel}>
+          {entry.conflict.map((version) => (
+            <section key={version.kind} className="activity-version">
+              <h3>{version.kind === 'kept' ? a.conflict.kept : a.conflict.replaced}</h3>
+              <ul>
+                {version.lines.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : null}
+    </li>
+  );
+}

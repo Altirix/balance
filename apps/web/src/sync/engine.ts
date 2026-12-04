@@ -1,0 +1,329 @@
+import { liveQuery, type Subscription } from 'dexie';
+import { ApiError, pullEvents, pushEvents } from '../api/client';
+import { getDb, type BalanceDb } from '../db/schema';
+import { createStore, type Store } from '../state/create-store';
+import { setPendingCount, setSyncError, setSyncing } from '../state/sync-status';
+import { backoffDelay } from './backoff';
+import {
+  FAILURES_BEFORE_ERROR,
+  LOCK_BUSY_RETRY_MS,
+  MAX_AUTO_RETRIES,
+  PERIODIC_PULL_MS,
+  PULL_PAGE_LIMIT,
+} from './constants';
+import { createGroupLock, LockLostError, type LockMode } from './lock';
+import { isWaiting, loadGroupOutbox } from './outbox';
+import { GroupGoneError, LogMismatchError, pullToHead, SeqGapError, type PullFn } from './pull';
+import { pushOutbox, PushQuotaError, type PushFn } from './push';
+
+/** Why the last run failed. Null after a good run. */
+export type SyncProblem = 'network' | 'server' | 'response' | 'gap' | 'mismatch' | 'quota';
+
+/** Public state of one engine, for the UI. */
+export interface EngineStatus {
+  groupId: string;
+  /** A run is in progress. */
+  running: boolean;
+  /** Outbox rows of the group that wait for a push. */
+  waiting: number;
+  /** Failed runs in a row. */
+  failures: number;
+  problem: SyncProblem | null;
+  /** The member should see "Cannot sync. Retry". */
+  error: boolean;
+  /** The server refused the group token (401 or 403). The engine stopped. */
+  linkInvalid: boolean;
+  /** When the next automatic retry runs (ms since epoch), or null. */
+  nextRetryAt: number | null;
+}
+
+/** How one run ended. */
+export type RunResult = 'done' | 'busy' | 'failed' | 'offline' | 'stopped' | 'link-invalid';
+
+/** What starts a run. Every trigger but `periodic` and `backoff` starts the retry count anew. */
+export type SyncTrigger =
+  | 'start'
+  | 'outbox'
+  | 'online'
+  | 'visible'
+  | 'periodic'
+  | 'backoff'
+  | 'retry'
+  | 'manual';
+
+/** Options of `createSyncEngine`. Everything but `groupId` has a production default. */
+export interface SyncEngineOptions {
+  groupId: string;
+  db?: BalanceDb;
+  push?: PushFn;
+  pull?: PullFn;
+  pullLimit?: number;
+  /** Random numbers in [0, 1) for backoff jitter. */
+  random?: () => number;
+  now?: () => number;
+  /** False skips network work until an `online` trigger. */
+  isOnline?: () => boolean;
+  /** Source of `online` and `visibilitychange` events; null for none. Default: `window`. */
+  target?: Window | null;
+  lockMode?: LockMode;
+  /** Drive the shared pill state in state/sync-status. Default true. */
+  reportStatus?: boolean;
+}
+
+/** Sync engine of one group (02 Architecture section 3). Framework-free. */
+export interface SyncEngine {
+  readonly groupId: string;
+  /** Live status; `status.use()` is a React hook. */
+  readonly status: Store<EngineStatus>;
+  /** Attaches the triggers and runs once. */
+  start(): void;
+  /** Detaches every trigger and timer. A run in flight finishes its current step. */
+  stop(): void;
+  /** Asks for a run soon; runs requested during a run collapse into one follow-up run. */
+  requestSync(trigger?: SyncTrigger): void;
+  /** Runs now, or right after the current run. Resolves when that run ends. */
+  syncNow(trigger?: SyncTrigger): Promise<RunResult>;
+}
+
+function classify(err: unknown): SyncProblem | 'link' | 'busy' | 'gone' | null {
+  if (err instanceof ApiError) {
+    if (err.kind === 'network') return 'network';
+    if (err.kind === 'response') return 'response';
+    if (err.status === 401 || err.status === 403) return 'link';
+    return 'server';
+  }
+  if (err instanceof SeqGapError) return 'gap';
+  if (err instanceof LogMismatchError) return 'mismatch';
+  if (err instanceof PushQuotaError) return 'quota';
+  if (err instanceof LockLostError) return 'busy';
+  if (err instanceof GroupGoneError) return 'gone';
+  return null;
+}
+
+/** Problems the member should see at once, without waiting for repeated failures. */
+const LOUD: ReadonlySet<SyncProblem> = new Set<SyncProblem>(['gap', 'mismatch', 'quota']);
+
+/**
+ * Makes the sync engine for one group. One run: push the outbox in local order, then pull after
+ * the cursor until `has_more` is false. The push never writes the log; the pull stores the
+ * server's own events and removes their outbox rows in the same transaction, so the local log
+ * is always a gapless prefix of the server log. Runs hold a per-group lock across tabs.
+ */
+export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
+  const { groupId } = options;
+  const db = options.db ?? getDb();
+  const push = options.push ?? pushEvents;
+  const pull: PullFn = options.pull ?? ((g, t, p) => pullEvents(g, t, p));
+  const pullLimit = options.pullLimit ?? PULL_PAGE_LIMIT;
+  const random = options.random ?? Math.random;
+  const now = options.now ?? (() => Date.now());
+  const isOnline =
+    options.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  const target = options.target === undefined ? globalThis.window : options.target;
+  const report = options.reportStatus ?? true;
+  const lock = createGroupLock(db, groupId, { mode: options.lockMode ?? 'auto', now });
+
+  const status = createStore<EngineStatus>({
+    groupId,
+    running: false,
+    waiting: 0,
+    failures: 0,
+    problem: null,
+    error: false,
+    linkInvalid: false,
+    nextRetryAt: null,
+  });
+  const patch = (p: Partial<EngineStatus>) => {
+    status.set((s) => ({ ...s, ...p }));
+    if (!report) return;
+    if (p.waiting !== undefined) setPendingCount(p.waiting);
+    if (p.error !== undefined) setSyncError(p.error);
+  };
+
+  let started = false;
+  let stopped = false;
+  let current: Promise<RunResult> | null = null;
+  let next: Promise<RunResult> | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let periodicTimer: ReturnType<typeof setInterval> | undefined;
+  let outboxSub: Subscription | undefined;
+  const seenWaiting = new Set<string>();
+  const cleanups: (() => void)[] = [];
+
+  const clearRetry = () => {
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
+    retryTimer = undefined;
+  };
+  const schedule = (delay: number) => {
+    clearRetry();
+    if (stopped) return;
+    patch({ nextRetryAt: now() + delay });
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      requestSync('backoff');
+    }, delay);
+  };
+
+  const refreshWaiting = async () => {
+    const rows = await loadGroupOutbox(db, groupId);
+    patch({ waiting: rows.filter(isWaiting).length });
+  };
+
+  async function runOnce(): Promise<RunResult> {
+    if (stopped) return 'stopped';
+    if (status.get().linkInvalid) {
+      patch({ error: true });
+      return 'link-invalid';
+    }
+    if (!isOnline()) return 'offline';
+    clearRetry();
+    const group = await db.groups.get(groupId);
+    if (group === undefined) return 'stopped';
+    const token = group.token;
+    const waiting = (await loadGroupOutbox(db, groupId)).filter(isWaiting).length;
+    patch({ running: true, waiting, nextRetryAt: null });
+    if (report && waiting > 0) setSyncing(true);
+    try {
+      const out = await lock.run(async (renew) => {
+        await pushOutbox(db, groupId, token, push, renew);
+        await pullToHead(db, groupId, token, pull, pullLimit, renew);
+      });
+      if (!out.acquired) {
+        schedule(LOCK_BUSY_RETRY_MS);
+        return 'busy';
+      }
+      patch({ failures: 0, problem: null, error: false });
+      return 'done';
+    } catch (err) {
+      const kind = classify(err);
+      if (kind === null) throw err;
+      if (kind === 'link') {
+        patch({ linkInvalid: true, error: true, problem: null });
+        detach();
+        return 'link-invalid';
+      }
+      if (kind === 'busy') {
+        schedule(LOCK_BUSY_RETRY_MS);
+        return 'busy';
+      }
+      if (kind === 'gone') {
+        stop();
+        return 'stopped';
+      }
+      const failures = status.get().failures + 1;
+      patch({
+        failures,
+        problem: kind,
+        error: failures >= FAILURES_BEFORE_ERROR || LOUD.has(kind),
+      });
+      if (failures < MAX_AUTO_RETRIES) schedule(backoffDelay(failures, random));
+      return 'failed';
+    } finally {
+      patch({ running: false });
+      if (report) setSyncing(false);
+      if (!stopped) await refreshWaiting();
+    }
+  }
+
+  function syncNow(trigger: SyncTrigger = 'manual'): Promise<RunResult> {
+    if (trigger !== 'periodic' && trigger !== 'backoff') {
+      // A fresh reason to try: the failure cap starts again.
+      if (status.get().failures >= MAX_AUTO_RETRIES) patch({ failures: 0 });
+      if (trigger === 'retry') patch({ failures: 0, error: false });
+    }
+    if (next !== null) return next;
+    if (current === null) {
+      current = runOnce().finally(() => {
+        current = null;
+      });
+      return current;
+    }
+    next = current.then(
+      () => {
+        next = null;
+        return syncNow(trigger);
+      },
+      () => {
+        next = null;
+        return syncNow(trigger);
+      },
+    );
+    return next;
+  }
+
+  function requestSync(trigger: SyncTrigger = 'manual'): void {
+    if (stopped) return;
+    if (trigger === 'periodic' && status.get().failures > 0) return;
+    syncNow(trigger).catch(() => {
+      // Unknown errors are bugs; the run already reset the status. Never log event data.
+    });
+  }
+
+  function visible(): boolean {
+    return target?.document?.visibilityState !== 'hidden';
+  }
+
+  function setPeriodic(): void {
+    if (periodicTimer !== undefined) clearInterval(periodicTimer);
+    periodicTimer = undefined;
+    if (!stopped && target !== null && visible()) {
+      periodicTimer = setInterval(() => requestSync('periodic'), PERIODIC_PULL_MS);
+    }
+  }
+
+  function detach(): void {
+    clearRetry();
+    if (periodicTimer !== undefined) clearInterval(periodicTimer);
+    periodicTimer = undefined;
+    outboxSub?.unsubscribe();
+    outboxSub = undefined;
+    cleanups.splice(0).forEach((c) => c());
+    patch({ nextRetryAt: null });
+  }
+
+  function start(): void {
+    if (started || stopped) return;
+    started = true;
+    outboxSub = liveQuery(() => loadGroupOutbox(db, groupId)).subscribe({
+      next: (rows) => {
+        const waiting = rows.filter(isWaiting);
+        patch({ waiting: waiting.length });
+        let added = false;
+        for (const row of waiting) {
+          if (!seenWaiting.has(row.id)) {
+            seenWaiting.add(row.id);
+            added = true;
+          }
+        }
+        if (added && !status.get().linkInvalid) requestSync('outbox');
+      },
+      error: () => {
+        // The live query ends; runs from other triggers still work.
+      },
+    });
+    if (target !== null && target !== undefined) {
+      const onOnline = () => requestSync('online');
+      const onVisibility = () => {
+        setPeriodic();
+        if (visible()) requestSync('visible');
+      };
+      target.addEventListener('online', onOnline);
+      target.document?.addEventListener('visibilitychange', onVisibility);
+      cleanups.push(() => {
+        target.removeEventListener('online', onOnline);
+        target.document?.removeEventListener('visibilitychange', onVisibility);
+      });
+      setPeriodic();
+    }
+    requestSync('start');
+  }
+
+  function stop(): void {
+    if (stopped) return;
+    stopped = true;
+    detach();
+    if (report) setSyncing(false);
+  }
+
+  return { groupId, status, start, stop, requestSync, syncNow };
+}

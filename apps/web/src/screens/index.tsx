@@ -15,7 +15,7 @@ export { WhoAreYou } from './who-are-you';
 export { GroupHome, SettleUp } from './balances';
 
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
-export const Activity = () => <Placeholder title={t.screens.activity.title} />;
+export { Activity, DeletedView } from './activity';
 export const Summaries = () => <Placeholder title={t.screens.summaries.title} />;
 
 export const More = () => (

@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { t } from '../i18n';
 import { BottomNav } from './BottomNav';
 import { SyncPill } from './SyncPill';
+import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
 
 interface AppShellProps {
@@ -37,6 +38,7 @@ export function AppShell({ withNav }: AppShellProps) {
       <main id="main" className="app-main" ref={mainRef} tabIndex={-1}>
         <Outlet />
       </main>
+      <SyncNotices />
       <UpdateBanner />
       {withNav ? <BottomNav /> : null}
     </div>

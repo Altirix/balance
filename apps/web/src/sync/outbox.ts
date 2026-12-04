@@ -1,5 +1,5 @@
 import type { ClientEvent, PushResult, StoredEvent } from '@balance/schema';
-import type { BalanceDb, OutboxRow, OutboxState } from '../db/schema';
+import type { BalanceDb, EventRow, OutboxRow, OutboxState } from '../db/schema';
 import { PUSH_EVENT_OVERHEAD_BYTES } from './constants';
 
 const MAX_ORDER = Number.MAX_SAFE_INTEGER;
@@ -132,7 +132,7 @@ export async function applyPushResults(
       if (r !== undefined && (status === 'inserted' || status === 'duplicate') && r.seq !== null) {
         tally.confirmed += 1;
         if (r.conflict) tally.conflicts += 1;
-        if ((await db.events.get(id)) !== undefined) {
+        if ((await db.events.get(id as EventRow['id'])) !== undefined) {
           await db.outbox.delete(id);
         } else {
           await db.outbox.update(id, {

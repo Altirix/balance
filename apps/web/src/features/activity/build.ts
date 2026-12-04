@@ -1,0 +1,428 @@
+import {
+  applyPending,
+  emptyState,
+  project,
+  revisionsOf,
+  type EntityRecord,
+  type ProjectionState,
+  type Revision,
+} from '@balance/core';
+import { EVENT_TYPES, type ClientEvent, type EntityType, type StoredEvent } from '@balance/schema';
+import { dateInZone } from '../../group/events';
+import type { OutboxRow } from '../../db/schema';
+import { t } from '../../i18n';
+import {
+  createdLines,
+  diffLines,
+  entityLabel,
+  entityTypeOfEvent,
+  factLines,
+  removedLines,
+  type LineContext,
+} from './lines';
+import type { ActivityEntry, ActivityModel, ActivityTarget, ConflictVersion, FilterKey } from './types';
+
+const a = t.activity;
+
+/**
+ * An event row as the log may hold it. `type` is a plain string: a newer app version can write
+ * types that this version does not know, and the feed must show them safely.
+ */
+export interface LooseEvent {
+  id: string;
+  type: string;
+  entity_type: string;
+  entity_id: string;
+  author_kind: string;
+  author_member_id: string | null;
+  device_id: string | null;
+  batch_id: string | null;
+  client_ts: string;
+  server_ts?: string;
+  conflict?: boolean;
+  entity_version?: number;
+  payload: unknown;
+}
+
+/** Input of the feed: the confirmed log and the outbox of one group. */
+export interface ActivityInput {
+  groupId: string;
+  /** Confirmed events in seq order. */
+  events: readonly LooseEvent[];
+  outbox: readonly OutboxRow[];
+  /** Fallback group time zone when the log has no `group.created`. */
+  timeZone?: string;
+}
+
+type Known = StoredEvent | ClientEvent;
+
+interface Item {
+  event: LooseEvent;
+  pending: boolean;
+}
+
+interface Located {
+  before?: Revision;
+  after: Revision;
+}
+
+const KNOWN_TYPES: ReadonlySet<string> = new Set(EVENT_TYPES);
+const isKnown = (e: LooseEvent): boolean => KNOWN_TYPES.has(e.type);
+
+/**
+ * Index from event ID to the version it made and the version before it, built once from the
+ * entity histories of the core projection (`state.history`). Looking up an event is then O(1),
+ * so the feed never replays the log for each entry.
+ */
+function indexHistory(state: ProjectionState): Map<string, Located> {
+  const index = new Map<string, Located>();
+  for (const revisions of Object.values(state.history)) {
+    revisions.forEach((rev, i) => {
+      if (!rev.direct) return;
+      const before = revisions[i - 1];
+      index.set(rev.record.lastEventId, before === undefined ? { after: rev } : { before, after: rev });
+    });
+  }
+  return index;
+}
+
+/** Projects the known events. Unknown types leave the history; seq is renumbered to stay gap-free. */
+function projectSafely(groupId: string, events: readonly LooseEvent[]): ProjectionState {
+  const known = events.filter(isKnown).map((e, i) => ({ ...e, seq: i + 1 }) as unknown as StoredEvent);
+  try {
+    return project(known, groupId);
+  } catch {
+    return emptyState(groupId);
+  }
+}
+
+function layerPending(confirmed: ProjectionState, pending: readonly LooseEvent[]): ProjectionState {
+  try {
+    return applyPending(confirmed, pending.filter(isKnown) as unknown as ClientEvent[]).state;
+  } catch {
+    return confirmed;
+  }
+}
+
+function filtersOf(e: LooseEvent): FilterKey[] {
+  const out: FilterKey[] = ['all'];
+  if (!isKnown(e)) return out;
+  if (e.entity_type === 'expense') out.push('expenses');
+  if (e.entity_type === 'settlement') out.push('settlements');
+  if (/\.(updated|period_changed|rate_confirmed|rolled_back)$/.test(e.type)) out.push('edits');
+  return out;
+}
+
+interface Described {
+  sentence: string;
+  lines: string[];
+  entityType: EntityType | null;
+}
+
+function describe(
+  e: Known,
+  located: Located | undefined,
+  ctx: LineContext,
+  authorName: string,
+): Described {
+  const after = located?.after.record;
+  const entityType = entityTypeOfEvent(e.type);
+  const labelOf = (): string =>
+    (entityType !== null && after !== undefined ? entityLabel(entityType, after, ctx) : '') ||
+    a.unknownEntity;
+  const who = authorName;
+  const diff = (): string[] =>
+    entityType !== null && after !== undefined
+      ? diffLines(entityType, located?.before?.record, after, ctx)
+      : [];
+  const created = (): string[] =>
+    entityType !== null && after !== undefined ? createdLines(entityType, after, ctx) : [];
+  const s = a.sentences;
+  const out = (sentence: string, lines: string[]): Described => ({ sentence, lines, entityType });
+
+  switch (e.type) {
+    case 'group.created':
+      return out(s.groupCreated(who, e.payload.name), []);
+    case 'group.updated':
+      return out(s.groupUpdated(who), diff());
+    case 'member.added':
+      return out(s.memberAdded(e.payload.name), created());
+    case 'member.updated':
+      return out(s.memberUpdated(who, labelOf()), diff());
+    case 'member.period_changed':
+      return out(s.memberPeriod(who, labelOf()), diff());
+    case 'member.archived':
+      return out(s.memberArchived(who, labelOf()), diff());
+    case 'expense.created': {
+      const title = e.payload.title;
+      const sentence =
+        e.author_kind === 'system' ? s.expensePosted(who, title) : s.expenseAdded(who, title);
+      return out(sentence, created());
+    }
+    case 'expense.updated':
+      return out(s.expenseEdited(who, labelOf()), diff());
+    case 'expense.rate_confirmed':
+      return out(s.expenseRate(who, labelOf()), diff());
+    case 'expense.deleted':
+      return out(s.expenseDeleted(who, labelOf()), removed(entityType, after, ctx));
+    case 'expense.restored':
+      return out(s.expenseRestored(who, labelOf()), diff());
+    case 'settlement.created':
+      return out(s.paymentRecorded(who), created());
+    case 'settlement.updated':
+      return out(s.paymentEdited(who), diff());
+    case 'settlement.deleted':
+      return out(s.paymentDeleted(who), removed(entityType, after, ctx));
+    case 'settlement.restored':
+      return out(s.paymentRestored(who), diff());
+    case 'preset.created':
+      return out(s.presetCreated(who, e.payload.name), created());
+    case 'preset.updated':
+      return out(s.presetEdited(who, labelOf()), diff());
+    case 'preset.deleted':
+      return out(s.presetDeleted(who, labelOf()), removed(entityType, after, ctx));
+    case 'recurring.created':
+      return out(s.recurringCreated(who, e.payload.title), created());
+    case 'recurring.updated':
+      return out(s.recurringEdited(who, labelOf()), diff());
+    case 'recurring.paused':
+      return out(s.recurringPaused(who, labelOf()), diff());
+    case 'recurring.resumed':
+      return out(s.recurringResumed(who, labelOf()), diff());
+    case 'recurring.deleted':
+      return out(s.recurringDeleted(who, labelOf()), removed(entityType, after, ctx));
+    case 'category.created':
+      return out(s.categoryCreated(who, e.payload.name), created());
+    case 'category.updated':
+      return out(s.categoryEdited(who, labelOf()), diff());
+    case 'category.archived':
+      return out(s.categoryArchived(who, labelOf()), diff());
+    case 'attachment.added':
+      return out(s.attachmentAdded(who, ownerTitle(ctx, e.payload.owner_type, e.payload.owner_id)), created());
+    case 'attachment.removed': {
+      const data = (after as { data?: { owner_type: string; owner_id: string } } | undefined)?.data;
+      const owner = data === undefined ? a.unknownEntity : ownerTitle(ctx, data.owner_type, data.owner_id);
+      return out(s.attachmentRemoved(who, owner), []);
+    }
+    case 'import.committed':
+      return out(s.importCommitted(who), []);
+    case 'entity.rolled_back':
+      return out(s.rolledBack(who, labelOf()), diff());
+    case 'batch.rolled_back':
+      return out(s.batchRolledBack(who), []);
+  }
+}
+
+function removed(type: EntityType | null, after: EntityRecord | undefined, ctx: LineContext) {
+  return type !== null && after !== undefined ? removedLines(type, after, ctx) : [];
+}
+
+function ownerTitle(ctx: LineContext, ownerType: string, ownerId: string): string {
+  if (ownerType === 'expense') return ctx.state.expenses[ownerId]?.data.title ?? a.unknownEntity;
+  if (ownerType === 'settlement') return a.facts.paymentCount(1);
+  return a.unknownEntity;
+}
+
+function authorOf(e: LooseEvent, state: ProjectionState): string {
+  if (e.author_kind === 'system') return a.system;
+  const member = e.author_member_id === null ? undefined : state.members[e.author_member_id];
+  return member?.data.name ?? a.someone;
+}
+
+function targetOf(e: LooseEvent, state: ProjectionState): ActivityTarget | null {
+  if (!isKnown(e)) return null;
+  if (e.entity_type === 'expense') {
+    const record = state.expenses[e.entity_id];
+    if (record === undefined) return null;
+    return record.deleted
+      ? { kind: 'deleted', entityId: e.entity_id, label: a.links.viewDeleted(record.data.title) }
+      : { kind: 'open', entityId: e.entity_id, label: a.links.openExpense(record.data.title) };
+  }
+  if (e.entity_type === 'settlement' && state.settlements[e.entity_id]?.deleted === true) {
+    return { kind: 'deleted', entityId: e.entity_id, label: a.links.viewDeletedPayment };
+  }
+  return null;
+}
+
+/** Both versions of a conflict: the later change that won and the earlier one it replaced. */
+function conflictVersions(
+  e: LooseEvent,
+  located: Located | undefined,
+  state: ProjectionState,
+  ctx: LineContext,
+): ConflictVersion[] {
+  const type = entityTypeOfEvent(e.type);
+  if (type === null || located === undefined) return [];
+  const versions: ConflictVersion[] = [
+    { kind: 'kept', lines: factLines(type, located.after.record, ctx) },
+  ];
+  const wanted = (e.entity_version ?? located.after.record.version) - 1;
+  const earlier = revisionsOf(state, e.entity_id).find((r) => r.record.version === wanted);
+  if (earlier !== undefined) {
+    versions.push({ kind: 'replaced', lines: factLines(type, earlier.record, ctx) });
+  }
+  return versions;
+}
+
+function whenOf(item: Item): string {
+  return (item.pending ? undefined : item.event.server_ts) ?? item.event.client_ts;
+}
+
+function single(
+  item: Item,
+  index: Map<string, Located>,
+  ctx: LineContext,
+): ActivityEntry {
+  const e = item.event;
+  const { state } = ctx;
+  const located = index.get(e.id);
+  const author = authorOf(e, state);
+  const known = isKnown(e);
+  const described: Described = known
+    ? describe(e as unknown as Known, located, ctx, author)
+    : {
+        sentence: a.sentences.unknown(author),
+        lines: [a.facts.unknownType(String(e.type))],
+        entityType: null,
+      };
+  const conflict =
+    !item.pending && known && e.conflict === true ? conflictVersions(e, located, state, ctx) : null;
+  return {
+    key: e.id,
+    eventIds: [e.id],
+    sentence: described.sentence,
+    author,
+    at: whenOf(item),
+    deviceId: e.device_id,
+    pending: item.pending,
+    lines: described.lines,
+    conflict,
+    filters: filtersOf(e),
+    target: targetOf(e, state),
+    entityId: known ? e.entity_id : null,
+  };
+}
+
+function merged(
+  items: readonly Item[],
+  author: string,
+  sentence: string,
+  lines: string[],
+): ActivityEntry {
+  const first = items[0] as Item;
+  const last = items[items.length - 1] as Item;
+  const filters = [...new Set(items.flatMap((i) => filtersOf(i.event)))];
+  return {
+    key: last.event.id,
+    eventIds: items.map((i) => i.event.id),
+    sentence,
+    author,
+    at: whenOf(last),
+    deviceId: first.event.device_id,
+    pending: items.some((i) => i.pending),
+    lines,
+    conflict: null,
+    filters,
+    target: null,
+    entityId: null,
+  };
+}
+
+function importLines(items: readonly Item[]): string[] {
+  let expenses = 0;
+  let payments = 0;
+  let members = 0;
+  let others = 0;
+  for (const { event } of items) {
+    if (event.type === 'import.committed') continue;
+    if (event.type === 'expense.created') expenses += 1;
+    else if (event.type === 'settlement.created') payments += 1;
+    else if (event.type === 'member.added') members += 1;
+    else others += 1;
+  }
+  return [
+    expenses > 0 ? a.facts.expenseCount(expenses) : null,
+    payments > 0 ? a.facts.paymentCount(payments) : null,
+    members > 0 ? a.facts.memberCount(members) : null,
+    others > 0 ? a.facts.otherCount(others) : null,
+  ].filter((x): x is string => x !== null);
+}
+
+/** True when `next` belongs to the create-group action that began with `first`. */
+function continuesGroupCreate(first: LooseEvent, next: LooseEvent): boolean {
+  return (
+    next.type === 'member.added' &&
+    next.batch_id === null &&
+    next.device_id === first.device_id &&
+    next.client_ts === first.client_ts
+  );
+}
+
+/** Groups consecutive events of one import batch or one create-group action (oldest first). */
+function groupItems(items: readonly Item[], index: Map<string, Located>, ctx: LineContext) {
+  const entries: ActivityEntry[] = [];
+  let i = 0;
+  while (i < items.length) {
+    const item = items[i] as Item;
+    const e = item.event;
+    let end = i + 1;
+    if (e.batch_id !== null) {
+      while (end < items.length && (items[end] as Item).event.batch_id === e.batch_id) end += 1;
+    } else if (e.type === 'group.created') {
+      while (end < items.length && continuesGroupCreate(e, (items[end] as Item).event)) end += 1;
+    }
+    const run = items.slice(i, end);
+    if (run.length === 1 && e.batch_id === null) {
+      entries.push(single(item, index, ctx));
+    } else if (e.batch_id !== null) {
+      const author = authorOf(e, ctx.state);
+      entries.push(merged(run, author, a.sentences.importCommitted(author), importLines(run)));
+    } else {
+      const names = run
+        .slice(1)
+        .map((r) => (r.event.payload as { name?: string }).name ?? '')
+        .filter((n) => n !== '');
+      const name = (e.payload as { name?: string }).name ?? '';
+      const author = authorOf(e, ctx.state);
+      entries.push(
+        merged(
+          run,
+          author,
+          a.sentences.groupCreated(author, name),
+          names.length > 0 ? [a.facts.members(names.join(', '))] : [],
+        ),
+      );
+    }
+    i = end;
+  }
+  return entries;
+}
+
+/**
+ * Builds the feed, newest first: confirmed events in seq order, then pending outbox events in
+ * local order. Versions come from the core entity histories, so a diff compares the entity
+ * with its previous version. Pure: the screen calls it once for each change of the database.
+ */
+export function buildActivity(input: ActivityInput): ActivityModel {
+  const confirmedIds = new Set(input.events.map((e) => e.id));
+  const rows = input.outbox
+    .filter((r) => r.state !== 'rejected' && !confirmedIds.has(r.id))
+    .sort((x, y) => x.local_order - y.local_order);
+  const pendingEvents = rows.map((r) => r.event as unknown as LooseEvent);
+
+  const confirmed = projectSafely(input.groupId, input.events);
+  const state = layerPending(confirmed, pendingEvents);
+  const timeZone = state.group?.data.time_zone ?? input.timeZone ?? 'UTC';
+  const ctx: LineContext = { state, today: dateInZone(timeZone) };
+  const index = indexHistory(state);
+
+  const items: Item[] = [
+    ...input.events.map((event) => ({ event, pending: false })),
+    ...rows.map((row, i) => ({
+      event: pendingEvents[i] as LooseEvent,
+      pending: row.state !== 'confirmed',
+    })),
+  ];
+  const entries = groupItems(items, index, ctx).reverse();
+  return { entries, state, timeZone };
+}
