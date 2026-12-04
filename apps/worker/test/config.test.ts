@@ -53,7 +53,11 @@ describe('loadWorkerConfig', () => {
   });
 
   it('refuses a placeholder password unless in development', () => {
-    const env = { DATABASE_URL: 'postgres://balance:change-me@postgres:5432/balance' };
+    const env = {
+      DATABASE_URL: 'postgres://balance:change-me@postgres:5432/balance',
+      OBJECT_STORAGE_DRIVER: 'filesystem',
+      OBJECT_STORAGE_PATH: '/var/lib/balance/files',
+    };
     expect(() => loadWorkerConfig(env)).toThrow(/placeholder password/);
     expect(loadWorkerConfig({ ...env, WORKER_ENV: 'development' }).workerEnv).toBe('development');
   });

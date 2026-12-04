@@ -102,7 +102,8 @@ describe('orphan attachment clean up in the worker', () => {
     const { job } = gc(async () => storage, { maxBatches: 2 });
     expect(await job.run(NOW)).toMatchObject({ batches: 2, deleted: 4 });
     expect(await ids()).toHaveLength(2);
-    expect(await job.run(NOW)).toMatchObject({ batches: 1, deleted: 2 });
+    // A full batch may mean more, so it asks once more and finds nothing.
+    expect(await job.run(NOW)).toMatchObject({ batches: 2, deleted: 2 });
   });
 
   it('logs a code when the store cannot be opened, and opens it again on the next run', async () => {
