@@ -15,6 +15,7 @@ These tests run the real web app against the real API. Two browser contexts act 
 | 09 multiple payers | A 60.00 dinner paid 40.00 by Ana and 20.00 by Ben syncs. Both phones show Ana +20.00, Ben 0.00, Chloe -20.00. |
 | 10 rollback | Device A edits an amount. Device B undoes it from the activity log. Both phones show the old amount and equal balances. The log keeps three entries. |
 | 11 roster and presets | Chloe's last day is set. A later expense leaves her out and a preset drops and rescales. The old expense and her balance stay. Both phones agree. |
+| 12 PIN and new link | A sets a PIN and gets a new link. The old link gets 401. Offline B comes back held, pastes the new link, enters the PIN, and its waiting expense syncs to A. |
 
 The harness builds the web app. It starts the API on in-memory PGlite and a static server on random ports.
 The static server sends the real security headers from `config/security-headers.caddy`.
