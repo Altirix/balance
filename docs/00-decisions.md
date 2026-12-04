@@ -95,6 +95,8 @@ This file is the source of truth. All other documents obey it.
 | D23 | Summaries | Fixed category list plus custom categories. Charts compute on the client. | Works offline. No server analytics. |
 | D24 | Privacy | No accounts, no email, no analytics, no third-party scripts, no ads. | F16. |
 | D25 | Abuse control | Rate limits and a storage quota for each group. | No accounts to ban. |
+| D26 | Link rotation | A member can rotate the group link. The old token stops at once. | Recovery after a link leak. |
+| D27 | Group delete | A member can delete the group and all its data. The app asks for confirmation. | The user controls the data. |
 
 ## 6. Recommended stack
 
