@@ -1,6 +1,5 @@
 import { getRecord, type ProjectionState } from '@balance/core';
 import type { ClientEvent, EntityType, StoredEvent } from '@balance/schema';
-import { getDeviceId } from '../db/identity';
 import type { BalanceDb } from '../db/schema';
 import { loadState } from '../group/local';
 import { loadGroupOutbox } from './outbox';
@@ -64,7 +63,8 @@ export async function loadSyncNotices(db: BalanceDb, groupId: string): Promise<S
   const [rows, outbox, deviceId] = await Promise.all([
     db.conflicts.where('group_id').equals(groupId).toArray(),
     loadGroupOutbox(db, groupId),
-    getDeviceId(db),
+    // Read only: this runs inside liveQuery, which forbids the write of `getDeviceId`.
+    db.meta.get('device_id').then((r) => (typeof r?.value === 'string' ? r.value : null)),
   ]);
   const unseen = rows.filter((r) => r.seen === 0);
   const rejectedRows = outbox.filter((r) => r.state === 'rejected');

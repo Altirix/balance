@@ -75,7 +75,7 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId }: Props) {
             aria-controls={detailsId}
             onClick={() => setOpen(!open)}
           >
-            {open ? a.details.hide : `${a.details.show} (${a.details.more(hidden)})`}
+            {open ? a.details.hide : a.details.show(hidden)}
           </button>
         ) : null}
         {entry.conflict !== null && entry.conflict.length > 0 ? (
@@ -97,7 +97,12 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId }: Props) {
       </div>
 
       {versionsOpen && entry.conflict !== null ? (
-        <div className="activity-versions" id={versionsId} role="group" aria-label={a.conflict.versionsLabel}>
+        <div
+          className="activity-versions"
+          id={versionsId}
+          role="group"
+          aria-label={a.conflict.versionsLabel}
+        >
           {entry.conflict.map((version) => (
             <section key={version.kind} className="activity-version">
               <h3>{version.kind === 'kept' ? a.conflict.kept : a.conflict.replaced}</h3>

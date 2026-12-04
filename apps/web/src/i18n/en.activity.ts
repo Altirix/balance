@@ -124,9 +124,8 @@ export const activity = {
     versionsLabel: 'Both versions',
   },
   details: {
-    show: 'Show all changes',
-    hide: 'Hide changes',
-    more: (n: number) => (n === 1 ? '1 more change' : `${n} more changes`),
+    show: (n: number) => `Show ${n} more`,
+    hide: 'Show less',
   },
   links: {
     openExpense: (title: string) => `Open ${title}`,

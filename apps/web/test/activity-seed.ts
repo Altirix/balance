@@ -36,7 +36,8 @@ export class LogBuilder {
       id: newId(),
       group_id: this.groupId,
       entity_id: e.entity_id,
-      base_version: e.base_version ?? (e.type.endsWith('.created') ? 0 : this.versionOf(e.entity_id)),
+      base_version:
+        e.base_version ?? (e.type.endsWith('.created') ? 0 : this.versionOf(e.entity_id)),
       author_kind: system ? 'system' : 'member',
       author_member_id: author ?? null,
       device_id: system ? 'system' : (e.device ?? 'device-of-ana'),
@@ -95,7 +96,6 @@ export class LogBuilder {
     overrides: Record<string, unknown> = {},
   ): StoredEvent {
     const each = amount / between.length;
-    const line = (id: string, n: number) => ({ member_id: id, amount: n, base_amount: n });
     return this.add({
       type: 'expense.created',
       entity_type: 'expense',
