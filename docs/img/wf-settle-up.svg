@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 720" width="360" height="720" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Settle up wireframe</title>
+<desc id="d">Transfer card Ben pays Ana 30 pounds with amount field, payment buttons, mark as paid and the return prompt.</desc>
+<rect x="0" y="0" width="360" height="720" rx="0" fill="#f4f4f4" stroke="#555" stroke-width="2"/>
+<rect x="0" y="0" width="360" height="56" fill="#333"/>
+<text x="26" y="35" font-size="22" text-anchor="middle" font-weight="bold" fill="#fff">&lt;</text>
+<text x="48" y="34" font-size="18" text-anchor="start" font-weight="bold" fill="#fff">Settle up</text>
+<rect x="262" y="16" width="84" height="24" rx="12" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+<circle cx="278" cy="28" r="5" fill="#777" stroke="#777" stroke-width="1"/>
+<text x="290" y="32" font-size="12" text-anchor="start" font-weight="normal" fill="#222">Synced</text>
+<rect x="0" y="656" width="360" height="64" rx="0" fill="#fff" stroke="#999" stroke-width="1"/>
+<rect x="26" y="664" width="20" height="20" rx="4" fill="#333" stroke="#333" stroke-width="1.5"/>
+<text x="36" y="704" font-size="11" text-anchor="middle" font-weight="bold" fill="#333">Balances</text>
+<rect x="98" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#666" stroke-width="1.5"/>
+<text x="108" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#666">Expenses</text>
+<rect x="170" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#666" stroke-width="1.5"/>
+<text x="180" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#666">Activity</text>
+<rect x="242" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#666" stroke-width="1.5"/>
+<text x="252" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#666">Summaries</text>
+<rect x="314" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#666" stroke-width="1.5"/>
+<text x="324" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#666">More</text>
+<rect x="16" y="66" width="328" height="318" rx="10" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="32" y="98" font-size="19" text-anchor="start" font-weight="bold" fill="#222">Ben pays Ana</text>
+<text x="32" y="118" font-size="12" text-anchor="start" font-weight="normal" fill="#666">Suggested transfer: £30.00</text>
+<text x="32" y="146" font-size="12" text-anchor="start" font-weight="normal" fill="#666">Amount to pay</text>
+<rect x="32" y="152" width="296" height="56" rx="8" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="48" y="189" font-size="26" text-anchor="start" font-weight="bold" fill="#222">£30.00</text>
+<text x="316" y="186" font-size="12" text-anchor="end" font-weight="normal" fill="#666">edit</text>
+<text x="32" y="228" font-size="12" text-anchor="start" font-weight="normal" fill="#666">Edit the amount for a partial payment.</text>
+<text x="32" y="258" font-size="13" text-anchor="start" font-weight="bold" fill="#222">Pay Ana with</text>
+<rect x="32" y="268" width="140" height="44" rx="8" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="102.0" y="294.9" font-size="14" text-anchor="middle" font-weight="normal" fill="#222">PayPal</text>
+<rect x="188" y="268" width="140" height="44" rx="8" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="258.0" y="294.9" font-size="14" text-anchor="middle" font-weight="normal" fill="#222">Monzo</text>
+<rect x="32" y="320" width="140" height="44" rx="8" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="102.0" y="346.9" font-size="14" text-anchor="middle" font-weight="normal" fill="#222">Revolut</text>
+<rect x="188" y="320" width="140" height="44" rx="8" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="258.0" y="346.9" font-size="14" text-anchor="middle" font-weight="normal" fill="#222">Bank details</text>
+<rect x="16" y="394" width="328" height="48" rx="8" fill="#333" stroke="#333" stroke-width="1"/>
+<text x="180.0" y="423.25" font-size="15" text-anchor="middle" font-weight="bold" fill="#fff">Mark as paid</text>
+<rect x="16" y="454" width="328" height="100" rx="10" fill="#fff" stroke="#555" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="32" y="480" font-size="15" text-anchor="start" font-weight="bold" fill="#222">Mark as paid?</text>
+<text x="32" y="499" font-size="12" text-anchor="start" font-weight="normal" fill="#666">Ben paid Ana £30.00?</text>
+<rect x="32" y="506" width="130" height="40" rx="8" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="97.0" y="530.55" font-size="13" text-anchor="middle" font-weight="normal" fill="#222">Not yet</text>
+<rect x="176" y="506" width="152" height="40" rx="8" fill="#333" stroke="#333" stroke-width="1"/>
+<text x="252.0" y="530.55" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff">Yes, record it</text>
+<text x="16" y="574" font-size="11" text-anchor="start" font-weight="normal" fill="#666">Shown when you return from a payment app.</text>
+<rect x="16" y="586" width="328" height="44" rx="8" fill="#fff" stroke="#999" stroke-width="1"/>
+<text x="28" y="613" font-size="13" text-anchor="start" font-weight="normal" fill="#222">2 more transfers: £15.00 to Ana</text>
+<text x="332" y="613" font-size="16" text-anchor="end" font-weight="bold" fill="#666">&gt;</text>
+<circle cx="16" cy="66" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="16" y="70" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">1</text>
+<circle cx="328" cy="152" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="328" y="156" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">2</text>
+<circle cx="330" cy="222" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="330" y="226" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">3</text>
+<circle cx="180" cy="268" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="180" y="272" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">4</text>
+<circle cx="16" cy="394" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="16" y="398" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">5</text>
+<circle cx="16" cy="454" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="16" y="458" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">6</text>
+<circle cx="16" cy="586" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="16" y="590" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">7</text>
+</svg>
