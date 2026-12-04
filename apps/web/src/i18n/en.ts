@@ -3,6 +3,7 @@ import { balances } from './en.balances';
 import { expenses } from './en.expenses';
 import { members } from './en.members';
 import { presets } from './en.presets';
+import { recurring } from './en.recurring';
 import { security } from './en.security';
 import { summary } from './en.summary';
 import { syncNotices } from './en.sync';
@@ -17,6 +18,7 @@ export const en = {
   expenses,
   members,
   presets,
+  recurring,
   security,
   summary,
   syncNotices,
