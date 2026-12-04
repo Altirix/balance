@@ -351,10 +351,25 @@ sequenceDiagram
   Ana->>Server: Sync: push edit
   Note over Server: Last writer wins. Ana's version is current. Both versions stay in the log.
   Server-->>Ana: "Ben also changed Dinner. Your version is now shown."
-  Server-->>Ben: "Ana changed Dinner after you. See both versions."
+  Server-->>Ben: "Ana changed Dinner after you. Their version is now shown."
 ```
 
-The notice has three buttons: "See both", "OK", and "Restore other version" (a rollback). No data is lost.
+Last writer wins for the whole entry (D07). The notice shows each lost field with both versions. No data is lost.
+
+| Device | Notice | Buttons |
+|---|---|---|
+| Ben: his change was replaced | "Ana changed Dinner after you. Their version is now shown." A table lists each lost field: shown now, and his version. | "Restore other version" (a rollback, with a confirm step), "Keep this version" |
+| Ana: her change won | "Ben also changed Dinner. Your version is now shown." | "See both versions", "OK" |
+| Ben edited, Ana had deleted Dinner first | "Ana deleted Dinner before your change arrived. Your change is saved, but Dinner stays deleted." | "Restore with my change" (`expense.restored`), "Keep this version" |
+| A third device | No notice. The activity log shows both versions (F08-A5). | None |
+
+| Rule | Value |
+|---|---|
+| No notice | Both changes are the same. The replaced change was a rate confirmation (D13). A later change brought the lost values back. |
+| One notice | One for each conflict on each device that made one of the two changes. Two own offline edits after another change make one notice. |
+| Seen state | Kept on each device. It does not sync. It survives a reload. |
+| Bound | The banner shows 3 notices. A line counts the rest, with "Open the activity log" and "Close all conflict notices". A device keeps at most 50 unseen and 100 seen rows for each group. |
+| Changes to deleted entries | A change to a deleted payment, preset, or recurring bill is refused. The notice says "was deleted on another device". Several refused changes of one entry make one notice. |
 
 ### m. View summaries (F15)
 

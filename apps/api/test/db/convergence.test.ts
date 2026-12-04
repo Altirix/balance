@@ -76,6 +76,13 @@ function stateOf(groupId: string, device: Device): ProjectionState {
   return applyPending(project(device.log, groupId), device.outbox).state;
 }
 
+const SERVER_FIELDS: ReadonlySet<string> = new Set([
+  'seq',
+  'entity_version',
+  'conflict',
+  'server_ts',
+]);
+
 const SEEDS = [11, 23, 37, 41, 59, 73];
 const STEPS = 45;
 
@@ -225,7 +232,10 @@ describe('convergence on the real event store (property)', () => {
       // The real store stamps exactly like the core model.
       let model = emptyState(groupId);
       for (const e of server) {
-        const stamped = stampEvent(model, e, { seq: e.seq, serverTs: e.server_ts });
+        const client = Object.fromEntries(
+          Object.entries(e).filter(([k]) => !SERVER_FIELDS.has(k)),
+        ) as ClientEvent;
+        const stamped = stampEvent(model, client, { seq: e.seq, serverTs: e.server_ts });
         expect([stamped.entity_version, stamped.conflict]).toEqual([e.entity_version, e.conflict]);
         model = applyEvent(model, e);
       }

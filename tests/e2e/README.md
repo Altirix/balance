@@ -19,6 +19,7 @@ These tests run the real web app against the real API. Two browser contexts act 
 | 13 recurring catch-up | A monthly bill posts three missed runs on a worker tick. Both phones show three expenses in date order and balances that sum to zero. A second tick adds nothing. A paused bill adds nothing. After a resume date, the next run posts once. |
 | 14 image pipeline | A photo with EXIF orientation, GPS, XMP, and a comment comes out upright, at most 1600 px, WebP, with no metadata. Small photos are not scaled up. PNG alpha is kept. Bad input gets typed errors. The canvas, Image, and JPEG fallbacks work. The test loads the module from source through `page.route` under the real CSP. |
 | 15 live update | A adds an expense and B shows it within 3 seconds with no reload. A worker tick post reaches both phones the same way. A new link closes B's stream, and B shows the held state without a reload. |
+| 18 multi currency | A saves a EUR expense in a GBP group with no rate for today. It is provisional on both phones. After the provider has today's rate and a sync, the rate is final, a notice shows, and both phones show equal balances that sum to 0. A new EUR expense gets the final rate. |
 
 The harness builds the web app. It starts the API on in-memory PGlite and a static server on random ports.
 The static server sends the real security headers from `config/security-headers.caddy`.
@@ -30,4 +31,4 @@ Run the suite from the repository root:
 
 Set `E2E_SKIP_BUILD=1` to reuse an existing `apps/web/dist`.
 
-The harness also starts a test-only control server on 127.0.0.1. It exists only in the harness process, never in `apps/api`. The `runWorkerTick(now)` fixture calls it to run one real tick of the recurring worker against the harness database, with `now` as the clock.
+The harness also starts a test-only control server on 127.0.0.1. It exists only in the harness process, never in `apps/api`. The `runWorkerTick(now)` fixture calls it to run one real tick of the recurring worker against the harness database, with `now` as the clock. The `seedRates(days)` fixture stores provider rates (base EUR) in the rate table of the harness database, so `GET /v1/rates` serves them.

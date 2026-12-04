@@ -388,7 +388,7 @@ flowchart TB
 | `attachments` | id | owner_id, state | Metadata and lifecycle state |
 | `blobs` | attachment_id | state | Local WebP files, upload queue |
 | `fx_rates` | [date+quote] | date | Cached provider rates for offline use (D13). Each row keeps the provider base. Version 4 replaced the unused `rates` store. Shared by all groups. |
-| `conflicts` | event_id | group_id, seen | Conflict notices to show (D07) |
+| `conflicts` | event_id | group_id, seen | Conflict notices to show (D07). `seen` is for this device only. It does not sync. |
 
 ## 7. Invariants
 
