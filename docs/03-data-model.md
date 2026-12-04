@@ -357,7 +357,7 @@ flowchart TB
 | I04 | Shares sum to the expense amount. Base shares sum to the base amount. | core, API, client |
 | I05 | Payers sum to the expense amount. | core, API, client |
 | I06 | Each share and payer references a member of the same group. | API |
-| I07 | Expense amount is greater than 0. | schema |
+| I07 | Expense amount is not 0. A negative amount is a refund. All payer lines and shares have the sign of the amount. | schema |
 | I08 | Settlement amount is greater than 0. From and to members differ. | schema |
 | I09 | A member is never deleted. Archive only. | Event catalogue |
 | I10 | Member periods do not overlap. Leave date is on or after join date. | core |

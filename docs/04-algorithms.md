@@ -256,8 +256,7 @@ Check: 6625 - 500 + 490 + 1200 = 7815.
 | `amount`, `currency` | 10000, EUR | Original |
 | `rate` | `"0.8571"` | Decimal string. Base units for 1 original unit. |
 | `rateDate` | 2027-03-14 | Expense date in group time zone |
-| `rateSource` | `frankfurter`, `provider2`, `manual`, `cached` | |
-| `rateStatus` | `final` or `provisional` | D13 |
+| `rateSource` | `provider`, `manual`, `provisional` | `provisional` means a cached rate from an offline device (D13). |
 | `baseAmount` | 8571 | Minor units of the base currency |
 | Shares and payer lines | Original and base | Both are stored |
 
@@ -307,13 +306,13 @@ EUR 100.00 split equally A, B, C. Rate EUR to GBP = 0.8571.
 
 ```mermaid
 flowchart TD
-  A["Offline expense"] --> B["Use last cached rate. rateStatus = provisional"]
+  A["Offline expense"] --> B["Use last cached rate. rateSource = provisional"]
   B --> C["Sync: server gets the rate for rateDate"]
   C --> D{"rateSource == manual?"}
   D -- "Yes" --> E["Keep the manual rate. No change."]
   D -- "No" --> F{"New rate == stored rate?"}
-  F -- "Yes" --> G["Event: mark rate final"]
-  F -- "No" --> H["Event: new rate, new baseAmount, new base shares. rateStatus = final"]
+  F -- "Yes" --> G["Event: rateSource = provider"]
+  F -- "No" --> H["Event: new rate, new baseAmount, new base shares. rateSource = provider"]
 ```
 
 Example: the offline client used cached rate 0.8600. Sync gets 0.8571.
