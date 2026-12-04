@@ -76,7 +76,10 @@ describe('members screen', () => {
       type: 'member.added',
       payload: { name: 'Dan', periods: [{ join_date: '2025-11-16', leave_date: null }] },
     });
-    expect(screen.getByRole('list', { name: m.listLabel })).toHaveTextContent('Dan');
+    // The list reloads the group state after the save.
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: m.listLabel })).toHaveTextContent('Dan'),
+    );
   });
 
   it('refuses an empty name and a name that a member already has', async () => {
@@ -140,8 +143,10 @@ describe('members screen', () => {
       type: 'member.period_changed',
       payload: { periods: [{ join_date: '2025-09-01', leave_date: '2025-11-15' }] },
     });
-    expect(screen.getByRole('list', { name: m.listLabel })).toHaveTextContent(
-      /Left\. Last day 15 Nov/,
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: m.listLabel })).toHaveTextContent(
+        /Left\. Last day 15 Nov/,
+      ),
     );
   });
 
