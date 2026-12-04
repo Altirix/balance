@@ -511,7 +511,7 @@ flowchart LR
 | `config/worker.env` | Tick interval, catch-up limit, orphan purge age. |
 | `config/postgres.env` | Database name, user, password. |
 | `config/minio.env` | Root user, password, bucket name. |
-| `config/limits.yaml` | Rate limits, storage quota, scan quota, body sizes. |
+| `config/limits.json` | Rate limits, storage quota, scan quota, body sizes. |
 | `config/rates.yaml` | Provider order, base URLs, fetch time. |
 | `config/scan.env` | Scan on or off, runtime URL (OpenAI-compatible API), model name, timeout, queue length. No API key. |
 | `compose.scan.yaml` | Optional. The `scan-runtime` service (Ollama) with GPU access. Not needed when scan is off. |

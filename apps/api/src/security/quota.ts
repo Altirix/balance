@@ -78,7 +78,8 @@ export function checkBatchBytes(quota: GroupQuota, payloads: readonly unknown[])
  * Hook for the attachment storage quota (phase M3). Attachments will add their bytes to the same
  * `groups.storage_bytes` counter inside the upload transaction. Not wired yet: nothing calls it.
  */
-export function reserveAttachmentBytes(_groupId: string, _bytes: number): never {
+export function reserveAttachmentBytes(request: { groupId: string; bytes: number }): never {
+  void request;
   throw new Error('Attachment storage quota is part of phase M3');
 }
 
