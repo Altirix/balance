@@ -172,9 +172,10 @@ export async function makeDevice(
   w: World,
   memberId: string,
   deviceId: string,
-  dbName = `sync-test-${deviceId}-${++counter}-${newId()}`,
+  dbOrName: string | BalanceDb = `sync-test-${deviceId}-${++counter}-${newId()}`,
 ): Promise<Device> {
-  const db = new BalanceDb(dbName);
+  const db = typeof dbOrName === 'string' ? new BalanceDb(dbOrName) : dbOrName;
+  const dbName = db.name;
   await db.meta.put({ key: 'device_id', value: deviceId });
   await saveGroup(
     {
@@ -228,7 +229,7 @@ export function engineFor(
   device: Device,
   extra: Partial<SyncEngineOptions> = {},
 ): SyncEngine {
-  return createSyncEngine({
+  const engine = createSyncEngine({
     groupId: w.groupId,
     db: device.db,
     target: null,
@@ -237,6 +238,15 @@ export function engineFor(
     random: () => 0.5,
     ...extra,
   });
+  engines.push(engine);
+  return engine;
+}
+
+const engines: SyncEngine[] = [];
+
+/** Stops every engine made by `engineFor`. Call in `afterEach`. */
+export function stopEngines(): void {
+  engines.splice(0).forEach((e) => e.stop());
 }
 
 /** Routes `fetch` to the fake server. Undo with `vi.unstubAllGlobals()`. */

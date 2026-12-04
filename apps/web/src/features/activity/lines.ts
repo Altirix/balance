@@ -52,22 +52,33 @@ function periodsText(ctx: LineContext, periods: MemberRecord['data']['periods'])
     .join(', ');
 }
 
-/** Entity type that a record belongs to, from the type of the event that made it. */
-export function entityTypeOfEvent(eventType: string): EntityType | null {
-  const prefix = eventType.split('.')[0];
-  switch (prefix) {
-    case 'group':
-    case 'member':
-    case 'expense':
-    case 'settlement':
-    case 'preset':
-    case 'recurring':
-    case 'category':
-    case 'attachment':
-      return prefix;
-    default:
-      return null;
-  }
+const LOG_ENTITY_TYPES: ReadonlySet<string> = new Set([
+  'group',
+  'member',
+  'expense',
+  'settlement',
+  'preset',
+  'recurring',
+  'category',
+  'attachment',
+]);
+
+/** Entity type of an event for the feed. A batch has no record to show, so it gives null. */
+export function entityTypeOf(event: { entity_type: string }): EntityType | null {
+  return LOG_ENTITY_TYPES.has(event.entity_type) ? (event.entity_type as EntityType) : null;
+}
+
+/** Entity type that holds `id` in the state, or null. */
+export function entityTypeIn(state: ProjectionState, id: string): EntityType | null {
+  if (state.group?.id === id) return 'group';
+  if (state.members[id] !== undefined) return 'member';
+  if (state.expenses[id] !== undefined) return 'expense';
+  if (state.settlements[id] !== undefined) return 'settlement';
+  if (state.presets[id] !== undefined) return 'preset';
+  if (state.recurring[id] !== undefined) return 'recurring';
+  if (state.categories[id] !== undefined) return 'category';
+  if (state.attachments[id] !== undefined) return 'attachment';
+  return null;
 }
 
 /** Short name of an entity, for a sentence. Empty when the record has none. */
@@ -154,7 +165,10 @@ export function factLines(type: EntityType, record: EntityRecord, ctx: LineConte
     }
     case 'member': {
       const m = (record as MemberRecord).data;
-      return [`${a.diff.labels.name} ${m.name}`, `${a.diff.labels.periods} ${periodsText(ctx, m.periods)}`];
+      return [
+        `${a.diff.labels.name} ${m.name}`,
+        `${a.diff.labels.periods} ${periodsText(ctx, m.periods)}`,
+      ];
     }
     default:
       return createdLines(type, record, ctx);
@@ -251,11 +265,13 @@ function expenseDiff(b: ExpenseRecord['data'], e: ExpenseRecord['data'], ctx: Li
     out.push(change(l.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
   }
   if (b.category_id !== e.category_id) {
-    out.push(change(l.category, categoryName(ctx, b.category_id), categoryName(ctx, e.category_id)));
+    out.push(
+      change(l.category, categoryName(ctx, b.category_id), categoryName(ctx, e.category_id)),
+    );
   }
-  if (!same(b.payers, e.payers)) {
-    out.push(change(l.paidBy, payersText(ctx, b), payersText(ctx, e)));
-  }
+  const wasPayers = payersText(ctx, b);
+  const nowPayers = payersText(ctx, e);
+  if (wasPayers !== nowPayers) out.push(change(l.paidBy, wasPayers, nowPayers));
   if (b.split.method !== e.split.method) {
     out.push(
       change(l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
@@ -297,7 +313,12 @@ function expenseDiff(b: ExpenseRecord['data'], e: ExpenseRecord['data'], ctx: Li
 }
 
 function stateOf(record: EntityRecord): string {
-  const r = record as { deleted?: boolean; archived?: boolean; paused?: boolean; removed?: boolean };
+  const r = record as {
+    deleted?: boolean;
+    archived?: boolean;
+    paused?: boolean;
+    removed?: boolean;
+  };
   if (r.deleted === true || r.removed === true) return a.diff.stateDeleted;
   if (r.archived === true) return a.diff.stateArchived;
   if (r.paused === true) return a.diff.statePaused;
@@ -319,22 +340,16 @@ export function diffLines(
   let lines: string[];
   switch (type) {
     case 'expense':
-      lines = expenseDiff(
-        (before as ExpenseRecord).data,
-        (after as ExpenseRecord).data,
-        ctx,
-      );
+      lines = expenseDiff((before as ExpenseRecord).data, (after as ExpenseRecord).data, ctx);
       break;
     case 'member': {
       const b = (before as MemberRecord).data;
       const e = (after as MemberRecord).data;
-      lines = flatDiff(
-        { name: b.name },
-        { name: e.name },
-        ctx,
-      );
+      lines = flatDiff({ name: b.name }, { name: e.name }, ctx);
       if (!same(b.periods, e.periods)) {
-        lines.push(change(a.diff.labels.periods, periodsText(ctx, b.periods), periodsText(ctx, e.periods)));
+        lines.push(
+          change(a.diff.labels.periods, periodsText(ctx, b.periods), periodsText(ctx, e.periods)),
+        );
       }
       if (!same(b.payment_handles, e.payment_handles)) lines.push(a.diff.handles);
       break;

@@ -15,12 +15,18 @@ import {
   createdLines,
   diffLines,
   entityLabel,
-  entityTypeOfEvent,
+  entityTypeOf,
   factLines,
   removedLines,
   type LineContext,
 } from './lines';
-import type { ActivityEntry, ActivityModel, ActivityTarget, ConflictVersion, FilterKey } from './types';
+import type {
+  ActivityEntry,
+  ActivityModel,
+  ActivityTarget,
+  ConflictVersion,
+  FilterKey,
+} from './types';
 
 const a = t.activity;
 
@@ -80,7 +86,10 @@ function indexHistory(state: ProjectionState): Map<string, Located> {
     revisions.forEach((rev, i) => {
       if (!rev.direct) return;
       const before = revisions[i - 1];
-      index.set(rev.record.lastEventId, before === undefined ? { after: rev } : { before, after: rev });
+      index.set(
+        rev.record.lastEventId,
+        before === undefined ? { after: rev } : { before, after: rev },
+      );
     });
   }
   return index;
@@ -88,7 +97,9 @@ function indexHistory(state: ProjectionState): Map<string, Located> {
 
 /** Projects the known events. Unknown types leave the history; seq is renumbered to stay gap-free. */
 function projectSafely(groupId: string, events: readonly LooseEvent[]): ProjectionState {
-  const known = events.filter(isKnown).map((e, i) => ({ ...e, seq: i + 1 }) as unknown as StoredEvent);
+  const known = events
+    .filter(isKnown)
+    .map((e, i) => ({ ...e, seq: i + 1 }) as unknown as StoredEvent);
   try {
     return project(known, groupId);
   } catch {
@@ -126,7 +137,7 @@ function describe(
   authorName: string,
 ): Described {
   const after = located?.after.record;
-  const entityType = entityTypeOfEvent(e.type);
+  const entityType = entityTypeOf(e);
   const labelOf = (): string =>
     (entityType !== null && after !== undefined ? entityLabel(entityType, after, ctx) : '') ||
     a.unknownEntity;
@@ -198,10 +209,14 @@ function describe(
     case 'category.archived':
       return out(s.categoryArchived(who, labelOf()), diff());
     case 'attachment.added':
-      return out(s.attachmentAdded(who, ownerTitle(ctx, e.payload.owner_type, e.payload.owner_id)), created());
+      return out(
+        s.attachmentAdded(who, ownerTitle(ctx, e.payload.owner_type, e.payload.owner_id)),
+        created(),
+      );
     case 'attachment.removed': {
       const data = (after as { data?: { owner_type: string; owner_id: string } } | undefined)?.data;
-      const owner = data === undefined ? a.unknownEntity : ownerTitle(ctx, data.owner_type, data.owner_id);
+      const owner =
+        data === undefined ? a.unknownEntity : ownerTitle(ctx, data.owner_type, data.owner_id);
       return out(s.attachmentRemoved(who, owner), []);
     }
     case 'import.committed':
@@ -251,7 +266,7 @@ function conflictVersions(
   state: ProjectionState,
   ctx: LineContext,
 ): ConflictVersion[] {
-  const type = entityTypeOfEvent(e.type);
+  const type = entityTypeOf(e);
   if (type === null || located === undefined) return [];
   const versions: ConflictVersion[] = [
     { kind: 'kept', lines: factLines(type, located.after.record, ctx) },
@@ -268,11 +283,7 @@ function whenOf(item: Item): string {
   return (item.pending ? undefined : item.event.server_ts) ?? item.event.client_ts;
 }
 
-function single(
-  item: Item,
-  index: Map<string, Located>,
-  ctx: LineContext,
-): ActivityEntry {
+function single(item: Item, index: Map<string, Located>, ctx: LineContext): ActivityEntry {
   const e = item.event;
   const { state } = ctx;
   const located = index.get(e.id);
@@ -348,6 +359,11 @@ function importLines(items: readonly Item[]): string[] {
   ].filter((x): x is string => x !== null);
 }
 
+/** Batch of an event: its batch ID, or the batch that `import.committed` closes. */
+function batchOf(e: LooseEvent): string | null {
+  return e.batch_id ?? (e.type === 'import.committed' ? e.entity_id : null);
+}
+
 /** True when `next` belongs to the create-group action that began with `first`. */
 function continuesGroupCreate(first: LooseEvent, next: LooseEvent): boolean {
   return (
@@ -366,15 +382,16 @@ function groupItems(items: readonly Item[], index: Map<string, Located>, ctx: Li
     const item = items[i] as Item;
     const e = item.event;
     let end = i + 1;
-    if (e.batch_id !== null) {
-      while (end < items.length && (items[end] as Item).event.batch_id === e.batch_id) end += 1;
+    const batch = batchOf(e);
+    if (batch !== null) {
+      while (end < items.length && batchOf((items[end] as Item).event) === batch) end += 1;
     } else if (e.type === 'group.created') {
       while (end < items.length && continuesGroupCreate(e, (items[end] as Item).event)) end += 1;
     }
     const run = items.slice(i, end);
-    if (run.length === 1 && e.batch_id === null) {
+    if (run.length === 1 && batch === null) {
       entries.push(single(item, index, ctx));
-    } else if (e.batch_id !== null) {
+    } else if (batch !== null) {
       const author = authorOf(e, ctx.state);
       entries.push(merged(run, author, a.sentences.importCommitted(author), importLines(run)));
     } else {

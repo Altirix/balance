@@ -11,6 +11,7 @@ import {
   outbox,
   queue,
   settlementEvent,
+  stopEngines,
   useServer,
   type Device,
   type World,
@@ -39,6 +40,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  stopEngines();
   vi.unstubAllGlobals();
   a.db.close();
 });

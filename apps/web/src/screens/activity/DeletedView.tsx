@@ -6,7 +6,7 @@ import { useGroupSession } from '../../group/session';
 import { formatAmount } from '../../features/expenses/format';
 import { memberName } from '../../features/expenses/members';
 import { formatWhen, useActivity } from '../../features/activity';
-import { entityLabel, entityTypeOfEvent, factLines } from '../../features/activity/lines';
+import { entityLabel, entityTypeIn, factLines } from '../../features/activity/lines';
 
 /** Read-only view of the last content of a deleted expense or payment. */
 export function DeletedView() {
@@ -18,7 +18,7 @@ export function DeletedView() {
   if (model === undefined) return null;
 
   const last = revisionsOf(model.state, entityId).at(-1);
-  const type = last === undefined ? null : entityTypeOfEvent(last.eventType);
+  const type = entityTypeIn(model.state, entityId);
   if (last === undefined || type === null) {
     return (
       <section aria-labelledby="screen-title">
@@ -41,7 +41,11 @@ export function DeletedView() {
   return (
     <section aria-labelledby="screen-title" className="activity">
       <div className="screen-top">
-        <Link className="button button--secondary screen-top__back" to="/activity" aria-label={d.back}>
+        <Link
+          className="button button--secondary screen-top__back"
+          to="/activity"
+          aria-label={d.back}
+        >
           {'‹'}
         </Link>
         <h1 id="screen-title">{d.title(name)}</h1>
