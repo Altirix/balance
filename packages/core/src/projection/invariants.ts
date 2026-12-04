@@ -17,11 +17,21 @@ function sameSignOrZero(value: number, reference: number): boolean {
   return value === 0 || value > 0 === reference > 0;
 }
 
-/** Checks I15 (percent sums to 100%, weights sum above 0) and the exact-split sum (I04). */
+/**
+ * Checks I15 (each percent 0 to 100% with sum 100%, each weight 0 or more with sum above 0)
+ * and the exact-split sum (I04).
+ */
 export function validateSplitInvariants(split: Split, amount?: number): InvariantViolation[] {
   const out: InvariantViolation[] = [];
   switch (split.method) {
     case 'percent': {
+      for (const p of split.inputs.participants) {
+        const bp = p.basis_points;
+        if (!Number.isSafeInteger(bp) || bp < 0 || bp > PERCENT_SPLIT_TOTAL) {
+          out.push({ invariant: 'I15', message: `percent of ${p.member_id} is not 0 to 10000` });
+        }
+      }
+      if (out.length > 0) break;
       const sum = total(split.inputs.participants.map((p) => p.basis_points));
       if (sum !== BigInt(PERCENT_SPLIT_TOTAL)) {
         out.push({ invariant: 'I15', message: `percent inputs sum to ${sum}, not 10000` });
@@ -29,6 +39,15 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       break;
     }
     case 'weight': {
+      for (const p of split.inputs.participants) {
+        if (!Number.isSafeInteger(p.thousandths) || p.thousandths < 0) {
+          out.push({
+            invariant: 'I15',
+            message: `weight of ${p.member_id} is not an integer 0 or more`,
+          });
+        }
+      }
+      if (out.length > 0) break;
       const sum = total(split.inputs.participants.map((p) => p.thousandths));
       if (sum <= 0n) out.push({ invariant: 'I15', message: 'weights sum to 0' });
       break;

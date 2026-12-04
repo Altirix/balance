@@ -1,5 +1,6 @@
 export { SplitError, type SplitErrorCode } from './errors';
 export {
+  SPLIT_ITEM_WEIGHT_MAX,
   SPLIT_MIN_PARTICIPANTS,
   SPLIT_MIN_PAYERS,
   SPLIT_PERCENT_MAX_BP,
@@ -19,3 +20,11 @@ export { equalShares, exactShares, percentShares, weightShares } from './methods
 export { SPLIT_HANDLERS } from './registry';
 export { computeShares } from './compute';
 export { splitAmongPayers, validatePayerLines } from './payers';
+export {
+  itemShares,
+  itemSplitPreview,
+  type ItemAmounts,
+  type ItemMemberBreakdown,
+  type ItemSplitInputs,
+  type ItemSplitPreview,
+} from './item';
