@@ -33,7 +33,7 @@ flowchart LR
 | M2-05 | Preset model | Sonnet | Done, verified | Nothing |
 | M2-10 | Category seed list | Haiku | Done, verified | See the category gap in section 6 |
 | M2-04 | Recurring worker, `apps/worker` | Opus | Stopped part way by a usage limit on 2026-12-04. Files in the tree are partial. | Verify or redo |
-| M2-06, M2-09 | Members screen, preset screens | Sonnet | Stopped part way by a usage limit on 2026-12-04. Files in the tree are partial. | Verify or redo |
+| M2-06, M2-09 | Members screen, preset screens | Sonnet | Done. Own tests pass, end-to-end 11 of 11 by the agent. Full check at close-out. | Re-run the full check set |
 | M2-07 | Undo action in the activity log | Sonnet | Done. Its 28 tests pass. Full check waits for the other web agents. | Re-run the full check set |
 | M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | Done, verified | Nothing |
 | M2-14 | Group PIN, link rotation, leave group on this device | Opus | Stopped part way by a usage limit on 2026-12-04. Files in the tree are partial. | Verify, then review for security |
@@ -57,7 +57,6 @@ flowchart TD
 | In flight unit | Files to look at | Goal check |
 |---|---|---|
 | M2-04 | `apps/worker`, `apps/api/src/db`, `apps/api/drizzle`, `deploy/compose.yaml` | Posts once per due date. Safe with a double tick and two workers. Writes through the same validated append path as a push. |
-| M2-06, M2-09 | `apps/web/src` members and presets, `en.members.ts`, `en.presets.ts` | Leave date is the last active day. Impact shown before save. Preset picker in the expense form with warnings. |
 | M2-14 | `apps/api/src/auth`, `apps/api/src/security`, `apps/web/src/screens/settings` | Old link fails at once after rotation. PIN stored as a slow salted hash. A stranger cannot lock out members. No secret in URLs or logs. |
 
 ## 3. Rules for the orchestrator
@@ -137,6 +136,7 @@ Start when M2 is closed.
 |---|---|---|
 | Category switch in the web app | Each seed category now has a fixed `entityId` (a UUID) in `packages/schema/src/categories.ts`, and `categoryById` accepts it. The old five UUIDs keep their meaning. Still to do in `apps/web`: build the expense form category list from `DEFAULT_CATEGORIES`, delete `features/expenses/categories.ts`, and remove `CATEGORY_ALIASES` from the summary. | Orchestrator, after the members and preset screens land |
 | Undo of an old entry | "Undo this change" on an old entry restores the whole earlier version, so later edits to the same item are dropped too. The preview shows it. Consider the label "Restore the version before this change" for entries that are not the newest. | Small web fix |
+| Leave date edit | No core helper changes or clears a leave date that is already set. Add `setLeaveDate` or similar to `packages/core/src/roster`, then a control on the members screen. No UI archives a member. | Small core and web fix |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
 | Item names | Receipt item names show only "enter a name" for forbidden characters. | Small web fix |

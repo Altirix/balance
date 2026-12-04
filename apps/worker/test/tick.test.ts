@@ -10,7 +10,6 @@ import {
   recurringOccurrences,
 } from '@balance/api/store';
 import { occurrenceEvent } from '../src/occurrence';
-import { createFoldingStateLoader as loaderFor } from '@balance/api/store';
 import {
   billPayload,
   changeBill,
@@ -180,7 +179,7 @@ describe('recurring worker tick', () => {
 
   it('refuses a second expense for a bill and run date (I13)', async () => {
     const g = await seedGroup(t.db);
-    const billId = await createBill(t.db, g, { anchor: '2027-01-15' });
+    await createBill(t.db, g, { anchor: '2027-01-15' });
     await tickAt(tickDeps(t.db), '2027-01-20T10:00:00Z');
     const [posted] = await postedExpenses(t.db, g.groupId);
     const copy = memberEvent(
@@ -189,10 +188,9 @@ describe('recurring worker tick', () => {
       { type: 'expense.created', entity_type: 'expense', entity_id: newId() },
       posted?.row.payload,
     );
-    const out = await appendEvents(t.db, g.groupId, [copy], { loader: loaderFor() });
+    const out = await appendEvents(t.db, g.groupId, [copy], { loader: createFoldingStateLoader() });
     expect(out.accepted).toBe(false);
     expect(out.results[0]?.reason).toBe(OCCURRENCE_EXISTS_REASON);
-    expect(billId).toBeTruthy();
   });
 
   it('posts nothing while paused and nothing before resume_from', async () => {
@@ -267,7 +265,8 @@ describe('recurring worker tick', () => {
     const [jan, feb] = await postedExpenses(t.db, g.groupId);
     const byMember = (e: typeof jan) =>
       Object.fromEntries((e?.payload.shares ?? []).map((s) => [s.member_id, s.amount]));
-    expect(byMember(jan)).toEqual({ [g.ana]: 5000, [g.ben]: 3000, [g.cleo]: 1999 });
+    // Largest remainder: 4999.5, 2999.7 and 1999.8 give the two extra units to Cleo and Ben.
+    expect(byMember(jan)).toEqual({ [g.ana]: 4999, [g.ben]: 3000, [g.cleo]: 2000 });
     // 04 Algorithms section 6.3 example: A 6249, B 3750.
     expect(byMember(feb)).toEqual({ [g.ana]: 6249, [g.ben]: 3750 });
   });
