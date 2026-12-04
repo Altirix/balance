@@ -18,3 +18,26 @@ export const AUTH_CHALLENGE_HEADER = 'WWW-Authenticate';
  * used first out). Each entry holds a full projection with history.
  */
 export const STATE_CACHE_MAX_GROUPS = 256;
+
+/**
+ * Approximate memory budget of the state cache in bytes (security review F2). Entries are evicted
+ * least recently used first until the total fits. The entry just stored is always kept, so one
+ * group above the budget still folds only once.
+ */
+export const STATE_CACHE_MAX_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Estimated heap bytes of one folded event beyond its payload: the record, its revision in the
+ * history, and the envelope fields. Measured at about 500 bytes for a 100,000-event log.
+ */
+export const STATE_CACHE_EVENT_OVERHEAD_BYTES = 640;
+
+/** Estimated heap bytes of a payload per byte of its JSON text. */
+export const STATE_CACHE_PAYLOAD_HEAP_FACTOR = 3;
+
+/**
+ * Events read and folded per step when the state loader folds a log on a cache miss. Between
+ * steps the loader yields to the event loop, so a cold fold of a large group does not block
+ * other requests, and only one page of rows is in memory at a time.
+ */
+export const STATE_LOAD_PAGE_EVENTS = 5_000;

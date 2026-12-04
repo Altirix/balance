@@ -5,6 +5,7 @@ export * from './expense-draft';
 export * from './format';
 export * from './members';
 export * from './money-input';
+export * from './payers-draft';
 export * from './save';
 export * from './split-draft';
 export * from './state';

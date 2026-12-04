@@ -69,7 +69,12 @@ describe('group quota', () => {
     const g = await createGroup(makeApp(t, limitsWith()));
     const res = await push(app, g, [oneMember(g, 'M1'), oneMember(g, 'M2'), oneMember(g, 'M3')]);
     expect(res.status).toBe(413);
-    expect(await res.json()).toEqual(QUOTA_BODY('This push is too large.'));
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'batch_too_large',
+        message: 'This request is too large. Send fewer events at a time.',
+      },
+    });
     expect((await counters(g.id)).stored).toBe(2);
   });
 

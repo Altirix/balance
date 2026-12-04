@@ -657,3 +657,31 @@ select.input {
     transition: background-color 0.1s;
   }
 }
+
+/* Several payers */
+.payers {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.payers .fieldset__legend {
+  padding: 0 var(--space-1);
+}
+
+.split-row--payer {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+}
+
+.split-row--payer .split-row__input {
+  grid-column: 2;
+}
+
+.split-row--payer .split-row__share {
+  grid-column: 2;
+}
+
+.split-row__who--static {
+  cursor: default;
+}

@@ -39,7 +39,7 @@ describe('app', () => {
       headers: { 'content-length': '100' },
     });
     expect(res.status).toBe(413);
-    expect((await res.json()) as unknown).toMatchObject({ error: { code: 'payload_too_large' } });
+    expect((await res.json()) as unknown).toMatchObject({ error: { code: 'batch_too_large' } });
   });
 
   it('error handler returns stable shape without details', async () => {

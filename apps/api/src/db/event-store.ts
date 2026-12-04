@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import {
-  applyEvent,
+  ProjectionBuilder,
   ProjectionError,
   stampEvent,
   type ProjectionErrorCode,
@@ -15,10 +15,12 @@ import {
   type PushErrorCode,
 } from '@balance/schema';
 import { tokenHashesEqual } from '../auth/token';
+import type { InstanceGuard } from '../security/instance';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
 import { devices, events, groups, type EventRow } from './schema/index';
+import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
 export type { Transaction } from './client';
 export { rowToStoredEvent, toStoredEventJson, type StoredEventJson } from './stored-event';
@@ -51,6 +53,12 @@ export interface AppendOptions {
    * `QuotaExceededError` and the transaction rolls back. Left out, nothing is limited.
    */
   quota?: GroupQuota;
+  /**
+   * Instance-wide caps (F5): total groups and total stored bytes. Throws `InstanceFullError` and
+   * the transaction rolls back. A push that only repeats stored events is never refused. Left
+   * out, the instance is not limited.
+   */
+  instance?: InstanceGuard;
 }
 
 /** Outcome of an append that stored every new event. */
@@ -60,6 +68,8 @@ export interface AppendOutcome {
   headSeq: number;
   /** Projected state after the append, for the loader cache once the transaction commits. */
   loaded: LoadedGroupState;
+  /** Counted bytes (see `eventStorageBytes`) that this append added to the group. */
+  newBytes: number;
 }
 
 /** Outcome of `appendEvents`: accepted (all new events stored) or rejected (none stored). */
@@ -146,7 +156,20 @@ function failure(
   return { id, status, seq: null, conflict: false, code, reason: text, event: null };
 }
 
+/**
+ * One reason text for every `id_reuse`. The event ID namespace is global, so an ID that another
+ * group stored is refused like a changed event in this group, in the same words. A holder can
+ * learn only that the ID is taken somewhere (F14). That is accepted: event IDs are UUIDv7 with 74
+ * random bits and are never shown outside their group, so guessing one is not practical, and a
+ * probe costs a push request from the budget. Scoping IDs to the group would need a new primary
+ * key on the immutable log for no practical gain.
+ */
 const ID_REUSE_REASON = 'Event ID already used for a different event';
+/** The per-event result of an event that the database cannot hold. Never a 500 (F6). */
+function unstorable(id: string): AppendResult {
+  return failure(id, 'invalid', 'INVARIANT_VIOLATION', UNSTORABLE_REASON);
+}
+
 const ABORTED_REASON = 'Not stored: another event in this push failed';
 
 function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
@@ -249,7 +272,9 @@ export async function appendInTransaction(
   }
 
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
-  let state = loaded.state;
+  // One working copy for the whole push (security review F2): `applyEvent` per event would copy
+  // the state's maps once per event.
+  const builder = new ProjectionBuilder(loaded.state);
   let head = group.headSeq;
   const serverTs = new Date().toISOString();
   const planned = new Map<string, { hash: Uint8Array; seq: number; conflict: boolean }>();
@@ -285,15 +310,20 @@ export async function appendInTransaction(
       }
       continue;
     }
-    const problem = envelopeProblem(state, groupId, e, options.allowSystemAuthor ?? false);
+    if (!isStorable(e)) {
+      failed = true;
+      results.push(unstorable(e.id));
+      continue;
+    }
+    const problem = envelopeProblem(builder.state, groupId, e, options.allowSystemAuthor ?? false);
     if (problem !== null) {
       failed = true;
       results.push(problem);
       continue;
     }
-    const stored = stampEvent(state, e, { seq: head + 1, serverTs });
+    const stored = stampEvent(builder.state, e, { seq: head + 1, serverTs });
     try {
-      state = applyEvent(state, stored);
+      builder.apply(stored);
     } catch (err) {
       if (!(err instanceof ProjectionError)) throw err;
       failed = true;
@@ -323,39 +353,51 @@ export async function appendInTransaction(
       headSeq: group.headSeq,
       storageBytes: group.storageBytes,
       membersBefore: Object.keys(loaded.state.members).length,
-      membersAfter: Object.keys(state.members).length,
+      membersAfter: Object.keys(builder.state.members).length,
       newEvents: toInsert.length,
       newBytes,
     });
   }
+  await options.instance?.assertCanStore(tx, newBytes);
 
   const rows = new Map<string, EventRow>();
   let seq = group.headSeq;
   for (const { event: e, hash, version, conflict } of toInsert) {
     seq += 1;
-    const [row] = await tx
-      .insert(events)
-      .values({
-        id: e.id,
-        groupId,
-        seq,
-        type: e.type,
-        entityType: e.entity_type,
-        entityId: e.entity_id,
-        baseVersion: e.base_version,
-        entityVersion: version,
-        authorKind: e.author_kind,
-        authorMemberId: e.author_member_id,
-        deviceId: e.device_id,
-        batchId: e.batch_id,
-        clientTs: new Date(e.client_ts),
-        conflict,
-        schemaVersion: e.schema_version,
-        payload: e.payload as Record<string, unknown>,
-        payloadHash: hash,
-      })
-      .onConflictDoNothing({ target: events.id })
-      .returning();
+    let row: EventRow | undefined;
+    try {
+      [row] = await tx
+        .insert(events)
+        .values({
+          id: e.id,
+          groupId,
+          seq,
+          type: e.type,
+          entityType: e.entity_type,
+          entityId: e.entity_id,
+          baseVersion: e.base_version,
+          entityVersion: version,
+          authorKind: e.author_kind,
+          authorMemberId: e.author_member_id,
+          deviceId: e.device_id,
+          batchId: e.batch_id,
+          clientTs: new Date(e.client_ts),
+          conflict,
+          schemaVersion: e.schema_version,
+          payload: e.payload as Record<string, unknown>,
+          payloadHash: hash,
+        })
+        .onConflictDoNothing({ target: events.id })
+        .returning();
+    } catch (err) {
+      // Backstop for what `isStorable` does not know: a data exception of the database is the
+      // fault of this event, not of the server. Report that event; the rest are not stored.
+      if (!isInputDataError(err)) throw err;
+      results = abortPlanned(results, plannedIds).map((r) =>
+        r.id === e.id ? unstorable(e.id) : r,
+      );
+      throw new EventsRejectedError(results, group.headSeq);
+    }
     if (row === undefined) {
       // Another group's transaction stored this ID after the lookup above (I03).
       results = abortPlanned(results, plannedIds).map((r) =>
@@ -378,7 +420,7 @@ export async function appendInTransaction(
       .where(eq(groups.id, groupId));
   }
   const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;
-  return { results, headSeq: head, loaded: { state, headEventId } };
+  return { results, headSeq: head, loaded: { state: builder.finish(), headEventId }, newBytes };
 }
 
 /**
@@ -397,6 +439,7 @@ export async function appendEvents(
       appendInTransaction(tx, groupId, clientEvents, options),
     );
     options.loader.remember(groupId, out.loaded);
+    options.instance?.recordCommitted({ groups: 0, bytes: out.newBytes });
     return { accepted: true, results: out.results, headSeq: out.headSeq };
   } catch (err) {
     if (err instanceof EventsRejectedError) {
@@ -447,7 +490,16 @@ export async function createGroupWithEvents(
   const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
     throw new TypeError('createGroup needs a group.created event');
+  // The group row copies fields of the first event, so check storability before any insert.
+  const all = [event, ...followUp];
+  if (!all.every(isStorable)) {
+    throw new EventsRejectedError(
+      all.map((e) => (isStorable(e) ? failure(e.id, 'aborted', 'ABORTED', ABORTED_REASON) : unstorable(e.id))),
+      0,
+    );
+  }
   const out = await db.transaction(async (tx) => {
+    await options.instance?.assertCanCreateGroup(tx);
     const created = await tx
       .insert(groups)
       .values({
@@ -476,6 +528,7 @@ export async function createGroupWithEvents(
     return appended;
   });
   options.loader.remember(event.group_id, out.loaded);
+  options.instance?.recordCommitted({ groups: 1, bytes: out.newBytes });
   return out.results;
 }
 

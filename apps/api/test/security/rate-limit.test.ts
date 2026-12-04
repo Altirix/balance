@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newGroupToken } from '../../src/auth/token';
-import { createRateLimiter, normalizeIp } from '../../src/security/rate-limit';
-import { openTestDb, type TestDb } from '../db/helpers';
+import { newId } from '@balance/schema';
+import { DEFAULT_LIMITS } from '../../src/config';
+import { createRateLimiter, normalizeIp, takeAll } from '../../src/security/rate-limit';
+import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import {
   createGroup,
   createGroupRaw,
@@ -50,6 +52,32 @@ describe('token bucket', () => {
     expect(l.take('a').allowed).toBe(true);
     expect(l.take('a').allowed).toBe(false);
     expect(l.take('b').allowed).toBe(true);
+  });
+
+  it('gives a token back with refund, never above the capacity', () => {
+    const l = createRateLimiter({ budget: { max: 2, windowSeconds: 60 }, maxKeys: 10 });
+    expect(l.take('k').allowed).toBe(true);
+    expect(l.take('k').allowed).toBe(true);
+    expect(l.take('k').allowed).toBe(false);
+    l.refund('k');
+    expect(l.take('k').allowed).toBe(true);
+    expect(l.take('k').allowed).toBe(false);
+    l.refund('unknown');
+    for (let i = 0; i < 5; i += 1) l.refund('k');
+    expect(l.take('k').allowed).toBe(true);
+    expect(l.take('k').allowed).toBe(true);
+    expect(l.take('k').allowed).toBe(false);
+  });
+
+  it('takeAll takes from every bucket or from none', () => {
+    const a = createRateLimiter({ budget: { max: 1, windowSeconds: 60 }, maxKeys: 10 });
+    const b = createRateLimiter({ budget: { max: 3, windowSeconds: 60 }, maxKeys: 10 });
+    expect(takeAll([[a, 'x'], [b, 'y']]).allowed).toBe(true);
+    // a is empty: b must not lose a token for the refused request.
+    for (let i = 0; i < 5; i += 1) expect(takeAll([[a, 'x'], [b, 'y']]).allowed).toBe(false);
+    expect(b.take('y').allowed).toBe(true);
+    expect(b.take('y').allowed).toBe(true);
+    expect(b.take('y').allowed).toBe(false);
   });
 
   it('never tracks more keys than the cap and drops the oldest first', () => {
@@ -121,25 +149,69 @@ describe('failed auth budget', () => {
     const g = await createGroup(app);
     for (let i = 0; i < 3; i += 1) expect((await badGet(app, g.id)).status).toBe(401);
     await expectRateLimited(await badGet(app, g.id));
-    // Even the right token is refused until the window passes, so guesses stay slow.
-    await expectRateLimited(await pull(app, g, '203.0.113.5'));
+    // A guess with another token, with no header, or with a bad scheme is refused the same way.
+    await expectRateLimited(await app.request(`/v1/groups/${g.id}`, {}, socket('203.0.113.5')));
     sec(60);
-    expect((await pull(app, g, '203.0.113.5')).status).toBe(200);
+    expect((await badGet(app, g.id)).status).toBe(401);
   });
 
-  it('counts a token for another group and a missing header too', async () => {
+  it('serves a valid token while its IP is over the failed-auth budget (F3)', async () => {
+    const app = makeApp(t, limitsWith({ authFailure: { max: 2, windowSeconds: 60 } }));
+    const ip = '203.0.113.5';
+    const g = await createGroup(app, ip);
+    for (let i = 0; i < 2; i += 1) expect((await badGet(app, g.id, ip)).status).toBe(401);
+    await expectRateLimited(await badGet(app, g.id, ip));
+    // The budget is spent, and every route still serves the member.
+    expect((await pull(app, g, ip)).status).toBe(200);
+    expect((await push(app, g, [oneMember(g, 'M1')], ip)).status).toBe(200);
+    const meta = await app.request(
+      `/v1/groups/${g.id}`,
+      { headers: { authorization: `Bearer ${g.token}` } },
+      socket(ip),
+    );
+    expect(meta.status).toBe(200);
+    // New groups can still be made from this IP: the failed-auth budget does not apply.
+    expect((await createGroupRaw(app, ip)).res.status).toBe(201);
+    // Serving the valid token did not give the strangers more room, or take any away.
+    await expectRateLimited(await badGet(app, g.id, ip));
+    sec(60);
+    expect((await badGet(app, g.id, ip)).status).toBe(401);
+  });
+
+  it('counts a missing header and a token for no group, not a valid token', async () => {
     const app = makeApp(t, limitsWith({ authFailure: { max: 2, windowSeconds: 60 } }));
     const a = await createGroup(app);
-    const b = await createGroup(app);
-    const wrongGroup = await app.request(
-      `/v1/groups/${a.id}`,
-      { headers: { authorization: `Bearer ${b.token}` } },
-      socket('203.0.113.6'),
-    );
-    expect(wrongGroup.status).toBe(401);
     const none = await app.request(`/v1/groups/${a.id}`, {}, socket('203.0.113.6'));
     expect(none.status).toBe(401);
+    expect((await pull(app, a, '203.0.113.6')).status).toBe(200);
+    expect((await badGet(app, a.id, '203.0.113.6')).status).toBe(401);
     await expectRateLimited(await badGet(app, a.id, '203.0.113.6'));
+  });
+
+  it('does not charge a valid token that is sent to another group path', async () => {
+    const app = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 60 } }));
+    const a = await createGroup(app);
+    const b = await createGroup(app);
+    for (let i = 0; i < 3; i += 1) {
+      const wrongPath = await app.request(
+        `/v1/groups/${a.id}`,
+        { headers: { authorization: `Bearer ${b.token}` } },
+        socket('203.0.113.6'),
+      );
+      expect(wrongPath.status).toBe(401);
+    }
+    // The budget is untouched: one real failure is still allowed.
+    expect((await badGet(app, a.id, '203.0.113.6')).status).toBe(401);
+  });
+
+  it('closes the check-then-take race: a burst gets exactly the budget (F16)', async () => {
+    const app = makeApp(t, limitsWith({ authFailure: { max: 3, windowSeconds: 60 } }));
+    const g = await createGroup(app);
+    const codes = await Promise.all(
+      Array.from({ length: 40 }, async () => (await badGet(app, g.id, '203.0.113.7')).status),
+    );
+    expect(codes.filter((c) => c === 401)).toHaveLength(3);
+    expect(codes.filter((c) => c === 429)).toHaveLength(37);
   });
 
   it('does not count good requests and is per IP', async () => {
@@ -159,7 +231,158 @@ describe('failed auth budget', () => {
   });
 });
 
+/**
+ * Regression of review finding F3 (proof script lockout.mts). Default shipped limits. Every
+ * request arrives from the same socket address, as behind Caddy. Before the fix, 20 bad
+ * requests of a stranger gave 429 to a member with a valid token and used up group creation
+ * for everyone.
+ */
+describe('F3 regression: a stranger cannot lock out members behind the proxy', () => {
+  const caddy = '172.18.0.5';
+  const call = (app: ReturnType<typeof makeApp>, path: string, init: RequestInit = {}) =>
+    app.request(path, init, socket(caddy));
+
+  const run = async (config: { trustedProxyHops?: number; trustProxy?: boolean }) => {
+    const app = makeApp(t, DEFAULT_LIMITS, {
+      config: { maxBodyBytes: 1_048_576, version: 'test', ...config },
+    });
+    const forwarded = (ip: string) => ({ 'x-forwarded-for': ip });
+    const id = newId();
+    const token = newGroupToken();
+    const created = await call(app, '/v1/groups', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${token}`,
+        ...forwarded('198.51.100.10'),
+      },
+      body: JSON.stringify({ events: [groupCreated(id), memberAdded(id, 'Ana', CREATOR)] }),
+    });
+    expect(created.status).toBe(201);
+    const memberPull = () =>
+      call(app, `/v1/groups/${id}/events`, {
+        headers: { authorization: `Bearer ${token}`, ...forwarded('198.51.100.10') },
+      });
+    expect((await memberPull()).status).toBe(200);
+    // A stranger sends well over the failed-auth budget.
+    for (let i = 0; i < 25; i += 1) {
+      await call(app, `/v1/groups/${newId()}`, {
+        headers: { authorization: `Bearer ${newGroupToken()}`, ...forwarded('203.0.113.99') },
+      });
+    }
+    return { app, memberPull, forwarded };
+  };
+
+  it('with the Caddy topology (one hop) the member and other users are untouched', async () => {
+    const { app, memberPull, forwarded } = await run({ trustedProxyHops: 1 });
+    expect((await memberPull()).status).toBe(200);
+    // The stranger is limited, alone.
+    const stranger = await call(app, `/v1/groups/${newId()}`, {
+      headers: { authorization: `Bearer ${newGroupToken()}`, ...forwarded('203.0.113.99') },
+    });
+    expect(stranger.status).toBe(429);
+    // Another user, another address, still gets a plain 401 for a bad token.
+    const other = await call(app, `/v1/groups/${newId()}`, {
+      headers: { authorization: `Bearer ${newGroupToken()}`, ...forwarded('198.51.100.11') },
+    });
+    expect(other.status).toBe(401);
+  });
+
+  it('even with every user on one shared key (proxy not trusted) a valid token is served', async () => {
+    const { app, memberPull } = await run({ trustedProxyHops: 0 });
+    expect((await memberPull()).status).toBe(200);
+    // Group creation is still possible within its own budget.
+    expect((await createGroupRaw(app, caddy)).res.status).toBe(201);
+  });
+});
+
+describe('group creation budgets across addresses', () => {
+  const rawCreate = (app: ReturnType<typeof makeApp>, ip: string, body: string) =>
+    app.request(
+      '/v1/groups',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${newGroupToken()}` },
+        body,
+      },
+      socket(ip),
+    );
+
+  it('shares one instance-wide budget across IPs, used only by stored groups', async () => {
+    const app = makeApp(t, limitsWith({ groupCreateGlobal: { max: 2, windowSeconds: 60 } }));
+    expect((await createGroupRaw(app, '203.0.113.1')).res.status).toBe(201);
+    expect((await createGroupRaw(app, '203.0.113.2')).res.status).toBe(201);
+    await expectRateLimited((await createGroupRaw(app, '203.0.113.3')).res);
+    sec(30);
+    expect((await createGroupRaw(app, '203.0.113.3')).res.status).toBe(201);
+  });
+
+  it('does not let garbage from many addresses use up the instance-wide budget', async () => {
+    const app = makeApp(t, limitsWith({ groupCreateGlobal: { max: 2, windowSeconds: 3600 } }));
+    for (let i = 0; i < 12; i += 1) {
+      const res = await rawCreate(app, `203.0.113.${100 + i}`, '{nope');
+      expect(res.status).toBe(400);
+    }
+    expect((await createGroupRaw(app, '203.0.113.1')).res.status).toBe(201);
+    expect((await createGroupRaw(app, '203.0.113.2')).res.status).toBe(201);
+  });
+
+  it('keeps garbage charged to its own IP', async () => {
+    const app = makeApp(t, limitsWith({ groupCreate: { max: 2, windowSeconds: 3600 } }));
+    expect((await rawCreate(app, '203.0.113.5', '{nope')).status).toBe(400);
+    expect((await rawCreate(app, '203.0.113.5', '{nope')).status).toBe(400);
+    await expectRateLimited(await rawCreate(app, '203.0.113.5', '{nope'));
+    expect((await createGroupRaw(app, '203.0.113.6')).res.status).toBe(201);
+  });
+
+  it('gives both budgets back for a retry of a stored create', async () => {
+    const limits = limitsWith({
+      groupCreate: { max: 2, windowSeconds: 3600 },
+      groupCreateGlobal: { max: 2, windowSeconds: 3600 },
+    });
+    const app = makeApp(t, limits);
+    const id = newId();
+    const token = newGroupToken();
+    const body = JSON.stringify({ events: [groupCreated(id), memberAdded(id, 'Ana', CREATOR)] });
+    const post = () =>
+      app.request(
+        '/v1/groups',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+          body,
+        },
+        socket('203.0.113.9'),
+      );
+    expect((await post()).status).toBe(201);
+    for (let i = 0; i < 5; i += 1) expect((await post()).status).toBe(201);
+    // One create used one of two. The retries used nothing.
+    expect((await createGroupRaw(app, '203.0.113.9')).res.status).toBe(201);
+    await expectRateLimited((await createGroupRaw(app, '203.0.113.9')).res);
+  });
+});
+
 describe('event budgets', () => {
+  it('a refused IP never uses the group budget (F16)', async () => {
+    const app = makeApp(
+      t,
+      limitsWith({
+        pushPerIp: { max: 1, windowSeconds: 60 },
+        pushPerGroup: { max: 3, windowSeconds: 60 },
+      }),
+    );
+    const g = await createGroup(app);
+    expect((await push(app, g, [oneMember(g, 'M1')], '203.0.113.1')).status).toBe(200);
+    for (let i = 0; i < 10; i += 1) {
+      await expectRateLimited(await push(app, g, [oneMember(g, `X${i}`)], '203.0.113.1'));
+    }
+    // The ten refused requests took nothing from the group: two places are left.
+    expect((await push(app, g, [oneMember(g, 'M2')], '203.0.113.2')).status).toBe(200);
+    expect((await push(app, g, [oneMember(g, 'M3')], '203.0.113.3')).status).toBe(200);
+    await expectRateLimited(await push(app, g, [oneMember(g, 'M4')], '203.0.113.4'));
+  });
+
+
   it('limits push for each group, not across groups', async () => {
     const app = makeApp(t, limitsWith({ pushPerGroup: { max: 2, windowSeconds: 60 } }));
     const a = await createGroup(app);
@@ -245,6 +468,28 @@ describe('proxy header', () => {
     // A client-made left entry cannot make a new key.
     await expectRateLimited(await failing(app, proxy, '192.0.2.77, 198.51.100.9'));
     expect((await failing(app, proxy, '198.51.100.10')).status).toBe(401);
+  });
+
+  it('counts hops from the right: two hops read the second entry from the end', async () => {
+    const app = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 60 } }), {
+      config: { maxBodyBytes: 1_048_576, version: 'test', trustedProxyHops: 2 },
+    });
+    const proxy = '10.0.0.2';
+    // client, proxy 1 (added by proxy 2). The client writes the left part freely.
+    expect((await failing(app, proxy, '198.51.100.9, 10.0.0.9')).status).toBe(401);
+    await expectRateLimited(await failing(app, proxy, '192.0.2.5, 198.51.100.9, 10.0.0.9'));
+    expect((await failing(app, proxy, '198.51.100.10, 10.0.0.9')).status).toBe(401);
+    // Fewer entries than hops: the socket address is the key.
+    expect((await failing(app, proxy, '198.51.100.11')).status).toBe(401);
+    await expectRateLimited(await failing(app, proxy, '198.51.100.12'));
+  });
+
+  it('prefers TRUSTED_PROXY_HOPS over the old boolean', async () => {
+    const app = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 60 } }), {
+      config: { maxBodyBytes: 1_048_576, version: 'test', trustedProxyHops: 0, trustProxy: true },
+    });
+    expect((await failing(app, '203.0.113.40', '192.0.2.1')).status).toBe(401);
+    await expectRateLimited(await failing(app, '203.0.113.40', '192.0.2.2'));
   });
 
   it('falls back to the socket address on a bad header', async () => {

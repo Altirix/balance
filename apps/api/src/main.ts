@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { ConfigError, loadConfig, loadLimits, LOG_LEVELS, type LogLevel } from './config';
 import { createDbClient } from './db/client';
 import { runMigrations } from './db/migrate';
+import { safeErrorLabel } from './security/safe-error';
 
 function makeLog(level: LogLevel) {
   const min = LOG_LEVELS.indexOf(level);
@@ -36,10 +37,10 @@ async function main(): Promise<void> {
     config,
     limits,
     db: dbClient.db,
-    // Log the error name only: messages of database errors can hold query parameters.
-    onUnhandledError: (err) => log('error', `unhandled error: ${err.name}`),
+    // Log the error name and SQLSTATE only: messages of database errors can hold query parameters.
+    onUnhandledError: (err) => log('error', `unhandled error: ${safeErrorLabel(err)}`),
   });
-  const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+  const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
     log('info', `listening on port ${info.port}`);
   });
 
@@ -62,7 +63,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  const name = err instanceof Error ? err.name : 'unknown error';
-  console.error(JSON.stringify({ level: 'error', msg: `startup failed: ${name}` }));
+  console.error(JSON.stringify({ level: 'error', msg: `startup failed: ${safeErrorLabel(err)}` }));
   process.exit(1);
 });

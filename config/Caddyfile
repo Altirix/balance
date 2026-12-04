@@ -10,12 +10,15 @@
 
 	import security-headers.caddy
 
-	# The API. Caddy sets X-Forwarded-For to the client IP and drops any value the client sent.
-	# Set TRUST_PROXY=true for the API only when this proxy is the only way in.
+	# The API. This is exactly one proxy hop (TRUSTED_PROXY_HOPS=1 in config/api.env).
+	# header_up replaces X-Forwarded-For with the address that connected to Caddy, so a value
+	# sent by a client never reaches the API. If you put another proxy or a CDN in front of
+	# Caddy, the hop count is 2 and this line must change. See deploy/README.md.
 	handle /v1/* {
 		# Flush at once so Server-Sent Events are not buffered.
 		reverse_proxy {$API_UPSTREAM:api:8787} {
 			flush_interval -1
+			header_up X-Forwarded-For {remote_host}
 		}
 	}
 

@@ -35,11 +35,12 @@ export function AppShell({ withNav }: AppShellProps) {
         <p className="app-header__title">{t.app.name}</p>
         <SyncPill />
       </header>
+      {/* Banners sit in the page flow above the content, so they never cover an action. */}
+      <SyncNotices />
+      <UpdateBanner />
       <main id="main" className="app-main" ref={mainRef} tabIndex={-1}>
         <Outlet />
       </main>
-      <SyncNotices />
-      <UpdateBanner />
       {withNav ? <BottomNav /> : null}
     </div>
   );

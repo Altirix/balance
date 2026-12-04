@@ -21,9 +21,17 @@ import {
   memberName,
   selectableMembers,
 } from '../../features/expenses/members';
+import {
+  enterSeveral,
+  leadPayer,
+  newPayersDraft,
+  type PayersDraft,
+} from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { namesByAmount } from '../../features/expenses/view';
 import { Avatar, MoneyField, Notice, Switch } from './fields';
-import { amountMessage, splitProblem, titleMessage } from './messages';
+import { amountMessage, payersProblem, splitProblem, titleMessage } from './messages';
+import { PayersField } from './PayersField';
 import { SplitEditor } from './SplitEditor';
 import { NotFound } from './NotFound';
 import type { SplitDraft } from '../../features/expenses/split-draft';
@@ -96,6 +104,13 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const { state, currency } = ctx;
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
   const payers = useMemo(() => selectableMembers(state), [state]);
+  // The list of payers also shows a payer who is no longer selectable, so no line is lost.
+  const payerOptions = useMemo(() => {
+    const extra = Object.keys(draft.payers.amounts).filter(
+      (id) => !payers.some((m) => m.id === id),
+    );
+    return [...payers, ...extra.map((id) => ({ id, name: memberName(state, id) }))];
+  }, [payers, draft.payers.amounts, state]);
   const evaluation = useMemo(
     () => evaluateExpense(draft, { currency, groupMemberIds }),
     [draft, currency, groupMemberIds],
@@ -103,6 +118,18 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const today = dateInZone(ctx.timeZone);
 
   const patch = (change: Partial<ExpenseDraft>) => setDraft((d) => ({ ...d, ...change }));
+
+  const setSeveral = (several: boolean) => {
+    if (several) {
+      patch({ payers: enterSeveral(draft.payerId, evaluation.total, currency) });
+      return;
+    }
+    // Back to one payer: the payer who paid most gets the whole amount.
+    patch({
+      payerId: leadPayer(draft.payers, currency) ?? draft.payerId,
+      payers: newPayersDraft(),
+    });
+  };
 
   const changeDate = (date: string) => {
     if (draft.splitTouched) return patch({ date });
@@ -138,6 +165,11 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null;
   const dateError = attempted && evaluation.dateError ? f.errors.date : null;
   const payerError = attempted && evaluation.payerError ? f.errors.payer : null;
+  const payersEvaluation = evaluation.payers;
+  const payersReason =
+    payersEvaluation !== null && evaluation.total !== null && !payersEvaluation.valid
+      ? payersProblem(payersEvaluation, currency, true)
+      : null;
   const splitError =
     evaluation.total !== null || draft.split.method === 'item'
       ? splitProblem(evaluation.split, currency)
@@ -188,7 +220,11 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         groupMemberIds={groupMemberIds}
         members={membersForSplit(state, draft.date, alsoIds)}
         dateLabel={formatShortDate(draft.date, today)}
-        payerName={memberName(state, draft.payerId)}
+        payerName={
+          payersEvaluation === null
+            ? memberName(state, draft.payerId)
+            : f.payers.names(namesByAmount(state, payersEvaluation.amounts))
+        }
         onApply={applySplit}
         onCancel={() => setView('form')}
       />
@@ -197,7 +233,28 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   const shares = evaluation.split.shares;
   const methodLabel = t.expenses.methods[draft.split.method];
-  const multiPayer = (expense?.data.payers.length ?? 0) > 1;
+
+  const dateField = (
+    <div className="field">
+      <label className="field__label" htmlFor={FIELD_IDS.date}>
+        {f.date}
+      </label>
+      <input
+        id={FIELD_IDS.date}
+        className="input"
+        type="date"
+        value={draft.date}
+        onChange={(e) => changeDate(e.target.value)}
+        aria-invalid={dateError ? true : undefined}
+        aria-describedby={dateError ? `${FIELD_IDS.date}-error` : undefined}
+      />
+      {dateError ? (
+        <p id={`${FIELD_IDS.date}-error`} className="field__error">
+          {dateError}
+        </p>
+      ) : null}
+    </div>
+  );
 
   return (
     <section aria-labelledby="screen-title">
@@ -277,52 +334,55 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           ) : null}
         </div>
 
-        <div className="two-col">
-          <div className="field">
-            <label className="field__label" htmlFor={FIELD_IDS.payer}>
-              {f.paidBy}
-            </label>
-            <select
-              id={FIELD_IDS.payer}
-              className="input"
-              value={draft.payerId}
-              onChange={(e) => patch({ payerId: e.target.value })}
-              aria-invalid={payerError ? true : undefined}
-              aria-describedby={payerError ? `${FIELD_IDS.payer}-error` : undefined}
-            >
-              {payers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-            {payerError ? (
-              <p id={`${FIELD_IDS.payer}-error`} className="field__error">
-                {payerError}
-              </p>
-            ) : null}
+        {draft.payers.several ? (
+          dateField
+        ) : (
+          <div className="two-col">
+            <div className="field">
+              <label className="field__label" htmlFor={FIELD_IDS.payer}>
+                {f.paidBy}
+              </label>
+              <select
+                id={FIELD_IDS.payer}
+                className="input"
+                value={draft.payerId}
+                onChange={(e) => patch({ payerId: e.target.value })}
+                aria-invalid={payerError ? true : undefined}
+                aria-describedby={payerError ? `${FIELD_IDS.payer}-error` : undefined}
+              >
+                {payers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              {payerError ? (
+                <p id={`${FIELD_IDS.payer}-error`} className="field__error">
+                  {payerError}
+                </p>
+              ) : null}
+            </div>
+            {dateField}
           </div>
-          <div className="field">
-            <label className="field__label" htmlFor={FIELD_IDS.date}>
-              {f.date}
-            </label>
-            <input
-              id={FIELD_IDS.date}
-              className="input"
-              type="date"
-              value={draft.date}
-              onChange={(e) => changeDate(e.target.value)}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={dateError ? `${FIELD_IDS.date}-error` : undefined}
-            />
-            {dateError ? (
-              <p id={`${FIELD_IDS.date}-error`} className="field__error">
-                {dateError}
-              </p>
-            ) : null}
-          </div>
-        </div>
-        {multiPayer ? <Notice>{f.severalPayers}</Notice> : null}
+        )}
+
+        <Switch
+          label={f.payers.several}
+          hint={f.payers.severalHint}
+          checked={draft.payers.several}
+          onChange={setSeveral}
+        />
+        {payersEvaluation !== null ? (
+          <PayersField
+            draft={draft.payers}
+            evaluation={payersEvaluation}
+            total={evaluation.total}
+            currency={currency}
+            groupMemberIds={groupMemberIds}
+            members={payerOptions}
+            onChange={(next: PayersDraft) => patch({ payers: next })}
+          />
+        ) : null}
 
         <fieldset className="fieldset">
           <legend className="fieldset__legend">{f.category}</legend>
@@ -399,7 +459,17 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           </Notice>
         ) : null}
 
-        <button type="submit" className="button button--block" disabled={busy}>
+        {payersReason ? (
+          <p id="save-blocked" className="field__error">
+            {f.payers.saveBlocked(payersReason)}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          className="button button--block"
+          disabled={busy || payersReason !== null}
+          aria-describedby={payersReason ? 'save-blocked' : undefined}
+        >
           {busy ? f.saving : f.save}
         </button>
       </form>

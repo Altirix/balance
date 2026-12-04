@@ -1,17 +1,87 @@
 import { Hono } from 'hono';
-import { EVENTS_REJECTED_CODE, PullQuery, PushRequest } from '@balance/schema';
+import { z } from 'zod';
+import {
+  ClientEvent,
+  EVENTS_REJECTED_CODE,
+  MAX_PUSH_EVENTS,
+  PullQuery,
+  PushRequest,
+} from '@balance/schema';
 import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import type { Database } from '../db/client';
 import { appendEvents, GroupNotFoundError, readEvents, toStoredEventJson } from '../db/event-store';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
+import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
 import type { RateLimits } from '../security/rate-limit';
 import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader } from '../sync/state-loader';
-import { toPushResult } from '../sync/wire';
+import { toPushResult, type PushResultJson } from '../sync/wire';
 
 /** Path of the event log of one group, under the API prefix. */
 export const EVENTS_PATH = '/groups/:id/events';
+
+/** Fixed reason of a pushed event that does not match the event schema. No request data in it. */
+export const SCHEMA_INVALID_REASON = 'Event does not match the event schema';
+
+/** The reason of an event that is fine alone but was not stored because another one is not. */
+const ABORTED_REASON = 'Not stored: another event in this push failed';
+
+/** The envelope of a push before its events are checked one by one. */
+const PushEnvelope = z.strictObject({
+  events: z.array(z.record(z.string(), z.unknown())).min(1).max(MAX_PUSH_EVENTS),
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Options of `eventRoutes`. */
+export interface EventRoutesOptions {
+  /** `client_ts` ahead of `server_ts` by more than this many milliseconds sets `clock_ahead`. */
+  maxClockAheadMs: number;
+  /** Instance-wide caps. */
+  instance: InstanceGuard;
+}
+
+/** Result of checking the events of a push one by one. */
+type EventCheck =
+  | { kind: 'ok'; events: ClientEvent[] }
+  | { kind: 'per_event'; results: PushResultJson[] }
+  | { kind: 'unusable' };
+
+/**
+ * Checks each event of a push alone, once, when the envelope is well formed. When some event
+ * does not match the schema, returns a result for every event: `invalid` for the bad ones and
+ * `aborted` for the rest (a push is atomic). Answering per event needs a usable `id` on every
+ * event; without that the result is `unusable` and the caller sends a plain 400.
+ */
+function checkEvents(rawEvents: Record<string, unknown>[]): EventCheck {
+  const parsed: ClientEvent[] = [];
+  const ids: string[] = [];
+  const bad = new Set<number>();
+  for (const [i, raw] of rawEvents.entries()) {
+    const id = raw.id;
+    const result = ClientEvent.safeParse(raw);
+    if (result.success) parsed.push(result.data);
+    else bad.add(i);
+    if (typeof id !== 'string' || !UUID.test(id)) {
+      if (!result.success) return { kind: 'unusable' };
+      ids.push(result.data.id);
+    } else ids.push(id);
+  }
+  if (bad.size === 0) return { kind: 'ok', events: parsed };
+  const results = ids.map((id, i) => ({
+    id,
+    status: bad.has(i) ? 'invalid' : 'aborted',
+    seq: null,
+    conflict: false,
+    code: bad.has(i) ? 'INVARIANT_VIOLATION' : 'ABORTED',
+    reason: bad.has(i) ? SCHEMA_INVALID_REASON : ABORTED_REASON,
+    entity_version: null,
+    server_ts: null,
+    clock_ahead: false,
+  })) as PushResultJson[];
+  return { kind: 'per_event', results };
+}
 
 /**
  * Event routes under the API prefix, behind `groupAuth` (D06):
@@ -23,26 +93,54 @@ export function eventRoutes(
   db: Database,
   loader: GroupStateLoader,
   quota: GroupQuota,
-  limits: Pick<RateLimits, 'push' | 'pull'>,
+  limits: Pick<RateLimits, 'push' | 'pull' | 'chargeAuthFailure'>,
+  options: EventRoutesOptions,
 ): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
-  routes.use(EVENTS_PATH, groupAuth(db));
+  routes.use(EVENTS_PATH, groupAuth(db, limits));
+  const wire = (r: Parameters<typeof toPushResult>[0]) => toPushResult(r, options.maxClockAheadMs);
 
   routes.post(EVENTS_PATH, limits.push, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
-    const parsed = await parseJsonBody(c, PushRequest);
-    if (!parsed.ok) return parsed.response;
+    // One bad event must not hide the verdict on the others: when the envelope is well formed,
+    // an event that fails the schema becomes a per-event `invalid` result (422), not a 400.
+    const envelope = await parseJsonBody(c, PushEnvelope);
+    if (!envelope.ok) return envelope.response;
+    const checked = checkEvents(envelope.data.events);
+    if (checked.kind === 'per_event') {
+      const body = {
+        ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),
+        results: checked.results,
+        head_seq: group.headSeq,
+      };
+      return c.json(body, 422);
+    }
+    if (checked.kind === 'unusable') {
+      // Some bad event has no usable ID, so no per-event answer is possible. Say what is wrong.
+      const issues = PushRequest.safeParse(envelope.data);
+      const body = errorBody(
+        'invalid_request',
+        'Request body is invalid.',
+        issues.success ? undefined : toIssues(issues.error),
+      );
+      return c.json(body, 400);
+    }
     let outcome;
     try {
-      outcome = await appendEvents(db, group.id, parsed.data.events, { loader, quota });
+      outcome = await appendEvents(db, group.id, checked.events, {
+        loader,
+        quota,
+        instance: options.instance,
+      });
     } catch (err) {
       if (err instanceof QuotaExceededError) return quotaResponse(c, err);
+      if (err instanceof InstanceFullError) return instanceFullResponse(c);
       // The group was purged after auth: the token no longer opens a group.
       if (err instanceof GroupNotFoundError) return unauthorized(c);
       throw err;
     }
-    const results = outcome.results.map(toPushResult);
+    const results = outcome.results.map(wire);
     if (!outcome.accepted) {
       const body = {
         ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),

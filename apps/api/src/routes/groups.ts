@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   CreateGroupRequest,
   EVENTS_REJECTED_CODE,
@@ -18,6 +18,8 @@ import {
 } from '../db/event-store';
 import { errorBody } from '../http/errors';
 import { parseJsonBody } from '../http/request';
+import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
+import type { CreateOutcome, RateLimits } from '../security/rate-limit';
 import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { toPushResult, type PushResultJson } from '../sync/wire';
@@ -43,11 +45,31 @@ type CreateGroupResponseJson = Omit<CreateGroupResponse, 'group_id' | 'results'>
 /** Wire shape of `GroupResponse` without the ID brand. */
 type GroupResponseJson = Omit<GroupResponse, 'id'> & { id: string };
 
-/** Error code of a create whose group ID is taken (by another token or other events). */
+/**
+ * Error code (409) of a create that cannot be stored because the group ID or the token is
+ * already in use, and the request is not a retry of the create that made that group. The one
+ * answer covers both causes and every mix of them, so it does not say which one collided.
+ *
+ * It still says that something collided (F13). That is accepted: group IDs are UUIDv7 with 74
+ * random bits and tokens have 128 bits, so a stranger cannot guess a pair, and each probe uses
+ * the strict per-IP create budget. The client needs the signal to make a new ID and token. The
+ * retry rule is kept: same ID, same token, and the same events give the same 201.
+ */
 export const GROUP_EXISTS_CODE = 'group_exists';
+
+/** Fixed text of the 409. */
+export const GROUP_CONFLICT_MESSAGE = 'This group could not be created. Make a new link and try again.';
 
 /** Error code of a create without a canonical group token in the Authorization header. */
 export const INVALID_TOKEN_CODE = 'invalid_token';
+
+/** Options of `groupRoutes`. */
+export interface GroupRoutesOptions {
+  /** `client_ts` ahead of `server_ts` by more than this many milliseconds sets `clock_ahead`. */
+  maxClockAheadMs: number;
+  /** Instance-wide caps. */
+  instance: InstanceGuard;
+}
 
 /**
  * Group routes under the API prefix:
@@ -58,8 +80,11 @@ export function groupRoutes(
   db: Database,
   loader: GroupStateLoader,
   quota: GroupQuota,
+  limits: Pick<RateLimits, 'reserveGroupCreate' | 'chargeAuthFailure'>,
+  options: GroupRoutesOptions,
 ): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
+  const wire = (r: AppendResult) => toPushResult(r, options.maxClockAheadMs);
 
   routes.post('/groups', async (c) => {
     // The client makes the 128-bit token and sends it like on every other call. Only its hash is
@@ -69,15 +94,36 @@ export function groupRoutes(
       const body = errorBody(INVALID_TOKEN_CODE, 'A new group token is missing or malformed.');
       return c.json(body, 400);
     }
+    // Hold the create budgets before any work. The hold is settled below: only a stored group
+    // keeps the instance-wide budget, and a refusal for server limits gives the IP budget back.
+    const hold = limits.reserveGroupCreate(c);
+    if (hold instanceof Response) return hold;
+    let outcome: CreateOutcome = 'refused';
+    try {
+      const [response, result] = await createGroupRoute(c, token);
+      outcome = result;
+      return response;
+    } finally {
+      hold.settle(outcome);
+    }
+  });
+
+  /** Runs one group create. Returns the response and how it ended, for the budgets. */
+  async function createGroupRoute(
+    c: Context,
+    token: string,
+  ): Promise<[Response, CreateOutcome]> {
     const parsed = await parseJsonBody(c, CreateGroupRequest);
-    if (!parsed.ok) return parsed.response;
+    if (!parsed.ok) return [parsed.response, 'rejected'];
     const [event, creator, ...others] = parsed.data.events;
     if (event === undefined || creator === undefined || event.type !== 'group.created') {
-      return c.json(errorBody('invalid_request', 'Request body is invalid.'), 400);
+      return [c.json(errorBody('invalid_request', 'Request body is invalid.'), 400), 'rejected'];
     }
 
     const tokenHash = hashGroupToken(token);
+    const replayOf = () => findCreateReplay(db, event.group_id, tokenHash, parsed.data.events);
     let results: AppendResult[];
+    let outcome: CreateOutcome = 'created';
     try {
       results = await createGroupWithEvents(
         db,
@@ -91,25 +137,30 @@ export function groupRoutes(
             date: localDate(event.payload.time_zone),
           },
         },
-        { loader, quota },
+        { loader, quota, instance: options.instance },
       );
     } catch (err) {
-      if (err instanceof GroupExistsError) {
+      if (err instanceof GroupExistsError || err instanceof InstanceFullError) {
         // A retry after a lost response: same ID, same token, same events gets the same 201.
-        const replay = await findCreateReplay(db, event.group_id, tokenHash, parsed.data.events);
-        if (replay === null) {
-          return c.json(errorBody(GROUP_EXISTS_CODE, 'Group ID is already in use.'), 409);
+        // This holds on a full instance too: the group is already stored.
+        const replay = await replayOf();
+        if (replay !== null) {
+          results = replay;
+          outcome = 'replay';
+        } else if (err instanceof InstanceFullError) {
+          return [instanceFullResponse(c), 'refused'];
+        } else {
+          return [c.json(errorBody(GROUP_EXISTS_CODE, GROUP_CONFLICT_MESSAGE), 409), 'rejected'];
         }
-        results = replay;
       } else if (err instanceof EventsRejectedError) {
         const body = {
           ...errorBody(EVENTS_REJECTED_CODE, 'Initial events were not accepted.'),
-          results: err.results.map(toPushResult),
+          results: err.results.map(wire),
           head_seq: 0,
         };
-        return c.json(body, 422);
+        return [c.json(body, 422), 'rejected'];
       } else if (err instanceof QuotaExceededError) {
-        return quotaResponse(c, err);
+        return [quotaResponse(c, err), 'refused'];
       } else {
         throw err;
       }
@@ -118,12 +169,12 @@ export function groupRoutes(
     const body: CreateGroupResponseJson = {
       group_id: event.group_id,
       head_seq: results.length,
-      results: results.map(toPushResult),
+      results: results.map(wire),
     };
-    return c.json(body, 201);
-  });
+    return [c.json(body, 201), outcome];
+  }
 
-  routes.get('/groups/:id', groupAuth(db), (c) => {
+  routes.get('/groups/:id', groupAuth(db, limits), (c) => {
     const group = c.get('group');
     // A token for another group gets the same 401 as a bad token: no group existence leak.
     if (c.req.param('id') !== group.id) return unauthorized(c);

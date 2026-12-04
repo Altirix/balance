@@ -12,6 +12,7 @@ These tests run the real web app against the real API. Two browser contexts act 
 | 06 partial settlement | A part payment lowers the balance and leaves the right transfers on both phones. |
 | 07 item split | The wireframe receipt saves Ana 14.58, Ben 16.50, and Chloe 5.22. |
 | 08 no third party | No request leaves the origin. No CSP violation. No token in any URL. |
+| 09 multiple payers | A 60.00 dinner paid 40.00 by Ana and 20.00 by Ben syncs. Both phones show Ana +20.00, Ben 0.00, Chloe -20.00. |
 
 The harness builds the web app. It starts the API on in-memory PGlite and a static server on random ports.
 The static server sends the real security headers from `config/security-headers.caddy`.
