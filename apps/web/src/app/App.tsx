@@ -1,0 +1,18 @@
+import { useEffect, useState } from 'react';
+import { createBrowserRouter, RouterProvider, type RouterProviderProps } from 'react-router-dom';
+import { watchOnline } from '../state/sync-status';
+import { routes } from './routes';
+
+type Router = RouterProviderProps['router'];
+
+/** Root component. Pass a router in tests (memory router); the browser router is the default. */
+export function App({ router }: { router?: Router }) {
+  const [browserRouter] = useState<Router | undefined>(() =>
+    router ? undefined : createBrowserRouter(routes),
+  );
+
+  useEffect(() => watchOnline(), []);
+
+  const active = router ?? browserRouter;
+  return active ? <RouterProvider router={active} /> : null;
+}

@@ -1,0 +1,64 @@
+/* Design tokens only. No selectors other than :root and media queries. */
+:root {
+  color-scheme: light dark;
+
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-border: #d3d8df;
+  --color-text: #1b1f24;
+  --color-text-muted: #4d5663;
+  --color-primary: #1f3a5f;
+  --color-on-primary: #ffffff;
+  --color-header-bg: #1f3a5f;
+  --color-on-header: #ffffff;
+  --color-focus: #0b63ce;
+  --color-pill-bg: #e6e9ee;
+  --color-pill-text: #1b1f24;
+  --color-pill-dark-bg: #2b3138;
+  --color-pill-dark-text: #ffffff;
+  --color-dot: #6b7480;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+
+  --size-touch: 44px;
+  --size-header: 56px;
+  --size-nav: 64px;
+  --size-content-max: 640px;
+
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #111418;
+    --color-surface: #1a1f25;
+    --color-border: #343b45;
+    --color-text: #eef1f5;
+    --color-text-muted: #aab3bf;
+    --color-primary: #8fb4e8;
+    --color-on-primary: #0d1420;
+    --color-header-bg: #1a1f25;
+    --color-on-header: #eef1f5;
+    --color-focus: #7db2ff;
+    --color-pill-bg: #2b3138;
+    --color-pill-text: #eef1f5;
+    --color-pill-dark-bg: #eef1f5;
+    --color-pill-dark-text: #111418;
+    --color-dot: #aab3bf;
+  }
+}

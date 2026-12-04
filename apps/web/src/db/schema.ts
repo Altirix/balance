@@ -1,0 +1,144 @@
+import { Dexie, type EntityTable, type Table } from 'dexie';
+import type { ClientEvent, StoredEvent } from '@balance/schema';
+
+/** Database name in IndexedDB. */
+export const DB_NAME = 'balance';
+
+/** Current schema version. Bump and add an upgrade step for every store change. */
+export const DB_VERSION = 1;
+
+/** `groups`: one row per group on this device. The token lives here and nowhere else. */
+export interface GroupRow {
+  group_id: string;
+  /** Group token (secret). Never log it, never put it in a URL except the fragment of a share link. */
+  token: string;
+  name: string;
+  base_currency: string;
+  selected_member_id: string | null;
+  /** Highest server seq pulled so far. */
+  cursor_seq: number;
+}
+
+/** `meta`: key-value rows, for example the device ID and app settings. */
+export interface MetaRow {
+  key: string;
+  value: unknown;
+}
+
+/** `events`: the confirmed log. Indexed by [group_id+seq] and [group_id+entity_id]. */
+export type EventRow = StoredEvent;
+
+/** `outbox`: pending events with their push state. */
+export type OutboxState = 'pending' | 'sending' | 'error';
+export type OutboxRow = {
+  id: string;
+  group_id: string;
+  local_order: number;
+  state: OutboxState;
+  error: string | null;
+  event: ClientEvent;
+};
+
+/**
+ * Projection rows. The projection engine owns the exact shape per store,
+ * so only the indexed fields are typed here. Other fields stay in `data`.
+ */
+interface ProjectionBase {
+  id: string;
+  group_id: string;
+  data: unknown;
+}
+export type MemberRow = ProjectionBase;
+export interface ExpenseRow extends ProjectionBase {
+  expense_date: string;
+  category_id: string | null;
+}
+export interface SettlementRow extends ProjectionBase {
+  settled_date: string;
+}
+export type PresetRow = ProjectionBase;
+export type RecurringRow = ProjectionBase;
+export type CategoryRow = ProjectionBase;
+
+/** `attachments`: metadata and lifecycle state. */
+export interface AttachmentRow {
+  id: string;
+  owner_id: string;
+  state: string;
+  data: unknown;
+}
+
+/** `blobs`: local WebP files and the upload queue. */
+export interface BlobRow {
+  attachment_id: string;
+  state: string;
+  blob: Blob;
+}
+
+/** `rates`: cached rates for offline use (D13). */
+export interface RateRow {
+  date: string;
+  base: string;
+  quote: string;
+  rate: string;
+}
+
+/** `conflicts`: conflict notices to show (D07). `seen` is 0 or 1 so it can be indexed. */
+export interface ConflictRow {
+  event_id: string;
+  group_id: string;
+  seen: 0 | 1;
+  data: unknown;
+}
+
+/** The Balance client database. Stores match docs/03-data-model.md section 6. */
+export class BalanceDb extends Dexie {
+  groups!: EntityTable<GroupRow, 'group_id'>;
+  meta!: EntityTable<MetaRow, 'key'>;
+  events!: EntityTable<EventRow, 'id'>;
+  outbox!: EntityTable<OutboxRow, 'id'>;
+  members!: EntityTable<MemberRow, 'id'>;
+  expenses!: EntityTable<ExpenseRow, 'id'>;
+  settlements!: EntityTable<SettlementRow, 'id'>;
+  presets!: EntityTable<PresetRow, 'id'>;
+  recurring!: EntityTable<RecurringRow, 'id'>;
+  categories!: EntityTable<CategoryRow, 'id'>;
+  attachments!: EntityTable<AttachmentRow, 'id'>;
+  blobs!: EntityTable<BlobRow, 'attachment_id'>;
+  rates!: Table<RateRow, [string, string, string]>;
+  conflicts!: EntityTable<ConflictRow, 'event_id'>;
+
+  constructor(name: string = DB_NAME) {
+    super(name);
+    this.version(DB_VERSION).stores({
+      groups: 'group_id',
+      meta: 'key',
+      events: 'id, [group_id+seq], [group_id+entity_id]',
+      outbox: 'id, [group_id+local_order], state',
+      members: 'id, group_id',
+      expenses: 'id, [group_id+expense_date], category_id',
+      settlements: 'id, [group_id+settled_date]',
+      presets: 'id, group_id',
+      recurring: 'id, group_id',
+      categories: 'id, group_id',
+      attachments: 'id, owner_id, state',
+      blobs: 'attachment_id, state',
+      rates: '[date+base+quote]',
+      conflicts: 'event_id, group_id, seen',
+    });
+  }
+}
+
+let shared: BalanceDb | undefined;
+
+/** The one database instance for the app. */
+export function getDb(): BalanceDb {
+  shared ??= new BalanceDb();
+  return shared;
+}
+
+/** Close and forget the shared instance. For tests that simulate a reload. */
+export function closeDb(): void {
+  shared?.close();
+  shared = undefined;
+}

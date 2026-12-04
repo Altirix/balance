@@ -44,8 +44,11 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - name: Build web app
+        run: pnpm --filter @balance/web build
+
       - name: Request audit
-        run: pnpm --filter @balance/tools-ci audit:requests
+        run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
 
   docs:
     runs-on: ubuntu-latest
