@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATEGORY_PALETTE,
+  CategoryId,
   DEFAULT_CATEGORIES,
   MAX_CATEGORY_ICON_LENGTH,
   categoryById,
+  isSeedCategory,
 } from '../src/index';
 
 const KEBAB_CASE = /^[a-z]+(-[a-z]+)*$/;
@@ -62,5 +64,19 @@ describe('categoryById', () => {
     expect(categoryById('').id).toBe('other');
     expect(categoryById('__proto__').id).toBe('other');
     expect(categoryById('Food').id).toBe('other');
+  });
+
+  it('gives every category a unique entity ID that is a valid category ID', () => {
+    const entityIds = DEFAULT_CATEGORIES.map((category) => category.entityId);
+    expect(new Set(entityIds).size).toBe(entityIds.length);
+    for (const entityId of entityIds) expect(CategoryId.safeParse(entityId).success).toBe(true);
+  });
+
+  it('finds a category by its entity ID', () => {
+    for (const category of DEFAULT_CATEGORIES) {
+      expect(categoryById(category.entityId)).toBe(category);
+      expect(isSeedCategory(category.entityId)).toBe(true);
+    }
+    expect(isSeedCategory('unknown')).toBe(false);
   });
 });
