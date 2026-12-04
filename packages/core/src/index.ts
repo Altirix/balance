@@ -3,3 +3,5 @@ export const PACKAGE = '@balance/core';
 export * from './money/index';
 export * from './projection/index';
 export * from './split/index';
+export * from './balance/index';
+export * from './simplify/index';
