@@ -330,6 +330,7 @@ describe('GET /v1/groups/:id and group auth', () => {
       base_currency: 'EUR',
       time_zone: 'Europe/Berlin',
       head_seq: 2,
+      pin_set: false,
     });
   });
 
