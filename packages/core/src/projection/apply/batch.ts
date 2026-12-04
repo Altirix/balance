@@ -3,13 +3,7 @@ import { IMPORT_ROLLBACK_REASON } from '../constants';
 import { ProjectionError } from '../errors';
 import { createdMeta, getRecord, putRecord, touchedMeta } from '../records';
 import type { Draft } from '../draft';
-import type {
-  AppliedEvent,
-  AppliedEventOf,
-  BatchRecord,
-  EntityRef,
-  RecordByType,
-} from '../state';
+import type { AppliedEvent, AppliedEventOf, BatchRecord, EntityRef, RecordByType } from '../state';
 import { current } from './common';
 
 /** Applies one event without staging. Passed in to avoid an import cycle with the dispatcher. */
@@ -138,10 +132,5 @@ export function rollbackBatch(state: Draft, event: AppliedEventOf<'batch.rolled_
   }
   const batch = current(state, 'batch', event);
   for (const ref of batch.entities) retireEntity(state, ref, event);
-  putRecord(
-    state,
-    'batch',
-    { ...batch, ...touchedMeta(event), rolledBack: true },
-    event.type,
-  );
+  putRecord(state, 'batch', { ...batch, ...touchedMeta(event), rolledBack: true }, event.type);
 }

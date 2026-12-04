@@ -1,4 +1,5 @@
 import type { EntityType, EventType } from '@balance/schema';
+import { SPREAD_COPY_MAX_KEYS } from './constants';
 import { COLLECTION_KEY } from './records';
 import type {
   AppliedEvent,
@@ -20,12 +21,13 @@ import type {
 } from './state';
 
 /**
- * Shallow copy of a record map with the same key order as a spread. About twice as fast as
- * `{ ...map }` on maps with many keys, which is the one O(size) step of a draft.
+ * Shallow copy of a record map with the same key order as a spread. On maps with many keys a
+ * key loop is about twice as fast as `{ ...map }`; this copy is the one O(size) step of a draft.
  */
 function copyRecord<T>(map: Readonly<Record<string, T>>): Record<string, T> {
-  const out: Record<string, T> = {};
   const keys = Object.keys(map);
+  if (keys.length < SPREAD_COPY_MAX_KEYS) return { ...map };
+  const out: Record<string, T> = {};
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i] as string;
     out[key] = map[key] as T;
@@ -48,7 +50,7 @@ type Writable<T> = Record<string, T>;
  *
  * Optional journal: between `begin` and `commit` every write records how to undo it, and
  * `rollback` restores the draft to the `begin` point. Used where a failed event must leave no
- * trace (pending events, server push validation).
+ * trace (pending events, server push validation). Without a journal no undo step is made.
  *
  * The draft is itself a `ProjectionState` (read-only getters), so the read helpers and checks
  * take it as they are. Its maps are live: do not keep a reference across writes.
@@ -171,21 +173,17 @@ export class Draft implements ProjectionState {
     for (let i = journal.length - 1; i >= 0; i--) journal[i]?.();
   }
 
-  private undo(step: () => void): void {
-    this.journal?.push(step);
-  }
-
   /** Sets the group ID of the state. */
   setGroupId(groupId: string): void {
     const before = this._groupId;
-    this.undo(() => (this._groupId = before));
+    this.journal?.push(() => (this._groupId = before));
     this._groupId = groupId;
   }
 
   /** Sets the highest confirmed seq. */
   setLastSeq(seq: number): void {
     const before = this._lastSeq;
-    this.undo(() => (this._lastSeq = before));
+    this.journal?.push(() => (this._lastSeq = before));
     this._lastSeq = seq;
   }
 
@@ -199,7 +197,7 @@ export class Draft implements ProjectionState {
     this.appendRevision(record.id, { eventType, direct, record: record as EntityRecord });
     if (type === 'group') {
       const before = this._group;
-      this.undo(() => (this._group = before));
+      this.journal?.push(() => (this._group = before));
       this._group = record as GroupRecord;
       return;
     }
@@ -222,7 +220,7 @@ export class Draft implements ProjectionState {
     const before = this._staged;
     const beforeOwned = this.stagedOwned;
     const owned = this.ownedStaged.has(batchId);
-    this.undo(() => {
+    this.journal?.push(() => {
       this._staged = before;
       this.stagedOwned = beforeOwned;
       if (owned) this.ownedStaged.add(batchId);
@@ -238,7 +236,7 @@ export class Draft implements ProjectionState {
   addConflict(notice: ConflictNotice): void {
     if (!this.conflictsOwned) {
       const before = this._conflicts;
-      this.undo(() => {
+      this.journal?.push(() => {
         this._conflicts = before;
         this.conflictsOwned = false;
       });
@@ -246,7 +244,7 @@ export class Draft implements ProjectionState {
       this.conflictsOwned = true;
     }
     const list = this._conflicts;
-    this.undo(() => list.pop());
+    this.journal?.push(() => list.pop());
     list.push(notice);
   }
 
@@ -254,7 +252,7 @@ export class Draft implements ProjectionState {
   addPending(eventId: string): void {
     if (!this.pendingOwned) {
       const before = this._pending;
-      this.undo(() => {
+      this.journal?.push(() => {
         this._pending = before;
         this.pendingOwned = false;
       });
@@ -262,7 +260,7 @@ export class Draft implements ProjectionState {
       this.pendingOwned = true;
     }
     const list = this._pending;
-    this.undo(() => list.pop());
+    this.journal?.push(() => list.pop());
     list.push(eventId);
   }
 
@@ -301,7 +299,7 @@ export class Draft implements ProjectionState {
   private ownMap(key: CollectionKey): Writable<EntityRecord> {
     if (!this.ownedMaps.has(key)) {
       const before = this.maps[key];
-      this.undo(() => {
+      this.journal?.push(() => {
         this.maps[key] = before;
         this.ownedMaps.delete(key);
       });
@@ -314,7 +312,7 @@ export class Draft implements ProjectionState {
   private ownHistory(): Writable<Revision[]> {
     if (!this.historyOwned) {
       const before = this._history;
-      this.undo(() => {
+      this.journal?.push(() => {
         this._history = before;
         this.historyOwned = false;
       });
@@ -327,7 +325,7 @@ export class Draft implements ProjectionState {
   private ownStaged(): Writable<AppliedEvent[]> {
     if (!this.stagedOwned) {
       const before = this._staged;
-      this.undo(() => {
+      this.journal?.push(() => {
         this._staged = before;
         this.stagedOwned = false;
       });
@@ -346,7 +344,7 @@ export class Draft implements ProjectionState {
     const before = Object.hasOwn(map, id) ? map[id] : undefined;
     if (before === undefined || !owned.has(id)) {
       const set = owned;
-      this.undo(() => {
+      this.journal?.push(() => {
         if (before === undefined) delete map[id];
         else map[id] = before;
         set.delete(id);
@@ -355,7 +353,7 @@ export class Draft implements ProjectionState {
       owned.add(id);
       return;
     }
-    this.undo(() => before.pop());
+    this.journal?.push(() => before.pop());
     before.push(item);
   }
 
@@ -363,7 +361,7 @@ export class Draft implements ProjectionState {
     if (this.journal !== null) {
       const had = Object.hasOwn(map, id);
       const before = map[id] as T;
-      this.undo(() => {
+      this.journal?.push(() => {
         if (had) map[id] = before;
         else delete map[id];
       });

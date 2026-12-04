@@ -1,12 +1,6 @@
 import type { EntityType, EventType } from '@balance/schema';
 import type { Draft } from './draft';
-import type {
-  AppliedEvent,
-  ProjectionState,
-  RecordByType,
-  RecordMap,
-  RecordMeta,
-} from './state';
+import type { AppliedEvent, ProjectionState, RecordByType, RecordMap, RecordMeta } from './state';
 
 /** State key of the record map for each entity type except `group`. */
 export const COLLECTION_KEY = {

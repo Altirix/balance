@@ -8,7 +8,16 @@ import {
   ProjectionBuilder,
   stampEvent,
 } from '../../src/index';
-import { body, expensePayload, flatGroup, KIND, settlementPayload, uid, type Body } from './builders';
+import {
+  body,
+  expensePayload,
+  flatGroup,
+  KIND,
+  settlementPayload,
+  uid,
+  toClientEvent,
+  type Body,
+} from './builders';
 
 /** Generous ceiling for the larger fold, so a slow CI machine still passes (F2: was 134 s). */
 const MAX_FOLD_MS = 5_000;
@@ -17,14 +26,22 @@ const MAX_RATIO = 6;
 const SMALL = 5_000;
 const LARGE = 20_000;
 /** Runs per size; the fastest counts, which filters out GC pauses and other load. */
-const RUNS = 3;
+const RUNS = 7;
 
-function bestMs(run: () => unknown): number {
-  let best = Infinity;
+/**
+ * Fastest time of each of two runs, measured alternately so that load from other test workers
+ * hits both sizes alike. Each run is warmed up once first.
+ */
+function bestMs(small: () => unknown, large: () => unknown): [number, number] {
+  const best = [Infinity, Infinity] as [number, number];
+  small();
+  large();
   for (let i = 0; i < RUNS; i++) {
-    const start = performance.now();
-    run();
-    best = Math.min(best, performance.now() - start);
+    [small, large].forEach((run, k) => {
+      const start = performance.now();
+      run();
+      best[k] = Math.min(best[k] as number, performance.now() - start);
+    });
   }
   return best;
 }
@@ -80,7 +97,17 @@ function buildLog(n: number, batch = false): StoredEvent[] {
         stale ? version - 1 : version,
       );
     } else if (i % 4 === 0) {
-      add(id, body('expense.created', expensePayload(4, ana, [[ana, 2], [ben, 2]])), 0);
+      add(
+        id,
+        body(
+          'expense.created',
+          expensePayload(4, ana, [
+            [ana, 2],
+            [ben, 2],
+          ]),
+        ),
+        0,
+      );
     } else {
       add(id, body('settlement.created', settlementPayload(ana, ben, 1 + (i % 9))), 0);
       if (hot.length < 3) hot.push(id);
@@ -101,20 +128,20 @@ function buildLog(n: number, batch = false): StoredEvent[] {
 }
 
 function expectLinear(small: number, large: number): void {
-  console.log("TIMES", small.toFixed(1), large.toFixed(1));
   expect(large).toBeLessThan(MAX_FOLD_MS);
   // Below 1 ms the ratio is noise; the ceiling above still holds.
   expect(large / Math.max(small, 1)).toBeLessThan(MAX_RATIO);
 }
 
-describe('fold cost is linear in the log (security review F2)', () => {
+describe('fold cost is linear in the log (security review F2)', { timeout: 60_000 }, () => {
   const small = buildLog(SMALL);
   const large = buildLog(LARGE);
 
   it(`folds ${LARGE} events in under ${MAX_FOLD_MS} ms and 4 times the events in < ${MAX_RATIO} times the time`, () => {
-    project(small); // warm up the JIT
-    const t5 = bestMs(() => project(small));
-    const t20 = bestMs(() => project(large));
+    const [t5, t20] = bestMs(
+      () => project(small),
+      () => project(large),
+    );
     expect(project(large).lastSeq).toBe(large.length);
     expectLinear(t5, t20);
   });
@@ -125,14 +152,15 @@ describe('fold cost is linear in the log (security review F2)', () => {
       const base = project(events.slice(0, cut));
       return () => applyEvents(base, events.slice(cut));
     };
-    const t5 = bestMs(half(small));
-    const t20 = bestMs(half(large));
+    const [t5, t20] = bestMs(half(small), half(large));
     expectLinear(t5, t20);
   });
 
   it('stamps and folds one large import batch linearly', () => {
-    const t5 = bestMs(() => buildLog(SMALL, true));
-    const t20 = bestMs(() => buildLog(LARGE, true));
+    const [t5, t20] = bestMs(
+      () => buildLog(SMALL, true),
+      () => buildLog(LARGE, true),
+    );
     expectLinear(t5, t20);
     const log = buildLog(LARGE, true);
     expect(Object.keys(project(log).settlements).length).toBeGreaterThan(LARGE / 2);
@@ -142,14 +170,10 @@ describe('fold cost is linear in the log (security review F2)', () => {
     const pending = (events: StoredEvent[]) => {
       const cut = 10;
       const base = project(events.slice(0, cut));
-      const tail = events.slice(cut).map((e) => {
-        const { seq: _s, server_ts: _t, entity_version: _v, conflict: _c, ...rest } = e;
-        return rest as unknown as ClientEvent;
-      });
+      const tail = events.slice(cut).map(toClientEvent);
       return () => applyPending(base, tail);
     };
-    const t5 = bestMs(pending(small));
-    const t20 = bestMs(pending(large));
+    const [t5, t20] = bestMs(pending(small), pending(large));
     expectLinear(t5, t20);
     expect(applyPending(emptyState(), []).applied).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import type { ClientEvent, StoredEvent } from '@balance/schema';
+import type { StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../src/index';
 import { fcParams } from '../support/fc-config';
 import { groupHistory } from '../support/group-history';
+import { toClientEvent } from './builders';
 import { runProgram, steps } from './program';
 import * as ref from './reference/index';
 
@@ -50,11 +51,6 @@ function chunked(events: readonly StoredEvent[], sizes: readonly number[]): Stor
   return out;
 }
 
-function toClient(event: StoredEvent): ClientEvent {
-  const { seq: _seq, server_ts: _ts, entity_version: _v, conflict: _c, ...rest } = event;
-  return rest as unknown as ClientEvent;
-}
-
 /** Compares every fold entry point with the reference fold on one valid log. */
 function checkLog(events: readonly StoredEvent[], sizes: readonly number[], cut: number): void {
   const expected = ref.project(events);
@@ -79,7 +75,7 @@ function checkLog(events: readonly StoredEvent[], sizes: readonly number[], cut:
   expect(builder.finish()).toEqual(expected);
 
   // Pending events: the tail of the log as client events, in log order and reversed.
-  const tail = events.slice(at).map(toClient);
+  const tail = events.slice(at).map(toClientEvent);
   for (const pending of [tail, [...tail].reverse()]) {
     const mine = applyPending(confirmed, pending);
     const theirs = ref.applyPending(ref.project(events.slice(0, at)), pending);
@@ -117,14 +113,13 @@ function damaged(
       // Another payload of the same type: schema-valid, but maybe not valid in this place.
       const same = out.filter((x) => x.type === e.type);
       const other = same[value % same.length] as StoredEvent;
-      return out.map((x, j) =>
-        j === i ? ({ ...x, payload: other.payload } as StoredEvent) : x,
-      );
+      return out.map((x, j) => (j === i ? ({ ...x, payload: other.payload } as StoredEvent) : x));
     }
   }
 }
 
-describe('fold equals the reference fold (F2)', () => {
+// Each case folds the log about ten ways; FC_NUM_RUNS=1000 needs more than the default timeout.
+describe('fold equals the reference fold (F2)', { timeout: 300_000 }, () => {
   it('on generated group histories, in every entry point', () => {
     fc.assert(
       fc.property(
@@ -186,8 +181,8 @@ describe('fold equals the reference fold (F2)', () => {
         const base = deepFreeze(project(events.slice(0, at)));
         const copy = structuredClone(base);
         const next = applyEvents(base, events);
-        const view = applyPending(next, events.slice(at).map(toClient)).state;
-        applyPending(deepFreeze(next), events.slice(at).map(toClient));
+        const view = applyPending(next, events.slice(at).map(toClientEvent)).state;
+        applyPending(deepFreeze(next), events.slice(at).map(toClientEvent));
         expect(base).toEqual(copy);
         expect(view).toBeDefined();
       }),

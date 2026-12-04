@@ -189,3 +189,12 @@ export function flatGroup(): { log: LogBuilder; ana: string; ben: string } {
   log.add(ben, body('member.added', memberPayload('Ben')), { author: ana });
   return { log, ana, ben };
 }
+
+const SERVER_FIELDS = ['seq', 'server_ts', 'entity_version', 'conflict'] as const;
+
+/** The client event that a stored event was made from: the stored event without server fields. */
+export function toClientEvent(event: StoredEvent): ClientEvent {
+  const rest: Record<string, unknown> = { ...event };
+  for (const key of SERVER_FIELDS) delete rest[key];
+  return rest as unknown as ClientEvent;
+}
