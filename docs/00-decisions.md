@@ -103,6 +103,7 @@ This file is the source of truth. All other documents obey it.
 | D28 | Time zone | Each group has one time zone. All dates use it. | Join dates and bill dates need one calendar. |
 | D29 | Author | An event author is a member or "system". | Recurring bills have no member author. |
 | D30 | Import rollback | A rollback of an import archives the imported members. It does not delete them. | D14 stays true. |
+| D31 | Refunds | A refund is an expense with a negative amount. One expense has no mixed signs. | A refund cancels the original expense exactly. |
 | D27 | Group delete | A member can delete the group and all its data. The app asks for confirmation. | The user controls the data. |
 
 ## 6. Recommended stack
