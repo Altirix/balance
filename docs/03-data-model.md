@@ -214,9 +214,10 @@ erDiagram
   }
   pin_grants {
     uuid group_id PK, FK
-    text device_id PK
-    bytea grant_hash UK "SHA-256 of grant"
+    bytea grant_hash PK "SHA-256 of grant"
+    text device_id "information only"
     date created_on
+    bigint id "order only, oldest first"
   }
 ```
 
@@ -228,6 +229,8 @@ erDiagram
 | `events (group_id, batch_id)` | Batch rollback |
 | `expenses (recurring_bill_id, occurrence_date)` unique | No double post by worker (D18) |
 | `groups (token_hash)` unique | Auth lookup (D01) |
+| `pin_grants (group_id, grant_hash)` primary key | Grant lookup. An unlock adds its own grant and never replaces another device's grant. |
+| `pin_grants (group_id, id)` | Drop the oldest grant at `maxPinGrantsPerGroup` |
 | `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
 | `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
 

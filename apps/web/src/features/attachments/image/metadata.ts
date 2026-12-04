@@ -64,8 +64,23 @@ function scanWebp(bytes: Uint8Array): MetadataReport {
 }
 
 const JPEG_PICTURE_MARKERS = new Set([
-  0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf, // frame
-  0xc4, 0xdb, 0xdd, 0xda, // tables, restart interval, scan
+  0xc0,
+  0xc1,
+  0xc2,
+  0xc3,
+  0xc5,
+  0xc6,
+  0xc7,
+  0xc9,
+  0xca,
+  0xcb,
+  0xcd,
+  0xce,
+  0xcf, // frame
+  0xc4,
+  0xdb,
+  0xdd,
+  0xda, // tables, restart interval, scan
 ]);
 
 function jpegMarkerName(marker: number, bytes: Uint8Array, payload: number): string {
@@ -132,7 +147,12 @@ function scanJpeg(bytes: Uint8Array): MetadataReport {
       // Skip the entropy-coded data up to the next real marker.
       while (at + 1 < bytes.length) {
         const next = bytes[at + 1] ?? 0;
-        if (bytes[at] === 0xff && next !== 0x00 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7)) {
+        if (
+          bytes[at] === 0xff &&
+          next !== 0x00 &&
+          next !== 0xff &&
+          !(next >= 0xd0 && next <= 0xd7)
+        ) {
           break;
         }
         at += 1;
@@ -160,4 +180,102 @@ export function scanImageMetadata(bytes: Uint8Array): MetadataReport {
 /** Throws `metadata-left` unless the scan is clean. */
 export function assertNoMetadata(bytes: Uint8Array): void {
   if (!scanImageMetadata(bytes).clean) throw new ImageError('metadata-left');
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+function scrubWebp(bytes: Uint8Array): Uint8Array {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = Math.min(8 + view.getUint32(4, true), bytes.length);
+  const kept: Uint8Array[] = [];
+  let at = 12;
+  while (at + 8 <= end) {
+    const name = ascii(bytes, at, 4);
+    const size = view.getUint32(at + 4, true);
+    const total = 8 + size + (size % 2);
+    if (at + 8 + size > end) return bytes;
+    if (WEBP_PICTURE_CHUNKS.has(name)) {
+      const chunk = bytes.slice(at, at + total);
+      // Keep only the alpha flag of VP8X. ICC, EXIF, XMP, and animation flags go.
+      if (name === 'VP8X') chunk[8] = (chunk[8] ?? 0) & 0x10;
+      kept.push(chunk);
+    }
+    at += total;
+  }
+  const body = concat([bytes.slice(8, 12), ...kept]);
+  const head = new Uint8Array(8);
+  head.set(bytes.subarray(0, 4), 0);
+  new DataView(head.buffer).setUint32(4, body.length, true);
+  return concat([head, body]);
+}
+
+function scrubJpeg(bytes: Uint8Array): Uint8Array {
+  const kept: Uint8Array[] = [bytes.slice(0, 2)];
+  let at = 2;
+  while (at + 2 <= bytes.length) {
+    if (bytes[at] !== 0xff) return bytes;
+    const marker = bytes[at + 1] ?? 0;
+    if (marker === 0xff) {
+      at += 1;
+      continue;
+    }
+    if (marker === 0xd9) {
+      kept.push(bytes.slice(at, at + 2));
+      return concat(kept);
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+      kept.push(bytes.slice(at, at + 2));
+      at += 2;
+      continue;
+    }
+    const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
+    if (length < 2 || at + 2 + length > bytes.length) return bytes;
+    const payload = at + 4;
+    const plainJfif =
+      marker === 0xe0 &&
+      ascii(bytes, payload, 5) === 'JFIF\0' &&
+      (bytes[payload + 12] ?? 0) === 0 &&
+      (bytes[payload + 13] ?? 0) === 0;
+    if (plainJfif || JPEG_PICTURE_MARKERS.has(marker)) kept.push(bytes.slice(at, at + 2 + length));
+    at += 2 + length;
+    if (marker === 0xda) {
+      const start = at;
+      while (at + 1 < bytes.length) {
+        const next = bytes[at + 1] ?? 0;
+        if (
+          bytes[at] === 0xff &&
+          next !== 0x00 &&
+          next !== 0xff &&
+          !(next >= 0xd0 && next <= 0xd7)
+        ) {
+          break;
+        }
+        at += 1;
+      }
+      kept.push(bytes.slice(start, at));
+    }
+  }
+  return bytes;
+}
+
+/**
+ * Returns a copy of a WebP or JPEG file that holds picture data only. It drops every other chunk
+ * or segment (ICC profile, EXIF, XMP, comments, thumbnails) and any bytes after the end. A canvas
+ * already writes none of these except a small sRGB profile, so this is a second layer: the
+ * result is still checked with `assertNoMetadata`. A file it cannot parse comes back unchanged,
+ * and the check then rejects it.
+ */
+export function scrubImageMetadata(bytes: Uint8Array): Uint8Array {
+  const { container } = scanImageMetadata(bytes);
+  if (container === 'webp') return scrubWebp(bytes);
+  if (container === 'jpeg') return scrubJpeg(bytes);
+  return bytes;
 }

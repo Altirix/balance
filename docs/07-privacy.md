@@ -110,8 +110,8 @@ flowchart TD
 | IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | Compose files disable reverse proxy access logs by default. |
 | Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation (M2-14) exist. |
 | A link holder can set a PIN | A holder of a leaked link with no PIN set can set a PIN and lock out members who have no grant. | Same trust as today: a holder can already change all data. The operator can clear `pin_hash`. |
-| Wrong PINs can block new devices for a while | A holder of a leaked link can use up the group PIN budget. Devices that already entered the PIN are not affected. | A member with a grant rotates the link. That refills the budget. |
-| Grant device ID is a claim | A PIN holder can claim another device ID and replace that device's grant. That device then asks for the PIN again. | Accepted. |
+| Wrong PINs can block new devices for a while | A holder of a leaked link can use up the group PIN budgets (wrong PINs and PIN checks). Devices that already entered the PIN are not affected. | A member with a grant rotates the link. That refills the group budgets. |
+| Grant device ID is a claim | The server keeps the device ID of a grant as information only. Grants are keyed by their hash, so a claimed device ID cannot replace another device's grant. At the grant cap a PIN holder can push out the oldest grants, slowly, under the PIN check budget. | A member changes the PIN or rotates the link. |
 | Link exposure outside our control | Chat apps, browser history, and screenshots can expose a link. | `Referrer-Policy: no-referrer`. User advice in the app. |
 | Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). |
 | Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime has no outside route. |

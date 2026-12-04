@@ -2,15 +2,15 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-04, during M2 wave 2.
+Last update: 2026-12-04, M2 closed, M3 wave 1 running.
 
 ## 1. Where the work is
 
 ```mermaid
 flowchart LR
     M0["M0 Foundations<br/>done"] --> M1["M1 Core<br/>done"]
-    M1 --> M2["M2 Household<br/>in progress"]
-    M2 --> M3["M3 Travel<br/>next"]
+    M1 --> M2["M2 Household<br/>done"]
+    M2 --> M3["M3 Travel<br/>in progress"]
     M3 --> M4["M4 Switch and settle"]
     M4 --> M5["M5 Receipt scan"]
 ```
@@ -23,23 +23,28 @@ flowchart LR
 | GitHub CI | Never run. All checks ran in the cloud container only. |
 | Standing orders from the owner | Finish M2. Then M3. Then M4. Use many agents. Continue without input. |
 
-## 2. Unit status for M2
+## 2. Unit status
+
+M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding.
+
+### M3 Travel
 
 | Unit | Work | Model | State | What to do |
 |---|---|---|---|---|
-| M2-01 | Roster module | Opus | Done, verified | Nothing |
-| M2-02 | Rollback planner | Opus | Done, verified | Nothing |
-| M2-03 | Recurrence maths | Opus | Done, verified | Nothing |
-| M2-05 | Preset model | Sonnet | Done, verified | Nothing |
-| M2-10 | Category seed list | Haiku | Done, verified | See the category gap in section 6 |
-| M2-04 | Recurring worker, `apps/worker` | Opus | Done, verified | Nothing |
-| M2-06, M2-09 | Members screen, preset screens | Sonnet | Done, verified | Nothing |
-| M2-07 | Undo action in the activity log | Sonnet | Done, verified | Nothing |
-| M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | Done, verified | Nothing |
-| M2-14 | Group PIN, link rotation, leave group on this device | Opus | Built and verified. Review found no High finding. A fix round for R1 to R9 is in flight (Opus). | Verify the fix round. Findings are in section 2a. |
-| M2-08 | Recurring bill screens | Sonnet | Done. 323 web tests and 13 of 13 end-to-end by the agent. Full check at close-out. | Re-run the full check set |
-| M2-12 | Property tests: roster, recurrence, rollback | Sonnet | Done, verified. No defect found. | Nothing |
-| M2-13 | Playwright: rollback (spec 10), recurring catch-up (spec 13) | Sonnet | Done, same state as M2-08 | Re-run the full check set |
+| M3-11 | Currency name and symbol list | Haiku | Done, verified | A human check of names and symbols before release |
+| M3-08 | Image resize and metadata removal | Sonnet | Done, verified | Nothing |
+| M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | In flight | Verify or redo |
+| M3-06 | Pull cursor and Server-Sent Events | Opus | In flight | Verify or redo |
+| M3-01 | Rate provider adapter (Frankfurter), `apps/worker` | Sonnet | In flight | Verify or redo |
+| M3-09 | Attachment upload API | Sonnet | In flight | Verify or redo |
+| M3-04 | Provisional offline rates | Opus | Not started | After M3-03 |
+| M3-07 | Conflict resolution and notice | Opus | Not started | After M3-06. Much exists from M1. Confirm first. |
+| M3-05 | Multi-currency UI | Sonnet | Not started | After M3-03 and M3-01. Show the plain code when `currencyByCode` finds no entry. |
+| M3-10 | Attachment UI | Sonnet | Not started | After M3-09. Use `prepareImage`. |
+| M3-02 | Second rate provider | Sonnet | Not started | Needs decision O5. If still open, pick one and record it. |
+| M3-12 | Property tests for conversion | Sonnet | Not started | After M3-03 |
+| M3-13 | Playwright: two offline devices, conflict, reconnect | Sonnet | Not started | After M3-07 |
+| M3-14 | Security review: upload, SSE, quota, rate adapter | Opus | Not started | Last. Fix every High finding. |
 
 ### In flight means this
 
@@ -54,22 +59,9 @@ flowchart TD
     E --> B
 ```
 
-| In flight unit | Files to look at | Goal check |
-|---|---|---|
+Database migrations: 0001 to 0004 exist. M3-01 and M3-09 each add one. Check `apps/api/drizzle/meta/_journal.json` for a clean order after both land.
 
-## 2a. PIN review findings to fix (M2-14)
-
-| ID | Severity | Finding | Fix |
-|---|---|---|---|
-| R1 | Medium | Unlock with the right PIN has no rate limit. Unlimited scrypt runs. | A budget for every PIN check that is never given back. A cap on concurrent hashes. |
-| R2 | Medium | A push in flight still stores events after a rotation or PIN change. | Check the token and grant again inside the append transaction. Request timeout of about 30 s. |
-| R3 | Low | Limiter eviction can refill a used PIN budget. | PIN limiters never evict a used bucket. |
-| R4 | Low | An unlock with another device ID replaces that device's grant. | Key grants by grant hash. |
-| R5 | Low | The grant cap can be filled with made-up device IDs. | At the cap, drop the oldest grant. |
-| R6 | Low | "Leave group" can leave attachments on the device. | Store `group_id` on attachments and blobs. Delete by group. |
-| R7 to R9 | Info | Grant uniqueness scope, recovery race, sync lock row left behind. | See the review report in `docs/reviews/m2-14-pin-review.md` (written by the fix round). |
-
-Known gaps from the worker unit:
+### Known gaps from M2
 
 | Gap | Detail |
 |---|---|
@@ -125,7 +117,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-04, M2 before the fix round: 1337 unit tests, 12 of 12 end-to-end. |
+| Last full green run | 2026-12-04, close of M2: 394 API, worker and schema tests, 349 web tests, 19 of 19 end-to-end. Core ran green before the M3-03 work started. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Playwright | Chromium is installed in the container. Do not run `playwright install` there. |

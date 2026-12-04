@@ -12,7 +12,7 @@ import {
 import { fitWithin, sizeIsSane, type Size } from './dimensions';
 import { ImageError } from './errors';
 import { readDeclaredSize, sniffFormat } from './header';
-import { assertNoMetadata } from './metadata';
+import { assertNoMetadata, scrubImageMetadata } from './metadata';
 import { sha256Hex } from './sha256';
 
 /** Output types. They match `AttachmentMime` in the schema. */
@@ -159,7 +159,7 @@ async function encode(
   const surface = createSurface(size.width, size.height);
   paint(surface, decoded, size, 'transparent');
   let mime: PreparedMime = 'image/webp';
-  let first = await surface.encode(mime, options.webpQuality);
+  const first = await surface.encode(mime, options.webpQuality);
   if (first === null || first.type !== mime) {
     mime = 'image/jpeg';
     const flat = createSurface(size.width, size.height);
@@ -167,7 +167,6 @@ async function encode(
     return encodeSteps(flat, mime, options.jpegQuality);
   }
   if (first.size <= MAX_OUTPUT_BYTES) return { blob: first, mime };
-  first = null;
   return encodeSteps(surface, mime, options.webpQuality);
 }
 
@@ -176,10 +175,9 @@ async function encodeSteps(
   mime: PreparedMime,
   quality: number,
 ): Promise<{ blob: Blob; mime: PreparedMime }> {
-  let last: Blob | null = null;
   for (const factor of QUALITY_RETRY_FACTORS) {
     await yieldToMain();
-    last = await surface.encode(mime, quality * factor);
+    const last = await surface.encode(mime, quality * factor);
     if (last === null || last.type !== mime) throw new ImageError('encode-failed');
     if (last.size <= MAX_OUTPUT_BYTES) return { blob: last, mime };
   }
@@ -226,10 +224,12 @@ export async function prepareImage(
       webpQuality: options.webpQuality ?? WEBP_QUALITY,
       jpegQuality: options.jpegQuality ?? JPEG_QUALITY,
     });
-    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const raw = new Uint8Array(await blob.arrayBuffer());
+    // Chrome writes a small sRGB profile into canvas output. Remove it, then prove nothing is left.
+    const bytes = scrubImageMetadata(raw);
     assertNoMetadata(bytes);
     return {
-      blob,
+      blob: bytes === raw ? blob : new Blob([bytes as BlobPart], { type: mime }),
       width: size.width,
       height: size.height,
       bytes: bytes.length,

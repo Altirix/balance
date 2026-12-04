@@ -18,10 +18,7 @@ export function fitWithin(size: Size, maxSide: number): Size {
 }
 
 /** True when the size is a pair of whole positive numbers inside the given limits. */
-export function sizeIsSane(
-  size: Size,
-  limits: { maxSide: number; maxPixels: number },
-): boolean {
+export function sizeIsSane(size: Size, limits: { maxSide: number; maxPixels: number }): boolean {
   const { width, height } = size;
   if (!Number.isInteger(width) || !Number.isInteger(height)) return false;
   if (width < 1 || height < 1) return false;

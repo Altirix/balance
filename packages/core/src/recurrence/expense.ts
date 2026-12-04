@@ -5,7 +5,12 @@ import {
   type RecurringCreatedPayload,
   type Split,
 } from '@balance/schema';
+import { FxError } from '../fx/errors';
+import { convertExpenseLines } from '../fx/lines';
+import type { LockedRate } from '../fx/lock';
+import { SAME_CURRENCY_RATE } from '../fx/limits';
 import { allocate, compareMemberIds } from '../money/allocate';
+import { MoneyError } from '../money/errors';
 import { applyPresetSplit } from '../preset/apply';
 import { splitMemberIds, validateExpenseInvariants } from '../projection/invariants';
 import { computeShares } from '../split/compute';
@@ -37,6 +42,12 @@ export interface OccurrenceExpenseInput {
   /** Split of the preset that `bill.preset_id` names. Required when it is set. */
   readonly preset?: PresetSplit | null;
   readonly roster: OccurrenceRoster;
+  /**
+   * Locked rate of the run date for a bill in another currency than the base currency (D11):
+   * the result of `lockRate` or `chooseRate`. Ignored for a bill in the base currency. Without
+   * it a foreign currency bill throws `CURRENCY_CONVERSION_UNSUPPORTED`.
+   */
+  readonly rate?: Pick<LockedRate, 'rate' | 'source'> | null;
 }
 
 /** The expense for one run, with notes for the activity log. */
@@ -248,8 +259,9 @@ function invalid(message: string): RecurrenceError {
  *   F05-A5), or the active days of its billing period when `pro_rata` is set (section 6.4).
  * - Without pro-rata, percent and weight splits (a preset or the bill's own) use the shared
  *   preset rule `applyPresetSplit` (section 6.3), so shares equal those of a manual expense.
- * - Same currency only: rate 1 and base amounts equal amounts (I12). Foreign currency bills
- *   need the rate step (M3) and throw `CURRENCY_CONVERSION_UNSUPPORTED`.
+ * - Same currency: rate 1 and base amounts equal amounts (I12). A foreign currency bill uses
+ *   `input.rate` (section 4.3: total converted once, lines allocated); without it, it throws
+ *   `CURRENCY_CONVERSION_UNSUPPORTED`.
  * The result passes the schema and `validateExpenseInvariants`. Throws `RecurrenceError`:
  * `NOT_AN_OCCURRENCE`, `PRESET_MISSING`, `ROSTER_INVALID`, `NO_ACTIVE_MEMBERS`,
  * `SPLIT_UNSUPPORTED` (item splits, and exact splits with pro-rata), `EXPENSE_INVALID`.
@@ -259,10 +271,11 @@ export function buildOccurrenceExpense(input: OccurrenceExpenseInput): Occurrenc
   if (!isOccurrence(bill, date)) {
     throw new RecurrenceError('NOT_AN_OCCURRENCE', `${date} is not a run date of the bill`);
   }
-  if (bill.currency !== input.baseCurrency) {
+  const foreign = bill.currency !== input.baseCurrency;
+  if (foreign && (input.rate === undefined || input.rate === null)) {
     throw new RecurrenceError(
       'CURRENCY_CONVERSION_UNSUPPORTED',
-      `bill currency ${bill.currency} differs from base currency ${input.baseCurrency}`,
+      `bill currency ${bill.currency} differs from base currency ${input.baseCurrency} and no rate is given`,
     );
   }
   const template = templateOf(input);
@@ -296,18 +309,34 @@ export function buildOccurrenceExpense(input: OccurrenceExpenseInput): Occurrenc
       throw error;
     }
   }
+  const rate =
+    foreign && input.rate ? input.rate : { rate: SAME_CURRENCY_RATE, source: 'provider' };
+  let converted;
+  try {
+    converted = convertExpenseLines({
+      amount: bill.amount,
+      currency: bill.currency,
+      baseCurrency: input.baseCurrency,
+      rate: rate.rate,
+      payers: [{ member_id: bill.payer_member_id, amount: bill.amount }],
+      shares: shares.map((s) => ({ member_id: s.member_id, amount: s.amount })),
+    });
+  } catch (error) {
+    if (error instanceof FxError || error instanceof MoneyError) throw invalid(error.message);
+    throw error;
+  }
   const candidate = {
     title: bill.title,
     expense_date: date,
     category_id: bill.category_id,
     amount: bill.amount,
     currency: bill.currency,
-    rate: '1',
-    rate_source: 'provider',
-    base_amount: bill.amount,
-    payers: [{ member_id: bill.payer_member_id, amount: bill.amount, base_amount: bill.amount }],
+    rate: rate.rate,
+    rate_source: rate.source,
+    base_amount: converted.base_amount,
+    payers: converted.payers,
     split: resolved.split,
-    shares: shares.map((s) => ({ ...s, base_amount: s.amount })),
+    shares: converted.shares,
     items: [],
     preset_id: bill.preset_id,
     recurring_bill_id: input.billId,
