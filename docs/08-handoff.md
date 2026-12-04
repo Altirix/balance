@@ -38,7 +38,7 @@ flowchart LR
 | M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | Done, verified | Nothing |
 | M2-14 | Group PIN, link rotation, leave group on this device | Opus | In flight | Verify, then review for security |
 | M2-08 | Recurring bill screens | Sonnet | Not started | Start after M2-04 |
-| M2-12 | Property tests: roster, recurrence, rollback | Sonnet | In flight | Verify or redo |
+| M2-12 | Property tests: roster, recurrence, rollback | Sonnet | Done, verified. No defect found. | Nothing |
 | M2-13 | Playwright: rollback, recurring catch-up | Sonnet | Not started | Start after M2-07 and M2-08 |
 
 ### In flight means this
