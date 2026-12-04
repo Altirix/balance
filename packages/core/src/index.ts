@@ -5,3 +5,4 @@ export * from './projection/index';
 export * from './split/index';
 export * from './balance/index';
 export * from './simplify/index';
+export * from './preset/index';
