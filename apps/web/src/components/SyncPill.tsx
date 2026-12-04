@@ -10,7 +10,10 @@ function labelFor(status: SyncStatus): string {
     case 'pending':
       return t.sync.pending(status.count);
     case 'offline':
-      return t.sync.offline;
+      // Docs 05 flow e: "Offline, 1 change waiting". The count must stay visible offline.
+      return status.count > 0
+        ? `${t.sync.offline}, ${t.sync.pending(status.count)}`
+        : t.sync.offline;
     case 'error':
       return t.sync.error;
   }
