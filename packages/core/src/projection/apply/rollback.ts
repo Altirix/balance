@@ -1,7 +1,8 @@
+import type { Draft } from '../draft';
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
 import { putRecord, touchedMeta } from '../records';
-import type { AppliedEventOf, EntityRecord, ExpenseRecord, ProjectionState } from '../state';
+import type { AppliedEventOf, EntityRecord, ExpenseRecord } from '../state';
 import { current } from './common';
 import { checkExpense } from './expense';
 
@@ -14,10 +15,7 @@ export type EntityRollbackEvent = AppliedEventOf<'entity.rolled_back'>;
  * The target must be an event of the same entity (I16). Any earlier version is allowed,
  * including the create version and the version a rollback made. The version increments.
  */
-export function applyEntityRollback(
-  state: ProjectionState,
-  event: EntityRollbackEvent,
-): ProjectionState {
+export function applyEntityRollback(state: Draft, event: EntityRollbackEvent): void {
   current(state, event.entity_type, event);
   const target = (state.history[event.entity_id] ?? []).find(
     (r) => r.direct && r.record.lastEventId === event.payload.target_event_id,

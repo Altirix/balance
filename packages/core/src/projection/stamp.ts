@@ -15,12 +15,44 @@ type VersionKey = Pick<
   'type' | 'entity_type' | 'entity_id' | 'batch_id' | 'base_version'
 >;
 
+interface StagedCount {
+  length: number;
+  last: AppliedEvent | undefined;
+  readonly byEntity: Map<string, number>;
+}
+
+/**
+ * Per-entity counts of a staged batch list, keyed by the list object. Staged lists only grow
+ * (a draft may also undo its own appends; the last element is checked), so a cached count is extended with the new tail
+ * instead of being recounted: stamping a batch of n events costs O(n), not O(n squared).
+ */
+const stagedCounts = new WeakMap<readonly AppliedEvent[], StagedCount>();
+
+function stagedCount(staged: readonly AppliedEvent[], entityId: string): number {
+  let entry = stagedCounts.get(staged);
+  if (
+    entry === undefined ||
+    entry.length > staged.length ||
+    staged[entry.length - 1] !== entry.last
+  ) {
+    entry = { length: 0, last: undefined, byEntity: new Map() };
+    stagedCounts.set(staged, entry);
+  }
+  for (let i = entry.length; i < staged.length; i++) {
+    const id = (staged[i] as AppliedEvent).entity_id;
+    entry.byEntity.set(id, (entry.byEntity.get(id) ?? 0) + 1);
+  }
+  entry.length = staged.length;
+  entry.last = staged[staged.length - 1];
+  return entry.byEntity.get(entityId) ?? 0;
+}
+
 /** Current version of the event's entity, counting staged events of the same open batch. */
 export function currentEntityVersion(state: ProjectionState, event: VersionKey): number {
   const version = getRecord(state, event.entity_type, event.entity_id)?.version ?? 0;
   if (!isBatchMemberEvent(event)) return version;
-  const staged = state.stagedBatches[event.batch_id] ?? [];
-  return version + staged.filter((e) => e.entity_id === event.entity_id).length;
+  const staged = state.stagedBatches[event.batch_id];
+  return staged === undefined ? version : version + stagedCount(staged, event.entity_id);
 }
 
 /**

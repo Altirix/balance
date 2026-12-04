@@ -1,19 +1,16 @@
 import { z } from 'zod';
 import { EventId } from './ids';
 import { ClientEvent, StoredEvent } from './envelope';
-
-/** Largest number of events in one push (02 Architecture section 7). */
-export const MAX_PUSH_EVENTS = 200;
-
-/** Largest length of the human-readable `reason` in a push result. */
-export const MAX_PUSH_REASON_LENGTH = 500;
-
-/** Largest pull page size. The architecture doc gives no limit; this is a chosen guard. */
-export const MAX_PULL_LIMIT = 500;
+import {
+  MAX_ERROR_MESSAGE_LENGTH,
+  MAX_PULL_LIMIT,
+  MAX_PUSH_EVENTS,
+  MAX_PUSH_REASON_LENGTH,
+} from './limits';
 
 /** Body of `POST /v1/groups/{id}/events`. */
 export const PushRequest = z.strictObject({
-  events: z.array(ClientEvent).min(1).max(MAX_PUSH_EVENTS),
+  events: z.array(ClientEvent).max(MAX_PUSH_EVENTS, { abort: true }).min(1),
 });
 /** Push request type. */
 export type PushRequest = z.infer<typeof PushRequest>;
@@ -72,7 +69,7 @@ export const PushResult = z.strictObject({
   seq: z.int().min(1).nullable(),
   conflict: z.boolean(),
   code: PushErrorCode.nullable(),
-  reason: z.string().max(MAX_PUSH_REASON_LENGTH).nullable(),
+  reason: z.string().max(MAX_PUSH_REASON_LENGTH, { abort: true }).nullable(),
 });
 /** Push result type. */
 export type PushResult = z.infer<typeof PushResult>;
@@ -82,7 +79,7 @@ export type PushResult = z.infer<typeof PushResult>;
  * `inserted` or `duplicate`, and the group head seq after the push.
  */
 export const PushResponse = z.strictObject({
-  results: z.array(PushResult),
+  results: z.array(PushResult).max(MAX_PUSH_EVENTS, { abort: true }),
   head_seq: z.int().min(0),
 });
 /** Push response type. */
@@ -98,8 +95,11 @@ export const EVENTS_REJECTED_CODE = 'events_rejected';
  * (stored before), `id_reuse` or `invalid` (the failing events), or `aborted` (valid alone).
  */
 export const PushRejectedResponse = z.strictObject({
-  error: z.strictObject({ code: z.literal(EVENTS_REJECTED_CODE), message: z.string() }),
-  results: z.array(PushResult),
+  error: z.strictObject({
+    code: z.literal(EVENTS_REJECTED_CODE),
+    message: z.string().max(MAX_ERROR_MESSAGE_LENGTH, { abort: true }),
+  }),
+  results: z.array(PushResult).max(MAX_PUSH_EVENTS, { abort: true }),
   head_seq: z.int().min(0),
 });
 /** Rejected push response type. */
@@ -120,7 +120,7 @@ export type PullQuery = z.infer<typeof PullQuery>;
  * `head_seq` is the group head at read time. A pull never returns an event above it.
  */
 export const PullResponse = z.strictObject({
-  events: z.array(StoredEvent),
+  events: z.array(StoredEvent).max(MAX_PULL_LIMIT, { abort: true }),
   next: z.int().min(0),
   has_more: z.boolean(),
   head_seq: z.int().min(0),

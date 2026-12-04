@@ -1,5 +1,6 @@
 import type { ClientEvent } from '@balance/schema';
 import { applyResolved } from './apply/index';
+import { Draft } from './draft';
 import { ProjectionError } from './errors';
 import { resolveClientEvent } from './stamp';
 import type { ProjectionState } from './state';
@@ -25,25 +26,29 @@ export interface OptimisticView {
  * (02 Architecture section 3). Versions and conflict flags are computed as the server would.
  * Events in `confirmedIds` are skipped, so the view can be recomputed after a push returns.
  * To recompute, call it again with the new confirmed state and the remaining outbox.
+ * Never changes `confirmed`; the cost is linear in the pending events (one draft, see `Draft`).
  */
 export function applyPending(
   confirmed: ProjectionState,
   pending: readonly ClientEvent[],
   confirmedIds: ReadonlySet<string> = new Set(),
 ): OptimisticView {
-  let state = confirmed;
+  const draft = new Draft(confirmed);
   const applied: string[] = [];
   const failed: PendingFailure[] = [];
   for (const event of pending) {
     if (confirmedIds.has(event.id)) continue;
+    draft.begin();
     try {
-      const next = applyResolved(state, resolveClientEvent(state, event));
-      state = { ...next, pendingEventIds: [...next.pendingEventIds, event.id] };
+      applyResolved(draft, resolveClientEvent(draft, event));
+      draft.addPending(event.id);
+      draft.commit();
       applied.push(event.id);
     } catch (error) {
+      draft.rollback();
       if (!(error instanceof ProjectionError)) throw error;
       failed.push({ event, error });
     }
   }
-  return { state, applied, failed };
+  return { state: applied.length === 0 ? confirmed : draft.finish(), applied, failed };
 }

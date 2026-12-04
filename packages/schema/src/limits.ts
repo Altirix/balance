@@ -1,0 +1,97 @@
+/**
+ * Size limits of every string and list in the schemas (security review M1-15, F1).
+ * Each string has a largest length and each list a largest item count, so no refinement,
+ * pattern, or transform ever runs on input of attacker-chosen size. Lengths count UTF-16 code
+ * units, as `String.prototype.length` and the HTML `maxLength` attribute do.
+ */
+
+/** Largest number of events in one push (02 Architecture section 7). */
+export const MAX_PUSH_EVENTS = 200;
+
+/** Largest length of the human-readable `reason` in a push result. */
+export const MAX_PUSH_REASON_LENGTH = 500;
+
+/** Largest length of the `message` of an error response body. */
+export const MAX_ERROR_MESSAGE_LENGTH = 500;
+
+/** Largest pull page size. The architecture doc gives no limit; this is a chosen guard. */
+export const MAX_PULL_LIMIT = 500;
+
+/**
+ * Largest number of `member.added` events in a create request: the creator plus members typed on
+ * the create form (05 User flows 3a). The docs give no limit; this is a chosen guard.
+ */
+export const MAX_INITIAL_MEMBERS = 50;
+
+/**
+ * Largest number of members in a group, and so of rows in any per-member list (payers, shares,
+ * split participants, item assignees). Same value as `quota.maxMembersPerGroup` in
+ * config/limits.json; the operator may set a lower quota but not a higher one.
+ */
+export const MAX_MEMBERS_PER_GROUP = 200;
+
+/** Largest number of receipt lines in an item split (04 Algorithms section 3). A chosen guard. */
+export const MAX_RECEIPT_ITEMS = 200;
+
+/** Largest number of item rows on an expense: the receipt lines plus discount, tax, and tip. */
+export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 3;
+
+/** Largest number of active periods of one member (D14). A chosen guard. */
+export const MAX_MEMBER_PERIODS = 50;
+
+/** Largest length of a group name. */
+export const MAX_GROUP_NAME_LENGTH = 100;
+
+/** Largest length of a member name. */
+export const MAX_MEMBER_NAME_LENGTH = 100;
+
+/** Largest length of an expense or recurring bill title. */
+export const MAX_TITLE_LENGTH = 200;
+
+/** Largest length of an expense item label. */
+export const MAX_ITEM_LABEL_LENGTH = 200;
+
+/** Largest length of a preset name. */
+export const MAX_PRESET_NAME_LENGTH = 100;
+
+/** Largest length of a custom category name. */
+export const MAX_CATEGORY_NAME_LENGTH = 60;
+
+/** Largest length of a category icon key or emoji sequence. */
+export const MAX_CATEGORY_ICON_LENGTH = 32;
+
+/** Largest length of a stored payment handle value. */
+export const MAX_PAYMENT_HANDLE_LENGTH = 200;
+
+/** Largest length of a free text note. */
+export const MAX_NOTE_LENGTH = 2000;
+
+/** Largest length of an IANA time zone name. */
+export const MAX_TIME_ZONE_LENGTH = 64;
+
+/** Largest length of a rate decimal string. */
+export const MAX_RATE_LENGTH = 32;
+
+/** Largest length of a device ID. */
+export const MAX_DEVICE_ID_LENGTH = 64;
+
+/** Length of a canonical UUID string. */
+export const UUID_LENGTH = 36;
+
+/** Length of a calendar date `YYYY-MM-DD`. */
+export const ISO_DATE_LENGTH = 10;
+
+/** Largest length of a UTC timestamp: `YYYY-MM-DDTHH:MM:SS.fffffffffZ` (nanoseconds). */
+export const MAX_TIMESTAMP_LENGTH = 30;
+
+/** Length of a lower-case hex SHA-256 digest. */
+export const SHA256_HEX_LENGTH = 64;
+
+/**
+ * First year a calendar date or timestamp may have (F6). Postgres rejects year 0, and no group
+ * has expenses from before this year.
+ */
+export const MIN_YEAR = 2000;
+
+/** Last year a calendar date or timestamp may have (F6). */
+export const MAX_YEAR = 2100;

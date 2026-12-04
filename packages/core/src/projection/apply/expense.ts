@@ -1,3 +1,4 @@
+import type { Draft } from '../draft';
 import type { ExpenseCreatedPayload, ExpenseRateConfirmedPayload } from '@balance/schema';
 import { CONFIRMED_RATE_SOURCE, REPLACEABLE_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
@@ -36,9 +37,10 @@ function withBase<T extends { member_id: string; base_amount: number }>(
   lines: readonly T[],
   bases: ExpenseRateConfirmedPayload['payers'],
 ): T[] {
+  const byMember = new Map<string, number>(bases.map((b) => [b.member_id, b.base_amount]));
   return lines.map((line) => {
-    const base = bases.find((b) => b.member_id === line.member_id);
-    return base === undefined ? line : { ...line, base_amount: base.base_amount };
+    const base = byMember.get(line.member_id);
+    return base === undefined ? line : { ...line, base_amount: base };
   });
 }
 
@@ -76,7 +78,7 @@ function confirmRate(
  * Applies expense events. `expense.updated` on a deleted expense changes the fields and keeps
  * `deleted` true (data model section 4). Delete and restore are idempotent.
  */
-export function applyExpenseEvent(state: ProjectionState, event: ExpenseEvent): ProjectionState {
+export function applyExpenseEvent(state: Draft, event: ExpenseEvent): void {
   if (event.type === 'expense.created') {
     checkExpense(state, event.payload, event);
     const record: ExpenseRecord = { ...createdMeta(event), data: event.payload, deleted: false };

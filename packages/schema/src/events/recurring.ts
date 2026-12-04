@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_TITLE_LENGTH } from '../limits';
 import { CategoryId, MemberId, PresetId } from '../ids';
 import { CurrencyCode, IsoDate, PositiveMinorAmount, Split, label } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
@@ -14,7 +15,7 @@ export type Frequency = z.infer<typeof Frequency>;
  */
 export const RecurringStatePayload = z
   .strictObject({
-    title: label(200),
+    title: label(MAX_TITLE_LENGTH),
     amount: PositiveMinorAmount,
     currency: CurrencyCode,
     payer_member_id: MemberId,

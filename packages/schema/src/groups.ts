@@ -1,6 +1,9 @@
 import { z } from 'zod';
-import { ClientEvent } from './envelope';
+import { ClientEnvelope, checkEnvelope } from './envelope';
+import { groupEventBodies } from './events/group';
+import { memberEventBodies } from './events/member';
 import { GroupId, SYSTEM_DEVICE_ID } from './ids';
+import { MAX_GROUP_NAME_LENGTH, MAX_INITIAL_MEMBERS } from './limits';
 import { CurrencyCode, TimeZone } from './primitives';
 import { PushResult } from './sync';
 
@@ -33,20 +36,15 @@ export function isGroupTokenFormat(value: unknown): value is string {
 }
 
 /**
- * Largest number of `member.added` events in a create request: the creator plus members typed on
- * the create form (05 User flows 3a). The docs give no limit; this is a chosen guard.
+ * Event of a create request: only `group.created` and `member.added` bodies are parsed, so no
+ * other event schema runs on the unauthenticated create route (F1 defence in depth).
  */
-export const MAX_INITIAL_MEMBERS = 50;
-
-/** True when the runtime knows the IANA time zone name (D28). */
-export function isKnownTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
+const CreateGroupEvent = z
+  .intersection(
+    ClientEnvelope,
+    z.discriminatedUnion('type', [groupEventBodies[0], memberEventBodies[0]]),
+  )
+  .superRefine(checkEnvelope);
 
 type Path = (string | number)[];
 
@@ -60,9 +58,9 @@ type Path = (string | number)[];
 export const CreateGroupRequest = z
   .strictObject({
     events: z
-      .array(ClientEvent)
-      .min(2)
-      .max(1 + MAX_INITIAL_MEMBERS),
+      .array(CreateGroupEvent)
+      .max(1 + MAX_INITIAL_MEMBERS, { abort: true })
+      .min(2),
   })
   .superRefine(({ events }, ctx) => {
     const add = (path: Path, message: string): void => {
@@ -75,9 +73,6 @@ export const CreateGroupRequest = z
     } else {
       if (String(first.entity_id) !== first.group_id)
         add([0, 'entity_id'], 'Entity must be the group');
-      if (!isKnownTimeZone(first.payload.time_zone)) {
-        add([0, 'payload', 'time_zone'], 'Unknown time zone');
-      }
     }
     const eventIds = new Set<string>();
     const entityIds = new Set<string>();
@@ -108,7 +103,7 @@ export type CreateGroupRequest = z.infer<typeof CreateGroupRequest>;
 export const CreateGroupResponse = z.strictObject({
   group_id: GroupId,
   head_seq: z.int().min(1),
-  results: z.array(PushResult),
+  results: z.array(PushResult).max(1 + MAX_INITIAL_MEMBERS, { abort: true }),
 });
 /** Create group response type. */
 export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
@@ -116,7 +111,7 @@ export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
 /** Response body of `GET /v1/groups/{id}`: group metadata. */
 export const GroupResponse = z.strictObject({
   id: GroupId,
-  name: z.string(),
+  name: z.string().max(MAX_GROUP_NAME_LENGTH, { abort: true }),
   base_currency: CurrencyCode,
   time_zone: TimeZone,
   head_seq: z.int().min(0),

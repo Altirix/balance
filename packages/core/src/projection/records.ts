@@ -1,7 +1,7 @@
 import type { EntityType, EventType } from '@balance/schema';
+import type { Draft } from './draft';
 import type {
   AppliedEvent,
-  EntityRecord,
   ProjectionState,
   RecordByType,
   RecordMap,
@@ -67,25 +67,16 @@ export function touchedMeta(
   };
 }
 
-/** Stores a record and adds it to the entity history. Does not change `state`. */
+/**
+ * Stores a record in the draft and appends it to the entity history. `direct` is false when
+ * another entity's event made the version (a `batch.rolled_back`). Amortised O(1).
+ */
 export function putRecord<K extends EntityType>(
-  state: ProjectionState,
+  draft: Draft,
   type: K,
   record: RecordByType[K],
   eventType: EventType,
   direct = true,
-): ProjectionState {
-  const history = state.history[record.id] ?? [];
-  const next: ProjectionState = {
-    ...state,
-    history: {
-      ...state.history,
-      [record.id]: [...history, { eventType, direct, record: record as EntityRecord }],
-    },
-  };
-  if (type === 'group') {
-    return { ...next, group: record as RecordByType['group'] };
-  }
-  const key = COLLECTION_KEY[type as Exclude<EntityType, 'group'>];
-  return { ...next, [key]: { ...state[key], [record.id]: record } };
+): void {
+  draft.put(type, record, eventType, direct);
 }

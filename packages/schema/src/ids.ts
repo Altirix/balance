@@ -1,5 +1,6 @@
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
+import { MAX_DEVICE_ID_LENGTH, UUID_LENGTH } from './limits';
 
 /** Lower-case canonical UUIDv7: version nibble 7, RFC 9562 variant bits 10xx. */
 const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -15,7 +16,10 @@ export function isUuidV7(value: unknown): value is string {
 }
 
 /** Plain UUIDv7 string schema, without a brand. */
-export const UuidV7 = z.string().regex(UUID_V7_PATTERN, 'Expected a lower-case UUIDv7');
+export const UuidV7 = z
+  .string()
+  .length(UUID_LENGTH, { abort: true })
+  .regex(UUID_V7_PATTERN, 'Expected a lower-case UUIDv7');
 
 /** Group ID (UUIDv7). */
 export const GroupId = UuidV7.brand<'GroupId'>();
@@ -83,9 +87,13 @@ export const SYSTEM_DEVICE_ID = 'system';
 /**
  * Device ID: a random ID of 8 to 64 URL-safe characters, or the literal `system` for the worker.
  * The data model gives no format, so this is a structural guard only.
+ * A device ID is an unauthenticated claim by the sender (F7): any link holder can send any value,
+ * including a device ID copied from the log. Only `system` is reserved, and only for system
+ * authors (see `checkEnvelope`). Never treat it as proof of which device wrote an event.
  */
 export const DeviceId = z
   .string()
+  .max(MAX_DEVICE_ID_LENGTH, { abort: true })
   .regex(/^(?:system|[A-Za-z0-9_-]{8,64})$/, 'Expected a random device ID or "system"')
   .brand<'DeviceId'>();
 /** Device ID type. */

@@ -1,6 +1,7 @@
 import { VERSION_BEFORE_CREATE } from '../constants';
 import { ProjectionError } from '../errors';
 import { findEntityType, getRecord } from '../records';
+import type { Draft } from '../draft';
 import type { AppliedEvent, ProjectionState } from '../state';
 import { applyAttachmentEvent } from './attachment';
 import {
@@ -56,7 +57,7 @@ function checkEntity(state: ProjectionState, event: AppliedEvent): void {
   }
 }
 
-function dispatch(state: ProjectionState, event: AppliedEvent): ProjectionState {
+function dispatch(state: Draft, event: AppliedEvent): void {
   switch (event.type) {
     case 'group.created':
     case 'group.updated':
@@ -104,23 +105,28 @@ function dispatch(state: ProjectionState, event: AppliedEvent): ProjectionState 
 }
 
 /** Applies one event that is not staged: entity and version checks, the change, the notice. */
-export function applyDirect(state: ProjectionState, event: AppliedEvent): ProjectionState {
+export function applyDirect(state: Draft, event: AppliedEvent): void {
   checkEntity(state, event);
-  const next = dispatch(state, event);
-  if (!event.conflict) return next;
-  const notice = {
+  dispatch(state, event);
+  if (!event.conflict) return;
+  state.addConflict({
     eventId: event.id,
     seq: event.seq,
     entityType: event.entity_type,
     entityId: event.entity_id,
     version: event.entity_version,
-  };
-  return { ...next, conflicts: [...next.conflicts, notice] };
+  });
 }
 
-/** Applies one event without seq handling. Batch events are staged until their commit. */
-export function applyResolved(state: ProjectionState, event: AppliedEvent): ProjectionState {
+/**
+ * Applies one event to a draft without seq handling. Batch events are staged until their
+ * commit. On a throw the draft may hold part of the event: discard it or roll it back.
+ */
+export function applyResolved(state: Draft, event: AppliedEvent): void {
   checkGroup(state, event);
-  if (isBatchMemberEvent(event)) return stageBatchEvent(state, event);
-  return applyDirect(state, event);
+  if (isBatchMemberEvent(event)) {
+    stageBatchEvent(state, event);
+    return;
+  }
+  applyDirect(state, event);
 }

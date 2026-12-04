@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { MAX_GROUP_NAME_LENGTH } from '../limits';
 import { CurrencyCode, TimeZone, label } from '../primitives';
 import { eventBody } from './common';
 
 /** Payload of `group.created`. */
 export const GroupCreatedPayload = z.strictObject({
-  name: label(100),
+  name: label(MAX_GROUP_NAME_LENGTH),
   base_currency: CurrencyCode,
   time_zone: TimeZone,
 });
@@ -13,7 +14,7 @@ export type GroupCreatedPayload = z.infer<typeof GroupCreatedPayload>;
 
 /** Payload of `group.updated`. Base currency cannot change (O7). */
 export const GroupUpdatedPayload = z.strictObject({
-  name: label(100),
+  name: label(MAX_GROUP_NAME_LENGTH),
   time_zone: TimeZone,
 });
 /** `group.updated` payload type. */

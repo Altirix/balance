@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { MAX_TITLE_LENGTH } from '../limits';
 import { CategoryId, MemberId, PresetId, RecurringBillId } from '../ids';
 import {
   CurrencyCode,
   IsoDate,
-  Item,
+  ExpenseItems,
   MinorAmount,
   Note,
   Payer,
@@ -25,7 +26,7 @@ import { EmptyPayload, eventBody } from './common';
  */
 export const ExpenseStatePayload = z
   .strictObject({
-    title: label(200),
+    title: label(MAX_TITLE_LENGTH),
     expense_date: IsoDate,
     category_id: CategoryId,
     amount: MinorAmount.refine((n) => n !== 0, 'Expense amount must not be 0'),
@@ -36,7 +37,7 @@ export const ExpenseStatePayload = z
     payers: uniqueMemberList(Payer).min(1),
     split: Split,
     shares: uniqueMemberList(Share).min(1),
-    items: z.array(Item),
+    items: ExpenseItems,
     preset_id: PresetId.nullable(),
     recurring_bill_id: RecurringBillId.nullable(),
     occurrence_date: IsoDate.nullable(),

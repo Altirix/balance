@@ -1,14 +1,15 @@
+import type { Draft } from '../draft';
 import { throwIfViolations } from '../errors';
 import { splitMemberIds, validateSplitInvariants } from '../invariants';
 import { createdMeta, putRecord, touchedMeta } from '../records';
-import type { AppliedEventOf, PresetRecord, ProjectionState } from '../state';
+import type { AppliedEventOf, PresetRecord } from '../state';
 import { current, rejectDeleted, requireMembers } from './common';
 
 /** Preset event types. */
 export type PresetEvent = AppliedEventOf<'preset.created' | 'preset.updated' | 'preset.deleted'>;
 
 /** Applies preset events. An update to a deleted preset is rejected. */
-export function applyPresetEvent(state: ProjectionState, event: PresetEvent): ProjectionState {
+export function applyPresetEvent(state: Draft, event: PresetEvent): void {
   switch (event.type) {
     case 'preset.created':
     case 'preset.updated': {
