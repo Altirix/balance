@@ -176,11 +176,20 @@ function labelOfField(field: string): string {
 /** The before and after table of a preview, with human labels and money formatting. */
 export function changeRows(plan: RollbackPlan, ctx: LineContext): ChangeRow[] {
   const { before, after, changes } = plan.preview;
-  return changes.map((c) => ({
-    label: labelOfField(c.field),
-    now: fieldText(c.field, c.before, before, after, ctx, 'now'),
-    after: fieldText(c.field, c.after, after, before, ctx, 'after'),
-  }));
+  // In the base currency, the base amount repeats the amount: one row is enough.
+  const base = ctx.state.group?.data.base_currency;
+  const repeats = (field: string) =>
+    field === 'base_amount' &&
+    changes.some((c) => c.field === 'amount') &&
+    recordData(after).currency === base &&
+    recordData(before).currency === base;
+  return changes
+    .filter((c) => !repeats(c.field))
+    .map((c) => ({
+      label: labelOfField(c.field),
+      now: fieldText(c.field, c.before, before, after, ctx, 'now'),
+      after: fieldText(c.field, c.after, after, before, ctx, 'after'),
+    }));
 }
 
 /** "Ana: +£10.00" for each member whose balance changes. */

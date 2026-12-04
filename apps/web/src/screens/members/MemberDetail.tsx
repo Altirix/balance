@@ -1,0 +1,216 @@
+import { useState, type FormEvent } from 'react';
+import type { MemberRecord } from '@balance/core';
+import {
+  IsoDate,
+  MAX_MEMBER_NAME_LENGTH,
+  MAX_YEAR,
+  MIN_YEAR,
+  normalizeLabel,
+} from '@balance/schema';
+import type { ExpenseScreenContext } from '../../features/expenses/state';
+import {
+  hasOpenPeriod,
+  memberStatus,
+  planPeriodChange,
+  renameMember,
+  type PeriodChange,
+} from '../../features/roster';
+import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
+import { nameProblem } from '../../group/name-check';
+import { t } from '../../i18n';
+import { rosterMessage, statusText } from './messages';
+
+const MIN_DATE = `${MIN_YEAR}-01-01`;
+const MAX_DATE = `${MAX_YEAR}-12-31`;
+
+interface MemberDetailProps {
+  ctx: ExpenseScreenContext;
+  member: MemberRecord;
+  onBack: () => void;
+  onReview: (change: PeriodChange) => void;
+}
+
+/** One member: rename, active periods, and the last day or move back in. */
+export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProps) {
+  const d = t.members.detail;
+  const today = dateInZone(ctx.timeZone);
+  const open = hasOpenPeriod(member.data.periods);
+  const kind = open ? 'leave' : 'rejoin';
+
+  const [name, setName] = useState(member.data.name);
+  const [nameFailed, setNameFailed] = useState<string | null>(null);
+  const [nameDone, setNameDone] = useState<string | null>(null);
+  const [nameAttempted, setNameAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [date, setDate] = useState(today);
+  const [dateError, setDateError] = useState<string | null>(null);
+
+  const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
+  const wanted = normalizeLabel(name).toLocaleLowerCase();
+  const duplicate =
+    problem === null &&
+    Object.values(ctx.state.members).some(
+      (x) => x.id !== member.id && x.data.name.toLocaleLowerCase() === wanted,
+    );
+  const nameError =
+    !nameAttempted && name === member.data.name
+      ? null
+      : problem === 'chars'
+        ? t.members.add.errorChars
+        : problem !== null
+          ? t.members.add.errorName(MAX_MEMBER_NAME_LENGTH)
+          : duplicate
+            ? t.members.add.errorDuplicate
+            : null;
+
+  async function rename(event: FormEvent) {
+    event.preventDefault();
+    setNameAttempted(true);
+    setNameFailed(null);
+    setNameDone(null);
+    if (problem !== null || duplicate) {
+      document.getElementById('rename-field')?.focus();
+      return;
+    }
+    const clean = normalizeLabel(name);
+    if (clean === member.data.name) return;
+    setBusy(true);
+    try {
+      await renameMember({ groupId: ctx.groupId, memberId: ctx.memberId }, member, clean);
+      setName(clean);
+      setNameDone(d.renamed(clean));
+    } catch {
+      setNameFailed(d.errorFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function review(event: FormEvent) {
+    event.preventDefault();
+    setDateError(null);
+    if (!IsoDate.safeParse(date).success) {
+      setDateError(t.members.errors.DATE_INVALID);
+      document.getElementById('period-date')?.focus();
+      return;
+    }
+    try {
+      onReview(planPeriodChange(member, kind, date));
+    } catch (error) {
+      setDateError(rosterMessage(error));
+      document.getElementById('period-date')?.focus();
+    }
+  }
+
+  const status = statusText(memberStatus(member, today), today);
+  const archived = member.archived;
+  const hint = kind === 'leave' ? d.leaveHint : d.rejoinHint;
+
+  return (
+    <section aria-labelledby="screen-title" className="stack members">
+      <div className="screen-top">
+        <button
+          type="button"
+          className="button button--secondary screen-top__back"
+          aria-label={d.back}
+          onClick={onBack}
+        >
+          {'‹'}
+        </button>
+        <h1 id="screen-title">{member.data.name}</h1>
+      </div>
+      <p className="member-row__status">{status}</p>
+
+      <form
+        className="stack"
+        onSubmit={(e) => void rename(e)}
+        noValidate
+        aria-labelledby="rename-title"
+      >
+        <h2 id="rename-title">{d.renameHeading}</h2>
+        <div className="field">
+          <label className="field__label" htmlFor="rename-field">
+            {d.nameLabel}
+          </label>
+          <input
+            id="rename-field"
+            className="input"
+            value={name}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? 'rename-error' : undefined}
+          />
+          {nameError ? (
+            <p id="rename-error" className="field__error">
+              {nameError}
+            </p>
+          ) : null}
+        </div>
+        {nameFailed ? (
+          <p role="alert" className="notice notice--error">
+            {nameFailed}
+          </p>
+        ) : null}
+        {nameDone ? (
+          <p role="status" className="notice">
+            {nameDone}
+          </p>
+        ) : null}
+        <button type="submit" className="button button--secondary" disabled={busy}>
+          {d.saveName}
+        </button>
+      </form>
+
+      <section aria-labelledby="periods-title" className="stack">
+        <h2 id="periods-title">{d.periodsHeading}</h2>
+        <ul className="card card__rows" aria-label={d.periodLabel}>
+          {member.data.periods.map((p) => (
+            <li key={p.join_date} className="card__row">
+              {d.period(
+                formatShortDate(p.join_date, today),
+                p.leave_date === null ? null : formatShortDate(p.leave_date, today),
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {archived ? (
+        <p className="notice">{d.archivedNote}</p>
+      ) : (
+        <form className="stack" onSubmit={review} noValidate aria-labelledby="period-title">
+          <h2 id="period-title">{kind === 'leave' ? d.leaveHeading : d.rejoinHeading}</h2>
+          <div className="field">
+            <label className="field__label" htmlFor="period-date">
+              {kind === 'leave' ? d.leaveLabel : d.rejoinLabel}
+            </label>
+            <input
+              id="period-date"
+              className="input"
+              type="date"
+              min={MIN_DATE}
+              max={MAX_DATE}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={`period-date-hint${dateError ? ' period-date-error' : ''}`}
+            />
+            <p id="period-date-hint" className="field__hint">
+              {hint}
+            </p>
+            {dateError ? (
+              <p id="period-date-error" className="field__error">
+                {dateError}
+              </p>
+            ) : null}
+          </div>
+          <button type="submit" className="button">
+            {kind === 'leave' ? d.leaveSubmit : d.rejoinSubmit}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}

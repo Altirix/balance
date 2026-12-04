@@ -1,9 +1,16 @@
 import { project, ProjectionError } from '@balance/core';
 import type { StoredEvent } from '@balance/schema';
-import { ApiError, getGroup, pullEvents } from '../api/client';
-import { clearPendingLink, peekPendingLink, whenLinkTokenStored } from '../app/link-token';
+import { ApiError, getGroup, pullEvents, type GroupAuth } from '../api/client';
+import {
+  clearPendingLink,
+  peekPendingGrant,
+  peekPendingLink,
+  savePendingGrant,
+  whenLinkTokenStored,
+} from '../app/link-token';
 import { getDb, type BalanceDb } from '../db/schema';
 import { saveGroup } from './local';
+import { unlockWithPin, type SecurityOutcome } from './security';
 
 /** Events for each pull request. */
 const PULL_LIMIT = 500;
@@ -15,13 +22,15 @@ export type JoinResult =
   | { kind: 'joined'; groupId: string; needsMember: boolean }
   /** This device holds no link. The screen then uses the stored group, if any. */
   | { kind: 'no-link' }
+  /** The link works, but the group has a PIN. Keep the link; ask for the PIN (D03). */
+  | { kind: 'pin'; groupId: string }
   /** The link is wrong, revoked, or the server data is not usable. No detail is shown. */
   | { kind: 'invalid' }
   /** No answer from the server. A retry may work. */
   | { kind: 'unreachable' };
 
 /** Pull every event after `after`, page by page. */
-async function pullAll(groupId: string, token: string, after: number): Promise<StoredEvent[]> {
+async function pullAll(groupId: string, token: GroupAuth, after: number): Promise<StoredEvent[]> {
   const events: StoredEvent[] = [];
   let cursor = after;
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -59,10 +68,15 @@ async function run(db: BalanceDb): Promise<JoinResult> {
   }
   const { token, groupId } = link;
 
+  const known = await db.groups.get(groupId);
+  // A grant from the PIN screen for this link, or the grant this device holds with this token.
+  const grant =
+    (await peekPendingGrant(db)) ?? (known?.token === token ? (known.grant ?? null) : null);
+  const auth = { token, grant };
+
   try {
-    const info = await getGroup(groupId, token);
-    const known = await db.groups.get(groupId);
-    const events = await pullAll(groupId, token, 0);
+    const info = await getGroup(groupId, auth);
+    const events = await pullAll(groupId, auth, 0);
     // A broken log (gap, wrong group, bad event) must not reach the screen.
     project(events, groupId);
     const cursorSeq = events.reduce((max, e) => Math.max(max, e.seq), 0);
@@ -73,6 +87,8 @@ async function run(db: BalanceDb): Promise<JoinResult> {
       baseCurrency: info.base_currency,
       events,
       cursorSeq,
+      grant: info.pin_set ? grant : null,
+      pinSet: info.pin_set,
     });
     await clearPendingLink(db);
     return {
@@ -85,10 +101,28 @@ async function run(db: BalanceDb): Promise<JoinResult> {
     if (error instanceof ApiError && error.kind === 'http' && error.status >= 500) {
       return { kind: 'unreachable' };
     }
+    if (error instanceof ApiError && error.isPinRequired) return { kind: 'pin', groupId };
     if (error instanceof ApiError || error instanceof ProjectionError) {
       if (error instanceof ApiError && error.isAccessDenied) await clearPendingLink(db);
       return { kind: 'invalid' };
     }
     throw error;
   }
+}
+
+/**
+ * The PIN screen of the join flow: sends the PIN for the pending link. After a right PIN the
+ * grant is saved with the pending link, and `joinFromPendingLink` can run again. The token stays
+ * in IndexedDB; the screen never holds it.
+ */
+export async function unlockPendingLink(
+  pin: string,
+  db: BalanceDb = getDb(),
+): Promise<SecurityOutcome | { kind: 'unlocked' }> {
+  const link = await peekPendingLink(db);
+  if (!link?.groupId) return { kind: 'link-invalid' };
+  const result = await unlockWithPin(link.groupId, link.token, pin, db);
+  if (result.kind !== 'unlocked') return result;
+  if (result.grant !== null) await savePendingGrant(result.grant, db);
+  return { kind: 'unlocked' };
 }

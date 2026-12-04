@@ -26,5 +26,5 @@ export const syncNotices = {
     'The server is full. Your changes stay on this device. Balance will try again later.',
   clockAhead: 'The clock on this device looks wrong.',
   clockAheadHint: 'Check the date and time in your device settings.',
-  linkInvalid: 'This link does not work any more. Ask a member for a new group link.',
+  linkInvalid: 'This link no longer works. Ask a member for the new link.',
 } as const;

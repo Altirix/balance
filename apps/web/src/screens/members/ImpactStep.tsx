@@ -1,0 +1,145 @@
+import { useMemo, useRef, useEffect, useState } from 'react';
+import type { MemberRecord, PeriodChangeImpact, RosterFlag } from '@balance/core';
+import { formatAmount } from '../../features/expenses/format';
+import type { ExpenseScreenContext } from '../../features/expenses/state';
+import { changeMemberPeriods, impactOf, joinNames, type PeriodChange } from '../../features/roster';
+import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
+import { t } from '../../i18n';
+import { rosterMessage } from './messages';
+
+interface ImpactStepProps {
+  ctx: ExpenseScreenContext;
+  member: MemberRecord;
+  change: PeriodChange;
+  onBack: () => void;
+  onSaved: (message: string) => void;
+}
+
+/**
+ * Confirm step before a period change (F06, 04 Algorithms section 6.5): the balance that stays
+ * and the expenses that name the member outside the new dates. The log is never rewritten.
+ */
+export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
+  const i = t.members.impact;
+  const today = dateInZone(ctx.timeZone);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const name = member.data.name;
+
+  useEffect(() => headingRef.current?.focus(), []);
+
+  const impact = useMemo<PeriodChangeImpact | Error>(() => {
+    try {
+      return impactOf(ctx.state, member, change);
+    } catch (error) {
+      return error instanceof Error ? error : new Error('impact');
+    }
+  }, [ctx.state, member, change]);
+
+  async function save() {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await changeMemberPeriods(
+        { groupId: ctx.groupId, memberId: ctx.memberId },
+        member,
+        change.periods,
+      );
+      onSaved(i.saved(name));
+    } catch {
+      setFailed(i.errorFailed);
+      setBusy(false);
+    }
+  }
+
+  const date = formatShortDate(change.date, today);
+  const summary = change.kind === 'leave' ? i.leaves(name, date) : i.rejoins(name, date);
+
+  if (impact instanceof Error) {
+    return (
+      <section aria-labelledby="screen-title" className="stack members">
+        <h1 id="screen-title" tabIndex={-1} ref={headingRef}>
+          {i.title}
+        </h1>
+        <p role="alert" className="notice notice--error">
+          {rosterMessage(impact)}
+        </p>
+        <button type="button" className="button button--secondary" onClick={onBack}>
+          {i.cancel}
+        </button>
+      </section>
+    );
+  }
+
+  const newly = impact.flagged.filter((f) => f.wasActive);
+  const earlier = impact.flagged.filter((f) => !f.wasActive);
+  const owes = impact.balance < 0;
+  const amount = formatAmount(Math.abs(impact.balance), ctx.currency);
+
+  const rows = (flags: readonly RosterFlag[]) => (
+    <ul className="card card__rows">
+      {flags.map((f) => {
+        const title = ctx.state.expenses[f.expenseId]?.data.title ?? '?';
+        const roles = joinNames(
+          f.roles.map((r) => (r === 'payer' ? i.rolePayer : i.roleParticipant)),
+        );
+        return (
+          <li key={f.expenseId} className="card__row">
+            {i.flagged(title, formatShortDate(f.expenseDate, today), roles)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  return (
+    <section aria-labelledby="screen-title" className="stack members">
+      <h1 id="screen-title" tabIndex={-1} ref={headingRef}>
+        {i.title}
+      </h1>
+      <p>{summary}</p>
+
+      {impact.leavesWithBalance ? (
+        <p role="status" className="notice notice--warn">
+          {owes ? i.owes(name, amount) : i.owed(name, amount)}
+        </p>
+      ) : null}
+
+      {impact.flagged.length === 0 ? (
+        <p>{i.none}</p>
+      ) : (
+        <>
+          {newly.length > 0 ? (
+            <section aria-labelledby="impact-new" className="stack">
+              <h2 id="impact-new">{i.newlyOutside(name)}</h2>
+              {rows(newly)}
+            </section>
+          ) : null}
+          {earlier.length > 0 ? (
+            <section aria-labelledby="impact-earlier" className="stack">
+              <h2 id="impact-earlier">{i.alreadyOutside(name)}</h2>
+              {rows(earlier)}
+            </section>
+          ) : null}
+          <p className="field__hint">{i.historyNote}</p>
+        </>
+      )}
+
+      {failed ? (
+        <p role="alert" className="notice notice--error">
+          {failed}
+        </p>
+      ) : null}
+      <div className="button-row">
+        <button type="button" className="button" disabled={busy} onClick={() => void save()}>
+          {busy ? i.saving : i.confirm}
+        </button>
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onBack}>
+          {i.cancel}
+        </button>
+      </div>
+    </section>
+  );
+}

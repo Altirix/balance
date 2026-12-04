@@ -1,0 +1,320 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../src/app/App';
+import { routes } from '../src/app/routes';
+import { createPreset, deletePreset } from '../src/features/presets';
+import { changeMemberPeriods } from '../src/features/roster';
+import { loadState } from '../src/group/local';
+import { en } from '../src/i18n/en';
+import { seedBalancesGroup, type Seeded } from './balances-seed';
+import { outboxEvents } from './expenses-support';
+import { resetAll } from './helpers';
+
+afterEach(resetAll);
+
+const p = en.presets;
+const e = en.expenses;
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(<App router={router} />);
+  return router;
+}
+
+async function seedFlat(): Promise<Seeded & { who: { groupId: string; memberId: string } }> {
+  const seeded = await seedBalancesGroup({ names: ['Ana', 'Ben', 'Chloe'] });
+  return { ...seeded, who: { groupId: seeded.groupId, memberId: seeded.ids.Ana as string } };
+}
+
+/** Percent preset: Ana 50, Ben 30, Chloe 20. */
+async function savePercentPreset(g: Awaited<ReturnType<typeof seedFlat>>, name = 'Rent 50/30/20') {
+  return createPreset(g.who, {
+    name,
+    split: {
+      method: 'percent',
+      inputs: {
+        participants: [
+          { member_id: g.ids.Ana as never, basis_points: 5000 },
+          { member_id: g.ids.Ben as never, basis_points: 3000 },
+          { member_id: g.ids.Chloe as never, basis_points: 2000 },
+        ],
+      },
+    },
+  });
+}
+
+/** Chloe's last day is 15 Nov 2025. */
+async function chloeLeaves(g: Awaited<ReturnType<typeof seedFlat>>) {
+  const state = await loadState(g.groupId);
+  const chloe = state.members[g.ids.Chloe as string];
+  if (chloe === undefined) throw new Error('no Chloe');
+  await changeMemberPeriods(g.who, chloe, [{ join_date: '2025-09-01', leave_date: '2025-11-15' }]);
+}
+
+const setDate = (value: string) =>
+  fireEvent.change(screen.getByLabelText(e.form.date), { target: { value } });
+
+describe('preset screens', () => {
+  it('shows the empty state with a link to the expense form', async () => {
+    await seedFlat();
+    renderAt('/more/presets');
+    expect(await screen.findByText(p.empty)).toBeVisible();
+    expect(screen.getByRole('link', { name: p.emptyAction })).toHaveAttribute('href', '/group/add');
+  });
+
+  it('is linked from More', async () => {
+    await seedFlat();
+    renderAt('/more');
+    await userEvent.click(await screen.findByRole('link', { name: p.title }));
+    expect(await screen.findByRole('heading', { level: 1, name: p.title })).toBeVisible();
+  });
+
+  it('lists presets with their rows and leaves out deleted ones', async () => {
+    const g = await seedFlat();
+    await savePercentPreset(g, 'Rent');
+    await savePercentPreset(g, 'Old');
+    const state = await loadState(g.groupId);
+    const old = Object.values(state.presets).find((x) => x.data.name === 'Old');
+    if (old === undefined) throw new Error('no preset');
+    await deletePreset(g.who, old);
+
+    renderAt('/more/presets');
+    const list = await screen.findByRole('list', { name: p.listLabel });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Rent');
+    expect(rows[0]).toHaveTextContent('Ana 50%, Ben 30%, Chloe 20%');
+  });
+
+  it('creates a percent preset and refuses percents that do not add up to 100', async () => {
+    await seedFlat();
+    renderAt('/more/presets/new');
+    await userEvent.type(await screen.findByLabelText(p.form.name), 'Rent');
+    const ana = screen.getByLabelText(p.form.percentLabel('Ana'));
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '60');
+    const status = screen.getByRole('status', { name: e.split.totalCheck });
+    expect(status).toHaveTextContent('over');
+
+    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    expect(await outboxEvents()).toHaveLength(0);
+
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '50');
+    await userEvent.clear(screen.getByLabelText(p.form.percentLabel('Ben')));
+    await userEvent.type(screen.getByLabelText(p.form.percentLabel('Ben')), '30');
+    await userEvent.clear(screen.getByLabelText(p.form.percentLabel('Chloe')));
+    await userEvent.type(screen.getByLabelText(p.form.percentLabel('Chloe')), '20');
+    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+
+    expect(await screen.findByText(p.saved('Rent'))).toBeVisible();
+    const events = await outboxEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'preset.created',
+      payload: {
+        name: 'Rent',
+        split: { method: 'percent' },
+      },
+    });
+    const split = (events[0] as unknown as { payload: { split: { inputs: unknown } } }).payload
+      .split;
+    expect(split.inputs).toMatchObject({
+      participants: [{ basis_points: 5000 }, { basis_points: 3000 }, { basis_points: 2000 }],
+    });
+  });
+
+  it('creates a weight preset', async () => {
+    await seedFlat();
+    renderAt('/more/presets/new');
+    await userEvent.type(await screen.findByLabelText(p.form.name), 'Nights');
+    await userEvent.click(screen.getByRole('radio', { name: p.methodWeight }));
+    const ana = screen.getByLabelText(p.form.weightLabel('Ana'));
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '3');
+    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    expect(await screen.findByText(p.saved('Nights'))).toBeVisible();
+    const [event] = await outboxEvents();
+    expect(event).toMatchObject({
+      type: 'preset.created',
+      payload: { split: { method: 'weight' } },
+    });
+  });
+
+  it('refuses a name that another preset has', async () => {
+    const g = await seedFlat();
+    await savePercentPreset(g, 'Rent');
+    renderAt('/more/presets/new');
+    await userEvent.type(await screen.findByLabelText(p.form.name), 'rent');
+    expect(screen.getByText(p.form.errorDuplicate)).toBeVisible();
+  });
+
+  it('edits a preset with preset.updated and deletes it after a confirm step', async () => {
+    const g = await seedFlat();
+    await savePercentPreset(g, 'Rent');
+    renderAt('/more/presets');
+    await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
+    const name = await screen.findByLabelText(p.form.name);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Rent now');
+    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    expect(await screen.findByText(p.saved('Rent now'))).toBeVisible();
+    const events = await outboxEvents();
+    expect(events[1]).toMatchObject({
+      type: 'preset.updated',
+      base_version: 1,
+      payload: { name: 'Rent now' },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: p.remove('Rent now') }));
+    expect(screen.getByText(p.confirmDelete('Rent now'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: p.confirmYes }));
+    expect(await screen.findByText(p.empty)).toBeVisible();
+    expect((await outboxEvents())[2]).toMatchObject({ type: 'preset.deleted' });
+  });
+});
+
+describe('preset in the expense form', () => {
+  it('fills the split, warns about a member who left, and saves preset_id', async () => {
+    const g = await seedFlat();
+    const presetId = await savePercentPreset(g);
+    await chloeLeaves(g);
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '48.00');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Rent');
+    setDate('2025-11-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Rent 50/30/20' }));
+
+    const notes = screen.getByRole('status', { name: p.picker.warningsLabel });
+    expect(notes).toHaveTextContent(/Chloe is not active on 20 Nov.* left out of the split/);
+    expect(notes).toHaveTextContent(p.picker.percentRescaled);
+    const shares = screen.getByRole('list', { name: e.form.sharesLabel });
+    expect(shares).toHaveTextContent('Ana');
+    expect(shares).toHaveTextContent('£30.00');
+    expect(shares).toHaveTextContent('£18.00');
+    expect(shares).not.toHaveTextContent('Chloe');
+
+    // The date moves back to a day when Chloe was active: the preset applies without notes.
+    setDate('2025-11-10');
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: p.picker.warningsLabel })).toBeNull(),
+    );
+    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£9.60');
+    setDate('2025-11-20');
+
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
+    const created = (await outboxEvents())[2];
+    expect(created).toMatchObject({
+      type: 'expense.created',
+      payload: {
+        preset_id: presetId,
+        split: {
+          method: 'percent',
+          inputs: { participants: [{ basis_points: 6250 }, { basis_points: 3750 }] },
+        },
+      },
+    });
+  });
+
+  it('falls back to an equal split when no member of the preset is active', async () => {
+    const g = await seedFlat();
+    await createPreset(g.who, {
+      name: 'Chloe only',
+      split: {
+        method: 'weight',
+        inputs: { participants: [{ member_id: g.ids.Chloe as never, thousandths: 1000 }] },
+      },
+    });
+    await chloeLeaves(g);
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '10.00');
+    setDate('2025-11-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Chloe only' }));
+    expect(screen.getByRole('status', { name: p.picker.warningsLabel })).toHaveTextContent(
+      p.picker.fallbackEqual,
+    );
+    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£5.00');
+  });
+
+  it('lets the person edit the split from the preset, and then stops re-applying it', async () => {
+    const g = await seedFlat();
+    await savePercentPreset(g);
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
+    await userEvent.click(screen.getByRole('button', { name: 'Rent 50/30/20' }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
+    // The editor opens on the percent split of the preset.
+    expect(screen.getByRole('tab', { name: e.methods.percent })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const ana = screen.getByLabelText(e.split.percentLabel('Ana'));
+    expect(ana).toHaveValue('50');
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '40');
+    const chloe = screen.getByLabelText(e.split.percentLabel('Chloe'));
+    await userEvent.clear(chloe);
+    await userEvent.type(chloe, '30');
+    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
+
+    expect(screen.getByText(p.picker.editedNote('Rent 50/30/20'))).toBeVisible();
+    setDate('2025-10-01');
+    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£40.00');
+  });
+
+  it('warns softly when a payer is not active on the date, and still saves', async () => {
+    const g = await seedFlat();
+    await chloeLeaves(g);
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '9.00');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Late bill');
+    setDate('2025-11-20');
+    // The default split leaves Chloe out, so there is no warning yet.
+    expect(screen.queryByText(/not active on 20 Nov/)).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText(e.form.paidBy), 'Chloe');
+    expect(screen.getByText(/^Chloe is not active on 20 Nov.*You can still save/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+  });
+
+  it('saves a percent split as a preset from the split editor, and only for percent or weight', async () => {
+    await seedFlat();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
+    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
+    expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
+
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.percent }));
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
+    expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.percent }));
+
+    for (const [name, value] of [
+      ['Ana', '50'],
+      ['Ben', '30'],
+      ['Chloe', '20'],
+    ] as const) {
+      const field = screen.getByLabelText(e.split.percentLabel(name));
+      await userEvent.clear(field);
+      await userEvent.type(field, value);
+    }
+    await userEvent.click(screen.getByRole('button', { name: p.saveAs.button }));
+    await userEvent.type(screen.getByLabelText(p.saveAs.nameLabel), 'Flat split');
+    await userEvent.click(screen.getByRole('button', { name: p.saveAs.save }));
+
+    expect(await screen.findByText(p.saveAs.saved('Flat split'))).toBeVisible();
+    const [event] = await outboxEvents();
+    expect(event).toMatchObject({
+      type: 'preset.created',
+      payload: { name: 'Flat split', split: { method: 'percent' } },
+    });
+    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
+    expect(screen.getByRole('button', { name: 'Flat split' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+});

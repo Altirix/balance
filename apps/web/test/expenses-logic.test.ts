@@ -40,17 +40,8 @@ describe('default participants (D15)', () => {
     const state = await loadState(g.groupId);
     const names = (date: string) =>
       defaultParticipantIds(state, date).map((id) => state.members[id]?.data.name);
-    expect(names('2025-10-14')).toEqual([
-      'Ana',
-      'Ben',
-      'Chloe',
-    ]);
-    expect(names('2025-10-15')).toEqual([
-      'Ana',
-      'Ben',
-      'Chloe',
-      'Dan',
-    ]);
+    expect(names('2025-10-14')).toEqual(['Ana', 'Ben', 'Chloe']);
+    expect(names('2025-10-15')).toEqual(['Ana', 'Ben', 'Chloe', 'Dan']);
   });
 });
 

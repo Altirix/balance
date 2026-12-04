@@ -1,0 +1,50 @@
+/**
+ * Store entry of the API package (`@balance/api/store`) for the recurring worker (apps/worker).
+ * The worker writes through the same append path as a client push (D18): the same group row
+ * lock, seq, projection validation, quota, and worker tables. It holds no HTTP code.
+ */
+export {
+  ConfigError,
+  LOG_LEVELS,
+  PLACEHOLDER_PASSWORD_PREFIX,
+  loadLimits,
+  parseLimits,
+  type LimitsConfig,
+  type LogLevel,
+} from './config';
+export {
+  createDbClient,
+  dbSchema,
+  type Database,
+  type DbClient,
+  type DbSchema,
+  type Transaction,
+} from './db/client';
+export {
+  appendEvents,
+  appendInTransaction,
+  createGroupWithEvents,
+  EventsRejectedError,
+  GroupNotFoundError,
+  purgeGroup,
+  readEvents,
+  toStoredEventJson,
+  type AppendOptions,
+  type AppendOutcome,
+  type AppendResult,
+} from './db/event-store';
+export { MIGRATIONS_FOLDER, runMigrations } from './db/migrate';
+export {
+  claimKey,
+  firstUnpostedRun,
+  lastPostedDate,
+  OCCURRENCE_EXISTS_REASON,
+  takenOccurrences,
+  type OccurrenceClaim,
+} from './db/recurring';
+export { groups, recurringBills, recurringOccurrences, events } from './db/schema/index';
+export { createInstanceGuard, InstanceFullError, type InstanceGuard } from './security/instance';
+export { QuotaExceededError, type GroupQuota } from './security/quota';
+export { safeErrorLabel } from './security/safe-error';
+export { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
+export { hashGroupToken, newGroupToken } from './auth/token';

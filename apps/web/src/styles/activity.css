@@ -74,13 +74,14 @@
 
 .activity-entry__body {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-3);
   margin-top: var(--space-2);
 }
 
 .activity-entry__lines {
-  flex: 1;
+  flex: 1 1 14rem;
   min-width: 0;
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -237,6 +238,10 @@
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
+}
+
+.rollback__table tbody th {
+  white-space: nowrap;
 }
 
 .rollback__table thead th {

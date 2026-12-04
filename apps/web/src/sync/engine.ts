@@ -12,6 +12,7 @@ import {
   PULL_PAGE_LIMIT,
 } from './constants';
 import { createGroupLock, LockLostError, type LockMode } from './lock';
+import { recoverCredentials } from '../group/security';
 import { isWaiting, loadGroupOutbox } from './outbox';
 import { GroupGoneError, LogMismatchError, pullToHead, SeqGapError, type PullFn } from './pull';
 import {
@@ -40,6 +41,12 @@ export interface EngineStatus {
   error: boolean;
   /** The server refused the group token (401 or 403). The engine stopped. */
   linkInvalid: boolean;
+  /**
+   * The group has a PIN and this device holds no valid grant (403 `pin_required`), for example
+   * after a member changed the PIN. The engine stopped; the outbox waits. Entering the PIN
+   * stores a new grant, which restarts sync.
+   */
+  pinRequired: boolean;
   /** When the next automatic retry runs (ms since epoch), or null. */
   nextRetryAt: number | null;
   /** The server saw an event time far ahead of its clock: show the one-time clock notice. */
@@ -70,6 +77,11 @@ export interface SyncEngineOptions {
   lockMode?: LockMode;
   /** Drive the shared pill state in state/sync-status. Default true. */
   reportStatus?: boolean;
+  /**
+   * Settles a rotation or PIN change whose answer was lost, before the engine calls the link
+   * invalid. Returns true when this device now uses new credentials. Default: `recoverCredentials`.
+   */
+  recover?: (groupId: string) => Promise<boolean>;
 }
 
 /** Sync engine of one group (02 Architecture section 3). Framework-free. */
@@ -89,10 +101,11 @@ export interface SyncEngine {
   dismissClockNotice(): Promise<void>;
 }
 
-function classify(err: unknown): SyncProblem | 'link' | 'busy' | 'gone' | null {
+function classify(err: unknown): SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | null {
   if (err instanceof ApiError) {
     if (err.kind === 'network') return 'network';
     if (err.kind === 'response') return 'response';
+    if (err.isPinRequired) return 'pin';
     if (err.status === 401 || err.status === 403) return 'link';
     return 'server';
   }
@@ -125,8 +138,13 @@ const LOUD: ReadonlySet<SyncProblem> = new Set<SyncProblem>([
 export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const { groupId } = options;
   const db = options.db ?? getDb();
-  const push = options.push ?? pushEvents;
-  const pull: PullFn = options.pull ?? ((g, t, p) => pullEvents(g, t, p));
+  /** PIN grant of the current run, read with the token from the group row. */
+  let grant: string | null = null;
+  const push: PushFn = options.push ?? ((g, t, e) => pushEvents(g, { token: t, grant }, e));
+  const pull: PullFn = options.pull ?? ((g, t, p) => pullEvents(g, { token: t, grant }, p));
+  const recover =
+    options.recover ??
+    (async (g: string) => (await recoverCredentials(g, db)) === 'promoted');
   const pullLimit = options.pullLimit ?? PULL_PAGE_LIMIT;
   const random = options.random ?? Math.random;
   const now = options.now ?? (() => Date.now());
@@ -144,6 +162,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     problem: null,
     error: false,
     linkInvalid: false,
+    pinRequired: false,
     nextRetryAt: null,
     clockAhead: false,
   });
@@ -213,7 +232,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   async function runOnce(): Promise<RunResult> {
     if (stopped) return 'stopped';
-    if (status.get().linkInvalid) {
+    if (status.get().linkInvalid || status.get().pinRequired) {
       patch({ error: true });
       return 'link-invalid';
     }
@@ -222,6 +241,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     const group = await db.groups.get(groupId);
     if (group === undefined) return 'stopped';
     const token = group.token;
+    grant = group.grant ?? null;
     const waiting = (await loadGroupOutbox(db, groupId)).filter(isWaiting).length;
     patch({ running: true, waiting, nextRetryAt: null });
     if (report && waiting > 0) setSyncing(true);
@@ -266,8 +286,19 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     } catch (err) {
       const kind = classify(err);
       if (kind === null) throw err;
-      if (kind === 'link') {
-        patch({ linkInvalid: true, error: true, problem: null });
+      if (kind === 'link' || kind === 'pin') {
+        // A rotation or PIN change of this device may have gone through with its answer lost.
+        // Then the saved new pair works: use it and run again. Nothing in the outbox changes.
+        if (await recover(groupId).catch(() => false)) {
+          requestSync('manual');
+          return 'done';
+        }
+        patch({
+          linkInvalid: kind === 'link',
+          pinRequired: kind === 'pin',
+          error: true,
+          problem: null,
+        });
         detach();
         return 'link-invalid';
       }
@@ -358,7 +389,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
             added = true;
           }
         }
-        if (added && !status.get().linkInvalid) requestSync('outbox');
+        if (added && !status.get().linkInvalid && !status.get().pinRequired) requestSync('outbox');
       },
       error: () => {
         // The live query ends; runs from other triggers still work.

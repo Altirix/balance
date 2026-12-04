@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { SPLIT_METHODS, type SplitMethod } from '@balance/schema';
+import { SPLIT_METHODS, type PresetSplit, type SplitMethod } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
@@ -11,6 +11,7 @@ import {
 } from '../../features/expenses/split-draft';
 import { Avatar, MoneyField } from './fields';
 import { ItemEditor } from './ItemEditor';
+import { SavePresetBox } from '../presets/SavePresetBox';
 import { splitProblem } from './messages';
 
 interface SplitEditorProps {
@@ -27,6 +28,11 @@ interface SplitEditorProps {
   /** Apply the split. `receiptTotal` is set for the Item method: it becomes the amount. */
   onApply: (draft: SplitDraft, receiptTotal: number | null) => void;
   onCancel: () => void;
+  /**
+   * Save the current Percent or Weight split as a preset (F07). Returns an error message, or
+   * null when saved. Without it, the editor offers no preset button.
+   */
+  onSavePreset?: (name: string, split: PresetSplit) => Promise<string | null>;
 }
 
 /**
@@ -247,6 +253,20 @@ export function SplitEditor(props: SplitEditorProps) {
       </div>
 
       <p className="field__hint">{s.rounding}</p>
+
+      {props.onSavePreset !== undefined &&
+      (draft.method === 'percent' || draft.method === 'weight') ? (
+        <SavePresetBox
+          canSave={canApply}
+          onSave={(name) => {
+            const split = evaluation.split;
+            if (split?.method !== 'percent' && split?.method !== 'weight') {
+              return Promise.resolve(t.presets.saveAs.unavailable);
+            }
+            return props.onSavePreset?.(name, split) ?? Promise.resolve(null);
+          }}
+        />
+      ) : null}
 
       <div className="button-row button-row--end">
         <button type="button" className="button button--secondary" onClick={props.onCancel}>

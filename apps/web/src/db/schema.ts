@@ -17,6 +17,20 @@ export interface GroupRow {
   selected_member_id: string | null;
   /** Highest server seq pulled so far. */
   cursor_seq: number;
+  /**
+   * PIN grant of this device (secret, D03), or null when the group has no PIN or this device has
+   * not entered it. Sent as `X-Pin-Grant`. Optional, so rows from before M2-14 stay valid.
+   */
+  grant?: string | null;
+  /** True when the group has a PIN, as last seen from the server. */
+  pin_set?: boolean;
+  /**
+   * New token of a link rotation that this device started (secret). Saved before the call, so a
+   * lost response cannot lose the key. Cleared once the outcome is known.
+   */
+  next_token?: string | null;
+  /** New grant of a rotation or PIN change that this device started (secret). Same rule. */
+  next_grant?: string | null;
 }
 
 /** `meta`: key-value rows, for example the device ID and app settings. */

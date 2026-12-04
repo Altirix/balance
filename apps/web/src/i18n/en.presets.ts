@@ -15,7 +15,8 @@ export const presets = {
   methodWeight: 'Weight',
   percentRow: (name: string, percent: string) => `${name} ${percent}%`,
   weightRow: (name: string, weight: string) => `${name} ${weight}`,
-  confirmDelete: (name: string) => `Delete the preset ${name}? Expenses that used it keep their split.`,
+  confirmDelete: (name: string) =>
+    `Delete the preset ${name}? Expenses that used it keep their split.`,
   confirmYes: 'Delete preset',
   confirmNo: 'Keep it',
   deleted: (name: string) => `The preset ${name} was deleted.`,
@@ -65,8 +66,10 @@ export const presets = {
     memberDropped: (name: string, date: string) =>
       `${name} is not active on ${date} and was left out of the split.`,
     percentRescaled: 'The percents were scaled so that they add up to 100%.',
-    fallbackEqual: 'No member of this preset is active on this date. The split is equal among the members who are active.',
-    cannotApply: 'This preset does not fit this expense. Pick another preset or edit the split by hand.',
+    fallbackEqual:
+      'No member of this preset is active on this date. The split is equal among the members who are active.',
+    cannotApply:
+      'This preset does not fit this expense. Pick another preset or edit the split by hand.',
     noActive: 'Nobody is active on this date, so the preset cannot fill the split.',
     warningsLabel: 'Preset notes',
   },

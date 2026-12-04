@@ -1,7 +1,14 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { ExpenseRecord } from '@balance/core';
-import { MAX_TITLE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
+import {
+  IsoDate,
+  MAX_PRESET_NAME_LENGTH,
+  MAX_TITLE_LENGTH,
+  MAX_YEAR,
+  MIN_YEAR,
+  type PresetSplit,
+} from '@balance/schema';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -16,7 +23,8 @@ import {
 } from '../../features/expenses/expense-draft';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
-  activeMembersOn,
+  defaultParticipantIds,
+  inactiveOnDate,
   initialOf,
   membersForSplit,
   memberName,
@@ -35,7 +43,18 @@ import { amountMessage, payersProblem, splitProblem, titleMessage } from './mess
 import { PayersField } from './PayersField';
 import { SplitEditor } from './SplitEditor';
 import { NotFound } from './NotFound';
-import type { SplitDraft } from '../../features/expenses/split-draft';
+import { newSplitDraft, type SplitDraft } from '../../features/expenses/split-draft';
+import {
+  PresetInvalidError,
+  applyPresetToExpense,
+  createPreset,
+  livePresets,
+  presetNameProblem,
+  type PresetApplication,
+} from '../../features/presets';
+import { joinNames } from '../../features/roster';
+import { PresetPicker } from '../presets/PresetPicker';
+import { presetIssueMessage } from '../presets/messages';
 
 /** Route "/group/add". */
 export function AddExpense() {
@@ -90,7 +109,7 @@ function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): Expen
   return newExpenseDraft({
     date,
     payerId,
-    participantIds: activeMembersOn(ctx.state, date).map((m) => m.id),
+    participantIds: defaultParticipantIds(ctx.state, date),
   });
 }
 
@@ -122,7 +141,84 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   );
   const today = dateInZone(ctx.timeZone);
 
-  const patch = (change: Partial<ExpenseDraft>) => setDraft((d) => ({ ...d, ...change }));
+  const presets = useMemo(() => livePresets(state), [state]);
+  const chosenPreset = draft.presetId === null ? undefined : state.presets[draft.presetId];
+  const livePreset = chosenPreset !== undefined && !chosenPreset.deleted ? chosenPreset : undefined;
+  // Notes and errors of the chosen preset. The split itself is filled in `reapplyPreset`.
+  const application = useMemo<PresetApplication | null>(
+    () =>
+      livePreset === undefined || draft.presetEdited || !IsoDate.safeParse(draft.date).success
+        ? null
+        : applyPresetToExpense(livePreset, {
+            state,
+            date: draft.date,
+            total: evaluation.total,
+            currency,
+          }),
+    [livePreset, draft.presetEdited, draft.date, evaluation.total, state, currency],
+  );
+
+  // Members named by the expense who are not active on its date: allowed, with a soft warning.
+  const sharesNow = evaluation.split.shares;
+  const inactiveNames = useMemo(() => {
+    const payerIds = draft.payers.several ? draft.payers.included : [draft.payerId];
+    const shareIds =
+      sharesNow?.filter((x) => x.amount !== 0).map((x) => x.member_id) ?? draft.split.included;
+    return inactiveOnDate(state, draft.date, [...payerIds, ...shareIds]).map((id) =>
+      memberName(state, id),
+    );
+  }, [state, draft.date, draft.payers, draft.payerId, draft.split.included, sharesNow]);
+
+  const savePreset = async (name: string, split: PresetSplit): Promise<string | null> => {
+    const problem = presetNameProblem(name, state, null);
+    if (problem !== null) {
+      return problem === 'duplicate'
+        ? t.presets.form.errorDuplicate
+        : problem === 'chars'
+          ? t.presets.form.errorChars
+          : t.presets.form.errorName(MAX_PRESET_NAME_LENGTH);
+    }
+    try {
+      await createPreset({ groupId: ctx.groupId, memberId: ctx.memberId }, { name, split });
+      return null;
+    } catch (error) {
+      return error instanceof PresetInvalidError
+        ? presetIssueMessage(error.issue)
+        : t.presets.errorFailed;
+    }
+  };
+
+  /** Fields that change what a preset fills in: the preset, the amount, the sign, the date. */
+  const presetInputs = ['presetId', 'amount', 'refund', 'date'] as const;
+
+  /** While a preset is chosen and the split is not changed by hand, fill the split from it. */
+  const reapplyPreset = (next: ExpenseDraft): ExpenseDraft => {
+    if (next.presetId === null || next.presetEdited) return next;
+    const preset = state.presets[next.presetId];
+    if (preset === undefined || preset.deleted || !IsoDate.safeParse(next.date).success) {
+      return next;
+    }
+    const { total } = evaluateExpense(next, { currency, groupMemberIds });
+    const applied = applyPresetToExpense(preset, { state, date: next.date, total, currency });
+    return applied.ok ? { ...next, split: applied.split, splitTouched: true } : next;
+  };
+
+  const patch = (change: Partial<ExpenseDraft>) =>
+    setDraft((d) => {
+      const next = { ...d, ...change };
+      return presetInputs.some((key) => key in change) ? reapplyPreset(next) : next;
+    });
+
+  const choosePreset = (id: string | null) => {
+    if (id !== null) return patch({ presetId: id, presetEdited: false });
+    // No preset: back to the default split among the members active on the date.
+    patch({
+      presetId: null,
+      presetEdited: false,
+      splitTouched: false,
+      split: newSplitDraft(defaultParticipantIds(state, draft.date)),
+    });
+  };
 
   const setSeveral = (several: boolean) => {
     if (several) {
@@ -137,12 +233,13 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   };
 
   const changeDate = (date: string) => {
-    if (draft.splitTouched) return patch({ date });
+    // A chosen preset re-applies in `patch`. A split changed by hand stays as it is.
+    if (draft.splitTouched || draft.presetId !== null) return patch({ date });
     patch({
       date,
       split: {
         ...draft.split,
-        included: activeMembersOn(state, date).map((m) => m.id),
+        included: defaultParticipantIds(state, date),
       },
     });
   };
@@ -152,6 +249,8 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       ...d,
       split,
       splitTouched: true,
+      // A change of the split by hand stops the preset from filling it again.
+      presetEdited: d.presetEdited || JSON.stringify(split) !== JSON.stringify(d.split),
       // The Item method sets the amount to the receipt total (I14).
       ...(receiptTotal === null
         ? {}
@@ -232,6 +331,7 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         }
         onApply={applySplit}
         onCancel={() => setView('form')}
+        onSavePreset={savePreset}
       />
     );
   }
@@ -410,6 +510,18 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           </div>
         </fieldset>
 
+        {presets.length > 0 ? (
+          <PresetPicker
+            presets={presets}
+            chosenId={livePreset?.id ?? null}
+            edited={draft.presetEdited}
+            application={application}
+            dateLabel={formatShortDate(draft.date, today)}
+            memberName={(id) => memberName(state, id)}
+            onChoose={choosePreset}
+          />
+        ) : null}
+
         <section className="card" aria-labelledby="split-card-title">
           <div className="card__head">
             <h2 id="split-card-title" className="card__title">
@@ -427,9 +539,14 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
             </button>
           </div>
           <p className="field__hint">
-            {draft.splitTouched
+            {draft.splitTouched && !(livePreset !== undefined && !draft.presetEdited)
               ? f.splitCustomNote
-              : f.splitDefaultNote(formatShortDate(draft.date, today))}
+              : livePreset !== undefined && !draft.presetEdited
+                ? t.presets.picker.appliedNote(
+                    livePreset.data.name,
+                    formatShortDate(draft.date, today),
+                  )
+                : f.splitDefaultNote(formatShortDate(draft.date, today))}
           </p>
           {shares !== null ? (
             <ul className="card__rows" aria-label={f.sharesLabel}>
@@ -454,6 +571,16 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
             </p>
           ) : null}
         </section>
+
+        {inactiveNames.length > 0 ? (
+          <Notice role="status" id="inactive-warning">
+            {t.members.inactiveWarning(
+              joinNames(inactiveNames),
+              inactiveNames.length,
+              formatShortDate(draft.date, today),
+            )}
+          </Notice>
+        ) : null}
 
         {attempted && !evaluation.valid ? (
           <Notice tone="error" role="alert">
