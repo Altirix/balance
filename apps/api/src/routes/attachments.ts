@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   ATTACHMENT_CONFLICT_CODE,
   ATTACHMENT_DIMENSIONS_CODE,
@@ -7,6 +7,7 @@ import {
   ATTACHMENT_INVALID_CODE,
   ATTACHMENT_METADATA_CODE,
   ATTACHMENT_SHA256_HEADER,
+  ATTACHMENT_TIMEOUT_CODE,
   ATTACHMENT_TOO_LARGE_CODE,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENT_SIDE,
@@ -31,12 +32,14 @@ import {
   sniffImage,
   type ImageFormat,
 } from '../attachments/image';
+import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
 import { CredentialsChangedError, GrantRevokedError } from '../db/group-security';
 import { errorBody } from '../http/errors';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
-import type { RateLimits } from '../security/rate-limit';
+import { clientIpKey, tooManyRequests, type RateLimits } from '../security/rate-limit';
+import { createUploadSlots } from '../security/upload-slots';
 import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
 import { objectKey } from '../storage/keys';
 import { StorageError, type ObjectStorage } from '../storage/types';
@@ -53,36 +56,30 @@ export const ATTACHMENT_CSP = "default-src 'none'; sandbox";
 /** Fixed file name of a download. The name never comes from a request. */
 const FILE_NAME: Record<ImageFormat, string> = { webp: 'attachment.webp', jpeg: 'attachment.jpg' };
 
-/** Dependencies of the attachment routes that are not limits. */
+/** Dependencies of the attachment routes that are not rate budgets. */
 export interface AttachmentRoutesOptions {
   storage: ObjectStorage;
   instance: InstanceGuard;
+  /** The `upload` section of the limits: body slots, body deadline, and the busy retry hint. */
+  upload: LimitsConfig['upload'];
+  /** Proxy hops in front of the API, for the client IP key of the upload slots. */
+  trustedProxyHops: number;
 }
 
 const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
 const hexToBytes = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 'hex'));
 
-/**
- * Reads a request body up to `max` bytes, chunk by chunk. It stops and cancels the stream at the
- * first byte over the limit, so memory use is bounded by `max` plus one chunk, whatever the
- * `Content-Length` says or whether there is one. Returns null when the body is over the limit.
- */
-async function readCapped(body: ReadableStream<Uint8Array> | null, max: number) {
-  if (body === null) return new Uint8Array(0);
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(value);
-  }
+/** How a capped body read ended. */
+type BodyRead =
+  | { kind: 'ok'; bytes: Uint8Array }
+  /** More than `max` bytes arrived. */
+  | { kind: 'too_large' }
+  /** The deadline passed before the body ended. */
+  | { kind: 'timeout' };
+
+/** Copies chunks into one array of `total` bytes. */
+function joinChunks(chunks: readonly Uint8Array[], total: number): Uint8Array {
   const out = new Uint8Array(total);
   let at = 0;
   for (const chunk of chunks) {
@@ -93,13 +90,72 @@ async function readCapped(body: ReadableStream<Uint8Array> | null, max: number) 
 }
 
 /**
+ * Reads a request body up to `max` bytes, chunk by chunk. It stops and cancels the stream at the
+ * first byte over the limit, so memory use is bounded by `max` plus one chunk, whatever the
+ * `Content-Length` says or whether there is one. It also cancels the stream when `deadlineMs`
+ * passes (S1), so a stalled body cannot hold its slot until the server request timeout.
+ *
+ * `expected` is the `Content-Length` when it is present and at most `max`. The bytes then go
+ * straight into one array of that size, so there is no second copy at the end (S1). It is a hint
+ * only: a body that turns out longer falls back to the chunk list, and a shorter one is cut.
+ */
+async function readCapped(
+  body: ReadableStream<Uint8Array> | null,
+  max: number,
+  deadlineMs: number,
+  expected: number | null,
+): Promise<BodyRead> {
+  if (body === null) return { kind: 'ok', bytes: new Uint8Array(0) };
+  const reader = body.getReader();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    // Cancelling ends the pending read with `done`, so the loop below stops at once.
+    void reader.cancel().catch(() => undefined);
+  }, deadlineMs);
+  try {
+    let fixed: Uint8Array | null = expected === null ? null : new Uint8Array(expected);
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (timedOut) return { kind: 'timeout' };
+      if (done) break;
+      const at = total;
+      total += value.byteLength;
+      if (total > max) {
+        await reader.cancel().catch(() => undefined);
+        return { kind: 'too_large' };
+      }
+      if (fixed !== null && total <= fixed.length) {
+        fixed.set(value, at);
+        continue;
+      }
+      if (fixed !== null) {
+        // Longer than announced: keep what arrived and go on with the chunk list.
+        chunks.push(fixed.subarray(0, at));
+        fixed = null;
+      }
+      chunks.push(value);
+    }
+    if (fixed !== null) {
+      return { kind: 'ok', bytes: total === fixed.length ? fixed : fixed.slice(0, total) };
+    }
+    return { kind: 'ok', bytes: joinChunks(chunks, total) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Attachment routes under the API prefix, behind `groupAuth` (D19, F09):
  * `PUT /groups/:id/attachments/:attachmentId` uploads one file as the raw body;
  * `GET` of the same path streams it back.
  *
  * Upload rules, in order: group (auth, PIN grant, path ID), attachment ID, `Content-Type`
- * (`image/webp` or `image/jpeg`), `X-Attachment-Sha256` header, size (while streaming, never
- * trusting `Content-Length`), magic bytes equal to the type, SHA-256 equal to the header, only
+ * (`image/webp` or `image/jpeg`), `X-Attachment-Sha256` header, a body slot of the process and
+ * of the client IP (else 429 with no body read, S1), size and the body deadline (while
+ * streaming, never trusting `Content-Length`; late gives 408), magic bytes equal to the type, SHA-256 equal to the header, only
  * picture data in the file (no EXIF, XMP, ICC, comment), declared size at most 1600 on a side.
  * Only then one short transaction (`reserveAttachment`) and the object put. The credentials are
  * checked again inside that transaction, because the body can arrive after a rotation or a PIN
@@ -111,8 +167,10 @@ export function attachmentRoutes(
   limits: Pick<RateLimits, 'upload' | 'download' | 'chargeAuthFailure'>,
   options: AttachmentRoutesOptions,
 ): Hono<GroupAuthEnv> {
-  const { storage, instance } = options;
+  const { storage, instance, upload } = options;
   const routes = new Hono<GroupAuthEnv>();
+  // Bodies in flight, for the process and for each client IP key (S1).
+  const slots = createUploadSlots(upload);
   routes.use(ATTACHMENT_PATH, groupAuth(db, limits));
   // Uploads of one key in this process run one after the other, so a retry that arrives while the
   // first request still puts the object waits for it, and then finds the stored row.
@@ -122,7 +180,7 @@ export function attachmentRoutes(
     c: Parameters<typeof unauthorized>[0],
     code: string,
     text: string,
-    status: 400 | 404 | 409 | 413 | 415 | 422 | 503,
+    status: 400 | 404 | 408 | 409 | 413 | 415 | 422 | 503,
   ) => c.json(errorBody(code, text), status);
 
   routes.put(ATTACHMENT_PATH, limits.upload, async (c) => {
@@ -155,12 +213,45 @@ export function attachmentRoutes(
     }
 
     // A cheap early refusal. It is not the control: the stream below enforces the size.
-    const announced = Number(c.req.header('content-length'));
-    if (Number.isFinite(announced) && announced > MAX_ATTACHMENT_BYTES) {
+    const raw = c.req.header('content-length');
+    const announced = raw === undefined || !/^\d{1,16}$/.test(raw) ? null : Number(raw);
+    if (announced !== null && announced > MAX_ATTACHMENT_BYTES) {
       return reject(c, ATTACHMENT_TOO_LARGE_CODE, 'The file is too large.', 413);
     }
-    const bytes = await readCapped(c.req.raw.body, MAX_ATTACHMENT_BYTES);
-    if (bytes === null) return reject(c, ATTACHMENT_TOO_LARGE_CODE, 'The file is too large.', 413);
+
+    // A slot for the body, before any body byte is read (S1). With no slot the body stays
+    // unread, so a burst of stalled uploads cannot fill the memory of the process.
+    const leave = slots.enter(clientIpKey(c, options.trustedProxyHops));
+    if (leave === null) return tooManyRequests(c, upload.busyRetrySeconds);
+    try {
+      return await store(c, group.id, attachmentId, declared, sha.data, announced);
+    } finally {
+      leave();
+    }
+  });
+
+  /** The rest of an upload, while it holds a body slot: read, check, reserve, put. */
+  async function store(
+    c: Context<GroupAuthEnv>,
+    groupId: string,
+    attachmentId: string,
+    declared: ImageFormat,
+    declaredSha: string,
+    announced: number | null,
+  ): Promise<Response> {
+    const read = await readCapped(
+      c.req.raw.body,
+      MAX_ATTACHMENT_BYTES,
+      upload.bodyDeadlineSeconds * 1000,
+      announced,
+    );
+    if (read.kind === 'too_large') {
+      return reject(c, ATTACHMENT_TOO_LARGE_CODE, 'The file is too large.', 413);
+    }
+    if (read.kind === 'timeout') {
+      return reject(c, ATTACHMENT_TIMEOUT_CODE, 'The file did not arrive in time.', 408);
+    }
+    const bytes = read.bytes;
 
     const format = sniffImage(bytes);
     if (format === null || format !== declared) {
@@ -171,7 +262,7 @@ export function attachmentRoutes(
         422,
       );
     }
-    if (sha256Of(bytes) !== sha.data) {
+    if (sha256Of(bytes) !== declaredSha) {
       return reject(
         c,
         ATTACHMENT_HASH_MISMATCH_CODE,
@@ -205,14 +296,14 @@ export function attachmentRoutes(
       );
     }
 
-    const key = objectKey(group.id, attachmentId);
+    const key = objectKey(groupId, attachmentId);
     const mime = mimeOf(format);
     const { tokenHash, grantHash } = c.get('credentials');
     const file = {
-      groupId: group.id,
+      groupId,
       attachmentId,
       bytes: bytes.length,
-      sha256: hexToBytes(sha.data),
+      sha256: hexToBytes(declaredSha),
       mime,
       width: report.width,
       height: report.height,
@@ -229,22 +320,23 @@ export function attachmentRoutes(
       );
       if (outcome === 'exists') {
         // Same file as before: a no-op. Heal a missing object (an earlier put that was lost).
-        if ((await storage.head(key)) === null) await storage.put(key, bytes, mime);
-        return 200;
-      }
-      try {
+        if ((await storage.head(key)) !== null) return 200;
         await storage.put(key, bytes, mime);
-      } catch (err) {
-        await releaseAttachment(db, group.id, attachmentId);
-        throw err;
+      } else {
+        try {
+          await storage.put(key, bytes, mime);
+        } catch (err) {
+          await releaseAttachment(db, groupId, attachmentId);
+          throw err;
+        }
       }
-      // The group or the row may be gone now (a group delete, the garbage collector). Do not leave
-      // an object that nothing owns.
-      if (!(await attachmentRowExists(db, group.id, attachmentId))) {
+      // The group or the row may be gone now (a group delete, the orphan clean up), on both paths
+      // (S10). Do not leave an object that nothing owns.
+      if (!(await attachmentRowExists(db, groupId, attachmentId))) {
         await storage.delete(key).catch(() => undefined);
         throw new GroupNotFoundError();
       }
-      return 201;
+      return outcome === 'exists' ? 200 : 201;
     })();
     inflight.set(key, work);
     let status: 201 | 200;
@@ -283,10 +375,10 @@ export function attachmentRoutes(
       bytes: bytes.length,
       width: report.width,
       height: report.height,
-      sha256: sha.data,
+      sha256: declaredSha,
     };
     return c.json(body, status);
-  });
+  }
 
   routes.get(ATTACHMENT_PATH, limits.download, async (c) => {
     const group = c.get('group');
@@ -320,7 +412,8 @@ export function attachmentRoutes(
       'Content-Type': mimeOf(format),
       'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': `inline; filename="${FILE_NAME[format]}"`,
-      'Cache-Control': 'private, immutable',
+      // No HTTP cache (S6): "Leave group" cannot clear it. The app keeps its own copy.
+      'Cache-Control': 'no-store',
       'Content-Security-Policy': ATTACHMENT_CSP,
     });
     if (stored.bytes > 0) headers.set('Content-Length', String(stored.bytes));

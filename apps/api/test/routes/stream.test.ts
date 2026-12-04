@@ -369,6 +369,40 @@ describe('stream limits', () => {
   });
 });
 
+describe('stream open budget refunds (S8)', () => {
+  it('keeps the open token used for a full group cap, so retries spend the IP budget', async () => {
+    setup({ maxPerGroup: 1 }, false, limits({ openPerIp: { max: 3, windowSeconds: 3600 } }));
+    const g = await createGroup(app);
+    const h = await createGroup(app);
+    await open(g);
+    await expectRateLimited(await openRaw(g));
+    await expectRateLimited(await openRaw(g));
+    // Three tokens are used now. The group of `h` has room, but the IP budget is empty.
+    await expectRateLimited(await openRaw(h));
+  });
+
+  it('keeps the open token used for a full IP cap', async () => {
+    setup({ maxPerIp: 1 }, false, limits({ openPerIp: { max: 2, windowSeconds: 3600 } }));
+    const g = await createGroup(app);
+    const a = await open(g);
+    await expectRateLimited(await openRaw(g));
+    await a.r.cancel();
+    await expectRateLimited(await openRaw(g));
+  });
+
+  it('gives the open token back for a full process', async () => {
+    setup({ maxPerInstance: 1 }, false, limits({ openPerIp: { max: 2, windowSeconds: 3600 } }));
+    const g = await createGroup(app);
+    const a = await open(g, g, '198.51.100.7');
+    for (let i = 0; i < 3; i++) await expectRateLimited(await openRaw(g));
+    await a.r.cancel();
+    // Refused for the process cap three times, yet this IP still has both tokens.
+    const b = await open(g);
+    await b.r.cancel();
+    await open(g);
+  });
+});
+
 describe('stream lifetime and memory', () => {
   it('sends heartbeat comments at the configured interval', async () => {
     setup({ heartbeatMs: 30 });

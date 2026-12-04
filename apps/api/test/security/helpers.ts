@@ -19,6 +19,7 @@ export function limitsWith(
     quota: { ...PERMISSIVE_TEST_LIMITS.quota, ...quota },
     sync: { ...PERMISSIVE_TEST_LIMITS.sync, ...sync },
     stream: PERMISSIVE_TEST_LIMITS.stream,
+    upload: PERMISSIVE_TEST_LIMITS.upload,
   };
 }
 

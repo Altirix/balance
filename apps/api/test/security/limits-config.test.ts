@@ -11,6 +11,7 @@ describe('limits file', () => {
       quota: Record<string, unknown>;
       sync?: unknown;
       stream?: unknown;
+      upload?: unknown;
     };
     delete base.rate.groupCreateGlobal;
     delete base.rate.pinCheckPerGroup;
@@ -21,6 +22,7 @@ describe('limits file', () => {
     delete base.quota.maxInstanceStorageBytes;
     delete base.sync;
     delete base.stream;
+    delete base.upload;
     expect(parseLimits(JSON.stringify(base))).toEqual(DEFAULT_LIMITS);
   });
 

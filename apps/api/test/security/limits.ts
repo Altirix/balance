@@ -27,4 +27,5 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
   },
   sync: DEFAULT_LIMITS.sync,
   stream: DEFAULT_LIMITS.stream,
+  upload: { ...DEFAULT_LIMITS.upload, maxInFlight: 1000, maxInFlightPerIp: 1000 },
 };

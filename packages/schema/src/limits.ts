@@ -132,3 +132,33 @@ export const MIN_PIN_LENGTH = 6;
 
 /** Longest group PIN (D03). Long enough for a passphrase of digits, short enough to type. */
 export const MAX_PIN_LENGTH = 12;
+
+/**
+ * Default of `upload.maxInFlight` in config/limits.json (security review M3-14, S1): attachment
+ * bodies that one API process reads and holds at once. Each holds up to `MAX_ATTACHMENT_BYTES`,
+ * so the default caps upload memory at about 16 MiB. Over it the upload gets 429 before any body
+ * byte is read.
+ */
+export const DEFAULT_UPLOAD_MAX_IN_FLIGHT = 8;
+
+/**
+ * Default of `upload.maxInFlightPerIp` (S1): attachment bodies that one client IP key (an IPv4
+ * address or an IPv6 /64) may have in flight at once. The web client uploads one file at a time.
+ */
+export const DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP = 2;
+
+/**
+ * Default of `upload.bodyDeadlineSeconds` (S1): most seconds to receive one attachment body after
+ * its slot was given. A slower body is cancelled and gets 408. Below the 30 second request
+ * timeout of the server, so the API answers first.
+ */
+export const DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS = 20;
+
+/** Largest allowed `upload.bodyDeadlineSeconds`. A chosen guard against a typing mistake. */
+export const MAX_UPLOAD_BODY_DEADLINE_SECONDS = 300;
+
+/** Default of `upload.busyRetrySeconds` (S1): `Retry-After` of a 429 for a full upload slot. */
+export const DEFAULT_UPLOAD_BUSY_RETRY_SECONDS = 3;
+
+/** Largest allowed `upload.busyRetrySeconds`. */
+export const MAX_UPLOAD_BUSY_RETRY_SECONDS = 3_600;

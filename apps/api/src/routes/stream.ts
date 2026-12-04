@@ -72,8 +72,10 @@ export function streamRoutes(
       signal: c.req.raw.signal,
     });
     if (!opened.ok) {
-      // A refusal for load is not the client's fault: give the open token back.
-      opens.refund(ipKey);
+      // A full process or a shutdown is not the client's fault: give the open token back. A full
+      // group or IP cap keeps it used, so a client that retries at once spends its own budget and
+      // cannot cause a token lookup for each try without a limit (S8).
+      if (opened.reason === 'instance' || opened.reason === 'closing') opens.refund(ipKey);
       return tooManyRequests(c, options.busyRetrySeconds);
     }
     c.header('Content-Type', EVENT_STREAM_TYPE);

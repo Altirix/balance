@@ -30,6 +30,18 @@ export const ATTACHMENT_DIMENSIONS_CODE = 'attachment_dimensions';
 export const ATTACHMENT_CONFLICT_CODE = 'attachment_conflict';
 /** Error code (503): the object store did not take or give the file. Try again later. */
 export const STORAGE_UNAVAILABLE_CODE = 'storage_unavailable';
+/**
+ * Error code (408): the body did not arrive within `upload.bodyDeadlineSeconds` (security review
+ * M3-14, S1). Nothing was stored. Try again.
+ */
+export const ATTACHMENT_TIMEOUT_CODE = 'attachment_timeout';
+/**
+ * Push error code (S5) of an `attachment.added` event whose file the server does not hold: no
+ * ledger row of the group has the attachment ID with the same SHA-256 (never uploaded, or the
+ * orphan clean up deleted it). The push is refused like any invalid event (422
+ * `events_rejected`, result `invalid`). The client puts the photo back in its upload queue.
+ */
+export const ATTACHMENT_MISSING_CODE = 'ATTACHMENT_MISSING';
 
 /** Body of a successful upload: 201 for a new file, 200 for a repeat of the same file. */
 export const AttachmentUploadResponse = z.strictObject({

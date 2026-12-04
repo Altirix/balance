@@ -281,3 +281,80 @@ describe('purgeGroupAndObjects', () => {
     expect(groupPrefix(g.id)).toBe(`${g.id}/`);
   });
 });
+
+describe('attachment.added needs its file (S5)', () => {
+  interface Rejected {
+    error: { code: string };
+    results: { id: string; status: string; code: string | null; seq: number | null }[];
+  }
+
+  async function pushRejected(g: Group, events: ClientEvent[]): Promise<Rejected> {
+    const res = await push(app, g, events);
+    expect(res.status).toBe(422);
+    return (await res.json()) as Rejected;
+  }
+
+  it('refuses an event whose file was never uploaded, and stores nothing of the push', async () => {
+    const g = await createGroup(app);
+    const expenseId = await addExpense(g);
+    const bytes = f.webp(800, 600, 30);
+    const missing = attachmentEvent(g, newId(), expenseId, bytes);
+    const other = expenseEvent(g.id, 'expense.created', {
+      id: newId(),
+      payers: [[CREATOR, 500]],
+      shares: [[CREATOR, 500]],
+    });
+    const body = await pushRejected(g, [other, missing]);
+    expect(body.error.code).toBe('events_rejected');
+    expect(body.results[0]).toMatchObject({ id: other.id, status: 'aborted', seq: null });
+    expect(body.results[1]).toMatchObject({
+      id: missing.id,
+      status: 'invalid',
+      code: 'ATTACHMENT_MISSING',
+      seq: null,
+    });
+  });
+
+  it('refuses an event whose hash is not the one of the stored file', async () => {
+    const g = await createGroup(app);
+    const expenseId = await addExpense(g);
+    const { id } = await upload(g, f.webp(800, 600, 40));
+    const body = await pushRejected(g, [attachmentEvent(g, id, expenseId, f.webp(800, 600, 60))]);
+    expect(body.results[0]).toMatchObject({ status: 'invalid', code: 'ATTACHMENT_MISSING' });
+  });
+
+  it('refuses an event after the orphan clean up took the file, and takes it after a new upload', async () => {
+    const g = await createGroup(app);
+    const expenseId = await addExpense(g);
+    const { id, bytes } = await upload(g);
+    await age(g.id, 2 * DAY);
+    expect(await gc()).toMatchObject({ deleted: 1 });
+    const event = attachmentEvent(g, id, expenseId, bytes);
+    const body = await pushRejected(g, [event]);
+    expect(body.results[0]).toMatchObject({ status: 'invalid', code: 'ATTACHMENT_MISSING' });
+    // The device puts the file back and sends the same event again.
+    const again = await app.request(`/v1/groups/${g.id}/attachments/${id}`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${g.token}`,
+        'content-type': 'image/webp',
+        'x-attachment-sha256': f.sha256(bytes),
+      },
+      body: bytes,
+    });
+    expect(again.status).toBe(201);
+    expect((await push(app, g, [event])).status).toBe(200);
+  });
+
+  it('answers a repeat of a stored event as a duplicate, even when the file is gone', async () => {
+    const g = await createGroup(app);
+    const expenseId = await addExpense(g);
+    const { id, bytes } = await upload(g);
+    const event = attachmentEvent(g, id, expenseId, bytes);
+    expect((await push(app, g, [event])).status).toBe(200);
+    await t.db.delete(attachmentObjects).where(eq(attachmentObjects.attachmentId, id));
+    const res = await push(app, g, [event]);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Rejected).results[0]?.status).toBe('duplicate');
+  });
+});

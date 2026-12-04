@@ -346,13 +346,13 @@ describe('rate hook in the sync engine', () => {
     expect(w.server.pushDirect([edit])[0]?.status).toBe('inserted');
 
     expect(await engine.syncNow()).toBe('done');
-    // Refused as stale, dropped, and planned again on the new version: no rejected notice.
+    // Ignored as stale by the fold, and planned again on the new version: no rejected notice.
     expect((await loadSyncNotices(a.db, w.groupId)).rejected).toEqual([]);
     const again = (await outbox(a.db)).map((r) => r.event);
     expect(again).toEqual([
       expect.objectContaining({
         type: 'expense.rate_confirmed',
-        base_version: 2,
+        base_version: 3,
         payload: expect.objectContaining({ base_amount: 6840 }),
       }),
     ]);
