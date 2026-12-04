@@ -35,10 +35,10 @@ flowchart LR
 | M2-04 | Recurring worker, `apps/worker` | Opus | In flight | Verify or redo |
 | M2-06, M2-09 | Members screen, preset screens | Sonnet | In flight | Verify or redo |
 | M2-07 | Undo action in the activity log | Sonnet | In flight | Verify or redo |
-| M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | In flight | Verify or redo |
+| M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | Done, verified | Nothing |
 | M2-14 | Group PIN, link rotation, leave group on this device | Opus | In flight | Verify, then review for security |
 | M2-08 | Recurring bill screens | Sonnet | Not started | Start after M2-04 |
-| M2-12 | Property tests: roster, recurrence, rollback | Sonnet | Not started | Start now |
+| M2-12 | Property tests: roster, recurrence, rollback | Sonnet | In flight | Verify or redo |
 | M2-13 | Playwright: rollback, recurring catch-up | Sonnet | Not started | Start after M2-07 and M2-08 |
 
 ### In flight means this
@@ -59,7 +59,6 @@ flowchart TD
 | M2-04 | `apps/worker`, `apps/api/src/db`, `apps/api/drizzle`, `deploy/compose.yaml` | Posts once per due date. Safe with a double tick and two workers. Writes through the same validated append path as a push. |
 | M2-06, M2-09 | `apps/web/src` members and presets, `en.members.ts`, `en.presets.ts` | Leave date is the last active day. Impact shown before save. Preset picker in the expense form with warnings. |
 | M2-07 | `apps/web/src/features/activity`, `screens/activity` | Uses `planRollback`, `rollbackBlockReason`, `undoTarget`. Confirm step shows before, after, balance effect. |
-| M2-11 | `packages/core/src/summary`, `apps/web/src/features/summary` | Percent values sum to 100.00. Charts are inline SVG. No chart library. No inline style attributes. |
 | M2-14 | `apps/api/src/auth`, `apps/api/src/security`, `apps/web/src/screens/settings` | Old link fails at once after rotation. PIN stored as a slow salted hash. A stranger cannot lock out members. No secret in URLs or logs. |
 
 ## 3. Rules for the orchestrator
@@ -137,7 +136,7 @@ Start when M2 is closed.
 
 | Item | Detail | Owner |
 |---|---|---|
-| Category id gap | Expense and recurring `category_id` accept only a UUID. Seed ids such as `food` fail. Widen the field to a seed id or a custom id, in schema and projection. | Orchestrator, before M2 closes |
+| Category id gap | Expense and recurring `category_id` accept only a UUID. Seed ids such as `food` fail. The web app stores five fixed UUIDs (`apps/web/src/features/expenses/categories.ts`), and the summary maps them with `CATEGORY_ALIASES`. Widen the field to a seed id or a custom id, use the seed list in the expense form, then remove the alias map. | Orchestrator, before M2 closes |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
 | Item names | Receipt item names show only "enter a name" for forbidden characters. | Small web fix |
