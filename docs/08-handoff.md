@@ -69,7 +69,14 @@ flowchart TD
 | R6 | Low | "Leave group" can leave attachments on the device. | Store `group_id` on attachments and blobs. Delete by group. |
 | R7 to R9 | Info | Grant uniqueness scope, recovery race, sync lock row left behind. | See the review report in `docs/reviews/m2-14-pin-review.md` (written by the fix round). |
 
-Known gaps from the worker unit: the core projection does not enforce I13 (only the server does), `activeDaysIn` lives in `apps/worker/src/roster.ts` and fits better in core, the compose worker service has no image yet, and devices see worker posts only at the next pull until M3-06.
+Known gaps from the worker unit:
+
+| Gap | Detail |
+|---|---|
+| I13 in core | Only the server enforces I13. The core projection does not. |
+| `activeDaysIn` | It lives in `apps/worker/src/roster.ts`. It fits better in core. |
+| Worker image | The compose worker service has no image yet. |
+| Worker posts | Devices see them only at the next pull, until M3-06. |
 
 ## 3. Rules for the orchestrator
 
