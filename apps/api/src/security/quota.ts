@@ -5,18 +5,33 @@ import { errorBody } from '../http/errors';
 /** Group quota limits from config/limits.json (D25). */
 export type GroupQuota = LimitsConfig['quota'];
 
-/** Error code of a push or create that the group quota refuses. */
+/** Error code (413) of a push or create that this group's quota refuses: events, members, bytes. */
 export const QUOTA_EXCEEDED_CODE = 'quota_exceeded';
 
-/** Fixed bytes counted for each stored event on top of its payload (envelope and row cost). */
-export const EVENT_ROW_OVERHEAD_BYTES = 256;
+/** Error code (413) of a request that is too large by itself, whatever the group holds. */
+export const BATCH_TOO_LARGE_CODE = 'batch_too_large';
+
+/**
+ * Storage accounting (F18). The counter is an estimate of the Postgres disk use of one event, row
+ * and indexes together. It is measured, not exact: a test stores events in a real Postgres
+ * engine and checks the estimate stays within 25 percent. jsonb takes about a third more bytes
+ * than the compact JSON text, so the payload is counted at 4/3. The fixed part covers the tuple
+ * header, about fifteen fixed columns, the payload hash, and the four index entries of an event.
+ * The estimate depends only on the event, so the counter never drifts from the sum of the stored
+ * events and never goes down. Groups made before this rule were counted with a lower fixed part
+ * (256 bytes and the payload at 1) and are not recounted.
+ */
+export const EVENT_ROW_OVERHEAD_BYTES = 400;
+
+/** Counted bytes of a payload: its compact JSON size times this ratio (numerator, denominator). */
+export const PAYLOAD_STORAGE_RATIO = [4, 3] as const;
 
 /** Which limit a refused request hit. */
 export type QuotaKind = 'batch_bytes' | 'events' | 'members' | 'storage_bytes';
 
 /** Fixed client-facing text of each refusal. No request data is put in it. */
 export const QUOTA_MESSAGES: Record<QuotaKind, string> = {
-  batch_bytes: 'This push is too large.',
+  batch_bytes: 'This request is too large. Send fewer events at a time.',
   events: 'This group has reached its event limit.',
   members: 'This group has reached its member limit.',
   storage_bytes: 'This group has reached its storage limit.',
@@ -33,12 +48,14 @@ export class QuotaExceededError extends Error {
 }
 
 /**
- * Bytes one event adds to `groups.storage_bytes`: its payload as compact JSON plus a fixed row
- * overhead. Both the push check and the tests use this one function, so the counter and the
- * stored rows stay equal.
+ * Bytes one event adds to `groups.storage_bytes`: its payload as compact JSON, scaled to the
+ * jsonb size, plus a fixed row overhead (see `EVENT_ROW_OVERHEAD_BYTES`). Both the push check
+ * and the tests use this one function, so the counter and the stored rows stay equal.
  */
 export function eventStorageBytes(payload: unknown): number {
-  return Buffer.byteLength(JSON.stringify(payload), 'utf8') + EVENT_ROW_OVERHEAD_BYTES;
+  const [num, den] = PAYLOAD_STORAGE_RATIO;
+  const json = Buffer.byteLength(JSON.stringify(payload), 'utf8');
+  return Math.ceil((json * num) / den) + EVENT_ROW_OVERHEAD_BYTES;
 }
 
 /** Group counters read under the group row lock, plus what the push adds. */
@@ -83,7 +100,12 @@ export function reserveAttachmentBytes(request: { groupId: string; bytes: number
   throw new Error('Attachment storage quota is part of phase M3');
 }
 
-/** The 413 response for a refused request, with the uniform error body and fixed text. */
+/**
+ * The 413 response for a refused request, with the uniform error body and fixed text. The code
+ * tells the client what to do: `batch_too_large` means split the request, `quota_exceeded`
+ * means this group is full.
+ */
 export function quotaResponse(c: Context, err: QuotaExceededError): Response {
-  return c.json(errorBody(QUOTA_EXCEEDED_CODE, QUOTA_MESSAGES[err.kind]), 413);
+  const code = err.kind === 'batch_bytes' ? BATCH_TOO_LARGE_CODE : QUOTA_EXCEEDED_CODE;
+  return c.json(errorBody(code, QUOTA_MESSAGES[err.kind]), 413);
 }

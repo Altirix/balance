@@ -2,18 +2,18 @@ import type { EntityType, EventType } from '@balance/schema';
 import { IMPORT_ROLLBACK_REASON } from '../constants';
 import { ProjectionError } from '../errors';
 import { createdMeta, getRecord, putRecord, touchedMeta } from '../records';
+import type { Draft } from '../draft';
 import type {
   AppliedEvent,
   AppliedEventOf,
   BatchRecord,
   EntityRef,
-  ProjectionState,
   RecordByType,
 } from '../state';
 import { current } from './common';
 
 /** Applies one event without staging. Passed in to avoid an import cycle with the dispatcher. */
-export type ApplyDirect = (state: ProjectionState, event: AppliedEvent) => ProjectionState;
+export type ApplyDirect = (draft: Draft, event: AppliedEvent) => void;
 
 /** Event types that create an entity. */
 export const CREATE_EVENT_TYPES: ReadonlySet<EventType> = new Set<EventType>([
@@ -44,25 +44,24 @@ export function isBatchMemberEvent(event: {
  * Stages a batch event. The projection ignores a batch without `import.committed`
  * (data model section 4), so the event applies only when the commit arrives.
  */
-export function stageBatchEvent(state: ProjectionState, event: AppliedEvent): ProjectionState {
+export function stageBatchEvent(state: Draft, event: AppliedEvent): void {
   const batchId = event.batch_id;
-  if (batchId === null) return state;
+  if (batchId === null) return;
   if (state.batches[batchId] !== undefined) {
     throw new ProjectionError('BATCH_INVALID', `batch ${batchId} is already committed`, event.id);
   }
   if (event.type === 'group.created') {
     throw new ProjectionError('BATCH_INVALID', 'a batch cannot create the group', event.id);
   }
-  const staged = state.stagedBatches[batchId] ?? [];
-  return { ...state, stagedBatches: { ...state.stagedBatches, [batchId]: [...staged, event] } };
+  state.stage(batchId, event);
 }
 
 /** Applies `import.committed`: applies the staged batch events in order, then adds the batch. */
 export function commitBatch(
-  state: ProjectionState,
+  state: Draft,
   event: AppliedEventOf<'import.committed'>,
   applyDirect: ApplyDirect,
-): ProjectionState {
+): void {
   const batchId = event.entity_id;
   if (event.batch_id !== null && event.batch_id !== batchId) {
     throw new ProjectionError('BATCH_INVALID', 'batch_id differs from the batch entity', event.id);
@@ -75,13 +74,10 @@ export function commitBatch(
       event.id,
     );
   }
-  const stagedBatches = Object.fromEntries(
-    Object.entries(state.stagedBatches).filter(([id]) => id !== batchId),
-  );
-  let next: ProjectionState = { ...state, stagedBatches };
+  state.unstage(batchId);
   const entities: EntityRef[] = [];
   for (const e of staged) {
-    next = applyDirect(next, e);
+    applyDirect(state, e);
     if (CREATE_EVENT_TYPES.has(e.type)) entities.push({ type: e.entity_type, id: e.entity_id });
   }
   const record: BatchRecord = {
@@ -92,24 +88,24 @@ export function commitBatch(
     entities,
     rolledBack: false,
   };
-  return putRecord(next, 'batch', record, event.type);
+  putRecord(state, 'batch', record, event.type);
 }
 
 function retire<K extends EntityType>(
-  state: ProjectionState,
+  state: Draft,
   type: K,
   id: string,
   event: AppliedEvent,
   change: (record: RecordByType[K]) => Partial<RecordByType[K]>,
-): ProjectionState {
+): void {
   const record = getRecord(state, type, id);
-  if (record === undefined) return state;
+  if (record === undefined) return;
   const meta = { version: record.version + 1, lastSeq: event.seq, lastEventId: event.id };
   const next = { ...record, ...change(record), ...meta, conflict: false };
-  return putRecord(state, type, next, event.type, false);
+  putRecord(state, type, next, event.type, false);
 }
 
-function retireEntity(state: ProjectionState, ref: EntityRef, event: AppliedEvent) {
+function retireEntity(state: Draft, ref: EntityRef, event: AppliedEvent): void {
   switch (ref.type) {
     case 'member':
       return retire(state, 'member', ref.id, event, () => ({
@@ -136,18 +132,14 @@ function retireEntity(state: ProjectionState, ref: EntityRef, event: AppliedEven
  * edited after the batch. Members become archived, never deleted (D14). Each one gets a new
  * version. A second rollback of the same batch applies again.
  */
-export function rollbackBatch(
-  state: ProjectionState,
-  event: AppliedEventOf<'batch.rolled_back'>,
-): ProjectionState {
+export function rollbackBatch(state: Draft, event: AppliedEventOf<'batch.rolled_back'>): void {
   if (event.payload.target_batch_id !== event.entity_id) {
     throw new ProjectionError('BATCH_INVALID', 'target_batch_id differs from entity_id', event.id);
   }
   const batch = current(state, 'batch', event);
-  let next = state;
-  for (const ref of batch.entities) next = retireEntity(next, ref, event);
-  return putRecord(
-    next,
+  for (const ref of batch.entities) retireEntity(state, ref, event);
+  putRecord(
+    state,
     'batch',
     { ...batch, ...touchedMeta(event), rolledBack: true },
     event.type,

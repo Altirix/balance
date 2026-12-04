@@ -1,5 +1,6 @@
+import type { Draft } from '../draft';
 import { createdMeta, putRecord, touchedMeta } from '../records';
-import type { AppliedEventOf, CategoryRecord, ProjectionState } from '../state';
+import type { AppliedEventOf, CategoryRecord } from '../state';
 import { current } from './common';
 
 /** Custom category event types. */
@@ -8,7 +9,7 @@ export type CategoryEvent = AppliedEventOf<
 >;
 
 /** Applies custom category events. Fixed-list categories are not entities in the log. */
-export function applyCategoryEvent(state: ProjectionState, event: CategoryEvent): ProjectionState {
+export function applyCategoryEvent(state: Draft, event: CategoryEvent): void {
   if (event.type === 'category.created') {
     const record: CategoryRecord = { ...createdMeta(event), data: event.payload, archived: false };
     return putRecord(state, 'category', record, event.type);

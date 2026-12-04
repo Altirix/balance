@@ -1,11 +1,36 @@
 import { z } from 'zod';
 import { ItemId, MemberId } from './ids';
+import {
+  ISO_DATE_LENGTH,
+  MAX_EXPENSE_ITEM_ROWS,
+  MAX_MEMBERS_PER_GROUP,
+  MAX_NOTE_LENGTH,
+  MAX_RATE_LENGTH,
+  MAX_RECEIPT_ITEMS,
+  MAX_TIMESTAMP_LENGTH,
+  MAX_TIME_ZONE_LENGTH,
+  MAX_YEAR,
+  MIN_YEAR,
+  SHA256_HEX_LENGTH,
+  MAX_ITEM_LABEL_LENGTH,
+} from './limits';
+import { hasForbiddenChars, isWellFormedText, normalizeLabel, normalizeNote } from './text';
+
+/*
+ * Rule for every schema in this package (security review M1-15, F1): a length or size bound with
+ * `abort: true` comes first, so no later pattern, refinement, or transform sees oversized input.
+ * In Zod 4 a failed check without `abort` does not stop the checks after it.
+ * Error messages are fixed texts: they never contain the input value.
+ */
 
 /** Largest absolute money value in minor units (04 Algorithms section 1.3). */
 export const MAX_MINOR_AMOUNT = 9_999_999_999_999;
 
 /** ISO 4217 currency code: three upper-case letters. Membership in the exponent table is checked in core. */
-export const CurrencyCode = z.string().regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code');
+export const CurrencyCode = z
+  .string()
+  .length(3, { abort: true })
+  .regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code');
 /** Currency code type. */
 export type CurrencyCode = z.infer<typeof CurrencyCode>;
 
@@ -20,42 +45,96 @@ export const NonNegativeMinorAmount = MinorAmount.min(0);
 /** Minor-unit amount that is greater than 0. */
 export const PositiveMinorAmount = MinorAmount.min(1);
 
-/** Calendar date `YYYY-MM-DD` in the group time zone (G6, D28). */
-export const IsoDate = z.iso.date();
+/** True when the text starts with a year from `MIN_YEAR` to `MAX_YEAR` (F6). */
+function yearInRange(text: string): boolean {
+  const year = Number(text.slice(0, 4));
+  return year >= MIN_YEAR && year <= MAX_YEAR;
+}
+
+const YEAR_RANGE_MESSAGE = `Year must be from ${MIN_YEAR} to ${MAX_YEAR}`;
+
+/** Calendar date `YYYY-MM-DD` in the group time zone (G6, D28), years 2000 to 2100. */
+export const IsoDate = z
+  .string()
+  .max(ISO_DATE_LENGTH, { abort: true })
+  .regex(z.regexes.date, { message: 'Expected a date YYYY-MM-DD', abort: true })
+  .refine(yearInRange, YEAR_RANGE_MESSAGE);
 /** Calendar date type. */
 export type IsoDate = z.infer<typeof IsoDate>;
 
-/** UTC timestamp in ISO 8601 form with a `Z` suffix. */
-export const Timestamp = z.iso.datetime();
+/** UTC timestamp in ISO 8601 form with a `Z` suffix, years 2000 to 2100. */
+export const Timestamp = z
+  .string()
+  .max(MAX_TIMESTAMP_LENGTH, { abort: true })
+  .regex(z.regexes.datetime({}), { message: 'Expected an ISO UTC timestamp', abort: true })
+  .refine(yearInRange, YEAR_RANGE_MESSAGE);
 /** Timestamp type. */
 export type Timestamp = z.infer<typeof Timestamp>;
 
-/** IANA time zone name, checked by shape only (D28). */
+/** Time zones this runtime is known to accept. Holds only valid names, so its size is bounded. */
+const knownTimeZones = new Set<string>(['UTC']);
+
+/**
+ * True when this runtime's `Intl` accepts the IANA time zone name (D28, F4). The result can
+ * differ between runtimes: an old browser may not know a zone that is new in tzdata.
+ */
+export function isKnownTimeZone(timeZone: string): boolean {
+  if (knownTimeZones.has(timeZone)) return true;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+  } catch {
+    return false;
+  }
+  knownTimeZones.add(timeZone);
+  return true;
+}
+
+/**
+ * IANA time zone name (D28): checked by shape, then by `Intl.DateTimeFormat` (F4).
+ * A name that `Intl` rejects would make every member's date helpers throw.
+ */
 export const TimeZone = z
   .string()
-  .max(64)
-  .regex(/^(?:UTC|[A-Za-z][A-Za-z_-]*(?:\/[A-Za-z0-9_+-]+)+)$/, 'Expected an IANA time zone');
+  .max(MAX_TIME_ZONE_LENGTH, { abort: true })
+  .regex(/^(?:UTC|[A-Za-z][A-Za-z_-]*(?:\/[A-Za-z0-9_+-]+)+)$/, {
+    message: 'Expected an IANA time zone',
+    abort: true,
+  })
+  .refine(isKnownTimeZone, 'Unknown time zone');
 /** Time zone type. */
 export type TimeZone = z.infer<typeof TimeZone>;
 
 /** Largest number of significant digits in a rate (04 Algorithms section 4.2). */
 export const MAX_RATE_SIGNIFICANT_DIGITS = 10;
 
-/** Counts significant digits of a plain decimal string. Trailing fraction zeros do not count. */
+/**
+ * Counts significant digits of a plain decimal string. Trailing fraction zeros do not count.
+ * Linear: plain index loops, no pattern (F1: `/0+$/` was quadratic).
+ */
 function significantDigits(decimal: string): number {
-  const [intPart = '', fracPart = ''] = decimal.split('.');
-  const digits = (intPart + fracPart.replace(/0+$/, '')).replace(/^0+/, '');
-  return digits.length;
+  const dot = decimal.indexOf('.');
+  const intPart = dot === -1 ? decimal : decimal.slice(0, dot);
+  let fracEnd = dot === -1 ? 0 : decimal.length - dot - 1;
+  const frac = dot === -1 ? '' : decimal.slice(dot + 1);
+  while (fracEnd > 0 && frac.charCodeAt(fracEnd - 1) === 0x30) fracEnd--;
+  const digits = intPart + frac.slice(0, fracEnd);
+  let start = 0;
+  while (start < digits.length && digits.charCodeAt(start) === 0x30) start++;
+  return digits.length - start;
 }
 
 /**
  * Exchange rate as a plain positive decimal string, never a float (D09, D11).
  * Base units for 1 original unit. At most 10 significant digits.
+ * The length check aborts, so the pattern and refinements see at most 32 characters (F1).
  */
 export const Rate = z
   .string()
-  .max(32)
-  .regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/, 'Expected a plain decimal string')
+  .max(MAX_RATE_LENGTH, { abort: true })
+  .regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/, {
+    message: 'Expected a plain decimal string',
+    abort: true,
+  })
   .refine((s) => /[1-9]/.test(s), 'Rate must be greater than 0')
   .refine(
     (s) => significantDigits(s) <= MAX_RATE_SIGNIFICANT_DIGITS,
@@ -69,34 +148,39 @@ export const RateSource = z.enum(['provider', 'manual', 'provisional']);
 /** Rate source type. */
 export type RateSource = z.infer<typeof RateSource>;
 
-/** True when the text has a C0 control character or DEL. Line feed is allowed when `allowLf`. */
-function hasControlChars(text: string, allowLf: boolean): boolean {
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if ((code < 0x20 && !(allowLf && code === 0x0a)) || code === 0x7f) return true;
-  }
-  return false;
-}
-
-/** One-line display text of 1 to `max` characters without control characters. */
+/**
+ * One-line display text of 1 to `max` characters (F6, F8). Checks, in order: raw length (aborts);
+ * well-formed UTF-16 (aborts); then normalised to NFC with white space collapsed and trimmed;
+ * then length again and no control, format, or invisible characters (see `hasForbiddenChars`).
+ */
 export function label(max: number) {
   return z
     .string()
-    .trim()
+    .max(max, { abort: true })
+    .refine(isWellFormedText, { message: 'Malformed text', abort: true })
+    .overwrite(normalizeLabel)
     .min(1)
     .max(max)
-    .refine((t) => !hasControlChars(t, false), 'Control characters');
+    .refine((t) => !hasForbiddenChars(t, false), 'Control or invisible characters');
 }
 
-/** Free text note of up to 2000 characters. Line feeds are allowed. Null when empty. */
+/**
+ * Free text note of up to 2000 characters (F6, F8). Line feeds are allowed. Null when empty.
+ * Normalised to NFC and trimmed; control, format, and invisible characters are refused.
+ */
 export const Note = z
   .string()
-  .max(2000)
-  .refine((t) => !hasControlChars(t, true), 'Control characters')
+  .max(MAX_NOTE_LENGTH, { abort: true })
+  .refine(isWellFormedText, { message: 'Malformed text', abort: true })
+  .overwrite(normalizeNote)
+  .refine((t) => !hasForbiddenChars(t, true), 'Control or invisible characters')
   .nullable();
 
 /** Lower-case hex SHA-256 digest. */
-export const Sha256Hex = z.string().regex(/^[0-9a-f]{64}$/, 'Expected a lower-case SHA-256 hex');
+export const Sha256Hex = z
+  .string()
+  .length(SHA256_HEX_LENGTH, { abort: true })
+  .regex(/^[0-9a-f]{64}$/, 'Expected a lower-case SHA-256 hex');
 
 /** Split methods (glossary, F03). */
 export const SPLIT_METHODS = ['equal', 'exact', 'percent', 'weight', 'item'] as const;
@@ -118,46 +202,43 @@ function uniqueMembers<T extends { member_id: string }>(rows: T[]): boolean {
   return new Set(rows.map((r) => r.member_id)).size === rows.length;
 }
 
+/** List of 1 to `MAX_MEMBERS_PER_GROUP` rows, each member at most once. The size check aborts. */
+function memberRows<T extends z.ZodType<{ member_id: string }>>(row: T) {
+  return z
+    .array(row)
+    .max(MAX_MEMBERS_PER_GROUP, { abort: true })
+    .min(1)
+    .refine(uniqueMembers, 'Duplicate member');
+}
+
 /** Equal split input: the included participants. */
 export const EqualSplitInputs = z.strictObject({
-  participants: z
-    .array(z.strictObject({ member_id: MemberId }))
-    .min(1)
-    .refine(uniqueMembers, 'Duplicate member'),
+  participants: memberRows(z.strictObject({ member_id: MemberId })),
 });
 
 /** Exact split input: one amount in minor units for each participant. */
 export const ExactSplitInputs = z.strictObject({
-  participants: z
-    .array(z.strictObject({ member_id: MemberId, amount: MinorAmount }))
-    .min(1)
-    .refine(uniqueMembers, 'Duplicate member'),
+  participants: memberRows(z.strictObject({ member_id: MemberId, amount: MinorAmount })),
 });
 
 /** Percent split input: basis points (1% = 100) for each participant, 0 to 10000 each. */
 export const PercentSplitInputs = z.strictObject({
-  participants: z
-    .array(
-      z.strictObject({
+  participants: memberRows(
+    z.strictObject({
         member_id: MemberId,
         basis_points: z.int().min(0).max(BASIS_POINTS_TOTAL),
       }),
-    )
-    .min(1)
-    .refine(uniqueMembers, 'Duplicate member'),
+  ),
 });
 
 /** Weight split input: thousandths (1.5 = 1500) for each participant. */
 export const WeightSplitInputs = z.strictObject({
-  participants: z
-    .array(
-      z.strictObject({
+  participants: memberRows(
+    z.strictObject({
         member_id: MemberId,
         thousandths: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
       }),
-    )
-    .min(1)
-    .refine(uniqueMembers, 'Duplicate member'),
+  ),
 });
 
 /** One assignee of a receipt item with an integer assignment weight (default 1). */
@@ -170,12 +251,12 @@ export const ItemAssignee = z.strictObject({
 export const ItemSplitLine = z.strictObject({
   item_id: ItemId,
   price: NonNegativeMinorAmount,
-  assignees: z.array(ItemAssignee).min(1).refine(uniqueMembers, 'Duplicate member'),
+  assignees: memberRows(ItemAssignee),
 });
 
 /** Item split input: receipt lines plus receipt-level discount, tax, and tip (04 section 3). */
 export const ItemSplitInputs = z.strictObject({
-  items: z.array(ItemSplitLine).min(1),
+  items: z.array(ItemSplitLine).max(MAX_RECEIPT_ITEMS, { abort: true }).min(1),
   discount: NonNegativeMinorAmount,
   tax: NonNegativeMinorAmount,
   tax_included: z.boolean(),
@@ -228,14 +309,17 @@ export type ItemKind = z.infer<typeof ItemKind>;
 export const Item = z.strictObject({
   id: ItemId,
   kind: ItemKind,
-  label: label(200),
+  label: label(MAX_ITEM_LABEL_LENGTH),
   amount: MinorAmount,
-  assignee_ids: z.array(MemberId),
+  assignee_ids: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
 });
 /** Item type. */
 export type Item = z.infer<typeof Item>;
 
-/** List schema whose rows each name a member at most once. */
+/** List of 1 to `MAX_MEMBERS_PER_GROUP` rows whose rows each name a member at most once. */
 export function uniqueMemberList<T extends z.ZodType<{ member_id: string }>>(row: T) {
-  return z.array(row).refine(uniqueMembers, 'Duplicate member');
+  return memberRows(row);
 }
+
+/** Expense item rows: receipt lines plus discount, tax, and tip rows. */
+export const ExpenseItems = z.array(Item).max(MAX_EXPENSE_ITEM_ROWS, { abort: true });

@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { MAX_PRESET_NAME_LENGTH } from '../limits';
 import { PresetSplit, label } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
 
 /** Full preset state. Percent or weight split only (04 Algorithms section 6.3). */
 export const PresetStatePayload = z.strictObject({
-  name: label(100),
+  name: label(MAX_PRESET_NAME_LENGTH),
   split: PresetSplit,
 });
 

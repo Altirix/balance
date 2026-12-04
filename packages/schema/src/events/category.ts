@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { MAX_CATEGORY_ICON_LENGTH, MAX_CATEGORY_NAME_LENGTH } from '../limits';
 import { label } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
 
 /** Full custom category state. `icon` is a short icon key or emoji. */
 export const CategoryStatePayload = z.strictObject({
-  name: label(60),
-  icon: label(32),
+  name: label(MAX_CATEGORY_NAME_LENGTH),
+  icon: label(MAX_CATEGORY_ICON_LENGTH),
 });
 
 /** Payload of `category.created`. */

@@ -53,10 +53,12 @@ export const StoredEnvelope = ClientEnvelope.extend({
 
 /**
  * Checks (trivial cross-field) shared by client and stored events:
- * a member author has a member ID; a system author has none and uses device `system` (D29);
- * a `*.created` event has base version 0.
+ * a member author has a member ID and does not use the reserved device `system` (F7);
+ * a system author has none and uses device `system` (D29); a `*.created` event has base
+ * version 0. Author and device are claims by the sender, not proof: any link holder can write
+ * as any member and any non-reserved device. The API refuses `author_kind: system` on push.
  */
-function checkEnvelope(
+export function checkEnvelope(
   e: {
     type: string;
     author_kind: AuthorKind;
@@ -71,6 +73,13 @@ function checkEnvelope(
       code: 'custom',
       message: 'Member author needs author_member_id',
       path: ['author_member_id'],
+    });
+  }
+  if (e.author_kind === 'member' && e.device_id === SYSTEM_DEVICE_ID) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Device "system" is reserved for system authors',
+      path: ['device_id'],
     });
   }
   if (e.author_kind === 'system') {
