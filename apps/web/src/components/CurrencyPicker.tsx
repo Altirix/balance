@@ -102,7 +102,7 @@ export function CurrencyPicker({ id, value, onChange, label, disabled }: Currenc
       onClick={() => pick(choice.code)}
     >
       <span className="currency-option__symbol" aria-hidden="true">
-        {choice.symbol}
+        {choice.symbol === choice.code ? '' : choice.symbol}
       </span>
       <span className="currency-option__code" aria-hidden="true">
         {choice.code}

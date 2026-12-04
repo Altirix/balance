@@ -36,13 +36,13 @@ M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/
 | M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | Done, verified. 975 core and schema tests. | Nothing |
 | M3-06 | Pull cursor and Server-Sent Events | Opus | Done, verified. The Postgres LISTEN path was not run against a real Postgres. | Test on first deploy |
 | M3-01 | Rate provider adapter (Frankfurter), `apps/worker`, `GET /v1/rates` | Sonnet | Done, verified. The live provider was NOT reached (the container proxy blocks it). | Confirm the response shape on first deploy |
-| M3-09 | Attachment upload API | Sonnet | Done, verified. The worker does not call `collectOrphanAttachments` yet. | Wire garbage collection into the worker (in flight with M3-12) |
+| M3-09 | Attachment upload API | Sonnet | Done, verified | Nothing |
 | M3-04 | Provisional offline rates, settlement rate check, `rate_date`, I13 in core | Opus | Done, verified | Nothing |
 | M3-07 | Conflict resolution and notice, with M3-13 Playwright | Opus | In flight | Verify or redo |
 | M3-05 | Multi-currency UI | Sonnet | In flight | Verify or redo |
 | M3-10 | Attachment UI and upload queue | Sonnet | Built. 37 own tests and 2 end-to-end specs pass by the agent. Full check waits for wave 2. | Run the full check set |
 | M3-02 | Second rate provider | Sonnet | Deferred. Decision O5 is open and one provider works. | Ask the product owner |
-| M3-12 | Property tests for conversion, plus worker garbage collection wiring | Sonnet | In flight | Verify or redo |
+| M3-12 | Property tests for conversion, worker garbage collection, foreign currency recurring bills | Sonnet | Built. 921 core and worker tests pass by the agent. No defect found. Full check waits for wave 2. | Run the full check set |
 | M3-13 | Playwright: two offline devices, conflict, reconnect | Opus | In flight with M3-07 | Verify or redo |
 | M3-14 | Security review: upload, SSE, quota, rate adapter | Opus | Not started | Last. Fix every High finding. |
 
@@ -65,7 +65,6 @@ Database migrations: 0001 to 0004 exist. M3-01 and M3-09 each add one. Check `ap
 
 | Gap | Detail |
 |---|---|
-| `activeDaysIn` | It lives in `apps/worker/src/roster.ts`. It fits better in core. |
 | Worker image | The compose worker service has no image yet. |
 
 ## 3. Rules for the orchestrator
@@ -149,6 +148,8 @@ Start when M2 is closed.
 | Recurring badge label | The "Recurring" mark in the expense list is hidden from screen readers. Add it to the row label. | Small web fix |
 | Photo limits | The per-expense photo limit (5) is a web constant only. The server has no such limit. The client cannot read the group photo quota, so settings show no counter. | Small schema and API change |
 | Settlement photos | The photo section supports settlements. The settlement form does not use it yet. | Small web change |
+| Rate date on recurring runs | `buildOccurrenceExpense` takes rate and source only. A foreign currency run stores no `rate_date`. | Small core fix |
+| Worker env change | The worker now needs `OBJECT_STORAGE_*` keys, or `ATTACHMENT_GC_ENABLED=false`. | Operator note in `deploy/README.md` |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
 | Loader-owned draft | A push copies maps for about 110 ms at 100,000 entities. | Later, performance |

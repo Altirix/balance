@@ -372,7 +372,11 @@ describe('settlements in another currency', () => {
       foreign: { currency: 'EUR', rate: EUR_RATE, baseAmount: 3445 },
     });
     if (created.type !== 'settlement.created') throw new Error('type');
-    const record = { id: created.entity_id, version: 1, data: created.payload } as SettlementRecord;
+    const record = {
+      id: created.entity_id,
+      version: 1,
+      data: created.payload,
+    } as unknown as SettlementRecord;
     const updated = buildSettlementUpdated(ctx, record, 5000);
     const parsed = ClientEvent.parse(updated);
     if (parsed.type !== 'settlement.updated') throw new Error('type');

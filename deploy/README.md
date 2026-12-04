@@ -9,7 +9,7 @@
 | `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API at start. |
 | `config/api.env.example` | Template for API settings, including the proxy hop count. |
 | `config/minio.env.example` | Template for object storage settings. |
-| `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch. |
+| `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch, attachment clean up. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
 | `config/worker.env` | Real worker settings. Not committed. |
@@ -56,6 +56,8 @@ The `worker` service posts recurring bills (D18). It runs the TypeScript source 
 | `LIMITS_FILE` | `config/limits.json` | The group quota applies to recurring posts like to a push. |
 | `WORKER_ENV` | `production` | `development` accepts the placeholder password. |
 
+A bill in another currency than the group base currency posts with the provider rate of its run date (see "Bills in a foreign currency" below).
+
 One tick posts at most 400 missed runs of each bill. The rest post on the next tick. More than one worker can run: a bill is posted by one worker at a time, and a run is never posted twice. The worker stops after the bill it is on when it gets `SIGTERM`. Logs hold codes and counts only, never titles, names, or amounts.
 
 ### Exchange rates
@@ -68,6 +70,12 @@ The worker also fills a cache of public exchange rates (D12, ECB reference rates
 | `RATES_PROVIDER_URL` | `https://api.frankfurter.dev/v1` | Provider base URL with API version. Must be `https`. |
 | `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
 | `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
+
+### Bills in a foreign currency
+
+When a recurring bill is in another currency than the group base currency, the worker reads the stored rates and locks the rate of each run date (D11, D12) before it posts the run. The expense gets that rate with source `provider`, and its base amounts follow section 4.3 of `docs/04-algorithms.md`: the total converts once, then the payer and share lines split the result.
+
+The rule: a run posts only with a final rate (D13). A rate is final when the table has a published day on or after the run date that holds both currencies. The rate used is the one of the run date, or the latest earlier published day within 7 days (weekend, holiday). So a run on a Saturday posts on Monday after the ECB publication, with Friday's rate, and a run today posts after today's publication. Until then the run is not posted, the bill keeps its `next_due`, and the next tick asks again. Later runs of the same bill wait too, so runs post in date order. Waiting is not a failure: the tick log says `recurring run waits for a rate: RATE_PENDING` (or `RATE_TABLE_INVALID` for a stored value that is not a usable rate), and the tick summary counts the bills that wait. With `RATES_ENABLED=false` and no rates in the table, foreign currency bills do not post at all. Base currency bills never wait.
 
 A failed fetch is logged as a code and tried again at the next tick. It never delays the recurring bills. More than one worker can run: rates are stored with idempotent upserts. The read budget for `/v1/rates` is `rate.ratesPerIp` in `config/limits.json`.
 
@@ -85,7 +93,18 @@ For `s3`: set the access key and secret to the MinIO root user and password of `
 
 Rules the API applies on every upload (details in `docs/02-architecture.md`, section 5g): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
 
-Group delete removes the database rows and every object under the prefix `<groupId>/`. A file that got no `attachment.added` event within 24 hours is an orphan. The worker function `collectOrphanAttachments` (exported by `@balance/api/store`) deletes orphans. It is safe to run from every worker tick, and it handles one batch at a time. A removed attachment keeps its file, so a rollback can restore it. It goes only with the group.
+Group delete removes the database rows and every object under the prefix `<groupId>/`. A file that got no `attachment.added` event within 24 hours is an orphan. The worker deletes orphans on every tick with `collectOrphanAttachments` (exported by `@balance/api/store`), one batch at a time, and again while a batch was full. A removed attachment keeps its file, so a rollback can restore it. It goes only with the group.
+
+The worker needs the same `OBJECT_STORAGE_*` settings as the API in `config/worker.env`, and it refuses the placeholder secret unless `WORKER_ENV=development`. The `filesystem` driver works only when the worker sees the same folder as the API.
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `ATTACHMENT_GC_ENABLED` | `true` | `false`: no clean up, and the object storage settings are not needed. |
+| `ATTACHMENT_GC_GRACE_SECONDS` | `86400` | Age after which a file with no event is an orphan (3600 to 2592000). Keep it long: an offline device may send its event late. |
+| `ATTACHMENT_GC_BATCH_SIZE` | `100` | Orphans handled by one call (1 to 1000). |
+| `ATTACHMENT_GC_MAX_BATCHES` | `20` | Most calls in one tick (1 to 1000). A large backlog is spread over ticks. |
+
+An object store that is down is logged as a code (`attachment clean up failed: StorageError`) and never delays the bills, the rates, or the health file. The clean up opens the store at its first run, so the worker starts even when the store is not up yet. If the store fails while a file is deleted, the ledger row is already gone and the object stays until the group is deleted. The log counts those (`objects not deleted`).
 
 Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
 
