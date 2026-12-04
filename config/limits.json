@@ -3,7 +3,7 @@
   "rate": {
     "_doc": "Each budget allows max requests for each windowSeconds (token bucket). Over the budget gives 429 with Retry-After. Counters live in memory only and reset on restart. The client IP comes from TRUSTED_PROXY_HOPS in api.env.",
     "maxTrackedKeys": 10000,
-    "_maxTrackedKeys": "Most keys that each budget tracks. The oldest key is dropped first. This bounds memory.",
+    "_maxTrackedKeys": "Most keys that each budget tracks. This bounds memory. A full bucket is dropped first. Then most budgets drop the least recently used key. The four PIN budgets never drop a key that is still in use: a new key gets 429 until one refills (fail closed).",
     "groupCreate": { "max": 10, "windowSeconds": 3600 },
     "_groupCreate": "Group creation for each client IP. Strict. People behind one shared address (an office, a mobile carrier) share this budget. It only limits making new groups.",
     "groupCreateGlobal": { "max": 600, "windowSeconds": 3600 },
@@ -18,7 +18,12 @@
     "_pull": "Event pull, counted for each group and for each client IP. Looser than push.",
     "pinAttemptPerGroup": { "max": 10, "windowSeconds": 900 },
     "pinAttemptPerIp": { "max": 20, "windowSeconds": 900 },
-    "_pinAttempt": "Optional. Wrong group PIN entries, counted for each group and for each client IP. Strict. A right PIN gives its token back. Only a holder of the group link can try a PIN. A device that already entered the PIN holds a grant and never needs this budget. A link rotation refills the group budget."
+    "_pinAttempt": "Optional. Wrong group PIN entries, counted for each group and for each client IP. Strict. A right PIN gives its token back. Only a holder of the group link can try a PIN. A device that already entered the PIN holds a grant and never needs this budget. A link rotation refills the group budget.",
+    "pinCheckPerGroup": { "max": 60, "windowSeconds": 900 },
+    "pinCheckPerIp": { "max": 30, "windowSeconds": 900 },
+    "_pinCheck": "Optional. Every PIN request that runs the slow PIN hash (unlock, set, change, or remove a PIN), right PIN or wrong, counted for each group and for each client IP. Nothing gives a token back. It bounds hash work. Sync of a device that holds a grant never uses it. A link rotation refills the group budget.",
+    "pinHashSlots": { "running": 2, "queued": 16 },
+    "_pinHashSlots": "Optional. PIN hashes that run at once (each uses 32 MiB and about 100 ms of one core), and PIN requests that may wait for one. A PIN request over both gets 429 at once, before any hash runs."
   },
   "quota": {
     "_doc": "Storage limits. The group limits are checked inside the push transaction. Counted bytes are an estimate of disk use (payload at 4/3 plus 400 bytes for each event).",
@@ -33,7 +38,7 @@
     "maxInstanceStorageBytes": 10737418240,
     "_maxInstanceStorageBytes": "Optional. Most counted bytes on the instance, 10 GiB. Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create or a push that adds events. Reads keep working. Set it below your disk size.",
     "maxPinGrantsPerGroup": 500,
-    "_maxPinGrantsPerGroup": "Optional. Most devices that hold a PIN grant in one group. Over it a new device gets 409 pin_devices_full. A PIN change clears every grant."
+    "_maxPinGrantsPerGroup": "Optional. Most PIN grants in one group. At the cap, a new unlock drops the oldest grant, so that device must enter the PIN again. A PIN change or a link rotation clears every grant."
   },
   "sync": {
     "_doc": "Optional section.",
