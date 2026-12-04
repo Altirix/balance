@@ -23,6 +23,8 @@ This file is the source of truth. All other documents obey it.
 | Member | A named person in a group. Not an account. |
 | Device | One browser installation. It has a random device ID. |
 | Expense | A cost that one or more members paid. |
+| Payer | A member who paid for an expense. |
+| Participant | A member who has a share of an expense. |
 | Share | The part of an expense that one member owes. |
 | Split method | The rule that makes shares: equal, exact, percent, weight, item. |
 | Preset | A saved split for a group. |
@@ -31,6 +33,8 @@ This file is the source of truth. All other documents obey it.
 | Transfer | A suggested payment from the simplification. |
 | Settlement | A recorded payment between two members. Can be partial. |
 | Base currency | The one currency in which a group shows balances. |
+| Rate | The exchange rate from an expense currency to the base currency. |
+| Active period | The dates between a member's join date and leave date, inclusive. |
 | Event | An immutable record of one change. |
 | Rollback | A new event that restores an earlier state. |
 
@@ -79,18 +83,18 @@ This file is the source of truth. All other documents obey it.
 | D07 | Conflicts | Last writer wins for each entity. The log keeps both versions. The UI shows a conflict notice. | Simple. No silent data loss. |
 | D08 | Live update | Server-Sent Events for each group. | Simple. Works through proxies. |
 | D09 | Money | Integer minor units and an ISO 4217 code. No floating point. | Exact sums. |
-| D10 | Rounding | Largest remainder method. Shares always sum to the expense total. | No lost pennies. |
+| D10 | Rounding | Largest remainder method. Shares always sum to the expense total. Ties go to the lowest member ID. | No lost pennies. |
 | D11 | Currency | Each expense keeps original amount, currency, rate, and base amount. The rate locks on the expense date. A user can override it. | History does not change when rates change. |
-| D12 | Rates | Provider adapter. Default: Frankfurter (ECB daily). Second provider for other currencies. Manual rate always possible. | Free. No key. No tracking. |
-| D13 | Offline rates | Offline, the client uses the last cached rate and marks it provisional. Sync replaces it. | Travel use. |
+| D12 | Rates | Provider adapter. Default: Frankfurter (ECB daily). Second provider for other currencies. Manual rate always possible. On a day with no published rate, use the last earlier rate. | Free. No key. No tracking. |
+| D13 | Offline rates | Offline, the client uses the last cached rate and marks it provisional. Sync replaces it. Sync never replaces a manual rate. | Travel use. |
 | D14 | Roster | A member has active periods (join date, leave date). A member is never deleted. | History stays correct. |
 | D15 | Default participants | For an expense on date D, the default participants are the members active on D. | Join and leave dates work automatically. |
 | D16 | Simplification | Net balances first. Exact minimum transfers with subset dynamic programming up to 20 members. Greedy above that. | The exact problem is NP-hard. Groups are small. |
 | D17 | Where logic runs | Split, balance, and simplification logic is one pure TypeScript package. Client and server share it. | Works offline. One implementation. |
-| D18 | Recurring bills | A server worker posts expenses as events from author "system". Frequencies: weekly, monthly, yearly. Day 31 clamps to month end. The worker catches up missed runs. | Bills post without a device online. |
+| D18 | Recurring bills | A server worker posts expenses as events from author "system". Frequencies: weekly, monthly, yearly. Day 31 clamps to month end. The worker catches up missed runs. Each run date derives from the start date. A bill posts one time for each period. | Bills post without a device online. |
 | D19 | Attachments | The client resizes images to 1600 px WebP and removes EXIF data. Object storage keeps the files. | Small uploads. No location leak. |
 | D20 | Receipt scan | Opt-in for each scan. The server sends the image to a vision model (Claude Haiku). The model returns items, tax, tip, total. The user reviews before save. | Accuracy on long receipts. User keeps control. |
-| D21 | Scan fairness | Tax and tip are distributed in proportion to claimed items. | Standard fair rule. |
+| D21 | Scan fairness | Tax and tip are distributed in proportion to claimed items. Discounts follow the same rule. Each item needs a claim before save. | Standard fair rule. |
 | D22 | Payment links | A member can store payment handles. The app builds a link with the amount. After the tap, the app asks "Mark as paid?". | One tap. Settlement amount stays editable. |
 | D23 | Summaries | Fixed category list plus custom categories. Charts compute on the client. | Works offline. No server analytics. |
 | D24 | Privacy | No accounts, no email, no analytics, no third-party scripts, no ads. | F16. |

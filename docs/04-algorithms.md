@@ -1,0 +1,697 @@
+# 04 Algorithms
+
+This document specifies the money algorithms in `packages/core` (D17).
+Client and server run the same code. All results must be identical on both.
+[00-decisions.md](00-decisions.md) is the source of truth.
+
+All worked examples are machine-verified with a reference script.
+
+## Contents
+
+1. [Money representation](#1-money-representation)
+2. [Split methods](#2-split-methods)
+3. [Item split with tax, tip, discount](#3-item-split-with-tax-tip-discount)
+4. [Currency conversion](#4-currency-conversion)
+5. [Balance computation](#5-balance-computation)
+6. [Roster](#6-roster)
+7. [Debt simplification](#7-debt-simplification)
+8. [Recurring schedule maths](#8-recurring-schedule-maths)
+9. [Property tests](#9-property-tests)
+
+### Global rules
+
+| # | Rule |
+|---|---|
+| G1 | All money values are integers in minor units (D09). |
+| G2 | No function in `packages/core` uses floating point for money or rates. |
+| G3 | Intermediate products use `bigint`. Stored values use safe integers. |
+| G4 | Every allocation uses the one function `allocate()` (section 2.1). |
+| G5 | Canonical member order is member ID ascending (byte-wise string compare). All tie-breaks use it. |
+| G6 | Dates are calendar dates (`YYYY-MM-DD`) in the group time zone. |
+| G7 | Every function is pure. Same inputs give the same output on client and server. |
+
+---
+
+## 1. Money representation
+
+### 1.1 Type
+
+```ts
+type CurrencyCode = string;            // ISO 4217, three upper-case letters
+interface Money {
+  amount: number;                      // integer minor units, safe integer
+  currency: CurrencyCode;
+}
+```
+
+### 1.2 Exponents
+
+The exponent is the number of minor-unit digits. The table comes from ISO 4217.
+
+| Currency | Exponent | Display | Minor units |
+|---|---|---|---|
+| JPY | 0 | 1,000 | 1000 |
+| GBP | 2 | 1,000.00 | 100000 |
+| EUR | 2 | 12.34 | 1234 |
+| USD | 2 | 0.05 | 5 |
+| KWD | 3 | 10.000 | 10000 |
+| BHD | 3 | 1.250 | 1250 |
+
+### 1.3 Limits and validation
+
+| Check | Rule | Error code |
+|---|---|---|
+| Integer | `Number.isSafeInteger(amount)` | `MONEY_NOT_INTEGER` |
+| Range | `abs(amount) <= 9_999_999_999_999` | `MONEY_OUT_OF_RANGE` |
+| Currency | Code is in the core exponent table | `CURRENCY_UNKNOWN` |
+| Same currency | Add and compare only with the same code | `CURRENCY_MISMATCH` |
+
+### 1.4 Parse and format
+
+| Step | Rule |
+|---|---|
+| Parse input | Read the decimal string as digits. Do not use `parseFloat`. |
+| Too many decimals | Reject. Example: `12.345` in GBP gives `MONEY_TOO_PRECISE`. |
+| Format | Insert the decimal point at the exponent. Use `Intl.NumberFormat` only for separators. |
+
+---
+
+## 2. Split methods
+
+### 2.1 The allocator (largest remainder, D10)
+
+Every split method reduces to integer weights. One function then makes the shares.
+
+```text
+allocate(total: int, members: MemberId[], weights: int[]) -> int[]
+  require len(members) == len(weights) >= 1
+  require every weight >= 0 and sum(weights) > 0
+  sign  = (total < 0) ? -1 : +1
+  T     = abs(total)
+  W     = sum(weights)
+  for each i:
+    q[i] = floor(T * weights[i] / W)        // bigint
+    r[i] = (T * weights[i]) mod W           // bigint remainder
+  L = T - sum(q)                            // 0 <= L < count(weights > 0)
+  order = indices sorted by (r[i] descending, members[i] ascending)
+  for the first L indices in order: q[i] += 1
+  return [sign * q[i] for each i]
+```
+
+| Property | Value |
+|---|---|
+| Sum | `sum(result) == total`, always |
+| Tie-break | Equal remainders: lower member ID gets the extra minor unit first (G5) |
+| Zero weight | A member with weight 0 gets 0. Its remainder is 0, so it never gets an extra unit. |
+| Sign | Negative totals use the mirror of the positive result. |
+| Bound | Each share differs from its exact value by less than 1 minor unit. |
+
+### 2.2 Method table
+
+| Method | Input for each participant | Validation | Weights for `allocate()` |
+|---|---|---|---|
+| equal | Included: yes or no | At least 1 participant | 1 for each participant |
+| exact | Amount in minor units | Sum of amounts equals the total. Each amount has the sign of the total, or is 0. | No allocation. Shares are the amounts. |
+| percent | Percent with 2 decimals, stored as basis points (1% = 100) | Each value 0 to 10000. Sum equals 10000. | Basis points |
+| weight | Weight with up to 3 decimals, stored as thousandths (1.5 = 1500) | Each value 0 to 1,000,000,000. Sum > 0. | Thousandths |
+| item | Items, claims, tax, tip, discount | See section 3 | Section 3 |
+
+### 2.3 Common expense validation
+
+| Rule | Error code |
+|---|---|
+| Total is not 0 | `EXPENSE_ZERO` |
+| At least one participant with a non-zero share | `NO_PARTICIPANTS` |
+| Every participant is a member of the group | `UNKNOWN_MEMBER` |
+| Payer amounts sum to the total | `PAYERS_SUM_MISMATCH` |
+| Each payer amount and each share has the sign of the total, or is 0 | `SIGN_MISMATCH` |
+
+### 2.4 Worked examples
+
+| # | Currency | Total (minor) | Method | Inputs (A, B, C) | Remainders (A, B, C) | Leftover L | Shares (A, B, C) |
+|---|---|---|---|---|---|---|---|
+| 1 | USD | 10000 | equal | 1, 1, 1 | 1, 1, 1 | 1 | 3334, 3333, 3333 |
+| 2 | JPY | 1000 | equal | 1, 1, 1 | 1, 1, 1 | 1 | 334, 333, 333 |
+| 3 | KWD | 10000 | equal | 1, 1, 1 | 1, 1, 1 | 1 | 3334, 3333, 3333 |
+| 4 | GBP | 125000 | percent | 4000, 6000 (A, B) | 0, 0 | 0 | 50000, 75000 |
+| 5 | GBP | 125001 | percent | 4000, 6000 (A, B) | 4000, 6000 | 1 | 50000, 75001 |
+| 6 | EUR | 9999 | percent | 5000, 2500, 2500 | 5000, 7500, 7500 | 2 | 4999, 2500, 2500 |
+| 7 | EUR | 10000 | weight | 2000, 1000, 1000 | 0, 0, 0 | 0 | 5000, 2500, 2500 |
+| 8 | EUR | 10000 | exact | 4000, 3500, 2500 | n/a | n/a | 4000, 3500, 2500 |
+| 9 | USD | -10000 | equal (refund) | 1, 1, 1 | 1, 1, 1 | 1 | -3334, -3333, -3333 |
+
+Notes on the examples:
+
+- Example 1: the three remainders are equal. The tie-break gives the extra cent to A (lowest ID).
+- Example 5 is the 40/60 preset on 1,250.01. B has the larger remainder, so B gets the extra penny.
+- Example 6: A has the largest percent but the smallest remainder. B and C get the 2 extra cents.
+
+### 2.5 Multiple payers
+
+An expense has a list of payers. Each payer line is an exact amount.
+
+| Rule | Value |
+|---|---|
+| Payer input | Exact amounts. The UI can offer "split equally among payers". It calls `allocate()` with weight 1. |
+| Validation | `sum(paid) == total` |
+| Independence | Payer lines and share lines are separate. A member can be a payer and not a participant. |
+
+Example: dinner, GBP 90.00, A paid 60.00, B paid 30.00, equal split A, B, C.
+
+| Member | Paid | Share | Effect on balance |
+|---|---|---|---|
+| A | 6000 | 3000 | +3000 |
+| B | 3000 | 3000 | 0 |
+| C | 0 | 3000 | -3000 |
+| Sum | 9000 | 9000 | 0 |
+
+Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500.
+
+### 2.6 Negative expenses and refunds
+
+| Rule | Value |
+|---|---|
+| Refund | Record a refund as an expense with a negative total. |
+| Sign | All payer lines and shares are 0 or negative. |
+| Payer line | The member who received the refund money is the payer. |
+| Rounding | `allocate()` mirrors the sign (example 9). A refund of the same size and split cancels the original expense exactly. |
+| Mixed signs | Not allowed in one expense. Use two expenses. |
+
+---
+
+## 3. Item split with tax, tip, discount
+
+### 3.1 Flow
+
+```mermaid
+flowchart TD
+  A["Receipt: items, tax, tip, discount"] --> B{"Every item has at least 1 claimant?"}
+  B -- "No" --> C["Block save. Offer: split unclaimed items equally among all participants"]
+  C --> B
+  B -- "Yes" --> D["For each item: allocate(price, claimants, claim weights)"]
+  D --> E["Subtotal s(m) for each member = sum of item portions"]
+  E --> F["discount(m) = allocate(-discount, members, s)"]
+  E --> G["tax(m) = allocate(tax, members, s)"]
+  E --> H["tip(m) = allocate(tip, members, s)"]
+  F --> I["share(m) = s(m) + discount(m) + tax(m) + tip(m)"]
+  G --> I
+  H --> I
+  I --> J{"sum(share) == receipt total?"}
+  J -- "Yes" --> K["Save expense"]
+  J -- "No" --> L["Error RECEIPT_TOTAL_MISMATCH"]
+```
+
+### 3.2 Inputs and rules
+
+| Input | Type | Rule |
+|---|---|---|
+| Item price | Integer minor units | Price after any line discount. Must be >= 0. |
+| Claimants | Member list | At least 1 for each item. |
+| Claim weight | Integer, default 1 | A member who ate 2 of 3 slices claims weight 2. |
+| Discount | Integer >= 0 | Receipt-level discount. Distributed in proportion to `s(m)`. |
+| Tax | Integer >= 0 | Distributed in proportion to `s(m)` (D21). |
+| Tax included | Boolean | If true, prices already contain tax. The tax line is shown, not added, not distributed. |
+| Tip | Integer >= 0 | Distributed in proportion to `s(m)` (D21). |
+| Total | Integer | `sum(prices) - discount + tax + tip` (tax term is 0 if tax included). |
+
+| Rule | Value |
+|---|---|
+| Proportional base | Discount, tax, and tip all use `s(m)`, the claimed item subtotal. |
+| Separate allocation | Each adjustment line has its own `allocate()` call. The UI can show each part for each member. |
+| Unclaimed items | Save is blocked. The user must claim them or tap "split unclaimed equally". No silent assignment. |
+| All subtotals 0 | Error `NO_CLAIMED_ITEMS`. |
+| AI scan (F14) | The scan fills items. The same rules apply after the user review (D20). |
+
+### 3.3 Worked receipt (EUR, members A, B, C)
+
+Items:
+
+| Item | Price | Claimants | A | B | C |
+|---|---|---|---|---|---|
+| Pizza | 1800 | A, B, C | 600 | 600 | 600 |
+| Pasta | 1450 | A | 1450 | 0 | 0 |
+| Salad | 975 | B | 0 | 975 | 0 |
+| Wine | 2400 | B, C | 0 | 1200 | 1200 |
+| Subtotal s(m) | 6625 | | 2050 | 2775 | 1800 |
+
+Adjustments (weights 2050, 2775, 1800):
+
+| Line | Amount | A | B | C | Sum |
+|---|---|---|---|---|---|
+| Discount | -500 | -155 | -209 | -136 | -500 |
+| Tax | 490 | 152 | 205 | 133 | 490 |
+| Tip | 1200 | 371 | 503 | 326 | 1200 |
+| **Share** | **7815** | **2418** | **3274** | **2123** | **7815** |
+
+Check: 6625 - 500 + 490 + 1200 = 7815.
+
+---
+
+## 4. Currency conversion
+
+### 4.1 Stored fields for each expense (D11)
+
+| Field | Example | Note |
+|---|---|---|
+| `amount`, `currency` | 10000, EUR | Original |
+| `rate` | `"0.8571"` | Decimal string. Base units for 1 original unit. |
+| `rateDate` | 2027-03-14 | Expense date in group time zone |
+| `rateSource` | `frankfurter`, `provider2`, `manual`, `cached` | |
+| `rateStatus` | `final` or `provisional` | D13 |
+| `baseAmount` | 8571 | Minor units of the base currency |
+| Shares and payer lines | Original and base | Both are stored |
+
+### 4.2 Rate representation
+
+| Rule | Value |
+|---|---|
+| Format | Decimal string. Parse to a rational `m / 10^k` with `bigint`. |
+| Precision | At most 10 significant digits after any computation. |
+| Rate rounding | Round half to even to 10 significant digits. |
+| Same currency | Rate is exactly `"1"`. |
+| Missing day | No published rate on the expense date (weekend, holiday): use the latest earlier published rate. |
+| Manual rate | Any positive decimal, max 10 significant digits. It always wins. |
+
+### 4.3 Conversion pipeline
+
+```mermaid
+flowchart TD
+  A["Original shares and payer lines, allocated in original currency"] --> B["baseAmount = roundHalfAwayFromZero(amount x rate x 10^(eBase - eOrig))"]
+  B --> C["Base shares = allocate(baseAmount, participants, original shares)"]
+  B --> D["Base payer lines = allocate(baseAmount, payers, original payer lines)"]
+  C --> E["sum(base shares) == baseAmount"]
+  D --> F["sum(base payer lines) == baseAmount"]
+```
+
+| Rule | Value |
+|---|---|
+| Convert once | Convert the total only. Never convert each share alone. |
+| Money rounding | Round half away from zero. Example: 2532.5 gives 2533. -2532.5 gives -2533. |
+| Base shares | `allocate()` with the original shares as weights. |
+| Exponent | Multiply by `10^(eBase - eOrig)`. Use the exact rational. |
+
+### 4.4 Worked example: EUR expense in a GBP group
+
+EUR 100.00 split equally A, B, C. Rate EUR to GBP = 0.8571.
+
+| Step | Value |
+|---|---|
+| Original shares | 3334, 3333, 3333 (EUR cents) |
+| Base amount | 10000 x 0.8571 = 8571.0, so 8571 pence |
+| Remainders for weights 3334, 3333, 3333 | 5714, 7143, 7143 (out of 10000) |
+| Floors | 2857, 2856, 2856 (sum 8569, L = 2) |
+| **Base shares** | **2857, 2857, 2857** (sum 8571) |
+| Wrong method: convert each share | 2858, 2857, 2857 (sum 8572, 1 penny too much) |
+
+### 4.5 Provisional rate replacement (D13)
+
+```mermaid
+flowchart TD
+  A["Offline expense"] --> B["Use last cached rate. rateStatus = provisional"]
+  B --> C["Sync: server gets the rate for rateDate"]
+  C --> D{"rateSource == manual?"}
+  D -- "Yes" --> E["Keep the manual rate. No change."]
+  D -- "No" --> F{"New rate == stored rate?"}
+  F -- "Yes" --> G["Event: mark rate final"]
+  F -- "No" --> H["Event: new rate, new baseAmount, new base shares. rateStatus = final"]
+```
+
+Example: the offline client used cached rate 0.8600. Sync gets 0.8571.
+
+| | Rate | Base amount | Base shares (A, B, C) |
+|---|---|---|---|
+| Provisional | 0.8600 | 8600 | 2867, 2867, 2866 |
+| Final | 0.8571 | 8571 | 2857, 2857, 2857 |
+
+### 4.6 Inversion and cross rates (pivot)
+
+The default provider publishes rates for 1 EUR (D12). EUR is the pivot.
+
+| Need | Formula |
+|---|---|
+| EUR to Y | `r(Y)` as published |
+| Y to EUR (inversion) | `1 / r(Y)` |
+| X to Y (cross) | `r(Y) / r(X)` |
+| Rounding | Compute the exact rational. Round once to 10 significant digits, half to even. |
+
+| Example | Inputs | Exact value | Stored rate |
+|---|---|---|---|
+| GBP to EUR | r(GBP) = 0.8571 | 1 / 0.8571 = 1.16672500291... | `1.166725003` |
+| JPY to GBP | r(JPY) = 162.45, r(GBP) = 0.8571 | 0.8571 / 162.45 = 0.00527608494921... | `0.005276084949` |
+
+Conversion with the cross rate: JPY 4800 (exponent 0) to GBP (exponent 2).
+4800 x 0.005276084949 x 100 = 2532.52. Rounded: 2533 pence (GBP 25.33).
+
+---
+
+## 5. Balance computation
+
+### 5.1 Formula
+
+Sign convention from the glossary: + means the member is owed. - means the member owes.
+
+```text
+balance(m) =   sum over expenses e of basePaid(e, m)
+             - sum over expenses e of baseShare(e, m)
+             + sum over settlements s with s.from == m of s.baseAmount
+             - sum over settlements s with s.to   == m of s.baseAmount
+```
+
+| Rule | Value |
+|---|---|
+| Inputs | Current projection of the event log (D04). Rolled back expenses do not count. |
+| Currency | Base currency only. Settlements in other currencies convert as in section 4. |
+| Invariant | `sum over all members of balance(m) == 0`, always. |
+| Why | Each expense adds `+baseAmount` (payers) and `-baseAmount` (shares). Each settlement adds `+x` and `-x`. |
+| Check | `computeBalances()` asserts the invariant. A failure throws `BALANCE_INVARIANT`. |
+
+### 5.2 Settlement rules (F12)
+
+| Rule | Value |
+|---|---|
+| Direction | `from` pays `to`. `from` balance goes up. `to` balance goes down. |
+| Amount | Integer > 0. `from != to`. |
+| Partial | Any amount is valid. It does not need to match a transfer. |
+| Over-payment | Allowed. The UI warns if `x > -balance(from)` or `x > balance(to)`. The balances change sign. |
+| Recompute | Transfers (section 7) are computed again from the new balances. |
+
+### 5.3 Worked example (GBP, members A, B, C)
+
+| Step | Event | A | B | C | Sum |
+|---|---|---|---|---|---|
+| 0 | Start | 0 | 0 | 0 | 0 |
+| 1 | E1: A paid 90.00, equal A, B, C | +6000 | -3000 | -3000 | 0 |
+| 2 | E2: B paid 60.00, equal A, B | +3000 | 0 | -3000 | 0 |
+| 3 | S1: C pays A 20.00 (partial) | +1000 | 0 | -1000 | 0 |
+| 4 | S2: C pays A 15.00 (over-payment by 5.00) | -500 | 0 | +500 | 0 |
+
+After step 4 the transfer is A pays C 5.00.
+
+---
+
+## 6. Roster
+
+### 6.1 Active periods (D14)
+
+| Rule | Value |
+|---|---|
+| Period | `{ join: Date, leave: Date or null }`. Both dates inclusive. `null` means still active. |
+| Several periods | Allowed. Periods of one member must not overlap. |
+| Active on D | `join <= D` and (`leave == null` or `D <= leave`) for some period. |
+| Delete | Not possible. A member stays in history. |
+
+### 6.2 Default participants on date D (D15)
+
+```mermaid
+flowchart TD
+  A["New expense on date D"] --> B{"Preset selected?"}
+  B -- "No" --> C["Participants = members active on D, equal split"]
+  B -- "Yes" --> D["Take preset members"]
+  D --> E{"All preset members active on D?"}
+  E -- "Yes" --> F["Use preset weights"]
+  E -- "No" --> G{"At least 1 preset member active on D?"}
+  G -- "Yes" --> H["Drop inactive members. Rescale weights."]
+  G -- "No" --> I["Fallback: equal split among members active on D. Show warning."]
+  C --> J["User can edit before save"]
+  F --> J
+  H --> J
+  I --> J
+```
+
+### 6.3 Preset rescale rule (F07)
+
+| Rule | Value |
+|---|---|
+| Preset kinds | percent and weight only. An exact-amount preset cannot fit other totals. |
+| Storage | Percent presets store basis points. Weight presets store thousandths. |
+| Rescale | Remove inactive members. Use the remaining weights in `allocate()` unchanged. The allocator normalises them. |
+| Saved preset | The preset itself does not change. |
+
+Example: preset A 50%, B 30%, C 20%. C is not active. Total EUR 99.99.
+
+| Member | Weight | Remainder (of 80) | Share |
+|---|---|---|---|
+| A | 50 | 30 | 6249 |
+| B | 30 | 50 | 3750 |
+| Sum | 80 | | 9999 |
+
+### 6.4 Pro-rata rule for a recurring bill (optional, per bill)
+
+A recurring bill can set `proRata: true`. Then each weight is multiplied by the active days in the billing period.
+
+| Rule | Value |
+|---|---|
+| Billing period | From run date `k` to the day before run date `k+1` (section 8), inclusive |
+| Active days | Count of days in the period on which the member is active (section 6.1) |
+| Weight | `baseWeight(m) x activeDays(m)`. `baseWeight` is 1 for equal or the preset weight. |
+| Zero days | Weight 0, share 0 |
+| Allocation | `allocate(total, members, weights)` |
+
+Worked example: rent GBP 1,500.00 for July 2027 (31 days). A and B are active all month. C moves in on 10 July.
+
+| Member | Active days | Equal weight | Share (equal) | Preset weight 50/30/20 | Share (preset) |
+|---|---|---|---|---|---|
+| A | 31 | 31 | 55357 | 1550 | 79623 |
+| B | 31 | 31 | 55357 | 930 | 47774 |
+| C | 22 (10 to 31 July) | 22 | 39286 | 440 | 22603 |
+| Sum | | 84 | 150000 | 2920 | 150000 |
+
+### 6.5 Leaving member with a non-zero balance
+
+| Rule | Value |
+|---|---|
+| Leave | Allowed with any balance. The UI shows a warning with the balance. |
+| Balance | Not changed by the leave. Old expenses stay. |
+| Simplification | The member stays in section 7 until the balance is 0. |
+| Settlement | Settlements to or from an inactive member are allowed. |
+| New expenses | Not a default participant after the leave date. A user can add the member manually. The UI warns. |
+
+---
+
+## 7. Debt simplification
+
+### 7.1 Overview (D16)
+
+```mermaid
+flowchart TD
+  A["Balances for each member (section 5)"] --> B["Remove members with balance 0"]
+  B --> C{"n = count of non-zero members"}
+  C -- "n == 0" --> D["No transfers"]
+  C -- "1 to 20" --> E["Exact: subset DP finds the max count of zero-sum subgroups"]
+  C -- "more than 20" --> F["Greedy on all members"]
+  E --> G["Greedy inside each subgroup"]
+  G --> H["Sort transfers by from ID, then to ID"]
+  F --> H
+```
+
+### 7.2 Why minimum transfers = n - k
+
+Let `n` be the count of non-zero members. Let `k` be the maximum count of disjoint zero-sum subgroups that cover all of them.
+
+| Step | Statement |
+|---|---|
+| 1 | Draw the transfers as a graph. Members are nodes. Transfers are edges. |
+| 2 | Each connected component settles to zero inside itself. So each component is a zero-sum subgroup. |
+| 3 | A component with `s` nodes needs at least `s - 1` edges. |
+| 4 | So transfers >= sum of `(s_i - 1)` = `n - c`, where `c` is the component count. `c <= k`. So transfers >= `n - k`. |
+| 5 | A zero-sum subgroup of size `s` can settle with `s - 1` transfers (greedy, 7.4). |
+| 6 | So `n - k` transfers are enough. The minimum is exactly `n - k`. |
+
+### 7.3 Exact method: subset DP
+
+```text
+exactTransfers(balances):
+  ids = members with balance != 0, sorted by member ID ascending
+  n   = len(ids)                                   // n <= 20
+  full = (1 << n) - 1
+  sum[0] = 0
+  for mask in 1..full:
+    i = lowest set bit of mask
+    sum[mask] = sum[mask without i] + balance[ids[i]]
+  dp[0] = 0
+  for mask in 1..full:
+    best = -1; choice[mask] = -1
+    for i in 0..n-1 (ascending):
+      if bit i in mask and dp[mask without i] > best:
+        best = dp[mask without i]; choice[mask] = i
+    dp[mask] = best + (sum[mask] == 0 ? 1 : 0)
+  // dp[full] = k. Reconstruct the subgroups:
+  groups = []; current = []; mask = full
+  while mask != 0:
+    i = choice[mask]; current.append(ids[i])
+    mask = mask without i
+    if sum[mask] == 0: groups.append(current); current = []
+  transfers = concat(greedyTransfers(g) for g in groups)
+  return sortByFromThenTo(transfers)            // count = n - k
+```
+
+| Item | Value |
+|---|---|
+| Time | O(2^n x n). For n = 20: about 21 million steps. |
+| Memory | `sum` as `BigInt64Array` (8 MB), `dp` and `choice` as `Uint8Array` (1 MB each) at n = 20. |
+| Limit | n <= 20 non-zero members (D16). Members with balance 0 do not count. |
+| Determinism | Ascending `i`, strict `>` comparison, IDs sorted. Same input gives the same groups. |
+
+### 7.4 Greedy method
+
+```text
+greedyTransfers(balances):
+  b = copy of balances without zeros
+  transfers = []
+  while some b[m] > 0:
+    c = creditor with max b[c]; tie: lowest member ID
+    d = debtor   with min b[d]; tie: lowest member ID
+    x = min(b[c], -b[d])
+    transfers.append({ from: d, to: c, amount: x })
+    b[c] -= x; b[d] += x
+  return transfers
+```
+
+| Property | Value |
+|---|---|
+| Steps | Each step sets at least 1 balance to 0. The last step sets 2. So transfers <= n - 1. |
+| Time | O(n^2), or O(n log n) with two heaps |
+| Use | Inside each exact subgroup, and alone when n > 20 |
+
+### 7.5 Worked example: greedy uses more transfers
+
+Balances (GBP): A +40.00, B +60.00, C -40.00, D -30.00, E -30.00. Sum 0.
+
+| Step | Greedy pick | Transfer | A | B | C | D | E |
+|---|---|---|---|---|---|---|---|
+| 0 | | | 4000 | 6000 | -4000 | -3000 | -3000 |
+| 1 | B (max), C (min) | C pays B 4000 | 4000 | 2000 | 0 | -3000 | -3000 |
+| 2 | A, D (tie D, E: D wins) | D pays A 3000 | 1000 | 2000 | 0 | 0 | -3000 |
+| 3 | B, E | E pays B 2000 | 1000 | 0 | 0 | 0 | -1000 |
+| 4 | A, E | E pays A 1000 | 0 | 0 | 0 | 0 | 0 |
+
+Exact: the DP finds k = 2 subgroups, {A, C} and {B, D, E}. Transfers = 5 - 2 = 3.
+
+Greedy result, 4 transfers:
+
+```mermaid
+flowchart LR
+  C1["C: -40.00"] -->|"40.00"| B1["B: +60.00"]
+  D1["D: -30.00"] -->|"30.00"| A1["A: +40.00"]
+  E1["E: -30.00"] -->|"20.00"| B1
+  E1 -->|"10.00"| A1
+```
+
+Exact result, 3 transfers:
+
+```mermaid
+flowchart LR
+  C2["C: -40.00"] -->|"40.00"| A2["A: +40.00"]
+  D2["D: -30.00"] -->|"30.00"| B2["B: +60.00"]
+  E2["E: -30.00"] -->|"30.00"| B2
+```
+
+### 7.6 Determinism rules
+
+| # | Rule |
+|---|---|
+| R1 | Input balances are sorted by member ID ascending before any step. |
+| R2 | DP picks the lowest index on equal `dp` values. |
+| R3 | Greedy ties: largest absolute balance first, then lowest member ID. |
+| R4 | Output transfers are sorted by `from` ID, then `to` ID. |
+| R5 | Client and server run the same `packages/core` version. The sync protocol sends the core version. |
+
+### 7.7 Constraint note
+
+| Topic | Value |
+|---|---|
+| Behaviour | Simplification can make a transfer between two members who never shared an expense. |
+| Status | Accepted behaviour. Net balances are the same, so the result is fair. |
+| Future option | "Direct debts only" mode: transfers only between members with a shared expense. Not in scope. Not specified here. |
+
+---
+
+## 8. Recurring schedule maths
+
+### 8.1 Rules (D18)
+
+| Rule | Value |
+|---|---|
+| Anchor | The start date of the bill. All runs derive from the anchor, never from the previous run. |
+| Weekly | `run(k) = anchor + 7k days` |
+| Monthly | Month `anchor.month + k`. Day = `min(anchor.day, daysInMonth)`. |
+| Yearly | Year `anchor.year + k`, same month. Day = `min(anchor.day, daysInMonth)`. |
+| Day 29 to 31 | Clamp to the last day of short months. The next month returns to the anchor day. |
+| 29 February | Yearly anchor on 29 February posts on 28 February in non-leap years. |
+| End date | Optional. No run after the end date. |
+| Time zone | Group IANA time zone. A run is due when the local date in that zone is >= the run date. |
+| DST | Date maths only. No hour arithmetic. Clock changes have no effect. |
+| Expense date | The run date, not the posting date. |
+
+### 8.2 Catch-up and idempotency
+
+```text
+postDueRuns(bill, nowUtc):
+  today = localDate(nowUtc, group.timeZone)
+  k = bill.lastPostedIndex + 1
+  while run(bill, k) <= today and (bill.end == null or run(bill, k) <= bill.end):
+    key = bill.id + ":" + isoDate(run(bill, k))         // idempotency key
+    insert expense event with key                       // unique index on key
+    on unique conflict: skip (already posted)
+    k = k + 1
+  bill.lastPostedIndex = k - 1
+```
+
+| Rule | Value |
+|---|---|
+| Idempotency key | `(billId, run date)`. A unique database constraint rejects a second post. |
+| Catch-up | The worker posts every missed run in date order. Each run has its own expense date. |
+| Roster | Default participants use the run date (D15), so a catch-up run uses the roster of its own date. |
+| Rate | The rate locks on the run date (D11). |
+
+### 8.3 Examples
+
+| Frequency | Anchor | Runs k = 0 to 4 |
+|---|---|---|
+| Weekly | 2026-12-04 (Fri) | 2026-12-04, 2026-12-11, 2026-12-18, 2026-12-25, 2027-01-01 |
+| Monthly | 2027-01-31 | 2027-01-31, 2027-02-28, 2027-03-31, 2027-04-30, 2027-05-31 |
+| Monthly | 2027-11-30 | 2027-11-30, 2027-12-30, 2028-01-30, 2028-02-29, 2028-03-30 |
+| Yearly | 2024-02-29 | 2024-02-29, 2025-02-28, 2026-02-28, 2027-02-28, 2028-02-29 |
+
+Catch-up example: monthly anchor 2026-09-15. Last posted run 2026-09-15. The worker resumes on 2026-11-20.
+
+| Run date | Due? | Key | Action |
+|---|---|---|---|
+| 2026-10-15 | Yes | `bill1:2026-10-15` | Post |
+| 2026-11-15 | Yes | `bill1:2026-11-15` | Post |
+| 2026-12-15 | No | | Wait |
+| 2026-11-15 (retry after crash) | Yes | `bill1:2026-11-15` | Unique conflict. Skip. |
+
+---
+
+## 9. Property tests
+
+Each property runs in Vitest with fast-check. Generators use random members (1 to 25), currencies (exponents 0, 2, 3), and amounts in the full range.
+
+| # | Area | Property | Statement |
+|---|---|---|---|
+| P1 | Allocate | Sum | `sum(allocate(T, ids, w)) == T` for all valid inputs |
+| P2 | Allocate | Bound | `abs(share(i) - T x w(i) / W) < 1` for each i |
+| P3 | Allocate | Zero weight | `w(i) == 0` implies `share(i) == 0` |
+| P4 | Allocate | Sign mirror | `allocate(-T, ids, w) == -allocate(T, ids, w)` |
+| P5 | Allocate | Order independence | Shuffled input order gives the same share for each member ID |
+| P6 | Allocate | Monotone | `w(i) > w(j)` implies `share(i) >= share(j)` for `T >= 0` |
+| P7 | Split | Equal fairness | Equal shares differ by at most 1 minor unit |
+| P8 | Item | Sum | Item split shares sum to the receipt total |
+| P9 | Item | Unclaimed | Any unclaimed item makes validation fail |
+| P10 | Currency | Base sum | Base shares and base payer lines each sum to `baseAmount` |
+| P11 | Currency | Rate 1 | Same currency gives base values equal to original values |
+| P12 | Balance | Zero sum | `sum(balances) == 0` after any event sequence |
+| P13 | Balance | Refund cancel | An expense plus its mirror refund leaves all balances unchanged |
+| P14 | Balance | Settlement | A settlement of x changes `from` by +x, `to` by -x, others by 0 |
+| P15 | Simplify | Preserve | Applying the transfers to the balances gives 0 for every member |
+| P16 | Simplify | Bound | `count(transfers) <= n - 1` for both methods |
+| P17 | Simplify | Optimal | `count(exact) <= count(greedy)` |
+| P18 | Simplify | Exact = brute force | For n <= 8, exact count equals a brute-force minimum |
+| P19 | Simplify | Positive | Every transfer amount > 0 and `from != to` |
+| P20 | Simplify | Determinism | Same balances in any input order give identical transfer lists |
+| P21 | Roster | Rescale | Preset rescale shares sum to the total and inactive members get 0 |
+| P22 | Roster | Pro-rata | Member with 0 active days gets 0. Full-period members with equal weights differ by at most 1. |
+| P23 | Schedule | Clamp | Every monthly run day is `min(anchor.day, daysInMonth)` |
+| P24 | Schedule | No drift | `run(k)` from the anchor equals the same date for any catch-up start |
+| P25 | Schedule | Idempotent | Running `postDueRuns` twice posts each key once |
