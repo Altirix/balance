@@ -32,14 +32,14 @@ flowchart LR
 | M2-03 | Recurrence maths | Opus | Done, verified | Nothing |
 | M2-05 | Preset model | Sonnet | Done, verified | Nothing |
 | M2-10 | Category seed list | Haiku | Done, verified | See the category gap in section 6 |
-| M2-04 | Recurring worker, `apps/worker` | Opus | Stopped part way by a usage limit on 2026-12-04. Files in the tree are partial. | Verify or redo |
-| M2-06, M2-09 | Members screen, preset screens | Sonnet | Done. Own tests pass, end-to-end 11 of 11 by the agent. Full check at close-out. | Re-run the full check set |
-| M2-07 | Undo action in the activity log | Sonnet | Done. Its 28 tests pass. Full check waits for the other web agents. | Re-run the full check set |
+| M2-04 | Recurring worker, `apps/worker` | Opus | Done, verified | Nothing |
+| M2-06, M2-09 | Members screen, preset screens | Sonnet | Done, verified | Nothing |
+| M2-07 | Undo action in the activity log | Sonnet | Done, verified | Nothing |
 | M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | Done, verified | Nothing |
-| M2-14 | Group PIN, link rotation, leave group on this device | Opus | Built. Its 32 tests pass, end-to-end 12 of 12 by the agent. An independent Opus security review is running. | Fix every High finding, then close |
-| M2-08 | Recurring bill screens | Sonnet | Not started | Start after M2-04 |
+| M2-14 | Group PIN, link rotation, leave group on this device | Opus | Built and verified. Review found no High finding. A fix round for R1 to R9 is in flight (Opus). | Verify the fix round. Findings are in section 2a. |
+| M2-08 | Recurring bill screens | Sonnet | In flight, with M2-13 | Verify or redo |
 | M2-12 | Property tests: roster, recurrence, rollback | Sonnet | Done, verified. No defect found. | Nothing |
-| M2-13 | Playwright: rollback, recurring catch-up | Sonnet | Not started | Start after M2-07 and M2-08 |
+| M2-13 | Playwright: rollback (done, spec 10), recurring catch-up (spec 13) | Sonnet | In flight, with M2-08 | Verify or redo |
 
 ### In flight means this
 
@@ -56,7 +56,20 @@ flowchart TD
 
 | In flight unit | Files to look at | Goal check |
 |---|---|---|
-| M2-04 | `apps/worker`, `apps/api/src/db`, `apps/api/drizzle`, `deploy/compose.yaml` | Posts once per due date. Safe with a double tick and two workers. Writes through the same validated append path as a push. |
+
+## 2a. PIN review findings to fix (M2-14)
+
+| ID | Severity | Finding | Fix |
+|---|---|---|---|
+| R1 | Medium | Unlock with the right PIN has no rate limit. Unlimited scrypt runs. | A budget for every PIN check that is never given back. A cap on concurrent hashes. |
+| R2 | Medium | A push in flight still stores events after a rotation or PIN change. | Check the token and grant again inside the append transaction. Request timeout of about 30 s. |
+| R3 | Low | Limiter eviction can refill a used PIN budget. | PIN limiters never evict a used bucket. |
+| R4 | Low | An unlock with another device ID replaces that device's grant. | Key grants by grant hash. |
+| R5 | Low | The grant cap can be filled with made-up device IDs. | At the cap, drop the oldest grant. |
+| R6 | Low | "Leave group" can leave attachments on the device. | Store `group_id` on attachments and blobs. Delete by group. |
+| R7 to R9 | Info | Grant uniqueness scope, recovery race, sync lock row left behind. | See the review report in `docs/reviews/m2-14-pin-review.md` (written by the fix round). |
+
+Known gaps from the worker unit: the core projection does not enforce I13 (only the server does), `activeDaysIn` lives in `apps/worker/src/roster.ts` and fits better in core, the compose worker service has no image yet, and devices see worker posts only at the next pull until M3-06.
 
 ## 3. Rules for the orchestrator
 
@@ -105,7 +118,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | End of M1: 987 unit tests, 9 of 9 end-to-end. |
+| Last full green run | 2026-12-04, M2 before the fix round: 1337 unit tests, 12 of 12 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Playwright | Chromium is installed in the container. Do not run `playwright install` there. |
@@ -133,13 +146,9 @@ Start when M2 is closed.
 
 | Item | Detail | Owner |
 |---|---|---|
-| Category switch in the web app | Each seed category now has a fixed `entityId` (a UUID) in `packages/schema/src/categories.ts`, and `categoryById` accepts it. The old five UUIDs keep their meaning. Still to do in `apps/web`: build the expense form category list from `DEFAULT_CATEGORIES`, delete `features/expenses/categories.ts`, and remove `CATEGORY_ALIASES` from the summary. | Orchestrator, after the members and preset screens land |
-| Undo of an old entry | "Undo this change" on an old entry restores the whole earlier version, so later edits to the same item are dropped too. The preview shows it. Consider the label "Restore the version before this change" for entries that are not the newest. | Small web fix |
-| Leave date edit | No core helper changes or clears a leave date that is already set. Add `setLeaveDate` or similar to `packages/core/src/roster`, then a control on the members screen. No UI archives a member. | Small core and web fix |
 | PIN choices to confirm | PIN is 6 to 12 digits (D03 fixed no format). The hash is scrypt from `node:crypto`, not Argon2id, to avoid a new dependency. PIN and link changes are not in the activity log, because no event type exists. | Product owner |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
-| Item names | Receipt item names show only "enter a name" for forbidden characters. | Small web fix |
 | Loader-owned draft | A push copies maps for about 110 ms at 100,000 entities. | Later, performance |
 | Service worker | First load is not controlled (`clientsClaim: false`). | Decide in M3 |
 | Wording | The activity log says "recorded a payment". The glossary says "settlement". | Product owner |
