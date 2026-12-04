@@ -36,7 +36,8 @@ export function isBatchMemberEvent(event: {
 
 /**
  * Stages a batch event. The projection ignores a batch without `import.committed`
- * (data model section 4), so the event applies only when the commit arrives.
+ * (data model section 4), so the event applies only when the commit arrives. A batch cannot
+ * create the group or hold an `entity.rolled_back`.
  */
 export function stageBatchEvent(state: Draft, event: AppliedEvent): void {
   const batchId = event.batch_id;
@@ -46,6 +47,10 @@ export function stageBatchEvent(state: Draft, event: AppliedEvent): void {
   }
   if (event.type === 'group.created') {
     throw new ProjectionError('BATCH_INVALID', 'a batch cannot create the group', event.id);
+  }
+  if (event.type === 'entity.rolled_back') {
+    // A batch only creates entities (D30). A rollback stands alone, so it can be undone alone.
+    throw new ProjectionError('BATCH_INVALID', 'a batch cannot hold a rollback', event.id);
   }
   state.stage(batchId, event);
 }

@@ -40,6 +40,12 @@ export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 3;
 /** Largest number of active periods of one member (D14). A chosen guard. */
 export const MAX_MEMBER_PERIODS = 50;
 
+/**
+ * Largest number of occurrences of one recurring bill that the worker posts in one tick
+ * (02 Architecture section 5f). The rest post on the next tick.
+ */
+export const MAX_RECURRING_CATCH_UP = 400;
+
 /** Largest length of a group name. */
 export const MAX_GROUP_NAME_LENGTH = 100;
 

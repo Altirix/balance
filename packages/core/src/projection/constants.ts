@@ -23,3 +23,9 @@ export const IMPORT_ROLLBACK_REASON = 'import_rollback' as const;
  * ones with a key loop. Internal tuning of the fold's copy-on-write (security review F2).
  */
 export const SPREAD_COPY_MAX_KEYS = 1_000;
+
+/**
+ * Event ID that a rollback preview gives the restored record when the caller does not pass the
+ * ID of the event it will send. A valid UUIDv7 that no client makes (the random part is zero).
+ */
+export const ROLLBACK_PREVIEW_EVENT_ID = '00000000-0000-7000-8000-000000000000';

@@ -6,3 +6,5 @@ export * from './split/index';
 export * from './balance/index';
 export * from './simplify/index';
 export * from './preset/index';
+export * from './roster/index';
+export * from './recurrence/index';

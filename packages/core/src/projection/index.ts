@@ -6,6 +6,7 @@ export {
   IMPORT_ROLLBACK_REASON,
   PERCENT_SPLIT_TOTAL,
   REPLACEABLE_RATE_SOURCE,
+  ROLLBACK_PREVIEW_EVENT_ID,
   VERSION_BEFORE_CREATE,
 } from './constants';
 export { emptyState } from './state';
@@ -52,3 +53,15 @@ export {
   recordContent,
   revisionsOf,
 } from './history';
+export {
+  planRollback,
+  rollbackBlockReason,
+  undoTarget,
+  type FieldChange,
+  type RollbackBlockReason,
+  type RollbackEventBody,
+  type RollbackPlan,
+  type RollbackPlanOptions,
+  type RollbackPreview,
+  type RollbackTarget,
+} from './rollback';

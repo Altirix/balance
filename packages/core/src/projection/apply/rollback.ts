@@ -2,12 +2,55 @@ import type { Draft } from '../draft';
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
 import { putRecord, touchedMeta } from '../records';
-import type { AppliedEventOf, EntityRecord, ExpenseRecord } from '../state';
+import type { AppliedEventOf, EntityRecord, ExpenseRecord, Revision } from '../state';
 import { current } from './common';
 import { checkExpense } from './expense';
 
 /** The `entity.rolled_back` event. */
 export type EntityRollbackEvent = AppliedEventOf<'entity.rolled_back'>;
+
+interface TargetIndex {
+  length: number;
+  last: Revision | undefined;
+  readonly byEvent: Map<string, Revision>;
+}
+
+/**
+ * Direct revisions of one entity by event ID, keyed by the revision list object. Revision lists
+ * only grow (a draft may also undo its own appends; the last element is checked), so a cached
+ * index is extended with the new tail instead of being rebuilt: a fold with many rollbacks of a
+ * long-lived entity stays linear. Same pattern as the staged counts in `stamp.ts`.
+ */
+const targetIndexes = new WeakMap<readonly Revision[], TargetIndex>();
+
+/**
+ * The revision that `eventId` made on the entity with these revisions, when it is a valid
+ * rollback target: a direct revision (not one that a `batch.rolled_back` made). Amortised O(1).
+ */
+export function findRollbackTarget(
+  revisions: readonly Revision[],
+  eventId: string,
+): Revision | undefined {
+  return revisions.find((r) => r.direct && r.record.lastEventId === eventId);
+  let entry = targetIndexes.get(revisions);
+  if (
+    entry === undefined ||
+    entry.length > revisions.length ||
+    revisions[entry.length - 1] !== entry.last
+  ) {
+    entry = { length: 0, last: undefined, byEvent: new Map() };
+    targetIndexes.set(revisions, entry);
+  }
+  for (let i = entry.length; i < revisions.length; i++) {
+    const revision = revisions[i] as Revision;
+    if (revision.direct && !entry.byEvent.has(revision.record.lastEventId)) {
+      entry.byEvent.set(revision.record.lastEventId, revision);
+    }
+  }
+  entry.length = revisions.length;
+  entry.last = revisions[revisions.length - 1];
+  return entry.byEvent.get(eventId);
+}
 
 /**
  * Applies `entity.rolled_back` (D05). The payload holds only the target event ID, so the
@@ -17,8 +60,9 @@ export type EntityRollbackEvent = AppliedEventOf<'entity.rolled_back'>;
  */
 export function applyEntityRollback(state: Draft, event: EntityRollbackEvent): void {
   current(state, event.entity_type, event);
-  const target = (state.history[event.entity_id] ?? []).find(
-    (r) => r.direct && r.record.lastEventId === event.payload.target_event_id,
+  const target = findRollbackTarget(
+    state.history[event.entity_id] ?? [],
+    event.payload.target_event_id,
   );
   if (target === undefined) {
     throw new ProjectionError(
