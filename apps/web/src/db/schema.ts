@@ -5,7 +5,7 @@ import type { ClientEvent, StoredEvent } from '@balance/schema';
 export const DB_NAME = 'balance';
 
 /** Current schema version. Bump and add an upgrade step for every store change. */
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** `groups`: one row per group on this device. The token lives here and nowhere else. */
 export interface GroupRow {
@@ -31,6 +31,12 @@ export interface GroupRow {
   next_token?: string | null;
   /** New grant of a rotation or PIN change that this device started (secret). Same rule. */
   next_grant?: string | null;
+  /**
+   * Epoch milliseconds until which the call that sends `next_token` / `next_grant` may still
+   * reach the server, or null once it has finished. While it may, a refusal of the new pair does
+   * not prove the server never took it, so the pair is kept (security review M2-14 R8).
+   */
+  next_call_until?: number | null;
 }
 
 /** `meta`: key-value rows, for example the device ID and app settings. */
@@ -94,17 +100,22 @@ export type PresetRow = ProjectionBase;
 export type RecurringRow = ProjectionBase;
 export type CategoryRow = ProjectionBase;
 
-/** `attachments`: metadata and lifecycle state. */
+/**
+ * `attachments`: metadata and lifecycle state. `group_id` (version 3) lets "Leave group" delete
+ * every attachment of a group, also one whose expense is not in the projection (review R6).
+ */
 export interface AttachmentRow {
   id: string;
+  group_id: string;
   owner_id: string;
   state: string;
   data: unknown;
 }
 
-/** `blobs`: local WebP files and the upload queue. */
+/** `blobs`: local WebP files and the upload queue. `group_id` since version 3, as above. */
 export interface BlobRow {
   attachment_id: string;
+  group_id: string;
   state: string;
   blob: Blob;
 }
@@ -173,6 +184,38 @@ export class BalanceDb extends Dexie {
             row.error_code ??= null;
           }),
       );
+    // Version 3: attachments and blobs gain an indexed `group_id` (security review M2-14 R6).
+    // Old rows take it from their expense, and blobs from their attachment. A row whose owner is
+    // not on this device keeps no group ID; no code writes attachments before version 3.
+    this.version(3)
+      .stores({
+        attachments: 'id, owner_id, state, group_id',
+        blobs: 'attachment_id, state, group_id',
+      })
+      .upgrade(async (tx) => {
+        const expenses = tx.table<ExpenseRow, string>('expenses');
+        const attachments = tx.table<AttachmentRow, string>('attachments');
+        const blobs = tx.table<BlobRow, string>('blobs');
+        const groupOf = new Map<string, string>();
+        await attachments.toCollection().each((a) => {
+          if (typeof a.owner_id === 'string') groupOf.set(a.id, a.owner_id);
+        });
+        const owners = await expenses.bulkGet([...new Set(groupOf.values())]);
+        const expenseGroup = new Map(owners.flatMap((e) => (e ? [[e.id, e.group_id]] : [])));
+        for (const [id, owner] of groupOf) {
+          const g = expenseGroup.get(owner);
+          if (g === undefined) groupOf.delete(id);
+          else groupOf.set(id, g);
+        }
+        await attachments.toCollection().modify((a) => {
+          const g = groupOf.get(a.id);
+          if (g !== undefined) a.group_id = g;
+        });
+        await blobs.toCollection().modify((b) => {
+          const g = groupOf.get(b.attachment_id);
+          if (g !== undefined) b.group_id = g;
+        });
+      });
   }
 }
 
