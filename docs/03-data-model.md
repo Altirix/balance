@@ -289,7 +289,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `entity.rolled_back` | Entity state becomes the state after `target_event_id`. Version increments. |
 | `batch.rolled_back` | Entities created in the batch become deleted. Members from the batch become archived (D14). |
 | Rollback of a rollback | Allowed. It is an ordinary `entity.rolled_back`. |
-| Rollback of `*.created` | Not allowed. Use delete. |
+| Rollback to a `*.created` event | Allowed. The entity returns to its first version. To remove an entity, use delete. |
 
 ## 5. Log to projection
 
@@ -364,8 +364,8 @@ flowchart TB
 | I11 | All money is integer minor units with a currency code. | schema |
 | I12 | Base amounts use the rate stored on the expense. They never change when new rates arrive. | core (D11) |
 | I13 | One expense for each recurring bill and occurrence date. | Unique index |
-| I14 | Item split: items plus tax plus tip equal the amount. | core (D21) |
-| I15 | Percent split inputs sum to 100. Weights are greater than 0. | core |
+| I14 | Item split: items minus discount, plus tax that is not included, plus tip equal the amount. | core (D21) |
+| I15 | Percent split inputs sum to 100. Each weight is 0 or more. The sum of weights is greater than 0. | core |
 | I16 | A rollback target belongs to the same entity and group. | API |
 | I17 | The sum of all balances in a group is 0. | core property test |
 

@@ -1,0 +1,325 @@
+import { EVENT_TYPES } from '@balance/schema';
+import { describe, expect, it } from 'vitest';
+import { validateStateInvariants } from '../../src/index';
+import {
+  body,
+  expensePayload,
+  KIND,
+  memberPayload,
+  rollbackBody,
+  settlementPayload,
+  uid,
+} from './builders';
+import { attachmentPayload, IDS, presetPayload, recurringPayload, richGroup } from './fixture';
+
+const covered = new Set<string>();
+function eventTest(type: string, fn: () => void) {
+  covered.add(type);
+  it(type, () => {
+    fn();
+  });
+}
+
+describe('one test for each event type', () => {
+  eventTest('group.created', () => {
+    const { log } = richGroup();
+    expect(log.state.group?.version).toBe(1);
+    expect(log.state.group?.data.base_currency).toBe('EUR');
+    expect(log.state.groupId).toBe(log.events[0]?.group_id);
+  });
+
+  eventTest('group.updated', () => {
+    const { log } = richGroup();
+    const groupId = log.state.group?.id ?? '';
+    log.add(groupId, body('group.updated', { name: 'Flat 4', time_zone: 'Europe/London' }));
+    expect(log.state.group?.data).toEqual({
+      name: 'Flat 4',
+      base_currency: 'EUR',
+      time_zone: 'Europe/London',
+    });
+    expect(log.state.group?.version).toBe(2);
+  });
+
+  eventTest('member.added', () => {
+    const { log } = richGroup();
+    const cy = uid(KIND.member, 3);
+    log.add(cy, body('member.added', memberPayload('Cy', '2026-02-01')));
+    expect(log.state.members[cy]).toMatchObject({
+      version: 1,
+      archived: false,
+      data: { name: 'Cy' },
+    });
+  });
+
+  eventTest('member.updated', () => {
+    const { log, ben } = richGroup();
+    const handles = [{ provider: 'paypal', value: 'ben' }];
+    log.add(ben, body('member.updated', { name: 'Benjamin', payment_handles: handles }));
+    expect(log.state.members[ben]?.data).toMatchObject({
+      name: 'Benjamin',
+      payment_handles: handles,
+    });
+    expect(log.state.members[ben]?.data.periods).toHaveLength(1);
+  });
+
+  eventTest('member.period_changed', () => {
+    const { log, ben } = richGroup();
+    const periods = [
+      { join_date: '2026-01-01', leave_date: '2026-03-31' },
+      { join_date: '2026-06-01', leave_date: null },
+    ];
+    log.add(ben, body('member.period_changed', { periods }));
+    expect(log.state.members[ben]?.data.periods).toEqual(periods);
+  });
+
+  eventTest('member.archived', () => {
+    const { log, ben } = richGroup();
+    log.add(ben, body('member.archived', { reason: 'manual' }));
+    expect(log.state.members[ben]).toMatchObject({ archived: true, archiveReason: 'manual' });
+  });
+
+  eventTest('expense.created', () => {
+    const { log } = richGroup();
+    expect(log.state.expenses[IDS.expense]).toMatchObject({ version: 1, deleted: false });
+  });
+
+  eventTest('expense.updated', () => {
+    const { log, ana, ben } = richGroup();
+    log.add(IDS.expense, body('expense.updated', expensePayload(-300, ben, [[ana, -300]])));
+    expect(log.state.expenses[IDS.expense]?.data.amount).toBe(-300);
+    expect(log.state.expenses[IDS.expense]?.version).toBe(2);
+  });
+
+  eventTest('expense.rate_confirmed', () => {
+    const { log, ana, ben } = richGroup();
+    const id = uid(KIND.entity, 200);
+    const payload = {
+      ...expensePayload(10000, ana, [
+        [ana, 5000],
+        [ben, 5000],
+      ]),
+      currency: 'USD',
+      rate: '0.86',
+      rate_source: 'provisional',
+      base_amount: 8600,
+      payers: [{ member_id: ana, amount: 10000, base_amount: 8600 }],
+      shares: [
+        { member_id: ana, amount: 5000, base_amount: 4300 },
+        { member_id: ben, amount: 5000, base_amount: 4300 },
+      ],
+    };
+    log.add(id, body('expense.created', payload));
+    const confirm = {
+      rate: '0.8571',
+      base_amount: 8571,
+      payers: [{ member_id: ana, base_amount: 8571 }],
+      shares: [
+        { member_id: ana, base_amount: 4286 },
+        { member_id: ben, base_amount: 4285 },
+      ],
+    };
+    const stored = log.add(id, body('expense.rate_confirmed', confirm), { baseVersion: 0 });
+    expect(stored.conflict).toBe(false);
+    const data = log.state.expenses[id]?.data;
+    expect(data).toMatchObject({ rate: '0.8571', rate_source: 'provider', base_amount: 8571 });
+    expect(data?.shares.map((s) => s.base_amount)).toEqual([4286, 4285]);
+    // A second confirmation finds a provider rate: no change, version still moves.
+    log.add(id, body('expense.rate_confirmed', { ...confirm, rate: '0.9' }));
+    expect(log.state.expenses[id]?.data.rate).toBe('0.8571');
+    expect(log.state.expenses[id]?.version).toBe(3);
+  });
+
+  eventTest('expense.deleted', () => {
+    const { log } = richGroup();
+    log.add(IDS.expense, body('expense.deleted'));
+    expect(log.state.expenses[IDS.expense]).toMatchObject({ deleted: true, version: 2 });
+  });
+
+  eventTest('expense.restored', () => {
+    const { log } = richGroup();
+    log.add(IDS.expense, body('expense.deleted'));
+    log.add(IDS.expense, body('expense.restored'));
+    expect(log.state.expenses[IDS.expense]).toMatchObject({ deleted: false, version: 3 });
+  });
+
+  eventTest('settlement.created', () => {
+    const { log } = richGroup();
+    expect(log.state.settlements[IDS.settlement]).toMatchObject({ version: 1, deleted: false });
+  });
+
+  eventTest('settlement.updated', () => {
+    const { log, ana, ben } = richGroup();
+    log.add(IDS.settlement, body('settlement.updated', settlementPayload(ben, ana, 150)));
+    expect(log.state.settlements[IDS.settlement]?.data.amount).toBe(150);
+  });
+
+  eventTest('settlement.deleted', () => {
+    const { log } = richGroup();
+    log.add(IDS.settlement, body('settlement.deleted'));
+    expect(log.state.settlements[IDS.settlement]?.deleted).toBe(true);
+  });
+
+  eventTest('settlement.restored', () => {
+    const { log } = richGroup();
+    log.add(IDS.settlement, body('settlement.deleted'));
+    log.add(IDS.settlement, body('settlement.restored'));
+    expect(log.state.settlements[IDS.settlement]).toMatchObject({ deleted: false, version: 3 });
+  });
+
+  eventTest('preset.created', () => {
+    const { log } = richGroup();
+    expect(log.state.presets[IDS.preset]?.data.split.method).toBe('percent');
+  });
+
+  eventTest('preset.updated', () => {
+    const { log, ana, ben } = richGroup();
+    log.add(IDS.preset, body('preset.updated', presetPayload(ben, ana, 'Rent 2')));
+    expect(log.state.presets[IDS.preset]?.data.name).toBe('Rent 2');
+  });
+
+  eventTest('preset.deleted', () => {
+    const { log } = richGroup();
+    log.add(IDS.preset, body('preset.deleted'));
+    expect(log.state.presets[IDS.preset]?.deleted).toBe(true);
+  });
+
+  eventTest('recurring.created', () => {
+    const { log } = richGroup();
+    expect(log.state.recurring[IDS.recurring]).toMatchObject({ paused: false, deleted: false });
+  });
+
+  eventTest('recurring.updated', () => {
+    const { log, ana, ben } = richGroup();
+    log.add(IDS.recurring, body('recurring.updated', recurringPayload(ben, ana, 6000)));
+    expect(log.state.recurring[IDS.recurring]?.data.amount).toBe(6000);
+  });
+
+  eventTest('recurring.paused', () => {
+    const { log } = richGroup();
+    log.add(IDS.recurring, body('recurring.paused'));
+    expect(log.state.recurring[IDS.recurring]?.paused).toBe(true);
+  });
+
+  eventTest('recurring.resumed', () => {
+    const { log } = richGroup();
+    log.add(IDS.recurring, body('recurring.paused'));
+    log.add(IDS.recurring, body('recurring.resumed', { resume_from: '2026-05-01' }));
+    expect(log.state.recurring[IDS.recurring]).toMatchObject({
+      paused: false,
+      resumeFrom: '2026-05-01',
+    });
+  });
+
+  eventTest('recurring.deleted', () => {
+    const { log } = richGroup();
+    log.add(IDS.recurring, body('recurring.deleted'));
+    expect(log.state.recurring[IDS.recurring]?.deleted).toBe(true);
+  });
+
+  eventTest('category.created', () => {
+    const { log } = richGroup();
+    expect(log.state.categories[IDS.category]?.data).toEqual({ name: 'Pets', icon: 'paw' });
+  });
+
+  eventTest('category.updated', () => {
+    const { log } = richGroup();
+    log.add(IDS.category, body('category.updated', { name: 'Animals', icon: 'paw' }));
+    expect(log.state.categories[IDS.category]?.data.name).toBe('Animals');
+  });
+
+  eventTest('category.archived', () => {
+    const { log } = richGroup();
+    log.add(IDS.category, body('category.archived'));
+    expect(log.state.categories[IDS.category]?.archived).toBe(true);
+  });
+
+  eventTest('attachment.added', () => {
+    const { log } = richGroup();
+    log.add(
+      uid(KIND.entity, 300),
+      body('attachment.added', attachmentPayload('settlement', IDS.settlement)),
+    );
+    expect(log.state.attachments[IDS.attachment]?.data.owner_id).toBe(IDS.expense);
+    expect(log.state.attachments[uid(KIND.entity, 300)]?.removed).toBe(false);
+  });
+
+  eventTest('attachment.removed', () => {
+    const { log } = richGroup();
+    log.add(IDS.attachment, body('attachment.removed'));
+    expect(log.state.attachments[IDS.attachment]?.removed).toBe(true);
+  });
+
+  eventTest('import.committed', () => {
+    const { log, ana } = richGroup();
+    const m = uid(KIND.member, 50);
+    const x = uid(KIND.entity, 500);
+    log.add(m, body('member.added', memberPayload('Imported')), { batchId: IDS.batch });
+    log.add(
+      x,
+      body(
+        'expense.created',
+        expensePayload(900, m, [
+          [m, 450],
+          [ana, 450],
+        ]),
+      ),
+      {
+        batchId: IDS.batch,
+      },
+    );
+    expect(log.state.members[m]).toBeUndefined();
+    expect(Object.keys(log.state.stagedBatches)).toEqual([IDS.batch]);
+    log.add(
+      IDS.batch,
+      body('import.committed', {
+        source: 'splitwise',
+        file_sha256: 'b'.repeat(64),
+        event_count: 2,
+      }),
+      { batchId: IDS.batch },
+    );
+    expect(log.state.members[m]?.batchId).toBe(IDS.batch);
+    expect(log.state.expenses[x]?.lastSeq).toBe(log.nextSeq - 2);
+    expect(log.state.batches[IDS.batch]?.entities).toEqual([
+      { type: 'member', id: m },
+      { type: 'expense', id: x },
+    ]);
+    expect(log.state.stagedBatches).toEqual({});
+  });
+
+  eventTest('entity.rolled_back', () => {
+    const { log } = richGroup();
+    const target = log.events.find((e) => e.entity_id === IDS.category);
+    log.add(IDS.category, body('category.updated', { name: 'Animals', icon: 'paw' }));
+    log.add(IDS.category, rollbackBody('category', target?.id ?? ''));
+    expect(log.state.categories[IDS.category]).toMatchObject({
+      version: 3,
+      data: { name: 'Pets' },
+    });
+  });
+
+  eventTest('batch.rolled_back', () => {
+    const { log } = richGroup();
+    const m = uid(KIND.member, 50);
+    log.add(m, body('member.added', memberPayload('Imported')), { batchId: IDS.batch });
+    log.add(
+      IDS.batch,
+      body('import.committed', {
+        source: 'splitwise',
+        file_sha256: 'b'.repeat(64),
+        event_count: 1,
+      }),
+    );
+    log.add(IDS.batch, body('batch.rolled_back', { target_batch_id: IDS.batch }));
+    expect(log.state.members[m]).toMatchObject({
+      archived: true,
+      archiveReason: 'import_rollback',
+    });
+    expect(log.state.batches[IDS.batch]?.rolledBack).toBe(true);
+  });
+
+  it('covers every event type in the catalogue, and every state is valid', () => {
+    expect([...covered].sort()).toEqual([...EVENT_TYPES].sort());
+    expect(validateStateInvariants(richGroup().log.state)).toEqual([]);
+  });
+});

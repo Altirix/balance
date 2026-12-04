@@ -1,0 +1,55 @@
+/** Invariant IDs from the data model invariants table (section 7). */
+export type InvariantId =
+  'I04' | 'I05' | 'I06' | 'I07' | 'I08' | 'I10' | 'I11' | 'I12' | 'I14' | 'I15' | 'I17';
+
+/** One failed invariant check. */
+export interface InvariantViolation {
+  readonly invariant: InvariantId;
+  readonly message: string;
+}
+
+/** Stable reasons for a rejected event. */
+export type ProjectionErrorCode =
+  | 'WRONG_GROUP'
+  | 'GROUP_NOT_CREATED'
+  | 'SEQ_GAP'
+  | 'OPTIMISTIC_STATE'
+  | 'UNKNOWN_ENTITY'
+  | 'ENTITY_EXISTS'
+  | 'ENTITY_DELETED'
+  | 'VERSION_MISMATCH'
+  | 'UNKNOWN_REFERENCE'
+  | 'ROLLBACK_TARGET_INVALID'
+  | 'BATCH_INVALID'
+  | 'INVARIANT_VIOLATION';
+
+/** Error thrown when an event cannot apply. The input state is never changed. */
+export class ProjectionError extends Error {
+  readonly code: ProjectionErrorCode;
+  readonly eventId: string | null;
+  readonly violations: readonly InvariantViolation[];
+
+  constructor(
+    code: ProjectionErrorCode,
+    message: string,
+    eventId: string | null = null,
+    violations: readonly InvariantViolation[] = [],
+  ) {
+    super(`${code}: ${message}`);
+    this.name = 'ProjectionError';
+    this.code = code;
+    this.eventId = eventId;
+    this.violations = violations;
+  }
+}
+
+/** Throws `INVARIANT_VIOLATION` when the list is not empty. */
+export function throwIfViolations(
+  violations: readonly InvariantViolation[],
+  eventId: string,
+): void {
+  if (violations.length > 0) {
+    const text = violations.map((v) => `${v.invariant} ${v.message}`).join('; ');
+    throw new ProjectionError('INVARIANT_VIOLATION', text, eventId, violations);
+  }
+}

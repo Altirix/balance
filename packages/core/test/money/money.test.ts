@@ -128,7 +128,7 @@ describe('arithmetic', () => {
         if (Math.abs(total) > MONEY_MAX_ABS) return;
         expect(subtract(add(mx, my), my)).toEqual(mx);
         expect(negate(negate(mx))).toEqual(mx);
-        expect(compare(mx, my)).toBe(-compare(my, mx));
+        expect(compare(mx, my) + compare(my, mx)).toBe(0);
       }),
     );
   });
