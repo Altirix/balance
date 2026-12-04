@@ -8,11 +8,14 @@ import {
   applyFilter,
   pageOf,
   useActivity,
+  type ActivityEntry,
   type FilterKey,
 } from '../../features/activity';
+import { prepareRollback, type PreparedRollback } from '../../features/activity/rollback';
 import { ActivityEntryCard } from './ActivityEntryCard';
+import { RollbackDialog } from './RollbackDialog';
 
-/** Activity tab: the log of changes, newest first, with filters and paging. View only in M1. */
+/** Activity tab: the log of changes, newest first, with filters, paging, and undo (F08). */
 export function Activity() {
   const a = t.activity;
   const session = useGroupSession();
@@ -21,6 +24,9 @@ export function Activity() {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState<PreparedRollback | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const memberId = session.status === 'ready' ? session.memberId : undefined;
 
   useEffect(() => {
     let live = true;
@@ -38,6 +44,19 @@ export function Activity() {
   );
   const shown = useMemo(() => pageOf(filtered, limit), [filtered, limit]);
 
+  /** Plans the undo on the state with pending changes, then shows the confirm step. */
+  function startUndo(entry: ActivityEntry) {
+    if (model === undefined || entry.undo?.kind !== 'available') return;
+    const prepared = prepareRollback(
+      model.state,
+      entry.undo.target,
+      model.timeZone,
+      entry.undo.versionAt,
+    );
+    setUnavailable(prepared === null);
+    setPreparing(prepared);
+  }
+
   function select(next: FilterKey) {
     setFilter(next);
     setLimit(PAGE_SIZE);
@@ -46,6 +65,7 @@ export function Activity() {
   return (
     <section aria-labelledby="screen-title" className="activity">
       <h1 id="screen-title">{a.title}</h1>
+      <p className="activity-hint">{a.undo.hint}</p>
       <div className="activity-chips" role="group" aria-label={a.filtersLabel}>
         {FILTER_KEYS.map((key) => (
           <button
@@ -60,6 +80,12 @@ export function Activity() {
         ))}
       </div>
 
+      {unavailable ? (
+        <p className="activity-notice" role="alert">
+          {a.undo.unavailable}
+        </p>
+      ) : null}
+
       {model === undefined ? null : filtered.length === 0 ? (
         <p className="activity-empty">{filter === 'all' ? a.empty : a.emptyFiltered}</p>
       ) : (
@@ -71,6 +97,7 @@ export function Activity() {
                 entry={entry}
                 timeZone={model.timeZone}
                 ownDeviceId={ownDeviceId}
+                {...(memberId === undefined ? {} : { onUndo: startUndo })}
               />
             ))}
           </ul>
@@ -85,6 +112,17 @@ export function Activity() {
           ) : null}
         </>
       )}
+
+      {preparing !== null && groupId !== undefined && memberId !== undefined ? (
+        <RollbackDialog
+          prepared={preparing}
+          groupId={groupId}
+          memberId={memberId}
+          confirmLabel={a.undo.confirm}
+          onDone={() => setPreparing(null)}
+          onCancel={() => setPreparing(null)}
+        />
+      ) : null}
     </section>
   );
 }

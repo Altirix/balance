@@ -49,6 +49,10 @@ export interface ExpenseDraft {
   split: SplitDraft;
   /** False while the split is the default. A date change then recomputes the participants. */
   splitTouched: boolean;
+  /** The preset the split came from (F07), or null. Saved as `preset_id`. */
+  presetId: string | null;
+  /** True once the person changed the split by hand. The form then stops re-applying the preset. */
+  presetEdited: boolean;
 }
 
 export interface ExpenseContext {
@@ -73,6 +77,8 @@ export function newExpenseDraft(input: {
     categoryId: categoryIdOf(DEFAULT_CATEGORY_KEY),
     split: newSplitDraft(input.participantIds),
     splitTouched: false,
+    presetId: null,
+    presetEdited: false,
   };
 }
 
@@ -106,6 +112,9 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
     categoryId: data.category_id,
     split: draftFromSplit(data.split, currency, labels),
     splitTouched: true,
+    presetId: data.preset_id,
+    // A saved split is never replaced by the preset on its own.
+    presetEdited: true,
   };
 }
 
@@ -201,7 +210,7 @@ export class ExpenseDraftError extends Error {}
 /**
  * Build the full expense state for `expense.created` or `expense.updated`.
  * Same-currency expense: rate 1, base amounts equal amounts (I12). `base` is the saved expense
- * when editing, so fields this form does not edit (preset, note, recurring link) stay.
+ * when editing, so fields this form does not edit (note, recurring link) stay.
  * Throws `ExpenseDraftError` when the draft is not valid or breaks an invariant.
  */
 export function buildExpensePayload(
@@ -225,6 +234,7 @@ export function buildExpensePayload(
     occurrence_date: null,
     note: null,
     ...base,
+    preset_id: draft.presetId,
     title: draft.title.trim(),
     expense_date: draft.date,
     category_id: draft.categoryId,

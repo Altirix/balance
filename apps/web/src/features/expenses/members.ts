@@ -1,28 +1,48 @@
-import type { MemberRecord, ProjectionState } from '@balance/core';
+import {
+  compareMemberIds,
+  defaultParticipants,
+  inactiveMembersIn,
+  isMemberActiveOn,
+  type MemberRecord,
+  type ProjectionState,
+} from '@balance/core';
+import { IsoDate } from '@balance/schema';
 
 export interface MemberOption {
   id: string;
   name: string;
 }
 
-/** True when the member is active on `date`, inclusive on both ends (D14, D15). */
-export function isActiveOn(member: MemberRecord, date: string): boolean {
-  if (member.archived) return false;
-  return member.data.periods.some(
-    (p) => p.join_date <= date && (p.leave_date === null || p.leave_date >= date),
-  );
-}
-
-/** Members in the order they were added. Member IDs are UUIDv7, so ID order is join order. */
+/** Members in canonical order (G5, same order as core). */
 function ordered(state: ProjectionState): MemberRecord[] {
-  return Object.values(state.members).sort((a, b) => (a.id < b.id ? -1 : 1));
+  return Object.values(state.members).sort((a, b) => compareMemberIds(a.id, b.id));
 }
 
-/** Default participants for an expense on `date` (D15). */
-export function activeMembersOn(state: ProjectionState, date: string): MemberOption[] {
-  return ordered(state)
-    .filter((m) => isActiveOn(m, date))
-    .map((m) => ({ id: m.id, name: m.data.name }));
+/** True for a date that core accepts. The date field gives "" while a date is half typed. */
+function isDate(date: string): boolean {
+  return IsoDate.safeParse(date).success;
+}
+
+/**
+ * IDs of the default participants of an expense on `date` (D15): the members active that day.
+ * Core `defaultParticipants`. An invalid date gives an empty list instead of an error.
+ */
+export function defaultParticipantIds(state: ProjectionState, date: string): string[] {
+  return isDate(date) ? [...defaultParticipants(state, date).memberIds] : [];
+}
+
+/**
+ * Members of the expense who are not active on its date (core `inactiveMembersIn`, D15). The
+ * expense is still allowed: the form shows a soft warning.
+ */
+export function inactiveOnDate(
+  state: ProjectionState,
+  date: string,
+  memberIds: readonly string[],
+): string[] {
+  if (!isDate(date)) return [];
+  const lines = memberIds.map((member_id) => ({ member_id }));
+  return inactiveMembersIn(state, { expense_date: date, payers: lines, shares: [] });
 }
 
 /** Every member who is not archived, for the payer picker. */
@@ -52,6 +72,6 @@ export function membersForSplit(
   alsoIds: readonly string[],
 ): MemberOption[] {
   return ordered(state)
-    .filter((m) => isActiveOn(m, date) || (!m.archived && alsoIds.includes(m.id)))
+    .filter((m) => isMemberActiveOn(m, date) || (!m.archived && alsoIds.includes(m.id)))
     .map((m) => ({ id: m.id, name: m.data.name }));
 }

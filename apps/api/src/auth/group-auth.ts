@@ -81,6 +81,10 @@ export function pinRequired(c: Context): Response {
  * acceptable because the budget is not what protects the token: a 128-bit token cannot be
  * guessed at any request rate, and the lookup compares a hash, so it leaks no timing about
  * the token. A request with no well-formed token is refused without a database read.
+ *
+ * PIN (D03, M2-14). When the group has a PIN, a valid token is not enough: the request must
+ * also carry the PIN grant of the device in `X-Pin-Grant`, else it gets `pinRequired` (403).
+ * Only the unlock route sets `requireGrant: false`.
  */
 export function groupAuth(
   db: Database,
