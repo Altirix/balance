@@ -1,0 +1,38 @@
+# Balance self-host stack. Phase 0: database and object storage only.
+# Later phases add the api, web, worker, caddy and scan services.
+# All settings come from the env files in ../config. No secrets here.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    env_file: ../config/postgres.env
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    env_file: ../config/minio.env
+    restart: unless-stopped
+    volumes:
+      - miniodata:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  miniodata:
