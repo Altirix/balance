@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { MAX_MEMBER_NAME_LENGTH } from '@balance/schema';
 import { setSelectedMember } from '../../db/identity';
 import type { GroupRow } from '../../db/schema';
 import { dateInZone, deviceTimeZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { activeMembers, addMeToGroup, loadState, type MemberChoice } from '../../group/local';
+import { nameProblem } from '../../group/name-check';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import './who-are-you.css';
@@ -74,9 +76,15 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
       await addMeToGroup(group.group_id, name);
       done();
     } catch (e) {
-      setError(
-        e instanceof Error && e.message === 'Invalid member name' ? s.errorName : s.errorFailed,
-      );
+      if (e instanceof Error && e.message === 'Invalid member name') {
+        setError(
+          nameProblem(name, MAX_MEMBER_NAME_LENGTH) === 'chars'
+            ? s.errorNameChars
+            : s.errorName(MAX_MEMBER_NAME_LENGTH),
+        );
+      } else {
+        setError(s.errorFailed);
+      }
       setBusy(false);
     }
   }
@@ -128,7 +136,7 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
               className="input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              maxLength={100}
+              maxLength={MAX_MEMBER_NAME_LENGTH}
               autoComplete="given-name"
               autoCapitalize="words"
               ref={nameRef}

@@ -163,7 +163,9 @@ export const expenses = {
           ? `Amount: ${currency} has no decimals. Remove the decimals.`
           : `Amount: use at most ${digits} decimals for ${currency}.`,
       title: 'Description: enter a short description.',
-      titleLong: 'Description: use 200 characters or fewer.',
+      titleLong: (max: number) => `Description: use ${max} characters or fewer.`,
+      titleChars:
+        'Description: remove hidden or special characters. Use plain letters, numbers, and emoji.',
       date: 'Date: enter a valid date.',
       payer: 'Paid by: choose who paid.',
     },
@@ -208,6 +210,7 @@ export const expenses = {
     lines: 'Items',
     emptyLines: 'No items yet. Add the first item.',
     add: 'Add item',
+    limitReached: (max: number) => `You can add up to ${max} items.`,
     name: 'Item name',
     price: 'Price',
     nameDefault: (n: number) => `Item ${n}`,

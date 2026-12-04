@@ -207,13 +207,100 @@ describe('push', () => {
     expect(await outbox(a.db)).toEqual([]);
   });
 
-  it('a 413 for a single event is a quota error: data stays, the pill shows an error', async () => {
+  it('batch_too_large for a single event rejects that event with a reason; others go on', async () => {
+    const big = settle(1);
+    const fine = settle(2);
+    await queue(a.db, big);
+    await queue(a.db, fine);
+    w.server.script = [
+      { status: 413, code: 'batch_too_large' },
+      { status: 413, code: 'batch_too_large' },
+    ];
+    const engine = engineFor(w, a);
+    expect(await engine.syncNow()).toBe('done');
+    const rows = await outbox(a.db);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: big.id,
+      state: 'rejected',
+      error_code: 'EVENT_TOO_LARGE',
+    });
+    expect(rows[0]?.error).toEqual(expect.any(String));
+    expect(w.server.log.at(-1)?.id).toBe(fine.id);
+  });
+
+  it('quota_exceeded stops the push, keeps the outbox, shows a notice, and still pulls', async () => {
     await queue(a.db, settle(1));
-    w.server.maxBatch = 0;
+    w.server.script = [{ status: 413, code: 'quota_exceeded' }];
     const engine = engineFor(w, a);
     expect(await engine.syncNow()).toBe('failed');
-    expect(engine.status.get()).toMatchObject({ problem: 'quota', error: true });
+    expect(engine.status.get()).toMatchObject({ problem: 'quota', error: true, nextRetryAt: null });
     expect((await outbox(a.db)).map((r) => r.state)).toEqual(['pending']);
+    expect(w.server.requests.map((r) => r.kind)).toEqual(['push', 'pull']);
+    // No push on a quiet trigger; a deliberate retry tries again.
+    const pushes = () => w.server.requests.filter((r) => r.kind === 'push').length;
+    await engine.syncNow('periodic');
+    expect(pushes()).toBe(1);
+    expect(engine.status.get().problem).toBe('quota');
+    expect(await engine.syncNow('retry')).toBe('done');
+    expect(pushes()).toBe(2);
+    expect(await outbox(a.db)).toEqual([]);
+    engine.stop();
+  });
+
+  it('instance_full keeps the outbox and retries later with backoff', async () => {
+    await queue(a.db, settle(1));
+    w.server.script = [{ status: 413, code: 'instance_full' }];
+    const engine = engineFor(w, a);
+    expect(await engine.syncNow()).toBe('failed');
+    const status = engine.status.get();
+    expect(status).toMatchObject({ problem: 'instance_full', error: true, failures: 1 });
+    expect(status.nextRetryAt).not.toBeNull();
+    expect((await outbox(a.db)).map((r) => r.state)).toEqual(['pending']);
+    expect(await engine.syncNow('backoff')).toBe('done');
+    expect(engine.status.get()).toMatchObject({ problem: null, error: false });
+    engine.stop();
+  });
+
+  it('data_rejected splits the batch and rejects only the event the server cannot store', async () => {
+    const good1 = settle(1);
+    const bad = settle(2);
+    const good2 = settle(3);
+    for (const e of [good1, bad, good2]) await queue(a.db, e);
+    w.server.unstorableIds.add(bad.id);
+    const engine = engineFor(w, a);
+    expect(await engine.syncNow()).toBe('done');
+    const rows = await outbox(a.db);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: bad.id, state: 'rejected', error_code: 'DATA_REJECTED' });
+    expect(rows[0]?.error).toEqual(expect.any(String));
+    expect(w.server.log.slice(-2).map((e) => e.id)).toEqual([good1.id, good2.id]);
+  });
+
+  it('keeps entity_version and server_ts from the push reply on a confirmed row', async () => {
+    const e1 = settle(1);
+    await queue(a.db, e1);
+    const engine = engineFor(w, a);
+    // The pull is cut off, so the row stays `confirmed` and holds what the push reply said.
+    w.server.script = ['ok', { status: 503 }];
+    await engine.syncNow();
+    const row = (await outbox(a.db))[0];
+    expect(row).toMatchObject({ state: 'confirmed', entity_version: 1 });
+    expect(row?.server_ts).toBe(w.server.log.at(-1)?.server_ts);
+    engine.stop();
+  });
+
+  it('clock_ahead shows the clock notice once; dismissing keeps it away', async () => {
+    w.server.clockAhead = true;
+    await queue(a.db, settle(1));
+    const engine = engineFor(w, a);
+    await engine.syncNow();
+    expect(engine.status.get().clockAhead).toBe(true);
+    await engine.dismissClockNotice();
+    expect(engine.status.get().clockAhead).toBe(false);
+    await queue(a.db, settle(2));
+    await engine.syncNow();
+    expect(engine.status.get().clockAhead).toBe(false);
     engine.stop();
   });
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MAX_ITEM_LABEL_LENGTH, MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
@@ -65,7 +66,9 @@ export function ItemEditor(props: ItemEditorProps) {
     });
   };
 
+  const atLineLimit = items.lines.length >= MAX_RECEIPT_ITEMS;
   const addLine = () => {
+    if (atLineLimit) return;
     const line = newItemLine();
     setLines([...items.lines, line]);
     setEditingFor(line.id, true);
@@ -163,7 +166,7 @@ export function ItemEditor(props: ItemEditorProps) {
                       id={`item-name-${line.id}`}
                       className="input"
                       value={line.name}
-                      maxLength={200}
+                      maxLength={MAX_ITEM_LABEL_LENGTH}
                       onChange={(e) => patchLine(line.id, { name: e.target.value })}
                     />
                   </div>
@@ -188,9 +191,20 @@ export function ItemEditor(props: ItemEditorProps) {
           );
         })}
       </ul>
-      <button type="button" className="button button--secondary button--block" onClick={addLine}>
+      <button
+        type="button"
+        className="button button--secondary button--block"
+        onClick={addLine}
+        disabled={atLineLimit}
+        aria-describedby={atLineLimit ? 'item-limit' : undefined}
+      >
         {s.add}
       </button>
+      {atLineLimit ? (
+        <p id="item-limit" className="field__hint" role="status">
+          {s.limitReached(MAX_RECEIPT_ITEMS)}
+        </p>
+      ) : null}
 
       <div className="stack item-extras">
         <MoneyField

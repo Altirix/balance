@@ -1,10 +1,22 @@
-import { ClientEvent, newId } from '@balance/schema';
+import { ClientEvent, isKnownTimeZone, newId } from '@balance/schema';
 
 /** Event schema version written by this client. */
 export const EVENT_SCHEMA_VERSION = 1;
 
+/** Time zone used when the wanted one is not known. */
+const FALLBACK_TIME_ZONE = 'UTC';
+
 /** Calendar date `YYYY-MM-DD` of an instant in an IANA time zone (D28). */
 export function dateInZone(timeZone: string, at: Date = new Date()): string {
+  try {
+    return formatDate(timeZone, at);
+  } catch {
+    // An unknown zone name makes Intl throw. Use UTC so a screen never fails on a date.
+    return formatDate(FALLBACK_TIME_ZONE, at);
+  }
+}
+
+function formatDate(timeZone: string, at: Date): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
@@ -15,12 +27,13 @@ export function dateInZone(timeZone: string, at: Date = new Date()): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** The device time zone, or UTC when the browser does not tell. */
+/** The device time zone, or UTC when the browser does not tell or the name is not known. */
 export function deviceTimeZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zone && isKnownTimeZone(zone) ? zone : FALLBACK_TIME_ZONE;
   } catch {
-    return 'UTC';
+    return FALLBACK_TIME_ZONE;
   }
 }
 

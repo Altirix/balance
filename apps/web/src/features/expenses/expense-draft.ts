@@ -5,7 +5,15 @@ import {
   type InvariantViolation,
   type ShareLine,
 } from '@balance/core';
-import { ExpenseCreatedPayload, IsoDate, ItemId, newId, type Item } from '@balance/schema';
+import {
+  ExpenseCreatedPayload,
+  IsoDate,
+  ItemId,
+  MAX_TITLE_LENGTH,
+  newId,
+  type Item,
+} from '@balance/schema';
+import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
 import { DEFAULT_CATEGORY_KEY, categoryIdOf } from './categories';
 import { amountToInputText } from './format';
@@ -101,7 +109,7 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
   };
 }
 
-export type TitleError = 'title' | 'titleLong';
+export type TitleError = 'title' | 'titleLong' | 'titleChars';
 
 export interface ExpenseEvaluation {
   /** Signed total in minor units, or null while the amount field is not valid. */
@@ -132,7 +140,8 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
   const title = draft.title.trim();
   let titleError: TitleError | null = null;
   if (title === '') titleError = 'title';
-  else if (title.length > 200) titleError = 'titleLong';
+  else if ([...title].length > MAX_TITLE_LENGTH) titleError = 'titleLong';
+  else if (nameProblem(title, MAX_TITLE_LENGTH) === 'chars') titleError = 'titleChars';
   const dateError = !IsoDate.safeParse(draft.date).success;
   const several = draft.payers.several;
   const payerError = !several && !ctx.groupMemberIds.includes(draft.payerId);

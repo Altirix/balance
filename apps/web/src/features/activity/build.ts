@@ -415,6 +415,16 @@ function groupItems(items: readonly Item[], index: Map<string, Located>, ctx: Li
   return entries;
 }
 
+/** A confirmed outbox event shows the server time and entity version the push reply gave. */
+function withServerFacts(event: LooseEvent, row: OutboxRow): LooseEvent {
+  if (row.state !== 'confirmed') return event;
+  return {
+    ...event,
+    ...(row.server_ts ? { server_ts: row.server_ts } : {}),
+    ...(row.entity_version ? { entity_version: row.entity_version } : {}),
+  };
+}
+
 /**
  * Builds the feed, newest first: confirmed events in seq order, then pending outbox events in
  * local order. Versions come from the core entity histories, so a diff compares the entity
@@ -436,7 +446,7 @@ export function buildActivity(input: ActivityInput): ActivityModel {
   const items: Item[] = [
     ...input.events.map((event) => ({ event, pending: false })),
     ...rows.map((row, i) => ({
-      event: pendingEvents[i] as LooseEvent,
+      event: withServerFacts(pendingEvents[i] as LooseEvent, row),
       pending: row.state !== 'confirmed',
     })),
   ];

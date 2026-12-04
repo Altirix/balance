@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
 import type { z } from 'zod';
-import { ClientEvent, MAX_PULL_LIMIT, MAX_PUSH_EVENTS, newId, PullResponse } from '@balance/schema';
+import {
+  ClientEvent,
+  MAX_PULL_LIMIT,
+  MAX_PUSH_EVENTS,
+  newId,
+  PullResponse,
+  PushRejectedResponse,
+  PushResponse,
+} from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
@@ -16,7 +24,6 @@ import {
   openTestDb,
   type TestDb,
 } from '../db/helpers';
-import { PushRejectedResponseWire, PushResponseWire } from '../wire';
 
 const UNAUTHORIZED = {
   error: { code: 'unauthorized', message: 'Missing or invalid group token.' },
@@ -67,13 +74,10 @@ async function push(g: TestGroup, events: unknown[], token = g.token): Promise<R
   });
 }
 
-async function pushOk(
-  g: TestGroup,
-  events: ClientEvent[],
-): Promise<z.infer<typeof PushResponseWire>> {
+async function pushOk(g: TestGroup, events: ClientEvent[]): Promise<z.infer<typeof PushResponse>> {
   const res = await push(g, events);
   expect(res.status).toBe(200);
-  return PushResponseWire.parse(await res.json());
+  return PushResponse.parse(await res.json());
 }
 
 async function pull(g: TestGroup, query = ''): Promise<Response> {
@@ -214,7 +218,7 @@ describe('POST /v1/groups/:id/events', () => {
     ];
     const res = await push(g, batch);
     expect(res.status).toBe(422);
-    const body = PushRejectedResponseWire.parse(await res.json());
+    const body = PushRejectedResponse.parse(await res.json());
     expect(body.error.code).toBe('events_rejected');
     expect(body.head_seq).toBe(2);
     expect(body.results.map((r) => [r.status, r.code, r.seq])).toEqual([
@@ -245,7 +249,7 @@ describe('POST /v1/groups/:id/events', () => {
     for (const [event, code] of cases) {
       const res = await push(g, [event]);
       expect(res.status).toBe(422);
-      const body = PushRejectedResponseWire.parse(await res.json());
+      const body = PushRejectedResponse.parse(await res.json());
       expect(body.results[0]).toMatchObject({ status: 'invalid', code });
     }
     expect((await pullOk(g)).head_seq).toBe(2);
@@ -278,7 +282,7 @@ describe('POST /v1/groups/:id/events', () => {
     const empty = { id: newId() };
     const res = await push(g, [good, withSeq, empty] as ClientEvent[]);
     expect(res.status).toBe(422);
-    const body = PushRejectedResponseWire.parse(await res.json());
+    const body = PushRejectedResponse.parse(await res.json());
     expect(body.head_seq).toBe(2);
     expect(body.results.map((r) => [r.id, r.status])).toEqual([
       [good.id, 'aborted'],
@@ -304,8 +308,8 @@ describe('POST /v1/groups/:id/events', () => {
     expect(ra.status).toBe(200);
     expect(rb.status).toBe(200);
     const seqs = [
-      ...PushResponseWire.parse(await ra.json()).results,
-      ...PushResponseWire.parse(await rb.json()).results,
+      ...PushResponse.parse(await ra.json()).results,
+      ...PushResponse.parse(await rb.json()).results,
     ].map((r) => r.seq);
     expect([...seqs].sort((x, y) => x! - y!)).toEqual(Array.from({ length: 31 }, (_, i) => i + 3));
     const log = await pullAll(g);

@@ -1,13 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newId, type ClientEvent } from '@balance/schema';
+import { newId, PushRejectedResponse, PushResponse, type ClientEvent } from '@balance/schema';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { appendEvents, createGroupWithEvents, EventsRejectedError } from '../../src/db/event-store';
 import { groups } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import { createGroup, limitsWith, makeApp, oneMember, pull, push } from '../security/helpers';
-import { PushRejectedResponseWire, PushResponseWire } from '../wire';
 
 let t: TestDb;
 beforeAll(async () => {
@@ -27,8 +26,8 @@ describe('push results carry what the client needs to confirm an event', () => {
     const app = makeApp(t, limitsWith());
     const g = await createGroup(app);
     const e = oneMember(g, 'M1');
-    const first = PushResponseWire.parse(await (await push(app, g, [e])).json());
-    const again = PushResponseWire.parse(await (await push(app, g, [e])).json());
+    const first = PushResponse.parse(await (await push(app, g, [e])).json());
+    const again = PushResponse.parse(await (await push(app, g, [e])).json());
     expect(first.results[0]).toMatchObject({ status: 'inserted', entity_version: 1 });
     expect(again.results[0]).toMatchObject({ status: 'duplicate', entity_version: 1 });
     expect(first.results[0]?.server_ts).not.toBeNull();
@@ -47,7 +46,7 @@ describe('push results carry what the client needs to confirm an event', () => {
     const bad = raw(g.id, { author_member_id: newId() });
     const res = await push(app, g, [bad]);
     expect(res.status).toBe(422);
-    const body = PushRejectedResponseWire.parse(await res.json());
+    const body = PushRejectedResponse.parse(await res.json());
     expect(body.results[0]).toMatchObject({
       status: 'invalid',
       entity_version: null,
@@ -69,7 +68,7 @@ describe('client clocks (F6)', () => {
     const old = { ...oneMember(g, 'Old'), client_ts: '2020-01-01T00:00:00.000Z' };
     const res = await push(app, g, [future, near, old]);
     expect(res.status).toBe(200);
-    const body = PushResponseWire.parse(await res.json());
+    const body = PushResponse.parse(await res.json());
     expect(body.results.map((r) => [r.status, r.clock_ahead])).toEqual([
       ['inserted', true],
       ['inserted', false],
@@ -84,7 +83,7 @@ describe('client clocks (F6)', () => {
     // Order is the server seq, not the client time: the 2020 event has the highest seq.
     expect(page.events.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5]);
     // A retry says the same.
-    const again = PushResponseWire.parse(await (await push(app, g, [future])).json());
+    const again = PushResponse.parse(await (await push(app, g, [future])).json());
     expect(again.results[0]).toMatchObject({ status: 'duplicate', clock_ahead: true });
   });
 
@@ -92,7 +91,7 @@ describe('client clocks (F6)', () => {
     const app = makeApp(t, limitsWith({}, {}, { maxClientClockAheadSeconds: 10 }));
     const g = await createGroup(app);
     const e = { ...oneMember(g, 'Soon'), client_ts: at(60_000) };
-    const body = PushResponseWire.parse(await (await push(app, g, [e])).json());
+    const body = PushResponse.parse(await (await push(app, g, [e])).json());
     expect(body.results[0]?.clock_ahead).toBe(true);
   });
 });
@@ -140,7 +139,7 @@ describe('input the database cannot hold becomes a per-event result, never a 500
       const good = oneMember(g, 'Good');
       const res = await push(app, g, [good, make(g.id)]);
       expect(res.status).toBe(422);
-      const body = PushRejectedResponseWire.parse(await res.json());
+      const body = PushRejectedResponse.parse(await res.json());
       expect(body.results.map((r) => r.status)).toEqual(['aborted', 'invalid']);
       expect(body.results[1]?.code).toBe('INVARIANT_VIOLATION');
       expect((await push(app, g, [good])).status).toBe(200);
@@ -255,8 +254,8 @@ describe('id_reuse does not say where the ID is stored (F14)', () => {
     const r2 = await push(app, a, [changed]);
     expect(r1.status).toBe(422);
     expect(r2.status).toBe(422);
-    const x = PushRejectedResponseWire.parse(await r1.json()).results[0];
-    const y = PushRejectedResponseWire.parse(await r2.json()).results[0];
+    const x = PushRejectedResponse.parse(await r1.json()).results[0];
+    const y = PushRejectedResponse.parse(await r2.json()).results[0];
     expect({ ...x, id: '' }).toEqual({ ...y, id: '' });
     expect(x).toMatchObject({ status: 'id_reuse', code: 'ID_REUSE', seq: null });
   });

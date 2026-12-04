@@ -1,4 +1,5 @@
 import type { SplitErrorCode } from '@balance/core';
+import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { formatScaled, type AmountError } from '../../features/expenses/money-input';
@@ -26,7 +27,8 @@ export function amountMessage(error: AmountError, digits: number, currency: stri
 }
 
 export function titleMessage(error: TitleError): string {
-  return error === 'title' ? f.title : f.titleLong;
+  if (error === 'title') return f.title;
+  return error === 'titleChars' ? f.titleChars : f.titleLong(MAX_TITLE_LENGTH);
 }
 
 export function splitErrorMessage(code: SplitErrorCode): string {
