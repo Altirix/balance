@@ -36,7 +36,7 @@ M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/
 | M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | Done, verified. 975 core and schema tests. | Nothing |
 | M3-06 | Pull cursor and Server-Sent Events | Opus | In flight | Verify or redo |
 | M3-01 | Rate provider adapter (Frankfurter), `apps/worker` | Sonnet | In flight | Verify or redo |
-| M3-09 | Attachment upload API | Sonnet | In flight | Verify or redo |
+| M3-09 | Attachment upload API | Sonnet | Built. Its 112 new tests pass. The full API suite was not re-run, because the machine was overloaded. | Run the API suite on a quiet machine, then commit |
 | M3-04 | Provisional offline rates. Also: check settlements against the rate, and store the rate date. | Opus | In flight | Verify or redo |
 | M3-07 | Conflict resolution and notice | Opus | Not started | After M3-06. Much exists from M1. Confirm first. |
 | M3-05 | Multi-currency UI | Sonnet | Not started | After M3-03 and M3-01. Show the plain code when `currencyByCode` finds no entry. |
@@ -120,6 +120,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 | Last full green run | 2026-12-04, close of M2: 394 API, worker and schema tests, 349 web tests, 19 of 19 end-to-end. Core ran green before the M3-03 work started. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
+| Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
 | Playwright | Chromium is installed in the container. Do not run `playwright install` there. |
 
 ## 5. M3 plan

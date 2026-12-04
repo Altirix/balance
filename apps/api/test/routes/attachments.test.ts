@@ -1,0 +1,690 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import {
+  ATTACHMENT_SHA256_HEADER,
+  AttachmentUploadResponse,
+  MAX_ATTACHMENT_BYTES,
+  newId,
+} from '@balance/schema';
+import type { Hono } from 'hono';
+import { hashGroupToken, newGroupToken } from '../../src/auth/token';
+import { attachmentObjects, groups } from '../../src/db/schema/index';
+import { objectKey } from '../../src/storage/keys';
+import { createMemoryStorage, type MemoryStorage } from '../../src/storage/memory';
+import { StorageError, type ObjectStorage } from '../../src/storage/types';
+import * as f from '../attachments/fixtures';
+import { openTestDb, type TestDb } from '../db/helpers';
+import { createGroup, limitsWith, makeApp, push, oneMember, type Group } from '../security/helpers';
+import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
+import type { LimitsConfig } from '../../src/config';
+
+const UNAUTHORIZED = {
+  error: { code: 'unauthorized', message: 'Missing or invalid group token.' },
+};
+
+let t: TestDb;
+let storage: MemoryStorage;
+let app: Hono;
+
+function build(
+  limits: LimitsConfig = PERMISSIVE_TEST_LIMITS,
+  store: ObjectStorage = storage,
+): Hono {
+  return makeApp(t, limits, { storage: store });
+}
+
+beforeEach(async () => {
+  t = await openTestDb();
+  storage = createMemoryStorage();
+  app = build();
+});
+
+afterEach(async () => {
+  if (!t.client.closed) await t.client.close();
+});
+
+interface PutOptions {
+  type?: string | null;
+  sha?: string | null;
+  token?: string;
+  grant?: string;
+  groupInPath?: string;
+  headers?: Record<string, string>;
+  body?: RequestInit['body'];
+}
+
+function put(a: Hono, g: Group, attId: string, bytes: Uint8Array, o: PutOptions = {}) {
+  const headers: Record<string, string> = { authorization: `Bearer ${o.token ?? g.token}` };
+  if (o.type !== null) headers['content-type'] = o.type ?? 'image/webp';
+  if (o.sha !== null) headers[ATTACHMENT_SHA256_HEADER] = o.sha ?? f.sha256(bytes);
+  if (o.grant !== undefined) headers['x-pin-grant'] = o.grant;
+  return a.request(`/v1/groups/${o.groupInPath ?? g.id}/attachments/${attId}`, {
+    method: 'PUT',
+    headers: { ...headers, ...o.headers },
+    body: o.body === undefined ? bytes : o.body,
+    ...(o.body instanceof ReadableStream ? { duplex: 'half' } : {}),
+  } as RequestInit);
+}
+
+function get(
+  a: Hono,
+  g: Group,
+  attId: string,
+  o: Pick<PutOptions, 'token' | 'grant' | 'groupInPath'> = {},
+) {
+  const headers: Record<string, string> = { authorization: `Bearer ${o.token ?? g.token}` };
+  if (o.grant !== undefined) headers['x-pin-grant'] = o.grant;
+  return a.request(`/v1/groups/${o.groupInPath ?? g.id}/attachments/${attId}`, { headers });
+}
+
+async function code(res: Response): Promise<string> {
+  return ((await res.json()) as { error: { code: string } }).error.code;
+}
+
+async function rows(groupId?: string) {
+  const all = await t.db.select().from(attachmentObjects);
+  return groupId === undefined ? all : all.filter((r) => r.groupId === groupId);
+}
+
+/** A valid WebP of exactly `size` bytes (`size` must be even and at least 40). */
+const bigWebp = (size: number): Uint8Array => f.webp(800, 600, size - 30);
+
+/** A body of `size` bytes that starts like a WebP. Only for tests that refuse it by size. */
+function oversized(size: number): Uint8Array {
+  const out = new Uint8Array(size);
+  out.set(f.webp());
+  return out;
+}
+
+describe('upload: happy path', () => {
+  it('stores a WebP, answers 201 with its facts, and writes the ledger row', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.webp(1200, 900);
+    const res = await put(app, g, id, file);
+    expect(res.status).toBe(201);
+    expect(AttachmentUploadResponse.parse(await res.json())).toEqual({
+      attachment_id: id,
+      mime: 'image/webp',
+      bytes: file.length,
+      width: 1200,
+      height: 900,
+      sha256: f.sha256(file),
+    });
+    // The key is built from the two IDs only.
+    expect(storage.keys()).toEqual([`${g.id}/${id}`]);
+    expect(await storage.head(`${g.id}/${id}`)).toEqual({
+      bytes: file.length,
+      contentType: 'image/webp',
+    });
+    const [row] = await rows(g.id);
+    expect(row).toMatchObject({
+      attachmentId: id,
+      bytes: file.length,
+      mime: 'image/webp',
+      width: 1200,
+      height: 900,
+    });
+    expect(Buffer.from(row!.sha256).toString('hex')).toBe(f.sha256(file));
+  });
+
+  it('stores a JPEG', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.jpeg(1600, 1600);
+    const res = await put(app, g, id, file, { type: 'image/jpeg' });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { width: number }).width).toBe(1600);
+  });
+
+  it('accepts a type with parameters and a different letter case', async () => {
+    const g = await createGroup(app);
+    const res = await put(app, g, newId(), f.webp(), { type: 'Image/WebP; charset=binary' });
+    expect(res.status).toBe(201);
+  });
+
+  it('accepts a file above the JSON body limit, up to MAX_ATTACHMENT_BYTES', async () => {
+    const g = await createGroup(app);
+    const file = bigWebp(MAX_ATTACHMENT_BYTES);
+    expect(file.length).toBe(MAX_ATTACHMENT_BYTES);
+    expect((await put(app, g, newId(), file)).status).toBe(201);
+  });
+});
+
+describe('upload: validation', () => {
+  it('refuses another content type with 415 and stores nothing', async () => {
+    const g = await createGroup(app);
+    for (const type of [
+      'image/png',
+      'image/gif',
+      'image/svg+xml',
+      'text/html',
+      'application/octet-stream',
+      null,
+    ]) {
+      const res = await put(app, g, newId(), f.webp(), { type });
+      expect(res.status, String(type)).toBe(415);
+      expect(await code(res)).toBe('unsupported_media_type');
+    }
+    expect(storage.keys()).toEqual([]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('refuses bytes that do not match the declared type (magic bytes)', async () => {
+    const g = await createGroup(app);
+    const cases: Array<[Uint8Array, string]> = [
+      [f.jpeg(), 'image/webp'],
+      [f.webp(), 'image/jpeg'],
+      [new TextEncoder().encode('<script>alert(1)</script>'), 'image/webp'],
+      [new TextEncoder().encode('\x89PNG\r\n\x1a\n' + 'x'.repeat(40)), 'image/jpeg'],
+      [new Uint8Array(0), 'image/webp'],
+    ];
+    for (const [bytes, type] of cases) {
+      const res = await put(app, g, newId(), bytes, { type });
+      expect(res.status).toBe(422);
+      expect(await code(res)).toBe('attachment_invalid');
+    }
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it('refuses a file that is cut off', async () => {
+    const g = await createGroup(app);
+    const file = f.webp();
+    const res = await put(app, g, newId(), file.subarray(0, file.length - 8));
+    expect(res.status).toBe(422);
+    expect(await code(res)).toBe('attachment_invalid');
+  });
+
+  it('refuses a hash that is not the one declared, and a missing or bad hash header', async () => {
+    const g = await createGroup(app);
+    const res = await put(app, g, newId(), f.webp(), { sha: 'a'.repeat(64) });
+    expect(res.status).toBe(422);
+    expect(await code(res)).toBe('attachment_hash_mismatch');
+    for (const sha of [null, 'A'.repeat(64), 'abc', 'g'.repeat(64)]) {
+      const bad = await put(app, g, newId(), f.webp(), { sha });
+      expect(bad.status).toBe(400);
+      expect(await code(bad)).toBe('invalid_request');
+    }
+    expect(await rows()).toEqual([]);
+  });
+
+  it('refuses an attachment ID that is not a UUIDv7', async () => {
+    const g = await createGroup(app);
+    for (const id of [
+      'abc',
+      '../x',
+      '00000000-0000-4000-8000-000000000000',
+      newId().toUpperCase(),
+    ]) {
+      const res = await put(app, g, encodeURIComponent(id), f.webp());
+      expect(res.status, id).toBe(400);
+    }
+  });
+
+  it.each([
+    ['webp EXIF', f.webpWithExif(), 'image/webp'],
+    ['webp XMP', f.webpWithXmp(), 'image/webp'],
+    ['webp ICC', f.webpWithIcc(), 'image/webp'],
+    ['jpeg EXIF', f.jpegWithExif(), 'image/jpeg'],
+    ['jpeg XMP', f.jpegWithXmp(), 'image/jpeg'],
+    ['jpeg ICC', f.jpegWithIcc(), 'image/jpeg'],
+    ['jpeg comment', f.jpegWithComment(), 'image/jpeg'],
+    [
+      'jpeg trailing data',
+      f.jpeg(100, 100, { trailing: new Uint8Array([1, 2, 3, 4]) }),
+      'image/jpeg',
+    ],
+  ])('refuses a file with metadata: %s', async (_name, bytes, type) => {
+    const g = await createGroup(app);
+    const res = await put(app, g, newId(), bytes, { type });
+    expect(res.status).toBe(422);
+    expect(await code(res)).toBe('attachment_has_metadata');
+    expect(storage.keys()).toEqual([]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('refuses a side over 1600 pixels, and accepts exactly 1600', async () => {
+    const g = await createGroup(app);
+    for (const [bytes, type] of [
+      [f.webp(1601, 100), 'image/webp'],
+      [f.webp(100, 1601), 'image/webp'],
+      [f.jpeg(1601, 100), 'image/jpeg'],
+      [f.jpeg(100, 4000), 'image/jpeg'],
+      [f.webpLossless(1601, 10), 'image/webp'],
+    ] as const) {
+      const res = await put(app, g, newId(), bytes, { type });
+      expect(res.status).toBe(422);
+      expect(await code(res)).toBe('attachment_dimensions');
+    }
+    expect((await put(app, g, newId(), f.webp(1600, 1600))).status).toBe(201);
+    // A zero size is a broken file, not a big one.
+    const zero = await put(app, g, newId(), f.jpeg(0, 10), { type: 'image/jpeg' });
+    expect(zero.status).toBe(422);
+    expect(await code(zero)).toBe('attachment_invalid');
+  });
+});
+
+describe('upload: size is enforced while streaming', () => {
+  const over = MAX_ATTACHMENT_BYTES + 1;
+
+  it('refuses a body over the limit that has a Content-Length', async () => {
+    const g = await createGroup(app);
+    const res = await put(app, g, newId(), oversized(over));
+    expect(res.status).toBe(413);
+    expect(await code(res)).toBe('attachment_too_large');
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it('refuses a body over the limit when Content-Length lies (says it is small)', async () => {
+    const g = await createGroup(app);
+    const res = await put(app, g, newId(), oversized(over), {
+      headers: { 'content-length': '200' },
+    });
+    expect(res.status).toBe(413);
+    expect(await code(res)).toBe('attachment_too_large');
+  });
+
+  it('refuses a streamed body with no Content-Length, and stops reading early', async () => {
+    const g = await createGroup(app);
+    let pulled = 0;
+    const chunk = new Uint8Array(64 * 1024);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += chunk.length;
+        controller.enqueue(chunk);
+        if (pulled > 100 * 1024 * 1024) controller.close(); // would be 100 MiB
+      },
+    });
+    const res = await put(app, g, newId(), chunk, { body, sha: 'a'.repeat(64) });
+    expect(res.status).toBe(413);
+    expect(await code(res)).toBe('attachment_too_large');
+    // Reading stopped soon after the limit: the limit plus a few chunks of read-ahead.
+    expect(pulled).toBeLessThan(MAX_ATTACHMENT_BYTES + 8 * chunk.length);
+  });
+
+  it('refuses a big Content-Length before reading the body', async () => {
+    const g = await createGroup(app);
+    const res = await put(app, g, newId(), f.webp(), {
+      headers: { 'content-length': String(over) },
+    });
+    expect(res.status).toBe(413);
+  });
+
+  it('accepts exactly the limit', async () => {
+    const g = await createGroup(app);
+    expect((await put(app, g, newId(), bigWebp(MAX_ATTACHMENT_BYTES))).status).toBe(201);
+  });
+});
+
+describe('upload: idempotence and conflict', () => {
+  it('answers 200 for the same ID with the same file, and stores one row', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.webp();
+    expect((await put(app, g, id, file)).status).toBe(201);
+    const again = await put(app, g, id, file);
+    expect(again.status).toBe(200);
+    expect(AttachmentUploadResponse.parse(await again.json()).sha256).toBe(f.sha256(file));
+    expect(await rows(g.id)).toHaveLength(1);
+    expect(storage.keys()).toHaveLength(1);
+  });
+
+  it('puts the object again when a repeat finds it missing', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.webp();
+    await put(app, g, id, file);
+    await storage.delete(objectKey(g.id, id));
+    expect((await put(app, g, id, file)).status).toBe(200);
+    expect(await storage.head(objectKey(g.id, id))).not.toBeNull();
+  });
+
+  it('answers 409 for the same ID with other content, and keeps the first file', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const first = f.webp(800, 600, 30);
+    const second = f.webp(800, 600, 60);
+    expect((await put(app, g, id, first)).status).toBe(201);
+    const res = await put(app, g, id, second);
+    expect(res.status).toBe(409);
+    expect(await code(res)).toBe('attachment_conflict');
+    const dl = await get(app, g, id);
+    expect(new Uint8Array(await dl.arrayBuffer())).toEqual(first);
+    expect(await rows(g.id)).toHaveLength(1);
+  });
+
+  it('lets the same ID live in two groups', async () => {
+    const a = await createGroup(app);
+    const b = await createGroup(app);
+    const id = newId();
+    expect((await put(app, a, id, f.webp(800, 600, 30))).status).toBe(201);
+    expect((await put(app, b, id, f.webp(800, 600, 60))).status).toBe(201);
+    expect(storage.keys()).toHaveLength(2);
+  });
+
+  it('serialises two uploads of the same ID in one process', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.webp();
+    const [one, two] = await Promise.all([put(app, g, id, file), put(app, g, id, file)]);
+    expect([one.status, two.status].sort()).toEqual([200, 201]);
+    expect(await rows(g.id)).toHaveLength(1);
+  });
+});
+
+describe('quota', () => {
+  it('refuses the file over the per-group count, and still answers a repeat with 200', async () => {
+    const small = build(limitsWith({}, { maxAttachmentsPerGroup: 2 }));
+    const g = await createGroup(small);
+    const ids = [newId(), newId(), newId()];
+    expect((await put(small, g, ids[0]!, f.webp(10, 10, 30))).status).toBe(201);
+    expect((await put(small, g, ids[1]!, f.webp(10, 10, 40))).status).toBe(201);
+    const full = await put(small, g, ids[2]!, f.webp(10, 10, 50));
+    expect(full.status).toBe(413);
+    expect(await code(full)).toBe('quota_exceeded');
+    expect((await put(small, g, ids[0]!, f.webp(10, 10, 30))).status).toBe(200);
+    expect(await rows(g.id)).toHaveLength(2);
+    // Another group is not affected.
+    const other = await createGroup(small);
+    expect((await put(small, other, newId(), f.webp())).status).toBe(201);
+  });
+
+  it('refuses the file over the per-group bytes', async () => {
+    const small = build(limitsWith({}, { maxAttachmentBytesPerGroup: 5000 }));
+    const g = await createGroup(small);
+    expect((await put(small, g, newId(), bigWebp(3000))).status).toBe(201);
+    const res = await put(small, g, newId(), bigWebp(2500));
+    expect(res.status).toBe(413);
+    expect(await code(res)).toBe('quota_exceeded');
+    expect(storage.keys()).toHaveLength(1);
+  });
+
+  it('gives room back when a ledger row is gone', async () => {
+    const small = build(limitsWith({}, { maxAttachmentsPerGroup: 1 }));
+    const g = await createGroup(small);
+    const id = newId();
+    await put(small, g, id, f.webp(10, 10, 30));
+    expect((await put(small, g, newId(), f.webp(10, 10, 40))).status).toBe(413);
+    await t.db.delete(attachmentObjects).where(eq(attachmentObjects.attachmentId, id));
+    expect((await put(small, g, newId(), f.webp(10, 10, 40))).status).toBe(201);
+  });
+
+  it('refuses a new file when the instance is full, and keeps serving reads', async () => {
+    const g0 = await createGroup(app);
+    const keep = newId();
+    await put(app, g0, keep, f.webp());
+    const tight = build(limitsWith({}, { maxInstanceStorageBytes: 20_000 }));
+    const res = await put(tight, g0, newId(), bigWebp(30_000));
+    expect(res.status).toBe(413);
+    expect(await code(res)).toBe('instance_full');
+    expect(await rows(g0.id)).toHaveLength(1);
+    // A repeat of a stored file and a download still work.
+    expect((await put(tight, g0, keep, f.webp())).status).toBe(200);
+    expect((await get(tight, g0, keep)).status).toBe(200);
+  });
+
+  it('counts attachment bytes in the instance total', async () => {
+    const tight = build(limitsWith({}, { maxInstanceStorageBytes: 40_000 }));
+    const g = await createGroup(tight);
+    expect((await put(tight, g, newId(), bigWebp(15_000))).status).toBe(201);
+    expect(
+      (
+        await put(
+          tight,
+          g,
+          newId(),
+          bigWebp(15_000).map((b, i) => (i === 100 ? b ^ 1 : b)),
+        )
+      ).status,
+    ).toBe(201);
+    const res = await put(
+      tight,
+      g,
+      newId(),
+      bigWebp(15_000).map((b, i) => (i === 101 ? b ^ 1 : b)),
+    );
+    expect(res.status).toBe(413);
+    expect(await code(res)).toBe('instance_full');
+  });
+});
+
+describe('auth', () => {
+  it('answers every auth failure with the same 401, for PUT and GET', async () => {
+    const a = await createGroup(app);
+    const b = await createGroup(app);
+    const id = newId();
+    const file = f.webp();
+    await put(app, a, id, file);
+    const cases: Array<() => Response | Promise<Response>> = [
+      () =>
+        app.request(`/v1/groups/${a.id}/attachments/${id}`, {
+          method: 'PUT',
+          body: file,
+          headers: { 'content-type': 'image/webp', [ATTACHMENT_SHA256_HEADER]: f.sha256(file) },
+        }),
+      () => put(app, a, newId(), file, { token: 'not-a-token' }),
+      () => put(app, a, newId(), file, { token: newGroupToken() }),
+      () => put(app, a, newId(), file, { token: b.token }),
+      () => put(app, b, newId(), file, { groupInPath: a.id }),
+      () => get(app, a, id, { token: newGroupToken() }),
+      () => get(app, a, id, { token: b.token }),
+      () => get(app, b, id, { groupInPath: a.id }),
+      () => app.request(`/v1/groups/${a.id}/attachments/${id}`),
+    ];
+    for (const run of cases) {
+      const res = await run();
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual(UNAUTHORIZED);
+      expect(res.headers.get('www-authenticate')).toBe('Bearer');
+    }
+    expect(storage.keys()).toEqual([`${a.id}/${id}`]);
+  });
+
+  it('refuses a token in the query string or the path', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    await put(app, g, id, f.webp());
+    const res = await app.request(`/v1/groups/${g.id}/attachments/${id}?token=${g.token}`);
+    expect(res.status).toBe(401);
+  });
+
+  it('needs the PIN grant when the group has a PIN', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.webp();
+    await put(app, g, id, file);
+    const grant = newGroupToken();
+    const set = await app.request(`/v1/groups/${g.id}/pin`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${g.token}` },
+      body: JSON.stringify({
+        current_pin: null,
+        new_pin: '482916',
+        grant,
+        device_id: 'device-a-0001',
+      }),
+    });
+    expect(set.status).toBe(200);
+
+    const noGrant = await put(app, g, newId(), file);
+    expect(noGrant.status).toBe(403);
+    expect(await code(noGrant)).toBe('pin_required');
+    expect((await get(app, g, id)).status).toBe(403);
+    expect((await get(app, g, id, { grant: newGroupToken() })).status).toBe(403);
+
+    const other = f.webp(800, 600, 99);
+    expect((await put(app, g, newId(), other, { grant })).status).toBe(201);
+    const dl = await get(app, g, id, { grant });
+    expect(dl.status).toBe(200);
+    expect(new Uint8Array(await dl.arrayBuffer())).toEqual(file);
+  });
+
+  it('stores nothing when the link was rotated while the body was on its way (R2)', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.webp();
+    let sent = false;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (!sent) {
+          sent = true;
+          controller.enqueue(file);
+          return;
+        }
+        // The body is complete. A rotation commits before the request is stored.
+        await t.db
+          .update(groups)
+          .set({ tokenHash: hashGroupToken(newGroupToken()) })
+          .where(eq(groups.id, g.id));
+        controller.close();
+      },
+    });
+    const res = await put(app, g, id, file, { body });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual(UNAUTHORIZED);
+    expect(storage.keys()).toEqual([]);
+    expect(await rows()).toEqual([]);
+  });
+});
+
+describe('download', () => {
+  it('streams the file with the safe headers', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.jpeg(300, 200);
+    await put(app, g, id, file, { type: 'image/jpeg' });
+    const res = await get(app, g, id);
+    expect(res.status).toBe(200);
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(file);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('content-disposition')).toBe('inline; filename="attachment.jpg"');
+    expect(res.headers.get('cache-control')).toBe('private, immutable');
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('content-length')).toBe(String(file.length));
+  });
+
+  it('uses the stored type and a fixed name for WebP', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    await put(app, g, id, f.webp());
+    const res = await get(app, g, id);
+    expect(res.headers.get('content-type')).toBe('image/webp');
+    expect(res.headers.get('content-disposition')).toBe('inline; filename="attachment.webp"');
+  });
+
+  it('answers 404 for an unknown or malformed ID, and for a file the store lost', async () => {
+    const g = await createGroup(app);
+    expect((await get(app, g, newId())).status).toBe(404);
+    expect((await get(app, g, 'abc')).status).toBe(404);
+    const id = newId();
+    await put(app, g, id, f.webp());
+    await storage.delete(objectKey(g.id, id));
+    expect((await get(app, g, id)).status).toBe(404);
+  });
+
+  it('never gives a file of another group', async () => {
+    const a = await createGroup(app);
+    const b = await createGroup(app);
+    const id = newId();
+    await put(app, a, id, f.webp());
+    // B asks for A's path: the uniform 401. B asks with its own path and A's ID: 404.
+    expect((await get(app, b, id, { groupInPath: a.id })).status).toBe(401);
+    expect((await get(app, b, id)).status).toBe(404);
+    expect((await put(app, b, id, f.webp(), { groupInPath: a.id })).status).toBe(401);
+    expect(await rows(a.id)).toHaveLength(1);
+    expect(await rows(b.id)).toHaveLength(0);
+  });
+});
+
+describe('rate limits and storage failure', () => {
+  it('uploads have their own bucket: a burst of uploads never blocks push or pull', async () => {
+    const tight = build(limitsWith({ uploadPerGroup: { max: 2, windowSeconds: 3600 } }));
+    const g = await createGroup(tight);
+    expect((await put(tight, g, newId(), f.webp(10, 10, 30))).status).toBe(201);
+    expect((await put(tight, g, newId(), f.webp(10, 10, 40))).status).toBe(201);
+    const limited = await put(tight, g, newId(), f.webp(10, 10, 50));
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+    expect((await push(tight, g, [oneMember(g, 'Ben')])).status).toBe(200);
+    const pulled = await tight.request(`/v1/groups/${g.id}/events`, {
+      headers: { authorization: `Bearer ${g.token}` },
+    });
+    expect(pulled.status).toBe(200);
+  });
+
+  it('downloads do not use the sync pull bucket of the group', async () => {
+    const tight = build(limitsWith({ pullPerGroup: { max: 3, windowSeconds: 3600 } }));
+    const g = await createGroup(tight);
+    const id = newId();
+    await put(tight, g, id, f.webp());
+    for (let i = 0; i < 3; i += 1) expect((await get(tight, g, id)).status).toBe(200);
+    expect((await get(tight, g, id)).status).toBe(429);
+    const pulled = await tight.request(`/v1/groups/${g.id}/events`, {
+      headers: { authorization: `Bearer ${g.token}` },
+    });
+    expect(pulled.status).toBe(200);
+  });
+
+  it('answers 503 and gives the quota back when the store fails, then works on retry', async () => {
+    let fail = true;
+    const flaky: ObjectStorage = {
+      ...storage,
+      put: async (key, body, type) => {
+        if (fail) throw new StorageError('down');
+        return storage.put(key, body, type);
+      },
+    };
+    const small = build(limitsWith({}, { maxAttachmentsPerGroup: 1 }), flaky);
+    const g = await createGroup(small);
+    const id = newId();
+    const file = f.webp();
+    const res = await put(small, g, id, file);
+    expect(res.status).toBe(503);
+    expect(await code(res)).toBe('storage_unavailable');
+    expect(await rows(g.id)).toEqual([]);
+    fail = false;
+    expect((await put(small, g, id, file)).status).toBe(201);
+  });
+
+  it('keeps the API free of storage details in errors', async () => {
+    const dead: ObjectStorage = {
+      ...storage,
+      put: async () => {
+        throw new StorageError('http://minio:9000/bucket secret-key');
+      },
+    };
+    const a = build(PERMISSIVE_TEST_LIMITS, dead);
+    const g = await createGroup(a);
+    const res = await put(a, g, newId(), f.webp());
+    expect(JSON.stringify(await res.json())).not.toMatch(/minio|secret|bucket/);
+  });
+});
+
+describe('without storage', () => {
+  it('has no attachment route', async () => {
+    const bare = makeApp(t, PERMISSIVE_TEST_LIMITS);
+    const g = await createGroup(bare);
+    expect((await put(bare, g, newId(), f.webp())).status).toBe(404);
+  });
+});
+
+describe('other routes keep their body limit', () => {
+  it('still refuses a push body over the JSON limit', async () => {
+    const g = await createGroup(app);
+    const res = await app.request(`/v1/groups/${g.id}/events`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${g.token}`,
+        'content-length': String(2_000_000),
+      },
+      body: JSON.stringify({ events: [], pad: 'x'.repeat(1_100_000) }),
+    });
+    expect(res.status).toBe(413);
+  });
+});
+
+// Keep the imports that only some cases use.
+void and;

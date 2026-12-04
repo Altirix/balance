@@ -5,7 +5,7 @@ import type { ClientEvent, StoredEvent } from '@balance/schema';
 export const DB_NAME = 'balance';
 
 /** Current schema version. Bump and add an upgrade step for every store change. */
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 /** `groups`: one row per group on this device. The token lives here and nowhere else. */
 export interface GroupRow {
@@ -120,11 +120,27 @@ export interface BlobRow {
   blob: Blob;
 }
 
-/** `rates`: cached rates for offline use (D13). */
+/**
+ * `rates`: the version 1 rate cache. Never written; version 4 drops it for `fx_rates`.
+ * Kept as a type so the version 1 to 3 declarations stay readable.
+ */
 export interface RateRow {
   date: string;
   base: string;
   quote: string;
+  rate: string;
+}
+
+/**
+ * `fx_rates` (version 4): cached provider rates for offline use (D12, D13). One row for each
+ * published date and quote currency, as `GET /v1/rates` returned it: `rate` is `quote` units for
+ * 1 `base` unit (the provider pivot, EUR for Frankfurter), the decimal string as published. Public
+ * data only: no group, member, or device reference. Shared by every group on the device.
+ */
+export interface FxRateRow {
+  date: string;
+  quote: string;
+  base: string;
   rate: string;
 }
 
@@ -150,7 +166,7 @@ export class BalanceDb extends Dexie {
   categories!: EntityTable<CategoryRow, 'id'>;
   attachments!: EntityTable<AttachmentRow, 'id'>;
   blobs!: EntityTable<BlobRow, 'attachment_id'>;
-  rates!: Table<RateRow, [string, string, string]>;
+  fx_rates!: Table<FxRateRow, [string, string]>;
   conflicts!: EntityTable<ConflictRow, 'event_id'>;
 
   constructor(name: string = DB_NAME) {
@@ -216,6 +232,13 @@ export class BalanceDb extends Dexie {
           if (g !== undefined) b.group_id = g;
         });
       });
+    // Version 4: the rate cache of M3-04 (D13). `fx_rates` is keyed by date and quote, with the
+    // provider base on each row, and indexed by date for the refresh window and pruning. The
+    // unused `rates` store of version 1 is dropped.
+    this.version(4).stores({
+      fx_rates: '[date+quote], date',
+      rates: null,
+    });
   }
 }
 

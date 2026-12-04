@@ -178,6 +178,8 @@ export interface ProjectionState {
   readonly conflicts: readonly ConflictNotice[];
   /** IDs of pending client events layered on this state. Empty for a confirmed state. */
   readonly pendingEventIds: readonly string[];
+  /** Expense ID for each `billId:date` that an `expense.created` claimed (I13). Never shrinks. */
+  readonly occurrences: Readonly<Record<string, string>>;
 }
 
 /** Returns the state before any event. Give `groupId` to reject events of other groups. */
@@ -198,5 +200,6 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     stagedBatches: {},
     conflicts: [],
     pendingEventIds: [],
+    occurrences: {},
   };
 }

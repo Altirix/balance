@@ -93,17 +93,25 @@ export function runProgram(
       case 0:
         add(fresh(KIND.member), body('member.added', memberPayload(`M${counter}`)));
         break;
-      case 1:
+      case 1: {
+        // Some expenses claim a recurring run (I13); a claimed run is skipped, never sent twice.
+        const bill = uid(KIND.entity, 9_000 + (s.b % 2));
+        const date = `2026-01-1${s.a % 3}`;
+        const run =
+          !s.flag && s.a % 4 === 0 && st.occurrences[`${bill}:${date}`] === undefined
+            ? { recurring_bill_id: bill, occurrence_date: date }
+            : {};
         add(
           fresh(KIND.entity),
           body(
             'expense.created',
             s.flag
               ? foreignExpense(amount, payer, participants, 2)
-              : expensePayload(amount, payer, evenShares(amount, participants)),
+              : expensePayload(amount, payer, evenShares(amount, participants), run),
           ),
         );
         break;
+      }
       case 2: {
         const e = pick(expenses, s.b);
         if (e)
@@ -128,11 +136,15 @@ export function runProgram(
           members.filter((m) => m !== payer),
           s.b,
         );
-        if (to)
-          add(
-            fresh(KIND.entity),
-            body('settlement.created', settlementPayload(payer, to, Math.abs(amount))),
-          );
+        const plain = settlementPayload(payer, to ?? '', Math.abs(amount));
+        const foreign = {
+          ...plain,
+          currency: 'USD',
+          rate: '2',
+          rate_source: 'provisional',
+          base_amount: plain.amount * 2,
+        };
+        if (to) add(fresh(KIND.entity), body('settlement.created', s.flag ? foreign : plain));
         break;
       }
       case 6: {
@@ -206,6 +218,13 @@ export function runProgram(
         break;
       }
       case 13: {
+        const sid = s.flag ? pick(settlements, s.b) : undefined;
+        const srec = sid === undefined ? undefined : st.settlements[sid];
+        if (sid && srec) {
+          const confirm = { rate: '3', rate_date: '2026-01-20', base_amount: srec.data.amount * 3 };
+          add(sid, body('settlement.rate_confirmed', confirm));
+          break;
+        }
         const e = pick(expenses, s.b);
         const rec = e === undefined ? undefined : st.expenses[e];
         if (e && rec) {
@@ -215,6 +234,7 @@ export function runProgram(
             e,
             body('expense.rate_confirmed', {
               rate: '3',
+              ...(s.a % 2 === 0 ? { rate_date: '2026-01-20' } : {}),
               base_amount: rec.data.amount * 3,
               payers: base(rec.data.payers),
               shares: base(rec.data.shares),

@@ -255,7 +255,7 @@ Check: 6625 - 500 + 490 + 1200 = 7815.
 |---|---|---|
 | `amount`, `currency` | 10000, EUR | Original |
 | `rate` | `"0.8571"` | Decimal string. Base units for 1 original unit. |
-| `rateDate` | 2027-03-14 | Expense date in group time zone |
+| `rateDate` | 2027-03-14 | Published date of the rate used: the expense date (group time zone), or the latest earlier published day (D12). Stored as the optional `rate_date`. None for a manual rate. |
 | `rateSource` | `provider`, `manual`, `provisional` | `provisional` means a cached rate from an offline device (D13). |
 | `baseAmount` | 8571 | Minor units of the base currency |
 | Shares and payer lines | Original and base | Both are stored |
@@ -307,13 +307,28 @@ EUR 100.00 split equally A, B, C. Rate EUR to GBP = 0.8571.
 ```mermaid
 flowchart TD
   A["Offline expense"] --> B["Use last cached rate. rateSource = provisional"]
-  B --> C["Sync: server gets the rate for rateDate"]
+  B --> C["Sync: the app gets the server rate for the expense date"]
   C --> D{"rateSource == manual?"}
   D -- "Yes" --> E["Keep the manual rate. No change."]
   D -- "No" --> F{"New rate == stored rate?"}
   F -- "Yes" --> G["Event: rateSource = provider"]
   F -- "No" --> H["Event: new rate, new baseAmount, new base shares. rateSource = provider"]
 ```
+
+| Rule | Value |
+|---|---|
+| Who confirms | The app on each device, after a pull or a rate refresh (F04-A5). It reads rates from the server (`GET /v1/rates`), never from the provider. The worker can call the same pure planner, `planRateConfirmations`. |
+| Final rate | The rate of date D is final when the rate table has a published day on or after D with both currencies. Before that (offline, or today before publication) a lock from an earlier day is only provisional. |
+| Provisional rate | The rate of the latest cached day on or before the expense date. If the cache has only later days, the earliest of them. With no cached rate, the form asks for a manual rate. |
+| New rate | Event with the new rate, `rate_date`, base amount, and base lines (section 4.3). Original amounts never change. |
+| Equal rate | Same value (`ratesEqual`): the event keeps the stored rate text, so the base values stay. Only `rateSource` becomes `provider`. |
+| Manual rate | Never replaced. |
+| Deleted entry | Not confirmed while deleted. After a restore, the next sync confirms it. |
+| Event ID | A new UUIDv7 for each event (D06). An ID derived from the expense does not work: the server compares the whole event (I03), and two devices have other device and author fields. |
+| Two devices | Both can send a confirmation. The first by seq applies. The second finds `rateSource = provider` and changes nothing. No conflict (data model section 4). |
+| No member | A device with no chosen member sends no confirmation. Another device does. |
+| Notice | When a confirmation changes a base amount, the app tells the member that balances changed (05 User flows section 5). |
+| Settlements | Same rules with `settlement.rate_confirmed` (section 5.1). |
 
 Example: the offline client used cached rate 0.8600. Sync gets 0.8571.
 
@@ -359,7 +374,7 @@ balance(m) =   sum over expenses e of basePaid(e, m)
 | Rule | Value |
 |---|---|
 | Inputs | Current projection of the event log (D04). Rolled back expenses do not count. |
-| Currency | Base currency only. Settlements in other currencies convert as in section 4. |
+| Currency | Base currency only. Settlements in other currencies convert as in section 4: `baseAmount = convert(amount, rate)`, checked like an expense total (BASE_MATCHES_RATE). A provisional settlement rate is replaced as in section 4.5. |
 | Invariant | `sum over all members of balance(m) == 0`, always. |
 | Why | Each expense adds `+baseAmount` (payers) and `-baseAmount` (shares). Each settlement adds `+x` and `-x`. |
 | Check | `computeBalances()` asserts the invariant. A failure throws `BALANCE_INVARIANT`. |

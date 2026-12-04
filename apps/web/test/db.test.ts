@@ -43,8 +43,8 @@ describe('schema', () => {
         'members',
         'meta',
         'outbox',
+        'fx_rates',
         'presets',
-        'rates',
         'recurring',
         'settlements',
       ].sort(),
@@ -90,9 +90,9 @@ describe('schema', () => {
         'a1',
       ],
       [
-        'rates',
-        { date: '2026-01-02', base: 'GBP', quote: 'EUR', rate: '1.1700' },
-        ['2026-01-02', 'GBP', 'EUR'],
+        'fx_rates',
+        { date: '2026-01-02', quote: 'GBP', base: 'EUR', rate: '0.8571' },
+        ['2026-01-02', 'GBP'],
       ],
       ['conflicts', { event_id: 'e1', group_id: GROUP, seen: 0, data: null }, 'e1'],
     ];

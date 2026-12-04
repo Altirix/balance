@@ -169,6 +169,8 @@ The unlock bucket is not the push bucket of the group. So a stranger with the li
 | `API_REQUEST_TIMEOUT_SECONDS` | 30 | `requestTimeout` |
 | `API_HEADERS_TIMEOUT_SECONDS` | 30 | `headersTimeout` |
 
+These timeouts cover receiving the request. They do not end a live update stream (section 5i).
+
 The recurring worker writes through the same append path with an explicit server caller. It has no client credential to check.
 
 A device makes a new token or grant before the call. It saves it in `next_token` or `next_grant`, with `next_call_until`. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. A refusal drops the pair only in two cases:
@@ -391,8 +393,11 @@ sequenceDiagram
   App->>DB: Blob in state queued with SHA-256
   App->>DB: Outbox attachment.added, blocked on blob
   Note over App: Offline. Blob and event wait.
-  App->>API: PUT /v1/attachments/id with WebP body and hash
-  API->>API: Check quota, size, magic bytes, hash
+  App->>API: PUT /v1/groups/{id}/attachments/{attId}, raw body, X-Attachment-Sha256
+  API->>API: Auth and PIN grant, upload rate bucket
+  API->>API: Read body in chunks, stop at 2 MiB
+  API->>API: Magic bytes, SHA-256, no metadata, size at most 1600
+  API->>API: Short transaction: lock group, recheck token, quota, ledger row
   API->>S3: Put object under group id and attachment id
   API-->>App: 201 Created, or 200 if same id and hash exist
   App->>DB: Blob state uploaded
@@ -400,6 +405,44 @@ sequenceDiagram
   App->>API: POST /v1/groups/{id}/events
   API-->>App: Accepted with seq
 ```
+
+**Order: upload first, then the event.** The event `attachment.added` names the attachment ID. A member who reads the event must be able to download the file. The app releases the event only after the upload returned 200 or 201. If the app closes between the two steps, the file has no event. That file is an orphan. The worker function `collectOrphanAttachments` deletes an orphan after a grace time of 24 hours. The grace time is long on purpose. A device that was offline may push its event much later.
+
+**Removal rule.** `attachment.removed` does not delete the object. The log keeps the event, and a rollback can bring the attachment back (6b). The object goes only when the group is deleted (delete by prefix `<groupId>/`). A removed attachment still counts in the group quota.
+
+**Upload checks, in this order.** Each refusal stores nothing.
+
+| Step | Rule | Answer |
+|---|---|---|
+| Auth | Group token and, when a PIN is set, the PIN grant. The group in the path is the group of the token. | 401 (one body for every failure), 403 `pin_required` |
+| Rate | Own buckets `uploadPerIp` and `uploadPerGroup`. They are not the push buckets, so photos cannot lock out sync (F3). | 429 |
+| Attachment ID | Lower-case UUIDv7. | 400 |
+| Type | `Content-Type` is `image/webp` or `image/jpeg`. Nothing else. | 415 `unsupported_media_type` |
+| Hash header | `X-Attachment-Sha256` is 64 lower-case hex digits. | 400 |
+| Size | At most 2 MiB (`MAX_ATTACHMENT_BYTES`). Counted while the body streams. `Content-Length` is not trusted. | 413 `attachment_too_large` |
+| Magic bytes | The first bytes match the declared type. | 422 `attachment_invalid` |
+| Hash | The SHA-256 the server computes equals the header. | 422 `attachment_hash_mismatch` |
+| Metadata | An allowlist scan: the file may hold picture data only. EXIF, XMP, ICC, comments, thumbnails, other chunks, and bytes after the end are refused. | 422 `attachment_has_metadata` |
+| Structure and size | The file is whole. The width and height read from its header are at most 1600. | 422 `attachment_invalid`, `attachment_dimensions` |
+| Recheck | Under the group row lock: the token, and the PIN grant, still open the group. The body can arrive after a link rotation or a PIN change (M2-14 R2). | 401, 403 |
+| Same ID | Same hash: nothing changes, answer 200 (a missing object is put again). Other hash: the first file stays. | 200, 409 `attachment_conflict` |
+| Quota | Per group: file count and bytes. Instance: total bytes. | 413 `quota_exceeded`, 413 `instance_full` |
+| Store | Put the object. If this fails, the ledger row is deleted again. | 503 `storage_unavailable` |
+
+The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, never user text. Every storage adapter also refuses any key that is not letters, digits, `_`, `-`, and `/`.
+
+**Storage port.** A small interface (`put`, `get` as a stream, `head`, `delete`, `deleteByPrefix`) with three adapters. S3 compatible: MinIO, signed with SigV4 by the API itself (`node:crypto` and `fetch`, no dependency). Filesystem: single box self-hosting. Memory: tests and development. The ledger table `attachment_objects` (one row for each file) is where quota is counted. It is written before the object and deleted again if the put fails. So two uploads of one ID never both write the object. The object store is never called while the group row is locked.
+
+**Download.** `GET /v1/groups/{id}/attachments/{attId}` streams the object. The group comes from the token, so a file of another group cannot be reached. Headers: the stored `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline; filename="attachment.webp"` (a fixed name), `Cache-Control: private, immutable`, and `Content-Security-Policy: default-src 'none'; sandbox`. The token is never in the URL. The app fetches with headers and shows a blob URL.
+
+**Limits** (`config/limits.json`):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `quota.maxAttachmentsPerGroup` | 500 | Files in one group. |
+| `quota.maxAttachmentBytesPerGroup` | 52428800 | Attachment bytes in one group (50 MiB). Apart from `maxGroupStorageBytes`, which counts events. |
+| `quota.maxInstanceStorageBytes` | 10 GiB | Events and attachment files together. Approximate. |
+| `rate.uploadPerGroup`, `rate.uploadPerIp` | 30 and 60 for each minute | Upload buckets. Downloads use the pull budgets in their own group bucket. |
 
 ### 5h. Receipt scan (D20)
 
@@ -438,6 +481,96 @@ A job that runs past the timeout in `config/scan.env` ends as `failed`. The memb
 If scan is off, the API returns `404` for `/scan`. The app hides the scan button.
 
 The scan draft is not an event. Only the saved expense goes into the log.
+
+### 5i. Live update stream (D08)
+
+The stream tells a device that the group head moved. It never carries event data. The device then pulls from its own cursor. So the pull route stays the one place that returns data and checks auth and limits.
+
+```mermaid
+sequenceDiagram
+  participant B as Device B
+  participant API as API process
+  participant L as Shared listener
+  participant PG as PostgreSQL
+  participant W as Worker or device A
+  B->>API: GET /v1/groups/{id}/stream, Bearer token, X-Pin-Grant
+  API->>API: Auth, open budget, stream caps
+  API-->>B: retry hint, ready with heartbeat_seconds, head seq 40
+  B->>B: Head 40 equals the cursor, no pull
+  W->>PG: Append events in one transaction with pg_notify of group id and seq
+  PG-->>L: Notice after the commit
+  L->>API: Check this group again
+  API->>PG: Read the group row and the grants of its streams
+  API-->>B: head seq 41
+  B->>API: GET /v1/groups/{id}/events after 40
+  API-->>B: Event 41
+  loop Every heartbeat
+    API-->>B: Comment line
+  end
+  Note over W,PG: A member gets a new link. The rotation sends a notice too.
+  PG-->>L: Notice
+  API->>PG: Read the group row
+  API--xB: Token no longer matches, close the stream
+  B->>API: Pull with the old token
+  API-->>B: 401
+  B->>B: Held, show paste field
+```
+
+| Rule | Value |
+|---|---|
+| Path | `GET /v1/groups/{id}/stream` |
+| Auth | `Authorization: Bearer` and `X-Pin-Grant`, as for a pull. Never in the URL. |
+| Client | `fetch` with a stream reader. `EventSource` cannot send headers. |
+| First blocks | `retry: <ms>`, then `event: ready` with `heartbeat_seconds`, then `event: head` with `{"seq": n}` |
+| Later blocks | `event: head` when the head moves. A comment line at each heartbeat. |
+| Resume | Every new stream starts with the current head. The device compares it with its own cursor. |
+| Notice source | The append path calls `pg_notify` inside its transaction. Client pushes and worker posts both use it. |
+| Notice payload | `<group id>:<seq>` only |
+| Listener | One shared Postgres connection with `LISTEN` for each API process. Never one for each stream. |
+| Listener down | The API reads the heads of open groups every `pollSeconds`. Tests on PGlite use its `LISTEN` or this poll. |
+
+Revocation. A stream holds the hashes of its token and grant. Each check reads the group row and the grants that its streams showed.
+
+| Trigger of a check | Effect |
+|---|---|
+| A notice for the group | Includes link rotation, PIN set, change or removal, unlock, and purge. Each sends a notice. |
+| Every `recheckSeconds` | All open groups, one at a time |
+| A new stream | Its own group, once, to close the gap after auth |
+| Token no longer matches, grant gone, or group gone | The stream closes |
+| The check fails with a database error | The streams of that group close (fail closed) |
+| `maxLifetimeSeconds` passed | The stream closes. The device opens a new one with full auth. |
+
+Limits of streams. Values are in the `stream` section of `config/limits.json`.
+
+| Key | Default | Over it |
+|---|---|---|
+| `maxPerGroup` | 50 | 429 with `Retry-After` of `busyRetrySeconds` |
+| `maxPerIp` | 20 | 429 |
+| `maxPerInstance` | 2000 for each API process | 429 |
+| `openPerIp` | 60 opens in 60 s | 429. Its own bucket, never the pull budget. |
+| `heartbeatSeconds` | 25 | |
+| `recheckSeconds` | 30 | |
+| `pollSeconds` | 2 | Used only while the listener is down |
+| `retrySeconds` | 3 | The retry hint |
+| `busyRetrySeconds` | 30 | |
+| `maxLifetimeSeconds` | 3600 | |
+
+A full stream cap never stops sync. The device pulls on its timer instead (F3).
+
+Memory. A stream is a small record with its queue. Three shared timers run only while a stream is open. A client that stops reading is closed after 16 queued blocks. A disconnect drops everything at once.
+
+Request timeout. Node applies `requestTimeout` only to receiving the request. A stream is a GET with no body, so the timeout does not end it. A test on a real Node server proves this.
+
+| Client rule | Value |
+|---|---|
+| When open | The engine runs, the tab is visible, the device is online, and access works |
+| On a head above the cursor | One pull. Notices in a burst wait for the run in flight and fold into one pull. |
+| Stream ends or breaks | Timer pull every 60 s while visible. A new stream after the retry hint, or with backoff. |
+| Stream ends after it opened | One pull at once. It catches up and finds a 401 or a 403. |
+| 401 or 403 on open | One pull, which shows Held or asks for the PIN, like any pull |
+| 429 on open | Wait for `Retry-After`. No pull. |
+| No block for two heartbeats and 10 s | The engine drops the stream and opens a new one |
+| Service worker | It has no runtime cache and never answers `/v1`. The fetch also uses `cache: no-store`. |
 
 ## 6. State diagrams
 
@@ -499,7 +632,7 @@ stateDiagram-v2
   Purged --> [*]
 ```
 
-A removed attachment keeps its object. A rollback can restore it.
+A removed attachment keeps its object. A rollback can restore it. A file with no `attachment.added` event after 24 hours is an orphan. The worker function `collectOrphanAttachments` deletes its ledger row and its object.
 
 ## 7. API surface
 
@@ -510,10 +643,10 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | POST | `/groups` | Create a group. Body has `group.created`. Server stores token hash. | New token, IP rate limit |
 | POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event ID. Returns seq or status for each. | Group token |
 | GET | `/groups/{id}/events?after=<seq>&limit=<n>` | Pull events after cursor. Returns `next`, `has_more`. | Group token |
-| GET | `/stream` | SSE. Sends `head` with the latest seq. Supports `Last-Event-ID`. | Group token, sent by fetch stream |
-| PUT | `/attachments/{id}` | Upload one WebP file. Idempotent by ID and SHA-256. | Group token |
-| GET | `/attachments/{id}` | Download one file. | Group token |
-| GET | `/rates?date=&from=&to=` | Rate for a date. Cache first, then provider. | Group token |
+| GET | `/groups/{id}/stream` | SSE. Sends `head` with the latest seq, never event data. The device resumes from its own cursor. See section 5i. | Group token and grant, sent by fetch stream |
+| PUT | `/groups/{id}/attachments/{attId}` | Upload one WebP or JPEG file as the raw body, with `X-Attachment-Sha256`. Idempotent by ID and SHA-256. 201 new, 200 same file, 409 other file. | Group token and grant, upload rate bucket |
+| GET | `/groups/{id}/attachments/{attId}` | Download one file. | Group token and grant |
+| GET | `/rates?from=&to=` | Cached public rates against the provider base, as decimal strings by date. Reads the table the worker fills; the API never calls the provider. Range up to 120 days, `ETag` and `max-age`. | None. Budget for each IP |
 | POST | `/scan` | Receipt image to scan job. Returns 202 and a job ID. Image not stored. | Group token, scan quota |
 | GET | `/scan/{job}` | Job status. Returns the draft when done. Draft is deleted after the first read. | Group token |
 | GET | `/export?format=json\|csv` | Full log as JSON or projection as CSV. PDF is built on the client. | Group token |
@@ -542,14 +675,16 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Token leak by URL path, query, or Referer | Token only in the fragment. `Referrer-Policy: no-referrer`. Fragment removed after load. API reads token only from header. Logs redact `Authorization`. |
 | Token brute force | 128-bit random token. Rate limit on failed auth for each IP. Same 401 for all failures. |
 | PIN brute force and hash load | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP. Every PIN check also uses a budget that is never given back, and a few hashes run at once (`config/limits.json`, section 4a). The PIN budgets fail closed. A device with a grant never needs them, so a stranger cannot lock it out. Rotation refills the group budgets. PIN hash with scrypt and a salt, off the main thread. Constant-time compares. |
-| Upload abuse | Max 2 MB for each file. Magic byte check for WebP and JPEG. Group storage quota (D25). `X-Content-Type-Options: nosniff`. Files served with `Content-Disposition: attachment` unless image. |
+| Upload abuse | Max 2 MiB for each file, counted while the body streams (not from `Content-Length`). Magic byte check for WebP and JPEG, SHA-256 check, allowlist scan that refuses EXIF, XMP, and ICC, size at most 1600 px. Group quota for files and bytes, and an instance cap (D25). Own rate buckets. Credentials checked again after the body is read. Object key built from two UUIDs only. Download: `nosniff`, `Content-Disposition: inline` with a fixed name, CSP `default-src 'none'; sandbox`, `Cache-Control: private, immutable`. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Cells that start with `=`, `+`, `-`, `@` get a leading quote. |
 | Prompt injection from receipt text | Model has no tools. Output must match a strict schema. Numbers checked. Text shown as plain text. Member reviews before save. |
 | GPU exhaustion by scan abuse | Scan quota for each group. One job at a time on the GPU. Queue length limit in `config/scan.env`. Job timeout. Full queue gives a clear refusal. Rate limit for each group and IP. |
 | Scan runtime exposed to the internet | Runtime listens on the internal network only. Caddy has no route to it. No API key, so no outside access. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
-| Quota exhaustion and DoS | Rate limits for events, scans, and uploads for each group and IP. Body size limits. Page limit 500. SSE connection limit for each group. |
+| Quota exhaustion and DoS | Rate limits for events, scans, and uploads for each group and IP. Body size limits. Page limit 500. Stream caps for each group, IP, and process, and an open budget for each IP (section 5i). |
+| Open stream after a new link or PIN | Each stream checks its token and grant on every notice and every `recheckSeconds`. Rotation and PIN changes send a notice, so the stream closes at once. |
+| Data leak through the stream | The stream sends the head seq only. Data comes by pull, behind the same auth. |
 | Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |
 | Lost or stolen device | "Leave group on this device" clears the token, grant, and data of that group in IndexedDB. Another member can rotate the link. |
 | Server data exposure | Only token hashes stored. TLS everywhere. Data is not end-to-end encrypted (O4). |
@@ -596,11 +731,11 @@ flowchart LR
 | `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush. |
 | `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff. Imported by Caddyfile. |
 | `config/api.env` | Port, database URL, object storage endpoint, log level. |
-| `config/worker.env` | Tick interval, batch size, health file. The catch-up limit is fixed in `packages/schema`. |
+| `config/worker.env` | Tick interval, batch size, health file, rate fetch (on or off, provider URL, backfill days, publish time). The catch-up limit is fixed in `packages/schema`. |
 | `config/postgres.env` | Database name, user, password. |
 | `config/minio.env` | Root user, password, bucket name. |
 | `config/limits.json` | Rate limits, storage quota, scan quota, body sizes. |
-| `config/rates.yaml` | Provider order, base URLs, fetch time. |
+| `config/rates.yaml` | Later, with a second provider (O5): provider order and base URLs. Until then the rate settings are in `config/worker.env`. |
 | `config/scan.env` | Scan on or off, runtime URL (OpenAI-compatible API), model name, timeout, queue length. No API key. |
 | `compose.scan.yaml` | Optional. The `scan-runtime` service (Ollama) with GPU access. Not needed when scan is off. |
 | `.env.example` | Template for secrets. The real `.env` files are not committed. |

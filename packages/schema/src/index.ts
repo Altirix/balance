@@ -13,3 +13,5 @@ export * from './sync';
 export * from './groups';
 export * from './categories';
 export * from './currencies';
+export * from './rates';
+export * from './attachment-upload';

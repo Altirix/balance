@@ -1,4 +1,6 @@
 import {
+  convertExpenseLines,
+  FxError,
   validateExpenseInvariants,
   negate,
   money,
@@ -25,6 +27,7 @@ import {
   type PayersEvaluation,
 } from './payers-draft';
 import { parseAmountText, type AmountError } from './money-input';
+import type { ReadyRate } from './rate-draft';
 import {
   draftFromSplit,
   evaluateSplit,
@@ -59,9 +62,14 @@ export interface ExpenseDraft {
 }
 
 export interface ExpenseContext {
-  /** Group base currency. Other currencies come in M3. */
+  /** Currency of the amount. The group base currency unless `foreign` is given. */
   currency: string;
   groupMemberIds: readonly string[];
+  /**
+   * Set when `currency` is not the group base currency (F04): the base currency and the rate
+   * from `chooseDraftRate` (rate-draft.ts). Base amounts then follow from the rate (section 4.3).
+   */
+  foreign?: { baseCurrency: string; rate: ReadyRate };
 }
 
 /** A new expense: equal split among the given members, paid by `payerId`. */
@@ -210,6 +218,45 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation): Item[] {
 
 export class ExpenseDraftError extends Error {}
 
+type BaseLine = { member_id: string; amount: number; base_amount: number };
+
+/**
+ * Rate fields of the payload. Same currency: none (rate 1 and base amounts equal amounts, I12).
+ * Foreign: the chosen rate, its source and date, and base values from `convertExpenseLines`,
+ * which also replace the base amounts of `payers` and `shares` in place.
+ */
+function foreignRate(
+  ctx: ExpenseContext,
+  total: number,
+  payers: BaseLine[],
+  shares: BaseLine[],
+): { rate?: string; rate_source?: string; rate_date?: string; base_amount?: number } {
+  const foreign = ctx.foreign;
+  if (foreign === undefined || foreign.baseCurrency === ctx.currency) return {};
+  let converted;
+  try {
+    converted = convertExpenseLines({
+      amount: total,
+      currency: ctx.currency,
+      baseCurrency: foreign.baseCurrency,
+      rate: foreign.rate.rate,
+      payers,
+      shares,
+    });
+  } catch (error) {
+    if (error instanceof FxError) throw new ExpenseDraftError(error.message);
+    throw error;
+  }
+  converted.payers.forEach((l, i) => ((payers[i] as BaseLine).base_amount = l.base_amount));
+  converted.shares.forEach((l, i) => ((shares[i] as BaseLine).base_amount = l.base_amount));
+  return {
+    rate: foreign.rate.rate,
+    rate_source: foreign.rate.source,
+    ...(foreign.rate.rateDate === null ? {} : { rate_date: foreign.rate.rateDate }),
+    base_amount: converted.base_amount,
+  };
+}
+
 /**
  * Build the full expense state for `expense.created` or `expense.updated`.
  * Same-currency expense: rate 1, base amounts equal amounts (I12). `base` is the saved expense
@@ -231,7 +278,9 @@ export function buildExpensePayload(
     : [{ member_id: draft.payerId, amount: total }];
   if (payerLines === null) throw new ExpenseDraftError('The payers are not valid');
   const shares = split.shares.map((s: ShareLine) => ({ ...s, base_amount: s.amount }));
-  const candidate = {
+  const payers = payerLines.map((p) => ({ ...p, base_amount: p.amount }));
+  const rateFields = foreignRate(ctx, total, payers, shares);
+  const candidate: Record<string, unknown> = {
     recurring_bill_id: null,
     occurrence_date: null,
     note: null,
@@ -245,15 +294,17 @@ export function buildExpensePayload(
     rate: '1',
     rate_source: 'provider',
     base_amount: total,
-    payers: payerLines.map((p) => ({ ...p, base_amount: p.amount })),
+    payers,
     split: split.split,
     shares,
     items: itemRows(draft.split, split),
+    ...rateFields,
   };
+  if (rateFields.rate_date === undefined) delete candidate.rate_date;
   const parsed = ExpenseCreatedPayload.safeParse(candidate);
   if (!parsed.success) throw new ExpenseDraftError(parsed.error.message);
   const violations: InvariantViolation[] = validateExpenseInvariants(parsed.data, {
-    baseCurrency: ctx.currency,
+    baseCurrency: ctx.foreign?.baseCurrency ?? ctx.currency,
   });
   if (violations.length > 0) throw new ExpenseDraftError(violations[0]?.message ?? 'Invalid');
   return parsed.data;

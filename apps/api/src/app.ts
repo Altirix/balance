@@ -6,14 +6,19 @@ import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig } from './config';
 import type { Database } from './db/client';
 import { isInputDataError } from './db/storable';
 import { errorBody } from './http/errors';
+import { attachmentRoutes, ATTACHMENT_PATH } from './routes/attachments';
 import { eventRoutes } from './routes/events';
 import { groupSecurityRoutes } from './routes/group-security';
 import { groupRoutes } from './routes/groups';
+import { streamRoutes } from './routes/stream';
+import { rateRoutes } from './routes/rates';
 import { cors } from './security/cors';
 import { createInstanceGuard } from './security/instance';
 import { createRateLimits } from './security/rate-limit';
 import { BATCH_TOO_LARGE_CODE } from './security/quota';
+import type { ObjectStorage } from './storage/types';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
+import { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
 
 export type { ErrorBody } from './http/errors';
 
@@ -36,6 +41,16 @@ export interface AppDeps {
   onUnhandledError?: (err: Error) => void;
   /** Source of projected group state for push validation. Defaults to a folding loader. */
   stateLoader?: GroupStateLoader;
+  /**
+   * Object storage for attachment files (D19). The attachment routes exist only when this is set,
+   * so a test of other routes needs no storage. `main.ts` always sets it.
+   */
+  storage?: ObjectStorage;
+  /**
+   * Live update streams (D08, M3-06). `main.ts` passes a hub with the shared LISTEN connection
+   * and closes it on shutdown. Left out, the app makes a hub that polls the heads.
+   */
+  streamHub?: StreamHub;
 }
 
 /** Path prefix of every API route. */
@@ -50,6 +65,9 @@ export function createApp(deps: AppDeps): Hono {
   const hops = config.trustedProxyHops ?? (config.trustProxy === true ? 1 : 0);
   const rate = createRateLimits({ limits: limits.rate, trustedProxyHops: hops, now: deps.now });
   const instance = createInstanceGuard({ quota: limits.quota, now: deps.now });
+  const streams =
+    deps.streamHub ??
+    createStreamHub({ db, settings: streamSettings(limits.stream), now: deps.now });
   const maxClockAheadMs = limits.sync.maxClientClockAheadSeconds * 1000;
   const app = new Hono();
 
@@ -60,15 +78,22 @@ export function createApp(deps: AppDeps): Hono {
     await next();
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'no-referrer');
-    c.header('Cache-Control', 'no-store');
+    // A route that sets its own cache policy (the public rate table) keeps it.
+    if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
 
-  app.use(
-    '*',
-    bodyLimit({
-      maxSize: config.maxBodyBytes,
-      onError: (c) => c.json(errorBody(BATCH_TOO_LARGE_CODE, 'Request body is too large.'), 413),
-    }),
+  const jsonBodyLimit = bodyLimit({
+    maxSize: config.maxBodyBytes,
+    onError: (c) => c.json(errorBody(BATCH_TOO_LARGE_CODE, 'Request body is too large.'), 413),
+  });
+  // The attachment upload is a raw file of up to 2 MiB, above the JSON limit. Its route reads the
+  // body in chunks and stops at its own limit. This limit calls `next()` before the body arrives
+  // when `Content-Length` is set (M2-14 R2), so it is no control for any route.
+  const uploadPath = new RegExp(
+    `^${API_PREFIX}${ATTACHMENT_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`,
+  );
+  app.use('*', (c, next) =>
+    c.req.method === 'PUT' && uploadPath.test(c.req.path) ? next() : jsonBodyLimit(c, next),
   );
 
   const v1 = new Hono();
@@ -76,9 +101,32 @@ export function createApp(deps: AppDeps): Hono {
   // The failed-auth budget lives in `groupAuth`: it charges only requests that fail auth, so a
   // valid token is never refused by it (F3). The health check has no auth and no budget.
   v1.route('/', groupRoutes(db, loader, limits.quota, rate, { maxClockAheadMs, instance }));
-  v1.route('/', eventRoutes(db, loader, limits.quota, rate, { maxClockAheadMs, instance }));
+  v1.route(
+    '/',
+    eventRoutes(db, loader, limits.quota, rate, {
+      maxClockAheadMs,
+      instance,
+      onAppended: (groupId, seq) => streams.appended(groupId, seq),
+    }),
+  );
+  // Live update stream (D08): head seq notices only. Its caps never refuse a pull (F3).
+  v1.route(
+    '/',
+    streamRoutes(db, streams, rate, {
+      trustedProxyHops: hops,
+      openPerIp: limits.stream.openPerIp,
+      maxTrackedKeys: limits.rate.maxTrackedKeys,
+      busyRetrySeconds: limits.stream.busyRetrySeconds,
+      now: deps.now,
+    }),
+  );
   // Group PIN (D03) and link rotation (D26).
   v1.route('/', groupSecurityRoutes(db, limits.quota, rate));
+  // Public rate table filled by the worker (D12). Clients never call the provider.
+  v1.route('/', rateRoutes(db, rate));
+  if (deps.storage !== undefined) {
+    v1.route('/', attachmentRoutes(db, limits.quota, rate, { storage: deps.storage, instance }));
+  }
   app.route(API_PREFIX, v1);
 
   app.notFound((c) => c.json(errorBody('not_found', 'Route not found.'), 404));

@@ -189,6 +189,8 @@ function describe(
       return out(s.paymentRecorded(who), created());
     case 'settlement.updated':
       return out(s.paymentEdited(who), diff());
+    case 'settlement.rate_confirmed':
+      return out(s.paymentRate(who), diff());
     case 'settlement.deleted':
       return out(s.paymentDeleted(who), removed(entityType, after, ctx));
     case 'settlement.restored':

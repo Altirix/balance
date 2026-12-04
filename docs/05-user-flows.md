@@ -405,6 +405,7 @@ All wireframes use sample data. Amounts add up on each screen.
 | Syncing | Syncing | Moving dot | None |
 | Conflict | "Changed by Ben" | Dark pill | Tap to read the notice. |
 | Provisional rate | Provisional | Clock icon beside the amount | Wait for sync or enter a rate. |
+| Rate confirmed | "A final exchange rate replaced a provisional rate. Balances changed." For more entries: "Final exchange rates replaced n provisional rates. Balances changed." | Notice with OK | Tap OK. |
 | Sync error | "Cannot sync. Retry" | Dark pill | Tap to retry. Data stays safe. |
 
 Every state has a text label. Colour is never the only signal.

@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { safeErrorLabel } from '@balance/api/store';
 import type { Log } from './log';
+import type { RateJob } from './rates/job';
 import { runTick, type TickDeps, type TickReport } from './tick';
 
 /** Settings of the tick loop. */
@@ -11,6 +12,11 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
   now: () => Date;
   /** Called after each tick that completed, with its report: the health signal. */
   onTick?: (report: TickReport, at: Date) => void | Promise<void>;
+  /**
+   * Rate fetch job (D12). Runs beside the bill tick on each loop turn. It never throws and never
+   * delays or fails the bill tick, and the heartbeat does not depend on it.
+   */
+  rates?: RateJob;
   log: Log;
 }
 
@@ -34,8 +40,19 @@ export function createWorker(options: WorkerOptions): Worker {
   let timer: NodeJS.Timeout | null = null;
   let running: Promise<TickReport | null> | null = null;
 
+  const runRates = async (at: Date): Promise<void> => {
+    if (options.rates === undefined || stopping) return;
+    try {
+      await options.rates.run(at);
+    } catch (err) {
+      log('error', `rate job failed: ${safeErrorLabel(err)}`);
+    }
+  };
+
   const once = async (): Promise<TickReport | null> => {
     const at = options.now();
+    // Started first and awaited last: a slow or failing provider cannot hold up the bills.
+    const ratesRun = runRates(at);
     try {
       const report = await runTick({ ...options, shouldStop: () => stopping }, at);
       log(
@@ -48,6 +65,8 @@ export function createWorker(options: WorkerOptions): Worker {
     } catch (err) {
       log('error', `tick failed: ${safeErrorLabel(err)}`);
       return null;
+    } finally {
+      await ratesRun;
     }
   };
 

@@ -16,6 +16,9 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     pinCheckPerGroup: { max: 1_000_000, windowSeconds: 1 },
     pinCheckPerIp: { max: 1_000_000, windowSeconds: 1 },
     pinHashSlots: { running: 4, queued: 1000 },
+    uploadPerGroup: { max: 1_000_000, windowSeconds: 1 },
+    uploadPerIp: { max: 1_000_000, windowSeconds: 1 },
+    ratesPerIp: { max: 1_000_000, windowSeconds: 1 },
   },
   quota: {
     ...DEFAULT_LIMITS.quota,
@@ -23,4 +26,5 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     maxMembersPerGroup: 1_000_000,
   },
   sync: DEFAULT_LIMITS.sync,
+  stream: DEFAULT_LIMITS.stream,
 };

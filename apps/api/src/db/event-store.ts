@@ -29,6 +29,7 @@ import {
   type OccurrenceClaim,
 } from './recurring';
 import { assertCredentials, type RequestCredentials } from './group-security';
+import { notifyGroupChanged, notifyGroupHead } from './head-notify';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
@@ -486,6 +487,8 @@ export async function appendInTransaction(
         ...(memberActivity ? { lastActivityAt: sql`now()` } : {}),
       })
       .where(eq(groups.id, groupId));
+    // Open streams hear of the new head after the commit (D08). Worker posts come here too.
+    await notifyGroupHead(tx, groupId, head);
   }
   const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;
   return { results, headSeq: head, loaded: { state, headEventId }, newBytes };
@@ -673,6 +676,8 @@ export async function findCreateReplay(
 export async function purgeGroup(db: Database, groupId: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('balance.purge_group_id', ${groupId}, true)`);
+    // Open streams of the group check again on this notice, find no group, and close.
+    await notifyGroupChanged(tx, groupId);
     const deleted = await tx
       .delete(groups)
       .where(eq(groups.id, groupId))

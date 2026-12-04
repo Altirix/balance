@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb, type BalanceDb } from '../db/schema';
 import type { EngineStatus } from './engine';
 import { loadSyncNotices, type SyncNoticesData } from './notices';
+import { loadRateNotice } from './rate-notice';
 import { activeEngine } from './runtime';
 
 const EMPTY: SyncNoticesData = { conflicts: [], rejected: [] };
@@ -28,4 +29,13 @@ export function useSyncEngineStatus(): EngineStatus | null {
   );
   const get = () => (engine === null ? null : engine.status.get());
   return useSyncExternalStore(subscribe, get, get);
+}
+
+/** Live count of entries whose balances a confirmed rate changed (D13). 0 when none. */
+export function useRateNotice(groupId: string | undefined, db: BalanceDb = getDb()): number {
+  return useLiveQuery(
+    () => (groupId === undefined ? 0 : loadRateNotice(db, groupId)),
+    [groupId, db],
+    0,
+  );
 }

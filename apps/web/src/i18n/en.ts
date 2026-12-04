@@ -4,6 +4,7 @@ import { balances } from './en.balances';
 import { expenses } from './en.expenses';
 import { members } from './en.members';
 import { presets } from './en.presets';
+import { rates } from './en.rates';
 import { recurring } from './en.recurring';
 import { security } from './en.security';
 import { summary } from './en.summary';
@@ -20,6 +21,7 @@ export const en = {
   expenses,
   members,
   presets,
+  rates,
   recurring,
   security,
   summary,

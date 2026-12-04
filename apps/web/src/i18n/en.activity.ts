@@ -36,6 +36,7 @@ export const activity = {
     expenseRestored: (who: string, title: string) => `${who} restored ${title}`,
     paymentRecorded: (who: string) => `${who} recorded a payment`,
     paymentEdited: (who: string) => `${who} edited a payment`,
+    paymentRate: (who: string) => `${who} confirmed the rate of a payment`,
     paymentDeleted: (who: string) => `${who} deleted a payment`,
     paymentRestored: (who: string) => `${who} restored a payment`,
     presetCreated: (who: string, name: string) => `${who} saved the preset ${name}`,

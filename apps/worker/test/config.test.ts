@@ -67,3 +67,45 @@ describe('loadWorkerConfig', () => {
     expect(c.healthFile).not.toBeNull();
   });
 });
+
+describe('rate settings', () => {
+  it('has defaults: on, Frankfurter, 90 days, 16:30 UTC', () => {
+    const c = loadWorkerConfig(good);
+    expect(c.ratesEnabled).toBe(true);
+    expect(c.ratesProviderUrl).toBe('https://api.frankfurter.dev/v1');
+    expect(c.ratesBackfillDays).toBe(90);
+    expect(c.ratesPublishAt).toEqual({ hour: 16, minute: 30 });
+  });
+
+  it('reads and checks the settings', () => {
+    const c = loadWorkerConfig({
+      ...good,
+      RATES_ENABLED: 'false',
+      RATES_BACKFILL_DAYS: '30',
+      RATES_PUBLISH_UTC: '09:05',
+    });
+    expect(c.ratesEnabled).toBe(false);
+    expect(c.ratesBackfillDays).toBe(30);
+    expect(c.ratesPublishAt).toEqual({ hour: 9, minute: 5 });
+    for (const bad of [
+      { RATES_ENABLED: 'maybe' },
+      { RATES_PROVIDER_URL: 'http://rates.example/v1' },
+      { RATES_PROVIDER_URL: 'https://user:pw@rates.example/v1' },
+      { RATES_PROVIDER_URL: 'https://rates.example/v1?key=1' },
+      { RATES_BACKFILL_DAYS: '0' },
+      { RATES_BACKFILL_DAYS: '400' },
+      { RATES_PUBLISH_UTC: '25:00' },
+      { RATES_PUBLISH_UTC: '1630' },
+    ]) {
+      expect(() => loadWorkerConfig({ ...good, ...bad })).toThrow(WorkerConfigError);
+    }
+  });
+
+  it('http is accepted in development only', () => {
+    const env = { ...good, RATES_PROVIDER_URL: 'http://localhost:9000/v1' };
+    expect(() => loadWorkerConfig(env)).toThrow(WorkerConfigError);
+    expect(loadWorkerConfig({ ...env, WORKER_ENV: 'development' }).ratesProviderUrl).toBe(
+      'http://localhost:9000/v1',
+    );
+  });
+});

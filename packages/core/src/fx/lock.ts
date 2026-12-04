@@ -137,8 +137,8 @@ export interface ChooseRateInput {
   /** Result of `lockRate`. */
   readonly lock: RateLock;
   /**
-   * Last cached rate of an offline device (D13), used only when the lock is missing.
-   * Seam for the provisional-rate unit (M3-04); this unit does not fill it.
+   * Last cached rate of an offline device (D13, `nearestCachedRate`), used only when the lock is
+   * missing or not final yet (`rateIsFinal`). The caller passes the lock as missing then.
    */
   readonly provisional?: { readonly rate: string; readonly rateDate: string | null } | null;
 }
@@ -169,4 +169,79 @@ export function chooseRate(input: ChooseRateInput): RateLock {
     };
   }
   return input.lock;
+}
+
+/** True when `day` publishes both currencies (the pivot needs no entry, only the day). */
+function publishesPair(table: RateTable, date: string, from: string, to: string): boolean {
+  return pivotRate(table, date, from) !== undefined && pivotRate(table, date, to) !== undefined;
+}
+
+/**
+ * True when the provider lock of `expenseDate` can no longer change (D11, D12, D13): the table
+ * has a day on or after the expense date that publishes both currencies. Before that, the
+ * expense date may still get its own rate (today before publication), so a lock from an earlier
+ * day is only provisional. A weekend or holiday becomes final with the next published day, and
+ * its lock is then the latest earlier rate, as section 4.2 says. Same currency is always final.
+ * Throws `RATE_DATE_INVALID` for a bad date and `RATE_TABLE_INVALID` for a bad table value.
+ */
+export function rateIsFinal(
+  table: RateTable,
+  expenseDate: string,
+  from: string,
+  to: string,
+): boolean {
+  dayOf(expenseDate, 'expense date');
+  if (from === to) return true;
+  for (const date of Object.keys(table.days)) {
+    if (date >= expenseDate && publishesPair(table, date, from, to)) return true;
+  }
+  return false;
+}
+
+/** A rate from a device cache, with the published date it comes from. */
+export interface CachedRate {
+  readonly rate: string;
+  readonly rateDate: string;
+}
+
+/**
+ * The last cached rate for an offline or early expense (D13): the cross rate of the latest day
+ * on or before `expenseDate` that publishes both currencies, with no look-back limit; when the
+ * cache holds only later days, the earliest of them. Null when no day has both currencies or the
+ * nearest one gives an absurd rate. The caller marks the result `provisional`.
+ * Throws `MoneyError` `CURRENCY_UNKNOWN`, `RATE_DATE_INVALID`, and `RATE_TABLE_INVALID`.
+ */
+export function nearestCachedRate(
+  table: RateTable,
+  expenseDate: string,
+  from: string,
+  to: string,
+): CachedRate | null {
+  assertCurrencyCode(from);
+  assertCurrencyCode(to);
+  assertCurrencyCode(table.pivot);
+  dayOf(expenseDate, 'expense date');
+  if (from === to) return { rate: SAME_CURRENCY_RATE, rateDate: expenseDate };
+  let before: string | null = null;
+  let after: string | null = null;
+  for (const date of Object.keys(table.days)) {
+    if (!publishesPair(table, date, from, to)) continue;
+    if (date <= expenseDate) {
+      if (before === null || date > before) before = date;
+    } else if (after === null || date < after) {
+      after = date;
+    }
+  }
+  const date = before ?? after;
+  if (date === null) return null;
+  try {
+    const rate = crossRate(
+      pivotRate(table, date, from) as DecimalRate,
+      pivotRate(table, date, to) as DecimalRate,
+    );
+    return { rate: formatRate(rate), rateDate: date };
+  } catch (error) {
+    if (error instanceof FxError && error.code === 'RATE_OUT_OF_RANGE') return null;
+    throw error;
+  }
 }

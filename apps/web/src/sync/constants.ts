@@ -42,8 +42,26 @@ export const FAILURES_BEFORE_ERROR = 3;
  */
 export const MAX_AUTO_RETRIES = 8;
 
-/** Pull interval while the tab is visible, in milliseconds. SSE replaces it in M3. */
+/**
+ * Pull interval while the tab is visible and the live stream is not open, in milliseconds. While
+ * the stream is open, its notices say when to pull.
+ */
 export const PERIODIC_PULL_MS = 60_000;
+
+/** Wait before a new stream when the server sent no retry hint, in milliseconds. */
+export const STREAM_RETRY_DEFAULT_MS = 3_000;
+
+/** Most time from opening a stream to its first block, in milliseconds. */
+export const STREAM_CONNECT_TIMEOUT_MS = 30_000;
+
+/**
+ * Time added to two server heartbeats before a silent stream counts as dead, in milliseconds.
+ * The server sends its heartbeat interval in the first block.
+ */
+export const STREAM_IDLE_GRACE_MS = 10_000;
+
+/** A stream open at least this long resets the reconnect backoff, in milliseconds. */
+export const STREAM_STABLE_MS = 30_000;
 
 /** Lifetime of the IndexedDB sync lease when Web Locks are missing, in milliseconds. */
 export const LOCK_LEASE_MS = 30_000;

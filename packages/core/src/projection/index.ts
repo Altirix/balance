@@ -38,6 +38,7 @@ export {
   splitMemberIds,
   validateBaseMatchesRate,
   validateExpenseInvariants,
+  validateSettlementRate,
   validateMemberPeriods,
   validateSharesMatchSplit,
   validateSplitInvariants,
@@ -66,3 +67,11 @@ export {
   type RollbackPreview,
   type RollbackTarget,
 } from './rollback';
+export {
+  countProvisionalRates,
+  planRateConfirmations,
+  type ExpenseRateConfirmationBody,
+  type RateConfirmationBody,
+  type RateConfirmationOptions,
+  type SettlementRateConfirmationBody,
+} from './confirm-rates';

@@ -41,6 +41,8 @@ export interface EventRoutesOptions {
   maxClockAheadMs: number;
   /** Instance-wide caps. */
   instance: InstanceGuard;
+  /** Called after a push stored new events, with the new head (live update streams, M3-06). */
+  onAppended?: (groupId: string, headSeq: number) => void;
 }
 
 /** Result of checking the events of a push one by one. */
@@ -157,6 +159,9 @@ export function eventRoutes(
         head_seq: outcome.headSeq,
       };
       return c.json(body, 422);
+    }
+    if (outcome.results.some((r) => r.status === 'inserted')) {
+      options.onAppended?.(group.id, outcome.headSeq);
     }
     return c.json({ results, head_seq: outcome.headSeq }, 200);
   });

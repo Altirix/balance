@@ -15,3 +15,4 @@ export {
   type TickReport,
 } from './tick';
 export { createWorker, heartbeatFile, type Worker, type WorkerOptions } from './worker';
+export * from './rates/index';

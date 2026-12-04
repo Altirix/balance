@@ -6,7 +6,8 @@ import { RollbackDialog } from '../screens/activity/RollbackDialog';
 import { NewLinkForm } from '../screens/security/NewLinkForm';
 import { dismissConflicts, type ConflictItem } from './notices';
 import { discardRejected } from './outbox';
-import { useSyncEngineStatus, useSyncNotices } from './hooks';
+import { useRateNotice, useSyncEngineStatus, useSyncNotices } from './hooks';
+import { dismissRateNotice } from './rate-notice';
 import { DATA_REJECTED_REJECT_CODE, EVENT_TOO_LARGE_CODE } from './push';
 import { activeEngine } from './runtime';
 import { getDb } from '../db/schema';
@@ -47,6 +48,7 @@ export function SyncNotices() {
       ? session.group.group_id
       : undefined;
   const { conflicts, rejected } = useSyncNotices(groupId);
+  const rateChanges = useRateNotice(groupId);
   const memberId = session.status === 'ready' ? session.memberId : undefined;
   const [restoring, setRestoring] = useState<{
     prepared: PreparedRollback;
@@ -66,6 +68,7 @@ export function SyncNotices() {
     !quotaFull &&
     !instanceFull &&
     !clockAhead &&
+    rateChanges === 0 &&
     conflicts.length === 0;
   if (quiet && rejected.length === 0) return null;
   const db = getDb();
@@ -119,6 +122,18 @@ export function SyncNotices() {
             onClick={() => void engineHandle?.dismissClockNotice()}
           >
             {s.ok}
+          </button>
+        </div>
+      ) : null}
+      {rateChanges > 0 && groupId !== undefined ? (
+        <div role="status">
+          <p className="update-banner__text">{t.rates.confirmed(rateChanges)}</p>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => void dismissRateNotice(db, groupId)}
+          >
+            {t.rates.ok}
           </button>
         </div>
       ) : null}
