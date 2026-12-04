@@ -1,0 +1,7 @@
+@font-face {
+  font-family: X;
+  src: url(https://example.com/font.woff2);
+}
+body {
+  font-family: X;
+}

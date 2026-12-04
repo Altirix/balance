@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install Chromium for browser tests
+        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
+
       - name: Format check
         run: pnpm format:check
 
@@ -40,6 +43,9 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      - name: Request audit
+        run: pnpm --filter @balance/tools-ci audit:requests
 
   docs:
     runs-on: ubuntu-latest

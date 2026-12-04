@@ -1,0 +1,6 @@
+{
+  "allowedOrigins": [],
+  "defaultPaths": ["/"],
+  "settleMs": 500,
+  "sourceGlobs": ["apps/web/src", "apps/web/index.html", "apps/web/public"]
+}
