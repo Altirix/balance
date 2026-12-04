@@ -35,9 +35,9 @@ M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/
 | M3-08 | Image resize and metadata removal | Sonnet | Done, verified | Nothing |
 | M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | Done, verified. 975 core and schema tests. | Nothing |
 | M3-06 | Pull cursor and Server-Sent Events | Opus | In flight | Verify or redo |
-| M3-01 | Rate provider adapter (Frankfurter), `apps/worker` | Sonnet | In flight | Verify or redo |
-| M3-09 | Attachment upload API | Sonnet | Built. Its 112 new tests pass. The full API suite was not re-run, because the machine was overloaded. | Run the API suite on a quiet machine, then commit |
-| M3-04 | Provisional offline rates. Also: check settlements against the rate, and store the rate date. | Opus | In flight | Verify or redo |
+| M3-01 | Rate provider adapter (Frankfurter), `apps/worker`, `GET /v1/rates` | Sonnet | Built. Own tests pass. The full check set waits for M3-06 to finish. The live provider was NOT reached (the container proxy blocks it). | Run the full check set. Confirm the response shape on first deploy. |
+| M3-09 | Attachment upload API | Sonnet | Built. Own tests pass. The full check set waits for M3-06 to finish. | Run the full check set |
+| M3-04 | Provisional offline rates, settlement rate check, `rate_date`, I13 in core | Opus | Built. Own tests pass. The full check set waits for M3-06 to finish. | Run the full check set |
 | M3-07 | Conflict resolution and notice | Opus | Not started | After M3-06. Much exists from M1. Confirm first. |
 | M3-05 | Multi-currency UI | Sonnet | Not started | After M3-03 and M3-01. Show the plain code when `currencyByCode` finds no entry. |
 | M3-10 | Attachment UI | Sonnet | Not started | After M3-09. Use `prepareImage`. |
@@ -65,7 +65,6 @@ Database migrations: 0001 to 0004 exist. M3-01 and M3-09 each add one. Check `ap
 
 | Gap | Detail |
 |---|---|
-| I13 in core | Only the server enforces I13. The core projection does not. |
 | `activeDaysIn` | It lives in `apps/worker/src/roster.ts`. It fits better in core. |
 | Worker image | The compose worker service has no image yet. |
 | Worker posts | Devices see them only at the next pull, until M3-06. |
