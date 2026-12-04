@@ -31,7 +31,6 @@ export function findRollbackTarget(
   revisions: readonly Revision[],
   eventId: string,
 ): Revision | undefined {
-  return revisions.find((r) => r.direct && r.record.lastEventId === eventId);
   let entry = targetIndexes.get(revisions);
   if (
     entry === undefined ||

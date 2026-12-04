@@ -2,7 +2,6 @@ import type { ClientEvent, StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  applyEvents,
   applyPending,
   computeBalances,
   entityAtVersion,
@@ -294,7 +293,7 @@ describe('rollback with pending events and conflicts (D06, D07)', () => {
   });
 
   it('stamps a pending rollback like the server does', () => {
-    const { log, e, v1 } = editedExpense();
+    const { log, v1 } = editedExpense();
     const plan = planRollback(log.state, v1);
     const { entity_id, base_version, ...rest } = plan.event;
     const p = clientEvent(log.state, entity_id, rest as Body, { baseVersion: base_version });
