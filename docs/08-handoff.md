@@ -33,11 +33,11 @@ M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/
 |---|---|---|---|---|
 | M3-11 | Currency name and symbol list | Haiku | Done, verified | A human check of names and symbols before release |
 | M3-08 | Image resize and metadata removal | Sonnet | Done, verified | Nothing |
-| M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | In flight | Verify or redo |
+| M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | Done, verified. 975 core and schema tests. | Nothing |
 | M3-06 | Pull cursor and Server-Sent Events | Opus | In flight | Verify or redo |
 | M3-01 | Rate provider adapter (Frankfurter), `apps/worker` | Sonnet | In flight | Verify or redo |
 | M3-09 | Attachment upload API | Sonnet | In flight | Verify or redo |
-| M3-04 | Provisional offline rates | Opus | Not started | After M3-03 |
+| M3-04 | Provisional offline rates. Also: check settlements against the rate, and store the rate date. | Opus | In flight | Verify or redo |
 | M3-07 | Conflict resolution and notice | Opus | Not started | After M3-06. Much exists from M1. Confirm first. |
 | M3-05 | Multi-currency UI | Sonnet | Not started | After M3-03 and M3-01. Show the plain code when `currencyByCode` finds no entry. |
 | M3-10 | Attachment UI | Sonnet | Not started | After M3-09. Use `prepareImage`. |

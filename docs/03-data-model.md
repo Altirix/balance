@@ -9,7 +9,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 |---|---|---|
 | Source of state | The `events` table. All other tables are projections. They can be rebuilt from events. | D04 |
 | Money | `bigint` minor units plus `char(3)` ISO 4217 code. | D09 |
-| Rates | `numeric(20,10)` on the server. Decimal string in events. Never a float. | D09, D11 |
+| Rates | Decimal string everywhere: `text` on the server and in events. Up to 10 significant digits, so a fixed scale column would round small rates. Never a float. | D09, D11 |
 | IDs | UUIDv7 for events and entities. Clients make them. | D06 |
 | Deletion | Entities get `deleted = true`. Rows are not removed. Members are never deleted. | D05, D14 |
 | Time | Dates for expenses are local calendar dates of the group time zone. Timestamps are UTC. | D15, D18 |
