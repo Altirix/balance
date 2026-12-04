@@ -15,7 +15,15 @@ import { en } from '../src/i18n/en';
 import { activeEngine, startSync } from '../src/sync/runtime';
 import { resetAll } from './helpers';
 import { FakeServer } from './sync/fake-server';
-import { makeDevice, makeWorld, outbox, queue, settlementEvent, SYNC_TOKEN, type World } from './sync/support';
+import {
+  makeDevice,
+  makeWorld,
+  outbox,
+  queue,
+  settlementEvent,
+  SYNC_TOKEN,
+  type World,
+} from './sync/support';
 
 const PIN = '482916';
 const sec = en.security;
@@ -74,7 +82,8 @@ class SecureServer {
       return this.error('pin_required', 403);
     }
     if (path === '/pin') {
-      if (this.pin !== null && data.current_pin !== this.pin) return this.error('pin_incorrect', 403);
+      if (this.pin !== null && data.current_pin !== this.pin)
+        return this.error('pin_incorrect', 403);
       this.pin = String(data.new_pin);
       this.grants.clear();
       this.grants.set(String(data.device_id), String(data.grant));

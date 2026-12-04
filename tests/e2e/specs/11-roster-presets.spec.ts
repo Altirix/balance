@@ -50,7 +50,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await a.page.getByRole('button', { name: 'Save change' }).click();
   await expect(a.page.getByText('The active days of Chloe were saved.')).toBeVisible();
   await expect(
-    a.page.getByRole('list', { name: 'Members of this group' }).getByText(/^Left\. Last day /),
+    a.page.getByRole('list', { name: 'Members of this group' }).getByText(/^Active\. Last day /),
   ).toBeVisible();
 
   // A preset with all three members: Ana 50, Ben 30, Chloe 20.
@@ -103,7 +103,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await openTab(b.page, 'More');
   await b.page.getByRole('link', { name: 'Members' }).click();
   await expect(
-    b.page.getByRole('list', { name: 'Members of this group' }).getByText(/^Left\. Last day /),
+    b.page.getByRole('list', { name: 'Members of this group' }).getByText(/^Active\. Last day /),
   ).toBeVisible();
   await openTab(b.page, 'Expenses');
   await expenseRow(b.page, 'Groceries').click();

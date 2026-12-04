@@ -32,11 +32,11 @@ flowchart LR
 | M2-03 | Recurrence maths | Opus | Done, verified | Nothing |
 | M2-05 | Preset model | Sonnet | Done, verified | Nothing |
 | M2-10 | Category seed list | Haiku | Done, verified | See the category gap in section 6 |
-| M2-04 | Recurring worker, `apps/worker` | Opus | In flight | Verify or redo |
-| M2-06, M2-09 | Members screen, preset screens | Sonnet | In flight | Verify or redo |
+| M2-04 | Recurring worker, `apps/worker` | Opus | Stopped part way by a usage limit on 2026-12-04. Files in the tree are partial. | Verify or redo |
+| M2-06, M2-09 | Members screen, preset screens | Sonnet | Stopped part way by a usage limit on 2026-12-04. Files in the tree are partial. | Verify or redo |
 | M2-07 | Undo action in the activity log | Sonnet | Done. Its 28 tests pass. Full check waits for the other web agents. | Re-run the full check set |
 | M2-11 | Summary screen, `packages/core/src/summary` | Sonnet | Done, verified | Nothing |
-| M2-14 | Group PIN, link rotation, leave group on this device | Opus | In flight | Verify, then review for security |
+| M2-14 | Group PIN, link rotation, leave group on this device | Opus | Stopped part way by a usage limit on 2026-12-04. Files in the tree are partial. | Verify, then review for security |
 | M2-08 | Recurring bill screens | Sonnet | Not started | Start after M2-04 |
 | M2-12 | Property tests: roster, recurrence, rollback | Sonnet | Done, verified. No defect found. | Nothing |
 | M2-13 | Playwright: rollback, recurring catch-up | Sonnet | Not started | Start after M2-07 and M2-08 |

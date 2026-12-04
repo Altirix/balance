@@ -28,7 +28,11 @@ export function startSync(
   let key: Key | null = null;
 
   const replace = (next: Key | null) => {
-    if (key?.groupId === next?.groupId && key?.token === next?.token && key?.grant === next?.grant) {
+    if (
+      key?.groupId === next?.groupId &&
+      key?.token === next?.token &&
+      key?.grant === next?.grant
+    ) {
       return;
     }
     engine?.stop();

@@ -87,7 +87,15 @@ function setPin(
   return post(a, `/groups/${g.id}/pin`, c, { device_id: DEVICE_A, ...body }, ip);
 }
 
-function unlock(a: Hono, g: Group, token: string, pin: string, grant: string, device = DEVICE_B, ip = IP) {
+function unlock(
+  a: Hono,
+  g: Group,
+  token: string,
+  pin: string,
+  grant: string,
+  device = DEVICE_B,
+  ip = IP,
+) {
   return post(a, `/groups/${g.id}/unlock`, { token }, { pin, grant, device_id: device }, ip);
 }
 
@@ -105,7 +113,12 @@ async function expectCode(res: Response, status: number, code: string): Promise<
 async function groupWithPin(a: Hono = app): Promise<{ g: Group; grantA: string }> {
   const g = await createGroup(a);
   const grantA = newGroupToken();
-  const res = await setPin(a, g, { token: g.token }, { current_pin: null, new_pin: PIN, grant: grantA });
+  const res = await setPin(
+    a,
+    g,
+    { token: g.token },
+    { current_pin: null, new_pin: PIN, grant: grantA },
+  );
   expect(res.status).toBe(200);
   expect(GroupSecurityResponse.parse(await res.json())).toEqual({ pin_set: true });
   return { g, grantA };
@@ -124,7 +137,12 @@ describe('group PIN', () => {
     expect(before.pin_set).toBe(false);
 
     const grantA = newGroupToken();
-    const res = await setPin(app, g, { token: g.token }, { current_pin: null, new_pin: PIN, grant: grantA });
+    const res = await setPin(
+      app,
+      g,
+      { token: g.token },
+      { current_pin: null, new_pin: PIN, grant: grantA },
+    );
     expect(res.status).toBe(200);
 
     // The token alone is no longer enough, for reads and writes alike.
@@ -155,9 +173,9 @@ describe('group PIN', () => {
     const grants = await t.db.select().from(pinGrants).where(eq(pinGrants.groupId, g.id));
     expect(grants).toHaveLength(1);
     expect(grants[0]?.deviceId).toBe(DEVICE_A);
-    expect(Buffer.from(grants[0]?.grantHash ?? []).equals(Buffer.from(hashGroupToken(grantA)))).toBe(
-      true,
-    );
+    expect(
+      Buffer.from(grants[0]?.grantHash ?? []).equals(Buffer.from(hashGroupToken(grantA))),
+    ).toBe(true);
     expect(grants[0]?.createdOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     // Same PIN on another group: another salt, another hash.
     const { g: other } = await groupWithPin();
@@ -187,15 +205,19 @@ describe('group PIN', () => {
   it('needs the token to try a PIN, and a grant opens only its own group', async () => {
     const { g } = await groupWithPin();
     const { g: other, grantA: otherGrant } = await groupWithPin();
-    await expectCode(await unlock(app, g, newGroupToken(), PIN, newGroupToken()), 401, 'unauthorized');
-    // Token of group g with the grant of group other.
-    await expectCode(await pullAs(app, g, { token: g.token, grant: otherGrant }), 403, 'pin_required');
-    // A token of another group on this path is the uniform 401.
     await expectCode(
-      await unlock(app, g, other.token, PIN, newGroupToken()),
+      await unlock(app, g, newGroupToken(), PIN, newGroupToken()),
       401,
       'unauthorized',
     );
+    // Token of group g with the grant of group other.
+    await expectCode(
+      await pullAs(app, g, { token: g.token, grant: otherGrant }),
+      403,
+      'pin_required',
+    );
+    // A token of another group on this path is the uniform 401.
+    await expectCode(await unlock(app, g, other.token, PIN, newGroupToken()), 401, 'unauthorized');
   });
 
   it('unlock without a PIN stores nothing', async () => {
@@ -226,7 +248,12 @@ describe('group PIN', () => {
     expect((await pullAs(app, g, { token: g.token, grant: grantB })).status).toBe(200);
     // A device without a grant cannot change it, even with the right PIN.
     await expectCode(
-      await setPin(app, g, { token: g.token }, { current_pin: PIN, new_pin: PIN2, grant: newGroupToken() }),
+      await setPin(
+        app,
+        g,
+        { token: g.token },
+        { current_pin: PIN, new_pin: PIN2, grant: newGroupToken() },
+      ),
       403,
       'pin_required',
     );
@@ -246,7 +273,8 @@ describe('group PIN', () => {
   it('removes the PIN with the current PIN and revokes every grant', async () => {
     const { g, grantA } = await groupWithPin();
     const a = { token: g.token, grant: grantA };
-    const remove = (pin: string) => post(app, `/groups/${g.id}/pin/remove`, a, { current_pin: pin });
+    const remove = (pin: string) =>
+      post(app, `/groups/${g.id}/pin/remove`, a, { current_pin: pin });
     await expectCode(await remove('999999'), 403, 'pin_incorrect');
     const res = await remove(PIN);
     expect(res.status).toBe(200);
@@ -340,14 +368,26 @@ describe('PIN attempt limits', () => {
     );
     const { g } = await groupWithPin(limited);
     for (let i = 0; i < 5; i += 1) {
-      expect((await unlock(limited, g, g.token, PIN, newGroupToken(), DEVICE_B, IP)).status).toBe(200);
+      expect((await unlock(limited, g, g.token, PIN, newGroupToken(), DEVICE_B, IP)).status).toBe(
+        200,
+      );
     }
     const bad = '203.0.113.9';
-    await expectCode(await unlock(limited, g, g.token, '111111', newGroupToken(), DEVICE_B, bad), 403, 'pin_incorrect');
-    await expectCode(await unlock(limited, g, g.token, '111112', newGroupToken(), DEVICE_B, bad), 403, 'pin_incorrect');
+    await expectCode(
+      await unlock(limited, g, g.token, '111111', newGroupToken(), DEVICE_B, bad),
+      403,
+      'pin_incorrect',
+    );
+    await expectCode(
+      await unlock(limited, g, g.token, '111112', newGroupToken(), DEVICE_B, bad),
+      403,
+      'pin_incorrect',
+    );
     await expectRateLimited(await unlock(limited, g, g.token, PIN, newGroupToken(), DEVICE_B, bad));
     // Another address still works.
-    expect((await unlock(limited, g, g.token, PIN, newGroupToken(), DEVICE_B, IP)).status).toBe(200);
+    expect((await unlock(limited, g, g.token, PIN, newGroupToken(), DEVICE_B, IP)).status).toBe(
+      200,
+    );
   });
 
   it('a burst of parallel guesses cannot pass the budget', async () => {
@@ -361,7 +401,15 @@ describe('PIN attempt limits', () => {
     const { g } = await groupWithPin(limited);
     const results = await Promise.all(
       Array.from({ length: 12 }, (_, i) =>
-        unlock(limited, g, g.token, String(100000 + i), newGroupToken(), DEVICE_B, `203.0.113.${i}`),
+        unlock(
+          limited,
+          g,
+          g.token,
+          String(100000 + i),
+          newGroupToken(),
+          DEVICE_B,
+          `203.0.113.${i}`,
+        ),
       ),
     );
     const statuses = results.map((r) => r.status);
@@ -393,9 +441,16 @@ describe('link rotation', () => {
     const newToken = newGroupToken();
     const grantA2 = newGroupToken();
     const body = { token: newToken, grant: grantA2, device_id: DEVICE_A };
-    expect((await post(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body)).status).toBe(200);
+    expect(
+      (await post(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body)).status,
+    ).toBe(200);
     // The response was lost. The device retries with what it saved before the call.
-    const retry = await post(app, `/groups/${g.id}/link`, { token: newToken, grant: grantA2 }, body);
+    const retry = await post(
+      app,
+      `/groups/${g.id}/link`,
+      { token: newToken, grant: grantA2 },
+      body,
+    );
     expect(retry.status).toBe(200);
     expect(await retry.json()).toEqual({ pin_set: true });
     expect((await pullAs(app, g, { token: newToken, grant: grantA2 })).status).toBe(200);
@@ -413,7 +468,9 @@ describe('link rotation', () => {
     expect((await unlock(app, g, g.token, PIN, grantB)).status).toBe(200);
     const newToken = newGroupToken();
     const grantA2 = newGroupToken();
-    expect((await rotate(app, g, { token: g.token, grant: grantA }, newToken, grantA2)).status).toBe(200);
+    expect(
+      (await rotate(app, g, { token: g.token, grant: grantA }, newToken, grantA2)).status,
+    ).toBe(200);
 
     // Device B has the new link (a member sent it) but its old grant is revoked.
     await expectCode(await pullAs(app, g, { token: newToken, grant: grantB }), 403, 'pin_required');
@@ -472,11 +529,16 @@ describe('link rotation', () => {
 
   it('refuses a path ID that is not the group of the token', async () => {
     const g = await createGroup(app);
-    const res = await post(app, `/groups/${newId()}/link`, { token: g.token }, {
-      token: newGroupToken(),
-      grant: newGroupToken(),
-      device_id: DEVICE_A,
-    });
+    const res = await post(
+      app,
+      `/groups/${newId()}/link`,
+      { token: g.token },
+      {
+        token: newGroupToken(),
+        grant: newGroupToken(),
+        device_id: DEVICE_A,
+      },
+    );
     await expectCode(res, 401, 'unauthorized');
     expect((await pullAs(app, g, { token: g.token })).status).toBe(200);
   });
@@ -502,12 +564,21 @@ describe('secrets', () => {
       const keep = async (res: Response) => {
         texts.push(String(res.status), await res.text(), JSON.stringify([...res.headers]));
       };
-      await keep(await setPin(a2, g, { token: g.token }, { current_pin: null, new_pin: PIN, grant: grantA }));
+      await keep(
+        await setPin(a2, g, { token: g.token }, { current_pin: null, new_pin: PIN, grant: grantA }),
+      );
       await keep(await unlock(a2, g, g.token, PIN2, grantB));
       await keep(await unlock(a2, g, g.token, PIN, grantB));
       await keep(await getGroup(a2, g, { token: g.token, grant: grantB }));
       await keep(await rotate(a2, g, { token: g.token, grant: grantA }, newToken, grantA2));
-      await keep(await setPin(a2, g, { token: newToken, grant: grantA2 }, { current_pin: PIN2, new_pin: PIN, grant: grantA }));
+      await keep(
+        await setPin(
+          a2,
+          g,
+          { token: newToken, grant: grantA2 },
+          { current_pin: PIN2, new_pin: PIN, grant: grantA },
+        ),
+      );
       await keep(await post(a2, `/groups/${g.id}/pin`, { token: newToken }, { new_pin: PIN }));
       const all = [...seen, ...texts].join('\n');
       for (const secret of [PIN, PIN2, g.token, newToken, grantA, grantB, grantA2]) {
