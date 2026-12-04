@@ -53,7 +53,8 @@ export const security = {
     rotateWithPin: 'Because the group has a PIN, members must also enter the PIN again.',
     rotate: 'Get a new link',
     confirmTitle: 'Get a new link?',
-    confirmBody: 'The old link stops working at once, also for members. You must send them the new link.',
+    confirmBody:
+      'The old link stops working at once, also for members. You must send them the new link.',
     confirm: 'Yes, get a new link',
     cancel: 'Cancel',
     working: 'Making a new link',

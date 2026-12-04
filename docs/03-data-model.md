@@ -27,6 +27,7 @@ erDiagram
   groups ||--o{ attachments : stores
   groups ||--o{ categories : adds
   groups ||--o{ devices : sees
+  groups ||--o{ pin_grants : unlocks
   members ||--o{ member_periods : active_in
   expenses ||--|{ expense_payers : paid_by
   expenses ||--|{ shares : split_into
@@ -43,7 +44,7 @@ erDiagram
     text name
     char3 base_currency
     text time_zone "IANA name"
-    text pin_hash "Argon2id, nullable"
+    text pin_hash "scrypt with salt, nullable"
     bigint head_seq
     bigint storage_bytes
     timestamptz created_at
@@ -202,6 +203,12 @@ erDiagram
     uuid last_member_id
     date first_seen
     date last_seen
+  }
+  pin_grants {
+    uuid group_id PK, FK
+    text device_id PK
+    bytea grant_hash UK "SHA-256 of grant"
+    date created_on
   }
 ```
 

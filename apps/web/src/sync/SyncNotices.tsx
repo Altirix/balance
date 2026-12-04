@@ -63,7 +63,10 @@ export function SyncNotices() {
   const quiet =
     !linkInvalid &&
     !pinRequired &&
-    !quotaFull && !instanceFull && !clockAhead && conflicts.length === 0;
+    !quotaFull &&
+    !instanceFull &&
+    !clockAhead &&
+    conflicts.length === 0;
   if (quiet && rejected.length === 0) return null;
   const db = getDb();
 

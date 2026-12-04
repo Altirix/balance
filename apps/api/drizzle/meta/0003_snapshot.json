@@ -159,12 +159,8 @@
           "name": "devices_group_id_groups_id_fk",
           "tableFrom": "devices",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -172,10 +168,7 @@
       "compositePrimaryKeys": {
         "devices_pkey": {
           "name": "devices_pkey",
-          "columns": [
-            "group_id",
-            "device_id"
-          ]
+          "columns": ["group_id", "device_id"]
         }
       },
       "uniqueConstraints": {},
@@ -379,12 +372,8 @@
           "name": "events_group_id_groups_id_fk",
           "tableFrom": "events",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -475,12 +464,8 @@
           "name": "pin_grants_group_id_groups_id_fk",
           "tableFrom": "pin_grants",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -488,10 +473,7 @@
       "compositePrimaryKeys": {
         "pin_grants_pkey": {
           "name": "pin_grants_pkey",
-          "columns": [
-            "group_id",
-            "device_id"
-          ]
+          "columns": ["group_id", "device_id"]
         }
       },
       "uniqueConstraints": {},
@@ -578,12 +560,8 @@
           "name": "recurring_bills_group_id_groups_id_fk",
           "tableFrom": "recurring_bills",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -591,10 +569,7 @@
       "compositePrimaryKeys": {
         "recurring_bills_pkey": {
           "name": "recurring_bills_pkey",
-          "columns": [
-            "group_id",
-            "id"
-          ]
+          "columns": ["group_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -643,12 +618,8 @@
           "name": "recurring_occurrences_group_id_groups_id_fk",
           "tableFrom": "recurring_occurrences",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -656,11 +627,7 @@
       "compositePrimaryKeys": {
         "recurring_occurrences_pkey": {
           "name": "recurring_occurrences_pkey",
-          "columns": [
-            "group_id",
-            "recurring_bill_id",
-            "occurrence_date"
-          ]
+          "columns": ["group_id", "recurring_bill_id", "occurrence_date"]
         }
       },
       "uniqueConstraints": {},

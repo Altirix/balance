@@ -143,8 +143,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const push: PushFn = options.push ?? ((g, t, e) => pushEvents(g, { token: t, grant }, e));
   const pull: PullFn = options.pull ?? ((g, t, p) => pullEvents(g, { token: t, grant }, p));
   const recover =
-    options.recover ??
-    (async (g: string) => (await recoverCredentials(g, db)) === 'promoted');
+    options.recover ?? (async (g: string) => (await recoverCredentials(g, db)) === 'promoted');
   const pullLimit = options.pullLimit ?? PULL_PAGE_LIMIT;
   const random = options.random ?? Math.random;
   const now = options.now ?? (() => Date.now());

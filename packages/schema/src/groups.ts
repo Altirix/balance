@@ -167,7 +167,10 @@ export const PIN_DEVICES_FULL_CODE = 'pin_devices_full';
 export const TOKEN_IN_USE_CODE = 'token_in_use';
 
 /** A device ID that a person's device may use: not the reserved `system`. */
-const MemberDeviceId = DeviceId.refine((id) => id !== SYSTEM_DEVICE_ID, 'Device "system" is reserved');
+const MemberDeviceId = DeviceId.refine(
+  (id) => id !== SYSTEM_DEVICE_ID,
+  'Device "system" is reserved',
+);
 
 /**
  * Body of `POST /v1/groups/{id}/unlock`: the PIN, and the grant this device made for itself.

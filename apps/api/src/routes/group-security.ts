@@ -114,10 +114,7 @@ export interface GroupSecurityRoutesOptions {
 export function groupSecurityRoutes(
   db: Database,
   quota: GroupQuota,
-  limits: Pick<
-    RateLimits,
-    'chargeAuthFailure' | 'reservePinAttempt' | 'resetPinAttempts' | 'push'
-  >,
+  limits: Pick<RateLimits, 'chargeAuthFailure' | 'reservePinAttempt' | 'resetPinAttempts' | 'push'>,
   options: GroupSecurityRoutesOptions = {},
 ): Hono<Env> {
   const routes = new Hono<Env>();

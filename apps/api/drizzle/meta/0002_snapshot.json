@@ -159,12 +159,8 @@
           "name": "devices_group_id_groups_id_fk",
           "tableFrom": "devices",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -172,10 +168,7 @@
       "compositePrimaryKeys": {
         "devices_pkey": {
           "name": "devices_pkey",
-          "columns": [
-            "group_id",
-            "device_id"
-          ]
+          "columns": ["group_id", "device_id"]
         }
       },
       "uniqueConstraints": {},
@@ -379,12 +372,8 @@
           "name": "events_group_id_groups_id_fk",
           "tableFrom": "events",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -475,12 +464,8 @@
           "name": "pin_grants_group_id_groups_id_fk",
           "tableFrom": "pin_grants",
           "tableTo": "groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -488,10 +473,7 @@
       "compositePrimaryKeys": {
         "pin_grants_pkey": {
           "name": "pin_grants_pkey",
-          "columns": [
-            "group_id",
-            "device_id"
-          ]
+          "columns": ["group_id", "device_id"]
         }
       },
       "uniqueConstraints": {},
