@@ -33,6 +33,10 @@ export interface SaveGroupInput {
   cursorSeq: number;
   /** Member this device is. Null keeps an earlier choice, or none. */
   selectedMemberId?: string | null;
+  /** PIN grant of this device for this token, or null (no PIN). Leave out to keep none. */
+  grant?: string | null;
+  /** True when the group has a PIN. */
+  pinSet?: boolean;
 }
 
 /**
@@ -49,6 +53,12 @@ export async function saveGroup(input: SaveGroupInput, db: BalanceDb = getDb()):
       base_currency: input.baseCurrency,
       selected_member_id: input.selectedMemberId ?? existing?.selected_member_id ?? null,
       cursor_seq: Math.max(existing?.cursor_seq ?? 0, input.cursorSeq),
+      // A new link replaces the credentials. A grant belongs to one token's session, and a
+      // half-done rotation of the old token is moot.
+      grant: input.grant ?? null,
+      pin_set: input.pinSet ?? false,
+      next_token: null,
+      next_grant: null,
     };
     await db.groups.put(row);
     await db.events.bulkPut([...input.events]);

@@ -15,7 +15,7 @@ export async function getDeviceId(db: BalanceDb = getDb()): Promise<string> {
 }
 
 /** Group the member opened. Used to route "/" to the right place. */
-const ACTIVE_GROUP_KEY = 'active_group_id';
+export const ACTIVE_GROUP_KEY = 'active_group_id';
 
 export async function getActiveGroupId(db: BalanceDb = getDb()): Promise<string | undefined> {
   const row = await db.meta.get(ACTIVE_GROUP_KEY);

@@ -71,7 +71,14 @@ describe('migrations', () => {
     const tables = await t.client.query<{ table_name: string }>(
       `select table_name from information_schema.tables where table_schema = 'public' order by 1`,
     );
-    expect(tables.rows.map((r) => r.table_name)).toEqual(['devices', 'events', 'groups']);
+    expect(tables.rows.map((r) => r.table_name)).toEqual([
+      'devices',
+      'events',
+      'groups',
+      'pin_grants',
+      'recurring_bills',
+      'recurring_occurrences',
+    ]);
     const triggers = await t.client.query<{ tgname: string }>(
       `select tgname from pg_trigger where tgrelid = 'events'::regclass and not tgisinternal order by 1`,
     );

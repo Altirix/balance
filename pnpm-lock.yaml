@@ -125,6 +125,28 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))(workbox-build@7.4.1)(workbox-window@7.4.1)
 
+  apps/worker:
+    dependencies:
+      '@balance/api':
+        specifier: workspace:*
+        version: link:../api
+      '@balance/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@balance/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(pg@8.23.1)
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.6.1
+        version: 0.6.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
   packages/core:
     dependencies:
       '@balance/schema':

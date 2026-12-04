@@ -1,8 +1,4 @@
-import {
-  ClientEvent,
-  type MemberPeriod,
-  type MemberUpdatedPayload,
-} from '@balance/schema';
+import { ClientEvent, type MemberPeriod, type MemberUpdatedPayload } from '@balance/schema';
 import { buildEnvelope, type EventAuthor } from '../../group/envelope';
 
 /** `member.updated`: full new name and payment handles. `baseVersion` is the version read. */

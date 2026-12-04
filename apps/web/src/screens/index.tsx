@@ -25,16 +25,21 @@ export const More = () => (
         <Link to="/more/members">{t.screens.more.members}</Link>
       </li>
       <li>
+        <Link to="/more/presets">{t.presets.title}</Link>
+      </li>
+      <li>
         <Link to="/more/settings">{t.screens.more.settings}</Link>
       </li>
     </ul>
   </Placeholder>
 );
 
-export const Members = () => <Placeholder title={t.screens.members.title} />;
+export { Members } from './members';
+export { PresetEditor, Presets } from './presets';
 export { Settings } from './settings';
 
 export { JoinLink } from './join';
+export { Unlock } from './security';
 
 export function NotFound() {
   return (

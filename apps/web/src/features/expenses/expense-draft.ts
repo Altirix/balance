@@ -229,7 +229,6 @@ export function buildExpensePayload(
   if (payerLines === null) throw new ExpenseDraftError('The payers are not valid');
   const shares = split.shares.map((s: ShareLine) => ({ ...s, base_amount: s.amount }));
   const candidate = {
-    preset_id: null,
     recurring_bill_id: null,
     occurrence_date: null,
     note: null,

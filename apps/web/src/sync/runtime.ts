@@ -5,23 +5,32 @@ import { createStore } from '../state/create-store';
 import { setRetryHandler } from '../state/sync-status';
 import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from './engine';
 
+/** What restarts the engine when it changes: the group, its token, or its PIN grant. */
+interface Key {
+  groupId: string;
+  token: string;
+  grant: string | null;
+}
+
 /** The engine of the active group, or null. React reads it with `activeEngine.use()`. */
 export const activeEngine = createStore<SyncEngine | null>(null);
 
 /**
  * Starts sync for the active group of this device and follows changes: another active group,
- * or a new token for the same group (a new link after "link no longer valid") restarts the
- * engine. Registers the pill's Retry handler. Returns a function that stops everything.
+ * or a new token or PIN grant for the same group (a new link after "link no longer valid", or
+ * the PIN entered after a PIN change) restarts the engine. Registers the pill's Retry handler. Returns a function that stops everything.
  */
 export function startSync(
   db: BalanceDb = getDb(),
   options: Omit<SyncEngineOptions, 'groupId' | 'db'> = {},
 ): () => void {
   let engine: SyncEngine | null = null;
-  let key: { groupId: string; token: string } | null = null;
+  let key: Key | null = null;
 
-  const replace = (next: { groupId: string; token: string } | null) => {
-    if (key?.groupId === next?.groupId && key?.token === next?.token) return;
+  const replace = (next: Key | null) => {
+    if (key?.groupId === next?.groupId && key?.token === next?.token && key?.grant === next?.grant) {
+      return;
+    }
     engine?.stop();
     engine = null;
     key = next;
@@ -37,7 +46,9 @@ export function startSync(
   const sub = liveQuery(async () => {
     const groupId = await getActiveGroupId(db);
     const group = groupId === undefined ? undefined : await db.groups.get(groupId);
-    return group === undefined ? null : { groupId: group.group_id, token: group.token };
+    return group === undefined
+      ? null
+      : { groupId: group.group_id, token: group.token, grant: group.grant ?? null };
   }).subscribe({
     next: replace,
     error: () => replace(null),

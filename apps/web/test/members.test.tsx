@@ -1,0 +1,201 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../src/app/App';
+import { routes } from '../src/app/routes';
+import { en } from '../src/i18n/en';
+import { seedBalancesGroup, type Seeded } from './balances-seed';
+import { outboxEvents } from './expenses-support';
+import { resetAll } from './helpers';
+
+afterEach(resetAll);
+
+const m = en.members;
+
+function renderMembers() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/more/members'] });
+  render(<App router={router} />);
+  return router;
+}
+
+/** Ana, Ben and Chloe. Dinner (20 Nov) names Chloe, and so does Early (before she joined). */
+async function seedFlat(): Promise<Seeded> {
+  return seedBalancesGroup({
+    names: ['Ana', 'Ben', 'Chloe'],
+    expenses: [
+      {
+        title: 'Dinner',
+        date: '2025-11-20',
+        payers: { Ana: 6000 },
+        shares: { Ana: 2000, Ben: 2000, Chloe: 2000 },
+      },
+      {
+        title: 'Early',
+        date: '2025-08-15',
+        payers: { Ana: 2000 },
+        shares: { Ana: 1000, Chloe: 1000 },
+      },
+      { title: 'Cleaning', date: '2025-09-10', payers: { Ben: 1000 }, shares: { Ben: 1000 } },
+    ],
+  });
+}
+
+async function manage(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: m.manage(name) }));
+}
+
+function setDate(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+describe('members screen', () => {
+  it('lists members with a status and marks this device', async () => {
+    await seedFlat();
+    renderMembers();
+    const list = await screen.findByRole('list', { name: m.listLabel });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('Ana');
+    expect(rows[0]).toHaveTextContent(m.youBadge);
+    expect(rows[0]).toHaveTextContent(m.status.active);
+    expect(rows[2]).toHaveTextContent('Chloe');
+  });
+
+  it('adds a member who moves in on a chosen date', async () => {
+    await seedFlat();
+    renderMembers();
+    await userEvent.type(await screen.findByLabelText(m.add.name), 'Dan');
+    setDate(m.add.moveIn, '2025-11-16');
+    await userEvent.click(screen.getByRole('button', { name: m.add.submit }));
+
+    expect(await screen.findByText(m.add.added('Dan'))).toBeVisible();
+    const events = await outboxEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'member.added',
+      payload: { name: 'Dan', periods: [{ join_date: '2025-11-16', leave_date: null }] },
+    });
+    expect(screen.getByRole('list', { name: m.listLabel })).toHaveTextContent('Dan');
+  });
+
+  it('refuses an empty name and a name that a member already has', async () => {
+    await seedFlat();
+    renderMembers();
+    await userEvent.click(await screen.findByRole('button', { name: m.add.submit }));
+    const field = screen.getByLabelText(m.add.name);
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(m.add.errorName(100))).toBeVisible();
+
+    await userEvent.type(field, ' chloe ');
+    expect(screen.getByText(m.add.errorDuplicate)).toBeVisible();
+    expect(await outboxEvents()).toHaveLength(0);
+  });
+
+  it('renames a member with member.updated and keeps the payment handles', async () => {
+    await seedFlat();
+    renderMembers();
+    await manage('Ben');
+    const field = await screen.findByLabelText(m.detail.nameLabel);
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Benjamin');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.saveName }));
+
+    expect(await screen.findByText(m.detail.renamed('Benjamin'))).toBeVisible();
+    const [event] = await outboxEvents();
+    expect(event).toMatchObject({
+      type: 'member.updated',
+      base_version: 1,
+      payload: { name: 'Benjamin', payment_handles: [] },
+    });
+  });
+
+  it('sets a last day: shows the balance and the flagged expenses before it saves', async () => {
+    await seedFlat();
+    renderMembers();
+    await manage('Chloe');
+    setDate(m.detail.leaveLabel, '2025-11-15');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+
+    // Confirm step: nothing is saved yet.
+    expect(await screen.findByRole('heading', { name: m.impact.title })).toBeVisible();
+    expect(await outboxEvents()).toHaveLength(0);
+    expect(screen.getByText(m.impact.owes('Chloe', '£30.00'))).toBeVisible();
+    // Dinner becomes outside her days because of this change. Early was outside before.
+    const newly = screen.getByRole('heading', { name: m.impact.newlyOutside('Chloe') });
+    expect(within(newly.parentElement as HTMLElement).getByText(/^Dinner, 20 Nov/)).toBeVisible();
+    const earlier = screen.getByRole('heading', { name: m.impact.alreadyOutside('Chloe') });
+    expect(within(earlier.parentElement as HTMLElement).getByText(/^Early, 15 Aug/)).toBeVisible();
+    expect(screen.getByText(m.impact.historyNote)).toBeVisible();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf(m.impact.newlyOutside('Chloe'))).toBeLessThan(
+      headings.indexOf(m.impact.alreadyOutside('Chloe')),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
+    expect(await screen.findByText(m.impact.saved('Chloe'))).toBeVisible();
+    const events = await outboxEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'member.period_changed',
+      payload: { periods: [{ join_date: '2025-09-01', leave_date: '2025-11-15' }] },
+    });
+    expect(screen.getByRole('list', { name: m.listLabel })).toHaveTextContent(
+      /Left\. Last day 15 Nov/,
+    );
+  });
+
+  it('says that no expense is affected when a leave touches none', async () => {
+    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    renderMembers();
+    await manage('Ben');
+    setDate(m.detail.leaveLabel, '2025-12-31');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    expect(await screen.findByText(m.impact.none)).toBeVisible();
+    expect(screen.queryByText(/still owes|still owed/)).toBeNull();
+  });
+
+  it('shows a clear message for a roster error and does not move on', async () => {
+    await seedFlat();
+    renderMembers();
+    await manage('Chloe');
+    setDate(m.detail.leaveLabel, '2025-08-01');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    const field = screen.getByLabelText(m.detail.leaveLabel);
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(m.errors.LEAVE_BEFORE_JOIN)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: m.impact.title })).toBeNull();
+  });
+
+  it('lets a member who left move back in, and rejects overlapping dates', async () => {
+    await seedFlat();
+    renderMembers();
+    await manage('Chloe');
+    setDate(m.detail.leaveLabel, '2025-11-15');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
+    await screen.findByText(m.impact.saved('Chloe'));
+
+    await manage('Chloe');
+    expect(screen.getByLabelText(m.detail.rejoinLabel)).toBeVisible();
+    setDate(m.detail.rejoinLabel, '2025-11-10');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.rejoinSubmit }));
+    expect(screen.getByText(m.errors.PERIODS_OVERLAP)).toBeVisible();
+
+    setDate(m.detail.rejoinLabel, '2026-01-05');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.rejoinSubmit }));
+    expect(await screen.findByText(/^Chloe will be active again from 5 Jan/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const events = await outboxEvents();
+    expect(events[1]).toMatchObject({
+      type: 'member.period_changed',
+      payload: {
+        periods: [
+          { join_date: '2025-09-01', leave_date: '2025-11-15' },
+          { join_date: '2026-01-05', leave_date: null },
+        ],
+      },
+    });
+  });
+});

@@ -1,0 +1,223 @@
+import { useState, type FormEvent } from 'react';
+import type { MemberRecord } from '@balance/core';
+import {
+  IsoDate,
+  MAX_MEMBERS_PER_GROUP,
+  MAX_MEMBER_NAME_LENGTH,
+  MAX_YEAR,
+  MIN_YEAR,
+  normalizeLabel,
+} from '@balance/schema';
+import type { GroupRow } from '../../db/schema';
+import { initialOf } from '../../features/expenses/members';
+import type { ExpenseScreenContext } from '../../features/expenses/state';
+import { addMember, memberStatus } from '../../features/roster';
+import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
+import { nameProblem } from '../../group/name-check';
+import { shareGroupLink } from '../../group/share';
+import { t } from '../../i18n';
+import { Avatar } from '../expenses/fields';
+import { statusText } from './messages';
+
+const MIN_DATE = `${MIN_YEAR}-01-01`;
+const MAX_DATE = `${MAX_YEAR}-12-31`;
+
+interface MemberListProps {
+  ctx: ExpenseScreenContext;
+  group: GroupRow;
+  members: MemberRecord[];
+  notice: string | null;
+  onNotice: (message: string | null) => void;
+  onManage: (memberId: string) => void;
+}
+
+/** The roster: every member with a status, then the form to add a member. */
+export function MemberList({ ctx, group, members, notice, onNotice, onManage }: MemberListProps) {
+  const m = t.members;
+  const today = dateInZone(ctx.timeZone);
+  const [name, setName] = useState('');
+  const [moveIn, setMoveIn] = useState(today);
+  const [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const alone = members.length === 1;
+  const atLimit = members.length >= MAX_MEMBERS_PER_GROUP;
+
+  const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
+  const wanted = normalizeLabel(name).toLocaleLowerCase();
+  const duplicate =
+    problem === null && members.some((x) => x.data.name.toLocaleLowerCase() === wanted);
+  const nameError =
+    !attempted && name === ''
+      ? null
+      : problem === 'chars'
+        ? m.add.errorChars
+        : problem !== null
+          ? m.add.errorName(MAX_MEMBER_NAME_LENGTH)
+          : duplicate
+            ? m.add.errorDuplicate
+            : null;
+  const dateError = IsoDate.safeParse(moveIn).success ? null : m.add.errorDate;
+
+  async function share() {
+    const result = await shareGroupLink(
+      group.group_id,
+      group.token,
+      group.name,
+      t.balances.shareMessage(group.name),
+    );
+    onNotice(result === 'copied' ? m.shareCopied : result === 'failed' ? m.shareFailed : null);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setAttempted(true);
+    setFailed(false);
+    onNotice(null);
+    if (problem !== null || duplicate || dateError !== null || atLimit) {
+      document
+        .getElementById(problem !== null || duplicate ? 'member-name' : 'member-move-in')
+        ?.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      const clean = normalizeLabel(name);
+      await addMember(
+        { groupId: ctx.groupId, memberId: ctx.memberId },
+        { name: clean, joinDate: moveIn },
+      );
+      onNotice(m.add.added(clean));
+      setName('');
+      setMoveIn(today);
+      setAttempted(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="screen-title" className="stack members">
+      <h1 id="screen-title">{m.title}</h1>
+
+      {notice !== null ? (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      ) : null}
+
+      {alone ? (
+        <div className="empty">
+          <p>{m.alone}</p>
+          <button type="button" className="button" onClick={() => void share()}>
+            {m.shareLink}
+          </button>
+        </div>
+      ) : null}
+
+      <ul className="member-list" aria-label={m.listLabel}>
+        {members.map((member) => {
+          const status = statusText(memberStatus(member, today), today);
+          const first = member.data.periods[0]?.join_date;
+          return (
+            <li key={member.id} className="member-row">
+              <Avatar letter={initialOf(member.data.name)} />
+              <span className="member-row__main">
+                <span className="member-row__name">
+                  {member.data.name}
+                  {member.id === ctx.memberId ? <span className="badge">{m.youBadge}</span> : null}
+                </span>
+                <span className="member-row__status">{status}</span>
+                {first !== undefined ? (
+                  <span className="field__hint">
+                    {m.memberSince(formatShortDate(first, today))}
+                  </span>
+                ) : null}
+              </span>
+              <button
+                type="button"
+                className="button button--secondary"
+                aria-label={m.manage(member.data.name)}
+                onClick={() => onManage(member.id)}
+              >
+                {m.manageShort}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <form
+        className="stack"
+        onSubmit={(e) => void submit(e)}
+        noValidate
+        aria-labelledby="add-member-title"
+      >
+        <h2 id="add-member-title">{m.add.heading}</h2>
+        <div className="field">
+          <label className="field__label" htmlFor="member-name">
+            {m.add.name}
+          </label>
+          <input
+            id="member-name"
+            className="input"
+            value={name}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={`member-name-hint${nameError ? ' member-name-error' : ''}`}
+          />
+          <p id="member-name-hint" className="field__hint">
+            {m.add.nameHint}
+          </p>
+          {nameError ? (
+            <p id="member-name-error" className="field__error">
+              {nameError}
+            </p>
+          ) : null}
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="member-move-in">
+            {m.add.moveIn}
+          </label>
+          <input
+            id="member-move-in"
+            className="input"
+            type="date"
+            min={MIN_DATE}
+            max={MAX_DATE}
+            value={moveIn}
+            onChange={(e) => setMoveIn(e.target.value)}
+            aria-invalid={dateError ? true : undefined}
+            aria-describedby={`member-move-in-hint${dateError ? ' member-move-in-error' : ''}`}
+          />
+          <p id="member-move-in-hint" className="field__hint">
+            {m.add.moveInHint}
+          </p>
+          {dateError ? (
+            <p id="member-move-in-error" className="field__error">
+              {dateError}
+            </p>
+          ) : null}
+        </div>
+        {atLimit ? (
+          <p role="alert" className="field__error">
+            {m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}
+          </p>
+        ) : null}
+        {failed ? (
+          <p role="alert" className="notice notice--error">
+            {m.add.errorFailed}
+          </p>
+        ) : null}
+        <button type="submit" className="button" disabled={busy || atLimit}>
+          {busy ? m.add.saving : m.add.submit}
+        </button>
+      </form>
+    </section>
+  );
+}

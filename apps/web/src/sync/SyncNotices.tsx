@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { loadState } from '../group/local';
 import { prepareRestoreOther, type PreparedRollback } from '../features/activity/rollback';
 import { RollbackDialog } from '../screens/activity/RollbackDialog';
+import { NewLinkForm } from '../screens/security/NewLinkForm';
 import { dismissConflicts, type ConflictItem } from './notices';
 import { discardRejected } from './outbox';
 import { useSyncEngineStatus, useSyncNotices } from './hooks';
@@ -54,11 +56,14 @@ export function SyncNotices() {
   const engineHandle = activeEngine.use();
   const mine = engine !== null && engine.groupId === groupId;
   const linkInvalid = mine && engine.linkInvalid;
+  const pinRequired = mine && engine.pinRequired;
   const quotaFull = mine && engine.problem === 'quota';
   const instanceFull = mine && engine.problem === 'instance_full';
   const clockAhead = mine && engine.clockAhead;
   const quiet =
-    !linkInvalid && !quotaFull && !instanceFull && !clockAhead && conflicts.length === 0;
+    !linkInvalid &&
+    !pinRequired &&
+    !quotaFull && !instanceFull && !clockAhead && conflicts.length === 0;
   if (quiet && rejected.length === 0) return null;
   const db = getDb();
 
@@ -73,9 +78,23 @@ export function SyncNotices() {
   return (
     <section className="update-banner" aria-label={s.label}>
       {linkInvalid ? (
-        <p className="update-banner__text" role="alert">
-          {s.linkInvalid}
-        </p>
+        <div className="stack">
+          <p className="update-banner__text" role="alert">
+            {s.linkInvalid}
+          </p>
+          {/* Held state recovery (M2-14): paste the new link; the outbox stays and syncs after. */}
+          {groupId === undefined ? null : <NewLinkForm groupId={groupId} />}
+        </div>
+      ) : null}
+      {pinRequired ? (
+        <div>
+          <p className="update-banner__text" role="alert">
+            {t.security.unlock.banner}
+          </p>
+          <Link className="button button--secondary" to="/unlock">
+            {t.security.unlock.bannerAction}
+          </Link>
+        </div>
       ) : null}
       {quotaFull ? (
         <p className="update-banner__text" role="status">

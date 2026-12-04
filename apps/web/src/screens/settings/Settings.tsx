@@ -1,12 +1,23 @@
+import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
+import { GroupLinkSection, GroupPinSection, LeaveGroupSection } from '../security';
 import { ThisDevice } from './ThisDevice';
 
 /** Settings and privacy. Each section is its own component; later units add theirs here. */
 export function Settings() {
+  const session = useGroupSession();
+  const groupId = session.status === 'ready' ? session.group.group_id : null;
   return (
     <section aria-labelledby="screen-title" className="stack">
       <h1 id="screen-title">{t.screens.settings.title}</h1>
       <ThisDevice />
+      {groupId === null ? null : (
+        <>
+          <GroupPinSection groupId={groupId} />
+          <GroupLinkSection groupId={groupId} />
+          <LeaveGroupSection groupId={groupId} />
+        </>
+      )}
     </section>
   );
 }

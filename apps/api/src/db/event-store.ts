@@ -19,6 +19,15 @@ import type { InstanceGuard } from '../security/instance';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
+import {
+  claimKey,
+  occurrenceClaim,
+  OCCURRENCE_EXISTS_REASON,
+  recordOccurrences,
+  syncRecurringBills,
+  takenOccurrences,
+  type OccurrenceClaim,
+} from './recurring';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
@@ -271,6 +280,13 @@ export async function appendInTransaction(
     }
   }
 
+  // Run dates of recurring bills that already have an expense (I13).
+  const taken = await takenOccurrences(
+    tx,
+    groupId,
+    clientEvents.flatMap((e) => (known.has(e.id) ? [] : (occurrenceClaim(e) ?? []))),
+  );
+
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   // One working copy for the whole push (security review F2): `applyEvent` per event would copy
   // the state's maps once per event.
@@ -278,6 +294,7 @@ export async function appendInTransaction(
   let head = group.headSeq;
   const serverTs = new Date().toISOString();
   const planned = new Map<string, { hash: Uint8Array; seq: number; conflict: boolean }>();
+  const claims = new Map<string, OccurrenceClaim>();
   const toInsert: { event: ClientEvent; hash: Uint8Array; version: number; conflict: boolean }[] =
     [];
   let results: AppendResult[] = [];
@@ -321,6 +338,13 @@ export async function appendInTransaction(
       results.push(problem);
       continue;
     }
+    const claim = occurrenceClaim(e);
+    const key = claim === null ? null : claimKey(claim.billId, claim.occurrenceDate);
+    if (key !== null && (taken.has(key) || claims.has(key))) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'INVARIANT_VIOLATION', OCCURRENCE_EXISTS_REASON));
+      continue;
+    }
     const stored = stampEvent(builder.state, e, { seq: head + 1, serverTs });
     try {
       builder.apply(stored);
@@ -331,6 +355,7 @@ export async function appendInTransaction(
       continue;
     }
     head = stored.seq;
+    if (claim !== null && key !== null) claims.set(key, claim);
     planned.set(e.id, { hash, seq: stored.seq, conflict: stored.conflict });
     toInsert.push({ event: e, hash, version: stored.entity_version, conflict: stored.conflict });
     results.push({
@@ -409,18 +434,25 @@ export async function appendInTransaction(
   }
   results = results.map((r) => ({ ...r, event: r.event ?? rows.get(r.id) ?? null }));
 
+  const state = builder.finish();
   if (head !== group.headSeq) {
+    // Worker tables (D18): the run dates of posted bills, then the bills this push changed.
+    await recordOccurrences(tx, groupId, [...claims.values()]);
+    await syncRecurringBills(tx, groupId, loaded.state, state);
+    // Only member events count as activity for the inactive group rule (O3): recurring posts
+    // by the worker must not keep an abandoned group alive.
+    const memberActivity = toInsert.some((i) => i.event.author_kind === 'member');
     await tx
       .update(groups)
       .set({
         headSeq: head,
         storageBytes: group.storageBytes + newBytes,
-        lastActivityAt: sql`now()`,
+        ...(memberActivity ? { lastActivityAt: sql`now()` } : {}),
       })
       .where(eq(groups.id, groupId));
   }
   const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;
-  return { results, headSeq: head, loaded: { state: builder.finish(), headEventId }, newBytes };
+  return { results, headSeq: head, loaded: { state, headEventId }, newBytes };
 }
 
 /**

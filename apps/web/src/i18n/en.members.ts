@@ -12,6 +12,7 @@ export const members = {
   shareFailed: 'Could not share the link. Try again.',
   memberSince: (date: string) => `Member since ${date}`,
   manage: (name: string) => `Manage ${name}`,
+  manageShort: 'Manage',
   status: {
     active: 'Active',
     activeUntil: (date: string) => `Active. Last day ${date}`,
@@ -37,7 +38,7 @@ export const members = {
   },
   detail: {
     back: 'Back to members',
-    renameHeading: 'Name',
+    renameHeading: 'Change name',
     nameLabel: 'Name',
     saveName: 'Save name',
     renamed: (name: string) => `The name is now ${name}.`,
@@ -46,7 +47,7 @@ export const members = {
     periodLabel: 'Active periods of this member',
     period: (from: string, to: string | null) =>
       to === null ? `From ${from}, no end` : `From ${from} to ${to}`,
-    leaveHeading: 'Last day',
+    leaveHeading: 'Move out',
     leaveLabel: 'Last day',
     leaveHint: 'The member is still active on this day. After it, new expenses leave them out.',
     leaveSubmit: 'Review change',

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { joinFromPendingLink } from '../../group/join';
+import { joinFromPendingLink, unlockPendingLink } from '../../group/join';
 import { readSession } from '../../group/session';
 import { t } from '../../i18n';
+import { PinEntry } from '../security/PinEntry';
 
-type View = 'loading' | 'invalid' | 'unreachable';
+type View = 'loading' | 'invalid' | 'unreachable' | 'pin';
 
 /**
  * A group link lands on `/g`. The token is already in IndexedDB (app/link-token.ts).
- * This screen checks the link, pulls the log, then goes to "Who are you" or the group.
+ * This screen checks the link, pulls the log, then goes to "Who are you" or the group. When the
+ * group has a PIN (D03) it asks for the PIN first, then tries again with the grant it got.
  * Errors show plain text only: no status code, no server text.
  */
 export function JoinLink() {
@@ -45,6 +47,15 @@ export function JoinLink() {
   }, [key, attempt, navigate]);
 
   const s = t.screens.join;
+  if (view === 'pin') {
+    return (
+      <PinEntry
+        body={t.security.unlock.body}
+        submit={(pin) => unlockPendingLink(pin)}
+        onUnlocked={() => setAttempt((n) => n + 1)}
+      />
+    );
+  }
   if (view === 'loading') {
     return (
       <section aria-labelledby="screen-title">

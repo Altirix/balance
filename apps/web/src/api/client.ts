@@ -1,5 +1,9 @@
 import {
   EVENTS_REJECTED_CODE,
+  GroupSecurityResponse,
+  PIN_GRANT_HEADER,
+  PIN_INCORRECT_CODE,
+  PIN_REQUIRED_CODE,
   PullResponse,
   PushRejectedResponse,
   PushResponse,
@@ -31,16 +35,43 @@ export class ApiError extends Error {
     this.code = code;
   }
 
-  /** The link or token is not accepted: 401, 403, or 404. */
+  /**
+   * The link or token is not accepted: 401, 403, or 404. A 403 that asks for the group PIN is
+   * not a refused link: the link is right and the device must enter the PIN (`isPinRequired`).
+   */
   get isAccessDenied(): boolean {
+    if (this.isPinRequired) return false;
     return this.status === 401 || this.status === 403 || this.status === 404;
   }
+
+  /** The group has a PIN and this device holds no valid grant for it (D03). */
+  get isPinRequired(): boolean {
+    return this.status === 403 && this.code === PIN_REQUIRED_CODE;
+  }
+
+  /** The PIN that was sent is not the group PIN. */
+  get isPinIncorrect(): boolean {
+    return this.status === 403 && this.code === PIN_INCORRECT_CODE;
+  }
+}
+
+/**
+ * What a group call sends to prove access: the group token, and the PIN grant of this device
+ * when the group has a PIN. A plain string is a token alone.
+ */
+export type GroupAuth = string | { token: string; grant?: string | null };
+
+function authHeaders(auth: GroupAuth): Record<string, string> {
+  const { token, grant } = typeof auth === 'string' ? { token: auth, grant: null } : auth;
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  if (typeof grant === 'string') headers[PIN_GRANT_HEADER] = grant;
+  return headers;
 }
 
 interface RequestOptions {
   method?: 'GET' | 'POST';
-  /** Group token, sent as `Authorization: Bearer`. */
-  token?: string;
+  /** Group token (and grant), sent as `Authorization: Bearer` (and `X-Pin-Grant`). */
+  token?: GroupAuth;
   body?: unknown;
   signal?: AbortSignal;
 }
@@ -69,8 +100,10 @@ async function send(
   path: string,
   options: RequestOptions = {},
 ): Promise<{ status: number; ok: boolean; json: unknown }> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (options.token !== undefined) headers.Authorization = `Bearer ${options.token}`;
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(options.token === undefined ? {} : authHeaders(options.token)),
+  };
   const init: RequestInit = { method: options.method ?? 'GET', headers };
   if (options.signal) init.signal = options.signal;
   if (options.body !== undefined) {
@@ -101,6 +134,8 @@ export interface GroupInfo {
   base_currency: string;
   time_zone: string;
   head_seq: number;
+  /** True when the group has a PIN. */
+  pin_set: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -110,7 +145,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Read one group's metadata. 401 for a wrong or revoked token. */
 export async function getGroup(
   groupId: string,
-  token: string,
+  token: GroupAuth,
   signal?: AbortSignal,
 ): Promise<GroupInfo> {
   const json = await request(`/groups/${encodeURIComponent(groupId)}`, {
@@ -133,6 +168,7 @@ export async function getGroup(
     base_currency: json.base_currency,
     time_zone: json.time_zone,
     head_seq: json.head_seq,
+    pin_set: json.pin_set === true,
   };
 }
 
@@ -146,7 +182,7 @@ export interface PullPage {
 /** Read events after a cursor. `GET /v1/groups/{id}/events?after=&limit=`. */
 export async function pullEvents(
   groupId: string,
-  token: string,
+  token: GroupAuth,
   params: { after?: number; limit?: number } = {},
   signal?: AbortSignal,
 ): Promise<PullPage> {
@@ -245,7 +281,7 @@ export type PushOutcome =
  */
 export async function pushEvents(
   groupId: string,
-  token: string,
+  token: GroupAuth,
   events: readonly ClientEvent[],
   signal?: AbortSignal,
 ): Promise<PushOutcome> {
@@ -266,4 +302,78 @@ export async function pushEvents(
     return { kind: 'rejected', results: parsed.data.results, headSeq: parsed.data.head_seq };
   }
   throw new ApiError('http', status, errorCode(json));
+}
+
+/** Result of the PIN and link calls. The server never sends a secret back. */
+export interface GroupSecurityResult {
+  pinSet: boolean;
+}
+
+async function securityCall(
+  path: string,
+  auth: GroupAuth,
+  body: unknown,
+): Promise<GroupSecurityResult> {
+  const json = await request(path, { method: 'POST', token: auth, body });
+  const parsed = GroupSecurityResponse.safeParse(json);
+  if (!parsed.success) throw new ApiError('response', 200, 'invalid_response');
+  return { pinSet: parsed.data.pin_set };
+}
+
+/**
+ * `POST /v1/groups/{id}/unlock`: send the PIN with a grant this device made. After a right PIN
+ * the grant opens the group for this device. 403 `pin_incorrect` for a wrong PIN, 429 after too
+ * many wrong ones.
+ */
+export function unlockGroup(
+  groupId: string,
+  token: string,
+  input: { pin: string; grant: string; deviceId: string },
+): Promise<GroupSecurityResult> {
+  return securityCall(`/groups/${encodeURIComponent(groupId)}/unlock`, token, {
+    pin: input.pin,
+    grant: input.grant,
+    device_id: input.deviceId,
+  });
+}
+
+/** `POST /v1/groups/{id}/pin`: set or change the PIN. `grant` becomes this device's grant. */
+export function setGroupPin(
+  groupId: string,
+  auth: GroupAuth,
+  input: { currentPin: string | null; newPin: string; grant: string; deviceId: string },
+): Promise<GroupSecurityResult> {
+  return securityCall(`/groups/${encodeURIComponent(groupId)}/pin`, auth, {
+    current_pin: input.currentPin,
+    new_pin: input.newPin,
+    grant: input.grant,
+    device_id: input.deviceId,
+  });
+}
+
+/** `POST /v1/groups/{id}/pin/remove`: remove the PIN. */
+export function removeGroupPin(
+  groupId: string,
+  auth: GroupAuth,
+  currentPin: string,
+): Promise<GroupSecurityResult> {
+  return securityCall(`/groups/${encodeURIComponent(groupId)}/pin/remove`, auth, {
+    current_pin: currentPin,
+  });
+}
+
+/**
+ * `POST /v1/groups/{id}/link`: replace the group token with `token`, made on this device (D26).
+ * `grant` becomes this device's grant when the group has a PIN.
+ */
+export function rotateGroupLink(
+  groupId: string,
+  auth: GroupAuth,
+  input: { token: string; grant: string; deviceId: string },
+): Promise<GroupSecurityResult> {
+  return securityCall(`/groups/${encodeURIComponent(groupId)}/link`, auth, {
+    token: input.token,
+    grant: input.grant,
+    device_id: input.deviceId,
+  });
 }
