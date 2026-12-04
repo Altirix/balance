@@ -1,0 +1,115 @@
+# 07 Privacy
+
+This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4).
+
+## 1. The guarantee
+
+| Promise | How we enforce it | Ships in |
+|---|---|---|
+| No accounts | No user table in the schema. Access uses a 128-bit group link. The server stores only its hash (D01). | M1 |
+| No email | No email field in any Zod schema. A schema test fails if a field name contains "email". | M1 |
+| No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. | M1 |
+| No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. | M0 |
+| No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. | M1 |
+| No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. | M1 |
+| Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. | M4 |
+| Delete any time | A group delete removes events and files. An e2e test checks that the link then returns "not found". | M4 |
+
+## 2. Data inventory
+
+| Data item | Where stored | Why | Retention | Who can see it |
+|---|---|---|---|---|
+| Group name, member names | Server database and device | Show the group | Until group delete, or inactive limit (O3) | Link holders, server operator |
+| Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
+| Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
+| Group PIN (when set) | Server stores a salted hash | Guard a leaked link | Until changed or group delete | Nobody (hash only) |
+| Device ID | Device and event records | Mark who made each event (D02) | Same as group | Link holders, server operator |
+| Selected member | Device only | Skip "Who are you?" | Until the user clears site data | The user |
+| Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
+| Attachments | Object storage | Keep receipts | Same as group | Link holders, server operator |
+| Exchange rates | Server database and device cache | Convert currencies | Kept with the expenses that use them | Everyone (public data) |
+| Receipt scan image | Server memory during the scan | Read items (D20) | Not kept after the response | Server process, vision model provider |
+| IP address | Rate-limit memory only | Stop abuse (D25) | Short window. Never written to disk. | Server process |
+
+## 3. Data flows that leave the server
+
+```mermaid
+flowchart LR
+    DEV["Device (browser)"]
+    SRV["Balance server"]
+    RATE["Rate provider (Frankfurter)"]
+    VIS["Vision model (Claude Haiku)"]
+    PAY["Payment app on the device"]
+
+    DEV <-->|"Group data over HTTPS"| SRV
+    SRV -->|"Currency codes and date only. No personal data."| RATE
+    RATE -->|"Public rates"| SRV
+    DEV -->|"Opt-in for each scan: one receipt image"| SRV
+    SRV -->|"Image only. No names, no group ID."| VIS
+    VIS -->|"Items, tax, tip, total"| SRV
+    DEV -->|"Deep link: handle and amount. Opened on the device."| PAY
+```
+
+| Flow | Starts at | Data that crosses | Data that never crosses | Control |
+|---|---|---|---|---|
+| Rate fetch | Worker | Currency codes, date | Group data, IP of users | Worker only. Browsers never call the provider. |
+| Receipt scan | Server | One image | Names, group ID, link | Per-scan consent. No retention by us. |
+| Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
+
+## 4. What we never collect
+
+| Item | Status |
+|---|---|
+| Email address | Never |
+| Phone number | Never |
+| Real name (member names are free text the group chooses) | Never required |
+| Account password | Not applicable. No accounts. |
+| Location, including photo EXIF data | Removed on the device before upload (D19) |
+| Contacts list | Never |
+| Advertising ID | Never |
+| Cookies for tracking | Never |
+| Analytics events | Never |
+| Browsing history on other sites | Never |
+| Payment card or bank data | Never. Payment apps handle payment. |
+
+## 5. The group link is the key
+
+| Question | Answer |
+|---|---|
+| Who holds access? | Anyone with the link. |
+| What can a holder do? | Read all data. Add and edit expenses. Record settlements. Roll back events. Upload attachments. Change member names. |
+| What can a holder not do? | Read other groups. Read the token hash. Erase the log by rollback (D05). |
+| What does the PIN add? | A device that opens the link must enter the PIN first (D03). |
+| What if the link leaks? | Follow the steps below. |
+
+```mermaid
+flowchart TD
+    L["Link leaks"] --> P["Set a PIN (D03)"]
+    P --> R["Rotate the link in settings"]
+    R --> O["Old link stops working"]
+    O --> S["Share the new link with members only"]
+    S --> A["Check the activity log for unknown changes"]
+    A --> B{"Bad events found?"}
+    B -- "yes" --> RB["Roll back to a clean state (D05)"]
+    B -- "no" --> DONE["Done"]
+    RB --> DONE
+```
+
+## 6. Draft user-facing privacy statement
+
+> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. You choose each time. Only the image goes to a vision model. We do not encrypt group data end to end yet. The server operator can read it.
+
+## 7. Honest limits
+
+| Limit | What it means | Plan |
+|---|---|---|
+| No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Review after v1. |
+| Server operator access | A self-hoster or host admin with database access can read events. | Self-host is possible. Licence per O1. |
+| IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | Compose files disable reverse proxy access logs by default. |
+| Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation (M2-14). |
+| Link exposure outside our control | Chat apps, browser history, and screenshots can expose a link. | `Referrer-Policy: no-referrer`. User advice in the app. |
+| Vision model provider | Once the image reaches the provider, its terms apply. | Opt-in for each scan. Image only. |
+| Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
+| Rollback keeps history | A rollback hides a change. It does not erase the event (D05). Only group delete erases. | Say this in the UI. |
+| Device ID links events | One device ID ties together the events from one browser. | The ID is random. It holds no personal data. |
+| Third-party payment apps | Payment apps have their own privacy rules. | The link opens on the device. We receive nothing. |
