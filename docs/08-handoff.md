@@ -21,7 +21,7 @@ flowchart LR
 | Branch | `claude/gracious-maxwell-j75nzc` (push here only) |
 | Pull request | None. Open one only when the owner asks. |
 | GitHub CI | Never run. All checks ran in the cloud container only. |
-| Standing orders from the owner | Finish M2. Then start M3. Use many agents. Continue without input. |
+| Standing orders from the owner | Finish M2. Then M3. Then M4. Use many agents. Continue without input. |
 
 ## 2. Unit status for M2
 
