@@ -40,7 +40,7 @@ M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/
 | M3-04 | Provisional offline rates, settlement rate check, `rate_date`, I13 in core | Opus | Done, verified | Nothing |
 | M3-07 | Conflict resolution and notice, with M3-13 Playwright | Opus | In flight | Verify or redo |
 | M3-05 | Multi-currency UI | Sonnet | In flight | Verify or redo |
-| M3-10 | Attachment UI | Sonnet | In flight | Verify or redo |
+| M3-10 | Attachment UI and upload queue | Sonnet | Built. 37 own tests and 2 end-to-end specs pass by the agent. Full check waits for wave 2. | Run the full check set |
 | M3-02 | Second rate provider | Sonnet | Deferred. Decision O5 is open and one provider works. | Ask the product owner |
 | M3-12 | Property tests for conversion, plus worker garbage collection wiring | Sonnet | In flight | Verify or redo |
 | M3-13 | Playwright: two offline devices, conflict, reconnect | Opus | In flight with M3-07 | Verify or redo |
@@ -147,6 +147,8 @@ Start when M2 is closed.
 | PIN choices to confirm | PIN is 6 to 12 digits (D03 fixed no format). The hash is scrypt from `node:crypto`, not Argon2id, to avoid a new dependency. PIN and link changes are not in the activity log, because no event type exists. | Product owner |
 | Equal split bills and new members | A recurring bill with an equal split keeps its member list. A member who joins later is not added to future runs. Decide: fixed list, or all active members on the run date. | Product owner |
 | Recurring badge label | The "Recurring" mark in the expense list is hidden from screen readers. Add it to the row label. | Small web fix |
+| Photo limits | The per-expense photo limit (5) is a web constant only. The server has no such limit. The client cannot read the group photo quota, so settings show no counter. | Small schema and API change |
+| Settlement photos | The photo section supports settlements. The settlement form does not use it yet. | Small web change |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
 | Loader-owned draft | A push copies maps for about 110 ms at 100,000 entities. | Later, performance |

@@ -7,7 +7,11 @@ import {
   WorkerConfigError,
 } from '../src/config';
 
-const good = { DATABASE_URL: 'postgres://u:p@localhost:5432/db' };
+const good = {
+  DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+  OBJECT_STORAGE_DRIVER: 'filesystem',
+  OBJECT_STORAGE_PATH: '/var/lib/balance/files',
+};
 
 /** Parses a KEY=value env file, ignoring comments and blank lines. */
 function parseEnvFile(text: string): Record<string, string> {
@@ -33,6 +37,8 @@ describe('loadWorkerConfig', () => {
     try {
       loadWorkerConfig({
         DATABASE_URL: 'mysql://x',
+        OBJECT_STORAGE_DRIVER: 'filesystem',
+        OBJECT_STORAGE_PATH: '/files',
         LOG_LEVEL: 'loud',
         WORKER_TICK_SECONDS: '1',
         WORKER_BATCH_SIZE: '0',
@@ -62,8 +68,10 @@ describe('loadWorkerConfig', () => {
     const c = loadWorkerConfig({
       ...env,
       DATABASE_URL: (env.DATABASE_URL ?? '').replace('change-me', 'real-secret'),
+      OBJECT_STORAGE_SECRET_KEY: 'real-secret-key',
     });
     expect(c.tickSeconds).toBe(900);
+    expect(c.attachmentGc?.objectStorage.driver).toBe('s3');
     expect(c.healthFile).not.toBeNull();
   });
 });
@@ -107,5 +115,86 @@ describe('rate settings', () => {
     expect(loadWorkerConfig({ ...env, WORKER_ENV: 'development' }).ratesProviderUrl).toBe(
       'http://localhost:9000/v1',
     );
+  });
+});
+
+describe('attachment clean up settings', () => {
+  const s3 = {
+    DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+    OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+    OBJECT_STORAGE_ACCESS_KEY: 'balance',
+    OBJECT_STORAGE_SECRET_KEY: 'real-secret-key',
+  };
+
+  it('has defaults: 24 hours, 100 files a call, 20 calls a tick', () => {
+    const c = loadWorkerConfig(s3);
+    expect(c.attachmentGc).toEqual({
+      objectStorage: {
+        driver: 's3',
+        endpoint: 'http://minio:9000',
+        bucket: 'balance-attachments',
+        region: 'us-east-1',
+        accessKey: 'balance',
+        secretKey: 'real-secret-key',
+      },
+      graceSeconds: 86_400,
+      batchSize: 100,
+      maxBatches: 20,
+    });
+  });
+
+  it('reads the API keys of the object storage and its own limits', () => {
+    const c = loadWorkerConfig({
+      ...good,
+      ATTACHMENT_GC_GRACE_SECONDS: '7200',
+      ATTACHMENT_GC_BATCH_SIZE: '5',
+      ATTACHMENT_GC_MAX_BATCHES: '3',
+    });
+    expect(c.attachmentGc).toEqual({
+      objectStorage: { driver: 'filesystem', path: '/var/lib/balance/files' },
+      graceSeconds: 7200,
+      batchSize: 5,
+      maxBatches: 3,
+    });
+    for (const bad of [
+      { ATTACHMENT_GC_GRACE_SECONDS: '60' },
+      { ATTACHMENT_GC_GRACE_SECONDS: '99999999' },
+      { ATTACHMENT_GC_BATCH_SIZE: '0' },
+      { ATTACHMENT_GC_BATCH_SIZE: '1001' },
+      { ATTACHMENT_GC_MAX_BATCHES: '0' },
+      { ATTACHMENT_GC_ENABLED: 'yes' },
+      { OBJECT_STORAGE_DRIVER: 'ftp' },
+    ]) {
+      expect(() => loadWorkerConfig({ ...good, ...bad })).toThrow(WorkerConfigError);
+    }
+  });
+
+  it('refuses the placeholder secret and the memory driver outside development', () => {
+    const env = { ...s3, OBJECT_STORAGE_SECRET_KEY: 'change-me-min-8-chars' };
+    let message = '';
+    try {
+      loadWorkerConfig(env);
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(/OBJECT_STORAGE_SECRET_KEY still holds a placeholder/);
+    expect(message).toMatch(/WORKER_ENV=development/);
+    expect(message).not.toMatch(/API_ENV|change-me-min/);
+    expect(loadWorkerConfig({ ...env, WORKER_ENV: 'development' }).attachmentGc).not.toBeNull();
+    expect(() => loadWorkerConfig({ ...good, OBJECT_STORAGE_DRIVER: 'memory' })).toThrow(
+      /memory loses every file/,
+    );
+    expect(
+      loadWorkerConfig({ ...good, OBJECT_STORAGE_DRIVER: 'memory', WORKER_ENV: 'development' })
+        .attachmentGc?.objectStorage,
+    ).toEqual({ driver: 'memory' });
+  });
+
+  it('needs no storage settings when the clean up is off', () => {
+    const c = loadWorkerConfig({
+      DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+      ATTACHMENT_GC_ENABLED: 'false',
+    });
+    expect(c.attachmentGc).toBeNull();
   });
 });

@@ -35,7 +35,13 @@ export interface PaymentItem {
   record: SettlementRecord;
   fromName: string;
   toName: string;
+  /** Minor units of `currency`. */
   amount: number;
+  currency: string;
+  /** Base minor units. Equal to `amount` for the group currency. */
+  baseAmount: number;
+  /** True while the rate is provisional (D13). */
+  provisional: boolean;
   date: string;
 }
 
@@ -119,6 +125,9 @@ export function buildBalanceView(state: ProjectionState, memberId: string): Bala
       fromName: nameOf(record.data.from_member_id),
       toName: nameOf(record.data.to_member_id),
       amount: record.data.amount,
+      currency: record.data.currency,
+      baseAmount: record.data.base_amount,
+      provisional: record.data.currency !== currency && record.data.rate_source === 'provisional',
       date: record.data.settled_date,
     }));
 

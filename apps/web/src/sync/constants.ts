@@ -71,3 +71,12 @@ export const LOCK_BUSY_RETRY_MS = 2_000;
 
 /** Prefix of the Web Lock name and of the lease key in `meta`. One lock for each group. */
 export const LOCK_NAME_PREFIX = 'balance-sync:';
+
+/** Conflict notices the banner shows at once. More wait behind a "more" line (D07). */
+export const CONFLICT_NOTICES_VISIBLE = 3;
+
+/** Most unseen conflict rows kept for each group. Older ones count as seen (activity log). */
+export const CONFLICT_UNSEEN_ROWS_MAX = 50;
+
+/** Seen conflict rows kept for each group. Older seen rows are deleted. */
+export const CONFLICT_SEEN_ROWS_KEEP = 100;

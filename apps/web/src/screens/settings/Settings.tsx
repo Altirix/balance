@@ -1,6 +1,7 @@
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { GroupLinkSection, GroupPinSection, LeaveGroupSection } from '../security';
+import { GroupCurrency } from './GroupCurrency';
 import { ThisDevice } from './ThisDevice';
 
 /** Settings and privacy. Each section is its own component; later units add theirs here. */
@@ -13,6 +14,7 @@ export function Settings() {
       <ThisDevice />
       {groupId === null ? null : (
         <>
+          <GroupCurrency groupId={groupId} />
           <GroupPinSection groupId={groupId} />
           <GroupLinkSection groupId={groupId} />
           <LeaveGroupSection groupId={groupId} />

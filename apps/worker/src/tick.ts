@@ -3,6 +3,7 @@ import {
   dueOccurrences,
   RecurrenceError,
   type CatchUpResult,
+  type RateTable,
   type RecurrenceErrorCode,
 } from '@balance/core';
 import type { ClientEvent, PushErrorCode } from '@balance/schema';
@@ -37,6 +38,7 @@ import {
 } from './constants';
 import type { Log } from './log';
 import { occurrenceEvent } from './occurrence';
+import { lockRunRate, readRateTable, type RateWaitCode } from './rates/table';
 
 /** Why a bill posted nothing (or less than was due) in a tick. Codes only, no data. */
 export type BillFailureCode =
@@ -59,6 +61,11 @@ export interface TickReport {
   skipped: number;
   /** Bills another worker held, left to it. */
   busy: number;
+  /**
+   * Bills in a foreign currency that hold back a run until the provider has a final rate for
+   * its date. They keep their `next_due` and are tried again next tick. Not a failure.
+   */
+  waiting: number;
   failures: BillFailure[];
   /** True when a stop request ended the tick early. */
   stopped: boolean;
@@ -103,6 +110,12 @@ interface RunFailure {
   date: string;
 }
 
+/** The first run that waits for a final rate. */
+interface RunWait {
+  code: RateWaitCode;
+  date: string;
+}
+
 type ChunkOutcome =
   | { kind: 'busy' }
   | { kind: 'idle' }
@@ -113,6 +126,8 @@ type ChunkOutcome =
       /** More runs are due than this chunk took. */
       more: boolean;
       failure: RunFailure | null;
+      /** A run waits for a rate: it and the later runs are not posted. */
+      wait: RunWait | null;
       appended: AppendOutcome | null;
     };
 
@@ -283,7 +298,9 @@ function at(run: Run): { date: string } {
  *    read the bill row again: under the lock it is current, so a second worker sees the moved
  *    `next_due` and posts nothing.
  * 3. Fold the group state; list the due runs from the last posted run, `next_due` and
- *    `resume_from` in the group time zone; build each expense with the roster of its date.
+ *    `resume_from` in the group time zone; build each expense with the roster of its date. A bill
+ *    in a foreign currency also reads the stored rates and locks the rate of each run date; a run
+ *    with no final rate yet is not built and keeps the bill at that date (see `lockRunRate`).
  * 4. Drop runs already posted, append the rest through the API append path, then store the new
  *    `next_due`, all in the same transaction.
  */
@@ -329,14 +346,43 @@ async function postChunk(
     } catch (err) {
       if (!(err instanceof RecurrenceError)) throw err;
       const failure = { code: err.code, date: row.nextDue };
-      return { kind: 'done', posted: 0, skipped: 0, more: false, failure, appended: null };
+      return {
+        kind: 'done',
+        posted: 0,
+        skipped: 0,
+        more: false,
+        failure,
+        wait: null,
+        appended: null,
+      };
     }
+
+    // A bill in another currency than the base currency posts a run only with the final
+    // provider rate of its date (D11, D13). One read covers every run of the chunk.
+    const baseCurrency = loaded.state.group?.data.base_currency as string;
+    const first = due.due[0];
+    const last = due.due.at(-1);
+    const table: RateTable | null =
+      record.data.currency !== baseCurrency && first !== undefined && last !== undefined
+        ? await readRateTable(tx, [record.data.currency, baseCurrency], first, last)
+        : null;
 
     const runs: Run[] = [];
     let failure: RunFailure | null = null;
+    let wait: RunWait | null = null;
     for (const date of due.due) {
       try {
-        runs.push({ date, event: occurrenceEvent(loaded.state, bill.groupId, record, date) });
+        let rate = null;
+        if (table !== null) {
+          const locked = lockRunRate(table, date, record.data.currency, baseCurrency);
+          if (locked.kind === 'wait') {
+            // Later runs wait too, so runs post in date order.
+            wait = { code: locked.code, date };
+            break;
+          }
+          rate = locked.rate;
+        }
+        runs.push({ date, event: occurrenceEvent(loaded.state, bill.groupId, record, date, rate) });
       } catch (err) {
         if (!(err instanceof RecurrenceError)) throw err;
         failure = { code: err.code, date };
@@ -375,14 +421,17 @@ async function postChunk(
       if (out.failure !== null) failure = out.failure;
     }
     await deps.afterAppend?.(bill);
-    const nextDue = failure === null ? due.nextDue : failure.date;
+    // The first run that did not post stays due: a refusal, a build failure, or a rate wait.
+    const stop = [failure?.date, wait?.date].filter((d) => d !== undefined).sort()[0];
+    const nextDue = stop ?? due.nextDue;
     if (nextDue !== row.nextDue) await tx.update(recurringBills).set({ nextDue }).where(where);
     return {
       kind: 'done',
       posted,
       skipped,
-      more: due.truncated && failure === null,
+      more: due.truncated && failure === null && wait === null,
       failure,
+      wait,
       appended,
     };
   });
@@ -413,11 +462,16 @@ async function processBill(
     if (out.kind === 'idle') return;
     report.posted += out.posted;
     report.skipped += out.skipped;
+    if (out.wait !== null) {
+      report.waiting += 1;
+      deps.log('info', `recurring run waits for a rate: ${out.wait.code}`);
+    }
     if (out.failure !== null) {
       report.failures.push({ groupId: bill.groupId, billId: bill.billId, code: out.failure.code });
       deps.log('warn', `recurring bill not posted: ${out.failure.code}`);
       return;
     }
+    if (out.wait !== null) return;
     if (!out.more) return;
     budget -= out.posted + out.skipped;
   }
@@ -434,6 +488,7 @@ export async function runTick(deps: TickDeps, now: Date): Promise<TickReport> {
     posted: 0,
     skipped: 0,
     busy: 0,
+    waiting: 0,
     failures: [],
     stopped: false,
   };

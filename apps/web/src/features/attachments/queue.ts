@@ -1,0 +1,331 @@
+import {
+  ATTACHMENT_TOO_LARGE_CODE,
+  ClientEvent,
+  INSTANCE_FULL_CODE,
+  QUOTA_EXCEEDED_CODE,
+} from '@balance/schema';
+import { uploadAttachment, type UploadFn } from '../../api/attachments';
+import { ApiError, type GroupAuth } from '../../api/client';
+import { getDeviceId } from '../../db/identity';
+import { getDb, type BalanceDb } from '../../db/schema';
+import { loadState } from '../../group/local';
+import { backoffDelay } from '../../sync/backoff';
+import type { AfterPullHook } from '../../sync/rates';
+import { setPendingCount } from '../../state/sync-status';
+import { enforceCacheBound } from './cache';
+import { INSTANCE_FULL_RETRY_MS, RETRY_AFTER_MAX_MS, UPLOAD_LOCK_PREFIX } from './constants';
+import { buildAttachmentAdded } from './events';
+import { purgeOldDrafts } from './local';
+import { asPhotoRow, type PhotoFailure, type PhotoMeta, type PhotoRow } from './types';
+
+/** Seams of the queue. Every field has a production default. */
+export interface QueueDeps {
+  db?: BalanceDb;
+  upload?: UploadFn;
+  now?: () => number;
+  /** Random numbers in [0, 1) for the backoff jitter. */
+  random?: () => number;
+  /** Called with the delay when a retry is wanted. Default: a timer that runs the queue again. */
+  scheduleRetry?: (groupId: string, delayMs: number) => void;
+}
+
+/** What one run did, for tests and the screen. */
+export interface QueueResult {
+  /** Files the server took in this run. */
+  uploaded: number;
+  /** Files refused for good in this run. */
+  failed: number;
+  /** Photos that still wait for a later run. */
+  waiting: number;
+  /** The run stopped early: no connection, a server error, a rate limit, or no access. */
+  stopped: 'network' | 'server' | 'rate' | 'access' | 'full' | null;
+}
+
+const EMPTY: QueueResult = { uploaded: 0, failed: 0, waiting: 0, stopped: null };
+
+/** Groups whose queue runs in this tab now. */
+const running = new Set<string>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Maps a refusal code of the upload route to the reason the member sees. */
+function failureOf(error: ApiError): PhotoFailure | null {
+  if (error.kind !== 'http') return null;
+  switch (error.status) {
+    case 413:
+      if (error.code === QUOTA_EXCEEDED_CODE) return 'quota';
+      if (error.code === ATTACHMENT_TOO_LARGE_CODE) return 'too_large';
+      return null;
+    case 415:
+      return 'unsupported';
+    case 422:
+      return 'invalid';
+    case 409:
+      return 'conflict';
+    case 400:
+      return 'rejected';
+    default:
+      return null;
+  }
+}
+
+function defaultSchedule(groupId: string, delayMs: number): void {
+  const old = timers.get(groupId);
+  if (old !== undefined) clearTimeout(old);
+  timers.set(
+    groupId,
+    setTimeout(() => {
+      timers.delete(groupId);
+      void runUploadQueue(groupId).catch(() => undefined);
+    }, delayMs),
+  );
+}
+
+/** Cancel the pending retry timer of a group (tests, and a group left on this device). */
+export function cancelUploadRetry(groupId: string): void {
+  const t = timers.get(groupId);
+  if (t !== undefined) clearTimeout(t);
+  timers.delete(groupId);
+}
+
+async function withTabLock<T>(groupId: string, work: () => Promise<T>): Promise<T | null> {
+  const locks =
+    typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : undefined;
+  if (locks === undefined) return work();
+  return locks.request(`${UPLOAD_LOCK_PREFIX}${groupId}`, { ifAvailable: true }, async (lock) =>
+    lock === null ? null : work(),
+  );
+}
+
+/**
+ * Writes `attachment.added` to the outbox and marks the photo `uploaded`, in one transaction,
+ * and only when the photo still exists (the member may have removed it, or left the group, while
+ * the file went up). The event ID was fixed at pick time, so a run that crashed after this
+ * transaction or before it never makes two events.
+ */
+async function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<boolean> {
+  const { data } = row;
+  const event = buildAttachmentAdded(
+    { groupId: row.group_id, deviceId, authorMemberId: data.author_member_id },
+    row.id,
+    data.event_id,
+    {
+      owner_type: data.owner_type,
+      owner_id: row.owner_id,
+      mime: data.mime,
+      bytes: data.bytes,
+      width: data.width,
+      height: data.height,
+      sha256: data.sha256,
+    },
+  );
+  const valid = ClientEvent.parse(event);
+  return db.transaction('rw', db.attachments, db.blobs, db.outbox, db.events, async () => {
+    const now = asPhotoRow(await db.attachments.get(row.id));
+    if (now === null || now.state !== 'uploading') return false;
+    await db.attachments.put({
+      ...now,
+      state: 'uploaded',
+      data: { ...now.data, retry_at: null, notice: null, failure: null },
+    });
+    const blob = await db.blobs.get(row.id);
+    if (blob !== undefined) await db.blobs.put({ ...blob, state: 'uploaded' });
+    const known =
+      (await db.outbox.get(valid.id)) !== undefined ||
+      (await db.events.get(valid.id as never)) !== undefined;
+    if (!known) {
+      const last = await db.outbox
+        .where('[group_id+local_order]')
+        .between([valid.group_id, 0], [valid.group_id, Number.MAX_SAFE_INTEGER], true, true)
+        .last();
+      await db.outbox.add({
+        id: valid.id,
+        group_id: valid.group_id,
+        local_order: (last?.local_order ?? 0) + 1,
+        state: 'pending',
+        error: null,
+        event: valid,
+      });
+    }
+    return true;
+  });
+}
+
+async function update(
+  db: BalanceDb,
+  id: string,
+  state: PhotoRow['state'],
+  change: Partial<PhotoMeta>,
+  from: PhotoRow['state'] = 'uploading',
+): Promise<void> {
+  await db.transaction('rw', db.attachments, async () => {
+    const row = asPhotoRow(await db.attachments.get(id));
+    if (row === null || row.state !== from) return;
+    await db.attachments.put({ ...row, state, data: { ...row.data, ...change } });
+  });
+}
+
+/**
+ * Runs the upload queue of one group once (02 Architecture 5g). For each stored photo that waits:
+ * PUT the file, and only after 200 or 201 queue `attachment.added` through the outbox. Network
+ * errors, 5xx and 429 keep the photo queued with a backoff; 413, 415, 422 and 409 fail it for
+ * good; a full instance keeps it queued with a notice; 401 and 403 leave it queued (the sync
+ * engine finds out the same and stops, and its Held and PIN handling decides what comes next).
+ * Safe to run twice at once and after a crash: the server treats the same ID and hash as a
+ * no-op, and the event ID is fixed.
+ */
+export async function runUploadQueue(groupId: string, deps: QueueDeps = {}): Promise<QueueResult> {
+  const db = deps.db ?? getDb();
+  if (running.has(groupId)) return EMPTY;
+  running.add(groupId);
+  try {
+    const out = await withTabLock(groupId, () => drain(db, groupId, deps));
+    return out ?? EMPTY;
+  } finally {
+    running.delete(groupId);
+  }
+}
+
+async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<QueueResult> {
+  const upload = deps.upload ?? uploadAttachment;
+  const now = deps.now ?? (() => Date.now());
+  const random = deps.random ?? Math.random;
+  const schedule = deps.scheduleRetry ?? defaultSchedule;
+  const result: QueueResult = { ...EMPTY };
+
+  const group = await db.groups.get(groupId);
+  if (group === undefined) return result;
+  const auth: GroupAuth = { token: group.token, grant: group.grant ?? null };
+
+  await purgeOldDrafts(db, groupId, now());
+  // Nothing else holds the lock now, so a photo in `uploading` is a leftover of a closed tab.
+  await db.attachments
+    .where('group_id')
+    .equals(groupId)
+    .and((r) => r.state === 'uploading')
+    .modify({ state: 'queued' });
+
+  const rows: PhotoRow[] = [];
+  await db.attachments
+    .where('group_id')
+    .equals(groupId)
+    .each((r) => {
+      const row = asPhotoRow(r);
+      if (row?.state === 'queued') rows.push(row);
+    });
+  rows.sort((a, b) => a.data.created_at - b.data.created_at);
+  if (rows.length === 0) return result;
+
+  const state = await loadState(groupId, db);
+  const deviceId = await getDeviceId(db);
+  let nextDelay: number | null = null;
+  const later = (delay: number) => {
+    nextDelay = nextDelay === null ? delay : Math.min(nextDelay, delay);
+  };
+
+  for (const row of rows) {
+    // The event needs its expense or settlement in the projection. Until then the photo waits.
+    const owner = row.data.owner_type === 'expense' ? state.expenses : state.settlements;
+    const ownerRecord = owner[row.owner_id];
+    if (ownerRecord === undefined || ownerRecord.deleted) {
+      result.waiting += 1;
+      continue;
+    }
+    if (row.data.retry_at !== null && row.data.retry_at > now()) {
+      result.waiting += 1;
+      later(row.data.retry_at - now());
+      continue;
+    }
+    const file = await db.blobs.get(row.id);
+    if (file === undefined) {
+      await update(db, row.id, 'failed', { failure: 'missing_file' }, 'queued');
+      result.failed += 1;
+      continue;
+    }
+    await update(db, row.id, 'uploading', { attempts: row.data.attempts + 1 }, 'queued');
+    try {
+      await upload({
+        groupId,
+        attachmentId: row.id,
+        auth,
+        blob: file.blob,
+        mime: row.data.mime,
+        sha256: row.data.sha256,
+      });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      const attempts = row.data.attempts + 1;
+      const back = async (stop: QueueResult['stopped'], delay: number | null) => {
+        await update(db, row.id, 'queued', {
+          attempts,
+          retry_at: delay === null ? null : now() + delay,
+          notice: stop === 'full' ? 'instance_full' : null,
+        });
+        result.waiting += 1;
+        result.stopped = stop;
+        if (delay !== null) later(delay);
+      };
+      if (error.kind === 'network' || error.kind === 'response') {
+        await back('network', backoffDelay(attempts, random));
+      } else if (error.status === 401 || error.status === 403) {
+        await back('access', null);
+      } else if (error.status === 429) {
+        const hint = Math.min((error.retryAfterSeconds ?? 0) * 1000, RETRY_AFTER_MAX_MS);
+        await back('rate', Math.max(hint, backoffDelay(attempts, random)));
+      } else if (error.status === 413 && error.code === INSTANCE_FULL_CODE) {
+        await back('full', INSTANCE_FULL_RETRY_MS);
+      } else if (error.status >= 500) {
+        await back('server', backoffDelay(attempts, random));
+      } else {
+        const failure = failureOf(error);
+        if (failure === null) {
+          // An answer we do not know (for example 404 from a proxy). Treat it as a server problem.
+          await back('server', backoffDelay(attempts, random));
+        } else {
+          await update(db, row.id, 'failed', { failure, attempts, retry_at: null });
+          result.failed += 1;
+          continue;
+        }
+      }
+      // The same cause hits the next photos too. Stop and leave them queued.
+      break;
+    }
+    if (await release(db, row, deviceId)) result.uploaded += 1;
+  }
+
+  result.waiting = rows.length - result.uploaded - result.failed;
+  if (result.uploaded > 0) {
+    setPendingCount(await db.outbox.where('state').anyOf('pending', 'sending', 'error').count());
+    await enforceCacheBound(db, { now: now() });
+  }
+  if (nextDelay !== null) schedule(groupId, nextDelay);
+  return result;
+}
+
+/**
+ * The sync engine hook (`afterPull`): starts the upload queue in the background after a pull. The
+ * queue never runs inside the sync lock, so a slow upload cannot hold up pushes and pulls. It
+ * must not throw.
+ */
+export function createUploadHook(deps: QueueDeps = {}): AfterPullHook {
+  return async ({ groupId, db }) => {
+    void runUploadQueue(groupId, { db, ...deps }).catch(() => undefined);
+  };
+}
+
+/** Starts the queue for a group now (after a photo is picked, or a retry tap). */
+export function kickUploads(groupId: string, deps: QueueDeps = {}): void {
+  void runUploadQueue(groupId, deps).catch(() => undefined);
+}
+
+/**
+ * Adds the upload queue to an existing after-pull hook (the rate hook), so the engine runs one
+ * hook. The other hook runs first and keeps its own error handling; the queue starts in the
+ * background.
+ */
+export function withUploads(hook: AfterPullHook, deps: QueueDeps = {}): AfterPullHook {
+  const uploads = createUploadHook(deps);
+  return async (ctx) => {
+    await hook(ctx);
+    await uploads(ctx);
+  };
+}

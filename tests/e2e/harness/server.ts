@@ -23,8 +23,9 @@ import {
   streamSettings,
   type Database,
 } from '@balance/api';
-import { createFoldingStateLoader } from '@balance/api/store';
+import { createFoldingStateLoader, createObjectStorage } from '@balance/api/store';
 import { runTick, silentLog } from '../../../apps/worker/src/index.ts';
+import { upsertSnapshots } from '../../../apps/worker/src/rates/index.ts';
 import { startControlServer } from './control-server.ts';
 import { listenFetchApp } from './node-adapter.ts';
 import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
@@ -48,6 +49,8 @@ async function main(): Promise<void> {
     config: { maxBodyBytes: 1_048_576, version: 'e2e' },
     limits,
     streamHub,
+    // Attachment files live in memory for the run (the routes exist only with a storage).
+    storage: await createObjectStorage({ driver: 'memory' }),
     // Both Drizzle drivers extend PgDatabase. The API store code is the same for both.
     db: pg as unknown as Database,
     onUnhandledError: (err) => console.error(`api unhandled error: ${err.name}`),
@@ -56,8 +59,16 @@ async function main(): Promise<void> {
 
   // The worker has its own state loader, as in production, where it is another process.
   const loader = createFoldingStateLoader();
-  const control = await startControlServer((now) =>
-    runTick({ db: pg as unknown as Database, loader, batchSize: 50, log: silentLog }, now),
+  const control = await startControlServer(
+    (now) => runTick({ db: pg as unknown as Database, loader, batchSize: 50, log: silentLog }, now),
+    // Test-only: rates that the rate job of the worker would have stored (base EUR).
+    (days) =>
+      upsertSnapshots(
+        pg as unknown as Database,
+        Object.entries(days).map(([date, rates]) => ({ base: 'EUR', date, rates })),
+        'e2e',
+        new Date(),
+      ),
   );
 
   const headers = readCaddyHeaders(SECURITY_HEADERS_FILE);

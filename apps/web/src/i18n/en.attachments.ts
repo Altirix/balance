@@ -1,4 +1,4 @@
-/** Strings of the attachment image pipeline (unit M3-08). Merged into `en` as `attachments`. */
+/** Strings of the attachment image pipeline (M3-08) and the photo screens (M3-10). Merged into `en` as `attachments`. */
 export const attachments = {
   errors: {
     'not-image': 'This file is not a photo. Pick a JPEG, PNG, WebP, or GIF image.',
@@ -9,5 +9,60 @@ export const attachments = {
     'output-too-large': 'This photo is still too big after we shrank it. Try another one.',
     'metadata-left': 'We could not clean this photo. Try another one.',
     unsupported: 'This browser cannot prepare photos.',
+  },
+  section: {
+    title: 'Photos',
+    add: 'Add photo',
+    take: 'Take photo',
+    empty: 'No photos yet.',
+    limit: (max: number) => `You can add up to ${max} photos. Remove one to add another.`,
+    saveFailed: 'We could not keep this photo on this device. Try again.',
+    draftNote: 'Photos upload after you save the expense.',
+    photoLabel: (n: number, total: number) => `Photo ${n} of ${total}`,
+    open: (n: number, total: number) => `Open photo ${n} of ${total}`,
+  },
+  states: {
+    draft: 'Saves with the expense',
+    queued: 'Waiting',
+    uploading: 'Uploading',
+    uploaded: 'Sent',
+    failed: 'Not sent',
+  },
+  notice: {
+    instanceFull: 'The server has no room for photos right now. We will try again later.',
+  },
+  failure: {
+    quota:
+      'This group has no room for more photos. Remove a photo you do not need, or ask the host.',
+    too_large: 'This photo is too big for the server. Remove it and pick a smaller one.',
+    unsupported:
+      'The server does not accept this kind of file. Remove it and pick a JPEG or WebP photo.',
+    invalid: 'The server could not use this photo. Remove it and pick another one.',
+    conflict: 'The server already has a different file for this photo. Remove it and add it again.',
+    rejected: 'The server refused this photo. Remove it and pick another one.',
+    missing_file: 'This photo is no longer on this device. Remove it and add it again.',
+  },
+  retry: 'Try again',
+  remove: 'Remove photo',
+  confirm: {
+    title: 'Remove this photo?',
+    body: 'The photo is hidden from this expense. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+    yes: 'Yes, remove it',
+    no: 'Keep photo',
+    failed: 'We could not remove this photo. Try again.',
+  },
+  viewer: {
+    title: 'Photo',
+    close: 'Close',
+    loading: 'Loading photo',
+    unavailable: 'This photo is not available.',
+    loadFailed: 'We could not load this photo. Check your connection and try again.',
+    retryLoad: 'Try loading again',
+    alt: 'Photo of the receipt or expense',
+  },
+  thumb: {
+    loading: 'Loading',
+    unavailable: 'Not available',
+    loadFailed: 'Could not load',
   },
 } as const;

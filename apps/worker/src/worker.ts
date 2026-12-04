@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { safeErrorLabel } from '@balance/api/store';
+import type { AttachmentGc } from './attachments/gc';
 import type { Log } from './log';
 import type { RateJob } from './rates/job';
 import { runTick, type TickDeps, type TickReport } from './tick';
@@ -17,6 +18,11 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
    * delays or fails the bill tick, and the heartbeat does not depend on it.
    */
   rates?: RateJob;
+  /**
+   * Orphan attachment clean up (M3-09). Runs beside the bill tick like the rate job: it never
+   * throws, never delays or fails the bill tick, and the heartbeat does not depend on it.
+   */
+  attachments?: AttachmentGc;
   log: Log;
 }
 
@@ -49,16 +55,27 @@ export function createWorker(options: WorkerOptions): Worker {
     }
   };
 
+  const runAttachments = async (at: Date): Promise<void> => {
+    if (options.attachments === undefined || stopping) return;
+    try {
+      await options.attachments.run(at);
+    } catch (err) {
+      log('error', `attachment clean up failed: ${safeErrorLabel(err)}`);
+    }
+  };
+
   const once = async (): Promise<TickReport | null> => {
     const at = options.now();
-    // Started first and awaited last: a slow or failing provider cannot hold up the bills.
+    // Started first and awaited last: a slow or failing provider or object store cannot hold up
+    // the bills.
     const ratesRun = runRates(at);
+    const attachmentsRun = runAttachments(at);
     try {
       const report = await runTick({ ...options, shouldStop: () => stopping }, at);
       log(
         report.failures.length > 0 ? 'warn' : 'info',
         `tick done: ${report.bills} bills, ${report.posted} posted, ${report.skipped} skipped, ` +
-          `${report.busy} busy, ${report.failures.length} failed`,
+          `${report.busy} busy, ${report.waiting} waiting, ${report.failures.length} failed`,
       );
       if (!report.stopped) await options.onTick?.(report, at);
       return report;
@@ -66,7 +83,7 @@ export function createWorker(options: WorkerOptions): Worker {
       log('error', `tick failed: ${safeErrorLabel(err)}`);
       return null;
     } finally {
-      await ratesRun;
+      await Promise.all([ratesRun, attachmentsRun]);
     }
   };
 

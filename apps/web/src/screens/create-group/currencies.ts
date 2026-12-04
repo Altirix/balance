@@ -1,24 +1,5 @@
-import { currencyCodes, isCurrencyCode } from '@balance/core';
-
-/** Shown first in the currency list. Codes missing from the core table are dropped. */
-const COMMON = [
-  'USD',
-  'EUR',
-  'GBP',
-  'CAD',
-  'AUD',
-  'NZD',
-  'CHF',
-  'JPY',
-  'CNY',
-  'INR',
-  'MXN',
-  'BRL',
-  'SEK',
-  'NOK',
-  'DKK',
-  'PLN',
-].filter(isCurrencyCode);
+import { currencyByCode } from '@balance/schema';
+import { COMMON_CHOICES, OTHER_CHOICES } from '../../features/currency/list';
 
 /** Euro area countries. */
 const EURO_REGIONS = new Set([
@@ -69,7 +50,7 @@ export function defaultCurrency(locale: string = navigator.language): string {
     if (region !== undefined) {
       if (EURO_REGIONS.has(region)) return 'EUR';
       const code = REGION_CURRENCY[region];
-      if (code !== undefined && isCurrencyCode(code)) return code;
+      if (code !== undefined && currencyByCode(code) !== undefined) return code;
     }
   } catch {
     // An odd locale tag. Use the fallback.
@@ -82,27 +63,14 @@ export interface CurrencyOption {
   label: string;
 }
 
-function labelFor(code: string, names: Intl.DisplayNames | undefined): string {
-  const name = names?.of(code);
-  return name && name !== code ? `${code} ${name}` : code;
+/** "EUR Euro". The list gives every code a name. */
+function option(choice: { code: string; name: string }): CurrencyOption {
+  return { code: choice.code, label: `${choice.code} ${choice.name}` };
 }
 
-/** Common currencies first, then all others in code order. */
+/** Common currencies first, then all others in code order. The same list as the expense form. */
 export function currencyOptions(): { common: CurrencyOption[]; others: CurrencyOption[] } {
-  let names: Intl.DisplayNames | undefined;
-  try {
-    names = new Intl.DisplayNames(['en'], { type: 'currency' });
-  } catch {
-    names = undefined;
-  }
-  const common = new Set<string>(COMMON);
-  const option = (code: string): CurrencyOption => ({ code, label: labelFor(code, names) });
-  return {
-    common: COMMON.map(option),
-    others: currencyCodes()
-      .filter((c) => !common.has(c))
-      .map(option),
-  };
+  return { common: COMMON_CHOICES.map(option), others: OTHER_CHOICES.map(option) };
 }
 
 /** IANA time zones the browser knows, with the device zone always present. */

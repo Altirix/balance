@@ -3,6 +3,7 @@ import {
   occurrenceEventId,
   occurrenceExpenseId,
   RecurrenceError,
+  type LockedRate,
   type ProjectionState,
   type RecurringRecord,
 } from '@balance/core';
@@ -25,14 +26,16 @@ export function occurrenceClientTs(occurrenceDate: string): string {
 /**
  * The `expense.created` event for one run of a bill (D18, D29): author `system`, device
  * `system`, ID and entity ID derived from group, bill and run date. The payload comes from core
- * `buildOccurrenceExpense` with the roster of the run date. Throws `RecurrenceError`; a payload
- * that the client schema refuses is `EXPENSE_INVALID`.
+ * `buildOccurrenceExpense` with the roster of the run date. A bill in another currency than the
+ * group base currency needs `rate`, the final provider rate of the run date (`lockRunRate`).
+ * Throws `RecurrenceError`; a payload that the client schema refuses is `EXPENSE_INVALID`.
  */
 export function occurrenceEvent(
   state: ProjectionState,
   groupId: string,
   bill: RecurringRecord,
   occurrenceDate: string,
+  rate: Pick<LockedRate, 'rate' | 'source'> | null = null,
 ): ClientEvent {
   const group = state.group;
   if (group === null) {
@@ -47,6 +50,7 @@ export function occurrenceEvent(
     baseCurrency: group.data.base_currency,
     preset,
     roster: occurrenceRoster(state, bill.data, occurrenceDate),
+    rate,
   });
   const parsed = ClientEvent.safeParse({
     id: occurrenceEventId(groupId, bill.id, occurrenceDate),

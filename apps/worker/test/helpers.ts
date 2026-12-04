@@ -18,6 +18,7 @@ import {
   SERVER_CALLER,
 } from '@balance/api/store';
 import { silentLog } from '../src/log';
+import { upsertSnapshots } from '../src/rates/store';
 import { runTick, type TickDeps, type TickReport } from '../src/tick';
 
 /** Fresh in-memory PGlite database with the API migrations applied. */
@@ -83,13 +84,14 @@ export function memberEvent(
 const ALWAYS: Period[] = [{ join_date: '2026-01-01', leave_date: null }];
 
 /**
- * Creates a group (Europe/Berlin, EUR) with members Ana, Ben and Cleo. `periods` overrides the
+ * Creates a group (Europe/Berlin, `baseCurrency`, default EUR) with members Ana, Ben and Cleo. `periods` overrides the
  * active periods of a member (all default to active from 2026-01-01).
  */
 export async function seedGroup(
   db: Database,
   periods: Partial<Record<'ana' | 'ben' | 'cleo', Period[]>> = {},
   loader: GroupStateLoader = createFoldingStateLoader(),
+  baseCurrency = 'EUR',
 ): Promise<TestGroup> {
   const groupId = newId();
   const ana = newId();
@@ -111,7 +113,7 @@ export async function seedGroup(
         groupId,
         ana,
         { type: 'group.created', entity_type: 'group', entity_id: groupId },
-        { name: 'Flat 3', base_currency: 'EUR', time_zone: 'Europe/Berlin' },
+        { name: 'Flat 3', base_currency: baseCurrency, time_zone: 'Europe/Berlin' },
       ),
       followUp: [
         added(ana, 'Ana', periods.ana),
@@ -247,7 +249,12 @@ export async function postedExpenses(db: Database, groupId: string) {
       occurrence_date: string;
       recurring_bill_id: string;
       amount: number;
-      shares: { member_id: string; amount: number }[];
+      currency: string;
+      rate: string;
+      rate_source: string;
+      base_amount: number;
+      payers: { member_id: string; amount: number; base_amount: number }[];
+      shares: { member_id: string; amount: number; base_amount: number }[];
       split: { method: string };
     },
   }));
@@ -264,4 +271,13 @@ export async function nextDueOf(
     .from(recurringBills)
     .where(and(eq(recurringBills.groupId, groupId), eq(recurringBills.id, billId)));
   return row?.nextDue;
+}
+
+/** Stores the provider rates of one published day (base EUR), like the rate job does. */
+export async function publishRates(
+  db: Database,
+  date: string,
+  rates: Record<string, string>,
+): Promise<void> {
+  await upsertSnapshots(db, [{ base: 'EUR', date, rates }], 'test', new Date(`${date}T16:30:00Z`));
 }

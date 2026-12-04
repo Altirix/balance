@@ -92,12 +92,14 @@ describe('add expense form', () => {
     expect(screen.getByText(e.form.errors.amountNegative)).toBeVisible();
   });
 
-  it('shows the group currency, disabled', async () => {
+  it('starts in the group currency with a currency picker and no rate section', async () => {
     await seedWithDan();
     renderAt('/group/add');
-    const currency = await screen.findByLabelText(e.form.currency);
-    expect(currency).toBeDisabled();
-    expect(currency).toHaveValue('GBP');
+    const currency = await screen.findByRole('button', {
+      name: en.currency.picker.openLabel('GBP British pound'),
+    });
+    expect(currency).toBeEnabled();
+    expect(screen.queryByText(en.currency.rate.title)).not.toBeInTheDocument();
   });
 
   it('saves an equal split among members active today and opens the list', async () => {

@@ -4,6 +4,7 @@ import {
   planRollback,
   undoTarget,
   type EntityRecord,
+  type FieldChange,
   type ProjectionState,
   type RollbackPlan,
   type RollbackTarget,
@@ -176,6 +177,19 @@ function labelOfField(field: string): string {
 /** The before and after table of a preview, with human labels and money formatting. */
 export function changeRows(plan: RollbackPlan, ctx: LineContext): ChangeRow[] {
   const { before, after, changes } = plan.preview;
+  return fieldRows(before, after, changes, ctx);
+}
+
+/**
+ * Rows for changed fields of one entity: `now` from `before`, `after` from `after`. Also used by
+ * the conflict notice, which shows the value now and the value of the other version (D07).
+ */
+export function fieldRows(
+  before: EntityRecord,
+  after: EntityRecord,
+  changes: readonly FieldChange[],
+  ctx: LineContext,
+): ChangeRow[] {
   // In the base currency, the base amount repeats the amount: one row is enough.
   const base = ctx.state.group?.data.base_currency;
   const repeats = (field: string) =>

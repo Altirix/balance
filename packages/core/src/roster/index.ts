@@ -1,6 +1,7 @@
 export { RosterError, type RosterErrorCode } from './errors';
 export { ROSTER_MAX_PERIODS, ROSTER_MIN_PERIODS } from './limits';
 export {
+  activeDaysIn,
   checkPeriods,
   isActiveIn,
   isInPeriod,
