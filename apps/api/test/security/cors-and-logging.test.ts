@@ -105,7 +105,7 @@ describe('logging', () => {
       const guess = newGroupToken();
       const { group } = await createGroupRaw(app, ip);
       const second = await createGroupRaw(app, ip);
-      expect(second.res.status).toBe(201);
+      expect(second.res.status).toBe(429);
       const bodies: string[] = [];
       for (let i = 0; i < 4; i += 1) {
         const res = await app.request(
@@ -124,7 +124,6 @@ describe('logging', () => {
       const text = [...seen, ...bodies].join('\n');
       expect(unhandled).toEqual([]);
       for (const secret of [ip, forwarded, guess, group.token]) expect(text).not.toContain(secret);
-      expect(bodies.join('')).not.toContain('429 ' + ip);
       expect(seen).toEqual([]);
     } finally {
       for (const s of spies) s.mockRestore();

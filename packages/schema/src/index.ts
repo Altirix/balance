@@ -1,3 +1,5 @@
+import './zod-config';
+
 /** Package name. */
 export const PACKAGE = '@balance/schema';
 
