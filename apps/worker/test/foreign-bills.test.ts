@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { convertMinor } from '@balance/core';
+import { lockRunRate } from '../src/rates/table';
 import {
   createBill,
   nextDueOf,
@@ -40,6 +41,7 @@ describe('foreign currency recurring bills (D11, D13, 04 Algorithms section 4)',
       currency: 'EUR',
       rate: '0.8571',
       rate_source: 'provider',
+      rate_date: '2027-01-15',
       amount: 90_000,
       base_amount: 77_139,
     });
@@ -102,8 +104,14 @@ describe('foreign currency recurring bills (D11, D13, 04 Algorithms section 4)',
     await publishRates(t.db, '2027-01-18', { GBP: '0.90' });
     expect(await tickAt(deps, '2027-01-18T17:00:00Z')).toMatchObject({ posted: 1, waiting: 0 });
     const [run] = await postedExpenses(t.db, g.groupId);
-    // The last published rate on or before Saturday, as section 4.2 says.
-    expect(run?.payload).toMatchObject({ rate: '0.85', expense_date: '2027-01-16' });
+    // The last published rate on or before Saturday, as section 4.2 says. The rate date is
+    // Friday, the day the rate was published for, not the run date (D12).
+    expect(run?.payload).toMatchObject({
+      rate: '0.85',
+      rate_date: '2027-01-15',
+      expense_date: '2027-01-16',
+      occurrence_date: '2027-01-16',
+    });
     expect(await nextDueOf(t.db, g.groupId, billId)).toBe('2027-02-16');
   });
 
@@ -133,6 +141,12 @@ describe('foreign currency recurring bills (D11, D13, 04 Algorithms section 4)',
       '2027-04-15',
     ]);
     expect(runs.map((r) => r.payload.rate)).toEqual(['0.8', '0.82', '0.85', '0.9']);
+    expect(runs.map((r) => r.payload.rate_date)).toEqual([
+      '2027-01-15',
+      '2027-02-15',
+      '2027-03-15',
+      '2027-04-15',
+    ]);
     expect(runs.map((r) => r.payload.base_amount)).toEqual([8000, 8200, 8500, 9000]);
     const seqs = runs.map((r) => r.row.seq);
     expect([...seqs].sort((a, b) => a - b)).toEqual(seqs);
@@ -146,6 +160,7 @@ describe('foreign currency recurring bills (D11, D13, 04 Algorithms section 4)',
     expect(report).toMatchObject({ posted: 1, waiting: 0 });
     const [run] = await postedExpenses(t.db, g.groupId);
     expect(run?.payload).toMatchObject({ rate: '1', base_amount: 10_000 });
+    expect(run?.payload.rate_date).toBeUndefined();
   });
 
   it('waits on an unusable table value instead of failing the bill', async () => {
@@ -161,5 +176,27 @@ describe('foreign currency recurring bills (D11, D13, 04 Algorithms section 4)',
     expect(report).toMatchObject({ posted: 0, waiting: 1, failures: [] });
     expect(lines.join('\n')).toContain('RATE_TABLE_INVALID');
     expect(await nextDueOf(t.db, g.groupId, billId)).toBe('2027-01-15');
+  });
+});
+
+describe('lockRunRate', () => {
+  const table = {
+    pivot: 'EUR',
+    days: { '2027-01-15': { GBP: '0.85' }, '2027-01-18': { GBP: '0.9' } },
+  };
+
+  it('gives the published date of the rate with the rate', () => {
+    expect(lockRunRate(table, '2027-01-16', 'EUR', 'GBP')).toEqual({
+      kind: 'rate',
+      rate: { rate: '0.85', source: 'provider', rateDate: '2027-01-15' },
+    });
+  });
+
+  it('waits while no later day is published', () => {
+    const early = { pivot: 'EUR', days: { '2027-01-15': { GBP: '0.85' } } };
+    expect(lockRunRate(early, '2027-01-16', 'EUR', 'GBP')).toEqual({
+      kind: 'wait',
+      code: 'RATE_PENDING',
+    });
   });
 });

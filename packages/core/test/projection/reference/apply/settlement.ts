@@ -1,11 +1,12 @@
 import type { SettlementCreatedPayload } from '@balance/schema';
 import { isCurrencyCode } from '../../../../src/money/currency';
 import { validateSettlementRate } from '../../../../src/projection/invariants';
-import { CONFIRMED_RATE_SOURCE, REPLACEABLE_RATE_SOURCE } from '../constants';
+import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations, type InvariantViolation } from '../errors';
 import { createdMeta, putRecord, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ProjectionState, SettlementRecord } from '../state';
 import { baseCurrency, current, rejectDeleted, requireMembers } from './common';
+import { checkConfirmationRateDate, confirmationApplies } from './rate';
 
 /** Settlement event types. */
 export type SettlementEvent = AppliedEventOf<
@@ -37,13 +38,14 @@ function checkSettlement(
   throwIfViolations(violations, event.id);
 }
 
-/** Applies `settlement.rate_confirmed`: only a provisional rate changes (D13). */
+/** Applies `settlement.rate_confirmed`: a current confirmation of a provisional rate (D13). */
 function confirmRate(
   state: ProjectionState,
   prev: SettlementRecord,
   event: AppliedEventOf<'settlement.rate_confirmed'>,
 ): SettlementCreatedPayload {
-  if (prev.data.rate_source !== REPLACEABLE_RATE_SOURCE) return prev.data;
+  if (!confirmationApplies(prev, event)) return prev.data;
+  checkConfirmationRateDate(event.payload.rate_date, prev.data.settled_date, event);
   const rest = { ...prev.data };
   delete rest.rate_date;
   const data: SettlementCreatedPayload = {

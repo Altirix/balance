@@ -1,4 +1,4 @@
-import { BASIS_POINTS_TOTAL } from '@balance/schema';
+import { BASIS_POINTS_TOTAL, MAX_RATE_LOOKBACK_DAYS } from '@balance/schema';
 
 /** First server sequence number in a group log (data model section 3, I02). */
 export const FIRST_SEQ = 1;
@@ -14,6 +14,9 @@ export const CONFIRMED_RATE_SOURCE = 'provider';
 
 /** Rate source that `expense.rate_confirmed` replaces. Other sources are kept (D13). */
 export const REPLACEABLE_RATE_SOURCE = 'provisional';
+
+/** Days a provider rate date can be before the entity date (D12, `MAX_RATE_LOOKBACK_DAYS`). */
+export const RATE_LOOKBACK_DAYS = MAX_RATE_LOOKBACK_DAYS;
 
 /** Archive reason that `batch.rolled_back` gives to members from the batch (D30). */
 export const IMPORT_ROLLBACK_REASON = 'import_rollback' as const;

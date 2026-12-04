@@ -18,11 +18,13 @@ export const attachments = {
     limit: (max: number) => `You can add up to ${max} photos. Remove one to add another.`,
     saveFailed: 'We could not keep this photo on this device. Try again.',
     draftNote: 'Photos upload after you save the expense.',
+    draftNoteSettlement: 'Photos upload after you mark the payment as paid.',
     photoLabel: (n: number, total: number) => `Photo ${n} of ${total}`,
     open: (n: number, total: number) => `Open photo ${n} of ${total}`,
   },
   states: {
     draft: 'Saves with the expense',
+    draftSettlement: 'Saves with the payment',
     queued: 'Waiting',
     uploading: 'Uploading',
     uploaded: 'Sent',
@@ -47,6 +49,8 @@ export const attachments = {
   confirm: {
     title: 'Remove this photo?',
     body: 'The photo is hidden from this expense. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+    bodySettlement:
+      'The photo is hidden from this payment. If you change your mind, a member can bring it back from the activity log by undoing the change.',
     yes: 'Yes, remove it',
     no: 'Keep photo',
     failed: 'We could not remove this photo. Try again.',

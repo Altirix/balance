@@ -322,8 +322,9 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Semantic rule | Value |
 |---|---|
 | `expense.updated` on a deleted expense | Fields change. `deleted` stays true. Conflict flag is set. |
-| `expense.rate_confirmed` | Applies only when `rate_source` is `provisional`. Otherwise no change. It does not raise a conflict. Original amounts never change. The new `rate_date` replaces the old one (none in the event removes it). |
-| `settlement.rate_confirmed` | Same rule as `expense.rate_confirmed`. A settlement without `rate_source` (events from before M3-04) is never replaced. |
+| `expense.rate_confirmed` | Applies only when `rate_source` is `provisional` and `base_version` is the current version of the expense. Otherwise no change (a stale confirmation). It does not raise a conflict. Original amounts never change. The new `rate_date` replaces the old one (none in the event removes it). |
+| `settlement.rate_confirmed` | Same rule as `expense.rate_confirmed`, with the settled date. A settlement without `rate_source` (events from before M3-04) is never replaced. |
+| Confirmation rate date (RATE_DATE_IN_WINDOW) | A confirmation that applies and has a `rate_date` must name the entry date or a day up to 7 days before it (`MAX_RATE_LOOKBACK_DAYS`). Core rejects it otherwise. |
 | `rate_date` | Published date of the provider rate used: the expense or settled date, or the latest earlier published day (D12). Absent for a manual rate and in events from before M3-04. Optional, so old events stay valid. |
 | Settlement rate | A settlement in another currency follows the expense rule (BASE_MATCHES_RATE): `base_amount = convertMinor(amount, rate)`. In the base currency the rate is 1. |
 | `recurring` posts | Worker writes `expense.created` with `author_kind = system`. |

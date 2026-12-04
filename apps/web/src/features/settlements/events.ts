@@ -30,9 +30,13 @@ export interface NewSettlement {
  * `settlement.created`, paid by hand. In the base currency the rate is 1. In another currency
  * it carries the rate, its source and date, and the base amount (docs/04 section 5.1).
  */
-export function buildSettlementCreated(ctx: EventContext, s: NewSettlement): ClientEvent {
+export function buildSettlementCreated(
+  ctx: EventContext,
+  s: NewSettlement,
+  settlementId: string = newId(),
+): ClientEvent {
   return ClientEvent.parse({
-    ...buildEnvelope(ctx, newId(), 0),
+    ...buildEnvelope(ctx, settlementId, 0),
     type: 'settlement.created',
     entity_type: 'settlement',
     payload: {

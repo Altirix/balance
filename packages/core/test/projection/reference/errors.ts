@@ -1,6 +1,7 @@
 /**
  * Invariant IDs from the data model invariants table (section 7), plus SHARES_MATCH_SPLIT:
- * the stored shares equal what the split method gives (04 Algorithms sections 2 and 3).
+ * the stored shares equal what the split method gives (04 Algorithms sections 2 and 3), and
+ * RATE_DATE_IN_WINDOW for rate confirmations (04 Algorithms section 4.5).
  */
 export type InvariantId =
   | 'I04'
@@ -16,7 +17,8 @@ export type InvariantId =
   | 'I15'
   | 'I17'
   | 'SHARES_MATCH_SPLIT'
-  | 'BASE_MATCHES_RATE';
+  | 'BASE_MATCHES_RATE'
+  | 'RATE_DATE_IN_WINDOW';
 
 /** One failed invariant check. */
 export interface InvariantViolation {

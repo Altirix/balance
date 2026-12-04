@@ -58,7 +58,7 @@ export function Expenses() {
                   <Link
                     className="expense-row"
                     to={`/expenses/${row.id}`}
-                    aria-label={`${s.openLabel(row.title, both, date)}${row.provisional ? `, ${t.currency.rate.provisionalLabel}` : ''}`}
+                    aria-label={`${s.openLabel(row.title, both, date)}${row.recurringBillId !== null ? `, ${t.recurring.mark}` : ''}${row.provisional ? `, ${t.currency.rate.provisionalLabel}` : ''}`}
                   >
                     <span className="expense-row__main" aria-hidden="true">
                       <span className="expense-row__title">{row.title}</span>

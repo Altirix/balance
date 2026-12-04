@@ -5,10 +5,13 @@ import {
   computeShares,
   convertExpenseLines,
   convertMinor,
+  lockRate,
   nearestCachedRate,
   planRateConfirmations,
   ProjectionError,
+  rateDateInWindow,
   rateIsFinal,
+  ratesEqual,
   validateSettlementRate,
   type ProjectionState,
   type RateTable,
@@ -428,6 +431,204 @@ describe('planRateConfirmations properties', () => {
           expect(sum(after?.shares)).toBe(after?.base_amount);
           if (plan.length === 1) expect(after?.rate_source).toBe('provider');
           expect(planRateConfirmations(log.state, table)).toEqual([]);
+        },
+      ),
+      fcParams(),
+    );
+  });
+});
+
+describe('stale rate confirmation (D13, 04 Algorithms section 4.5)', () => {
+  /** Plans on the current state and returns the only plan. */
+  function onlyPlan(state: ProjectionState, table: RateTable = TABLE) {
+    const [plan, ...rest] = planRateConfirmations(state, table);
+    if (plan === undefined || rest.length > 0) throw new Error('expected one plan');
+    return plan;
+  }
+
+  it('ignores a confirmation planned before a date edit, then confirms the new date', () => {
+    const { log, ana, ben } = flatGroup();
+    const id = uid(KIND.entity, 60);
+    const payload = usdExpense(ana, ben, 10000, '0.8', 'provisional');
+    log.add(id, body('expense.created', payload));
+    // Planned for Saturday 10 January: Friday's rate 1/1.2.
+    const old = onlyPlan(log.state);
+    expect(old.payload).toMatchObject({ rate: '0.8333333333', rate_date: '2026-01-09' });
+    // Another device moves the expense to Monday 12 January. The amount stays.
+    log.add(id, body('expense.updated', { ...payload, expense_date: '2026-01-12' }));
+    const stale = log.add(id, body(old.type, old.payload), { baseVersion: old.base_version });
+    expect(stale.conflict).toBe(false);
+    expect(log.state.expenses[id]).toMatchObject({
+      version: 3,
+      data: { rate: '0.8', rate_source: 'provisional', base_amount: 8000 },
+    });
+    // The next plan uses Monday's rate (1/1.25 = 0.8, equal by value) and applies.
+    const fresh = onlyPlan(log.state);
+    expect(fresh).toMatchObject({ base_version: 3, payload: { rate_date: '2026-01-12' } });
+    log.add(id, body(fresh.type, fresh.payload), { baseVersion: fresh.base_version });
+    expect(log.state.expenses[id]?.data).toMatchObject({
+      rate: '0.8',
+      rate_source: 'provider',
+      rate_date: '2026-01-12',
+      expense_date: '2026-01-12',
+    });
+  });
+
+  it('ignores a stale settlement confirmation the same way', () => {
+    const { log, ana, ben } = flatGroup();
+    const id = uid(KIND.entity, 61);
+    const payload = usdSettlement(ben, ana, 1200, '0.8', 'provisional');
+    log.add(id, body('settlement.created', payload));
+    const old = onlyPlan(log.state);
+    log.add(id, body('settlement.updated', { ...payload, settled_date: '2026-01-12' }));
+    log.add(id, body(old.type, old.payload), { baseVersion: old.base_version });
+    expect(log.state.settlements[id]?.data).toMatchObject({
+      rate_source: 'provisional',
+      base_amount: 960,
+    });
+    const fresh = onlyPlan(log.state);
+    log.add(id, body(fresh.type, fresh.payload), { baseVersion: fresh.base_version });
+    expect(log.state.settlements[id]?.data).toMatchObject({
+      rate: '0.8',
+      rate_source: 'provider',
+      rate_date: '2026-01-12',
+      base_amount: 960,
+    });
+  });
+
+  it('ignores a confirmation planned before an edit that kept the date', () => {
+    const { log, ana, ben } = flatGroup();
+    const id = uid(KIND.entity, 62);
+    const payload = usdExpense(ana, ben, 10000, '0.8', 'provisional');
+    log.add(id, body('expense.created', payload));
+    const old = onlyPlan(log.state);
+    log.add(id, body('expense.updated', { ...payload, note: 'taxi' }));
+    log.add(id, body(old.type, old.payload), { baseVersion: old.base_version });
+    expect(log.state.expenses[id]?.data.rate_source).toBe('provisional');
+    expect(planRateConfirmations(log.state, TABLE)).toHaveLength(1);
+  });
+
+  it('ignores a stale confirmation in the pending view without a failure', () => {
+    const { log, ana, ben } = flatGroup();
+    const id = uid(KIND.entity, 63);
+    const payload = usdExpense(ana, ben, 10000, '0.8', 'provisional');
+    log.add(id, body('expense.created', payload));
+    const old = onlyPlan(log.state);
+    const queued = clientEvent(log.state, id, body(old.type, old.payload));
+    // The pull brings the date edit of another device before the push.
+    log.add(id, body('expense.updated', { ...payload, expense_date: '2026-01-12' }));
+    const view = applyPending(log.state, [queued]);
+    expect(view.applied).toEqual([queued.id]);
+    expect(view.failed).toEqual([]);
+    expect(view.state.expenses[id]?.data.rate_source).toBe('provisional');
+  });
+
+  it('rejects a current confirmation whose rate date is outside the look-back window', () => {
+    const { log, ana, ben } = flatGroup();
+    const id = uid(KIND.entity, 64);
+    // Dated 2026-01-10. The window is 2026-01-03 to 2026-01-10.
+    log.add(id, body('expense.created', usdExpense(ana, ben, 10000, '0.8', 'provisional')));
+    const confirm = (rateDate: string) => ({
+      rate: '0.8',
+      rate_date: rateDate,
+      base_amount: 8000,
+      payers: [{ member_id: ana, base_amount: 8000 }],
+      shares: [
+        { member_id: ana, base_amount: 4000 },
+        { member_id: ben, base_amount: 4000 },
+      ],
+    });
+    for (const late of ['2026-01-11', '2026-01-02']) {
+      const err = rejectionOf(() => log.add(id, body('expense.rate_confirmed', confirm(late))));
+      expect(err.code).toBe('INVARIANT_VIOLATION');
+      expect(err.violations.map((v) => v.invariant)).toEqual(['RATE_DATE_IN_WINDOW']);
+    }
+    expect(log.state.expenses[id]?.version).toBe(1);
+    log.add(id, body('expense.rate_confirmed', confirm('2026-01-03')));
+    expect(log.state.expenses[id]?.data).toMatchObject({
+      rate_source: 'provider',
+      rate_date: '2026-01-03',
+    });
+  });
+
+  it('rejects a settlement confirmation dated after the settled date', () => {
+    const { log, ana, ben } = flatGroup();
+    const id = uid(KIND.entity, 65);
+    log.add(id, body('settlement.created', usdSettlement(ben, ana, 1000, '0.8', 'provisional')));
+    const confirm = { rate: '0.8', rate_date: '2026-01-11', base_amount: 800 };
+    const err = rejectionOf(() => log.add(id, body('settlement.rate_confirmed', confirm)));
+    expect(err.violations.map((v) => v.invariant)).toEqual(['RATE_DATE_IN_WINDOW']);
+  });
+
+  it('rateDateInWindow: the date itself up to 7 days before, never after', () => {
+    expect(rateDateInWindow('2026-01-10', '2026-01-10')).toBe(true);
+    expect(rateDateInWindow('2026-01-03', '2026-01-10')).toBe(true);
+    expect(rateDateInWindow('2026-01-02', '2026-01-10')).toBe(false);
+    expect(rateDateInWindow('2026-01-11', '2026-01-10')).toBe(false);
+    expect(rateDateInWindow('2025-12-31', '2026-01-02')).toBe(true);
+    expect(rateDateInWindow('2026-02-30', '2026-03-01')).toBe(false);
+  });
+
+  it('a confirmed rate always belongs to the current date, whatever the edit order', () => {
+    // Weekdays of January 2026 publish USD; weekends do not (D12).
+    const weekdays = Array.from(
+      { length: 31 },
+      (_, i) => `2026-01-${String(i + 1).padStart(2, '0')}`,
+    ).filter((d) => {
+      const day = new Date(`${d}T00:00:00Z`).getUTCDay();
+      return day !== 0 && day !== 6;
+    });
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 100, max: 200 }), {
+          minLength: weekdays.length,
+          maxLength: weekdays.length,
+        }),
+        fc.integer({ min: -10, max: 10 }),
+        fc.boolean(),
+        fc.boolean(),
+        (rates, shift, settlement, editFirst) => {
+          const table: RateTable = {
+            pivot: 'EUR',
+            days: Object.fromEntries(weekdays.map((d, i) => [d, { USD: `1.${rates[i]}` }])),
+          };
+          const start = '2026-01-14';
+          const moved = new Date(Date.UTC(2026, 0, 14 + shift)).toISOString().slice(0, 10);
+          const { log, ana, ben } = flatGroup();
+          const id = uid(KIND.entity, 70);
+          const payload = settlement
+            ? { ...usdSettlement(ben, ana, 1000, '0.8', 'provisional'), settled_date: start }
+            : usdExpense(ana, ben, 10000, '0.8', 'provisional', { expense_date: start });
+          const kind = settlement ? 'settlement' : 'expense';
+          const dateKey = settlement ? 'settled_date' : 'expense_date';
+          log.add(id, body(`${kind}.created`, payload));
+          const old = onlyPlan(log.state, table);
+          const edit = () => log.add(id, body(`${kind}.updated`, { ...payload, [dateKey]: moved }));
+          const send = () =>
+            log.add(id, body(old.type, old.payload), { baseVersion: old.base_version });
+          if (editFirst) {
+            edit();
+            send();
+          } else {
+            send();
+            edit();
+          }
+          // The device plans again on what it pulled, until nothing is left.
+          for (const p of planRateConfirmations(log.state, table)) {
+            log.add(p.entity_id, body(p.type, p.payload), { baseVersion: p.base_version });
+          }
+          const record = settlement ? log.state.settlements[id] : log.state.expenses[id];
+          const data = record?.data;
+          if (data === undefined) throw new Error('record missing');
+          expect((data as Record<string, unknown>)[dateKey]).toBe(moved);
+          // Either order ends with the rate of the current date: an edit after the confirmation
+          // carries the provisional fields again, and a confirmation after the edit is stale.
+          const lock = lockRate({ table, expenseDate: moved, from: 'USD', to: 'EUR' });
+          if (lock.status !== 'locked') throw new Error('expected a rate');
+          expect(data.rate_source).toBe('provider');
+          expect(data.rate_date).toBe(lock.rateDate);
+          expect(ratesEqual(data.rate, lock.rate)).toBe(true);
+          expect(rateDateInWindow(data.rate_date ?? '', moved)).toBe(true);
         },
       ),
       fcParams(),

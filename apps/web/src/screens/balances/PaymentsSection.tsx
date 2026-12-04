@@ -11,6 +11,7 @@ import { amountFieldText, parseAmountField } from '../../features/settlements/mo
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import type { PaymentItem } from '../../features/settlements/view';
 import { t } from '../../i18n';
+import { PhotoSection } from '../attachments/PhotoSection';
 import { AmountField } from './AmountField';
 import { amountError } from './amount-error';
 
@@ -117,6 +118,13 @@ function PaymentRow({ payment, currency: baseCurrency, today, scope }: PaymentRo
           {payment.provisional ? <ProvisionalMark /> : null}
         </span>
       </div>
+      <PhotoSection
+        groupId={scope.groupId}
+        memberId={scope.memberId}
+        state={scope.state}
+        ownerType="settlement"
+        ownerId={record.id}
+      />
       {mode === 'view' ? (
         <div className="button-row">
           <button
