@@ -141,16 +141,34 @@ A 128-bit random token needs no slow hash. SHA-256 gives a direct index lookup.
 |---|---|---|---|---|
 | Group token | Device (128 bits) | `groups.token` in IndexedDB | SHA-256 in `groups.token_hash` | `Authorization: Bearer` |
 | Group PIN | Member (6 to 12 digits) | Never stored | scrypt with salt in `groups.pin_hash` | JSON body of PIN calls only |
-| PIN grant | Device (128 bits) | `groups.grant` in IndexedDB | SHA-256 in `pin_grants`, one row for each group and device | `X-Pin-Grant` header |
+| PIN grant | Device (128 bits) | `groups.grant` in IndexedDB | SHA-256 in `pin_grants`, keyed by group and grant hash. The device ID is information only. | `X-Pin-Grant` header |
 
 | Event | Effect |
 |---|---|
 | PIN set or changed | Every grant is revoked. The device that made the change keeps a new grant. |
 | PIN removed | Every grant is revoked. The token alone opens the group. |
-| Link rotated | The token hash is replaced in one transaction. The old token gets 401 at once. Every grant is revoked. The rotating device keeps a new grant. The group PIN budget is refilled. |
-| Wrong PIN | One token from the PIN budget of the IP and of the group. A right PIN gives the token back. |
+| Link rotated | The token hash is replaced in one transaction. The old token gets 401 at once. Every grant is revoked. The rotating device keeps a new grant. The group PIN budgets are refilled. |
+| Right PIN on unlock | The grant of the request is added. It never replaces another grant, whatever device ID is sent. At `maxPinGrantsPerGroup` the oldest grant is dropped. |
+| Any PIN check | One token from the PIN check budget of the IP and of the group. Nothing gives it back. |
+| Wrong PIN | Also one token from the wrong-PIN budget of the IP and of the group. A right PIN gives this token back. |
+| Push in flight during a rotation or PIN change | The push checks the token hash and the grant again under the group row lock. It gets 401 or `pin_required` and stores nothing. |
 
-A device makes a new token or grant and saves it in `next_token` or `next_grant` before the call. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. A rotation retry with the new token as Bearer is a no-op success.
+Limits of PIN requests. Values are in `config/limits.json`.
+
+| Step, in order | Limit | Over it |
+|---|---|---|
+| 1 | `pushPerIp` and `pushPerGroup`. For `POST /unlock` the group part is an unlock bucket of its own. | 429 |
+| 2 | A hash slot: `pinHashSlots.running` hashes at once, `pinHashSlots.queued` may wait | 429 at once, no budget used |
+| 3 | `pinCheckPerIp`, `pinCheckPerGroup`: every request that runs scrypt | 429 |
+| 4 | `pinAttemptPerIp`, `pinAttemptPerGroup`: wrong PINs | 429 |
+
+The unlock bucket is not the push bucket of the group, so a stranger with the link cannot stop the sync of members (F3). The four PIN budgets fail closed: they never forget a bucket in use, and when `maxTrackedKeys` buckets are in use a new key gets 429. The API sets `requestTimeout` and `headersTimeout` from `API_REQUEST_TIMEOUT_SECONDS` and `API_HEADERS_TIMEOUT_SECONDS` (30 s each).
+
+The recurring worker writes through the same append path with an explicit server caller. It has no client credential to check.
+
+A device makes a new token or grant and saves it in `next_token` or `next_grant` before the call, with `next_call_until`. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. It drops the pair only when the server refuses a check sent after the server answered the call, or after `next_call_until` (60 s). A check sent earlier may reach the server before the change commits. A rotation retry with the new token as Bearer is a no-op success.
+
+"Leave group on this device" deletes the group row, its log, outbox, projections, conflicts, attachments and files (by `group_id`, client schema version 3), and its sync lock row.
 
 ```mermaid
 sequenceDiagram

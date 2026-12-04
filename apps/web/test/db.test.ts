@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import type { IndexableType } from 'dexie';
+import { Dexie, type IndexableType } from 'dexie';
 import { isUuidV7 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -79,8 +79,16 @@ describe('schema', () => {
       ['presets', { id: 'p1', ...proj }, 'p1'],
       ['recurring', { id: 'r1', ...proj }, 'r1'],
       ['categories', { id: 'c1', ...proj }, 'c1'],
-      ['attachments', { id: 'a1', owner_id: 'x1', state: 'local', data: null }, 'a1'],
-      ['blobs', { attachment_id: 'a1', state: 'queued', blob: new Blob(['hi']) }, 'a1'],
+      [
+        'attachments',
+        { id: 'a1', group_id: GROUP, owner_id: 'x1', state: 'local', data: null },
+        'a1',
+      ],
+      [
+        'blobs',
+        { attachment_id: 'a1', group_id: GROUP, state: 'queued', blob: new Blob(['hi']) },
+        'a1',
+      ],
       [
         'rates',
         { date: '2026-01-02', base: 'GBP', quote: 'EUR', rate: '1.1700' },
@@ -138,5 +146,39 @@ describe('identity', () => {
     expect(await getSelectedMember(GROUP, db)).toBe('m1');
     expect(await getGroupToken(GROUP, db)).toBe('tok-2');
     await expect(setSelectedMember('missing', 'm1', db)).rejects.toThrow();
+  });
+});
+
+describe('schema version 3 (review R6)', () => {
+  it('gives old attachments and blobs the group of their expense, indexed', async () => {
+    const OTHER = '019a0000-0000-7000-8000-000000000002';
+    const v2 = new Dexie(name);
+    v2.version(2).stores({
+      expenses: 'id, [group_id+expense_date], category_id',
+      attachments: 'id, owner_id, state',
+      blobs: 'attachment_id, state',
+    });
+    await v2.table('expenses').bulkAdd([
+      { id: 'x1', group_id: GROUP, expense_date: '2026-01-02', category_id: null, data: null },
+      { id: 'x2', group_id: OTHER, expense_date: '2026-01-02', category_id: null, data: null },
+    ]);
+    await v2.table('attachments').bulkAdd([
+      { id: 'a1', owner_id: 'x1', state: 'local', data: null },
+      { id: 'a2', owner_id: 'x2', state: 'local', data: null },
+      { id: 'a3', owner_id: 'gone', state: 'local', data: null },
+    ]);
+    await v2.table('blobs').bulkAdd([
+      { attachment_id: 'a1', state: 'queued', blob: new Blob(['1']) },
+      { attachment_id: 'a2', state: 'queued', blob: new Blob(['2']) },
+    ]);
+    v2.close();
+
+    await db.open();
+    expect(db.verno).toBe(DB_VERSION);
+    expect(await db.attachments.where('group_id').equals(GROUP).primaryKeys()).toEqual(['a1']);
+    expect(await db.attachments.where('group_id').equals(OTHER).primaryKeys()).toEqual(['a2']);
+    expect((await db.attachments.get('a3'))?.group_id).toBeUndefined();
+    expect(await db.blobs.where('group_id').equals(GROUP).primaryKeys()).toEqual(['a1']);
+    expect(await db.blobs.where('group_id').equals(OTHER).primaryKeys()).toEqual(['a2']);
   });
 });

@@ -1,4 +1,5 @@
 import { activity } from './en.activity';
+import { attachments } from './en.attachments';
 import { balances } from './en.balances';
 import { expenses } from './en.expenses';
 import { members } from './en.members';
@@ -14,6 +15,7 @@ import { syncNotices } from './en.sync';
  */
 export const en = {
   activity,
+  attachments,
   balances,
   expenses,
   members,

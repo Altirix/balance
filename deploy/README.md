@@ -95,8 +95,22 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `pushPerGroup`, `pullPerGroup` | A flood on one group. | Members of that group. Any holder of the link can use it up. This is by design. |
 | `maxInstanceGroups` | Number of groups on the server. Exact. | New groups get `413 instance_full`. |
 | `maxInstanceStorageBytes` | Total stored bytes. Approximate (read every 30 seconds). | New groups and pushes that add events get `413 instance_full`. Reads keep working. |
+| `pinAttemptPerIp`, `pinAttemptPerGroup` | Wrong group PIN entries. A right PIN gives its token back. | Holders of the link who try PINs. A device that holds a PIN grant never needs it to sync. |
+| `pinCheckPerIp`, `pinCheckPerGroup` | Slow PIN hash work. Every unlock, PIN set, change, or removal uses one token, right PIN or wrong. Nothing gives it back. | Devices that enter a PIN. Sync of a device that holds a grant never uses it. A link rotation refills the group budget. |
+| `pinHashSlots` | Memory and CPU: PIN hashes that run at once (`running`, 32 MiB each) and PIN requests that may wait (`queued`). | Over both, a PIN request gets `429` at once, before any hash runs. |
+| `maxPinGrantsPerGroup` | Rows of PIN grants in one group. | At the cap, a new unlock drops the oldest grant. That device enters the PIN again. |
+| `maxTrackedKeys` | Memory of every budget. | Most budgets forget the least recently used key. The four PIN budgets never forget a key in use: when full, a new key gets `429` until one refills. |
 
 Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an estimate of disk use, not an exact count.
+
+### Request timeouts
+
+| Setting in `config/api.env` | Default | Meaning |
+|---|---|---|
+| `API_REQUEST_TIMEOUT_SECONDS` | `30` | Most time for a whole request, body included. A slow body cannot hold a request open. |
+| `API_HEADERS_TIMEOUT_SECONDS` | `30` | Most time to receive the request headers. Not above the request timeout. |
+
+A push is also checked again under the group row lock, so a request whose body arrives after a link rotation or a PIN change stores nothing.
 
 ## Same origin only
 
