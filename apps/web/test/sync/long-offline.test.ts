@@ -75,85 +75,75 @@ function sumOf(state: ReturnType<typeof project>): number {
 }
 
 describe('long offline: a large outbox reconnects', () => {
-  it(
-    '500 events: batches, a lost answer, a refused event in the middle and its dependant',
-    async () => {
-      const { events, bad } = await fillOutbox();
-      const remote = settle(b, { amount: 777 });
-      await queue(b.db, remote);
-      expect(await engineFor(w, b).syncNow()).toBe('done');
+  it('500 events: batches, a lost answer, a refused event in the middle and its dependant', async () => {
+    const { events, bad } = await fillOutbox();
+    const remote = settle(b, { amount: 777 });
+    await queue(b.db, remote);
+    expect(await engineFor(w, b).syncNow()).toBe('done');
 
-      // The first answer is lost after the server stored the batch; then a server error.
-      w.server.script = ['lose', { status: 503 }];
-      const engine = engineFor(w, a);
-      expect(await engine.syncNow()).toBe('failed');
-      expect(await engine.syncNow()).toBe('failed');
-      expect(await engine.syncNow()).toBe('done');
+    // The first answer is lost after the server stored the batch; then a server error.
+    w.server.script = ['lose', { status: 503 }];
+    const engine = engineFor(w, a);
+    expect(await engine.syncNow()).toBe('failed');
+    expect(await engine.syncNow()).toBe('failed');
+    expect(await engine.syncNow()).toBe('done');
 
-      const good = events.filter((e) => !bad.includes(e));
-      const serverIds = w.server.log.map((e) => e.id);
-      // Every acknowledged event is stored exactly once, in local order, after B's payment.
-      expect(new Set(serverIds).size).toBe(serverIds.length);
-      expect(serverIds.slice(-good.length)).toEqual(good.map((e) => e.id));
-      expect(serverIds).toContain(remote.id);
-      // No request holds more than the server limit.
-      for (const r of w.server.requests) expect(r.ids.length).toBeLessThanOrEqual(MAX_PUSH_EVENTS);
+    const good = events.filter((e) => !bad.includes(e));
+    const serverIds = w.server.log.map((e) => e.id);
+    // Every acknowledged event is stored exactly once, in local order, after B's payment.
+    expect(new Set(serverIds).size).toBe(serverIds.length);
+    expect(serverIds.slice(-good.length)).toEqual(good.map((e) => e.id));
+    expect(serverIds).toContain(remote.id);
+    // No request holds more than the server limit.
+    for (const r of w.server.requests) expect(r.ids.length).toBeLessThanOrEqual(MAX_PUSH_EVENTS);
 
-      // The refused event and the one that depends on it stay as rejected, one notice for both.
-      const rows = await outbox(a.db);
-      expect(rows.map((r) => [r.id, r.state])).toEqual(bad.map((e) => [e.id, 'rejected']));
-      const notices = await loadSyncNotices(a.db, w.groupId);
-      expect(notices.rejected).toHaveLength(1);
-      expect(notices.rejected[0]?.ids).toEqual(bad.map((e) => e.id));
-      expect(engine.status.get().waiting).toBe(0);
+    // The refused event and the one that depends on it stay as rejected, one notice for both.
+    const rows = await outbox(a.db);
+    expect(rows.map((r) => [r.id, r.state])).toEqual(bad.map((e) => [e.id, 'rejected']));
+    const notices = await loadSyncNotices(a.db, w.groupId);
+    expect(notices.rejected).toHaveLength(1);
+    expect(notices.rejected[0]?.ids).toEqual(bad.map((e) => e.id));
+    expect(engine.status.get().waiting).toBe(0);
 
-      expect(await engineFor(w, b).syncNow()).toBe('done');
-      const server = project(w.server.log, w.groupId);
-      for (const d of [a, b]) {
-        expect(await log(d.db, w.groupId)).toEqual(w.server.log);
-      }
-      expect(await loadState(w.groupId, b.db)).toEqual(server);
-      expect(sumOf(server)).toBe(0);
-    },
-    60_000,
-  );
+    expect(await engineFor(w, b).syncNow()).toBe('done');
+    const server = project(w.server.log, w.groupId);
+    for (const d of [a, b]) {
+      expect(await log(d.db, w.groupId)).toEqual(w.server.log);
+    }
+    expect(await loadState(w.groupId, b.db)).toEqual(server);
+    expect(sumOf(server)).toBe(0);
+  }, 60_000);
 
-  it(
-    'a link rotation in the middle of the push: Held, the rest is kept and sent after the new link',
-    async () => {
-      const { events, bad } = await fillOutbox();
-      const engine = engineFor(w, a);
-      // The token changes after the first push request reaches the server.
-      const inner = w.server.fetch;
-      let pushes = 0;
-      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-        const res = await inner(input, init);
-        if ((init?.method ?? 'GET') === 'POST' && ++pushes === 1) w.server.token = 'C'.repeat(22);
-        return res;
-      });
-      expect(await engine.syncNow()).toBe('link-invalid');
-      expect(engine.status.get()).toMatchObject({ linkInvalid: true });
-      const held = await outbox(a.db);
-      expect(held).toHaveLength(OUTBOX_SIZE);
-      // The first batch is stored; the rest waits. Nothing is lost.
-      expect(held.filter((r) => r.state === 'confirmed')).toHaveLength(MAX_PUSH_EVENTS);
-      expect(held.filter((r) => r.state === 'pending')).toHaveLength(
-        OUTBOX_SIZE - MAX_PUSH_EVENTS,
-      );
+  it('a link rotation in the middle of the push: Held, the rest is kept and sent after the new link', async () => {
+    const { events, bad } = await fillOutbox();
+    const engine = engineFor(w, a);
+    // The token changes after the first push request reaches the server.
+    const inner = w.server.fetch;
+    let pushes = 0;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await inner(input, init);
+      if ((init?.method ?? 'GET') === 'POST' && ++pushes === 1) w.server.token = 'C'.repeat(22);
+      return res;
+    });
+    expect(await engine.syncNow()).toBe('link-invalid');
+    expect(engine.status.get()).toMatchObject({ linkInvalid: true });
+    const held = await outbox(a.db);
+    expect(held).toHaveLength(OUTBOX_SIZE);
+    // The first batch is stored; the rest waits. Nothing is lost.
+    expect(held.filter((r) => r.state === 'confirmed')).toHaveLength(MAX_PUSH_EVENTS);
+    expect(held.filter((r) => r.state === 'pending')).toHaveLength(OUTBOX_SIZE - MAX_PUSH_EVENTS);
 
-      // The member pastes the new link: a new token on the group row, a new engine run.
-      await a.db.groups.update(w.groupId, { token: w.server.token });
-      const again = engineFor(w, a);
-      expect(await again.syncNow()).toBe('done');
-      const good = events.filter((e) => !bad.includes(e));
-      const ids = w.server.log.map((e) => e.id);
-      expect(new Set(ids).size).toBe(ids.length);
-      expect(ids.slice(-good.length)).toEqual(good.map((e) => e.id));
-      expect((await outbox(a.db)).map((r) => r.state)).toEqual(['rejected', 'rejected']);
-      expect(await log(a.db, w.groupId)).toEqual(w.server.log);
-    },
-    60_000,
-  );
+    // The member pastes the new link: a new token on the group row, a new engine run.
+    await a.db.groups.update(w.groupId, { token: w.server.token });
+    const again = engineFor(w, a);
+    expect(await again.syncNow()).toBe('done');
+    const good = events.filter((e) => !bad.includes(e));
+    const ids = w.server.log.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.slice(-good.length)).toEqual(good.map((e) => e.id));
+    expect((await outbox(a.db)).map((r) => r.state)).toEqual(['rejected', 'rejected']);
+    expect(await log(a.db, w.groupId)).toEqual(w.server.log);
+  }, 60_000);
 
   it('duplicate delivery and clock skew: the same events stored once, the clock notice once', async () => {
     const e1 = settle(a, { amount: 10 });
