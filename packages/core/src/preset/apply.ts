@@ -1,4 +1,4 @@
-import type { MemberId, PresetCreatedPayload, Split } from '@balance/schema';
+import type { MemberId, PresetCreatedPayload, PresetSplit, Split } from '@balance/schema';
 import { allocate } from '../money/allocate';
 import { assertCurrencyCode } from '../money/currency';
 import { MoneyError } from '../money/errors';
@@ -48,17 +48,31 @@ export function applyPreset(
   currency: string,
   activeMembers: ReadonlySet<string> | readonly string[],
 ): ApplyPresetResult {
+  return applyPresetSplit(preset.split, amount, currency, activeMembers);
+}
+
+/**
+ * `applyPreset()` for a percent or weight split without the preset name. Recurring bills use it
+ * (section 8), so a recurring run and a manual expense with the same preset get the same split
+ * and the same shares.
+ */
+export function applyPresetSplit(
+  split: PresetSplit,
+  amount: number,
+  currency: string,
+  activeMembers: ReadonlySet<string> | readonly string[],
+): ApplyPresetResult {
   try {
     assertCurrencyCode(currency);
   } catch (error) {
     if (!(error instanceof MoneyError)) throw error;
     return fail('CURRENCY_UNKNOWN', error.message);
   }
-  const [problem] = validatePresetSplit(preset.split);
+  const [problem] = validatePresetSplit(split);
   if (problem !== undefined) return fail(problem.code, problem.message, problem.memberId);
   const active = new Set<string>(activeMembers);
   const warnings: PresetWarning[] = [];
-  const built = buildSplit(preset.split, active, warnings);
+  const built = buildSplit(split, active, warnings);
   if (built === null) return fail('NO_ACTIVE_MEMBERS', 'no member is active on the expense date');
   try {
     const memberIds = new Set<string>(
