@@ -7,6 +7,7 @@ import type { Database } from './db/client';
 import { isInputDataError } from './db/storable';
 import { errorBody } from './http/errors';
 import { eventRoutes } from './routes/events';
+import { groupSecurityRoutes } from './routes/group-security';
 import { groupRoutes } from './routes/groups';
 import { cors } from './security/cors';
 import { createInstanceGuard } from './security/instance';
@@ -76,6 +77,8 @@ export function createApp(deps: AppDeps): Hono {
   // valid token is never refused by it (F3). The health check has no auth and no budget.
   v1.route('/', groupRoutes(db, loader, limits.quota, rate, { maxClockAheadMs, instance }));
   v1.route('/', eventRoutes(db, loader, limits.quota, rate, { maxClockAheadMs, instance }));
+  // Group PIN (D03) and link rotation (D26).
+  v1.route('/', groupSecurityRoutes(db, limits.quota, rate));
   app.route(API_PREFIX, v1);
 
   app.notFound((c) => c.json(errorBody('not_found', 'Route not found.'), 404));

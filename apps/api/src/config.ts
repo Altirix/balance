@@ -219,6 +219,15 @@ const Budget = z.strictObject({ max: positiveInt, windowSeconds: positiveInt });
  * so an older file keeps working. They match config/limits.json, which a test keeps in step.
  */
 export const DEFAULT_GROUP_CREATE_GLOBAL = { max: 600, windowSeconds: 3600 } as const;
+/**
+ * Defaults of the PIN attempt budgets (M2-14). Optional in the file. Only wrong PINs use them:
+ * a right PIN gives its token back. They match config/limits.json, which a test keeps in step.
+ */
+export const DEFAULT_PIN_ATTEMPT_PER_GROUP = { max: 10, windowSeconds: 900 } as const;
+/** Default of `rate.pinAttemptPerIp`. */
+export const DEFAULT_PIN_ATTEMPT_PER_IP = { max: 20, windowSeconds: 900 } as const;
+/** Default of `quota.maxPinGrantsPerGroup`: devices that hold a PIN grant in one group. */
+export const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
 export const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
 /** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted bytes. */
@@ -237,6 +246,8 @@ const LimitsSchema = z.strictObject({
     pullPerGroup: Budget,
     pullPerIp: Budget,
     groupCreateGlobal: Budget.default({ ...DEFAULT_GROUP_CREATE_GLOBAL }),
+    pinAttemptPerGroup: Budget.default({ ...DEFAULT_PIN_ATTEMPT_PER_GROUP }),
+    pinAttemptPerIp: Budget.default({ ...DEFAULT_PIN_ATTEMPT_PER_IP }),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
@@ -245,6 +256,7 @@ const LimitsSchema = z.strictObject({
     maxGroupStorageBytes: positiveInt,
     maxInstanceGroups: positiveInt.default(DEFAULT_MAX_INSTANCE_GROUPS),
     maxInstanceStorageBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_STORAGE_BYTES),
+    maxPinGrantsPerGroup: positiveInt.default(DEFAULT_MAX_PIN_GRANTS_PER_GROUP),
   }),
   sync: z
     .strictObject({
@@ -269,6 +281,8 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     pullPerGroup: { max: 600, windowSeconds: 60 },
     pullPerIp: { max: 1200, windowSeconds: 60 },
     groupCreateGlobal: { ...DEFAULT_GROUP_CREATE_GLOBAL },
+    pinAttemptPerGroup: { ...DEFAULT_PIN_ATTEMPT_PER_GROUP },
+    pinAttemptPerIp: { ...DEFAULT_PIN_ATTEMPT_PER_IP },
   },
   quota: {
     maxEventsPerGroup: 100_000,
@@ -277,6 +291,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     maxGroupStorageBytes: 104_857_600,
     maxInstanceGroups: DEFAULT_MAX_INSTANCE_GROUPS,
     maxInstanceStorageBytes: DEFAULT_MAX_INSTANCE_STORAGE_BYTES,
+    maxPinGrantsPerGroup: DEFAULT_MAX_PIN_GRANTS_PER_GROUP,
   },
   sync: { maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS },
 };

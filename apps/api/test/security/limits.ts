@@ -11,6 +11,8 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     pullPerGroup: { max: 1_000_000, windowSeconds: 1 },
     pullPerIp: { max: 1_000_000, windowSeconds: 1 },
     groupCreateGlobal: { max: 1_000_000, windowSeconds: 1 },
+    pinAttemptPerGroup: { max: 1_000_000, windowSeconds: 1 },
+    pinAttemptPerIp: { max: 1_000_000, windowSeconds: 1 },
   },
   quota: {
     ...DEFAULT_LIMITS.quota,

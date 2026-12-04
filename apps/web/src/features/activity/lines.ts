@@ -24,24 +24,24 @@ export interface LineContext {
 type Data = Record<string, unknown>;
 
 const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
-const date = (ctx: LineContext, iso: string) => formatShortDate(iso, ctx.today);
-const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
+export const date = (ctx: LineContext, iso: string) => formatShortDate(iso, ctx.today);
+export const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
 const change = a.diff.change;
 
-function categoryName(ctx: LineContext, id: string): string {
+export function categoryName(ctx: LineContext, id: string): string {
   const key = categoryKeyOf(id);
   if (key !== null) return t.expenses.categories[key];
   return ctx.state.categories[id]?.data.name ?? t.expenses.categories.other;
 }
 
-function payersText(ctx: LineContext, e: ExpenseRecord['data']): string {
+export function payersText(ctx: LineContext, e: ExpenseRecord['data']): string {
   if (e.payers.length === 1) return who(ctx, e.payers[0]?.member_id ?? '');
   return e.payers
     .map((p) => `${who(ctx, p.member_id)} ${formatAmount(p.amount, e.currency)}`)
     .join(', ');
 }
 
-function periodsText(ctx: LineContext, periods: MemberRecord['data']['periods']): string {
+export function periodsText(ctx: LineContext, periods: MemberRecord['data']['periods']): string {
   return periods
     .map((p) =>
       a.facts.periodsRange(
@@ -208,12 +208,12 @@ const FIELD_LABELS: Record<string, string> = {
   time_zone: a.diff.labels.timeZone,
 };
 
-function fieldLabel(key: string): string {
+export function fieldLabel(key: string): string {
   return FIELD_LABELS[key] ?? a.diff.labels.field(key);
 }
 
 /** Text of one plain field value, or null when it is a structure that a line cannot show. */
-function showValue(key: string, value: unknown, data: Data, ctx: LineContext): string | null {
+export function showValue(key: string, value: unknown, data: Data, ctx: LineContext): string | null {
   if (value === null || value === undefined || value === '') return a.facts.none;
   if (typeof value === 'boolean') return value ? t.activity.facts.open : a.facts.none;
   if (typeof value === 'number') {
