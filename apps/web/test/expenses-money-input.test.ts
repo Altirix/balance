@@ -22,15 +22,26 @@ describe('money input', () => {
     expect(parseAmountText('.5', 'GBP')).toEqual({ ok: true, amount: 50 });
     expect(parseAmountText('7.', 'GBP')).toEqual({ ok: true, amount: 700 });
     expect(parseAmountText('1234', 'JPY')).toEqual({ ok: true, amount: 1234 });
-    expect(parseAmountText('99999999999.99', 'GBP')).toEqual({ ok: true, amount: 9_999_999_999_999 });
+    expect(parseAmountText('99999999999.99', 'GBP')).toEqual({
+      ok: true,
+      amount: 9_999_999_999_999,
+    });
   });
 
   it('rejects bad input with a reason', () => {
     expect(parseAmountText('', 'GBP')).toMatchObject({ ok: false, error: 'empty' });
     expect(parseAmountText('0', 'GBP')).toMatchObject({ ok: false, error: 'zero' });
     expect(parseAmountText('-5', 'GBP')).toMatchObject({ ok: false, error: 'negative' });
-    expect(parseAmountText('1.234', 'GBP')).toMatchObject({ ok: false, error: 'precision', digits: 2 });
-    expect(parseAmountText('1.5', 'JPY')).toMatchObject({ ok: false, error: 'precision', digits: 0 });
+    expect(parseAmountText('1.234', 'GBP')).toMatchObject({
+      ok: false,
+      error: 'precision',
+      digits: 2,
+    });
+    expect(parseAmountText('1.5', 'JPY')).toMatchObject({
+      ok: false,
+      error: 'precision',
+      digits: 0,
+    });
     expect(parseAmountText('1e3', 'GBP')).toMatchObject({ ok: false, error: 'invalid' });
     expect(parseAmountText('100000000000', 'GBP')).toMatchObject({ ok: false, error: 'range' });
   });

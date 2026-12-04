@@ -5,13 +5,7 @@ import {
   type InvariantViolation,
   type ShareLine,
 } from '@balance/core';
-import {
-  ExpenseCreatedPayload,
-  IsoDate,
-  ItemId,
-  newId,
-  type Item,
-} from '@balance/schema';
+import { ExpenseCreatedPayload, IsoDate, ItemId, newId, type Item } from '@balance/schema';
 import { t } from '../../i18n';
 import { DEFAULT_CATEGORY_KEY, categoryIdOf } from './categories';
 import { amountToInputText } from './format';
@@ -95,7 +89,8 @@ export interface ExpenseEvaluation {
 /** Signed total from the amount text and the refund switch (D31). */
 function signedTotal(draft: ExpenseDraft, currency: string) {
   const parsed = parseAmountText(draft.amount, currency);
-  if (!parsed.ok) return { total: null, amountError: { error: parsed.error, digits: parsed.digits } };
+  if (!parsed.ok)
+    return { total: null, amountError: { error: parsed.error, digits: parsed.digits } };
   const total = draft.refund ? negate(money(parsed.amount, currency)).amount : parsed.amount;
   return { total, amountError: null };
 }
@@ -122,8 +117,7 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
     dateError,
     payerError,
     split,
-    valid:
-      amountError === null && titleError === null && !dateError && !payerError && split.valid,
+    valid: amountError === null && titleError === null && !dateError && !payerError && split.valid,
   };
 }
 
@@ -139,9 +133,7 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation): Item[] {
     assignee_ids: inputs.items[i]?.assignees.map((a) => a.member_id) ?? [],
   }));
   const extra = (kind: 'tax' | 'tip', label: string, amount: number): Item[] =>
-    amount > 0
-      ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }]
-      : [];
+    amount > 0 ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }] : [];
   return [
     ...rows,
     ...extra('tax', t.expenses.detail.taxLine, inputs.tax),

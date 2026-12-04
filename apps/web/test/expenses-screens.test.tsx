@@ -1,0 +1,405 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../src/app/App';
+import { routes } from '../src/app/routes';
+import { addExpense } from '../src/features/expenses/actions';
+import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
+import { en } from '../src/i18n/en';
+import { getSyncStatus } from '../src/state/sync-status';
+import { resetAll } from './helpers';
+import { outboxEvents, seedWithDan } from './expenses-support';
+
+afterEach(resetAll);
+
+const e = en.expenses;
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(<App router={router} />);
+  return router;
+}
+
+/** Save an expense the way the form does, for tests that start from the list or the detail. */
+async function seedExpense(g: Awaited<ReturnType<typeof seedWithDan>>, title = 'Groceries') {
+  const ids = [g.ana, g.ben, g.chloe];
+  const draft = {
+    ...newExpenseDraft({ date: '2025-11-01', payerId: g.ben, participantIds: ids }),
+    title,
+    amount: '48.00',
+  };
+  const payload = buildExpensePayload(draft, {
+    currency: 'GBP',
+    groupMemberIds: [...ids, g.dan],
+  });
+  return addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
+}
+
+/** Text of a list row without the round letter of the member. */
+const rowText = (li: HTMLElement) => (li.textContent ?? '').slice(1);
+
+async function amountField() {
+  return screen.findByLabelText(e.form.amount);
+}
+
+describe('add expense form', () => {
+  it('shows field errors beside the fields, keeps typed data, and saves nothing', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    const amount = await amountField();
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Dinner');
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+
+    expect(amount).toHaveAttribute('aria-invalid', 'true');
+    const message = screen.getByText(e.form.errors.amountEmpty);
+    expect(amount.getAttribute('aria-describedby')).toContain(message.id);
+    expect(screen.getByLabelText(e.form.description)).toHaveValue('Dinner');
+    expect(screen.getByRole('alert')).toHaveTextContent(e.form.fixErrors);
+    expect(await outboxEvents()).toHaveLength(0);
+  });
+
+  it('names the description field when it is empty', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), '12.50');
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    const field = screen.getByLabelText(e.form.description);
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field.getAttribute('aria-describedby')).toContain('expense-title-error');
+    expect(screen.getByText(e.form.errors.title)).toBeVisible();
+  });
+
+  it('money input rejects bad input: letters, a minus sign, too many decimals', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    const amount = await amountField();
+    expect(amount).toHaveAttribute('inputmode', 'decimal');
+
+    await userEvent.type(amount, 'abc');
+    expect(amount).toHaveValue('');
+
+    await userEvent.type(amount, '12,5x');
+    expect(amount).toHaveValue('12.5');
+
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '1.234');
+    expect(screen.getByText(e.form.errors.amountPrecision(2, 'GBP'))).toBeVisible();
+
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '-5');
+    expect(screen.getByText(e.form.errors.amountNegative)).toBeVisible();
+  });
+
+  it('shows the group currency, disabled', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    const currency = await screen.findByLabelText(e.form.currency);
+    expect(currency).toBeDisabled();
+    expect(currency).toHaveValue('GBP');
+  });
+
+  it('saves an equal split among members active today and opens the list', async () => {
+    const g = await seedWithDan();
+    const router = renderAt('/group/add');
+    await userEvent.type(await amountField(), '48');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Groceries');
+
+    const card = screen.getByRole('region', { name: e.form.splitSummary('Equal') });
+    expect(within(card).getAllByRole('listitem').map(rowText)).toEqual([
+      'Ana£12.00',
+      'Ben£12.00',
+      'Chloe£12.00',
+      'Dan£12.00',
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
+    const [event] = await outboxEvents();
+    expect(event?.type).toBe('expense.created');
+    if (event?.type !== 'expense.created') return;
+    expect(event.payload.amount).toBe(4800);
+    expect(event.payload.payers[0]?.member_id).toBe(g.ana);
+    expect(getSyncStatus()).toEqual({ kind: 'pending', count: 1 });
+    expect(await screen.findByText('Groceries')).toBeVisible();
+  });
+
+  it('a refund saves a negative amount', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), '10');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Returned shoes');
+    await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    expect(event.payload.amount).toBe(-1000);
+    expect(event.payload.shares.map((s) => s.amount)).toEqual([-250, -250, -250, -250]);
+  });
+
+  it('default participants follow the date: Dan joins on 15 Oct 2025', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), '30');
+    const card = () => screen.getByRole('region', { name: e.form.splitSummary('Equal') });
+    expect(within(card()).getAllByRole('listitem')).toHaveLength(4);
+
+    fireEvent.change(screen.getByLabelText(e.form.date), { target: { value: '2025-10-01' } });
+    expect(within(card()).getAllByRole('listitem').map(rowText)).toEqual([
+      'Ana£10.00',
+      'Ben£10.00',
+      'Chloe£10.00',
+    ]);
+
+    fireEvent.change(screen.getByLabelText(e.form.date), { target: { value: '2025-10-15' } });
+    expect(within(card()).getAllByRole('listitem')).toHaveLength(4);
+  });
+});
+
+describe('split editor', () => {
+  async function openEditor(amount = '48') {
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), amount);
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Groceries');
+    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
+    return screen.findByRole('heading', { name: e.split.title });
+  }
+
+  it('Percent tab: live shares, remaining difference, Apply blocked until 100%', async () => {
+    const g = await seedWithDan();
+    await openEditor();
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.percent }));
+    const ana = screen.getByLabelText(e.split.percentLabel('Ana'));
+    const ben = screen.getByLabelText(e.split.percentLabel('Ben'));
+    const chloe = screen.getByLabelText(e.split.percentLabel('Chloe'));
+    const dan = screen.getByLabelText(e.split.percentLabel('Dan'));
+    for (const [field, value] of [
+      [ana, '40'],
+      [ben, '30'],
+      [chloe, '20'],
+      [dan, '5'],
+    ] as const) {
+      await userEvent.clear(field);
+      await userEvent.type(field, value);
+    }
+    const status = screen.getByRole('status', { name: e.split.totalCheck });
+    expect(status).toHaveTextContent(e.split.shortPercent('5'));
+    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
+    // Core gives no shares while the percents do not add up.
+    expect(screen.queryByLabelText(e.split.shareOf('Ana', '£19.20'))).not.toBeInTheDocument();
+
+    await userEvent.clear(dan);
+    await userEvent.type(dan, '10');
+    expect(status).toHaveTextContent(e.split.balanced);
+    expect(screen.getByLabelText(e.split.shareOf('Dan', '£4.80'))).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    expect(event.payload.split.method).toBe('percent');
+    expect(Object.fromEntries(event.payload.shares.map((s) => [s.member_id, s.amount]))).toEqual({
+      [g.ana]: 1920,
+      [g.ben]: 1440,
+      [g.chloe]: 960,
+      [g.dan]: 480,
+    });
+  });
+
+  it('Exact tab shows the remaining amount and maps core errors to text', async () => {
+    await seedWithDan();
+    await openEditor('48');
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
+    const ana = screen.getByLabelText(e.split.exactLabel('Ana'));
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '30');
+    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
+      e.split.overMoney('£18.00'),
+    );
+    await userEvent.type(ana, 'x');
+    expect(ana).toHaveValue('30');
+  });
+
+  it('member checkboxes include and exclude participants', async () => {
+    await seedWithDan();
+    await openEditor('30');
+    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Dan') }));
+    expect(screen.getByLabelText(e.split.shareOf('Ana', '£10.00'))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Ana') }));
+    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Ben') }));
+    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Chloe') }));
+    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
+      e.split.errors.NO_PARTICIPANTS,
+    );
+    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
+  });
+
+  it('tabs work with the arrow keys', async () => {
+    await seedWithDan();
+    await openEditor();
+    const equal = screen.getByRole('tab', { name: e.methods.equal });
+    equal.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: e.methods.exact })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: e.methods.exact })).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: e.methods.item })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await userEvent.keyboard('{ArrowRight}');
+    expect(equal).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('Item tab: wireframe receipt gives Ana 14.58, Ben 16.50, Chloe 5.22 and saves', async () => {
+    const g = await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.description), 'Pizza Place');
+    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.item }));
+
+    const lines: [string, string][] = [
+      ['Margherita', '11.00'],
+      ['Pepperoni', '12.50'],
+      ['Garlic bread', '4.50'],
+      ['Cola', '5.00'],
+    ];
+    for (const [name, price] of lines) {
+      await userEvent.click(screen.getByRole('button', { name: e.items.add }));
+      await userEvent.type(screen.getByLabelText(e.items.name), name);
+      await userEvent.type(screen.getByLabelText(e.items.price), price);
+      await userEvent.click(screen.getByRole('button', { name: e.items.done(name) }));
+    }
+    await userEvent.type(screen.getByLabelText(e.items.tip), '3.30');
+
+    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
+    expect(screen.getAllByText(e.items.itemsLeft(4)).length).toBeGreaterThan(0);
+
+    const assign = async (member: string, ...items: string[]) => {
+      await userEvent.click(screen.getByRole('button', { name: member }));
+      for (const item of items) {
+        await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${item}, `) }));
+      }
+    };
+    await assign('Ana', 'Margherita', 'Garlic bread');
+    await assign('Ben', 'Pepperoni');
+    // Cola has no member yet: Apply stays blocked and the reason shows.
+    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
+    expect(screen.getAllByText(e.items.itemsLeft(1)).length).toBeGreaterThan(0);
+    await assign('Ben', 'Cola');
+    await assign('Chloe', 'Garlic bread', 'Cola');
+
+    const owes = screen.getByRole('region', { name: e.items.owes });
+    const rows = within(owes)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(rows).toEqual(['Ana£14.58', 'Ben£16.50', 'Chloe£5.22', 'Receipt total£36.30']);
+    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
+      e.split.balanced,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
+    expect(await screen.findByLabelText(e.form.amount)).toHaveValue('36.30');
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    expect(event.payload.amount).toBe(3630);
+    expect(event.payload.split.method).toBe('item');
+    expect(Object.fromEntries(event.payload.shares.map((s) => [s.member_id, s.amount]))).toEqual({
+      [g.ana]: 1458,
+      [g.ben]: 1650,
+      [g.chloe]: 522,
+    });
+  });
+});
+
+describe('expenses list', () => {
+  it('shows the empty state with an add action', async () => {
+    await seedWithDan();
+    renderAt('/expenses');
+    expect(await screen.findByText(e.list.empty)).toBeVisible();
+    expect(screen.getByRole('link', { name: e.list.emptyAction })).toHaveAttribute(
+      'href',
+      '/group/add',
+    );
+  });
+
+  it('reflects a saved expense without a reload, newest first, with your share', async () => {
+    const g = await seedWithDan();
+    renderAt('/expenses');
+    expect(await screen.findByText(e.list.empty)).toBeVisible();
+
+    await seedExpense(g, 'Groceries');
+    const row = await screen.findByRole('link', { name: /^Groceries, £48.00/ });
+    expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
+    expect(row).toHaveTextContent(e.list.paidBy('Ben'));
+    expect(row).toHaveTextContent(e.list.yourShare('£16.00'));
+    expect(row).toHaveTextContent(e.common.pendingBadge);
+    expect(screen.getByRole('link', { name: new RegExp(e.list.add) })).toBeVisible();
+  });
+});
+
+describe('expense detail', () => {
+  it('shows fields and shares, edits with base_version, and deletes after confirmation', async () => {
+    const g = await seedWithDan();
+    const created = await seedExpense(g, 'Groceries');
+    const router = renderAt(`/expenses/${created.entity_id}`);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
+    expect(screen.getByText('£48.00')).toBeVisible();
+    expect(screen.getAllByText('Ben').length).toBeGreaterThan(0);
+
+    await userEvent.click(screen.getByRole('link', { name: e.detail.edit }));
+    const title = await screen.findByLabelText(e.form.description);
+    expect(title).toHaveValue('Groceries');
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Weekly shop');
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const events = await outboxEvents();
+    const updated = events[1];
+    expect(updated?.type).toBe('expense.updated');
+    expect(updated?.entity_id).toBe(created.entity_id);
+    expect(updated?.base_version).toBe(1);
+    if (updated?.type !== 'expense.updated') return;
+    expect(updated.payload.title).toBe('Weekly shop');
+    expect(updated.payload.payers[0]?.member_id).toBe(g.ben);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/expenses/${created.entity_id}`),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
+    const dialog = screen.getByRole('alertdialog', { name: e.detail.confirmTitle });
+    expect(within(dialog).getByRole('button', { name: e.detail.confirmNo })).toHaveFocus();
+    expect(await outboxEvents()).toHaveLength(2);
+    await userEvent.click(within(dialog).getByRole('button', { name: e.detail.confirmYes }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
+    const deleted = (await outboxEvents())[2];
+    expect(deleted?.type).toBe('expense.deleted');
+    expect(deleted?.base_version).toBe(2);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
+    expect(await screen.findByText(e.list.empty)).toBeVisible();
+  });
+
+  it('keep expense closes the confirmation without writing an event', async () => {
+    const g = await seedWithDan();
+    const created = await seedExpense(g);
+    renderAt(`/expenses/${created.entity_id}`);
+    await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
+    await userEvent.click(screen.getByRole('button', { name: e.detail.confirmNo }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await outboxEvents()).toHaveLength(1);
+  });
+
+  it('a deleted or unknown expense shows a not-found message', async () => {
+    await seedWithDan();
+    renderAt('/expenses/00000000-0000-7000-8000-0000000000ff');
+    expect(await screen.findByRole('heading', { name: e.common.notFoundTitle })).toBeVisible();
+  });
+});

@@ -114,6 +114,7 @@ export const expenses = {
     context: (amount: string, payer: string) => `Total ${amount} · Paid by ${payer}`,
     receiptContext: (amount: string) => `Receipt total ${amount}`,
     methodTabs: 'Split method',
+    totalCheck: 'Total check',
     membersHeading: (date: string) => `Members active on ${date}`,
     membersList: 'Members',
     include: (name: string) => `Include ${name}`,

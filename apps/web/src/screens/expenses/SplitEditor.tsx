@@ -59,8 +59,7 @@ export function SplitEditor(props: SplitEditorProps) {
   const blankName = isItem && draft.items.lines.some((l) => l.name.trim() === '');
   const problem = needAmount
     ? s.needAmount
-    : (splitProblem(evaluation, currency) ??
-      (blankName ? t.expenses.items.errorName : null));
+    : (splitProblem(evaluation, currency) ?? (blankName ? t.expenses.items.errorName : null));
   const canApply = evaluation.valid && problem === null;
 
   const chooseMethod = (method: SplitMethod) => {
@@ -69,12 +68,14 @@ export function SplitEditor(props: SplitEditorProps) {
 
   const onTabKey = (event: KeyboardEvent, index: number) => {
     const last = SPLIT_METHODS.length - 1;
-    let target = index;
-    if (event.key === 'ArrowRight') target = index === last ? 0 : index + 1;
-    else if (event.key === 'ArrowLeft') target = index === 0 ? last : index - 1;
-    else if (event.key === 'Home') target = 0;
-    else if (event.key === 'End') target = last;
-    else return;
+    const targets: Record<string, number> = {
+      ArrowRight: index === last ? 0 : index + 1,
+      ArrowLeft: index === 0 ? last : index - 1,
+      Home: 0,
+      End: last,
+    };
+    const target = targets[event.key];
+    if (target === undefined) return;
     event.preventDefault();
     const method = SPLIT_METHODS[target] as SplitMethod;
     chooseMethod(method);
@@ -205,7 +206,9 @@ export function SplitEditor(props: SplitEditorProps) {
                                 : s.weightLabel(m.name)
                           }
                           hideLabel
-                          unit={kind === 'exact' ? currency : kind === 'percent' ? s.unitPercent : ''}
+                          unit={
+                            kind === 'exact' ? currency : kind === 'percent' ? s.unitPercent : ''
+                          }
                           value={draft[kind][m.id] ?? ''}
                           onChange={(value) => setText(kind, m.id, value)}
                           error={fieldText}
@@ -214,7 +217,9 @@ export function SplitEditor(props: SplitEditorProps) {
                     ) : null}
                     <span
                       className="split-row__share"
-                      aria-label={share ? s.shareOf(m.name, formatAmount(share.amount, currency)) : undefined}
+                      aria-label={
+                        share ? s.shareOf(m.name, formatAmount(share.amount, currency)) : undefined
+                      }
                     >
                       {share && included ? formatAmount(share.amount, currency) : ''}
                     </span>
@@ -229,6 +234,7 @@ export function SplitEditor(props: SplitEditorProps) {
       <div
         id="split-status"
         role="status"
+        aria-label={s.totalCheck}
         className={`totals-bar${balanced ? ' totals-bar--ok' : ' totals-bar--bad'}`}
       >
         <span className="totals-bar__icon" aria-hidden="true">
