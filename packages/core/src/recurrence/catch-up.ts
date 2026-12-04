@@ -74,8 +74,7 @@ export function dueOccurrencesOn(input: DueOccurrencesInput): CatchUpResult {
   parseCalendarDate(today, 'today');
   const status = input.status ?? { paused: false, resumeFrom: null };
   if (status.paused) return { today, due: [], truncated: false, nextDue: null };
-  let start: number | null =
-    input.lastPosted === null ? 0 : firstIndexAfter(c, input.lastPosted);
+  let start: number | null = input.lastPosted === null ? 0 : firstIndexAfter(c, input.lastPosted);
   const nextDue = input.nextDue ?? null;
   if (nextDue !== null) start = maxIndex(start, firstIndexOnOrAfter(c, nextDue));
   if (status.resumeFrom !== null) {

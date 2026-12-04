@@ -71,7 +71,8 @@ export function compileRule(rule: RecurrenceRule): CompiledRule {
     throw ruleError(`day_of_month ${String(dom)} is not 1 to 31`);
   }
   const interval = rule.interval ?? 1;
-  if (!isPositiveInteger(interval)) throw ruleError(`interval ${String(interval)} is not 1 or more`);
+  if (!isPositiveInteger(interval))
+    throw ruleError(`interval ${String(interval)} is not 1 or more`);
   const count = rule.count ?? null;
   if (count !== null && !isPositiveInteger(count)) {
     throw ruleError(`count ${String(count)} is not 1 or more`);
@@ -255,4 +256,3 @@ export function occurrencePeriod(rule: RecurrenceRule, date: string): Occurrence
       : addDays(next, -1);
   return { start: date, end };
 }
-

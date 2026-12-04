@@ -57,7 +57,10 @@ const ruleArb: fc.Arbitrary<RecurrenceRule> = fc
 const ruleAndToday = ruleArb.chain((r) =>
   fc.tuple(
     fc.constant(r),
-    dateBetween(dayOf(r.anchor_date) - 40, Math.min(dayOf(r.anchor_date) + 11_000, LAST_DAY)),
+    dateBetween(
+      Math.max(FIRST_DAY, dayOf(r.anchor_date) - 40),
+      Math.min(dayOf(r.anchor_date) + 11_000, LAST_DAY),
+    ),
   ),
 );
 
@@ -73,13 +76,14 @@ describe('recurrence properties', () => {
       fc.property(ruleArb, (r) => {
         const dates = runs(r, RECURRENCE_CATCH_UP_MAX);
         for (let i = 0; i < dates.length; i += 1) {
-          if (i > 0) expect(dates[i - 1] < (dates[i] as string)).toBe(true);
+          if (i > 0) expect((dates[i - 1] as string) < (dates[i] as string)).toBe(true);
           expect(occurrenceDate(r, i)).toBe(dates[i]);
           expect(occurrenceIndex(r, dates[i] as string)).toBe(i);
         }
         expect(new Set(dates).size).toBe(dates.length);
-        if (dates.length > 0) expect(dates[0] >= r.anchor_date).toBe(true);
-        if (r.end_date !== null) for (const d of dates) expect(d <= (r.end_date as string)).toBe(true);
+        if (dates.length > 0) expect((dates[0] as string) >= r.anchor_date).toBe(true);
+        const end = r.end_date;
+        if (end !== null) for (const d of dates) expect(d <= end).toBe(true);
         if (r.count !== null && r.count !== undefined) {
           expect(dates.length).toBeLessThanOrEqual(r.count);
         }

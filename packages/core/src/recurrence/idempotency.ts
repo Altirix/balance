@@ -58,9 +58,7 @@ export function occurrenceUuid(
   assertId(groupId, 'group ID');
   assertId(billId, 'bill ID');
   const date = parseCalendarDate(occurrenceDate, 'occurrence date');
-  const digest = sha256(
-    [DERIVATION_LABEL, kind, groupId, billId, occurrenceDate].join('\u0000'),
-  );
+  const digest = sha256([DERIVATION_LABEL, kind, groupId, billId, occurrenceDate].join('\u0000'));
   const bytes = new Uint8Array(16);
   let ms = dayNumber(date) * MS_PER_DAY;
   for (let i = 5; i >= 0; i -= 1) {

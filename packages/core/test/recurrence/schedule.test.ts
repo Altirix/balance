@@ -40,7 +40,11 @@ describe('run dates (04 Algorithms section 8.3 examples)', () => {
       '2027-11-30',
       ['2027-11-30', '2027-12-30', '2028-01-30', '2028-02-29', '2028-03-30'],
     ],
-    ['yearly', '2024-02-29', ['2024-02-29', '2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29']],
+    [
+      'yearly',
+      '2024-02-29',
+      ['2024-02-29', '2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29'],
+    ],
   ] as const)('%s from %s', (frequency, anchor, expected) => {
     expect(runs(rule(frequency, anchor), 5)).toEqual(expected);
   });
@@ -95,7 +99,11 @@ describe('leap years', () => {
   });
 
   it('weekly runs cross 29 February', () => {
-    expect(runs(rule('weekly', '2028-02-22'), 3)).toEqual(['2028-02-22', '2028-02-29', '2028-03-07']);
+    expect(runs(rule('weekly', '2028-02-22'), 3)).toEqual([
+      '2028-02-22',
+      '2028-02-29',
+      '2028-03-07',
+    ]);
   });
 });
 
@@ -195,7 +203,10 @@ describe('lookup', () => {
     expect(occurrencePeriod(r, '2027-01-31')).toEqual({ start: '2027-01-31', end: '2027-02-27' });
     expect(occurrencePeriod(r, '2028-02-29')).toEqual({ start: '2028-02-29', end: '2028-03-30' });
     const july = rule('monthly', '2027-07-01');
-    expect(occurrencePeriod(july, '2027-07-01')).toEqual({ start: '2027-07-01', end: '2027-07-31' });
+    expect(occurrencePeriod(july, '2027-07-01')).toEqual({
+      start: '2027-07-01',
+      end: '2027-07-31',
+    });
     const ending = rule('weekly', '2027-01-01', { end_date: '2027-01-01' });
     expect(occurrencePeriod(ending, '2027-01-01')).toEqual({
       start: '2027-01-01',
@@ -226,6 +237,8 @@ describe('validation', () => {
   it('rejects a negative index and a limit above the cap', () => {
     expectCode(() => occurrenceDate(base, -1), 'RULE_INVALID');
     expectCode(() => nextOccurrences(base, null, RECURRENCE_CATCH_UP_MAX + 1), 'LIMIT_INVALID');
-    expect(nextOccurrences(base, null, RECURRENCE_CATCH_UP_MAX)).toHaveLength(RECURRENCE_CATCH_UP_MAX);
+    expect(nextOccurrences(base, null, RECURRENCE_CATCH_UP_MAX)).toHaveLength(
+      RECURRENCE_CATCH_UP_MAX,
+    );
   });
 });

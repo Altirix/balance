@@ -112,9 +112,7 @@ function resolvePlain(template: Split, active: ReadonlySet<string>, date: string
     const kept = rows.filter((r) => active.has(r.member_id));
     if (kept.some((r) => r.weight > 0)) {
       const split =
-        template.method === 'equal'
-          ? equalSplit(kept.map((r) => r.member_id))
-          : weightSplit(kept);
+        template.method === 'equal' ? equalSplit(kept.map((r) => r.member_id)) : weightSplit(kept);
       return { split, dropped, fallbackEqual: false };
     }
   }
@@ -184,7 +182,10 @@ function resolveProRata(
   }
   const daysOf = (id: string): number => days.get(id) ?? 0;
   const dropped = sortedIds(rows.filter((r) => daysOf(r.member_id) === 0).map((r) => r.member_id));
-  const weighted = rows.map((r) => ({ member_id: r.member_id, weight: r.weight * daysOf(r.member_id) }));
+  const weighted = rows.map((r) => ({
+    member_id: r.member_id,
+    weight: r.weight * daysOf(r.member_id),
+  }));
   if (weighted.some((r) => r.weight > 0)) {
     return { split: proRataSplit(amount, weighted), dropped, fallbackEqual: false };
   }
