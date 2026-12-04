@@ -215,8 +215,8 @@ describe('edit, list, detail and activity with several payers', () => {
       data: {
         ...before.data,
         payers: [
-          { member_id: g.ana, amount: 4000, base_amount: 4000 },
-          { member_id: g.ben, amount: 2000, base_amount: 2000 },
+          { member_id: MemberId.parse(g.ana), amount: 4000, base_amount: 4000 },
+          { member_id: MemberId.parse(g.ben), amount: 2000, base_amount: 2000 },
         ],
       },
     };
