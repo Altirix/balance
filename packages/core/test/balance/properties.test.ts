@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { applyTransfers, computeBalances, simplifyDebts } from '../../src/index';
+import { allocate, applyTransfers, computeBalances, simplifyDebts } from '../../src/index';
 import {
   body,
   expensePayload,
@@ -76,11 +76,12 @@ describe('balance properties (section 9)', () => {
         const [payer] = memberPair(log, t.a, t.b);
         const picked = members.filter((_, i) => (t.mask >> i) & 1);
         const ids = picked.length > 0 ? picked : [payer];
-        const q = Math.trunc(t.amount / ids.length);
-        const shares = ids.map((id, i): [string, number] => [
-          id,
-          i === 0 ? t.amount - q * (ids.length - 1) : q,
-        ]);
+        const parts = allocate(
+          t.amount,
+          ids,
+          ids.map(() => 1),
+        );
+        const shares = ids.map((id, i): [string, number] => [id, parts[i] as number]);
         log.add(fresh(), body('expense.created', expensePayload(t.amount, payer, shares)));
         const mirror = shares.map(([id, v]): [string, number] => [id, -v || 0]);
         log.add(fresh(), body('expense.created', expensePayload(-t.amount, payer, mirror)));

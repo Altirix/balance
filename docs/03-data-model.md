@@ -368,6 +368,7 @@ flowchart TB
 | I15 | Percent split inputs sum to 100. Each weight is 0 or more. The sum of weights is greater than 0. | core |
 | I16 | A rollback target belongs to the same entity and group. | API |
 | I17 | The sum of all balances in a group is 0. | core property test |
+| I18 | The stored shares of an expense equal the shares that its split method and inputs produce. | core |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 
