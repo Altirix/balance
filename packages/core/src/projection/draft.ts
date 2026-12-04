@@ -19,6 +19,20 @@ import type {
   SettlementRecord,
 } from './state';
 
+/**
+ * Shallow copy of a record map with the same key order as a spread. About twice as fast as
+ * `{ ...map }` on maps with many keys, which is the one O(size) step of a draft.
+ */
+function copyRecord<T>(map: Readonly<Record<string, T>>): Record<string, T> {
+  const out: Record<string, T> = {};
+  const keys = Object.keys(map);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i] as string;
+    out[key] = map[key] as T;
+  }
+  return out;
+}
+
 type CollectionKey = (typeof COLLECTION_KEY)[keyof typeof COLLECTION_KEY];
 type Writable<T> = Record<string, T>;
 
@@ -291,7 +305,7 @@ export class Draft implements ProjectionState {
         this.maps[key] = before;
         this.ownedMaps.delete(key);
       });
-      this.maps[key] = { ...before };
+      this.maps[key] = copyRecord(before);
       this.ownedMaps.add(key);
     }
     return this.maps[key];
@@ -304,7 +318,7 @@ export class Draft implements ProjectionState {
         this._history = before;
         this.historyOwned = false;
       });
-      this._history = { ...before };
+      this._history = copyRecord(before);
       this.historyOwned = true;
     }
     return this._history;
@@ -317,7 +331,7 @@ export class Draft implements ProjectionState {
         this._staged = before;
         this.stagedOwned = false;
       });
-      this._staged = { ...before };
+      this._staged = copyRecord(before);
       this.stagedOwned = true;
     }
     return this._staged;

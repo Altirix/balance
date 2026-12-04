@@ -6,6 +6,12 @@ import { formatAmount } from '../../features/expenses/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { listExpenseRows } from '../../features/expenses/view';
 
+/** "Paid by Ben" for one payer, "Ana and Ben paid" for several. */
+function paidText(names: readonly string[]): string {
+  const s = t.expenses.list;
+  return names.length === 1 ? s.paidBy(names[0] ?? '') : s.severalPaid(names);
+}
+
 /** Expenses tab: newest first, with an add button. */
 export function Expenses() {
   const ctx = useExpenseScreenContext();
@@ -49,7 +55,7 @@ export function Expenses() {
                     <span className="expense-row__main" aria-hidden="true">
                       <span className="expense-row__title">{row.title}</span>
                       <span className="expense-row__meta">
-                        {date} · {s.paidBy(row.payerNames)}
+                        {date} · {paidText(row.payerNames)}
                       </span>
                       {row.refund || row.pending ? (
                         <span className="expense-row__badges">

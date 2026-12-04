@@ -30,6 +30,36 @@ const splitErrors = {
   ITEM_REFUND_UNSUPPORTED: 'Split: a refund cannot use the Item method. Choose another method.',
 } as const satisfies Record<SplitErrorCode, string>;
 
+/** Codes that core `validatePayerLines` and `splitAmongPayers` can throw. */
+export type PayerErrorCode = Extract<
+  SplitErrorCode,
+  | 'EXPENSE_ZERO'
+  | 'NO_PAYERS'
+  | 'UNKNOWN_MEMBER'
+  | 'DUPLICATE_MEMBER'
+  | 'MONEY_NOT_INTEGER'
+  | 'MONEY_OUT_OF_RANGE'
+  | 'SIGN_MISMATCH'
+  | 'PAYERS_SUM_MISMATCH'
+>;
+
+const payerErrors = {
+  EXPENSE_ZERO: 'Amount: enter a number above 0.',
+  NO_PAYERS: 'Paid by: choose who paid.',
+  UNKNOWN_MEMBER: 'Paid by: a payer is not in the group. Remove that payer.',
+  DUPLICATE_MEMBER: 'Paid by: a member appears twice. Remove the copy.',
+  MONEY_NOT_INTEGER: 'Paid by: one amount is not valid. Check the numbers.',
+  MONEY_OUT_OF_RANGE: 'Paid by: one amount is too large.',
+  SIGN_MISMATCH: 'Paid by: use positive numbers. The Refund switch sets the sign.',
+  PAYERS_SUM_MISMATCH: 'Paid by: the payer amounts do not add up to the total.',
+} as const satisfies Record<PayerErrorCode, string>;
+
+/** "Ana", "Ana and Ben", "Ana and 2 others". The caller sorts the names. */
+function namesPhrase(names: readonly string[]): string {
+  if (names.length <= 2) return names.join(' and ');
+  return `${names[0]} and ${names.length - 1} others`;
+}
+
 export const expenses = {
   methods: {
     equal: 'Equal',
@@ -48,6 +78,7 @@ export const expenses = {
   common: {
     back: 'Back',
     loading: 'Loading',
+    namesPhrase,
     you: 'you',
     notFoundTitle: 'Expense not found',
     notFoundBody: 'This expense does not exist or was deleted.',
@@ -63,6 +94,8 @@ export const expenses = {
     emptyAction: 'Add the first expense',
     add: 'Add expense',
     paidBy: (names: string) => `Paid by ${names}`,
+    /** Two or more payers, the one who paid most first: "Ana and Ben paid", "Ana and 2 others paid". */
+    severalPaid: (names: readonly string[]) => `${namesPhrase(names)} paid`,
     yourShare: (amount: string) => `Your share ${amount}`,
     notInSplit: 'Not in this split',
     openLabel: (title: string, amount: string, date: string) => `${title}, ${amount}, ${date}`,
@@ -79,7 +112,33 @@ export const expenses = {
     description: 'Description',
     descriptionHint: 'For example: Groceries',
     paidBy: 'Paid by',
-    severalPayers: 'This expense had several payers. Saving keeps one payer.',
+    payers: {
+      several: 'Several people paid',
+      severalHint: 'Enter what each person paid, or share the amount equally.',
+      legend: 'Paid by',
+      names: (names: readonly string[]) => (names.length === 0 ? 'nobody yet' : namesPhrase(names)),
+      entryLabel: 'How they paid',
+      exact: 'Exact amounts',
+      equal: 'Paid equally',
+      list: 'Payers',
+      include: (name: string) => `${name} paid`,
+      amountLabel: (name: string) => `${name}: amount paid`,
+      shareOf: (name: string, amount: string) => `${name} paid ${amount}`,
+      equalNote: 'Tick who paid. They pay equal parts. Rounding uses the largest remainder method.',
+      status: 'Paid so far',
+      paidSoFar: (paid: string, total: string) => `Paid so far ${paid} of ${total}`,
+      leftToAssign: (diff: string) => `${diff} left to assign`,
+      tooMuch: (diff: string) => `${diff} too much`,
+      allAssigned: 'Everything is assigned',
+      short: (diff: string) => `${diff} left to assign. Add it to a payer, or share the rest.`,
+      over: (diff: string) => `Payers paid ${diff} too much. Remove ${diff} from a payer.`,
+      shareRest: 'Share the rest equally',
+      shareRestHint: 'Adds the amount left to assign in equal parts to everyone who has an amount.',
+      needAmount: 'Enter the amount first.',
+      fieldInvalid: 'Enter an amount, for example 12.50.',
+      saveBlocked: (reason: string) => `Save is off. ${reason}`,
+      errors: payerErrors,
+    },
     date: 'Date',
     category: 'Category',
     split: 'Split',
@@ -186,6 +245,7 @@ export const expenses = {
   detail: {
     title: 'Expense',
     paidBy: 'Paid by',
+    payers: 'Who paid',
     date: 'Date',
     category: 'Category',
     method: 'Split method',

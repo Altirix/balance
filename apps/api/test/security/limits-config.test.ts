@@ -5,6 +5,19 @@ import { ConfigError, DEFAULT_LIMITS, loadConfig, loadLimits, parseLimits } from
 const limitsPath = new URL('../../../../config/limits.json', import.meta.url).pathname;
 
 describe('limits file', () => {
+  it('an older file without the optional keys gets the documented defaults', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as {
+      rate: Record<string, unknown>;
+      quota: Record<string, unknown>;
+      sync?: unknown;
+    };
+    delete base.rate.groupCreateGlobal;
+    delete base.quota.maxInstanceGroups;
+    delete base.quota.maxInstanceStorageBytes;
+    delete base.sync;
+    expect(parseLimits(JSON.stringify(base))).toEqual(DEFAULT_LIMITS);
+  });
+
   it('config/limits.json is valid and equals the built-in defaults', () => {
     expect(loadLimits(limitsPath)).toEqual(DEFAULT_LIMITS);
   });
@@ -29,28 +42,84 @@ describe('security env keys', () => {
     DATABASE_URL: 'postgres://u:p@localhost:5432/db',
     OBJECT_STORAGE_ENDPOINT: 'http://localhost:9000',
   };
+  const issues = (env: Record<string, string>): string[] => {
+    try {
+      loadConfig({ ...good, ...env });
+    } catch (err) {
+      if (err instanceof ConfigError) return err.issues;
+      throw err;
+    }
+    return [];
+  };
 
-  it('defaults to no proxy trust and no CORS origins', () => {
+  it('defaults to loopback, no proxy, and production mode', () => {
     const c = loadConfig(good);
+    expect(c.host).toBe('127.0.0.1');
+    expect(c.trustedProxyHops).toBe(0);
     expect(c.trustProxy).toBe(false);
-    expect(c.corsAllowedOrigins).toEqual([]);
+    expect(c.appEnv).toBe('production');
     expect(c.limitsFile).toBe('config/limits.json');
   });
 
-  it('reads TRUST_PROXY and CORS_ALLOWED_ORIGINS', () => {
-    const c = loadConfig({
-      ...good,
-      TRUST_PROXY: 'true',
-      CORS_ALLOWED_ORIGINS: 'https://a.example, http://localhost:5173/',
-    });
-    expect(c.trustProxy).toBe(true);
-    expect(c.corsAllowedOrigins).toEqual(['https://a.example', 'http://localhost:5173']);
+  it('reads the proxy hop count, and TRUST_PROXY=true as one hop', () => {
+    expect(loadConfig({ ...good, TRUSTED_PROXY_HOPS: '2' }).trustedProxyHops).toBe(2);
+    const old = loadConfig({ ...good, TRUST_PROXY: 'true' });
+    expect(old.trustedProxyHops).toBe(1);
+    expect(old.trustProxy).toBe(true);
   });
 
-  it('rejects a wildcard origin, a path, and a bad TRUST_PROXY', () => {
-    for (const bad of ['*', 'https://a.example/path', 'ftp://a.example']) {
-      expect(() => loadConfig({ ...good, CORS_ALLOWED_ORIGINS: bad })).toThrow(ConfigError);
+  it('rejects a bad or conflicting proxy setting', () => {
+    expect(issues({ TRUSTED_PROXY_HOPS: '-1' })).toHaveLength(1);
+    expect(issues({ TRUSTED_PROXY_HOPS: '9' })).toHaveLength(1);
+    expect(issues({ TRUST_PROXY: 'yes' })).toHaveLength(1);
+    expect(issues({ TRUST_PROXY: 'true', TRUSTED_PROXY_HOPS: '0' })[0]).toContain('disagree');
+    expect(issues({ TRUST_PROXY: 'false', TRUSTED_PROXY_HOPS: '1' })[0]).toContain('disagree');
+  });
+
+  it('refuses a non-loopback bind with no proxy unless that is acknowledged (F3)', () => {
+    const bad = issues({ API_HOST: '0.0.0.0' });
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toContain('TRUSTED_PROXY_HOPS');
+    expect(bad[0]).toContain('API_ACK_NO_PROXY');
+    expect(issues({ API_HOST: '0.0.0.0', TRUSTED_PROXY_HOPS: '1' })).toEqual([]);
+    expect(issues({ API_HOST: '0.0.0.0', API_ACK_NO_PROXY: 'true' })).toEqual([]);
+    for (const loop of ['127.0.0.1', '127.1.2.3', '::1', '[::1]', 'localhost']) {
+      expect(issues({ API_HOST: loop })).toEqual([]);
     }
-    expect(() => loadConfig({ ...good, TRUST_PROXY: 'yes' })).toThrow(ConfigError);
+    expect(issues({ API_HOST: '::' })).toHaveLength(1);
+    expect(issues({ API_ACK_NO_PROXY: 'maybe' })).toHaveLength(1);
+  });
+
+  it('the shipped api.env.example starts in the Caddy topology once passwords are set', () => {
+    const text = readFileSync(new URL('../../../../config/api.env.example', import.meta.url), 'utf8');
+    const env: Record<string, string> = {};
+    for (const line of text.split('\n')) {
+      const m = /^([A-Z_]+)=(.*)$/.exec(line);
+      if (m?.[1] !== undefined) env[m[1]] = m[2] ?? '';
+    }
+    expect(env.TRUSTED_PROXY_HOPS).toBe('1');
+    const c = loadConfig({ ...env, DATABASE_URL: 'postgres://balance:s3cret-x@postgres:5432/balance' });
+    expect(c.trustedProxyHops).toBe(1);
+    expect(c.host).toBe('0.0.0.0');
+    expect(env.CORS_ALLOWED_ORIGINS).toBeUndefined();
+  });
+
+  it('refuses the placeholder passwords unless in development (F10)', () => {
+    const placeholder = 'postgres://balance:change-me@postgres:5432/balance';
+    const bad = issues({ DATABASE_URL: placeholder });
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toContain('DATABASE_URL');
+    expect(bad.join(' ')).not.toContain('change-me@');
+    expect(issues({ DATABASE_URL: placeholder, API_ENV: 'production' })).toHaveLength(1);
+    expect(issues({ DATABASE_URL: placeholder, API_ENV: 'development' })).toEqual([]);
+    expect(issues({ POSTGRES_PASSWORD: 'change-me' })).toHaveLength(1);
+    expect(issues({ MINIO_ROOT_PASSWORD: 'Change-Me-min-8-chars' })).toHaveLength(1);
+    expect(issues({ MINIO_ROOT_PASSWORD: 'a-real-secret-1' })).toEqual([]);
+    expect(issues({ API_ENV: 'staging' })).toHaveLength(1);
+  });
+
+  it('refuses CORS_ALLOWED_ORIGINS: same origin only (F19)', () => {
+    expect(issues({ CORS_ALLOWED_ORIGINS: 'https://a.example' })[0]).toContain('one origin');
+    expect(issues({ CORS_ALLOWED_ORIGINS: '' })).toEqual([]);
   });
 });

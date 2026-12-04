@@ -9,6 +9,13 @@ import { ExpenseCreatedPayload, IsoDate, ItemId, newId, type Item } from '@balan
 import { t } from '../../i18n';
 import { DEFAULT_CATEGORY_KEY, categoryIdOf } from './categories';
 import { amountToInputText } from './format';
+import {
+  evaluatePayers,
+  leadPayer,
+  newPayersDraft,
+  type PayersDraft,
+  type PayersEvaluation,
+} from './payers-draft';
 import { parseAmountText, type AmountError } from './money-input';
 import {
   draftFromSplit,
@@ -24,7 +31,10 @@ export interface ExpenseDraft {
   amount: string;
   refund: boolean;
   title: string;
+  /** The one payer, while `payers.several` is false. */
   payerId: string;
+  /** The list of payers, while `payers.several` is true. */
+  payers: PayersDraft;
   /** `YYYY-MM-DD` in the group time zone. */
   date: string;
   categoryId: string;
@@ -50,6 +60,7 @@ export function newExpenseDraft(input: {
     refund: false,
     title: '',
     payerId: input.payerId,
+    payers: newPayersDraft(),
     date: input.date,
     categoryId: categoryIdOf(DEFAULT_CATEGORY_KEY),
     split: newSplitDraft(input.participantIds),
@@ -57,15 +68,32 @@ export function newExpenseDraft(input: {
   };
 }
 
-/** Form values of a saved expense, for the edit screen. One payer: the one who paid most. */
+/** Payer part of the form for a saved expense. Several payers open as the list, all lines intact. */
+function payersFromExpense(
+  data: ExpenseCreatedPayload,
+  currency: string,
+): Pick<ExpenseDraft, 'payerId' | 'payers'> {
+  const several = data.payers.length > 1;
+  const payers: PayersDraft = {
+    several,
+    entry: 'exact',
+    included: data.payers.map((p) => p.member_id),
+    amounts: Object.fromEntries(
+      data.payers.map((p) => [p.member_id, amountToInputText(p.amount, currency)]),
+    ),
+  };
+  const lead = leadPayer(payers, currency) ?? data.payers[0]?.member_id ?? '';
+  return { payerId: lead, payers: several ? payers : newPayersDraft() };
+}
+
+/** Form values of a saved expense, for the edit screen. */
 export function draftFromExpense(data: ExpenseCreatedPayload, currency: string): ExpenseDraft {
-  const payer = [...data.payers].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))[0];
   const labels = Object.fromEntries(data.items.map((i) => [i.id, i.label]));
   return {
     amount: amountToInputText(data.amount, currency),
     refund: data.amount < 0,
     title: data.title,
-    payerId: payer?.member_id ?? '',
+    ...payersFromExpense(data, currency),
     date: data.expense_date,
     categoryId: data.category_id,
     split: draftFromSplit(data.split, currency, labels),
@@ -81,7 +109,10 @@ export interface ExpenseEvaluation {
   amountError: { error: AmountError; digits: number } | null;
   titleError: TitleError | null;
   dateError: boolean;
+  /** One payer: the chosen member is not in the group. */
   payerError: boolean;
+  /** Several payers: the lines, checked by core. Null while one payer is chosen. */
+  payers: PayersEvaluation | null;
   split: SplitEvaluation;
   valid: boolean;
 }
@@ -103,7 +134,15 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
   if (title === '') titleError = 'title';
   else if (title.length > 200) titleError = 'titleLong';
   const dateError = !IsoDate.safeParse(draft.date).success;
-  const payerError = !ctx.groupMemberIds.includes(draft.payerId);
+  const several = draft.payers.several;
+  const payerError = !several && !ctx.groupMemberIds.includes(draft.payerId);
+  const payers = several
+    ? evaluatePayers(draft.payers, {
+        total,
+        currency: ctx.currency,
+        groupMemberIds: ctx.groupMemberIds,
+      })
+    : null;
   const split = evaluateSplit(draft.split, {
     total,
     refund: draft.refund,
@@ -116,8 +155,15 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
     titleError,
     dateError,
     payerError,
+    payers,
     split,
-    valid: amountError === null && titleError === null && !dateError && !payerError && split.valid,
+    valid:
+      amountError === null &&
+      titleError === null &&
+      !dateError &&
+      !payerError &&
+      (payers?.valid ?? true) &&
+      split.valid,
   };
 }
 
@@ -159,6 +205,10 @@ export function buildExpensePayload(
   if (!evaluation.valid || total === null || split.split === null || split.shares === null) {
     throw new ExpenseDraftError('The expense is not valid');
   }
+  const payerLines = evaluation.payers
+    ? evaluation.payers.lines
+    : [{ member_id: draft.payerId, amount: total }];
+  if (payerLines === null) throw new ExpenseDraftError('The payers are not valid');
   const shares = split.shares.map((s: ShareLine) => ({ ...s, base_amount: s.amount }));
   const candidate = {
     preset_id: null,
@@ -174,7 +224,7 @@ export function buildExpensePayload(
     rate: '1',
     rate_source: 'provider',
     base_amount: total,
-    payers: [{ member_id: draft.payerId, amount: total, base_amount: total }],
+    payers: payerLines.map((p) => ({ ...p, base_amount: p.amount })),
     split: split.split,
     shares,
     items: itemRows(draft.split, split),

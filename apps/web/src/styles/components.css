@@ -215,19 +215,16 @@
   }
 }
 
-/* Update banner */
+/* Banners (update, offline, sync notices). In the page flow above the content: never fixed, so
+   they cannot cover the floating button or the bottom navigation. */
 .update-banner {
-  position: fixed;
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: calc(var(--size-nav) + var(--space-3) + env(safe-area-inset-bottom));
-  z-index: 15;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  width: calc(100% - 2 * var(--space-3));
   max-width: var(--size-content-max);
-  margin: 0 auto;
+  margin: var(--space-3) auto 0;
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);

@@ -7,7 +7,7 @@ import { deleteExpense } from '../../features/expenses/actions';
 import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { categoryLabel } from '../../features/expenses/view';
+import { categoryLabel, payerNamesOf } from '../../features/expenses/view';
 import { Avatar, Notice } from './fields';
 import { NotFound } from './NotFound';
 
@@ -31,7 +31,8 @@ export function ExpenseDetail() {
   const category = categoryLabel(state, data.category_id);
   const categoryText = 'key' in category ? t.expenses.categories[category.key] : category.name;
   const money = (n: number) => formatAmount(n, data.currency);
-  const payers = data.payers.map((p) => memberName(state, p.member_id)).join(', ');
+  const payerNames = payerNamesOf(state, data.payers);
+  const severalPayers = data.payers.length > 1;
   const itemInputs = data.split.method === 'item' ? data.split.inputs : null;
 
   async function remove() {
@@ -74,7 +75,7 @@ export function ExpenseDetail() {
       <dl className="detail-list">
         <div>
           <dt>{d.paidBy}</dt>
-          <dd>{payers}</dd>
+          <dd>{severalPayers ? t.expenses.list.severalPaid(payerNames) : payerNames[0]}</dd>
         </div>
         <div>
           <dt>{d.date}</dt>
@@ -89,6 +90,23 @@ export function ExpenseDetail() {
           <dd>{t.expenses.methods[data.split.method]}</dd>
         </div>
       </dl>
+
+      {severalPayers ? (
+        <>
+          <h2>{d.payers}</h2>
+          <ul className="card__rows card">
+            {data.payers.map((p) => (
+              <li key={p.member_id} className="card__row">
+                <span className="card__who">
+                  <Avatar letter={initialOf(memberName(state, p.member_id))} />
+                  {memberName(state, p.member_id)}
+                </span>
+                <span>{money(p.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       <h2>{d.shares}</h2>
       <ul className="card__rows card">

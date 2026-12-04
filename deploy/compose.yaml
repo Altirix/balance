@@ -3,10 +3,31 @@
 # All settings come from the env files in ../config. No secrets here.
 
 services:
+  # Stops the stack when an env file still holds a placeholder password (F10). It exits at once.
+  # For local work only, run with BALANCE_ENV=development to skip the check.
+  preflight:
+    image: postgres:17-alpine
+    env_file:
+      - ../config/postgres.env
+      - ../config/minio.env
+    environment:
+      BALANCE_ENV: ${BALANCE_ENV:-production}
+    restart: 'no'
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        [ "$$BALANCE_ENV" = development ] && exit 0
+        case "$$POSTGRES_PASSWORD$$MINIO_ROOT_PASSWORD" in
+          *[Cc]hange-[Mm]e*) echo 'An env file still has a placeholder password. Set real ones.' >&2; exit 1 ;;
+        esac
+
   postgres:
     image: postgres:17-alpine
     env_file: ../config/postgres.env
     restart: unless-stopped
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
@@ -22,6 +43,9 @@ services:
     command: server /data --console-address ":9001"
     env_file: ../config/minio.env
     restart: unless-stopped
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
     volumes:
       - miniodata:/data
     ports:

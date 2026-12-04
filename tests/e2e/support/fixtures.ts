@@ -113,12 +113,6 @@ export const test = base.extend<Fixtures>({
       await context.addInitScript(CSP_REPORTER);
       context.on('request', (request) => watch.requests.push(request.url()));
       const page = await context.newPage();
-      // The "Balance works offline" banner is fixed above the bottom bar and covers the
-      // "Add expense" button until it is dismissed (defect D1 in the report). A person taps
-      // Dismiss, so the page does the same whenever the banner blocks an action.
-      await page.addLocatorHandler(page.getByRole('button', { name: 'Dismiss' }), (dismiss) =>
-        dismiss.click(),
-      );
       page.on('console', (message) => {
         if (message.type() === 'error') watch.problems.push(`[${name}] ${message.text()}`);
       });

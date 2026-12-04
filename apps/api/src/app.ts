@@ -3,11 +3,14 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig } from './config';
 import type { Database } from './db/client';
+import { isInputDataError } from './db/storable';
 import { errorBody } from './http/errors';
 import { eventRoutes } from './routes/events';
 import { groupRoutes } from './routes/groups';
 import { cors } from './security/cors';
+import { createInstanceGuard } from './security/instance';
 import { createRateLimits } from './security/rate-limit';
+import { BATCH_TOO_LARGE_CODE } from './security/quota';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
 
 export type { ErrorBody } from './http/errors';
@@ -15,7 +18,10 @@ export type { ErrorBody } from './http/errors';
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
   config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
-    Partial<Pick<ApiConfig, 'trustProxy' | 'corsAllowedOrigins'>>;
+    Partial<Pick<ApiConfig, 'trustProxy' | 'trustedProxyHops'>> & {
+      /** Origins that may call from another origin. Tests only: the shipped config is same-origin. */
+      corsAllowedOrigins?: string[];
+    };
   /** Rate limits and group quota. Defaults to `DEFAULT_LIMITS`. Tests may pass looser ones. */
   limits?: LimitsConfig;
   /** Clock in milliseconds for the rate limiters. For tests. */
@@ -38,11 +44,11 @@ export function createApp(deps: AppDeps): Hono {
   const { config, db } = deps;
   const loader = deps.stateLoader ?? createFoldingStateLoader();
   const limits = deps.limits ?? DEFAULT_LIMITS;
-  const rate = createRateLimits({
-    limits: limits.rate,
-    trustProxy: config.trustProxy ?? false,
-    now: deps.now,
-  });
+  // Proxy hops: the explicit count wins. `trustProxy: true` is the old name for one hop.
+  const hops = config.trustedProxyHops ?? (config.trustProxy === true ? 1 : 0);
+  const rate = createRateLimits({ limits: limits.rate, trustedProxyHops: hops, now: deps.now });
+  const instance = createInstanceGuard({ quota: limits.quota, now: deps.now });
+  const maxClockAheadMs = limits.sync.maxClientClockAheadSeconds * 1000;
   const app = new Hono();
 
   // Same-origin by default. Self-hosters that split origins list them in config.
@@ -59,19 +65,16 @@ export function createApp(deps: AppDeps): Hono {
     '*',
     bodyLimit({
       maxSize: config.maxBodyBytes,
-      onError: (c) => c.json(errorBody('payload_too_large', 'Request body is too large.'), 413),
+      onError: (c) => c.json(errorBody(BATCH_TOO_LARGE_CODE, 'Request body is too large.'), 413),
     }),
   );
 
   const v1 = new Hono();
   v1.get('/healthz', (c) => c.json({ status: 'ok', version: config.version }));
-  // Failed auth budget for every route but the health check. Health must work for monitors.
-  v1.use('*', async (c, next) =>
-    c.req.path === `${API_PREFIX}/healthz` ? next() : rate.authFailure(c, next),
-  );
-  v1.on('POST', '/groups', rate.groupCreate);
-  v1.route('/', groupRoutes(db, loader, limits.quota));
-  v1.route('/', eventRoutes(db, loader, limits.quota, rate));
+  // The failed-auth budget lives in `groupAuth`: it charges only requests that fail auth, so a
+  // valid token is never refused by it (F3). The health check has no auth and no budget.
+  v1.route('/', groupRoutes(db, loader, limits.quota, rate, { maxClockAheadMs, instance }));
+  v1.route('/', eventRoutes(db, loader, limits.quota, rate, { maxClockAheadMs, instance }));
   app.route(API_PREFIX, v1);
 
   app.notFound((c) => c.json(errorBody('not_found', 'Route not found.'), 404));
@@ -79,6 +82,11 @@ export function createApp(deps: AppDeps): Hono {
   app.onError((err, c) => {
     if (err instanceof HTTPException) {
       return c.json(errorBody('http_error', err.message || 'Request failed.'), err.status);
+    }
+    // A database data exception caused by request input is the client's problem, never a 500.
+    // Stable code, fixed text, no detail.
+    if (isInputDataError(err)) {
+      return c.json(errorBody('data_rejected', 'A value in the request cannot be stored.'), 422);
     }
     deps.onUnhandledError?.(err);
     // Never echo error details or request data to the client.

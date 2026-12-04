@@ -1,7 +1,7 @@
 import {
+  applyEvents,
   applyPending,
   emptyState,
-  project,
   type MemberRecord,
   type ProjectionState,
 } from '@balance/core';
@@ -9,6 +9,7 @@ import { MemberAddedPayload, StoredEvent, newId, type ClientEvent } from '@balan
 import { getDeviceId, setActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow, type OutboxRow } from '../db/schema';
 import { setPendingCount } from '../state/sync-status';
+import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from './constants';
 import { buildMemberAdded, dateInZone, deviceTimeZone } from './events';
 
 /** Make the stored form of an event the server confirmed. */
@@ -73,13 +74,79 @@ export async function loadOutbox(groupId: string, db: BalanceDb = getDb()): Prom
     .toArray();
 }
 
+/** Confirmed state of a group and the ID of the event at its `lastSeq` (null at seq 0). */
+interface ConfirmedEntry {
+  readonly state: ProjectionState;
+  readonly headEventId: string | null;
+}
+
+/** Confirmed states per database and group, least recently used first. */
+const confirmedCache = new WeakMap<BalanceDb, Map<string, ConfirmedEntry>>();
+
+function cacheOf(db: BalanceDb): Map<string, ConfirmedEntry> {
+  let cache = confirmedCache.get(db);
+  if (cache === undefined) {
+    cache = new Map();
+    confirmedCache.set(db, cache);
+  }
+  return cache;
+}
+
+function remember(db: BalanceDb, groupId: string, entry: ConfirmedEntry): void {
+  const cache = cacheOf(db);
+  const current = cache.get(groupId);
+  if (current !== undefined && current.state.lastSeq > entry.state.lastSeq) return;
+  cache.delete(groupId);
+  cache.set(groupId, entry);
+  for (const oldest of cache.keys()) {
+    if (cache.size <= CONFIRMED_STATE_CACHE_MAX_GROUPS) break;
+    cache.delete(oldest);
+  }
+}
+
+/**
+ * Confirmed state of a group: the projection of its stored log (security review F2). Keeps the
+ * last state per group and folds only the events after it, so a new event costs one small fold,
+ * not a fold of the whole log. A cached state is reused only while the stored event at its
+ * `lastSeq` still has the same ID (a group removed and joined again starts over).
+ */
+export async function loadConfirmedState(
+  groupId: string,
+  db: BalanceDb = getDb(),
+): Promise<ProjectionState> {
+  const cached = cacheOf(db).get(groupId);
+  let base: ConfirmedEntry = { state: emptyState(groupId), headEventId: null };
+  if (cached !== undefined && cached.state.lastSeq > 0) {
+    const head = await db.events
+      .where('[group_id+seq]')
+      .equals([groupId, cached.state.lastSeq])
+      .first();
+    if (head !== undefined && head.id === cached.headEventId) base = cached;
+  }
+  const newer = await db.events
+    .where('[group_id+seq]')
+    .between([groupId, base.state.lastSeq + 1], [groupId, MAX_KEY], true, true)
+    .toArray();
+  const entry: ConfirmedEntry =
+    newer.length === 0
+      ? base
+      : {
+          state: applyEvents(base.state, newer),
+          headEventId: newer[newer.length - 1]?.id ?? null,
+        };
+  remember(db, groupId, entry);
+  return entry.state;
+}
+
 /** Current state of a group: the confirmed log with pending outbox events on top. */
 export async function loadState(
   groupId: string,
   db: BalanceDb = getDb(),
 ): Promise<ProjectionState> {
-  const [events, outbox] = await Promise.all([loadEvents(groupId, db), loadOutbox(groupId, db)]);
-  const confirmed = events.length > 0 ? project(events, groupId) : emptyState(groupId);
+  const [confirmed, outbox] = await Promise.all([
+    loadConfirmedState(groupId, db),
+    loadOutbox(groupId, db),
+  ]);
   // A rejected event is kept for the member to see but is not part of the state (02 Arch 6a).
   return applyPending(
     confirmed,

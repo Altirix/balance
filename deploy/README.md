@@ -2,15 +2,17 @@
 
 | File | Purpose |
 |---|---|
-| `deploy/compose.yaml` | Services, volumes, ports. No secrets. |
+| `deploy/compose.yaml` | Services, volumes, ports. No secrets. Has a check for placeholder passwords. |
 | `config/postgres.env.example` | Template for database settings. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |
 | `config/security-headers.caddy` | Strict CSP and other security headers. Imported by the Caddyfile. |
-| `config/limits.json` | Rate limits and group storage quota. Read by the API at start. |
-| `config/api.env.example` | Template for API settings, including `TRUST_PROXY` and CORS origins. |
+| `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API at start. |
+| `config/api.env.example` | Template for API settings, including the proxy hop count. |
 | `config/minio.env.example` | Template for object storage settings. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
+
+## Start
 
 Copy each template to its real name, then edit the passwords. Run these commands from the repository root:
 
@@ -23,6 +25,70 @@ docker compose -f deploy/compose.yaml down
 
 Ports bind to 127.0.0.1 only.
 
-The limits file is JSON, so notes inside it are keys that start with an underscore.
-Limits live in memory. They reset when the API restarts.
-Set `TRUST_PROXY=true` only when Caddy is the only way in.
+## Passwords
+
+The example files hold placeholder passwords that start with `change-me`. Replace every one of them, also the password inside `DATABASE_URL`. A good way to make one:
+
+```sh
+openssl rand -base64 24
+```
+
+Two checks stop a start with a placeholder:
+
+- The API refuses to start when `DATABASE_URL` (or `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`) still holds one. The error names the setting, never the value.
+- Compose runs a small `preflight` service first. If an env file still holds a placeholder, it fails and Postgres and MinIO do not start.
+
+For local work only, set `API_ENV=development` for the API and `BALANCE_ENV=development` for compose. Never do that on a server.
+
+## The client IP and the proxy
+
+The API limits requests for each client IP. Behind Caddy, every request reaches the API from Caddy's address. So the API must read the real client address from the `X-Forwarded-For` header that Caddy sets. If it does not, all users share one limit, and one stranger can use it up for everyone.
+
+You tell the API how many proxies sit in front of it with `TRUSTED_PROXY_HOPS` in `config/api.env`:
+
+| Setup | `TRUSTED_PROXY_HOPS` |
+|---|---|
+| Clients connect to the API directly | `0` |
+| Caddy from this repository, facing the internet (the default) | `1` |
+| A CDN or load balancer, then Caddy | `2` (and Caddy must trust that proxy) |
+
+How it works. Each proxy adds the address of the peer it saw. With N hops, the API takes the entry that is N places from the right end of the header. Entries further left can be written by the client, so they are never used. The shipped Caddyfile sets the header itself with `header_up X-Forwarded-For {remote_host}`, so a header sent by a client is thrown away.
+
+Rules that keep this safe:
+
+- The API must be reachable only through the proxy. Do not publish the API port. If a client can reach the API directly, it can write any address in the header and dodge the per-IP limits.
+- A wrong number gives wrong limits. Too low: users get the address of a proxy and share limits. Too high: the API reads an entry that the client wrote.
+- If the header has fewer entries than the hop count, the API falls back to the socket address.
+
+The API refuses to start when `API_HOST` is not a loopback address (for example `0.0.0.0`) and `TRUSTED_PROXY_HOPS` is `0`, because that is the setup where a proxy is most likely forgotten. If clients really connect to the API directly, set `API_ACK_NO_PROXY=true` to say so.
+
+`TRUST_PROXY=true` still works as an old name for one hop. Prefer `TRUSTED_PROXY_HOPS`.
+
+## Limits
+
+`config/limits.json` is JSON, so notes inside it are keys that start with an underscore. Limits live in memory. They reset when the API restarts. The file explains each key. Short summary:
+
+| Limit | What it protects | Who can feel it |
+|---|---|---|
+| `authFailure` | Slows token guessing. Counts only requests whose token is wrong or missing. | Only the sender of bad requests. A request with a valid token is never refused by it. |
+| `groupCreate` | Group creation for each IP. | People behind one shared IP share it. It only blocks making new groups. |
+| `groupCreateGlobal` | Group creation for the whole server. | Needs many addresses to use up. Only blocks new groups. |
+| `pushPerIp`, `pullPerIp` | A flood from one IP. | People behind one shared IP, and only holders of a valid link. |
+| `pushPerGroup`, `pullPerGroup` | A flood on one group. | Members of that group. Any holder of the link can use it up. This is by design. |
+| `maxInstanceGroups` | Number of groups on the server. Exact. | New groups get `413 instance_full`. |
+| `maxInstanceStorageBytes` | Total stored bytes. Approximate (read every 30 seconds). | New groups and pushes that add events get `413 instance_full`. Reads keep working. |
+
+Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an estimate of disk use, not an exact count.
+
+## Same origin only
+
+The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
+
+## Errors that a client can see on a full server
+
+| Status and code | Meaning |
+|---|---|
+| `413 batch_too_large` | This request is too big. Send fewer events at once. |
+| `413 quota_exceeded` | This group has reached its own limit. |
+| `413 instance_full` | The whole server is full. Try later or tell the operator. |
+| `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |

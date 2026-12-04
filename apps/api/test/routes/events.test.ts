@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
+import type { z } from 'zod';
 import {
   ClientEvent,
   MAX_PULL_LIMIT,
   MAX_PUSH_EVENTS,
   newId,
   PullResponse,
-  PushRejectedResponse,
-  PushResponse,
 } from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
@@ -23,6 +22,7 @@ import {
   openTestDb,
   type TestDb,
 } from '../db/helpers';
+import { PushRejectedResponseWire, PushResponseWire } from '../wire';
 
 const UNAUTHORIZED = {
   error: { code: 'unauthorized', message: 'Missing or invalid group token.' },
@@ -73,10 +73,10 @@ async function push(g: TestGroup, events: unknown[], token = g.token): Promise<R
   });
 }
 
-async function pushOk(g: TestGroup, events: ClientEvent[]): Promise<PushResponse> {
+async function pushOk(g: TestGroup, events: ClientEvent[]): Promise<z.infer<typeof PushResponseWire>> {
   const res = await push(g, events);
   expect(res.status).toBe(200);
-  return PushResponse.parse(await res.json());
+  return PushResponseWire.parse(await res.json());
 }
 
 async function pull(g: TestGroup, query = ''): Promise<Response> {
@@ -124,7 +124,7 @@ describe('POST /v1/groups/:id/events', () => {
     ];
     const body = await pushOk(g, batch);
     expect(body.head_seq).toBe(4);
-    expect(body.results).toEqual([
+    expect(body.results).toMatchObject([
       { id: batch[0]!.id, status: 'inserted', seq: 3, conflict: false, code: null, reason: null },
       { id: batch[1]!.id, status: 'inserted', seq: 4, conflict: false, code: null, reason: null },
     ]);
@@ -217,7 +217,7 @@ describe('POST /v1/groups/:id/events', () => {
     ];
     const res = await push(g, batch);
     expect(res.status).toBe(422);
-    const body = PushRejectedResponse.parse(await res.json());
+    const body = PushRejectedResponseWire.parse(await res.json());
     expect(body.error.code).toBe('events_rejected');
     expect(body.head_seq).toBe(2);
     expect(body.results.map((r) => [r.status, r.code, r.seq])).toEqual([
@@ -248,19 +248,20 @@ describe('POST /v1/groups/:id/events', () => {
     for (const [event, code] of cases) {
       const res = await push(g, [event]);
       expect(res.status).toBe(422);
-      const body = PushRejectedResponse.parse(await res.json());
+      const body = PushRejectedResponseWire.parse(await res.json());
       expect(body.results[0]).toMatchObject({ status: 'invalid', code });
     }
     expect((await pullOk(g)).head_seq).toBe(2);
     expect((await pullOk(other)).head_seq).toBe(2);
   });
 
-  it('rejects schema-invalid bodies with 400', async () => {
+  it('rejects a malformed envelope with 400', async () => {
     const g = await createGroup();
     const tooMany = Array.from({ length: MAX_PUSH_EVENTS + 1 }, () => memberAdded(g.id, 'X'));
-    const withSeq = { ...memberAdded(g.id, 'Ben'), seq: 3 };
-    for (const events of [[], tooMany, [withSeq], [{ id: newId() }]]) {
-      const res = await push(g, events);
+    // No usable event ID on the bad event: no per-event answer is possible, so a plain 400.
+    const noId = { ...memberAdded(g.id, 'Ben'), id: 'nope' };
+    for (const events of [[], tooMany, [noId], [{}], ['x']]) {
+      const res = await push(g, events as ClientEvent[]);
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: { code: 'invalid_request' } });
     }
@@ -271,6 +272,28 @@ describe('POST /v1/groups/:id/events', () => {
     });
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: { code: 'invalid_json' } });
+  });
+
+  it('answers per event when one event of a well-formed batch fails the schema', async () => {
+    const g = await createGroup();
+    const good = memberAdded(g.id, 'Ben');
+    const withSeq = { ...memberAdded(g.id, 'Cy'), seq: 3 };
+    const empty = { id: newId() };
+    const res = await push(g, [good, withSeq, empty] as ClientEvent[]);
+    expect(res.status).toBe(422);
+    const body = PushRejectedResponseWire.parse(await res.json());
+    expect(body.head_seq).toBe(2);
+    expect(body.results.map((r) => [r.id, r.status])).toEqual([
+      [good.id, 'aborted'],
+      [withSeq.id, 'invalid'],
+      [empty.id, 'invalid'],
+    ]);
+    expect(body.results[1]).toMatchObject({ code: 'INVARIANT_VIOLATION', seq: null });
+    // The reason is a fixed text: it never echoes request data.
+    expect(body.results[1]?.reason).toBe('Event does not match the event schema');
+    expect((await pullOk(g)).head_seq).toBe(2);
+    // The same batch without the bad events is stored: nothing was left half done.
+    expect((await push(g, [good])).status).toBe(200);
   });
 
   it('accepts two concurrent pushes with gapless seq and one consistent state', async () => {
@@ -284,8 +307,8 @@ describe('POST /v1/groups/:id/events', () => {
     expect(ra.status).toBe(200);
     expect(rb.status).toBe(200);
     const seqs = [
-      ...PushResponse.parse(await ra.json()).results,
-      ...PushResponse.parse(await rb.json()).results,
+      ...PushResponseWire.parse(await ra.json()).results,
+      ...PushResponseWire.parse(await rb.json()).results,
     ].map((r) => r.seq);
     expect([...seqs].sort((x, y) => x! - y!)).toEqual(Array.from({ length: 31 }, (_, i) => i + 3));
     const log = await pullAll(g);

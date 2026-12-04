@@ -10,12 +10,33 @@ export interface ExpenseRow {
   amount: number;
   currency: string;
   refund: boolean;
-  /** Names of the payers, in the order of the expense. */
-  payerNames: string;
+  /** Names of the payers, the one who paid most first. */
+  payerNames: string[];
   /** The share of the given member, or null when that member is not in the split. */
   yourShare: number | null;
   /** True while the last change waits in the outbox. */
   pending: boolean;
+}
+
+/** Payer names, the largest amount first. Same amount: the order of the saved lines. */
+export function payerNamesOf(
+  state: ProjectionState,
+  payers: ExpenseRecord['data']['payers'],
+): string[] {
+  return payers
+    .map((p, index) => ({ p, index }))
+    .sort((a, b) => Math.abs(b.p.amount) - Math.abs(a.p.amount) || a.index - b.index)
+    .map(({ p }) => memberName(state, p.member_id));
+}
+
+/** Names of the members in `amounts` (positive minor units), the largest amount first. */
+export function namesByAmount(
+  state: ProjectionState,
+  amounts: Readonly<Record<string, number>>,
+): string[] {
+  return Object.entries(amounts)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .map(([id]) => memberName(state, id));
 }
 
 function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string): ExpenseRow {
@@ -28,7 +49,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     amount: data.amount,
     currency: data.currency,
     refund: data.amount < 0,
-    payerNames: data.payers.map((p) => memberName(state, p.member_id)).join(', '),
+    payerNames: payerNamesOf(state, data.payers),
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,
   };

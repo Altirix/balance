@@ -2,6 +2,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { ConfigError, loadConfig } from '../config';
+import { safeErrorLabel } from '../security/safe-error';
 import { createDbClient, type DbSchema } from './client';
 
 /** Absolute path of the drizzle-kit migration folder (`apps/api/drizzle`). */
@@ -35,8 +36,8 @@ async function main(): Promise<void> {
 const entry = process.argv[1];
 if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
   main().catch((err: unknown) => {
-    const detail = err instanceof Error ? err.message : 'unknown error';
-    console.error(JSON.stringify({ level: 'error', msg: `migration failed: ${detail}` }));
+    // The error class name and SQLSTATE only. Messages of database errors can hold SQL and values.
+    console.error(JSON.stringify({ level: 'error', msg: `migration failed: ${safeErrorLabel(err)}` }));
     process.exit(1);
   });
 }

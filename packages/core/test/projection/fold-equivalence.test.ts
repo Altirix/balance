@@ -1,0 +1,197 @@
+import type { ClientEvent, StoredEvent } from '@balance/schema';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  applyEvent,
+  applyEvents,
+  applyPending,
+  emptyState,
+  project,
+  ProjectionBuilder,
+  type ProjectionState,
+} from '../../src/index';
+import { fcParams } from '../support/fc-config';
+import { groupHistory } from '../support/group-history';
+import { runProgram, steps } from './program';
+import * as ref from './reference/index';
+
+/** Outcome of a fold: the state, or the code of the error it threw. */
+type Outcome = { ok: true; state: unknown } | { ok: false; code: string };
+
+function outcome(run: () => unknown): Outcome {
+  try {
+    return { ok: true, state: run() };
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code !== 'string') throw error;
+    return { ok: false, code };
+  }
+}
+
+/** Freezes a value and everything it holds, so any write to it throws (modules are strict). */
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) deepFreeze(v);
+  }
+  return value;
+}
+
+/** Splits `events` at the given sizes; each chunk also repeats the event before it. */
+function chunked(events: readonly StoredEvent[], sizes: readonly number[]): StoredEvent[][] {
+  const out: StoredEvent[][] = [];
+  let start = 0;
+  let i = 0;
+  while (start < events.length) {
+    const size = sizes.length === 0 ? events.length : (sizes[i++ % sizes.length] ?? 1);
+    out.push(events.slice(Math.max(0, start - 1), start + size));
+    start += size;
+  }
+  return out;
+}
+
+function toClient(event: StoredEvent): ClientEvent {
+  const { seq: _seq, server_ts: _ts, entity_version: _v, conflict: _c, ...rest } = event;
+  return rest as unknown as ClientEvent;
+}
+
+/** Compares every fold entry point with the reference fold on one valid log. */
+function checkLog(events: readonly StoredEvent[], sizes: readonly number[], cut: number): void {
+  const expected = ref.project(events);
+  deepFreeze(expected);
+  expect(project(events)).toEqual(expected);
+
+  const incremental = chunked(events, sizes).reduce(
+    (s: ProjectionState, chunk) => applyEvents(s, chunk),
+    emptyState(),
+  );
+  expect(incremental).toEqual(expected);
+
+  const at = cut % (events.length + 1);
+  const confirmed = deepFreeze(project(events.slice(0, at)));
+  expect(confirmed).toEqual(ref.project(events.slice(0, at)));
+  let stepwise = confirmed;
+  for (const e of events.slice(at)) stepwise = applyEvent(stepwise, e);
+  expect(stepwise).toEqual(expected);
+
+  const builder = new ProjectionBuilder(confirmed);
+  for (const e of events.slice(at)) builder.apply(e);
+  expect(builder.finish()).toEqual(expected);
+
+  // Pending events: the tail of the log as client events, in log order and reversed.
+  const tail = events.slice(at).map(toClient);
+  for (const pending of [tail, [...tail].reverse()]) {
+    const mine = applyPending(confirmed, pending);
+    const theirs = ref.applyPending(ref.project(events.slice(0, at)), pending);
+    expect(mine.state).toEqual(theirs.state);
+    expect(mine.applied).toEqual(theirs.applied);
+    expect(mine.failed.map((f) => [f.event.id, f.error.code])).toEqual(
+      theirs.failed.map((f) => [f.event.id, f.error.code]),
+    );
+  }
+}
+
+/** Damages a valid log: drops one event, or changes the version, entity, seq or payload of one. */
+function damaged(
+  events: readonly StoredEvent[],
+  kind: number,
+  where: number,
+  value: number,
+): StoredEvent[] {
+  const out = [...events];
+  const i = where % out.length;
+  const e = out[i] as StoredEvent;
+  switch (kind) {
+    case 0:
+      out.splice(i, 1);
+      return out.map((x, j) => ({ ...x, seq: j + 1 }));
+    case 1:
+      return out.map((x, j) => (j === i ? { ...x, entity_version: value % 4 } : x));
+    case 2: {
+      const other = out[value % out.length] as StoredEvent;
+      return out.map((x, j) => (j === i ? { ...x, entity_id: other.entity_id } : x));
+    }
+    case 3:
+      return out.map((x, j) => (j === i ? { ...x, seq: e.seq + 1 + (value % 3) } : x));
+    default: {
+      // Another payload of the same type: schema-valid, but maybe not valid in this place.
+      const same = out.filter((x) => x.type === e.type);
+      const other = same[value % same.length] as StoredEvent;
+      return out.map((x, j) =>
+        j === i ? ({ ...x, payload: other.payload } as StoredEvent) : x,
+      );
+    }
+  }
+}
+
+describe('fold equals the reference fold (F2)', () => {
+  it('on generated group histories, in every entry point', () => {
+    fc.assert(
+      fc.property(
+        groupHistory,
+        fc.array(fc.integer({ min: 1, max: 7 }), { maxLength: 6 }),
+        fc.nat(),
+        (h, sizes, cut) => checkLog(h.events, sizes, cut),
+      ),
+      fcParams(),
+    );
+  });
+
+  it('on programs with batches, rollbacks and conflicts', () => {
+    fc.assert(
+      fc.property(
+        steps(40),
+        fc.array(fc.integer({ min: 1, max: 7 }), { maxLength: 6 }),
+        fc.nat(),
+        (program, sizes, cut) => checkLog(runProgram(program).events, sizes, cut),
+      ),
+      fcParams(),
+    );
+  });
+
+  it('throws the same error on damaged logs, or gives the same state', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          groupHistory.map((h) => h.events),
+          steps(30).map((p) => runProgram(p).events),
+        ),
+        fc.nat({ max: 4 }),
+        fc.nat(),
+        fc.nat(),
+        (events, kind, where, value) => {
+          const log = damaged(events, kind, where, value);
+          expect(outcome(() => project(log))).toEqual(outcome(() => ref.project(log)));
+          const builder = new ProjectionBuilder(emptyState());
+          let reference: ref.ProjectionState = ref.emptyState();
+          for (const e of log) {
+            const mine = outcome(() => builder.apply(e));
+            const theirs = outcome(() => (reference = ref.applyEvent(reference, e)));
+            expect(mine.ok).toBe(theirs.ok);
+            if (!mine.ok && !theirs.ok) expect(mine.code).toBe(theirs.code);
+          }
+          // A rejected event leaves the builder as it was, like the immutable fold.
+          expect(builder.finish()).toEqual(reference);
+        },
+      ),
+      fcParams(),
+    );
+  });
+
+  it('never changes its input state or an earlier result', () => {
+    fc.assert(
+      fc.property(steps(30), fc.nat(), (program, cut) => {
+        const { events } = runProgram(program);
+        const at = cut % (events.length + 1);
+        const base = deepFreeze(project(events.slice(0, at)));
+        const copy = structuredClone(base);
+        const next = applyEvents(base, events);
+        const view = applyPending(next, events.slice(at).map(toClient)).state;
+        applyPending(deepFreeze(next), events.slice(at).map(toClient));
+        expect(base).toEqual(copy);
+        expect(view).toBeDefined();
+      }),
+      fcParams(),
+    );
+  });
+});

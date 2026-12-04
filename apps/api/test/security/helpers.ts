@@ -12,10 +12,12 @@ import type { LimitsConfig } from '../../src/config';
 export function limitsWith(
   rate: Partial<LimitsConfig['rate']> = {},
   quota: Partial<LimitsConfig['quota']> = {},
+  sync: Partial<LimitsConfig['sync']> = {},
 ): LimitsConfig {
   return {
     rate: { ...PERMISSIVE_TEST_LIMITS.rate, ...rate },
     quota: { ...PERMISSIVE_TEST_LIMITS.quota, ...quota },
+    sync: { ...PERMISSIVE_TEST_LIMITS.sync, ...sync },
   };
 }
 

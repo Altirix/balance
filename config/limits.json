@@ -1,27 +1,38 @@
 {
-  "_doc": "Rate limits and group quota (D25). Read at API start. Keys that start with an underscore are comments. The file name is limits.json, not limits.yaml, because the API has no YAML parser.",
+  "_doc": "Rate limits, group quota, and instance caps (D25). Read at API start. Keys that start with an underscore are comments. The file name is limits.json, not limits.yaml, because the API has no YAML parser. Keys marked optional may be left out of an older file; the value shown is the default.",
   "rate": {
-    "_doc": "Each budget allows max requests for each windowSeconds (token bucket). Over the budget gives 429 with Retry-After. Counters live in memory only and reset on restart.",
+    "_doc": "Each budget allows max requests for each windowSeconds (token bucket). Over the budget gives 429 with Retry-After. Counters live in memory only and reset on restart. The client IP comes from TRUSTED_PROXY_HOPS in api.env.",
     "maxTrackedKeys": 10000,
     "_maxTrackedKeys": "Most keys that each budget tracks. The oldest key is dropped first. This bounds memory.",
     "groupCreate": { "max": 10, "windowSeconds": 3600 },
-    "_groupCreate": "Group creation for each client IP. Strict.",
+    "_groupCreate": "Group creation for each client IP. Strict. People behind one shared address (an office, a mobile carrier) share this budget. It only limits making new groups.",
+    "groupCreateGlobal": { "max": 600, "windowSeconds": 3600 },
+    "_groupCreateGlobal": "Optional. Group creation for the whole instance, across all IPs. Only a stored group uses it. Needs many addresses to exhaust. Existing groups are never affected.",
     "authFailure": { "max": 20, "windowSeconds": 900 },
-    "_authFailure": "Failed auth attempts for each client IP. Strict. Slows token guessing.",
+    "_authFailure": "Failed auth attempts for each client IP. Strict. Counts only requests whose token does not open a group. A request with a valid token is never refused by it.",
     "pushPerGroup": { "max": 120, "windowSeconds": 60 },
     "pushPerIp": { "max": 240, "windowSeconds": 60 },
-    "_push": "Event push, counted for each group and for each client IP.",
+    "_push": "Event push, counted for each group and for each client IP. Only requests with a valid token count. The IP budget is used first, so a refused IP does not use the group budget.",
     "pullPerGroup": { "max": 600, "windowSeconds": 60 },
     "pullPerIp": { "max": 1200, "windowSeconds": 60 },
     "_pull": "Event pull, counted for each group and for each client IP. Looser than push."
   },
   "quota": {
-    "_doc": "Storage limits for each group. Checked inside the push transaction.",
+    "_doc": "Storage limits. The group limits are checked inside the push transaction. Counted bytes are an estimate of disk use (payload at 4/3 plus 400 bytes for each event).",
     "maxEventsPerGroup": 100000,
     "maxMembersPerGroup": 200,
     "maxPushBatchBytes": 1048576,
-    "_maxPushBatchBytes": "Most payload bytes in one push or create request.",
+    "_maxPushBatchBytes": "Most counted bytes in one push or create request. Over it gives 413 batch_too_large.",
     "maxGroupStorageBytes": 104857600,
-    "_maxGroupStorageBytes": "Most stored payload bytes for each group. Attachments will count here in phase M3."
+    "_maxGroupStorageBytes": "Most counted bytes for each group. Attachments will count here in phase M3. Over it gives 413 quota_exceeded.",
+    "maxInstanceGroups": 100000,
+    "_maxInstanceGroups": "Optional. Most groups on the instance. Exact: group creation is serialised. Over it gives 413 instance_full for a new group.",
+    "maxInstanceStorageBytes": 10737418240,
+    "_maxInstanceStorageBytes": "Optional. Most counted bytes on the instance, 10 GiB. Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create or a push that adds events. Reads keep working. Set it below your disk size."
+  },
+  "sync": {
+    "_doc": "Optional section.",
+    "maxClientClockAheadSeconds": 86400,
+    "_maxClientClockAheadSeconds": "A client time more than this far after the server time is still stored as sent, and the push result says clock_ahead. The log order is the server seq, so a wrong client clock cannot reorder anything."
   }
 }
