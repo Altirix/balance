@@ -118,9 +118,9 @@ describe('appendEvents', () => {
       appendEvents(t.db, g, [memberAdded(g, 'Ben')], client(hashGroupToken(newGroupToken()))),
     ).rejects.toBeInstanceOf(CredentialsChangedError);
     expect(await seqs(g)).toEqual([1, 2]);
-    expect((await appendEvents(t.db, g, [memberAdded(g, 'Ben')], client(row.tokenHash))).accepted).toBe(
-      true,
-    );
+    expect(
+      (await appendEvents(t.db, g, [memberAdded(g, 'Ben')], client(row.tokenHash))).accepted,
+    ).toBe(true);
     expect((await append(g, [memberAdded(g, 'Cy')])).accepted).toBe(true);
     // A group with a PIN needs a stored grant from a client caller.
     await t.db.update(groups).set({ pinHash: 'scrypt$x' }).where(eq(groups.id, g));
