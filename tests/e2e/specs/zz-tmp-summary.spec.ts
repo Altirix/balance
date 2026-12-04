@@ -19,7 +19,7 @@ test('tmp summary screenshot', async ({ newDevice, watch, browser, appUrl }) => 
     await a.page.getByLabel('Amount', { exact: true }).fill(amount);
     await a.page.getByLabel('Description').fill(title);
     await a.page.getByLabel('Date').fill(date);
-    await a.page.getByText(cat, { exact: true }).click();
+    await a.page.getByRole('radio', { name: cat }).check({ force: true });
     await a.page.getByRole('button', { name: 'Save expense' }).click();
     await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   }

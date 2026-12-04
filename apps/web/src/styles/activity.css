@@ -96,9 +96,31 @@
   margin-top: var(--space-1);
 }
 
-/* Reserved for the Rollback button in M2. Empty and collapsed in M1. */
+/* The undo button or the "Already undone" note (wireframe element 5). Empty: no space. */
 .activity-entry__action:empty {
   display: none;
+}
+
+.activity-undo {
+  flex: none;
+}
+
+.activity-undone,
+.activity-hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.activity-hint {
+  margin: 0 0 var(--space-3);
+}
+
+.activity-notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--color-error);
+  border-radius: var(--radius-sm);
+  background: var(--color-note-bg);
 }
 
 .activity-entry__actions {
@@ -159,4 +181,90 @@
 .activity-deleted__kind {
   margin: 0;
   font-weight: 700;
+}
+
+/* Confirm step of an undo (modal dialog). */
+.rollback-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(27 31 36 / 60%);
+}
+
+.rollback {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--size-content-max);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.rollback p,
+.rollback h2,
+.rollback h3,
+.rollback ul {
+  margin: 0;
+}
+
+.rollback__title {
+  font-size: var(--text-lg);
+}
+
+.rollback__subtitle {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-md);
+}
+
+.rollback__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.rollback__table th,
+.rollback__table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.rollback__table thead th {
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.rollback__effects {
+  padding-left: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.rollback__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.rollback__error {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  .rollback-backdrop {
+    align-items: center;
+  }
+
+  .rollback {
+    border-radius: var(--radius-md);
+  }
 }

@@ -358,7 +358,7 @@ function fullLog() {
     payload: { target_event_id: dinner.id },
     ts: day(30),
   });
-  expect_('Ana restored an earlier version of Dinner');
+  expect_('Ana restored Dinner to the version from 22 Nov');
 
   const batch = newId();
   const eve = newId();

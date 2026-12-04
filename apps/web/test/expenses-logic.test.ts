@@ -9,7 +9,7 @@ import {
   newExpenseDraft,
   type ExpenseDraft,
 } from '../src/features/expenses/expense-draft';
-import { activeMembersOn } from '../src/features/expenses/members';
+import { defaultParticipantIds } from '../src/features/expenses/members';
 import {
   evaluateSplit,
   newItemLine,
@@ -38,12 +38,14 @@ describe('default participants (D15)', () => {
   it('lists only members active on the expense date', async () => {
     const g = await seedWithDan();
     const state = await loadState(g.groupId);
-    expect(activeMembersOn(state, '2025-10-14').map((m) => m.name)).toEqual([
+    const names = (date: string) =>
+      defaultParticipantIds(state, date).map((id) => state.members[id]?.data.name);
+    expect(names('2025-10-14')).toEqual([
       'Ana',
       'Ben',
       'Chloe',
     ]);
-    expect(activeMembersOn(state, '2025-10-15').map((m) => m.name)).toEqual([
+    expect(names('2025-10-15')).toEqual([
       'Ana',
       'Ben',
       'Chloe',

@@ -1,4 +1,4 @@
-import type { ProjectionState } from '@balance/core';
+import type { ProjectionState, RollbackTarget } from '@balance/core';
 
 /** Filter chips of the Activity screen (wireframe element 1). */
 export const FILTER_KEYS = ['all', 'expenses', 'settlements', 'edits'] as const;
@@ -20,6 +20,21 @@ export interface ActivityTarget {
   label: string;
 }
 
+/**
+ * What the undo action of an entry does (F08, D05). `available`: the change can be undone to
+ * the version before it. `done`: the entity already has that content. Entries with no undo
+ * (first versions, batches, other entities' versions) have `undo` null.
+ */
+export type EntryUndo =
+  | {
+      kind: 'available';
+      /** Event that made the version before this change: the rollback target. */
+      target: RollbackTarget;
+      /** Time of the target event, ISO. */
+      versionAt: string;
+    }
+  | { kind: 'done' };
+
 /** One entry of the feed. One entry can stand for several events (a batch, a new group). */
 export interface ActivityEntry {
   /** ID of the newest event in the entry. Unique in the feed. */
@@ -39,6 +54,8 @@ export interface ActivityEntry {
   conflict: readonly ConflictVersion[] | null;
   filters: readonly FilterKey[];
   target: ActivityTarget | null;
+  /** Undo action of the entry, or null when it has none. */
+  undo: EntryUndo | null;
   /** Entity that the entry is about, for the deleted view. Null for grouped entries. */
   entityId: string | null;
 }

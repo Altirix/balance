@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { loadState } from '../group/local';
+import { prepareRestoreOther, type PreparedRollback } from '../features/activity/rollback';
+import { RollbackDialog } from '../screens/activity/RollbackDialog';
 import { dismissConflicts, type ConflictItem } from './notices';
 import { discardRejected } from './outbox';
 import { useSyncEngineStatus, useSyncNotices } from './hooks';
@@ -8,6 +12,7 @@ import { useGroupSession } from '../group/session';
 import { t } from '../i18n';
 
 const s = t.syncNotices;
+const a = t.activity.undo;
 
 function conflictText(c: ConflictItem): string {
   const title = c.title ?? (c.entityType === 'settlement' ? s.aPayment : s.anEntry);
@@ -40,6 +45,11 @@ export function SyncNotices() {
       ? session.group.group_id
       : undefined;
   const { conflicts, rejected } = useSyncNotices(groupId);
+  const memberId = session.status === 'ready' ? session.memberId : undefined;
+  const [restoring, setRestoring] = useState<{
+    prepared: PreparedRollback;
+    conflictId: string;
+  } | null>(null);
   const engine = useSyncEngineStatus();
   const engineHandle = activeEngine.use();
   const mine = engine !== null && engine.groupId === groupId;
@@ -51,6 +61,14 @@ export function SyncNotices() {
     !linkInvalid && !quotaFull && !instanceFull && !clockAhead && conflicts.length === 0;
   if (quiet && rejected.length === 0) return null;
   const db = getDb();
+
+  /** "Restore other version": plan the one-step undo on the state with pending changes. */
+  async function startRestore(c: ConflictItem) {
+    if (groupId === undefined) return;
+    const state = await loadState(groupId, db);
+    const prepared = prepareRestoreOther(state, c.entityId, state.group?.data.time_zone ?? 'UTC');
+    if (prepared !== null) setRestoring({ prepared, conflictId: c.eventId });
+  }
 
   return (
     <section className="update-banner" aria-label={s.label}>
@@ -88,6 +106,21 @@ export function SyncNotices() {
             {conflicts.map((c) => (
               <li key={c.eventId} className="update-banner__text">
                 {conflictText(c)}
+                {c.canRestore && memberId !== undefined ? (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="button button--secondary"
+                      aria-label={a.restoreOtherLabel(
+                        c.title ?? (c.entityType === 'settlement' ? s.aPayment : s.anEntry),
+                      )}
+                      onClick={() => void startRestore(c)}
+                    >
+                      {a.restoreOther}
+                    </button>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -125,6 +158,19 @@ export function SyncNotices() {
             );
           })}
         </ul>
+      ) : null}
+      {restoring !== null && groupId !== undefined && memberId !== undefined ? (
+        <RollbackDialog
+          prepared={restoring.prepared}
+          groupId={groupId}
+          memberId={memberId}
+          confirmLabel={a.confirmOther}
+          onDone={() => {
+            void dismissConflicts(db, [restoring.conflictId]);
+            setRestoring(null);
+          }}
+          onCancel={() => setRestoring(null)}
+        />
       ) : null}
     </section>
   );

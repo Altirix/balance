@@ -213,7 +213,12 @@ export function fieldLabel(key: string): string {
 }
 
 /** Text of one plain field value, or null when it is a structure that a line cannot show. */
-export function showValue(key: string, value: unknown, data: Data, ctx: LineContext): string | null {
+export function showValue(
+  key: string,
+  value: unknown,
+  data: Data,
+  ctx: LineContext,
+): string | null {
   if (value === null || value === undefined || value === '') return a.facts.none;
   if (typeof value === 'boolean') return value ? t.activity.facts.open : a.facts.none;
   if (typeof value === 'number') {

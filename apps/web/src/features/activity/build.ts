@@ -3,12 +3,14 @@ import {
   emptyState,
   project,
   revisionsOf,
+  rollbackBlockReason,
   type EntityRecord,
   type ProjectionState,
   type Revision,
 } from '@balance/core';
 import { EVENT_TYPES, type ClientEvent, type EntityType, type StoredEvent } from '@balance/schema';
 import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
 import type { OutboxRow } from '../../db/schema';
 import { t } from '../../i18n';
 import {
@@ -25,6 +27,7 @@ import type {
   ActivityModel,
   ActivityTarget,
   ConflictVersion,
+  EntryUndo,
   FilterKey,
 } from './types';
 
@@ -135,6 +138,7 @@ function describe(
   located: Located | undefined,
   ctx: LineContext,
   authorName: string,
+  restoredDate: string | null,
 ): Described {
   const after = located?.after.record;
   const entityType = entityTypeOf(e);
@@ -222,7 +226,12 @@ function describe(
     case 'import.committed':
       return out(s.importCommitted(who), []);
     case 'entity.rolled_back':
-      return out(s.rolledBack(who, labelOf()), diff());
+      return out(
+        restoredDate === null
+          ? s.rolledBack(who, labelOf())
+          : s.rolledBackTo(who, labelOf(), restoredDate),
+        diff(),
+      );
     case 'batch.rolled_back':
       return out(s.batchRolledBack(who), []);
   }
@@ -283,14 +292,54 @@ function whenOf(item: Item): string {
   return (item.pending ? undefined : item.event.server_ts) ?? item.event.client_ts;
 }
 
-function single(item: Item, index: Map<string, Located>, ctx: LineContext): ActivityEntry {
+/** Time of every event of the feed by ID, for "restored to the version from 3 May". */
+type TimeIndex = ReadonlyMap<string, string>;
+
+function restoredDateOf(e: LooseEvent, times: TimeIndex, ctx: LineContext, zone: string) {
+  if (e.type !== 'entity.rolled_back') return null;
+  const targetId = (e.payload as { target_event_id?: string } | null)?.target_event_id;
+  const at = targetId === undefined ? undefined : times.get(targetId);
+  if (at === undefined) return null;
+  const when = new Date(at);
+  return Number.isNaN(when.getTime()) ? null : formatShortDate(dateInZone(zone, when), ctx.today);
+}
+
+/**
+ * Undo action of one entry: restore the version before this change. Needs a direct earlier
+ * version of the same entity; the core says if it can be a rollback target (F08, D05).
+ */
+function undoOf(
+  e: LooseEvent,
+  located: Located | undefined,
+  state: ProjectionState,
+  times: TimeIndex,
+): EntryUndo | null {
+  const type = entityTypeOf(e);
+  if (type === null || !isKnown(e) || e.batch_id !== null) return null;
+  const earlier = located?.before;
+  if (earlier === undefined || !earlier.direct) return null;
+  const target = { id: earlier.record.lastEventId, entity_type: type, entity_id: e.entity_id };
+  const reason = rollbackBlockReason(state, target);
+  if (reason === null) {
+    return { kind: 'available', target, versionAt: times.get(target.id) ?? e.client_ts };
+  }
+  return reason === 'NO_CHANGE' ? { kind: 'done' } : null;
+}
+
+function single(
+  item: Item,
+  index: Map<string, Located>,
+  ctx: LineContext,
+  times: TimeIndex,
+  zone: string,
+): ActivityEntry {
   const e = item.event;
   const { state } = ctx;
   const located = index.get(e.id);
   const author = authorOf(e, state);
   const known = isKnown(e);
   const described: Described = known
-    ? describe(e as unknown as Known, located, ctx, author)
+    ? describe(e as unknown as Known, located, ctx, author, restoredDateOf(e, times, ctx, zone))
     : {
         sentence: a.sentences.unknown(author),
         lines: [a.facts.unknownType(String(e.type))],
@@ -310,6 +359,7 @@ function single(item: Item, index: Map<string, Located>, ctx: LineContext): Acti
     conflict,
     filters: filtersOf(e),
     target: targetOf(e, state),
+    undo: undoOf(e, located, state, times),
     entityId: known ? e.entity_id : null,
   };
 }
@@ -335,6 +385,7 @@ function merged(
     conflict: null,
     filters,
     target: null,
+    undo: null,
     entityId: null,
   };
 }
@@ -375,7 +426,13 @@ function continuesGroupCreate(first: LooseEvent, next: LooseEvent): boolean {
 }
 
 /** Groups consecutive events of one import batch or one create-group action (oldest first). */
-function groupItems(items: readonly Item[], index: Map<string, Located>, ctx: LineContext) {
+function groupItems(
+  items: readonly Item[],
+  index: Map<string, Located>,
+  ctx: LineContext,
+  times: TimeIndex,
+  zone: string,
+) {
   const entries: ActivityEntry[] = [];
   let i = 0;
   while (i < items.length) {
@@ -390,7 +447,7 @@ function groupItems(items: readonly Item[], index: Map<string, Located>, ctx: Li
     }
     const run = items.slice(i, end);
     if (run.length === 1 && batch === null) {
-      entries.push(single(item, index, ctx));
+      entries.push(single(item, index, ctx, times, zone));
     } else if (batch !== null) {
       const author = authorOf(e, ctx.state);
       entries.push(merged(run, author, a.sentences.importCommitted(author), importLines(run)));
@@ -450,6 +507,7 @@ export function buildActivity(input: ActivityInput): ActivityModel {
       pending: row.state !== 'confirmed',
     })),
   ];
-  const entries = groupItems(items, index, ctx).reverse();
+  const times = new Map(items.map((i) => [i.event.id, whenOf(i)]));
+  const entries = groupItems(items, index, ctx, times, timeZone).reverse();
   return { entries, state, timeZone };
 }

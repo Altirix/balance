@@ -11,6 +11,8 @@ interface Props {
   timeZone: string;
   /** ID of this device, to label its own entries. */
   ownDeviceId: string | null;
+  /** Starts the undo of this entry. Missing when this device has no member (no undo). */
+  onUndo?: (entry: ActivityEntry) => void;
 }
 
 function deviceLabel(entry: ActivityEntry, ownDeviceId: string | null): string | null {
@@ -29,7 +31,7 @@ function targetPath(entry: ActivityEntry): string | null {
 }
 
 /** One entry of the feed: sentence, time and device, change summary, conflict notice. */
-export function ActivityEntryCard({ entry, timeZone, ownDeviceId }: Props) {
+export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Props) {
   const a = t.activity;
   const [open, setOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -38,6 +40,7 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId }: Props) {
   const hidden = Math.max(0, entry.lines.length - COLLAPSED_LINES);
   const lines = open ? entry.lines : entry.lines.slice(0, COLLAPSED_LINES);
   const path = targetPath(entry);
+  const showUndo = entry.undo !== null && (entry.undo.kind === 'done' || onUndo !== undefined);
   const detailsId = `activity-lines-${entry.key}`;
   const versionsId = `activity-versions-${entry.key}`;
 
@@ -54,15 +57,29 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId }: Props) {
         <p className="activity-entry__conflict">{a.conflict.notice}</p>
       )}
 
-      {lines.length > 0 ? (
+      {lines.length > 0 || showUndo ? (
         <div className="activity-entry__body">
-          <ul className="activity-entry__lines" id={detailsId}>
-            {lines.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-          {/* M2: the Rollback button goes in this slot (wireframe element 5). */}
-          <div className="activity-entry__action" />
+          {lines.length > 0 ? (
+            <ul className="activity-entry__lines" id={detailsId}>
+              {lines.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="activity-entry__action">
+            {entry.undo?.kind === 'available' && onUndo !== undefined ? (
+              <button
+                type="button"
+                className="button button--secondary activity-undo"
+                aria-label={a.undo.actionLabel(entry.sentence)}
+                onClick={() => onUndo(entry)}
+              >
+                {a.undo.action}
+              </button>
+            ) : entry.undo?.kind === 'done' ? (
+              <span className="activity-undone">{a.undo.alreadyUndone}</span>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
