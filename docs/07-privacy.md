@@ -1,6 +1,6 @@
 # 07 Privacy
 
-This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4).
+This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8, O10).
 
 ## 1. The guarantee
 
@@ -11,6 +11,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4).
 | No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. | M1 |
 | No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. | M0 |
 | No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. | M1 |
+| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The CI request audit fails on any scan call to another origin. | M5 |
 | No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. | M1 |
 | Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. | M4 |
 | Delete any time | A group delete removes events and files. An e2e test checks that the link then returns "not found". | M4 |
@@ -28,32 +29,29 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4).
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
 | Attachments | Object storage | Keep receipts | Same as group | Link holders, server operator |
 | Exchange rates | Server database and device cache | Convert currencies | Kept with the expenses that use them | Everyone (public data) |
-| Receipt scan image | Server memory during the scan | Read items (D20) | Not kept after the response | Server process, vision model provider |
+| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. | Read items (D20) | Deleted when the job ends or after 10 minutes | Server process, scan runtime. Nobody outside the operator hardware. |
 | IP address | Rate-limit memory only | Stop abuse (D25) | Short window. Never written to disk. | Server process |
 
 ## 3. Data flows that leave the server
+
+The receipt scan is not in this list. The local vision model runs on the operator's own GPU. The image never leaves the operator's hardware (D20).
 
 ```mermaid
 flowchart LR
     DEV["Device (browser)"]
     SRV["Balance server"]
     RATE["Rate provider (Frankfurter)"]
-    VIS["Vision model (Claude Haiku)"]
     PAY["Payment app on the device"]
 
     DEV <-->|"Group data over HTTPS"| SRV
     SRV -->|"Currency codes and date only. No personal data."| RATE
     RATE -->|"Public rates"| SRV
-    DEV -->|"Opt-in for each scan: one receipt image"| SRV
-    SRV -->|"Image only. No names, no group ID."| VIS
-    VIS -->|"Items, tax, tip, total"| SRV
     DEV -->|"Deep link: handle and amount. Opened on the device."| PAY
 ```
 
 | Flow | Starts at | Data that crosses | Data that never crosses | Control |
 |---|---|---|---|---|
 | Rate fetch | Worker | Currency codes, date | Group data, IP of users | Worker only. Browsers never call the provider. |
-| Receipt scan | Server | One image | Names, group ID, link | Per-scan consent. No retention by us. |
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
 
 ## 4. What we never collect
@@ -97,7 +95,7 @@ flowchart TD
 
 ## 6. Draft user-facing privacy statement
 
-> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. You choose each time. Only the image goes to a vision model. We do not encrypt group data end to end yet. The server operator can read it.
+> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. The scan runs on the operator's own hardware. The image never goes to a third party. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
 
 ## 7. Honest limits
 
@@ -108,7 +106,8 @@ flowchart TD
 | IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | Compose files disable reverse proxy access logs by default. |
 | Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation (M2-14). |
 | Link exposure outside our control | Chat apps, browser history, and screenshots can expose a link. | `Referrer-Policy: no-referrer`. User advice in the app. |
-| Vision model provider | Once the image reaches the provider, its terms apply. | Opt-in for each scan. Image only. |
+| Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). |
+| Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime has no outside route. |
 | Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
 | Rollback keeps history | A rollback hides a change. It does not erase the event (D05). Only group delete erases. | Say this in the UI. |
 | Device ID links events | One device ID ties together the events from one browser. | The ID is random. It holds no personal data. |

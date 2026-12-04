@@ -114,7 +114,7 @@ allocate(total: int, members: MemberId[], weights: int[]) -> int[]
 | exact | Amount in minor units | Sum of amounts equals the total. Each amount has the sign of the total, or is 0. | No allocation. Shares are the amounts. |
 | percent | Percent with 2 decimals, stored as basis points (1% = 100) | Each value 0 to 10000. Sum equals 10000. | Basis points |
 | weight | Weight with up to 3 decimals, stored as thousandths (1.5 = 1500) | Each value 0 to 1,000,000,000. Sum > 0. | Thousandths |
-| item | Items, claims, tax, tip, discount | See section 3 | Section 3 |
+| item | Items, assignments, tax, tip, discount | See section 3 | Section 3 |
 
 ### 2.3 Common expense validation
 
@@ -185,10 +185,10 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 ```mermaid
 flowchart TD
-  A["Receipt: items, tax, tip, discount"] --> B{"Every item has at least 1 claimant?"}
-  B -- "No" --> C["Block save. Offer: split unclaimed items equally among all participants"]
+  A["Receipt: items, tax, tip, discount"] --> B{"Every item has at least 1 assignee?"}
+  B -- "No" --> C["Block save. Offer: split unassigned items equally among all participants"]
   C --> B
-  B -- "Yes" --> D["For each item: allocate(price, claimants, claim weights)"]
+  B -- "Yes" --> D["For each item: allocate(price, assignees, assignment weights)"]
   D --> E["Subtotal s(m) for each member = sum of item portions"]
   E --> F["discount(m) = allocate(-discount, members, s)"]
   E --> G["tax(m) = allocate(tax, members, s)"]
@@ -206,8 +206,8 @@ flowchart TD
 | Input | Type | Rule |
 |---|---|---|
 | Item price | Integer minor units | Price after any line discount. Must be >= 0. |
-| Claimants | Member list | At least 1 for each item. |
-| Claim weight | Integer, default 1 | A member who ate 2 of 3 slices claims weight 2. |
+| Assignees | Member list | At least 1 for each item. |
+| Assignment weight | Integer, default 1 | A member who ate 2 of 3 slices gets weight 2. |
 | Discount | Integer >= 0 | Receipt-level discount. Distributed in proportion to `s(m)`. |
 | Tax | Integer >= 0 | Distributed in proportion to `s(m)` (D21). |
 | Tax included | Boolean | If true, prices already contain tax. The tax line is shown, not added, not distributed. |
@@ -216,17 +216,17 @@ flowchart TD
 
 | Rule | Value |
 |---|---|
-| Proportional base | Discount, tax, and tip all use `s(m)`, the claimed item subtotal. |
+| Proportional base | Discount, tax, and tip all use `s(m)`, the assigned item subtotal. |
 | Separate allocation | Each adjustment line has its own `allocate()` call. The UI can show each part for each member. |
-| Unclaimed items | Save is blocked. The user must claim them or tap "split unclaimed equally". No silent assignment. |
-| All subtotals 0 | Error `NO_CLAIMED_ITEMS`. |
+| Unassigned items | Save is blocked. The user must assign them or tap "split unassigned equally". No silent assignment. Any member can assign items for any member (D21). |
+| All subtotals 0 | Error `NO_ASSIGNED_ITEMS`. |
 | AI scan (F14) | The scan fills items. The same rules apply after the user review (D20). |
 
 ### 3.3 Worked receipt (EUR, members A, B, C)
 
 Items:
 
-| Item | Price | Claimants | A | B | C |
+| Item | Price | Assignees | A | B | C |
 |---|---|---|---|---|---|
 | Pizza | 1800 | A, B, C | 600 | 600 | 600 |
 | Pasta | 1450 | A | 1450 | 0 | 0 |
@@ -678,7 +678,7 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 | P6 | Allocate | Monotone | `w(i) > w(j)` implies `share(i) >= share(j)` for `T >= 0` |
 | P7 | Split | Equal fairness | Equal shares differ by at most 1 minor unit |
 | P8 | Item | Sum | Item split shares sum to the receipt total |
-| P9 | Item | Unclaimed | Any unclaimed item makes validation fail |
+| P9 | Item | Unassigned | Any unassigned item makes validation fail |
 | P10 | Currency | Base sum | Base shares and base payer lines each sum to `baseAmount` |
 | P11 | Currency | Rate 1 | Same currency gives base values equal to original values |
 | P12 | Balance | Zero sum | `sum(balances) == 0` after any event sequence |

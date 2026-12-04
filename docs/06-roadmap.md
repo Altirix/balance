@@ -38,7 +38,7 @@ gantt
 | M2 Household | A group that lasts for months. | F05, F06, F07, F08 (rollback), F15 | A member who joins mid-month appears in default participants only from the join date. A monthly bill on day 31 posts on month end. The worker catches up after 3 missed days. A rollback restores state and keeps the log. The summary matches a hand-computed fixture. A group can set a PIN and rotate its link. |
 | M3 Travel | A group that works abroad and offline. | F04, F09, F10 (full sync) | An expense in a foreign currency keeps its locked rate after rates change. Offline, the app shows a provisional rate and replaces it on sync. Two offline devices sync with a conflict notice and no lost event. An attachment has no EXIF data and is 1600 px or less. |
 | M4 Switch and settle | Leave Splitwise, pay in one tap. | F11, F13 | Payment links open the right app with the right amount on test fixtures. "Mark as paid?" records a settlement. CSV, PDF, and JSON export. JSON re-import gives equal balances. A Splitwise sample import gives equal balances. A group can be deleted. |
-| M5 Smart | Scan a receipt and claim items by tap. | F14 | A scan needs a per-scan consent tap. The user reviews items before save. Claims plus tax and tip sum to the total in the property test. Over-quota scans get a clear refusal. The server keeps no scan image after the response. |
+| M5 Smart | Scan a receipt and assign items by tap. | F14 | The image goes only to the local scan runtime. No external request in the scan test. The user reviews items before save. Any member can assign items for any member. Assigned items plus tax and tip sum to the total in the property test. Over-quota scans get a clear refusal. With scan off, the scan button is hidden and manual entry works. The server keeps no scan image after the job ends. |
 
 ## 3. Work breakdown
 
@@ -147,20 +147,21 @@ Rules for all tables:
 
 | Unit | Work unit | Package or app | Depends on | Model | Size |
 |---|---|---|---|---|---|
-| M5-01 | Scan endpoint: per-scan opt-in flag, image to vision model (D20) | apps/api | M0-12, M1-13 | Sonnet | L |
+| M5-01 | Scan job endpoints, status polling, and local runtime adapter (OpenAI-compatible API, D20) | apps/api | M0-12, M1-13 | Sonnet | L |
 | M5-02 | Zod output schema and prompt for items, tax, tip, total | packages/schema, apps/api | M5-01 | Sonnet | M |
-| M5-03 | Scan budget: per-group scan quota and global cost cap | apps/api | M5-01 | Sonnet | M |
-| M5-04 | Tax and tip in proportion to claimed items (D21) | packages/core | M1-04 | Opus | M |
-| M5-05 | Claim events for tap-to-claim | packages/core, packages/schema | M1-04 | Opus | L |
-| M5-06 | Scan capture and review screen | apps/web | M5-02 | Sonnet | L |
-| M5-07 | Tap-to-claim screen with live update | apps/web | M5-05, M3-06 | Sonnet | L |
-| M5-08 | Property tests: claims, tax, tip sum to total | packages/core | M5-04, M5-05 | Sonnet | M |
+| M5-03 | GPU budget: per-group scan quota, queue length, job timeout | apps/api | M5-01 | Sonnet | M |
+| M5-04 | Tax and tip in proportion to assigned items (D21) | packages/core | M1-04 | Opus | M |
+| M5-05 | Assignment events for tap-to-assign | packages/core, packages/schema | M1-04 | Opus | L |
+| M5-06 | Scan capture, progress, and review screen | apps/web | M5-02 | Sonnet | L |
+| M5-07 | Tap-to-assign screen with live update (any member for any member) | apps/web | M5-05, M3-06 | Sonnet | L |
+| M5-08 | Property tests: assignments, tax, tip sum to total | packages/core | M5-04, M5-05 | Sonnet | M |
 | M5-09 | Synthetic receipt fixtures with expected JSON | tests/fixtures | M5-02 | Haiku | S |
-| M5-10 | Scan accuracy evaluation script | tests/eval | M5-09 | Sonnet | M |
-| M5-11 | Per-scan consent dialog and quota messages | apps/web | M5-06 | Sonnet | S |
-| M5-12 | Playwright test: mock scan, claim, settle | tests/e2e | M5-07, M5-11 | Sonnet | M |
-| M5-13 | Security review of image upload, prompt injection, no image retention | repo | M5-01 | Opus | M |
+| M5-10 | Model evaluation on a set of real receipts, select model (O10) | tests/eval | M5-09, M5-01 | Sonnet | M |
+| M5-11 | Quota and queue messages, scan-off state (hidden button) | apps/web | M5-06 | Sonnet | S |
+| M5-12 | Playwright test: mock scan, assign, settle | tests/e2e | M5-07, M5-11 | Sonnet | M |
+| M5-13 | Security review of image upload, prompt injection, GPU exhaustion, no image retention | repo | M5-01 | Opus | M |
 | M5-14 | Release check: third-party request audit and doc text lint | tools/ci | M5-12 | Haiku | S |
+| M5-15 | Optional GPU compose file `compose.scan.yaml` and `config/scan.env` | deploy | M0-07 | Haiku | S |
 
 ## 4. Parallel work and critical path in M0 and M1
 
@@ -237,13 +238,13 @@ flowchart LR
 
 ## 5. Work units by agent model
 
-Fable does not own units. Fable plans, assigns, reviews, and merges all 83 units.
+Fable does not own units. Fable plans, assigns, reviews, and merges all 84 units.
 
 ```mermaid
 pie showData title Work units by agent model
     "Opus" : 27
     "Sonnet" : 45
-    "Haiku" : 11
+    "Haiku" : 12
 ```
 
 | Phase | Opus | Sonnet | Haiku | Total |
@@ -253,8 +254,8 @@ pie showData title Work units by agent model
 | M2 | 5 | 8 | 1 | 14 |
 | M3 | 5 | 8 | 1 | 14 |
 | M4 | 3 | 9 | 2 | 14 |
-| M5 | 3 | 9 | 2 | 14 |
-| Total | 27 | 45 | 11 | 83 |
+| M5 | 3 | 9 | 3 | 15 |
+| Total | 27 | 45 | 12 | 84 |
 
 ## 6. Orchestration loop
 
@@ -301,7 +302,7 @@ Every unit meets the rows that apply to it.
 | R1 | Group link leak | Medium | High | 128-bit token. Server keeps only the hash. PIN and link rotation (M2-14). `Referrer-Policy: no-referrer`. The log shows who did what. |
 | R2 | Sync conflicts | High | Medium | Last writer wins. The log keeps both versions. The UI shows a notice. Two-device Playwright test (M3-13). |
 | R3 | Rate provider outage | Medium | Low | Cached rate marked provisional. Second provider (O5). Manual rate always possible. |
-| R4 | Scan cost with no paywall | Medium | High | Opt-in per scan. Quota per group. Global cost cap. Self-hosters set their own key. Decide O2 before M5. |
+| R4 | GPU capacity and scan accuracy of local model | Medium | High | Quota per group. Queue limit and job timeout. One job at a time on the GPU. Model test on real receipts (O10). Mandatory review. Manual entry always works. |
 | R5 | Abuse without accounts | High | Medium | Rate limits and storage quota per group (D25). Upload size limits. Retention rule (O3). |
 | R6 | iOS PWA storage eviction and background sync limits | High | High | Server holds the full log. Ask for persistent storage. Sync on open and on focus. Do not rely on Background Sync. Show an export reminder. |
 | R7 | Payment link format changes | Medium | Low | One builder module. Contract tests with fixtures (M4-03). Fallback: copy handle and amount. |
@@ -328,13 +329,15 @@ quadrantChart
 
 ## 9. Open decisions
 
-The text of O1 to O6 lives in `00-decisions.md` section 7. This table sets the deadline for each.
+The text of the decisions lives in `00-decisions.md` section 7. This table sets the deadline for each.
 
 | # | Topic | Close by end of | Reason for the deadline |
 |---|---|---|---|
 | O1 | Licence | M0 | The first public commit needs a licence file. |
-| O2 | Funding without ads or paywalls | M4 | M5 scan cost needs a funding answer before work starts. |
+| O2 | Funding without ads or paywalls | M4 | Closed. The local scan has no cost for each scan. Donations fund the project. |
 | O3 | Inactive group retention | M3 | M4-10 builds the job. The privacy statement needs the number. |
 | O4 | End-to-end encryption | M1 | M2 recurring bills run on the server. M5 scan reads images on the server. |
 | O5 | Second rate provider | M3 (before M3-02 starts) | M3-02 needs the choice. |
 | O6 | Frontend framework | M0 | M1-07 builds the web shell. |
+| O8 | External vision provider | Closed | No. The scan uses a local GPU (D20). |
+| O10 | Local vision model and runtime | M5 (before M5-02 is final) | M5-10 tests models on real receipts. The prompt and schema depend on the result. |

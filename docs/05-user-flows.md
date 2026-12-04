@@ -20,7 +20,7 @@ flowchart TD
   W --> H
   H --> A["Add expense"]
   A --> SE["Split editor"]
-  SE --> IC["Item claim"]
+  SE --> IC["Item assignment"]
   A -->|"Scan receipt"| IC
   A -->|"Choose preset"| P["Presets"]
   H --> ED["Expense detail"]
@@ -123,7 +123,7 @@ flowchart TD
   G2 --> H
   G3 --> H
   G4 --> H
-  G5 --> I["Item claim"]
+  G5 --> I["Item assignment"]
   I --> H
   H -->|"Yes"| J["Apply split, Save expense"]
   H -->|"No"| F
@@ -235,31 +235,34 @@ Ben can change the amount at any time before he taps Yes. A partial settlement k
 | 6 | Return prompt | Appears after the return from a payment app. |
 | 7 | Other transfers | Opens the rest of the list. |
 
-### g. Scan receipt, review items, tap-to-claim, save (F14, F09)
+### g. Scan receipt, review items, tap-to-assign, save (F14, F09)
 
 ```mermaid
 flowchart TD
-  A["Add expense: Scan receipt"] --> B["Consent for this scan"]
-  B -->|"Allow"| C["Photo resized, EXIF removed"]
-  B -->|"Cancel"| A
-  C --> D["Scan: items, service, total"]
-  D --> E["Review: fix names and prices"]
-  E --> F["Item claim: tap name, tap items"]
+  A["Add expense: Scan receipt"] --> S{"Scan on?"}
+  S -->|"No"| M["Scan button hidden. Member types items by hand"]
+  S -->|"Yes"| C["Photo resized, EXIF removed"]
+  C --> D["Upload. Server queues a scan job"]
+  D --> P["Progress screen. App polls job status"]
+  P -->|"Done"| E["Review: fix names and prices"]
+  P -->|"Failed or timeout"| M
+  E --> F["Item assignment: tap name, tap items"]
+  M --> F
   F --> G["Service shared in proportion"]
   G --> H["Save expense with receipt attached"]
 ```
 
-Scan needs a connection. Offline, the member types items by hand and attaches the photo. The app asks for consent on every scan (D20).
+Scan needs a connection. Offline, the member types items by hand and attaches the photo. The image goes to the operator's own GPU. The app asks for no consent (D20). A scan takes several seconds. The app shows progress and polls the job status. If the operator turns scan off, the app hides the scan button. Any member can assign items for any member (D21).
 
-![Item claim wireframe](img/wf-item-claim.svg)
+![Item assignment wireframe](img/wf-item-assign.svg)
 
 | # | Element | Purpose |
 |---|---|---|
 | 1 | Receipt summary | Shows venue and total. |
-| 2 | Member picker | Selects who claims. |
+| 2 | Member picker | Selects the member who gets the tapped items. Any member can be selected. |
 | 3 | Item rows | Name and price of each line. |
-| 4 | Claim circles | Tap to claim. Several members share an item equally. |
-| 5 | Service row | Shared in proportion to claimed items (D21). |
+| 4 | Assign circles | Tap to assign. Several members share an item equally. |
+| 5 | Service row | Shared in proportion to assigned items (D21). |
 | 6 | Totals | Each member total. Sum equals the receipt total. |
 | 7 | Save | Saves the expense with item shares. |
 
@@ -383,7 +386,7 @@ Charts compute on the device (D23).
 | `img/wf-who-are-you.svg` | Who are you |
 | `img/wf-add-expense.svg` | Add expense |
 | `img/wf-split-editor.svg` | Split editor |
-| `img/wf-item-claim.svg` | Item claim |
+| `img/wf-item-assign.svg` | Item assignment |
 | `img/wf-settle-up.svg` | Settle up |
 | `img/wf-activity-log.svg` | Activity log |
 | `img/wf-summaries.svg` | Summaries |

@@ -121,7 +121,7 @@ erDiagram
     text kind "item tax tip"
     text label
     bigint amount
-    jsonb claimant_ids
+    jsonb assignee_ids
   }
   settlements {
     uuid id PK
