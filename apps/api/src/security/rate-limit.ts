@@ -43,7 +43,7 @@ interface Bucket {
  */
 export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   const { budget, maxKeys } = options;
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const capacity = budget.max;
   const perMs = budget.max / (budget.windowSeconds * 1000);
   const buckets = new Map<string, Bucket>();
