@@ -423,7 +423,7 @@ flowchart TD
 |---|---|
 | Preset kinds | percent and weight only. An exact-amount preset cannot fit other totals. |
 | Storage | Percent presets store basis points. Weight presets store thousandths. |
-| Rescale | Remove inactive members. Use the remaining weights in `allocate()` unchanged. The allocator normalises them. |
+| Rescale | Remove inactive members. Weights stay unchanged. Percents are rescaled to 100% with `allocate()`, so the stored split still obeys the percent sum rule. |
 | Saved preset | The preset itself does not change. |
 
 Example: preset A 50%, B 30%, C 20%. C is not active. Total EUR 99.99.

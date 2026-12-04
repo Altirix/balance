@@ -48,10 +48,7 @@ export function validatePresetSplit(
     return issues;
   }
   const rows = split.inputs.participants;
-  const known = new Set<string>(rows.map((r) => r.member_id));
-  if (context.memberIds !== undefined) {
-    for (const id of context.memberIds) known.add(id);
-  }
+  const known = new Set<string>(context.memberIds ?? rows.map((r) => r.member_id));
   try {
     computeShares(PRESET_PROBE_TOTAL, split, { memberIds: known });
   } catch (error) {

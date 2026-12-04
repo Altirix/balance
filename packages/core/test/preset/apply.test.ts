@@ -44,7 +44,7 @@ describe('applyPreset', () => {
     const r = applyPreset(rent, 9999, 'EUR', ['A', 'B', 'C']);
     expect(r.ok && r.split).toEqual(rent.split);
     expect(r.ok && r.warnings).toEqual([]);
-    expect(sharesOf(r)).toEqual([5000, 3000, 1999]);
+    expect(sharesOf(r)).toEqual([4999, 3000, 2000]);
   });
 
   it('section 6.3 example: C inactive, 99.99 gives 6249 and 3750', () => {
@@ -251,6 +251,10 @@ describe('applyPreset properties', () => {
   });
 
   it('every generated preset validates', () => {
-    fc.assert(fc.property(presetArb, (preset) => expect(validatePreset(preset)).toEqual([])));
+    fc.assert(
+      fc.property(presetArb, (preset) => {
+        expect(validatePreset(preset)).toEqual([]);
+      }),
+    );
   });
 });
