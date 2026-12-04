@@ -93,6 +93,8 @@ export interface PushTally {
   quota: number;
   /** Sent but missing from the reply, or a reply that makes no sense; pending again. */
   unknown: number;
+  /** Rows that a pull or another tab moved on while the push was in flight. */
+  gone: number;
 }
 
 /**
@@ -116,11 +118,15 @@ export async function applyPushResults(
     aborted: 0,
     quota: 0,
     unknown: 0,
+    gone: 0,
   };
   await db.transaction('rw', db.outbox, db.events, async () => {
     for (const id of sentIds) {
       const row = await db.outbox.get(id);
-      if (row === undefined || row.group_id !== groupId || !isWaiting(row)) continue;
+      if (row === undefined || row.group_id !== groupId || !isWaiting(row)) {
+        tally.gone += 1;
+        continue;
+      }
       const r = byId.get(id);
       const status = r?.status;
       if (r !== undefined && (status === 'inserted' || status === 'duplicate') && r.seq !== null) {
