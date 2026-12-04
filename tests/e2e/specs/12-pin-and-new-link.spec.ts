@@ -72,10 +72,10 @@ test('A sets a PIN and gets a new link; held B pastes it, enters the PIN, and it
   await b.page.getByLabel('Paste the new link').fill(fresh.url);
   await b.page.getByRole('button', { name: 'Use this link' }).click();
   await expect(b.page.getByRole('heading', { name: 'Enter the group PIN' })).toBeVisible();
-  await b.page.getByLabel('Group PIN').fill('000000');
+  await b.page.getByLabel('Group PIN', { exact: true }).fill('000000');
   await b.page.getByRole('button', { name: 'Open group' }).click();
   await expect(b.page.getByText('That PIN is not right. Try again.')).toBeVisible();
-  await b.page.getByLabel('Group PIN').fill(PIN);
+  await b.page.getByLabel('Group PIN', { exact: true }).fill(PIN);
   await b.page.getByRole('button', { name: 'Open group' }).click();
   await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');
