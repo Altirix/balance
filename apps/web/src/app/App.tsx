@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createBrowserRouter, RouterProvider, type RouterProviderProps } from 'react-router-dom';
+import { watchLinkToken } from './link-token';
 import { watchOnline } from '../state/sync-status';
 import { routes } from './routes';
 
@@ -14,5 +15,8 @@ export function App({ router }: { router?: Router }) {
   useEffect(() => watchOnline(), []);
 
   const active = router ?? browserRouter;
+
+  // A group link opened while the app runs: show the join screen again.
+  useEffect(() => watchLinkToken(() => void active?.navigate('/g', { replace: true })), [active]);
   return active ? <RouterProvider router={active} /> : null;
 }

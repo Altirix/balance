@@ -1,0 +1,184 @@
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { t } from '../../i18n';
+import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
+import { deleteExpense } from '../../features/expenses/actions';
+import { formatAmount, formatDeduction } from '../../features/expenses/format';
+import { initialOf, memberName } from '../../features/expenses/members';
+import { useExpenseScreenContext } from '../../features/expenses/state';
+import { categoryLabel } from '../../features/expenses/view';
+import { Avatar, Notice } from './fields';
+import { NotFound } from './NotFound';
+
+/** Expense detail: every field, the shares, Edit, and Delete with a confirmation. */
+export function ExpenseDetail() {
+  const { expenseId = '' } = useParams();
+  const navigate = useNavigate();
+  const ctx = useExpenseScreenContext();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  if (ctx === null) return null;
+  const record = ctx.state.expenses[expenseId];
+  if (record === undefined || record.deleted) return <NotFound />;
+
+  const d = t.expenses.detail;
+  const { data } = record;
+  const { state } = ctx;
+  const today = dateInZone(ctx.timeZone);
+  const category = categoryLabel(state, data.category_id);
+  const categoryText = 'key' in category ? t.expenses.categories[category.key] : category.name;
+  const money = (n: number) => formatAmount(n, data.currency);
+  const payers = data.payers.map((p) => memberName(state, p.member_id)).join(', ');
+  const itemInputs = data.split.method === 'item' ? data.split.inputs : null;
+
+  async function remove() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await deleteExpense(
+        { groupId: ctx?.groupId ?? '', memberId: ctx?.memberId ?? '' },
+        expenseId,
+        record?.version ?? 0,
+      );
+      void navigate('/expenses', { replace: true });
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="screen-title">
+      <div className="screen-top">
+        <Link className="button button--secondary screen-top__back" to="/expenses" aria-label={t.expenses.common.back}>
+          {'‹'}
+        </Link>
+        <h1 id="screen-title">{data.title}</h1>
+      </div>
+
+      <p className="detail-amount">
+        {money(data.amount)}
+        {data.amount < 0 ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
+        {record.lastSeq === null ? (
+          <span className="badge">{t.expenses.common.pendingBadge}</span>
+        ) : null}
+      </p>
+
+      <dl className="detail-list">
+        <div>
+          <dt>{d.paidBy}</dt>
+          <dd>{payers}</dd>
+        </div>
+        <div>
+          <dt>{d.date}</dt>
+          <dd>{formatShortDate(data.expense_date, today)}</dd>
+        </div>
+        <div>
+          <dt>{d.category}</dt>
+          <dd>{categoryText}</dd>
+        </div>
+        <div>
+          <dt>{d.method}</dt>
+          <dd>{t.expenses.methods[data.split.method]}</dd>
+        </div>
+      </dl>
+
+      <h2>{d.shares}</h2>
+      <ul className="card__rows card">
+        {data.shares.map((s) => (
+          <li key={s.member_id} className="card__row">
+            <span className="card__who">
+              <Avatar letter={initialOf(memberName(state, s.member_id))} />
+              {memberName(state, s.member_id)}
+            </span>
+            <span>{money(s.amount)}</span>
+          </li>
+        ))}
+      </ul>
+
+      {itemInputs !== null ? (
+        <>
+          <h2>{d.receiptItems}</h2>
+          <ul className="card__rows card">
+            {data.items
+              .filter((i) => i.kind === 'item')
+              .map((i) => (
+                <li key={i.id} className="card__row card__row--stack">
+                  <span className="card__who">{i.label}</span>
+                  <span>{money(i.amount)}</span>
+                  <span className="field__hint card__sub">
+                    {d.sharedBy(i.assignee_ids.map((id) => memberName(state, id)).join(', '))}
+                  </span>
+                </li>
+              ))}
+            {itemInputs.discount > 0 ? (
+              <li className="card__row">
+                <span>{d.discountLine}</span>
+                <span>{formatDeduction(itemInputs.discount, data.currency)}</span>
+              </li>
+            ) : null}
+            {itemInputs.tax > 0 ? (
+              <li className="card__row">
+                <span>{d.taxLine}</span>
+                <span>{money(itemInputs.tax)}</span>
+              </li>
+            ) : null}
+            {itemInputs.tip > 0 ? (
+              <li className="card__row">
+                <span>{d.tipLine}</span>
+                <span>{money(itemInputs.tip)}</span>
+              </li>
+            ) : null}
+          </ul>
+          {itemInputs.tax > 0 && itemInputs.tax_included ? (
+            <p className="field__hint">{d.taxIncludedNote}</p>
+          ) : null}
+        </>
+      ) : null}
+
+      {confirming ? (
+        <div
+          role="alertdialog"
+          aria-labelledby="confirm-title"
+          aria-describedby="confirm-body"
+          className="confirm"
+        >
+          <h2 id="confirm-title">{d.confirmTitle}</h2>
+          <p id="confirm-body">{d.confirmBody}</p>
+          {failed ? <Notice tone="error" role="alert">{d.deleteFailed}</Notice> : null}
+          <div className="button-row">
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              {d.confirmYes}
+            </button>
+            <button
+              type="button"
+              className="button button--secondary"
+              ref={keepRef}
+              autoFocus
+              onClick={() => setConfirming(false)}
+            >
+              {d.confirmNo}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="button-row">
+          <Link className="button" to={`/expenses/${record.id}/edit`}>
+            {d.edit}
+          </Link>
+          <button type="button" className="button button--secondary" onClick={() => setConfirming(true)}>
+            {d.delete}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

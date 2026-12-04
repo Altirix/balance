@@ -20,6 +20,8 @@
   --color-pill-dark-bg: #2b3138;
   --color-pill-dark-text: #ffffff;
   --color-dot: #6b7480;
+  --color-error: #a61b1b;
+  --color-note-bg: #e6e9ee;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -60,5 +62,7 @@
     --color-pill-dark-bg: #eef1f5;
     --color-pill-dark-text: #111418;
     --color-dot: #aab3bf;
+    --color-error: #ff9d9d;
+    --color-note-bg: #232a33;
   }
 }

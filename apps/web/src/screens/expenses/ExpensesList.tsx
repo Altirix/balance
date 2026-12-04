@@ -1,0 +1,85 @@
+import { Link } from 'react-router-dom';
+import { t } from '../../i18n';
+import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
+import { formatAmount } from '../../features/expenses/format';
+import { useExpenseScreenContext } from '../../features/expenses/state';
+import { listExpenseRows } from '../../features/expenses/view';
+
+/** Expenses tab: newest first, with an add button. */
+export function Expenses() {
+  const ctx = useExpenseScreenContext();
+  const s = t.expenses.list;
+
+  // The heading shows at once. The list follows when the device database answers.
+  if (ctx === null) {
+    return (
+      <section aria-labelledby="screen-title">
+        <h1 id="screen-title">{t.screens.expenses.title}</h1>
+      </section>
+    );
+  }
+  const today = dateInZone(ctx.timeZone);
+  const rows = listExpenseRows(ctx.state, ctx.memberId);
+
+  return (
+    <section aria-labelledby="screen-title">
+      <h1 id="screen-title">{t.screens.expenses.title}</h1>
+
+      {rows.length === 0 ? (
+        <div className="empty">
+          <p>{s.empty}</p>
+          <Link className="button" to="/group/add">
+            {s.emptyAction}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <ul className="expense-list" aria-label={s.listLabel}>
+            {rows.map((row) => {
+              const amount = formatAmount(row.amount, row.currency);
+              const date = formatShortDate(row.date, today);
+              return (
+                <li key={row.id}>
+                  <Link
+                    className="expense-row"
+                    to={`/expenses/${row.id}`}
+                    aria-label={s.openLabel(row.title, amount, date)}
+                  >
+                    <span className="expense-row__main" aria-hidden="true">
+                      <span className="expense-row__title">{row.title}</span>
+                      <span className="expense-row__meta">
+                        {date} · {s.paidBy(row.payerNames)}
+                      </span>
+                      {row.refund || row.pending ? (
+                        <span className="expense-row__badges">
+                          {row.refund ? (
+                            <span className="badge">{t.expenses.common.refundBadge}</span>
+                          ) : null}
+                          {row.pending ? (
+                            <span className="badge">{t.expenses.common.pendingBadge}</span>
+                          ) : null}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="expense-row__money" aria-hidden="true">
+                      <span className="expense-row__amount">{amount}</span>
+                      <span className="expense-row__share">
+                        {row.yourShare === null
+                          ? s.notInSplit
+                          : s.yourShare(formatAmount(row.yourShare, row.currency))}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <Link className="button fab" to="/group/add">
+            <span aria-hidden="true">+</span> {s.add}
+          </Link>
+        </>
+      )}
+    </section>
+  );
+}

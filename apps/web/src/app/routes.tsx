@@ -1,9 +1,12 @@
 import type { RouteObject } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
+import { RequireMember } from './guards';
 import {
   Activity,
   AddExpense,
   CreateGroup,
+  EditExpense,
+  ExpenseDetail,
   Expenses,
   GroupHome,
   JoinLink,
@@ -34,15 +37,23 @@ export const routes: RouteObject[] = [
   {
     element: <AppShell withNav />,
     children: [
-      { path: '/group', element: <GroupHome /> },
-      { path: '/group/add', element: <AddExpense /> },
-      { path: '/group/settle', element: <SettleUp /> },
-      { path: '/expenses', element: <Expenses /> },
-      { path: '/activity', element: <Activity /> },
-      { path: '/summaries', element: <Summaries /> },
-      { path: '/more', element: <More /> },
-      { path: '/more/members', element: <Members /> },
-      { path: '/more/settings', element: <Settings /> },
+      {
+        // Group screens need a known group and a chosen member.
+        element: <RequireMember />,
+        children: [
+          { path: '/group', element: <GroupHome /> },
+          { path: '/group/add', element: <AddExpense /> },
+          { path: '/group/settle', element: <SettleUp /> },
+          { path: '/expenses', element: <Expenses /> },
+          { path: '/expenses/:expenseId', element: <ExpenseDetail /> },
+          { path: '/expenses/:expenseId/edit', element: <EditExpense /> },
+          { path: '/activity', element: <Activity /> },
+          { path: '/summaries', element: <Summaries /> },
+          { path: '/more', element: <More /> },
+          { path: '/more/members', element: <Members /> },
+          { path: '/more/settings', element: <Settings /> },
+        ],
+      },
     ],
   },
   {

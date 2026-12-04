@@ -11,6 +11,6 @@ export default defineConfig({
   },
   server: {
     // Local API during development. The browser only talks to its own origin.
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/v1': 'http://localhost:3000' },
   },
 });

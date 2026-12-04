@@ -32,7 +32,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
     navigateFallback: '/index.html',
     // Never serve the app shell for API calls.
-    navigateFallbackDenylist: [/^\/api\//],
+    navigateFallbackDenylist: [/^\/v1\//],
     cleanupOutdatedCaches: true,
     clientsClaim: false,
     skipWaiting: false,
