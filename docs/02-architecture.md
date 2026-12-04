@@ -150,7 +150,7 @@ A 128-bit random token needs no slow hash. SHA-256 gives a direct index lookup.
 | Link rotated | The token hash is replaced in one transaction. The old token gets 401 at once. Every grant is revoked. The rotating device keeps a new grant. The group PIN budget is refilled. |
 | Wrong PIN | One token from the PIN budget of the IP and of the group. A right PIN gives the token back. |
 
-A device makes a new token or grant and saves it in `next_token` or `next_grant` before the call. A lost answer cannot lose the key: on the next 401 or 403 the device tries the saved pair and keeps it when the server accepts it. A rotation retry with the new token as Bearer is a no-op success.
+A device makes a new token or grant and saves it in `next_token` or `next_grant` before the call. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. A rotation retry with the new token as Bearer is a no-op success.
 
 ```mermaid
 sequenceDiagram
