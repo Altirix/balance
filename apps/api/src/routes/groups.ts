@@ -58,7 +58,8 @@ type GroupResponseJson = Omit<GroupResponse, 'id'> & { id: string };
 export const GROUP_EXISTS_CODE = 'group_exists';
 
 /** Fixed text of the 409. */
-export const GROUP_CONFLICT_MESSAGE = 'This group could not be created. Make a new link and try again.';
+export const GROUP_CONFLICT_MESSAGE =
+  'This group could not be created. Make a new link and try again.';
 
 /** Error code of a create without a canonical group token in the Authorization header. */
 export const INVALID_TOKEN_CODE = 'invalid_token';
@@ -109,10 +110,7 @@ export function groupRoutes(
   });
 
   /** Runs one group create. Returns the response and how it ended, for the budgets. */
-  async function createGroupRoute(
-    c: Context,
-    token: string,
-  ): Promise<[Response, CreateOutcome]> {
+  async function createGroupRoute(c: Context, token: string): Promise<[Response, CreateOutcome]> {
     const parsed = await parseJsonBody(c, CreateGroupRequest);
     if (!parsed.ok) return [parsed.response, 'rejected'];
     const [event, creator, ...others] = parsed.data.events;

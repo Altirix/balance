@@ -51,7 +51,8 @@ export function unauthorized(c: Context): Response {
 export function groupAuth(db: Database, limits?: Pick<RateLimits, 'chargeAuthFailure'>) {
   const reject = (c: Context): Response => {
     const budget = limits?.chargeAuthFailure(c);
-    if (budget !== undefined && !budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
+    if (budget !== undefined && !budget.allowed)
+      return tooManyRequests(c, budget.retryAfterSeconds);
     return unauthorized(c);
   };
   return createMiddleware<GroupAuthEnv>(async (c, next) => {

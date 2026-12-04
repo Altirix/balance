@@ -42,6 +42,9 @@ describe('sync bodies', () => {
       conflict: false,
       code: null,
       reason: null,
+      entity_version: null,
+      server_ts: null,
+      clock_ahead: false,
     };
     expect(PushResponse.safeParse({ results: [ok], head_seq: 9 }).success).toBe(true);
     expect(PushResponse.safeParse({ results: [ok] }).success).toBe(false);

@@ -91,14 +91,20 @@ describe('security env keys', () => {
   });
 
   it('the shipped api.env.example starts in the Caddy topology once passwords are set', () => {
-    const text = readFileSync(new URL('../../../../config/api.env.example', import.meta.url), 'utf8');
+    const text = readFileSync(
+      new URL('../../../../config/api.env.example', import.meta.url),
+      'utf8',
+    );
     const env: Record<string, string> = {};
     for (const line of text.split('\n')) {
       const m = /^([A-Z_]+)=(.*)$/.exec(line);
       if (m?.[1] !== undefined) env[m[1]] = m[2] ?? '';
     }
     expect(env.TRUSTED_PROXY_HOPS).toBe('1');
-    const c = loadConfig({ ...env, DATABASE_URL: 'postgres://balance:s3cret-x@postgres:5432/balance' });
+    const c = loadConfig({
+      ...env,
+      DATABASE_URL: 'postgres://balance:s3cret-x@postgres:5432/balance',
+    });
     expect(c.trustedProxyHops).toBe(1);
     expect(c.host).toBe('0.0.0.0');
     expect(env.CORS_ALLOWED_ORIGINS).toBeUndefined();

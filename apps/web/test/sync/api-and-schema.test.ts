@@ -31,7 +31,17 @@ describe('pushEvents', () => {
     const fetchMock = vi.fn(async () =>
       json({
         results: [
-          { id: e.id, status: 'inserted', seq: 6, conflict: false, code: null, reason: null },
+          {
+            id: e.id,
+            status: 'inserted',
+            seq: 6,
+            conflict: false,
+            code: null,
+            reason: null,
+            entity_version: null,
+            server_ts: null,
+            clock_ahead: false,
+          },
         ],
         head_seq: 6,
       }),
@@ -60,6 +70,9 @@ describe('pushEvents', () => {
               conflict: false,
               code: 'UNKNOWN_ENTITY',
               reason: 'r',
+              entity_version: null,
+              server_ts: null,
+              clock_ahead: false,
             },
           ],
           head_seq: 5,

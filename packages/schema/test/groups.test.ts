@@ -121,6 +121,9 @@ describe('group responses', () => {
       conflict: false,
       code: null,
       reason: null,
+      entity_version: null,
+      server_ts: null,
+      clock_ahead: false,
     };
     const created = { group_id: groupId, head_seq: 1, results: [result] };
     expect(CreateGroupResponse.safeParse(created).success).toBe(true);

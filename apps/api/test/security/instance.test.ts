@@ -10,7 +10,10 @@ import { eventStorageBytes } from '../../src/security/quota';
 import { INSTANCE_USAGE_TTL_SECONDS } from '../../src/security/instance';
 
 const FULL = {
-  error: { code: 'instance_full', message: 'This server is full and accepts no new data right now.' },
+  error: {
+    code: 'instance_full',
+    message: 'This server is full and accepts no new data right now.',
+  },
 };
 
 let t: TestDb;
@@ -99,10 +102,7 @@ describe('instance storage cap (approximate)', () => {
     const g = await createGroup(app);
     expect((await push(app, g, [oneMember(g, 'M1')])).status).toBe(200);
     // Another process fills the disk. This process does not see it until the interval passes.
-    await t.db
-      .update(groups)
-      .set({ storageBytes: 1_000_000 })
-      .where(eq(groups.id, g.id));
+    await t.db.update(groups).set({ storageBytes: 1_000_000 }).where(eq(groups.id, g.id));
     expect((await push(app, g, [oneMember(g, 'M2')])).status).toBe(200);
     clock += (INSTANCE_USAGE_TTL_SECONDS + 1) * 1000;
     expect((await push(app, g, [oneMember(g, 'M3')])).status).toBe(413);

@@ -10,7 +10,7 @@ const MAX_YEAR = 9999;
 /** True when a string can go into a Postgres text or jsonb value: no lone surrogate, no NUL. */
 function textIsStorable(s: string): boolean {
   // With the u flag a valid surrogate pair is one code point, so \p{Cs} matches a lone surrogate only.
-  return !/[\p{Cs}\u0000]/u.test(s);
+  return !s.includes('\u0000') && !/\p{Cs}/u.test(s);
 }
 
 /** Walks a JSON value with an explicit stack (no recursion limit) and checks keys and strings. */

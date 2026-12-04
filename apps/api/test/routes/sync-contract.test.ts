@@ -2,22 +2,11 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId, type ClientEvent } from '@balance/schema';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
-import {
-  appendEvents,
-  createGroupWithEvents,
-  EventsRejectedError,
-} from '../../src/db/event-store';
+import { appendEvents, createGroupWithEvents, EventsRejectedError } from '../../src/db/event-store';
 import { groups } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
-import {
-  createGroup,
-  limitsWith,
-  makeApp,
-  oneMember,
-  pull,
-  push,
-} from '../security/helpers';
+import { createGroup, limitsWith, makeApp, oneMember, pull, push } from '../security/helpers';
 import { PushRejectedResponseWire, PushResponseWire } from '../wire';
 
 let t: TestDb;
@@ -227,7 +216,9 @@ describe('database data exceptions that get through are a 4xx, other errors a 50
   });
 
   it('also finds the code on the cause of a wrapped error', async () => {
-    const wrapped = Object.assign(new Error('Failed query: insert ...'), { cause: dbError('22P05') });
+    const wrapped = Object.assign(new Error('Failed query: insert ...'), {
+      cause: dbError('22P05'),
+    });
     const app = makeApp(t, limitsWith(), { stateLoader: failingLoader(wrapped) });
     const g = await createGroup(makeApp(t, limitsWith()));
     expect((await push(app, g, [oneMember(g, 'M1')])).status).toBe(422);

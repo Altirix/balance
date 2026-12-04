@@ -227,6 +227,9 @@ describe('every list has an item bound that aborts before items are parsed', () 
       conflict: false,
       code: null,
       reason: null,
+      entity_version: null,
+      server_ts: null,
+      clock_ahead: false,
     };
     expectOnlyTooBig(
       PushResponse,

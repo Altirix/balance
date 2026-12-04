@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import {
-  GroupResponse,
-  newId,
-  StoredEvent,
-} from '@balance/schema';
+import { GroupResponse, newId, StoredEvent } from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
