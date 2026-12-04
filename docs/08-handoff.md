@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-04, M3 wave 1 verified, wave 2 running.
+Last update: 2026-12-04, M3 waves 1 and 2 verified. The security review (M3-14) is next.
 
 ## 1. Where the work is
 
@@ -38,12 +38,12 @@ M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/
 | M3-01 | Rate provider adapter (Frankfurter), `apps/worker`, `GET /v1/rates` | Sonnet | Done, verified. The live provider was NOT reached (the container proxy blocks it). | Confirm the response shape on first deploy |
 | M3-09 | Attachment upload API | Sonnet | Done, verified | Nothing |
 | M3-04 | Provisional offline rates, settlement rate check, `rate_date`, I13 in core | Opus | Done, verified | Nothing |
-| M3-07 | Conflict resolution and notice, with M3-13 Playwright | Opus | In flight | Verify or redo |
-| M3-05 | Multi-currency UI | Sonnet | In flight | Verify or redo |
-| M3-10 | Attachment UI and upload queue | Sonnet | Built. 37 own tests and 2 end-to-end specs pass by the agent. Full check waits for wave 2. | Run the full check set |
+| M3-07 | Conflict resolution and notice, with M3-13 Playwright | Opus | Done, verified | Nothing |
+| M3-05 | Multi-currency UI | Sonnet | Done, verified. The recurring bill form still allows the group currency only. | Open the recurring form to other currencies (see section 6) |
+| M3-10 | Attachment UI and upload queue | Sonnet | Done, verified | Nothing |
 | M3-02 | Second rate provider | Sonnet | Deferred. Decision O5 is open and one provider works. | Ask the product owner |
-| M3-12 | Property tests for conversion, worker garbage collection, foreign currency recurring bills | Sonnet | Built. 921 core and worker tests pass by the agent. No defect found. Full check waits for wave 2. | Run the full check set |
-| M3-13 | Playwright: two offline devices, conflict, reconnect | Opus | In flight with M3-07 | Verify or redo |
+| M3-12 | Property tests for conversion, worker garbage collection, foreign currency recurring bills | Sonnet | Done, verified. No defect found. | Nothing |
+| M3-13 | Playwright: two offline devices, conflict, reconnect | Opus | Done, verified | Nothing |
 | M3-14 | Security review: upload, SSE, quota, rate adapter | Opus | Not started | Last. Fix every High finding. |
 
 ### In flight means this
@@ -59,7 +59,7 @@ flowchart TD
     E --> B
 ```
 
-Database migrations: 0001 to 0004 exist. M3-01 and M3-09 each add one. Check `apps/api/drizzle/meta/_journal.json` for a clean order after both land.
+Database migrations: 0001 to 0006 exist, in a clean order.
 
 ### Known gaps from M2
 
@@ -114,7 +114,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-04, M3 wave 1: 1788 unit tests in 137 files, 20 of 20 end-to-end. |
+| Last full green run | 2026-12-04, M3 wave 2: 1984 unit tests in 153 files, 27 of 27 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -149,6 +149,10 @@ Start when M2 is closed.
 | Photo limits | The per-expense photo limit (5) is a web constant only. The server has no such limit. The client cannot read the group photo quota, so settings show no counter. | Small schema and API change |
 | Settlement photos | The photo section supports settlements. The settlement form does not use it yet. | Small web change |
 | Rate date on recurring runs | `buildOccurrenceExpense` takes rate and source only. A foreign currency run stores no `rate_date`. | Small core fix |
+| Recurring bills in other currencies | The worker posts them. The web form does not offer them yet. Reuse the currency picker with no rate section. | Small web change |
+| Stale rate confirmation | An expense whose date changed but whose amount did not accepts a confirmation with the rate of the old date. Core checks only that rate and amounts agree. | Core rule, Opus |
+| Restore other version | It brings back the whole other version, so it also undoes fields that the winner changed. The dialog lists every field. | Product owner |
+| Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
 | Worker env change | The worker now needs `OBJECT_STORAGE_*` keys, or `ATTACHMENT_GC_ENABLED=false`. | Operator note in `deploy/README.md` |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |

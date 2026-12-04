@@ -390,6 +390,8 @@ describe('Restore other version in the conflict notice', () => {
     });
     expect(ben.conflict).toBe(true);
     await log.save();
+    // This device made Ana's replaced version, so it gets the notice with the restore (D07).
+    await getDb().meta.put({ key: 'device_id', value: 'device-of-ana' });
     await getDb().conflicts.add({
       event_id: ben.id,
       group_id: log.groupId,
