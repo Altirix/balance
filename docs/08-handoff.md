@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-04, M2 closed, M3 wave 1 running.
+Last update: 2026-12-04, M3 wave 1 verified, wave 2 running.
 
 ## 1. Where the work is
 
@@ -34,16 +34,16 @@ M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/
 | M3-11 | Currency name and symbol list | Haiku | Done, verified | A human check of names and symbols before release |
 | M3-08 | Image resize and metadata removal | Sonnet | Done, verified | Nothing |
 | M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | Done, verified. 975 core and schema tests. | Nothing |
-| M3-06 | Pull cursor and Server-Sent Events | Opus | In flight | Verify or redo |
-| M3-01 | Rate provider adapter (Frankfurter), `apps/worker`, `GET /v1/rates` | Sonnet | Built. Own tests pass. The full check set waits for M3-06 to finish. The live provider was NOT reached (the container proxy blocks it). | Run the full check set. Confirm the response shape on first deploy. |
-| M3-09 | Attachment upload API | Sonnet | Built. Own tests pass. The full check set waits for M3-06 to finish. | Run the full check set |
-| M3-04 | Provisional offline rates, settlement rate check, `rate_date`, I13 in core | Opus | Built. Own tests pass. The full check set waits for M3-06 to finish. | Run the full check set |
-| M3-07 | Conflict resolution and notice | Opus | Not started | After M3-06. Much exists from M1. Confirm first. |
-| M3-05 | Multi-currency UI | Sonnet | Not started | After M3-03 and M3-01. Show the plain code when `currencyByCode` finds no entry. |
-| M3-10 | Attachment UI | Sonnet | Not started | After M3-09. Use `prepareImage`. |
-| M3-02 | Second rate provider | Sonnet | Not started | Needs decision O5. If still open, pick one and record it. |
-| M3-12 | Property tests for conversion | Sonnet | Not started | After M3-03 |
-| M3-13 | Playwright: two offline devices, conflict, reconnect | Sonnet | Not started | After M3-07 |
+| M3-06 | Pull cursor and Server-Sent Events | Opus | Done, verified. The Postgres LISTEN path was not run against a real Postgres. | Test on first deploy |
+| M3-01 | Rate provider adapter (Frankfurter), `apps/worker`, `GET /v1/rates` | Sonnet | Done, verified. The live provider was NOT reached (the container proxy blocks it). | Confirm the response shape on first deploy |
+| M3-09 | Attachment upload API | Sonnet | Done, verified. The worker does not call `collectOrphanAttachments` yet. | Wire garbage collection into the worker (in flight with M3-12) |
+| M3-04 | Provisional offline rates, settlement rate check, `rate_date`, I13 in core | Opus | Done, verified | Nothing |
+| M3-07 | Conflict resolution and notice, with M3-13 Playwright | Opus | In flight | Verify or redo |
+| M3-05 | Multi-currency UI | Sonnet | In flight | Verify or redo |
+| M3-10 | Attachment UI | Sonnet | In flight | Verify or redo |
+| M3-02 | Second rate provider | Sonnet | Deferred. Decision O5 is open and one provider works. | Ask the product owner |
+| M3-12 | Property tests for conversion, plus worker garbage collection wiring | Sonnet | In flight | Verify or redo |
+| M3-13 | Playwright: two offline devices, conflict, reconnect | Opus | In flight with M3-07 | Verify or redo |
 | M3-14 | Security review: upload, SSE, quota, rate adapter | Opus | Not started | Last. Fix every High finding. |
 
 ### In flight means this
@@ -67,7 +67,6 @@ Database migrations: 0001 to 0004 exist. M3-01 and M3-09 each add one. Check `ap
 |---|---|
 | `activeDaysIn` | It lives in `apps/worker/src/roster.ts`. It fits better in core. |
 | Worker image | The compose worker service has no image yet. |
-| Worker posts | Devices see them only at the next pull, until M3-06. |
 
 ## 3. Rules for the orchestrator
 
@@ -116,7 +115,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-04, close of M2: 394 API, worker and schema tests, 349 web tests, 19 of 19 end-to-end. Core ran green before the M3-03 work started. |
+| Last full green run | 2026-12-04, M3 wave 1: 1788 unit tests in 137 files, 20 of 20 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
