@@ -36,6 +36,7 @@ export { getRecord } from './records';
 export {
   expenseMemberIds,
   splitMemberIds,
+  validateBaseMatchesRate,
   validateExpenseInvariants,
   validateMemberPeriods,
   validateSharesMatchSplit,

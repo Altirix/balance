@@ -2,7 +2,7 @@ import { isIP } from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { GroupAuthEnv } from '../auth/group-auth';
-import type { LimitsConfig, RateBudget, WorkSlots } from '../config';
+import type { LimitsConfig, RateBudget } from '../config';
 import { errorBody } from '../http/errors';
 import { createWorkGate } from './work-gate';
 

@@ -1,4 +1,8 @@
 import type { ExpenseCreatedPayload, MemberPeriod, Payer, Share, Split } from '@balance/schema';
+import { convertMinor } from '../fx/convert';
+import { FxError } from '../fx/errors';
+import { allocateBaseLines } from '../fx/lines';
+import { formatRate, parseRate, type DecimalRate } from '../fx/rate';
 import { isCurrencyCode } from '../money/currency';
 import { computeShares } from '../split/compute';
 import { SplitError } from '../split/errors';
@@ -110,7 +114,7 @@ function checkLines(
 
 /**
  * Checks the cross-field money rules of one expense: I04, I05, I07, I11, I12, I14, I15,
- * and SHARES_MATCH_SPLIT.
+ * SHARES_MATCH_SPLIT, and BASE_MATCHES_RATE (only with a base currency).
  * Payer base amounts must also sum to the base amount, so balances sum to 0 (I17).
  * Returns the violations; an empty list means valid.
  */
@@ -136,6 +140,9 @@ export function validateExpenseInvariants(
     if (expense.base_amount !== expense.amount || lines.some((l) => l.base_amount !== l.amount)) {
       out.push({ invariant: 'I12', message: 'base amounts differ from amounts in base currency' });
     }
+  }
+  if (options.baseCurrency !== undefined) {
+    out.push(...validateBaseMatchesRate(expense, options.baseCurrency));
   }
   const splitViolations = validateSplitInvariants(expense.split, expense.amount);
   out.push(...splitViolations);
@@ -176,6 +183,84 @@ export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): Invari
       message: `shares do not match the ${expense.split.method} split: ${parts.join('; ')}`,
     },
   ];
+}
+
+function baseLinesMismatch(
+  label: string,
+  expense: ExpenseCreatedPayload,
+  lines: readonly (Share | Payer)[],
+): string | null {
+  // Wrong sums are I04 or I05 already, and allocation needs a valid weight set.
+  if (total(lines.map((l) => l.amount)) !== BigInt(expense.amount)) return null;
+  if (total(lines.map((l) => l.base_amount)) !== BigInt(expense.base_amount)) return null;
+  let expected;
+  try {
+    expected = allocateBaseLines(expense.amount, expense.base_amount, lines);
+  } catch (error) {
+    if (error instanceof FxError) return null;
+    throw error;
+  }
+  const wrong = expected.filter(
+    (e, i) => (lines[i] as Share | Payer).base_amount !== e.base_amount,
+  );
+  if (wrong.length === 0) return null;
+  const stored = new Map<string, number>(lines.map((l) => [l.member_id, l.base_amount]));
+  const parts = wrong.map(
+    (e) => `${e.member_id} ${String(stored.get(e.member_id))}, not ${e.base_amount}`,
+  );
+  return `${label} base amounts are not the allocation of the base amount: ${parts.join('; ')}`;
+}
+
+/**
+ * Checks BASE_MATCHES_RATE (D11, 04 Algorithms section 4.3, I12): the stored rate is a usable
+ * rate (`parseRate`: positive, at most 10 significant digits, inside the schema rate limits);
+ * between equal currencies it is 1; else `base_amount == convertMinor(amount, rate)`, and the
+ * payer and share base amounts are `allocate(base_amount)` in proportion to the original lines.
+ * The rule is the same for every rate source: a provisional rate (D13) is stored on the expense
+ * like the others, so its base values must follow from it until `expense.rate_confirmed`
+ * replaces both. Between equal currencies the base values are I12's, so they are not repeated.
+ * Unknown currencies are I11's and are skipped here.
+ */
+export function validateBaseMatchesRate(
+  expense: ExpenseCreatedPayload,
+  baseCurrency: string,
+): InvariantViolation[] {
+  if (!isCurrencyCode(expense.currency) || !isCurrencyCode(baseCurrency)) return [];
+  const violation = (message: string): InvariantViolation[] => [
+    { invariant: 'BASE_MATCHES_RATE', message },
+  ];
+  let rate: DecimalRate;
+  try {
+    rate = parseRate(expense.rate);
+  } catch (error) {
+    if (error instanceof FxError) return violation(`rate is not usable: ${error.message}`);
+    throw error;
+  }
+  if (expense.currency === baseCurrency) {
+    const one = rate.mantissa === 1n && rate.scale === 0;
+    return one ? [] : violation('rate between equal currencies is not 1');
+  }
+  let expected: number;
+  try {
+    expected = convertMinor(expense.amount, rate, expense.currency, baseCurrency);
+  } catch (error) {
+    if (error instanceof FxError) return violation(`amount cannot convert: ${error.message}`);
+    throw error;
+  }
+  if (expense.base_amount !== expected) {
+    return violation(
+      `base amount ${expense.base_amount} is not ${expected} at rate ${formatRate(rate)}`,
+    );
+  }
+  const out: InvariantViolation[] = [];
+  for (const [label, lines] of [
+    ['payers', expense.payers],
+    ['shares', expense.shares],
+  ] as const) {
+    const message = baseLinesMismatch(label, expense, lines);
+    if (message !== null) out.push({ invariant: 'BASE_MATCHES_RATE', message });
+  }
+  return out;
 }
 
 /** Checks I10: each leave date is on or after its join date, and periods do not overlap. */

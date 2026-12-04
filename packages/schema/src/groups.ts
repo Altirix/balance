@@ -161,8 +161,6 @@ export const PIN_REQUIRED_CODE = 'pin_required';
 export const PIN_INCORRECT_CODE = 'pin_incorrect';
 /** Error code (409): the PIN changed while the request ran. Ask again. */
 export const PIN_CHANGED_CODE = 'pin_changed';
-/** Error code (409): too many devices hold a grant. A PIN change starts the list again. */
-export const PIN_DEVICES_FULL_CODE = 'pin_devices_full';
 /** Error code (409): the new group token is already in use. Make another one. */
 export const TOKEN_IN_USE_CODE = 'token_in_use';
 

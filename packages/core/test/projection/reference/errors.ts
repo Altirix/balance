@@ -14,7 +14,8 @@ export type InvariantId =
   | 'I14'
   | 'I15'
   | 'I17'
-  | 'SHARES_MATCH_SPLIT';
+  | 'SHARES_MATCH_SPLIT'
+  | 'BASE_MATCHES_RATE';
 
 /** One failed invariant check. */
 export interface InvariantViolation {

@@ -75,7 +75,10 @@ function webpSize(bytes: Uint8Array): Size | null {
   }
   if (kind === 'VP8L' && bytes[20] === 0x2f) {
     const bits =
-      ((bytes[21] ?? 0) | ((bytes[22] ?? 0) << 8) | ((bytes[23] ?? 0) << 16) | ((bytes[24] ?? 0) << 24)) >>>
+      ((bytes[21] ?? 0) |
+        ((bytes[22] ?? 0) << 8) |
+        ((bytes[23] ?? 0) << 16) |
+        ((bytes[24] ?? 0) << 24)) >>>
       0;
     return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
   }

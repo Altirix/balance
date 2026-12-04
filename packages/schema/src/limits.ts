@@ -79,6 +79,27 @@ export const MAX_TIME_ZONE_LENGTH = 64;
 /** Largest length of a rate decimal string. */
 export const MAX_RATE_LENGTH = 32;
 
+/**
+ * Smallest usable exchange rate is 10 to this power (04 Algorithms section 4.2). A chosen guard
+ * against absurd rates: it matches the smallest step of the `numeric(20,10)` rate column.
+ * Checked in core (`parseRate`), not by the `Rate` schema.
+ */
+export const MIN_RATE_POWER_OF_TEN = -10;
+
+/**
+ * Every usable exchange rate is below 10 to this power (04 Algorithms section 4.2). A chosen guard
+ * against absurd rates: it matches the 10 integer digits of the `numeric(20,10)` rate column.
+ * Checked in core (`parseRate`), not by the `Rate` schema.
+ */
+export const MAX_RATE_POWER_OF_TEN = 10;
+
+/**
+ * Most calendar days that a rate lock looks back from the expense date for a published rate
+ * (D12: weekends and holidays). A chosen guard: the longest ECB gap (Good Friday to Easter
+ * Monday) is 4 days.
+ */
+export const MAX_RATE_LOOKBACK_DAYS = 7;
+
 /** Largest length of a device ID. */
 export const MAX_DEVICE_ID_LENGTH = 64;
 

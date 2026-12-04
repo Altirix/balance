@@ -162,13 +162,25 @@ Limits of PIN requests. Values are in `config/limits.json`.
 | 3 | `pinCheckPerIp`, `pinCheckPerGroup`: every request that runs scrypt | 429 |
 | 4 | `pinAttemptPerIp`, `pinAttemptPerGroup`: wrong PINs | 429 |
 
-The unlock bucket is not the push bucket of the group, so a stranger with the link cannot stop the sync of members (F3). The four PIN budgets fail closed: they never forget a bucket in use, and when `maxTrackedKeys` buckets are in use a new key gets 429. The API sets `requestTimeout` and `headersTimeout` from `API_REQUEST_TIMEOUT_SECONDS` and `API_HEADERS_TIMEOUT_SECONDS` (30 s each).
+The unlock bucket is not the push bucket of the group. So a stranger with the link cannot stop the sync of members (F3). The four PIN budgets fail closed. They never forget a bucket in use. When `maxTrackedKeys` buckets are in use, a new key gets 429.
+
+| Setting in `config/api.env` | Default | Node server option |
+|---|---|---|
+| `API_REQUEST_TIMEOUT_SECONDS` | 30 | `requestTimeout` |
+| `API_HEADERS_TIMEOUT_SECONDS` | 30 | `headersTimeout` |
 
 The recurring worker writes through the same append path with an explicit server caller. It has no client credential to check.
 
-A device makes a new token or grant and saves it in `next_token` or `next_grant` before the call, with `next_call_until`. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. It drops the pair only when the server refuses a check sent after the server answered the call, or after `next_call_until` (60 s). A check sent earlier may reach the server before the change commits. A rotation retry with the new token as Bearer is a no-op success.
+A device makes a new token or grant before the call. It saves it in `next_token` or `next_grant`, with `next_call_until`. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. A refusal drops the pair only in two cases:
 
-"Leave group on this device" deletes the group row, its log, outbox, projections, conflicts, attachments and files (by `group_id`, client schema version 3), and its sync lock row.
+| Case | Why it is safe |
+|---|---|
+| The check was sent after the server answered the call | The change has committed or never will. |
+| The check was sent after `next_call_until` (60 s) | The call cannot still run. |
+
+A check sent earlier may reach the server before the change commits. A rotation retry with the new token as Bearer is a no-op success.
+
+"Leave group on this device" deletes the group row, log, outbox, projections, and conflicts. It also deletes attachments and files by `group_id` (client schema version 3) and the sync lock row.
 
 ```mermaid
 sequenceDiagram
@@ -529,7 +541,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Group link leak (chat forward, screenshot) | PIN option (D03). Immutable log and rollback undo damage (D05). Activity log shows device IDs. A member can rotate the link (D26). |
 | Token leak by URL path, query, or Referer | Token only in the fragment. `Referrer-Policy: no-referrer`. Fragment removed after load. API reads token only from header. Logs redact `Authorization`. |
 | Token brute force | 128-bit random token. Rate limit on failed auth for each IP. Same 401 for all failures. |
-| PIN brute force | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP (`config/limits.json`). A device with a grant never needs the budget, so a stranger cannot lock it out. Rotation refills the group budget. PIN hash with scrypt and a salt. Constant-time compares. |
+| PIN brute force and hash load | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP. Every PIN check also uses a budget that is never given back, and a few hashes run at once (`config/limits.json`, section 4a). The PIN budgets fail closed. A device with a grant never needs them, so a stranger cannot lock it out. Rotation refills the group budgets. PIN hash with scrypt and a salt, off the main thread. Constant-time compares. |
 | Upload abuse | Max 2 MB for each file. Magic byte check for WebP and JPEG. Group storage quota (D25). `X-Content-Type-Options: nosniff`. Files served with `Content-Disposition: attachment` unless image. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Cells that start with `=`, `+`, `-`, `@` get a leading quote. |

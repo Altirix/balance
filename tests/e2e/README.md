@@ -17,6 +17,7 @@ These tests run the real web app against the real API. Two browser contexts act 
 | 11 roster and presets | Chloe's last day is set. A later expense leaves her out and a preset drops and rescales. The old expense and her balance stay. Both phones agree. |
 | 12 PIN and new link | A sets a PIN and gets a new link. The old link gets 401. Offline B comes back held, pastes the new link, enters the PIN, and its waiting expense syncs to A. |
 | 13 recurring catch-up | A monthly bill posts three missed runs on a worker tick. Both phones show three expenses in date order and balances that sum to zero. A second tick adds nothing. A paused bill adds nothing. After a resume date, the next run posts once. |
+| 14 image pipeline | A photo with EXIF orientation, GPS, XMP, and a comment comes out upright, at most 1600 px, WebP, with no metadata. Small photos are not scaled up. PNG alpha is kept. Bad input gets typed errors. The canvas, Image, and JPEG fallbacks work. The test loads the module from source through `page.route` under the real CSP. |
 
 The harness builds the web app. It starts the API on in-memory PGlite and a static server on random ports.
 The static server sends the real security headers from `config/security-headers.caddy`.

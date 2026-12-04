@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { newGroupToken } from '../../src/auth/token';
 import { newId } from '@balance/schema';
 import { DEFAULT_LIMITS } from '../../src/config';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   createRateLimiter,
   createRateLimits,
@@ -547,10 +547,7 @@ describe('proxy header', () => {
 
 describe('PIN work (R1)', () => {
   /** Runs `body` with a real Hono context of one request from `ip`. */
-  async function withContext<T>(
-    ip: string,
-    body: (c: Parameters<Parameters<Hono['get']>[1]>[0]) => T,
-  ): Promise<T> {
+  async function withContext<T>(ip: string, body: (c: Context) => T): Promise<T> {
     let out: T | undefined;
     const app = new Hono();
     app.get('/x', (c) => {
