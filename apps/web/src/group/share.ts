@@ -1,10 +1,10 @@
-import { buildGroupLink } from '../../group/link';
+import { buildGroupLink } from './link';
 
 export type ShareResult = 'shared' | 'cancelled' | 'copied' | 'failed';
 
 /**
- * Share the group link with the share sheet when the browser has one, else copy it.
- * This repeats the logic of the create-group share step; merge them when convenient.
+ * Share the group link with the share sheet when the browser has one, else copy it. The one
+ * place that shares a group link outside the create-group share step, which has its own buttons.
  */
 export async function shareGroupLink(
   groupId: string,

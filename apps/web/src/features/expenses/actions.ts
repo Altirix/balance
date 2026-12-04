@@ -38,7 +38,10 @@ export function addExpense(
   return queue(
     who,
     (deviceId) =>
-      buildExpenseCreated({ groupId: who.groupId, deviceId, memberId: who.memberId }, payload),
+      buildExpenseCreated(
+        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+        payload,
+      ),
     undefined,
     db,
   );
@@ -56,7 +59,7 @@ export function updateExpense(
     who,
     (deviceId) =>
       buildExpenseUpdated(
-        { groupId: who.groupId, deviceId, memberId: who.memberId },
+        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
         expenseId,
         baseVersion,
         payload,
@@ -77,7 +80,7 @@ export function deleteExpense(
     who,
     (deviceId) =>
       buildExpenseDeleted(
-        { groupId: who.groupId, deviceId, memberId: who.memberId },
+        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
         expenseId,
         baseVersion,
       ),

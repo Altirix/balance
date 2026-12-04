@@ -5,7 +5,24 @@ Method: code reading plus proof scripts. The scripts run the real modules (Hono 
 
 ## Result in one line
 
-M1 exit criterion "Security review has no open high finding" is **not met**. There are 3 open High findings. All three are denial of service. None exposes group data or tokens.
+M1 exit criterion "Security review has no open high finding" is **met** after the fix round below. The review found 3 High findings. All three were denial of service. None exposed group data or tokens.
+
+### Fix round
+
+| ID | Severity | State | Fix |
+|---|---|---|---|
+| F1 | High | Closed | The `Rate` schema checks length first and uses a linear pattern. |
+| F2 | High | Closed | The fold is linear. 100,000 events fold in 0.64 s (before: about 1 hour). The server cache has count and byte caps. |
+| F3 | High | Closed | A valid token is never refused for failed attempts from the same IP. Proxy hops are explicit (`TRUSTED_PROXY_HOPS`). |
+| F4 | Medium | Closed | Time zones are checked. The client falls back to UTC. |
+| F5 | Medium | Closed | Instance caps for groups and storage (`config/limits.json`). |
+| F6, F7, F8, F10, F13, F15 to F19 | Low, Info | Closed | Schema and API hardening. See the commit log. |
+| F9 | Low | Open | Pin CI actions and container images by digest. |
+| F11 | Low | Open | "Leave group on this device" (planned with M2-14). |
+| F12 | Info | Open | More privacy guards: email schema test, ad and analytics dependency lint. |
+| F14 | Info | Accepted | Reason is in the finding. |
+
+The findings below show the state at review time.
 
 ## 1. Findings table
 

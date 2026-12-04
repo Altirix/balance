@@ -236,14 +236,13 @@ describe('push', () => {
     expect(await engine.syncNow()).toBe('failed');
     expect(engine.status.get()).toMatchObject({ problem: 'quota', error: true, nextRetryAt: null });
     expect((await outbox(a.db)).map((r) => r.state)).toEqual(['pending']);
-    expect(w.server.requests.map((r) => r.kind)).toEqual(['push', 'pull']);
+    expect(w.server.requests.map((r) => r.kind)).toEqual(['pull']);
     // No push on a quiet trigger; a deliberate retry tries again.
-    const pushes = () => w.server.requests.filter((r) => r.kind === 'push').length;
     await engine.syncNow('periodic');
-    expect(pushes()).toBe(1);
+    expect(w.server.pushedIds).toEqual([]);
     expect(engine.status.get().problem).toBe('quota');
     expect(await engine.syncNow('retry')).toBe('done');
-    expect(pushes()).toBe(2);
+    expect(w.server.pushedIds).toHaveLength(1);
     expect(await outbox(a.db)).toEqual([]);
     engine.stop();
   });

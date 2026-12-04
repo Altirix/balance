@@ -138,6 +138,14 @@ describe('add expense form', () => {
     expect(event.payload.shares.map((s) => s.amount)).toEqual([-250, -250, -250, -250]);
   });
 
+  it('the date field limits the year to the schema range', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    const date = await screen.findByLabelText(e.form.date);
+    expect(date).toHaveAttribute('min', '2000-01-01');
+    expect(date).toHaveAttribute('max', '2100-12-31');
+  });
+
   it('default participants follow the date: Dan joins on 15 Oct 2025', async () => {
     await seedWithDan();
     renderAt('/group/add');
