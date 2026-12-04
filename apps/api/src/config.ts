@@ -1,4 +1,12 @@
 import { readFileSync } from 'node:fs';
+import {
+  DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
+  DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
+  DEFAULT_UPLOAD_MAX_IN_FLIGHT,
+  DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
+  MAX_UPLOAD_BODY_DEADLINE_SECONDS,
+  MAX_UPLOAD_BUSY_RETRY_SECONDS,
+} from '@balance/schema';
 import { z } from 'zod';
 import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
 
@@ -335,6 +343,28 @@ const StreamLimitsSchema = z.strictObject({
   maxLifetimeSeconds: positiveInt.max(86_400).default(D.maxLifetimeSeconds),
 });
 
+/**
+ * Defaults of the optional `upload` section (security review M3-14, S1): slots for attachment
+ * bodies in flight and the body deadline. They match config/limits.json, which a test keeps in
+ * step.
+ */
+export const DEFAULT_UPLOAD_LIMITS = {
+  maxInFlight: DEFAULT_UPLOAD_MAX_IN_FLIGHT,
+  maxInFlightPerIp: DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
+  bodyDeadlineSeconds: DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
+  busyRetrySeconds: DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
+} as const;
+const U = DEFAULT_UPLOAD_LIMITS;
+/** The `upload` section. */
+const UploadLimitsSchema = z.strictObject({
+  maxInFlight: positiveInt.default(U.maxInFlight),
+  maxInFlightPerIp: positiveInt.default(U.maxInFlightPerIp),
+  bodyDeadlineSeconds: positiveInt
+    .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
+    .default(U.bodyDeadlineSeconds),
+  busyRetrySeconds: positiveInt.max(MAX_UPLOAD_BUSY_RETRY_SECONDS).default(U.busyRetrySeconds),
+});
+
 /** Schema of config/limits.json. Keys that start with an underscore are comments. */
 const LimitsSchema = z.strictObject({
   rate: z.strictObject({
@@ -372,6 +402,7 @@ const LimitsSchema = z.strictObject({
     })
     .default({ maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS }),
   stream: StreamLimitsSchema.default({ ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } }),
+  upload: UploadLimitsSchema.default({ ...DEFAULT_UPLOAD_LIMITS }),
 });
 
 /** Validated rate limits and group quota (D25). */
@@ -414,6 +445,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
   },
   sync: { maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS },
   stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },
+  upload: { ...DEFAULT_UPLOAD_LIMITS },
 };
 
 function stripComments(value: unknown): unknown {

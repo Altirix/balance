@@ -14,7 +14,15 @@ import { createMemoryStorage, type MemoryStorage } from '../../src/storage/memor
 import { StorageError, type ObjectStorage } from '../../src/storage/types';
 import * as f from '../attachments/fixtures';
 import { openTestDb, type TestDb } from '../db/helpers';
-import { createGroup, limitsWith, makeApp, push, oneMember, type Group } from '../security/helpers';
+import {
+  createGroup,
+  limitsWith,
+  makeApp,
+  push,
+  oneMember,
+  socket,
+  type Group,
+} from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import type { LimitsConfig } from '../../src/config';
 
@@ -559,7 +567,8 @@ describe('download', () => {
     expect(res.headers.get('content-type')).toBe('image/jpeg');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('content-disposition')).toBe('inline; filename="attachment.jpg"');
-    expect(res.headers.get('cache-control')).toBe('private, immutable');
+    // No HTTP cache (S6): "Leave group" cannot clear it.
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
     expect(res.headers.get('content-length')).toBe(String(file.length));
@@ -683,6 +692,165 @@ describe('other routes keep their body limit', () => {
       body: JSON.stringify({ events: [], pad: 'x'.repeat(1_100_000) }),
     });
     expect(res.status).toBe(413);
+  });
+});
+
+describe('upload memory: body slots and deadline (S1)', () => {
+  /** A body that sends `first` and then stalls until `finish` is called. Counts reads. */
+  function stalled(first: Uint8Array, rest: Uint8Array) {
+    let reads = 0;
+    let finish!: () => void;
+    const go = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let started!: () => void;
+    const reading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const body = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          reads += 1;
+          if (reads === 1) {
+            controller.enqueue(first);
+            started();
+            return;
+          }
+          await go;
+          if (rest.length > 0) controller.enqueue(rest);
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    return { body, finish, reading, reads: () => reads };
+  }
+
+  function putFrom(a: Hono, g: Group, id: string, file: Uint8Array, ip: string, body: unknown) {
+    return Promise.resolve(
+      a.request(
+        `/v1/groups/${g.id}/attachments/${id}`,
+        {
+          method: 'PUT',
+          headers: {
+            authorization: `Bearer ${g.token}`,
+            'content-type': 'image/webp',
+            [ATTACHMENT_SHA256_HEADER]: f.sha256(file),
+          },
+          body,
+          duplex: 'half',
+        } as RequestInit,
+        socket(ip),
+      ),
+    );
+  }
+
+  function withUpload(upload: Partial<LimitsConfig['upload']>): Hono {
+    const l = limitsWith();
+    return build({ ...l, upload: { ...l.upload, ...upload } });
+  }
+
+  it('answers 429 with Retry-After and reads no body byte when the process slots are full', async () => {
+    const a = withUpload({ maxInFlight: 2, maxInFlightPerIp: 10, busyRetrySeconds: 7 });
+    const g = await createGroup(a);
+    const file = f.webp();
+    const slow = [
+      stalled(file.slice(0, 10), file.slice(10)),
+      stalled(file.slice(0, 10), file.slice(10)),
+    ];
+    const ids = [newId(), newId()];
+    const pending = slow.map((s, i) => putFrom(a, g, ids[i]!, file, `198.51.100.${i + 1}`, s.body));
+    await Promise.all(slow.map((s) => s.reading));
+
+    const third = stalled(file, new Uint8Array(0));
+    const refused = await putFrom(a, g, newId(), file, '198.51.100.9', third.body);
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBe('7');
+    expect(await code(refused)).toBe('rate_limited');
+    expect(third.reads()).toBe(0);
+
+    // The slots come back when the stalled uploads end.
+    for (const s of slow) s.finish();
+    expect((await Promise.all(pending)).map((r) => r.status)).toEqual([201, 201]);
+    expect((await put(a, g, newId(), f.webp(10, 10, 40))).status).toBe(201);
+  });
+
+  it('answers 429 for a second body of one IP, while another IP still uploads', async () => {
+    const a = withUpload({ maxInFlight: 10, maxInFlightPerIp: 1 });
+    const g = await createGroup(a);
+    const file = f.webp();
+    const slow = stalled(file.slice(0, 10), file.slice(10));
+    const pending = putFrom(a, g, newId(), file, '2001:db8:1:1::5', slow.body);
+    await slow.reading;
+
+    // Same /64 prefix, another address: the same IP key.
+    const same = stalled(file, new Uint8Array(0));
+    const refused = await putFrom(a, g, newId(), file, '2001:db8:1:1::6', same.body);
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+    expect(same.reads()).toBe(0);
+
+    const other = await putFrom(a, g, newId(), file, '198.51.100.20', file);
+    expect(other.status).toBe(201);
+
+    slow.finish();
+    expect((await pending).status).toBe(201);
+  });
+
+  it('answers 408 for a body slower than the deadline, stores nothing, and frees the slot', async () => {
+    const a = withUpload({ maxInFlight: 1, bodyDeadlineSeconds: 1 });
+    const g = await createGroup(a);
+    const file = f.webp();
+    const slow = stalled(file.slice(0, 10), file.slice(10));
+    const started = Date.now();
+    const res = await putFrom(a, g, newId(), file, '198.51.100.30', slow.body);
+    expect(res.status).toBe(408);
+    expect(await code(res)).toBe('attachment_timeout');
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(await rows(g.id)).toEqual([]);
+    expect(storage.keys()).toEqual([]);
+    expect((await put(a, g, newId(), file)).status).toBe(201);
+  }, 10_000);
+
+  it('stores exactly the bytes that arrived when Content-Length is right or wrong', async () => {
+    const g = await createGroup(app);
+    const file = f.webp(800, 600, 200);
+    const exact = newId();
+    expect(
+      (await put(app, g, exact, file, { headers: { 'content-length': String(file.length) } }))
+        .status,
+    ).toBe(201);
+    const stored = await get(app, g, exact);
+    expect(new Uint8Array(await stored.arrayBuffer())).toEqual(file);
+    // A body longer than announced is still read in full and checked.
+    const longer = newId();
+    const res = await put(app, g, longer, file, { headers: { 'content-length': '20' } });
+    expect(res.status).toBe(201);
+    expect(new Uint8Array(await (await get(app, g, longer)).arrayBuffer())).toEqual(file);
+  });
+});
+
+describe('repeat upload keeps no orphan object (S10)', () => {
+  it('deletes the healed object when the row went away during the put', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = f.webp();
+    expect((await put(app, g, id, file)).status).toBe(201);
+    await storage.delete(objectKey(g.id, id));
+    // The orphan clean up (or a purge) deletes the row while the repeat puts the object again.
+    const racing: ObjectStorage = {
+      ...storage,
+      put: async (key, body, type) => {
+        await t.db
+          .delete(attachmentObjects)
+          .where(and(eq(attachmentObjects.groupId, g.id), eq(attachmentObjects.attachmentId, id)));
+        return storage.put(key, body, type);
+      },
+    };
+    const a = build(PERMISSIVE_TEST_LIMITS, racing);
+    const res = await put(a, g, id, file);
+    expect(res.status).toBe(401);
+    expect(storage.keys()).toEqual([]);
   });
 });
 

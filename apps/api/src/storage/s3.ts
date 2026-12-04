@@ -14,7 +14,10 @@ export interface S3Options {
   fetch?: typeof fetch;
   /** For tests. */
   now?: () => Date;
-  /** Most milliseconds for one request, until the response headers arrive. Default 30 seconds. */
+  /**
+   * Most milliseconds for one request, until the response headers arrive. Default 30 seconds. For
+   * all calls but `get` it also covers the body. The body of `get` has no timer (S11).
+   */
   timeoutMs?: number;
 }
 
@@ -48,12 +51,19 @@ export function createS3Storage(options: S3Options): S3Storage {
   const timeoutMs = options.timeoutMs ?? 30_000;
   const base = options.endpoint.replace(/\/+$/, '');
 
+  /**
+   * Sends one signed request. The timeout covers the time until the response headers arrive.
+   * With `streamBody` the timer is cleared then (S11): the body of a download is read by the
+   * client at its own pace, and the client abort ends it. Without it the timeout also covers the
+   * body, which the caller reads at once (a list page, an error body).
+   */
   async function send(
     method: string,
     key: string | null,
     query: URLSearchParams | null,
     body: Uint8Array | null,
     extra: Record<string, string> = {},
+    streamBody = false,
   ): Promise<Response> {
     const path = key === null ? options.bucket : `${options.bucket}/${key}`;
     const url = new URL(`${base}/${path}`);
@@ -71,16 +81,23 @@ export function createS3Storage(options: S3Options): S3Storage {
     });
     // `host` is set by fetch from the URL. It was signed, so it is the same value.
     delete headers.host;
+    // Only a streamed body gets a timer that can be cleared. The others keep the whole-request
+    // timeout of `AbortSignal.timeout`.
+    const controller = streamBody ? new AbortController() : null;
+    const timer = controller === null ? null : setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await doFetch(url, {
         method,
         headers,
         body: body === null ? undefined : (body as unknown as RequestInit['body']),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: controller?.signal ?? AbortSignal.timeout(timeoutMs),
         redirect: 'error',
       });
     } catch {
       throw new StorageError('Object store is not reachable');
+    } finally {
+      // The headers are in (or the request failed): the body of a download has no timer.
+      if (timer !== null) clearTimeout(timer);
     }
   }
 
@@ -137,7 +154,7 @@ export function createS3Storage(options: S3Options): S3Storage {
     },
     async get(key): Promise<StoredObject | null> {
       assertSafeKey(key);
-      const res = await send('GET', key, null, null);
+      const res = await send('GET', key, null, null, {}, true);
       if (res.status === 404) {
         await discard(res);
         return null;

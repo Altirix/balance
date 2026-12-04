@@ -125,7 +125,15 @@ export function createApp(deps: AppDeps): Hono {
   // Public rate table filled by the worker (D12). Clients never call the provider.
   v1.route('/', rateRoutes(db, rate));
   if (deps.storage !== undefined) {
-    v1.route('/', attachmentRoutes(db, limits.quota, rate, { storage: deps.storage, instance }));
+    v1.route(
+      '/',
+      attachmentRoutes(db, limits.quota, rate, {
+        storage: deps.storage,
+        instance,
+        upload: limits.upload,
+        trustedProxyHops: hops,
+      }),
+    );
   }
   app.route(API_PREFIX, v1);
 

@@ -252,6 +252,7 @@ export async function postedExpenses(db: Database, groupId: string) {
       currency: string;
       rate: string;
       rate_source: string;
+      rate_date?: string;
       base_amount: number;
       payers: { member_id: string; amount: number; base_amount: number }[];
       shares: { member_id: string; amount: number; base_amount: number }[];

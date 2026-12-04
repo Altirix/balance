@@ -74,5 +74,16 @@
     "_busyRetrySeconds": "Retry-After of a 429 for a full stream cap. Most 3600.",
     "maxLifetimeSeconds": 3600,
     "_maxLifetimeSeconds": "The API closes a stream after this long. The device opens a new one, which checks the credentials in full. Most 86400."
+  },
+  "upload": {
+    "_doc": "Optional section. Attachment bodies that the API reads at once. Each body is held in memory, up to 2 MiB, while it is checked and stored. Over a slot cap the upload gets 429 with Retry-After before any body byte is read. The web client then tries again later.",
+    "maxInFlight": 8,
+    "_maxInFlight": "Most attachment bodies in flight in this API process. With 2 MiB each, 8 slots hold at most about 16 MiB.",
+    "maxInFlightPerIp": 2,
+    "_maxInFlightPerIp": "Most attachment bodies in flight for each client IP (an IPv4 address or an IPv6 /64). The web client uploads one file at a time.",
+    "bodyDeadlineSeconds": 20,
+    "_bodyDeadlineSeconds": "Most seconds to receive one body after its slot was given. A slower body is cancelled and gets 408 attachment_timeout. Most 300.",
+    "busyRetrySeconds": 3,
+    "_busyRetrySeconds": "Retry-After of a 429 for a full upload slot. Most 3600."
   }
 }

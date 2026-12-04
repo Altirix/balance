@@ -14,6 +14,7 @@ import {
   type ClientEvent,
   type PushErrorCode,
 } from '@balance/schema';
+import { ATTACHMENT_MISSING_REASON, missingAttachmentEvents } from '../attachments/presence';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
@@ -324,6 +325,13 @@ export async function appendInTransaction(
     clientEvents.flatMap((e) => (known.has(e.id) ? [] : (occurrenceClaim(e) ?? []))),
   );
 
+  // `attachment.added` needs its file in the ledger (S5). Read under the group row lock.
+  const missingFiles = await missingAttachmentEvents(
+    tx,
+    groupId,
+    clientEvents.filter((e) => !known.has(e.id)),
+  );
+
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   // One working copy for the whole push (security review F2): `applyEvent` per event would copy
   // the state's maps once per event.
@@ -373,6 +381,11 @@ export async function appendInTransaction(
     if (problem !== null) {
       failed = true;
       results.push(problem);
+      continue;
+    }
+    if (missingFiles.has(e.id)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON));
       continue;
     }
     const claim = occurrenceClaim(e);
