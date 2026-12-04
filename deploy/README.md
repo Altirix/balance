@@ -9,8 +9,10 @@
 | `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API at start. |
 | `config/api.env.example` | Template for API settings, including the proxy hop count. |
 | `config/minio.env.example` | Template for object storage settings. |
+| `config/worker.env.example` | Template for the recurring bill worker: tick interval, batch size, health file. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
+| `config/worker.env` | Real worker settings. Not committed. |
 
 ## Start
 
@@ -19,6 +21,8 @@ Copy each template to its real name, then edit the passwords. Run these commands
 ```sh
 cp config/postgres.env.example config/postgres.env
 cp config/minio.env.example config/minio.env
+cp config/worker.env.example config/worker.env
+pnpm install
 docker compose -f deploy/compose.yaml up -d
 docker compose -f deploy/compose.yaml down
 ```
@@ -39,6 +43,20 @@ Two checks stop a start with a placeholder:
 - Compose runs a small `preflight` service first. If an env file still holds a placeholder, it fails and Postgres and MinIO do not start.
 
 For local work only, set `API_ENV=development` for the API and `BALANCE_ENV=development` for compose. Never do that on a server.
+
+## Recurring bill worker
+
+The `worker` service posts recurring bills (D18). It runs the TypeScript source of this checkout, so run `pnpm install` before the first start. It applies the database migrations at start, like the API.
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `WORKER_TICK_SECONDS` | `900` | Pause from the end of one tick to the start of the next. |
+| `WORKER_BATCH_SIZE` | `100` | Due bills read by one query. A tick reads pages until none is left. |
+| `WORKER_HEALTH_FILE` | none | File written after each tick. The compose health check reads its age. |
+| `LIMITS_FILE` | `config/limits.json` | The group quota applies to recurring posts like to a push. |
+| `WORKER_ENV` | `production` | `development` accepts the placeholder password. |
+
+One tick posts at most 400 missed runs of each bill. The rest post on the next tick. More than one worker can run: a bill is posted by one worker at a time, and a run is never posted twice. The worker stops after the bill it is on when it gets `SIGTERM`. Logs hold codes and counts only, never titles, names, or amounts.
 
 ## The client IP and the proxy
 

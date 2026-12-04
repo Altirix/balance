@@ -11,6 +11,8 @@ interface Props {
   memberId: string;
   /** Wording of the confirm button: the log says "Undo this change", a conflict "Restore other version". */
   confirmLabel: string;
+  /** Extra line for the confirm step, for example that later changes are dropped. */
+  warning?: string;
   /** Called after the event is in the outbox. */
   onDone: () => void;
   /** Called when the member keeps things as they are. */
@@ -30,6 +32,7 @@ export function RollbackDialog({
   groupId,
   memberId,
   confirmLabel,
+  warning,
   onDone,
   onCancel,
 }: Props) {
@@ -140,6 +143,7 @@ export function RollbackDialog({
           )}
         </section>
 
+        {warning === undefined ? null : <p className="rollback__note">{warning}</p>}
         <p className="rollback__note">{u.historyNote}</p>
         {failed ? (
           <p className="rollback__error" role="alert">

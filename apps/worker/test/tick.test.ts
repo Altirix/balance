@@ -72,7 +72,12 @@ describe('recurring worker tick', () => {
     const report = await tickAt(tickDeps(t.db), '2027-04-30T10:00:00Z');
     expect(report.posted).toBe(4);
     // Month end clamp (D18) and seq order equal to date order.
-    expect(await dates(g.groupId)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+    expect(await dates(g.groupId)).toEqual([
+      '2027-01-31',
+      '2027-02-28',
+      '2027-03-31',
+      '2027-04-30',
+    ]);
     const seqs = (await postedExpenses(t.db, g.groupId)).map((e) => e.row.seq);
     expect([...seqs].sort((a, b) => a - b)).toEqual(seqs);
     expect(await nextDueOf(t.db, g.groupId, billId)).toBe('2027-05-31');
@@ -224,7 +229,12 @@ describe('recurring worker tick', () => {
       memberEvent(
         g.groupId,
         g.ana,
-        { type: 'member.period_changed', entity_type: 'member', entity_id: g.cleo, base_version: 1 },
+        {
+          type: 'member.period_changed',
+          entity_type: 'member',
+          entity_id: g.cleo,
+          base_version: 1,
+        },
         { periods: [{ join_date: '2026-01-01', leave_date: '2027-01-31' }] },
       ),
     ]);
@@ -238,7 +248,9 @@ describe('recurring worker tick', () => {
   });
 
   it('applies a preset with the rescale rule for an inactive member', async () => {
-    const g = await seedGroup(t.db, { cleo: [{ join_date: '2026-01-01', leave_date: '2027-01-31' }] });
+    const g = await seedGroup(t.db, {
+      cleo: [{ join_date: '2026-01-01', leave_date: '2027-01-31' }],
+    });
     const presetId = newId();
     await push(t.db, g.groupId, [
       memberEvent(

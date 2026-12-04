@@ -51,6 +51,12 @@ export const members = {
     leaveLabel: 'Last day',
     leaveHint: 'The member is still active on this day. After it, new expenses leave them out.',
     leaveSubmit: 'Review change',
+    editLeaveHeading: 'Change the last day',
+    editLeaveLabel: 'New last day',
+    editLeaveHint:
+      'The member is still active on this day. Remove the last day to keep them active.',
+    editLeaveSubmit: 'Review new last day',
+    removeLeave: 'Remove the last day',
     rejoinHeading: 'Move back in',
     rejoinLabel: 'Move in date',
     rejoinHint: 'A new active period starts on this day.',
@@ -61,6 +67,7 @@ export const members = {
   impact: {
     title: 'Check the change',
     leaves: (name: string, date: string) => `${name} will be active up to and including ${date}.`,
+    leaveRemoved: (name: string) => `${name} will have no last day and stays active.`,
     rejoins: (name: string, date: string) => `${name} will be active again from ${date}.`,
     owes: (name: string, amount: string) => `${name} still owes ${amount}. The balance stays.`,
     owed: (name: string, amount: string) => `${name} is still owed ${amount}. The balance stays.`,
@@ -85,6 +92,7 @@ export const members = {
     LEAVE_BEFORE_JOIN: 'The last day cannot be before the move in date.',
     PERIODS_OVERLAP: 'These dates overlap another active period. Pick a later date.',
     NO_OPEN_PERIOD: 'This member has already left.',
+    NO_CLOSED_PERIOD: 'This member has no last day to change.',
     ALREADY_ACTIVE: 'This member is already active.',
   } satisfies Record<RosterErrorCode, string | ((max: number) => string)>,
   /** Soft warning in the expense form: allowed, but worth a look. */

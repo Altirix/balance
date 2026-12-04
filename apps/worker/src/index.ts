@@ -1,11 +1,6 @@
 export const PACKAGE = '@balance/worker';
 
-export {
-  loadWorkerConfig,
-  WorkerConfigError,
-  type WorkerConfig,
-  type WorkerEnv,
-} from './config';
+export { loadWorkerConfig, WorkerConfigError, type WorkerConfig, type WorkerEnv } from './config';
 export { makeLog, silentLog, type Log } from './log';
 export { occurrenceClientTs, occurrenceEvent } from './occurrence';
 export { activeDaysIn, occurrenceRoster } from './roster';

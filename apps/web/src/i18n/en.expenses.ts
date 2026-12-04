@@ -68,13 +68,6 @@ export const expenses = {
     weight: 'Weight',
     item: 'Item',
   },
-  categories: {
-    food: 'Food',
-    bills: 'Bills',
-    fun: 'Fun',
-    travel: 'Travel',
-    other: 'Other',
-  },
   common: {
     back: 'Back',
     loading: 'Loading',
@@ -238,6 +231,9 @@ export const expenses = {
         ? '1 item has no member yet. Tap a name, then the item.'
         : `${n} items have no member yet. Tap a name, then each item.`,
     errorName: 'Item name: enter a name.',
+    errorNameLong: (max: number) => `Item name: use ${max} characters or fewer.`,
+    errorNameChars:
+      'Item name: remove hidden or special characters. Use plain letters, numbers, and emoji.',
     errorPrice: 'Price: enter a number above 0.',
     errorOptional: 'Enter a number, or leave it empty.',
     autoAmountNote: 'Applying sets the expense amount to the receipt total.',

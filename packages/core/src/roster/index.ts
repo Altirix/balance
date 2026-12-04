@@ -6,6 +6,7 @@ export {
   isInPeriod,
   leavePeriods,
   rejoinPeriods,
+  setLeaveDate,
   sortPeriods,
 } from './periods';
 export {

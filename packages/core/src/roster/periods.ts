@@ -96,6 +96,38 @@ export function leavePeriods(
 }
 
 /**
+ * New periods after a change of the leave date (the last active day, inclusive) of the latest
+ * period, which must be closed. `leaveDate` null clears it, so the member is active again from
+ * the join date of that period. Throws `NO_CLOSED_PERIOD` when the latest period has no leave
+ * date (use `leavePeriods` then), `DATE_INVALID` for a bad date, `LEAVE_BEFORE_JOIN` when
+ * `leaveDate` is before the join date. The input is not changed; the result is sorted by join
+ * date.
+ */
+export function setLeaveDate(
+  periods: readonly MemberPeriod[],
+  leaveDate: string | null,
+  memberId: string | null = null,
+): MemberPeriod[] {
+  if (leaveDate !== null) requireIsoDate(leaveDate, memberId);
+  const sorted = sortPeriods(periods);
+  const last = sorted.length - 1;
+  const current = sorted[last];
+  if (current === undefined || current.leave_date === null) {
+    throw new RosterError('NO_CLOSED_PERIOD', 'the member has no last day to change', memberId);
+  }
+  if (leaveDate !== null && leaveDate < current.join_date) {
+    throw new RosterError(
+      'LEAVE_BEFORE_JOIN',
+      `leave ${leaveDate} before join ${current.join_date}`,
+      memberId,
+    );
+  }
+  const next = sorted.map((p, i) => (i === last ? { ...p, leave_date: leaveDate } : p));
+  checkPeriods(next, memberId);
+  return next;
+}
+
+/**
  * New periods after a rejoin (F06-A5): a new open period from `joinDate`. Throws
  * `ALREADY_ACTIVE` when a period is still open, `PERIODS_OVERLAP` when `joinDate` is on or
  * before the last leave date, and `TOO_MANY_PERIODS` at the limit. The input is not changed.

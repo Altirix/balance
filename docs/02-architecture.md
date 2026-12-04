@@ -70,8 +70,8 @@ flowchart TB
 | `packages/core` | Pure functions. No I/O, no clock, no random. Inputs give outputs. |
 | Projection reducer | Lives in `packages/core`. Client and server use the same reducer (D17). |
 | `packages/schema` | Types only plus Zod. `core` imports its types. |
-| Apps | Apps never import other apps. |
-| Worker and API | They share the database. They do not call each other. |
+| Apps | Apps never import other apps. One exception: the worker imports the store entry of the API (`@balance/api/store`, database and append path only, no HTTP code). |
+| Worker and API | They share the database and one append path. They do not call each other. |
 
 ## 3. Client internal structure
 
@@ -320,13 +320,13 @@ sequenceDiagram
   participant API as API
   participant D as Devices
   loop Every tick, default 15 minutes
-    W->>PG: Select due bills FOR UPDATE SKIP LOCKED
+    W->>PG: Select due bills from the partial index, page by page
     loop Each bill
       W->>W: core lists occurrence dates from next_due to today in group time zone
       loop Each missed occurrence date
         W->>W: core finds active members on date, computes shares
-        W->>PG: Insert expense.created, author system, with bill id and occurrence date
-        Note over PG: Unique bill id and occurrence date blocks a double post
+        W->>PG: Append expense.created by the push path, author system, with bill id and occurrence date
+        Note over PG: Event ID and unique bill id and occurrence date block a double post
       end
       W->>PG: Set next_due to next date, commit
     end
@@ -341,6 +341,11 @@ sequenceDiagram
 | Day 31 | Clamps to month end. See [04 Algorithms](04-algorithms.md). |
 | Paused bill | No posts. No catch-up for the paused interval. |
 | Foreign currency bill | Uses the stored rate for the occurrence date. |
+| Event | `expense.created`, ID and expense ID derived from group, bill, and run date. `client_ts` is the run date at 00:00 UTC, so a retry makes the same event. |
+| Lock | A worker takes an advisory lock for each bill, then the group row lock of the push path. Two workers never post the same bill at once. |
+| Already posted | A stored event ID (same or edited bill, I03) or a stored run date (I13) means skip. |
+| Failure | A core error stops that bill at that run. It is logged by code only. Other bills and groups go on. |
+| Settings | `config/worker.env`: tick interval, batch size, health file. |
 
 ### 5g. Attachment upload with offline blob queue (D19)
 
@@ -561,7 +566,7 @@ flowchart LR
 | `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush. |
 | `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff. Imported by Caddyfile. |
 | `config/api.env` | Port, database URL, object storage endpoint, log level. |
-| `config/worker.env` | Tick interval, catch-up limit, orphan purge age. |
+| `config/worker.env` | Tick interval, batch size, health file. The catch-up limit is fixed in `packages/schema`. |
 | `config/postgres.env` | Database name, user, password. |
 | `config/minio.env` | Root user, password, bucket name. |
 | `config/limits.json` | Rate limits, storage quota, scan quota, body sizes. |

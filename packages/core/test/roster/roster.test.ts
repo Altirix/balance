@@ -12,6 +12,7 @@ import {
   rejoinPeriods,
   RosterError,
   ROSTER_MAX_PERIODS,
+  setLeaveDate,
   validateStateInvariants,
 } from '../../src/index';
 import {
@@ -183,6 +184,55 @@ describe('period changes (I10)', () => {
     const input = Object.freeze([Object.freeze(open('2026-01-01'))]);
     leavePeriods(input, '2026-02-01');
     expect(input).toEqual([open('2026-01-01')]);
+  });
+});
+
+describe('setLeaveDate', () => {
+  const two = [closed('2026-01-01', '2026-01-31'), closed('2026-03-01', '2026-03-31')];
+
+  it('moves the leave date of the latest closed period only', () => {
+    expect(setLeaveDate(two, '2026-04-15')).toEqual([two[0], closed('2026-03-01', '2026-04-15')]);
+    expect(setLeaveDate(two, '2026-03-01')).toEqual([two[0], closed('2026-03-01', '2026-03-01')]);
+  });
+
+  it('clears the leave date, so the member is active again', () => {
+    expect(setLeaveDate(two, null)).toEqual([two[0], open('2026-03-01')]);
+  });
+
+  it('sorts the result by join date', () => {
+    expect(setLeaveDate([two[1] as MemberPeriod, two[0] as MemberPeriod], '2026-05-01')).toEqual([
+      two[0],
+      closed('2026-03-01', '2026-05-01'),
+    ]);
+  });
+
+  it('refuses when the latest period is open or there is none', () => {
+    expect(codeOf(() => setLeaveDate([open('2026-01-01')], '2026-02-01'))).toBe('NO_CLOSED_PERIOD');
+    expect(codeOf(() => setLeaveDate([open('2026-01-01')], null))).toBe('NO_CLOSED_PERIOD');
+    expect(
+      codeOf(() => setLeaveDate([closed('2026-01-01', '2026-01-31'), open('2026-03-01')], null)),
+    ).toBe('NO_CLOSED_PERIOD');
+    expect(codeOf(() => setLeaveDate([], null))).toBe('NO_CLOSED_PERIOD');
+  });
+
+  it('refuses a bad date and a leave before the join date', () => {
+    expect(codeOf(() => setLeaveDate(two, 'soon'))).toBe('DATE_INVALID');
+    expect(codeOf(() => setLeaveDate(two, '2026-02-28'))).toBe('LEAVE_BEFORE_JOIN');
+  });
+
+  it('puts the error on the member', () => {
+    try {
+      setLeaveDate([open('2026-01-01')], null, 'm1');
+      expect.unreachable();
+    } catch (error) {
+      expect((error as RosterError).memberId).toBe('m1');
+    }
+  });
+
+  it('never changes its input', () => {
+    const input = Object.freeze([Object.freeze(closed('2026-01-01', '2026-02-01'))]);
+    setLeaveDate(input, null);
+    expect(input).toEqual([closed('2026-01-01', '2026-02-01')]);
   });
 });
 

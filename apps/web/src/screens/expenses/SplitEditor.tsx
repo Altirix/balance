@@ -5,6 +5,7 @@ import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
 import {
   evaluateSplit,
+  itemNameProblem,
   selectMethod,
   toggleIncluded,
   type SplitDraft,
@@ -12,7 +13,7 @@ import {
 import { Avatar, MoneyField } from './fields';
 import { ItemEditor } from './ItemEditor';
 import { SavePresetBox } from '../presets/SavePresetBox';
-import { splitProblem } from './messages';
+import { itemNameMessage, splitProblem } from './messages';
 
 interface SplitEditorProps {
   initial: SplitDraft;
@@ -62,10 +63,12 @@ export function SplitEditor(props: SplitEditorProps) {
   );
 
   const needAmount = !isItem && total === null;
-  const blankName = isItem && draft.items.lines.some((l) => l.name.trim() === '');
+  const badName = isItem
+    ? draft.items.lines.map((l) => itemNameProblem(l.name)).find((p) => p !== null)
+    : undefined;
   const problem = needAmount
     ? s.needAmount
-    : (splitProblem(evaluation, currency) ?? (blankName ? t.expenses.items.errorName : null));
+    : (splitProblem(evaluation, currency) ?? (badName ? itemNameMessage(badName) : null));
   const canApply = evaluation.valid && problem === null;
 
   const chooseMethod = (method: SplitMethod) => {

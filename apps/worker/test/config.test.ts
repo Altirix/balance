@@ -53,7 +53,10 @@ describe('loadWorkerConfig', () => {
   });
 
   it('starts from the shipped example once the password is set', () => {
-    const text = readFileSync(new URL('../../../config/worker.env.example', import.meta.url), 'utf8');
+    const text = readFileSync(
+      new URL('../../../config/worker.env.example', import.meta.url),
+      'utf8',
+    );
     const env = parseEnvFile(text);
     expect(() => loadWorkerConfig(env)).toThrow(/placeholder password/);
     const c = loadWorkerConfig({

@@ -1,4 +1,9 @@
-import { ConfigError, LOG_LEVELS, PLACEHOLDER_PASSWORD_PREFIX, type LogLevel } from '@balance/api/store';
+import {
+  ConfigError,
+  LOG_LEVELS,
+  PLACEHOLDER_PASSWORD_PREFIX,
+  type LogLevel,
+} from '@balance/api/store';
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
 export const WORKER_ENVS = ['development', 'production'] as const;

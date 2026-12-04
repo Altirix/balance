@@ -1,5 +1,6 @@
 import type { SplitErrorCode } from '@balance/core';
-import { MAX_TITLE_LENGTH } from '@balance/schema';
+import { MAX_ITEM_LABEL_LENGTH, MAX_TITLE_LENGTH } from '@balance/schema';
+import type { NameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { formatScaled, type AmountError } from '../../features/expenses/money-input';
@@ -80,4 +81,11 @@ export function payersProblem(
   if (kind === 'over') return p.over(formatAmount(gap, currency));
   if (evaluation.error !== null) return payerErrorMessage(evaluation.error);
   return null;
+}
+
+/** Message for a receipt line name that is not accepted. */
+export function itemNameMessage(problem: NameProblem): string {
+  const s = t.expenses.items;
+  if (problem === 'empty') return s.errorName;
+  return problem === 'chars' ? s.errorNameChars : s.errorNameLong(MAX_ITEM_LABEL_LENGTH);
 }
