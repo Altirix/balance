@@ -12,3 +12,4 @@ export * from './envelope';
 export * from './sync';
 export * from './groups';
 export * from './categories';
+export * from './currencies';
