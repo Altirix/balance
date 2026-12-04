@@ -77,6 +77,7 @@ flowchart LR
 | Who holds access? | Anyone with the link. |
 | What can a holder do? | Read all data. Add and edit expenses. Record settlements. Roll back events. Upload attachments. Change member names. |
 | What can a holder not do? | Read other groups. Read the token hash. Erase the log by rollback (D05). |
+| Who is a holder in the log? | The member the holder selects. The server does not check it. A holder can act as any member. |
 | What does the PIN add? | A device that opens the link must enter the PIN first (D03). |
 | What if the link leaks? | Follow the steps below. |
 
@@ -111,4 +112,5 @@ flowchart TD
 | Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
 | Rollback keeps history | A rollback hides a change. It does not erase the event (D05). Only group delete erases. | Say this in the UI. |
 | Device ID links events | One device ID ties together the events from one browser. | The ID is random. It holds no personal data. |
+| No proof of identity | Member selection and device IDs are claims from the device. A link holder can record an event in the name of any member. | Share the link with members only. The activity log shows each change. Rollback repairs it (D05). |
 | Third-party payment apps | Payment apps have their own privacy rules. | The link opens on the device. We receive nothing. |
