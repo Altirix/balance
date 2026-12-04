@@ -25,6 +25,7 @@ export function Activity() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
   const [preparing, setPreparing] = useState<PreparedRollback | null>(null);
+  const [newest, setNewest] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const memberId = session.status === 'ready' ? session.memberId : undefined;
 
@@ -54,6 +55,7 @@ export function Activity() {
       entry.undo.versionAt,
     );
     setUnavailable(prepared === null);
+    setNewest(entry.undo.newest);
     setPreparing(prepared);
   }
 
@@ -118,7 +120,8 @@ export function Activity() {
           prepared={preparing}
           groupId={groupId}
           memberId={memberId}
-          confirmLabel={a.undo.confirm}
+          confirmLabel={newest ? a.undo.confirm : a.undo.confirmRestoreBefore}
+          {...(newest ? {} : { warning: a.undo.dropsLater })}
           onDone={() => setPreparing(null)}
           onCancel={() => setPreparing(null)}
         />

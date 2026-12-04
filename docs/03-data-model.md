@@ -28,6 +28,7 @@ erDiagram
   groups ||--o{ categories : adds
   groups ||--o{ devices : sees
   groups ||--o{ pin_grants : unlocks
+  groups ||--o{ recurring_occurrences : posted
   members ||--o{ member_periods : active_in
   expenses ||--|{ expense_payers : paid_by
   expenses ||--|{ shares : split_into
@@ -204,6 +205,13 @@ erDiagram
     date first_seen
     date last_seen
   }
+  recurring_occurrences {
+    uuid group_id PK, FK
+    uuid recurring_bill_id PK
+    date occurrence_date PK
+    uuid expense_id
+    uuid event_id
+  }
   pin_grants {
     uuid group_id PK, FK
     text device_id PK
@@ -221,6 +229,9 @@ erDiagram
 | `expenses (recurring_bill_id, occurrence_date)` unique | No double post by worker (D18) |
 | `groups (token_hash)` unique | Auth lookup (D01) |
 | `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
+| `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
+
+Server tables in M2. The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
 
 `devices` stores dates only, not times or user agents. See [07 Privacy](07-privacy.md).
 

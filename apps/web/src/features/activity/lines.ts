@@ -6,9 +6,9 @@ import type {
   SettlementRecord,
 } from '@balance/core';
 import type { EntityType } from '@balance/schema';
+import { categoryDisplay } from '../expenses/view';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { categoryKeyOf } from '../expenses/categories';
 import { formatAmount } from '../expenses/format';
 import { memberName } from '../expenses/members';
 
@@ -29,9 +29,8 @@ export const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
 const change = a.diff.change;
 
 export function categoryName(ctx: LineContext, id: string): string {
-  const key = categoryKeyOf(id);
-  if (key !== null) return t.expenses.categories[key];
-  return ctx.state.categories[id]?.data.name ?? t.expenses.categories.other;
+  const c = categoryDisplay(ctx.state, id);
+  return `${c.icon} ${c.label}`;
 }
 
 export function payersText(ctx: LineContext, e: ExpenseRecord['data']): string {

@@ -1,5 +1,5 @@
 import type { ExpenseRecord, ProjectionState } from '@balance/core';
-import { categoryKeyOf, type CategoryKey } from './categories';
+import { categoryById, isSeedCategory } from '@balance/schema';
 import { memberName } from './members';
 
 export interface ExpenseRow {
@@ -14,6 +14,8 @@ export interface ExpenseRow {
   payerNames: string[];
   /** The share of the given member, or null when that member is not in the split. */
   yourShare: number | null;
+  /** Icon and name of the category. */
+  category: CategoryDisplay;
   /** True while the last change waits in the outbox. */
   pending: boolean;
 }
@@ -50,6 +52,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     currency: data.currency,
     refund: data.amount < 0,
     payerNames: payerNamesOf(state, data.payers),
+    category: categoryDisplay(state, data.category_id),
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,
   };
@@ -71,13 +74,18 @@ export function listExpenseRows(state: ProjectionState, memberId: string): Expen
     .map((e) => toRow(state, e, memberId));
 }
 
-/** Category label key for a stored category ID. Custom categories give their own name. */
-export function categoryLabel(
-  state: ProjectionState,
-  id: string,
-): { key: CategoryKey } | { name: string } {
-  const key = categoryKeyOf(id);
-  if (key !== null) return { key };
-  const custom = state.categories[id];
-  return custom ? { name: custom.data.name } : { key: 'other' };
+/** Icon and name of a stored category ID. Unknown IDs show as "Other". */
+export interface CategoryDisplay {
+  icon: string;
+  label: string;
+}
+
+/** Icon and name for a stored category ID: a default category, a custom one, or "Other". */
+export function categoryDisplay(state: ProjectionState, id: string): CategoryDisplay {
+  if (!isSeedCategory(id)) {
+    const custom = state.categories[id];
+    if (custom) return { icon: custom.data.icon, label: custom.data.name };
+  }
+  const seed = categoryById(id);
+  return { icon: seed.icon, label: seed.label };
 }

@@ -32,6 +32,8 @@ export type EntryUndo =
       target: RollbackTarget;
       /** Time of the target event, ISO. */
       versionAt: string;
+      /** False when later changes of the item exist: the restore also drops them. */
+      newest: boolean;
     }
   | { kind: 'done' };
 

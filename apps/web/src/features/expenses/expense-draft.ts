@@ -6,6 +6,7 @@ import {
   type ShareLine,
 } from '@balance/core';
 import {
+  categoryById,
   ExpenseCreatedPayload,
   IsoDate,
   ItemId,
@@ -15,7 +16,6 @@ import {
 } from '@balance/schema';
 import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
-import { DEFAULT_CATEGORY_KEY, categoryIdOf } from './categories';
 import { amountToInputText } from './format';
 import {
   evaluatePayers,
@@ -32,6 +32,9 @@ import {
   type SplitDraft,
   type SplitEvaluation,
 } from './split-draft';
+
+/** Category that a new expense starts with. */
+const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
 
 /** The add and edit form as the person sees it: text fields and choices. */
 export interface ExpenseDraft {
@@ -74,7 +77,7 @@ export function newExpenseDraft(input: {
     payerId: input.payerId,
     payers: newPayersDraft(),
     date: input.date,
-    categoryId: categoryIdOf(DEFAULT_CATEGORY_KEY),
+    categoryId: DEFAULT_CATEGORY_ID,
     split: newSplitDraft(input.participantIds),
     splitTouched: false,
     presetId: null,

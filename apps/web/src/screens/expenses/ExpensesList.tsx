@@ -55,7 +55,8 @@ export function Expenses() {
                     <span className="expense-row__main" aria-hidden="true">
                       <span className="expense-row__title">{row.title}</span>
                       <span className="expense-row__meta">
-                        {date} · {paidText(row.payerNames)}
+                        {row.category.icon} {row.category.label} · {date} ·{' '}
+                        {paidText(row.payerNames)}
                       </span>
                       {row.refund || row.pending ? (
                         <span className="expense-row__badges">

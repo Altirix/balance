@@ -73,6 +73,8 @@ interface Item {
 interface Located {
   before?: Revision;
   after: Revision;
+  /** True when no later version of the entity exists. */
+  newest: boolean;
 }
 
 const KNOWN_TYPES: ReadonlySet<string> = new Set(EVENT_TYPES);
@@ -89,9 +91,10 @@ function indexHistory(state: ProjectionState): Map<string, Located> {
     revisions.forEach((rev, i) => {
       if (!rev.direct) return;
       const before = revisions[i - 1];
+      const newest = i === revisions.length - 1;
       index.set(
         rev.record.lastEventId,
-        before === undefined ? { after: rev } : { before, after: rev },
+        before === undefined ? { after: rev, newest } : { before, after: rev, newest },
       );
     });
   }
@@ -321,7 +324,12 @@ function undoOf(
   const target = { id: earlier.record.lastEventId, entity_type: type, entity_id: e.entity_id };
   const reason = rollbackBlockReason(state, target);
   if (reason === null) {
-    return { kind: 'available', target, versionAt: times.get(target.id) ?? e.client_ts };
+    return {
+      kind: 'available',
+      target,
+      versionAt: times.get(target.id) ?? e.client_ts,
+      newest: located?.newest ?? true,
+    };
   }
   return reason === 'NO_CHANGE' ? { kind: 'done' } : null;
 }

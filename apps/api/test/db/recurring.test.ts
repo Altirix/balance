@@ -84,7 +84,10 @@ describe('recurring_bills maintained by the append path', () => {
       deleted: false,
     });
 
-    await push(groupId, recurringEvent(groupId, billId, 'recurring.updated', 1, bill('2027-03-10')));
+    await push(
+      groupId,
+      recurringEvent(groupId, billId, 'recurring.updated', 1, bill('2027-03-10')),
+    );
     expect((await row(groupId, billId))?.nextDue).toBe('2027-03-10');
 
     await push(groupId, recurringEvent(groupId, billId, 'recurring.paused', 2, {}));
@@ -114,7 +117,10 @@ describe('recurring_bills maintained by the append path', () => {
   it('removes the rows with the group (D27)', async () => {
     const groupId = await seedGroup(t.db, loader);
     const billId = newId();
-    await push(groupId, recurringEvent(groupId, billId, 'recurring.created', 0, bill('2027-01-31')));
+    await push(
+      groupId,
+      recurringEvent(groupId, billId, 'recurring.created', 0, bill('2027-01-31')),
+    );
     expect(await purgeGroup(t.db, groupId)).toBe(true);
     expect(await row(groupId, billId)).toBeUndefined();
   });

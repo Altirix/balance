@@ -198,4 +198,45 @@ describe('members screen', () => {
       },
     });
   });
+
+  it('changes and removes a last day that is already set', async () => {
+    await seedFlat();
+    renderMembers();
+    await manage('Chloe');
+    setDate(m.detail.leaveLabel, '2025-11-15');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
+    await screen.findByText(m.impact.saved('Chloe'));
+
+    await manage('Chloe');
+    const field = screen.getByLabelText(m.detail.editLeaveLabel);
+    expect(field).toHaveValue('2025-11-15');
+    setDate(m.detail.editLeaveLabel, '2025-08-01');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.editLeaveSubmit }));
+    expect(screen.getByText(m.errors.LEAVE_BEFORE_JOIN)).toBeVisible();
+
+    setDate(m.detail.editLeaveLabel, '2025-12-20');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.editLeaveSubmit }));
+    expect(
+      await screen.findByText(/^Chloe will be active up to and including 20 Dec/),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
+    await screen.findByText(m.impact.saved('Chloe'));
+
+    await manage('Chloe');
+    await userEvent.click(screen.getByRole('button', { name: m.detail.removeLeave }));
+    expect(await screen.findByText(m.impact.leaveRemoved('Chloe'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
+    const events = await outboxEvents();
+    expect(events[1]).toMatchObject({
+      payload: { periods: [{ join_date: '2025-09-01', leave_date: '2025-12-20' }] },
+    });
+    expect(events[2]).toMatchObject({
+      type: 'member.period_changed',
+      payload: { periods: [{ join_date: '2025-09-01', leave_date: null }] },
+    });
+    await manage('Chloe');
+    expect(screen.queryByLabelText(m.detail.editLeaveLabel)).toBeNull();
+  });
 });

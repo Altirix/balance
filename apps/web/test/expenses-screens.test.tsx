@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
+import { DEFAULT_CATEGORIES, MAX_ITEM_LABEL_LENGTH, categoryById } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
@@ -350,6 +351,68 @@ describe('expenses list', () => {
     expect(row).toHaveTextContent(e.list.yourShare('£16.00'));
     expect(row).toHaveTextContent(e.common.pendingBadge);
     expect(screen.getByRole('link', { name: new RegExp(e.list.add) })).toBeVisible();
+  });
+});
+
+describe('category picker', () => {
+  it('lists the 16 seed categories with icons, starts on Other, and stores the entity ID', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await amountField();
+    const group = screen.getByRole('group', { name: e.form.category });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(DEFAULT_CATEGORIES.length);
+    expect(within(group).getByRole('radio', { name: /Other/ })).toBeChecked();
+    expect(group).toHaveTextContent('🍕');
+
+    await userEvent.click(within(group).getByRole('radio', { name: /Eating out/ }));
+    await userEvent.type(await amountField(), '20');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Lunch');
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('expected a created expense');
+    expect(event.payload.category_id).toBe(categoryById('eating-out').entityId);
+  });
+
+  it('shows the icon and name in the list and on the detail screen', async () => {
+    const g = await seedWithDan();
+    const created = await seedExpense(g, 'Groceries');
+    renderAt('/expenses');
+    const row = await screen.findByRole('link', { name: /^Groceries, £48.00/ });
+    expect(row).toHaveTextContent('📦 Other');
+    await userEvent.click(row);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
+    expect(screen.getByText('Other', { selector: 'dd' })).toHaveTextContent('📦 Other');
+    expect(created.entity_id).toBeTruthy();
+  });
+});
+
+describe('item names', () => {
+  async function openItems() {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.description), 'Pizza Place');
+    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.item }));
+    await userEvent.click(screen.getByRole('button', { name: e.items.add }));
+    return screen.getByLabelText(e.items.name);
+  }
+
+  it('says why a name with a hidden character is refused', async () => {
+    const name = await openItems();
+    fireEvent.change(name, { target: { value: 'Cola\u200B' } });
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    const message = document.getElementById(name.getAttribute('aria-describedby') ?? '');
+    expect(message).toHaveTextContent(e.items.errorNameChars);
+    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
+  });
+
+  it('says when a name is too long', async () => {
+    const name = await openItems();
+    fireEvent.change(name, { target: { value: 'x'.repeat(MAX_ITEM_LABEL_LENGTH + 1) } });
+    const message = document.getElementById(name.getAttribute('aria-describedby') ?? '');
+    expect(message).toHaveTextContent(e.items.errorNameLong(MAX_ITEM_LABEL_LENGTH));
   });
 });
 

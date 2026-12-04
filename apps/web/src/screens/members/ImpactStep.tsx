@@ -54,8 +54,13 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
     }
   }
 
-  const date = formatShortDate(change.date, today);
-  const summary = change.kind === 'leave' ? i.leaves(name, date) : i.rejoins(name, date);
+  const date = change.date === null ? '' : formatShortDate(change.date, today);
+  const summary =
+    change.kind === 'rejoin'
+      ? i.rejoins(name, date)
+      : change.date === null
+        ? i.leaveRemoved(name)
+        : i.leaves(name, date);
 
   if (impact instanceof Error) {
     return (

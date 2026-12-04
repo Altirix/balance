@@ -11,6 +11,7 @@ export type RosterErrorCode =
   | 'LEAVE_BEFORE_JOIN'
   | 'PERIODS_OVERLAP'
   | 'NO_OPEN_PERIOD'
+  | 'NO_CLOSED_PERIOD'
   | 'ALREADY_ACTIVE';
 
 /** Error thrown by roster functions. Read `code` for a stable machine-readable reason. */

@@ -1,11 +1,10 @@
-import { newId } from '@balance/schema';
+import { categoryById, newId } from '@balance/schema';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { categoryIdOf } from '../src/features/expenses/categories';
 import { rangeFor, formatPercent } from '../src/features/summary';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
@@ -185,7 +184,7 @@ describe('legacy category ids', () => {
         {
           title: 'Shop',
           date: TODAY,
-          categoryId: categoryIdOf('food'),
+          categoryId: categoryById('food').entityId,
           payers: { Ana: 4000 },
           shares: { Ana: 4000 },
         },

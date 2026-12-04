@@ -66,6 +66,46 @@ async function confirmUndo(sentence: string) {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 }
 
+describe('restore before an older change', () => {
+  it('uses a clearer label and warns that later changes are removed', async () => {
+    const { log, dinner, id } = dinnerLog();
+    log.add({
+      type: 'expense.updated',
+      entity_type: 'expense',
+      entity_id: dinner.entity_id,
+      payload: log.expensePayload('Dinner', 7000, 'Ana', ['Ana', 'Ben'], 3500),
+      ts: '2025-11-24T09:00:00.000Z',
+    });
+    await log.save();
+    renderActivity();
+
+    const sentence = 'Ana edited Dinner';
+    const buttons = await screen.findAllByRole('button', { name: new RegExp(u.restoreBefore) });
+    // The older edit restores the version before it. The newest edit keeps "Undo this change".
+    expect(buttons).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: u.actionLabel(sentence) })).toHaveLength(1);
+    expect(buttons[0]).toHaveTextContent(u.restoreBefore);
+
+    await userEvent.click(buttons[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
+    expect(within(dialog).getByText(u.dropsLater)).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: u.confirmRestoreBefore })).toBeVisible();
+    expect(id).toBeTruthy();
+  });
+
+  it('shows no extra line for the newest change of an item', async () => {
+    const { log } = dinnerLog();
+    await log.save();
+    renderActivity();
+    await userEvent.click(
+      await screen.findByRole('button', { name: u.actionLabel('Ana edited Dinner') }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
+    expect(within(dialog).queryByText(u.dropsLater)).toBeNull();
+    expect(within(dialog).getByRole('button', { name: u.confirm })).toBeVisible();
+  });
+});
+
 describe('undo in the activity log', () => {
   it('undoes an edit: confirm shows before and after, then a pending rollback entry', async () => {
     const { log, id, dinner } = dinnerLog();

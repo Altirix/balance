@@ -4,7 +4,14 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/e
 import { defaultParticipantIds, inactiveOnDate } from '../src/features/expenses/members';
 import { applyPresetToExpense, livePresets, presetNameProblem } from '../src/features/presets';
 import { createPreset } from '../src/features/presets/actions';
-import { memberStatus, planPeriodChange, impactOf } from '../src/features/roster';
+import {
+  hasLastDay,
+  impactOf,
+  lastDayOf,
+  memberStatus,
+  planLeaveEdit,
+  planPeriodChange,
+} from '../src/features/roster';
 import { loadState } from '../src/group/local';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
@@ -27,6 +34,27 @@ async function flat() {
   const who = { groupId: g.groupId, memberId: g.ids.Ana as string };
   return { ...g, who, state: await loadState(g.groupId) };
 }
+
+describe('last day edit', () => {
+  it('plans a new last day, a removal, and refuses an open period', async () => {
+    const { state, ids } = await flat();
+    const chloe = state.members[ids.Chloe as string];
+    if (chloe === undefined) throw new Error('no member');
+    expect(hasLastDay(chloe.data.periods)).toBe(false);
+    expect(() => planLeaveEdit(chloe, '2025-12-01')).toThrow(RosterError);
+
+    const left = planPeriodChange(chloe, 'leave', '2025-11-15');
+    const gone = { ...chloe, data: { ...chloe.data, periods: left.periods } };
+    expect(hasLastDay(gone.data.periods)).toBe(true);
+    expect(lastDayOf(gone.data.periods)).toBe('2025-11-15');
+    const moved = planLeaveEdit(gone, '2025-12-01');
+    expect(moved).toMatchObject({ kind: 'editLeave', date: '2025-12-01' });
+    expect(moved.periods).toEqual([{ join_date: '2025-09-01', leave_date: '2025-12-01' }]);
+    expect(planLeaveEdit(gone, null).periods).toEqual([
+      { join_date: '2025-09-01', leave_date: null },
+    ]);
+  });
+});
 
 describe('member status', () => {
   it('names active, upcoming and left members, with the last day inclusive', async () => {

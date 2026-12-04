@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { ExpenseRecord } from '@balance/core';
 import {
+  DEFAULT_CATEGORIES,
   IsoDate,
   MAX_PRESET_NAME_LENGTH,
   MAX_TITLE_LENGTH,
@@ -13,7 +14,6 @@ import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { addExpense, updateExpense } from '../../features/expenses/actions';
-import { FIXED_CATEGORIES } from '../../features/expenses/categories';
 import {
   buildExpensePayload,
   draftFromExpense,
@@ -494,17 +494,19 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         <fieldset className="fieldset">
           <legend className="fieldset__legend">{f.category}</legend>
           <div className="chip-row">
-            {FIXED_CATEGORIES.map((c) => (
-              <label key={c.key} className="chip chip--choice">
+            {DEFAULT_CATEGORIES.map((c) => (
+              <label key={c.id} className="chip chip--choice">
                 <input
                   type="radio"
                   className="chip__input"
                   name="expense-category"
-                  value={c.id}
-                  checked={draft.categoryId === c.id}
-                  onChange={() => patch({ categoryId: c.id })}
+                  value={c.entityId}
+                  checked={draft.categoryId === c.entityId}
+                  onChange={() => patch({ categoryId: c.entityId })}
                 />
-                <span className="chip__label">{t.expenses.categories[c.key]}</span>
+                <span className="chip__label">
+                  <span aria-hidden="true">{c.icon}</span> {c.label}
+                </span>
               </label>
             ))}
           </div>

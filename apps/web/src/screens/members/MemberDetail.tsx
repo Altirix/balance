@@ -9,7 +9,10 @@ import {
 } from '@balance/schema';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import {
+  hasLastDay,
   hasOpenPeriod,
+  lastDayOf,
+  planLeaveEdit,
   memberStatus,
   planPeriodChange,
   renameMember,
@@ -45,6 +48,10 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
   const [busy, setBusy] = useState(false);
   const [date, setDate] = useState(today);
   const [dateError, setDateError] = useState<string | null>(null);
+  const lastDay = lastDayOf(member.data.periods);
+  const canEditLeave = hasLastDay(member.data.periods);
+  const [editDate, setEditDate] = useState(lastDay ?? today);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
   const wanted = normalizeLabel(name).toLocaleLowerCase();
@@ -100,6 +107,21 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
     } catch (error) {
       setDateError(rosterMessage(error));
       document.getElementById('period-date')?.focus();
+    }
+  }
+
+  function reviewLeaveEdit(next: string | null) {
+    setEditError(null);
+    if (next !== null && !IsoDate.safeParse(next).success) {
+      setEditError(t.members.errors.DATE_INVALID);
+      document.getElementById('edit-leave-date')?.focus();
+      return;
+    }
+    try {
+      onReview(planLeaveEdit(member, next));
+    } catch (error) {
+      setEditError(rosterMessage(error));
+      document.getElementById('edit-leave-date')?.focus();
     }
   }
 
@@ -177,9 +199,59 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
         </ul>
       </section>
 
-      {archived ? (
-        <p className="notice">{d.archivedNote}</p>
-      ) : (
+      {archived ? <p className="notice">{d.archivedNote}</p> : null}
+
+      {!archived && canEditLeave ? (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            reviewLeaveEdit(editDate);
+          }}
+          noValidate
+          aria-labelledby="edit-leave-title"
+        >
+          <h2 id="edit-leave-title">{d.editLeaveHeading}</h2>
+          <div className="field">
+            <label className="field__label" htmlFor="edit-leave-date">
+              {d.editLeaveLabel}
+            </label>
+            <input
+              id="edit-leave-date"
+              className="input"
+              type="date"
+              min={MIN_DATE}
+              max={MAX_DATE}
+              value={editDate}
+              onChange={(e) => setEditDate(e.target.value)}
+              aria-invalid={editError ? true : undefined}
+              aria-describedby={`edit-leave-hint${editError ? ' edit-leave-error' : ''}`}
+            />
+            <p id="edit-leave-hint" className="field__hint">
+              {d.editLeaveHint}
+            </p>
+            {editError ? (
+              <p id="edit-leave-error" className="field__error">
+                {editError}
+              </p>
+            ) : null}
+          </div>
+          <div className="button-row">
+            <button type="submit" className="button">
+              {d.editLeaveSubmit}
+            </button>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => reviewLeaveEdit(null)}
+            >
+              {d.removeLeave}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {archived ? null : (
         <form className="stack" onSubmit={review} noValidate aria-labelledby="period-title">
           <h2 id="period-title">{kind === 'leave' ? d.leaveHeading : d.rejoinHeading}</h2>
           <div className="field">

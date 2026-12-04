@@ -39,11 +39,7 @@ import { occurrenceEvent } from './occurrence';
 
 /** Why a bill posted nothing (or less than was due) in a tick. Codes only, no data. */
 export type BillFailureCode =
-  | RecurrenceErrorCode
-  | PushErrorCode
-  | 'QUOTA_EXCEEDED'
-  | 'INSTANCE_FULL'
-  | 'INTERNAL';
+  RecurrenceErrorCode | PushErrorCode | 'QUOTA_EXCEEDED' | 'INSTANCE_FULL' | 'INTERNAL';
 
 /** A bill that could not post a due run. The run and later ones wait for the next tick. */
 export interface BillFailure {
@@ -233,10 +229,20 @@ async function appendRuns(
     } catch (err) {
       const first = pending[0] as Run;
       if (err instanceof QuotaExceededError) {
-        return { appended: null, posted: 0, skipped, failure: { code: 'QUOTA_EXCEEDED', ...at(first) } };
+        return {
+          appended: null,
+          posted: 0,
+          skipped,
+          failure: { code: 'QUOTA_EXCEEDED', ...at(first) },
+        };
       }
       if (err instanceof InstanceFullError) {
-        return { appended: null, posted: 0, skipped, failure: { code: 'INSTANCE_FULL', ...at(first) } };
+        return {
+          appended: null,
+          posted: 0,
+          skipped,
+          failure: { code: 'INSTANCE_FULL', ...at(first) },
+        };
       }
       if (!(err instanceof EventsRejectedError)) throw err;
       const byId = new Map(err.results.map((r) => [r.id, r]));
@@ -368,7 +374,14 @@ async function postChunk(
     await deps.afterAppend?.(bill);
     const nextDue = failure === null ? due.nextDue : failure.date;
     if (nextDue !== row.nextDue) await tx.update(recurringBills).set({ nextDue }).where(where);
-    return { kind: 'done', posted, skipped, more: due.truncated && failure === null, failure, appended };
+    return {
+      kind: 'done',
+      posted,
+      skipped,
+      more: due.truncated && failure === null,
+      failure,
+      appended,
+    };
   });
   if (outcome.kind === 'done' && outcome.appended !== null) {
     deps.loader.remember(bill.groupId, outcome.appended.loaded);

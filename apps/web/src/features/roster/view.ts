@@ -4,6 +4,7 @@ import {
   periodChangeImpact,
   rejoinPeriods,
   leavePeriods,
+  setLeaveDate,
   type MemberRecord,
   type PeriodChangeImpact,
   type ProjectionState,
@@ -51,12 +52,14 @@ export function hasOpenPeriod(periods: readonly MemberPeriod[]): boolean {
 /** A change the person wants to save: the new list of periods. */
 export type PeriodChange =
   | { kind: 'leave'; date: string; periods: MemberPeriod[] }
+  /** New last day of the latest closed period, or null to remove it. */
+  | { kind: 'editLeave'; date: string | null; periods: MemberPeriod[] }
   | { kind: 'rejoin'; date: string; periods: MemberPeriod[] };
 
 /** Plan a leave or a rejoin with core. Throws `RosterError` with a code the screen can name. */
 export function planPeriodChange(
   member: MemberRecord,
-  kind: PeriodChange['kind'],
+  kind: 'leave' | 'rejoin',
   date: string,
 ): PeriodChange {
   const periods =
@@ -64,6 +67,27 @@ export function planPeriodChange(
       ? leavePeriods(member.data.periods, date, member.id)
       : rejoinPeriods(member.data.periods, date, member.id);
   return { kind, date, periods };
+}
+
+/** True when the latest period is closed, so its last day can be changed or removed. */
+export function hasLastDay(periods: readonly MemberPeriod[]): boolean {
+  const last = [...periods].sort((a, b) => (a.join_date < b.join_date ? -1 : 1)).at(-1);
+  return last !== undefined && last.leave_date !== null;
+}
+
+/** The last day of the latest period, or null. */
+export function lastDayOf(periods: readonly MemberPeriod[]): string | null {
+  const last = [...periods].sort((a, b) => (a.join_date < b.join_date ? -1 : 1)).at(-1);
+  return last?.leave_date ?? null;
+}
+
+/** Plan a new last day (or none) for the latest closed period. Throws `RosterError`. */
+export function planLeaveEdit(member: MemberRecord, date: string | null): PeriodChange {
+  return {
+    kind: 'editLeave',
+    date,
+    periods: setLeaveDate(member.data.periods, date, member.id),
+  };
 }
 
 /** What the planned change means for the log (core `periodChangeImpact`). Nothing is changed. */
