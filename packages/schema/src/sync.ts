@@ -6,7 +6,7 @@ import { ClientEvent, StoredEvent } from './envelope';
 export const MAX_PUSH_EVENTS = 200;
 
 /** Largest pull page size. The architecture doc gives no limit; this is a chosen guard. */
-export const MAX_PULL_LIMIT = 1000;
+export const MAX_PULL_LIMIT = 500;
 
 /** Body of `POST /v1/events`. */
 export const PushRequest = z.strictObject({
