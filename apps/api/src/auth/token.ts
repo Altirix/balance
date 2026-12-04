@@ -1,9 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { AUTH_SCHEME, GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH } from '../constants';
+import { isGroupTokenFormat as isCanonicalGroupToken } from '@balance/schema';
+import { AUTH_SCHEME, GROUP_TOKEN_BYTES } from '../constants';
 
-const BASE64URL = /^[A-Za-z0-9_-]+$/;
-
-/** Makes a new group token: 128 random bits from the OS CSPRNG, base64url without padding (D01). */
+/**
+ * Makes a group token: 128 random bits from the OS CSPRNG, base64url without padding (D01).
+ * Clients make their own token at group create; the server uses this only in tests and tools.
+ */
 export function newGroupToken(): string {
   return randomBytes(GROUP_TOKEN_BYTES).toString('base64url');
 }
@@ -19,13 +21,12 @@ export function hashGroupToken(token: string): Uint8Array {
   return new Uint8Array(createHash('sha256').update(token, 'utf8').digest());
 }
 
-/** True when the value is a canonical encoded group token: right length, base64url, no padding. */
+/**
+ * True when the value is a canonical encoded group token: right length, base64url, no padding,
+ * zero unused bits. The one definition is `GroupToken` in packages/schema.
+ */
 export function isGroupTokenFormat(value: string): boolean {
-  return (
-    value.length === GROUP_TOKEN_LENGTH &&
-    BASE64URL.test(value) &&
-    Buffer.from(value, 'base64url').toString('base64url') === value
-  );
+  return isCanonicalGroupToken(value);
 }
 
 /**

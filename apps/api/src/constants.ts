@@ -1,8 +1,5 @@
-/** Bytes of entropy in a group token (D01: 128 bits). */
-export const GROUP_TOKEN_BYTES = 16;
-
-/** Characters in an encoded group token: base64url without padding of `GROUP_TOKEN_BYTES`. */
-export const GROUP_TOKEN_LENGTH = Math.ceil((GROUP_TOKEN_BYTES * 8) / 6);
+/** Group token sizes and the create limit live in packages/schema, shared with the web client. */
+export { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH, MAX_INITIAL_MEMBERS } from '@balance/schema';
 
 /** Bytes in a stored token hash (SHA-256). Matches the `groups_token_hash_len` check. */
 export const TOKEN_HASH_BYTES = 32;
@@ -17,7 +14,7 @@ export const AUTH_SCHEME = 'Bearer';
 export const AUTH_CHALLENGE_HEADER = 'WWW-Authenticate';
 
 /**
- * Largest number of `member.added` events in a create request: the creator plus members typed on
- * the create form (05 User flows 3a). The docs give no limit; this is a chosen guard.
+ * Largest number of groups whose projected state the in-memory state cache keeps (least recently
+ * used first out). Each entry holds a full projection with history.
  */
-export const MAX_INITIAL_MEMBERS = 50;
+export const STATE_CACHE_MAX_GROUPS = 256;

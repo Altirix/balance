@@ -1,16 +1,25 @@
 import { Hono } from 'hono';
-import type { PushResult } from '@balance/schema';
+import {
+  CreateGroupRequest,
+  EVENTS_REJECTED_CODE,
+  type CreateGroupResponse,
+  type GroupResponse,
+} from '@balance/schema';
 import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
-import { hashGroupToken, newGroupToken } from '../auth/token';
+import { hashGroupToken, readBearerToken } from '../auth/token';
+import { AUTH_HEADER } from '../constants';
 import type { Database } from '../db/client';
 import {
   createGroupWithEvents,
-  CreateGroupRejectedError,
+  EventsRejectedError,
+  findCreateReplay,
   GroupExistsError,
   type AppendResult,
 } from '../db/event-store';
 import { errorBody } from '../http/errors';
-import { CreateGroupRequest, type GroupResponse } from './groups.schema';
+import { parseJsonBody } from '../http/request';
+import type { GroupStateLoader } from '../sync/state-loader';
+import { toPushResult, type PushResultJson } from '../sync/wire';
 
 /** Calendar date `YYYY-MM-DD` of an instant in an IANA time zone (D28). */
 export function localDate(timeZone: string, at: Date = new Date()): string {
@@ -24,77 +33,83 @@ export function localDate(timeZone: string, at: Date = new Date()): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** Wire shape of a push result. Event IDs come from validated client events. */
-type PushResultJson = Omit<PushResult, 'id'> & { id: string };
-
-function toPushResult(r: AppendResult): PushResultJson {
-  return { id: r.id, status: r.status, seq: r.seq, conflict: r.conflict, reason: r.reason };
-}
+/** Wire shape of `CreateGroupResponse` without ID brands. */
+type CreateGroupResponseJson = Omit<CreateGroupResponse, 'group_id' | 'results'> & {
+  group_id: string;
+  results: PushResultJson[];
+};
 
 /** Wire shape of `GroupResponse` without the ID brand. */
 type GroupResponseJson = Omit<GroupResponse, 'id'> & { id: string };
 
+/** Error code of a create whose group ID is taken (by another token or other events). */
+export const GROUP_EXISTS_CODE = 'group_exists';
+
+/** Error code of a create without a canonical group token in the Authorization header. */
+export const INVALID_TOKEN_CODE = 'invalid_token';
+
 /**
  * Group routes under the API prefix:
- * `POST /groups` creates a group and returns its raw token once (D01);
+ * `POST /groups` creates a group with a client-made token (D01), retry safe;
  * `GET /groups/:id` returns group metadata for the group of the bearer token.
  */
-export function groupRoutes(db: Database): Hono<GroupAuthEnv> {
+export function groupRoutes(db: Database, loader: GroupStateLoader): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
 
   routes.post('/groups', async (c) => {
-    let raw: unknown;
-    try {
-      raw = await c.req.json();
-    } catch {
-      return c.json(errorBody('invalid_json', 'Request body is not valid JSON.'), 400);
+    // The client makes the 128-bit token and sends it like on every other call. Only its hash is
+    // stored; the token is never echoed, logged, or put in an error.
+    const token = readBearerToken(c.req.header(AUTH_HEADER));
+    if (token === null) {
+      const body = errorBody(INVALID_TOKEN_CODE, 'A new group token is missing or malformed.');
+      return c.json(body, 400);
     }
-    const parsed = CreateGroupRequest.safeParse(raw);
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((i) => ({
-        path: i.path.map((p) => (typeof p === 'symbol' ? String(p) : p)),
-        message: i.message,
-      }));
-      return c.json(errorBody('invalid_request', 'Request body is invalid.', issues), 400);
-    }
+    const parsed = await parseJsonBody(c, CreateGroupRequest);
+    if (!parsed.ok) return parsed.response;
     const [event, creator, ...others] = parsed.data.events;
     if (event === undefined || creator === undefined || event.type !== 'group.created') {
       return c.json(errorBody('invalid_request', 'Request body is invalid.'), 400);
     }
 
-    // The raw token lives only in this scope and the response body. Only its hash is stored.
-    const token = newGroupToken();
+    const tokenHash = hashGroupToken(token);
     let results: AppendResult[];
     try {
-      results = await createGroupWithEvents(db, {
-        tokenHash: hashGroupToken(token),
-        event,
-        followUp: [creator, ...others],
-        device: {
-          deviceId: creator.device_id,
-          memberId: creator.entity_id,
-          date: localDate(event.payload.time_zone),
+      results = await createGroupWithEvents(
+        db,
+        {
+          tokenHash,
+          event,
+          followUp: [creator, ...others],
+          device: {
+            deviceId: creator.device_id,
+            memberId: creator.entity_id,
+            date: localDate(event.payload.time_zone),
+          },
         },
-      });
+        { loader },
+      );
     } catch (err) {
       if (err instanceof GroupExistsError) {
-        return c.json(errorBody('group_exists', 'Group ID is already in use.'), 409);
+        // A retry after a lost response: same ID, same token, same events gets the same 201.
+        const replay = await findCreateReplay(db, event.group_id, tokenHash, parsed.data.events);
+        if (replay === null) {
+          return c.json(errorBody(GROUP_EXISTS_CODE, 'Group ID is already in use.'), 409);
+        }
+        results = replay;
+      } else if (err instanceof EventsRejectedError) {
+        const body = {
+          ...errorBody(EVENTS_REJECTED_CODE, 'Initial events were not accepted.'),
+          results: err.results.map(toPushResult),
+          head_seq: 0,
+        };
+        return c.json(body, 422);
+      } else {
+        throw err;
       }
-      if (err instanceof CreateGroupRejectedError) {
-        return c.json(
-          {
-            ...errorBody('events_rejected', 'Initial events were not accepted.'),
-            results: err.results.map(toPushResult),
-          },
-          409,
-        );
-      }
-      throw err;
     }
 
-    const body = {
+    const body: CreateGroupResponseJson = {
       group_id: event.group_id,
-      token,
       head_seq: results.length,
       results: results.map(toPushResult),
     };

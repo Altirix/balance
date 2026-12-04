@@ -3,6 +3,7 @@ import {
   MAX_PUSH_EVENTS,
   PullQuery,
   PullResponse,
+  PushRejectedResponse,
   PushRequest,
   PushResponse,
   newId,
@@ -34,9 +35,38 @@ describe('sync bodies', () => {
   });
 
   it('checks push results', () => {
-    const ok = { id: event.id, status: 'duplicate', seq: 4, conflict: false, reason: null };
-    expect(PushResponse.safeParse({ results: [ok] }).success).toBe(true);
-    expect(PushResponse.safeParse({ results: [{ ...ok, status: 'ok' }] }).success).toBe(false);
+    const ok = {
+      id: event.id,
+      status: 'duplicate',
+      seq: 4,
+      conflict: false,
+      code: null,
+      reason: null,
+    };
+    expect(PushResponse.safeParse({ results: [ok], head_seq: 9 }).success).toBe(true);
+    expect(PushResponse.safeParse({ results: [ok] }).success).toBe(false);
+    expect(
+      PushResponse.safeParse({ results: [{ ...ok, status: 'ok' }], head_seq: 9 }).success,
+    ).toBe(false);
+    const bad = { ...ok, status: 'invalid', seq: null, code: 'UNKNOWN_ENTITY', reason: 'x' };
+    expect(
+      PushResponse.safeParse({ results: [{ ...bad, code: 'NOPE' }], head_seq: 9 }).success,
+    ).toBe(false);
+    const aborted = { ...bad, status: 'aborted', code: 'ABORTED' };
+    const rejected = {
+      error: { code: 'events_rejected', message: 'No event was stored.' },
+      results: [bad, aborted],
+      head_seq: 3,
+    };
+    expect(PushRejectedResponse.safeParse(rejected).success).toBe(true);
+    expect(
+      PushRejectedResponse.safeParse({ ...rejected, error: { code: 'other', message: '' } })
+        .success,
+    ).toBe(false);
+    expect(
+      PushResponse.safeParse({ results: [{ ...ok, reason: 'x'.repeat(501) }], head_seq: 1 })
+        .success,
+    ).toBe(false);
   });
 
   it('coerces the pull query', () => {
@@ -52,11 +82,9 @@ describe('sync bodies', () => {
       conflict: false,
       server_ts: event.client_ts,
     };
-    expect(PullResponse.safeParse({ events: [stored], next: 9, has_more: false }).success).toBe(
-      true,
-    );
-    expect(PullResponse.safeParse({ events: [event], next: 9, has_more: false }).success).toBe(
-      false,
-    );
+    const page = { events: [stored], next: 9, has_more: false, head_seq: 9 };
+    expect(PullResponse.safeParse(page).success).toBe(true);
+    expect(PullResponse.safeParse({ ...page, head_seq: undefined }).success).toBe(false);
+    expect(PullResponse.safeParse({ ...page, events: [event] }).success).toBe(false);
   });
 });

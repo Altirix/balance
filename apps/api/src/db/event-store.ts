@@ -1,25 +1,32 @@
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
-import { MAX_PUSH_EVENTS, type ClientEvent, type EventType } from '@balance/schema';
-import type { Database } from './client';
+import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import {
+  applyEvent,
+  ProjectionError,
+  stampEvent,
+  type ProjectionErrorCode,
+  type ProjectionState,
+} from '@balance/core';
+import {
+  MAX_PULL_LIMIT,
+  MAX_PUSH_EVENTS,
+  MAX_PUSH_REASON_LENGTH,
+  type ClientEvent,
+  type PushErrorCode,
+} from '@balance/schema';
+import { tokenHashesEqual } from '../auth/token';
+import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
+import type { Database, Transaction } from './client';
 import { devices, events, groups, type EventRow } from './schema/index';
 
-/** Transaction handle passed to `Database.transaction` callbacks. */
-export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type { Transaction } from './client';
+export { rowToStoredEvent, toStoredEventJson, type StoredEventJson } from './stored-event';
 
-/** Largest page that `readEvents` returns (02 Architecture section 8: page limit 500). */
-export const MAX_READ_LIMIT = 500;
+/** Largest page that `readEvents` returns: the pull limit of packages/schema. */
+export const MAX_READ_LIMIT = MAX_PULL_LIMIT;
 
-/**
- * Event types that never set the conflict flag (03 Data model section 4:
- * `expense.rate_confirmed` does not raise a conflict).
- */
-export const NON_CONFLICTING_TYPES: ReadonlySet<EventType> = new Set<EventType>([
-  'expense.rate_confirmed',
-]);
-
-/** Store status for one pushed event; matches the push statuses the store can decide. */
-export type AppendStatus = 'inserted' | 'duplicate' | 'id_reuse' | 'invalid';
+/** Store status for one pushed event; the push statuses that the store decides. */
+export type AppendStatus = 'inserted' | 'duplicate' | 'id_reuse' | 'invalid' | 'aborted';
 
 /** Result for one pushed event, in push order. `event` is the stored row for `inserted` and `duplicate`. */
 export interface AppendResult {
@@ -27,15 +34,40 @@ export interface AppendResult {
   status: AppendStatus;
   seq: number | null;
   conflict: boolean;
+  code: PushErrorCode | null;
   reason: string | null;
   event: EventRow | null;
 }
+
+/** Dependencies and switches of an append. */
+export interface AppendOptions {
+  /** Source of the current group state for semantic validation. */
+  loader: GroupStateLoader;
+  /** Accept `author_kind: system` events. Only a worker path may set it (D18, D29). */
+  allowSystemAuthor?: boolean;
+}
+
+/** Outcome of an append that stored every new event. */
+export interface AppendOutcome {
+  results: AppendResult[];
+  /** Group head seq after the append. */
+  headSeq: number;
+  /** Projected state after the append, for the loader cache once the transaction commits. */
+  loaded: LoadedGroupState;
+}
+
+/** Outcome of `appendEvents`: accepted (all new events stored) or rejected (none stored). */
+export type PushOutcome =
+  | { accepted: true; results: AppendResult[]; headSeq: number }
+  | { accepted: false; results: AppendResult[]; headSeq: number };
 
 /** One page of the log for a pull. `next` is the cursor for the following call. */
 export interface ReadEventsPage {
   events: EventRow[];
   next: number;
   hasMore: boolean;
+  /** Group head seq when the page was read. The page holds no event above it. */
+  headSeq: number;
 }
 
 /** Thrown when the group row does not exist. */
@@ -46,11 +78,26 @@ export class GroupNotFoundError extends Error {
   }
 }
 
-/** Thrown when `appendEvents` gets more events than one push allows. */
+/** Thrown when an append gets more events than one push allows. */
 export class PushTooLargeError extends Error {
   constructor() {
     super(`A push holds at most ${MAX_PUSH_EVENTS} events`);
     this.name = 'PushTooLargeError';
+  }
+}
+
+/**
+ * Thrown inside the append transaction when any event fails, so the transaction rolls back and
+ * nothing new is stored. `results` has a result for every event; `headSeq` is the unchanged head.
+ */
+export class EventsRejectedError extends Error {
+  readonly results: AppendResult[];
+  readonly headSeq: number;
+  constructor(results: AppendResult[], headSeq: number) {
+    super('Events were rejected; nothing was stored');
+    this.name = 'EventsRejectedError';
+    this.results = results;
+    this.headSeq = headSeq;
   }
 }
 
@@ -77,6 +124,25 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
+/** Maps a core projection code to a push code. Fails to compile if the two lists drift. */
+function projectionCode(code: ProjectionErrorCode): PushErrorCode {
+  return code;
+}
+
+function failure(
+  id: string,
+  status: 'id_reuse' | 'invalid' | 'aborted',
+  code: PushErrorCode,
+  reason: string,
+): AppendResult {
+  const text =
+    reason.length > MAX_PUSH_REASON_LENGTH ? reason.slice(0, MAX_PUSH_REASON_LENGTH) : reason;
+  return { id, status, seq: null, conflict: false, code, reason: text, event: null };
+}
+
+const ID_REUSE_REASON = 'Event ID already used for a different event';
+const ABORTED_REASON = 'Not stored: another event in this push failed';
+
 function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
   if (row.groupId === groupId && sameBytes(row.payloadHash, hash)) {
     return {
@@ -84,52 +150,77 @@ function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendRes
       status: 'duplicate',
       seq: row.seq,
       conflict: row.conflict,
+      code: null,
       reason: null,
       event: row,
     };
   }
-  return {
-    id: row.id,
-    status: 'id_reuse',
-    seq: null,
-    conflict: false,
-    reason: 'Event ID already used for a different event',
-    event: null,
-  };
-}
-
-async function currentVersion(
-  tx: Transaction,
-  groupId: string,
-  entityType: string,
-  entityId: string,
-): Promise<number> {
-  const [last] = await tx
-    .select({ v: events.entityVersion })
-    .from(events)
-    .where(
-      and(
-        eq(events.groupId, groupId),
-        eq(events.entityType, entityType),
-        eq(events.entityId, entityId),
-      ),
-    )
-    .orderBy(desc(events.seq))
-    .limit(1);
-  return last?.v ?? 0;
+  return failure(row.id, 'id_reuse', 'ID_REUSE', ID_REUSE_REASON);
 }
 
 /**
- * Appends validated client events inside an open transaction. Callers that need more writes in the
- * same transaction (group creation, projections in M1) use this; others use `appendEvents`.
+ * Checks what the core projection does not: the event's group, and its author (D29). A member
+ * author must be a member of the group, except in the event that adds that member and in
+ * `group.created` (the creator's `member.added` follows it in the same create request).
+ */
+function envelopeProblem(
+  state: ProjectionState,
+  groupId: string,
+  e: ClientEvent,
+  allowSystemAuthor: boolean,
+): AppendResult | null {
+  if (e.group_id !== groupId) {
+    return failure(
+      e.id,
+      'invalid',
+      'WRONG_GROUP',
+      'group_id does not match the group of the token',
+    );
+  }
+  if (e.author_kind === 'system') {
+    return allowSystemAuthor
+      ? null
+      : failure(e.id, 'invalid', 'SYSTEM_AUTHOR', 'Only the server writes system events');
+  }
+  const author = e.author_member_id;
+  if (author !== null && state.members[author] !== undefined) return null;
+  if (e.type === 'member.added' && String(e.entity_id) === author) return null;
+  if (e.type === 'group.created' && state.group === null) return null;
+  return failure(e.id, 'invalid', 'AUTHOR_NOT_MEMBER', 'Author is not a member of the group');
+}
+
+function projectionFailure(e: ClientEvent, err: ProjectionError): AppendResult {
+  const prefix = `${err.code}: `;
+  const reason = err.message.startsWith(prefix) ? err.message.slice(prefix.length) : err.message;
+  return failure(e.id, 'invalid', projectionCode(err.code), reason);
+}
+
+/** Marks every planned insert and in-push duplicate of one as aborted. */
+function abortPlanned(results: AppendResult[], plannedIds: ReadonlySet<string>): AppendResult[] {
+  return results.map((r) =>
+    (r.status === 'inserted' || r.status === 'duplicate') && plannedIds.has(r.id)
+      ? failure(r.id, 'aborted', 'ABORTED', ABORTED_REASON)
+      : r,
+  );
+}
+
+/**
+ * Appends client events inside an open transaction (D06, D07, I02, I03). Locks the group row,
+ * loads the projected state through `options.loader`, and applies each new event with the core
+ * reducer before its insert, so validation and write see the same log. Assigns gapless `seq`,
+ * and `entity_version` and `conflict` from core `stampEvent`. A stored event ID with the same
+ * content is `duplicate` with its stored seq. If any event is `id_reuse` or `invalid`, throws
+ * `EventsRejectedError` after it has checked every event; the caller's transaction rolls back.
  */
 export async function appendInTransaction(
   tx: Transaction,
   groupId: string,
   clientEvents: readonly ClientEvent[],
-): Promise<AppendResult[]> {
+  options: AppendOptions,
+): Promise<AppendOutcome> {
   if (clientEvents.length > MAX_PUSH_EVENTS) throw new PushTooLargeError();
-  // The row lock serialises appends for one group, so head_seq + 1 is gapless (I02).
+  // The row lock serialises appends for one group: head_seq + 1 is gapless (I02), and the state
+  // loaded below stays current until commit.
   const [group] = await tx
     .select({ headSeq: groups.headSeq })
     .from(groups)
@@ -145,32 +236,79 @@ export async function appendInTransaction(
     }
   }
 
+  const loaded = await options.loader.load(tx, groupId, group.headSeq);
+  let state = loaded.state;
   let head = group.headSeq;
-  const versions = new Map<string, number>();
-  const results: AppendResult[] = [];
+  const serverTs = new Date().toISOString();
+  const planned = new Map<string, { hash: Uint8Array; seq: number; conflict: boolean }>();
+  const toInsert: { event: ClientEvent; hash: Uint8Array; version: number; conflict: boolean }[] =
+    [];
+  let results: AppendResult[] = [];
+  let failed = false;
+
   for (const e of clientEvents) {
     const hash = hashClientEvent(e);
     const prior = known.get(e.id);
     if (prior !== undefined) {
-      results.push(fromStored(prior, groupId, hash));
+      const r = fromStored(prior, groupId, hash);
+      failed ||= r.status !== 'duplicate';
+      results.push(r);
       continue;
     }
-    if (e.group_id !== groupId) {
-      results.push({
-        id: e.id,
-        status: 'invalid',
-        seq: null,
-        conflict: false,
-        reason: 'group_id does not match the group of the token',
-        event: null,
-      });
+    const twin = planned.get(e.id);
+    if (twin !== undefined) {
+      if (sameBytes(twin.hash, hash)) {
+        results.push({
+          id: e.id,
+          status: 'duplicate',
+          seq: twin.seq,
+          conflict: twin.conflict,
+          code: null,
+          reason: null,
+          event: null,
+        });
+      } else {
+        failed = true;
+        results.push(failure(e.id, 'id_reuse', 'ID_REUSE', ID_REUSE_REASON));
+      }
       continue;
     }
-    const key = `${e.entity_type}:${e.entity_id}`;
-    const current =
-      versions.get(key) ?? (await currentVersion(tx, groupId, e.entity_type, e.entity_id));
-    const conflict = !NON_CONFLICTING_TYPES.has(e.type) && e.base_version !== current;
-    const seq = head + 1;
+    const problem = envelopeProblem(state, groupId, e, options.allowSystemAuthor ?? false);
+    if (problem !== null) {
+      failed = true;
+      results.push(problem);
+      continue;
+    }
+    const stored = stampEvent(state, e, { seq: head + 1, serverTs });
+    try {
+      state = applyEvent(state, stored);
+    } catch (err) {
+      if (!(err instanceof ProjectionError)) throw err;
+      failed = true;
+      results.push(projectionFailure(e, err));
+      continue;
+    }
+    head = stored.seq;
+    planned.set(e.id, { hash, seq: stored.seq, conflict: stored.conflict });
+    toInsert.push({ event: e, hash, version: stored.entity_version, conflict: stored.conflict });
+    results.push({
+      id: e.id,
+      status: 'inserted',
+      seq: stored.seq,
+      conflict: stored.conflict,
+      code: null,
+      reason: null,
+      event: null,
+    });
+  }
+
+  const plannedIds = new Set(planned.keys());
+  if (failed) throw new EventsRejectedError(abortPlanned(results, plannedIds), group.headSeq);
+
+  const rows = new Map<string, EventRow>();
+  let seq = group.headSeq;
+  for (const { event: e, hash, version, conflict } of toInsert) {
+    seq += 1;
     const [row] = await tx
       .insert(events)
       .values({
@@ -181,7 +319,7 @@ export async function appendInTransaction(
         entityType: e.entity_type,
         entityId: e.entity_id,
         baseVersion: e.base_version,
-        entityVersion: current + 1,
+        entityVersion: version,
         authorKind: e.author_kind,
         authorMemberId: e.author_member_id,
         deviceId: e.device_id,
@@ -195,18 +333,15 @@ export async function appendInTransaction(
       .onConflictDoNothing({ target: events.id })
       .returning();
     if (row === undefined) {
-      // Another group's transaction inserted this ID after our lookup; no seq was used.
-      const [other] = await tx.select().from(events).where(eq(events.id, e.id));
-      if (other === undefined) throw new Error('Event insert lost without a stored row');
-      known.set(other.id, other);
-      results.push(fromStored(other, groupId, hash));
-      continue;
+      // Another group's transaction stored this ID after the lookup above (I03).
+      results = abortPlanned(results, plannedIds).map((r) =>
+        r.id === e.id ? failure(e.id, 'id_reuse', 'ID_REUSE', ID_REUSE_REASON) : r,
+      );
+      throw new EventsRejectedError(results, group.headSeq);
     }
-    head = seq;
-    versions.set(key, current + 1);
-    known.set(row.id, row);
-    results.push({ id: row.id, status: 'inserted', seq, conflict, reason: null, event: row });
+    rows.set(row.id, row);
   }
+  results = results.map((r) => ({ ...r, event: r.event ?? rows.get(r.id) ?? null }));
 
   if (head !== group.headSeq) {
     await tx
@@ -214,21 +349,33 @@ export async function appendInTransaction(
       .set({ headSeq: head, lastActivityAt: sql`now()` })
       .where(eq(groups.id, groupId));
   }
-  return results;
+  const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;
+  return { results, headSeq: head, loaded: { state, headEventId } };
 }
 
 /**
- * Appends a push of validated client events to a group's log in one transaction (D06, D07).
- * Assigns gapless `seq`, `entity_version` (current plus 1), `conflict` (base version is not the
- * current version), and `server_ts` (transaction time). A re-pushed event ID with the same content
- * returns the stored row as `duplicate` and uses no new seq.
+ * Appends a push to a group's log in one transaction (D06, D07). See `appendInTransaction`.
+ * Returns `accepted: false` with a result for every event when any event fails; then nothing new
+ * is stored. After a commit, offers the new state to the loader cache.
  */
 export async function appendEvents(
   db: Database,
   groupId: string,
   clientEvents: readonly ClientEvent[],
-): Promise<AppendResult[]> {
-  return db.transaction((tx) => appendInTransaction(tx, groupId, clientEvents));
+  options: AppendOptions,
+): Promise<PushOutcome> {
+  try {
+    const out = await db.transaction((tx) =>
+      appendInTransaction(tx, groupId, clientEvents, options),
+    );
+    options.loader.remember(groupId, out.loaded);
+    return { accepted: true, results: out.results, headSeq: out.headSeq };
+  } catch (err) {
+    if (err instanceof EventsRejectedError) {
+      return { accepted: false, results: err.results, headSeq: err.headSeq };
+    }
+    throw err;
+  }
 }
 
 /** Device row written with a new group (data model `devices`). Dates only (07 Privacy). */
@@ -258,29 +405,21 @@ export class GroupExistsError extends Error {
   }
 }
 
-/** Thrown when an initial event is not `inserted` (for example, a reused event ID). Rolls back. */
-export class CreateGroupRejectedError extends Error {
-  readonly results: AppendResult[];
-  constructor(results: AppendResult[]) {
-    super('Initial group events were not all inserted');
-    this.name = 'CreateGroupRejectedError';
-    this.results = results;
-  }
-}
-
 /**
  * Creates the group row from a `group.created` event, appends that event as seq 1 and the
- * follow-up events as seq 2 to n, and writes the device row, all in one transaction. The group ID
- * is the event's `group_id`. Every event must be `inserted`, else nothing is stored.
+ * follow-up events as seq 2 to n through `appendInTransaction` (same validation as a push), and
+ * writes the device row, all in one transaction. The group ID is the event's `group_id`.
+ * Throws `GroupExistsError` or `EventsRejectedError`; then nothing is stored.
  */
 export async function createGroupWithEvents(
   db: Database,
   input: CreateGroupInput,
+  options: AppendOptions,
 ): Promise<AppendResult[]> {
   const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
     throw new TypeError('createGroup needs a group.created event');
-  return db.transaction(async (tx) => {
+  const out = await db.transaction(async (tx) => {
     const created = await tx
       .insert(groups)
       .values({
@@ -293,8 +432,10 @@ export async function createGroupWithEvents(
       .onConflictDoNothing()
       .returning({ id: groups.id });
     if (created.length === 0) throw new GroupExistsError();
-    const results = await appendInTransaction(tx, event.group_id, [event, ...followUp]);
-    if (results.some((r) => r.status !== 'inserted')) throw new CreateGroupRejectedError(results);
+    const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], options);
+    if (appended.results.some((r) => r.status !== 'inserted')) {
+      throw new EventsRejectedError(appended.results, 0);
+    }
     if (device !== undefined) {
       await tx.insert(devices).values({
         groupId: event.group_id,
@@ -304,15 +445,69 @@ export async function createGroupWithEvents(
         lastSeen: device.date,
       });
     }
-    return results;
+    return appended;
   });
+  options.loader.remember(event.group_id, out.loaded);
+  return out.results;
 }
 
 /** Creates a group with only its `group.created` event at seq 1. See `createGroupWithEvents`. */
-export async function createGroup(db: Database, input: CreateGroupInput): Promise<AppendResult> {
-  const [result] = await createGroupWithEvents(db, input);
+export async function createGroup(
+  db: Database,
+  input: CreateGroupInput,
+  options: AppendOptions,
+): Promise<AppendResult> {
+  const [result] = await createGroupWithEvents(db, input, options);
   if (result === undefined) throw new Error('Group event was not appended');
   return result;
+}
+
+/**
+ * Checks a retried create whose first response was lost. Returns the results of the first create
+ * when the group exists with the same token hash (constant-time compare) and its log starts
+ * with exactly the request events, in order, with the same content. Returns null otherwise.
+ */
+export async function findCreateReplay(
+  db: Database,
+  groupId: string,
+  tokenHash: Uint8Array,
+  clientEvents: readonly ClientEvent[],
+): Promise<AppendResult[] | null> {
+  const [group] = await db
+    .select({ tokenHash: groups.tokenHash })
+    .from(groups)
+    .where(eq(groups.id, groupId))
+    .limit(1);
+  if (group === undefined || !tokenHashesEqual(group.tokenHash, tokenHash)) return null;
+  const rows = await db
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.groupId, groupId),
+        inArray(
+          events.id,
+          clientEvents.map((e) => e.id),
+        ),
+      ),
+    );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const results: AppendResult[] = [];
+  for (const [i, e] of clientEvents.entries()) {
+    const row = byId.get(e.id);
+    if (row === undefined || row.seq !== i + 1) return null;
+    if (!sameBytes(row.payloadHash, hashClientEvent(e))) return null;
+    results.push({
+      id: row.id,
+      status: 'inserted',
+      seq: row.seq,
+      conflict: row.conflict,
+      code: null,
+      reason: null,
+      event: row,
+    });
+  }
+  return results;
 }
 
 /**
@@ -333,7 +528,9 @@ export async function purgeGroup(db: Database, groupId: string): Promise<boolean
 
 /**
  * Reads one page of a group's log in seq order, after the cursor `afterSeq` (0 for the start).
- * `limit` is clamped to 1 to `MAX_READ_LIMIT`.
+ * `limit` is clamped to 1 to `MAX_READ_LIMIT`. The head is read first and the page stops at it,
+ * so `hasMore` is exact for that head: events at or below a committed head are all visible.
+ * `next` is the last seq of the page, or `afterSeq` when the page is empty.
  */
 export async function readEvents(
   db: Database,
@@ -342,58 +539,20 @@ export async function readEvents(
   limit: number,
 ): Promise<ReadEventsPage> {
   const size = Math.min(Math.max(Math.trunc(limit), 1), MAX_READ_LIMIT);
+  const [group] = await db
+    .select({ headSeq: groups.headSeq })
+    .from(groups)
+    .where(eq(groups.id, groupId))
+    .limit(1);
+  if (group === undefined) throw new GroupNotFoundError();
   const rows = await db
     .select()
     .from(events)
-    .where(and(eq(events.groupId, groupId), gt(events.seq, afterSeq)))
+    .where(
+      and(eq(events.groupId, groupId), gt(events.seq, afterSeq), lte(events.seq, group.headSeq)),
+    )
     .orderBy(asc(events.seq))
-    .limit(size + 1);
-  const hasMore = rows.length > size;
-  const page = hasMore ? rows.slice(0, size) : rows;
-  const next = page.at(-1)?.seq ?? afterSeq;
-  return { events: page, next, hasMore };
-}
-
-/** Stored event in the wire shape of `StoredEvent` (snake_case, ISO timestamps). */
-export interface StoredEventJson {
-  id: string;
-  group_id: string;
-  seq: number;
-  type: string;
-  entity_type: string;
-  entity_id: string;
-  base_version: number;
-  entity_version: number;
-  conflict: boolean;
-  author_kind: string;
-  author_member_id: string | null;
-  device_id: string;
-  batch_id: string | null;
-  client_ts: string;
-  server_ts: string;
-  schema_version: number;
-  payload: Record<string, unknown>;
-}
-
-/** Maps an `events` row to the wire shape that `StoredEvent` in packages/schema parses. */
-export function toStoredEventJson(row: EventRow): StoredEventJson {
-  return {
-    id: row.id,
-    group_id: row.groupId,
-    seq: row.seq,
-    type: row.type,
-    entity_type: row.entityType,
-    entity_id: row.entityId,
-    base_version: row.baseVersion,
-    entity_version: row.entityVersion,
-    conflict: row.conflict,
-    author_kind: row.authorKind,
-    author_member_id: row.authorMemberId,
-    device_id: row.deviceId,
-    batch_id: row.batchId,
-    client_ts: row.clientTs.toISOString(),
-    server_ts: row.serverTs.toISOString(),
-    schema_version: row.schemaVersion,
-    payload: row.payload,
-  };
+    .limit(size);
+  const next = rows.at(-1)?.seq ?? afterSeq;
+  return { events: rows, next, hasMore: next < group.headSeq, headSeq: group.headSeq };
 }
