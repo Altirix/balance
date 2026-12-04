@@ -135,7 +135,7 @@ Start when M2 is closed.
 
 | Item | Detail | Owner |
 |---|---|---|
-| Category id gap | Expense and recurring `category_id` accept only a UUID. Seed ids such as `food` fail. The web app stores five fixed UUIDs (`apps/web/src/features/expenses/categories.ts`), and the summary maps them with `CATEGORY_ALIASES`. Widen the field to a seed id or a custom id, use the seed list in the expense form, then remove the alias map. | Orchestrator, before M2 closes |
+| Category switch in the web app | Each seed category now has a fixed `entityId` (a UUID) in `packages/schema/src/categories.ts`, and `categoryById` accepts it. The old five UUIDs keep their meaning. Still to do in `apps/web`: build the expense form category list from `DEFAULT_CATEGORIES`, delete `features/expenses/categories.ts`, and remove `CATEGORY_ALIASES` from the summary. | Orchestrator, after the members and preset screens land |
 | Undo of an old entry | "Undo this change" on an old entry restores the whole earlier version, so later edits to the same item are dropped too. The preview shows it. Consider the label "Restore the version before this change" for entries that are not the newest. | Small web fix |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
