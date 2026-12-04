@@ -17,3 +17,9 @@ export const REPLACEABLE_RATE_SOURCE = 'provisional';
 
 /** Archive reason that `batch.rolled_back` gives to members from the batch (D30). */
 export const IMPORT_ROLLBACK_REASON = 'import_rollback' as const;
+
+/**
+ * Record maps with fewer keys are copied with a spread (fastest for small objects in V8), larger
+ * ones with a key loop. Internal tuning of the fold's copy-on-write (security review F2).
+ */
+export const SPREAD_COPY_MAX_KEYS = 1_000;
