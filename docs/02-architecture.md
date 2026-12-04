@@ -312,14 +312,21 @@ sequenceDiagram
   A->>API: Pull
   API-->>A: Event seq 41
   Note over A,B: B wins as last writer by seq. Log keeps both versions.
-  A->>A: Show conflict notice with both versions
-  B->>B: Show conflict notice with both versions
+  A->>A: Notice: lost fields with both versions, Restore other version
+  B->>B: Notice: your version is now shown, See both versions
   opt Member prefers version 2
     A->>API: entity.rolled_back to event seq 40
   end
 ```
 
 "Last writer" means the higher server `seq`. Client clocks are not used for ordering.
+
+| Conflict rule (D07) | Value |
+|---|---|
+| Unit | The whole entity. Events carry the full state. No field merge. |
+| Who gets a notice | Only devices that made one of the two changes. See [05 User flows](05-user-flows.md) section 3l. |
+| Decided on | The device, after each pull (`sync/conflict-analysis.ts`). The server only sets the flag. |
+| Rate confirmation | Never conflicts. A confirmation that a later edit made stale is refused, dropped without a notice, and planned again (D13). |
 
 ### 5e. Rollback (D05)
 
