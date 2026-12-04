@@ -18,3 +18,20 @@ Shared fast-check generators for `packages/core` tests.
 Use `fcParams()` from `fc-config.ts` in `fc.assert`.
 To reproduce a failure, copy the seed from the report. Run `FC_SEED=123 pnpm vitest run`.
 Set `FC_NUM_RUNS=5000` to search harder.
+
+## Group history (`group-history.ts`)
+
+Builds a whole valid event log for one group, then projects it.
+Every event is parsed with the schema and stamped like the server does.
+Shares come from core `computeShares`. A failure prints the plan, so you can replay it.
+
+| Name | What it generates |
+|---|---|
+| `historyPlan`, `historyPlanOf(steps, members)` | Plain data: 2 to 8 members with join and leave dates, then steps |
+| `historyStep` | One step: expense, update, delete, restore, rate confirm, settlement, rollback, member change |
+| `expenseSpec`, `refundableExpenseSpec` | Recipe for an expense. All five split methods, or four without item |
+| `settleSpec` | Recipe for a settlement. About half are a part of what a debtor owes |
+| `groupHistory`, `groupHistoryOf(steps, members)` | `{ plan, events, state, memberIds }` built from a plan |
+
+Helpers: `HistoryBuilder` appends events to a log. `planStep` turns a step into an event.
+`buildExpense`, `buildSettlement` and `refundPayload` make payloads. Integration tests live in `test/integration`.
