@@ -20,6 +20,8 @@ test('an expense added offline survives a reload and syncs when the signal retur
   // The worker controls the page after one reload. Without it an offline reload cannot work.
   await becomeOfflineReady(b.page);
 
+  // A request that is in flight when the signal drops fails in the browser. That is expected.
+  watch.allowConsole.push(/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
   await b.context.setOffline(true);
   await expect(pill(b.page)).toContainText('Offline');
 
