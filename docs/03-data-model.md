@@ -1,0 +1,401 @@
+# 03 Data model
+
+This document defines tables, events, and invariants. [00 Decisions](00-decisions.md) is the source of truth.
+Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md), [07 Privacy](07-privacy.md).
+
+## 1. Rules
+
+| Rule | Value | Decision |
+|---|---|---|
+| Source of state | The `events` table. All other tables are projections. They can be rebuilt from events. | D04 |
+| Money | `bigint` minor units plus `char(3)` ISO 4217 code. | D09 |
+| Rates | `numeric(20,10)` on the server. Decimal string in events. Never a float. | D09, D11 |
+| IDs | UUIDv7 for events and entities. Clients make them. | D06 |
+| Deletion | Entities get `deleted = true`. Rows are not removed. Members are never deleted. | D05, D14 |
+| Time | Dates for expenses are local calendar dates of the group time zone. Timestamps are UTC. | D15, D18 |
+
+## 2. Server tables
+
+```mermaid
+erDiagram
+  groups ||--o{ members : has
+  groups ||--o{ events : logs
+  groups ||--o{ expenses : has
+  groups ||--o{ settlements : has
+  groups ||--o{ presets : has
+  groups ||--o{ recurring_bills : has
+  groups ||--o{ attachments : stores
+  groups ||--o{ categories : adds
+  groups ||--o{ devices : sees
+  members ||--o{ member_periods : active_in
+  expenses ||--|{ expense_payers : paid_by
+  expenses ||--|{ shares : split_into
+  expenses ||--o{ expense_items : lists
+  members ||--o{ shares : owes
+  members ||--o{ expense_payers : pays
+  categories ||--o{ expenses : groups
+  presets ||--o{ recurring_bills : used_by
+  recurring_bills ||--o{ expenses : posts
+
+  groups {
+    uuid id PK
+    bytea token_hash UK "SHA-256 of token"
+    text name
+    char3 base_currency
+    text time_zone "IANA name"
+    text pin_hash "Argon2id, nullable"
+    bigint head_seq
+    bigint storage_bytes
+    timestamptz created_at
+    timestamptz last_activity_at
+  }
+  members {
+    uuid id PK
+    uuid group_id FK
+    text name
+    jsonb payment_handles
+    bool archived
+    int version
+  }
+  member_periods {
+    uuid member_id PK, FK
+    date join_date PK
+    date leave_date "nullable"
+  }
+  events {
+    uuid id PK
+    uuid group_id FK
+    bigint seq "unique with group_id"
+    text type
+    text entity_type
+    uuid entity_id
+    int base_version
+    int entity_version
+    text author_kind "member or system"
+    uuid author_member_id "nullable"
+    text device_id
+    uuid batch_id "nullable"
+    timestamptz client_ts
+    timestamptz server_ts
+    bool conflict
+    int schema_version
+    jsonb payload
+    bytea payload_hash
+  }
+  expenses {
+    uuid id PK
+    uuid group_id FK
+    int version
+    text title
+    date expense_date
+    uuid category_id FK
+    bigint amount
+    char3 currency
+    numeric rate
+    text rate_source "provider manual provisional"
+    bigint base_amount
+    text split_method
+    jsonb split_inputs
+    uuid preset_id "nullable"
+    uuid recurring_bill_id FK "nullable"
+    date occurrence_date "nullable"
+    uuid batch_id "nullable"
+    bool deleted
+    bigint last_seq
+  }
+  expense_payers {
+    uuid expense_id PK, FK
+    uuid member_id PK, FK
+    bigint amount
+    bigint base_amount
+  }
+  shares {
+    uuid expense_id PK, FK
+    uuid member_id PK, FK
+    bigint amount
+    bigint base_amount
+  }
+  expense_items {
+    uuid id PK
+    uuid expense_id FK
+    text kind "item tax tip"
+    text label
+    bigint amount
+    jsonb claimant_ids
+  }
+  settlements {
+    uuid id PK
+    uuid group_id FK
+    int version
+    uuid from_member_id FK
+    uuid to_member_id FK
+    bigint amount
+    char3 currency
+    numeric rate
+    bigint base_amount
+    date settled_date
+    text method "manual or provider name"
+    bool deleted
+    bigint last_seq
+  }
+  presets {
+    uuid id PK
+    uuid group_id FK
+    int version
+    text name
+    text split_method
+    jsonb split_inputs
+    bool deleted
+  }
+  recurring_bills {
+    uuid id PK
+    uuid group_id FK
+    int version
+    text title
+    bigint amount
+    char3 currency
+    uuid payer_member_id FK
+    uuid preset_id FK "nullable"
+    text split_method
+    jsonb split_inputs
+    uuid category_id FK
+    text frequency "weekly monthly yearly"
+    date anchor_date
+    int day_of_month "1 to 31, nullable"
+    date end_date "nullable"
+    date next_due
+    bool pro_rata
+    bool paused
+    bool deleted
+  }
+  attachments {
+    uuid id PK
+    uuid group_id FK
+    text owner_type "expense or settlement"
+    uuid owner_id
+    text object_key
+    text mime
+    int bytes
+    bytea sha256
+    text state "uploaded linked removed"
+    timestamptz uploaded_at
+  }
+  rates {
+    date rate_date PK
+    char3 base PK
+    char3 quote PK
+    numeric rate
+    text provider
+    timestamptz fetched_at
+  }
+  categories {
+    uuid id PK
+    uuid group_id FK "null for fixed list"
+    text key
+    text name
+    text icon
+    bool archived
+  }
+  devices {
+    uuid group_id PK, FK
+    text device_id PK
+    uuid last_member_id
+    date first_seen
+    date last_seen
+  }
+```
+
+| Index or constraint | Purpose |
+|---|---|
+| `events (group_id, seq)` unique | Ordered pull by cursor |
+| `events (id)` primary key | Idempotent push (D06) |
+| `events (group_id, entity_type, entity_id, seq)` | Entity history and rollback |
+| `events (group_id, batch_id)` | Batch rollback |
+| `expenses (recurring_bill_id, occurrence_date)` unique | No double post by worker (D18) |
+| `groups (token_hash)` unique | Auth lookup (D01) |
+| `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
+
+`devices` stores dates only, not times or user agents. See [07 Privacy](07-privacy.md).
+
+## 3. Event envelope
+
+| Field | Type | Set by | Meaning |
+|---|---|---|---|
+| `id` | UUIDv7 | Client | Event ID. Idempotency key. |
+| `group_id` | UUID | Server | From the token hash. Client value must match. |
+| `seq` | bigint | Server | Gap-free order in the group. Starts at 1. |
+| `type` | text | Client | Event type from the catalogue. |
+| `entity_type` | text | Client | `group`, `member`, `expense`, `settlement`, `preset`, `recurring`, `category`, `attachment`, `batch`. |
+| `entity_id` | UUID | Client | Entity that the event changes. |
+| `base_version` | int | Client | Entity version the author saw. 0 for create. |
+| `entity_version` | int | Server | New entity version. Current version plus 1. |
+| `conflict` | bool | Server | True when `base_version` differs from the current version (D07). |
+| `author_kind` | text | Client or worker | `member` or `system`. |
+| `author_member_id` | UUID | Client | Selected member (D02). Null for `system`. |
+| `device_id` | text | Client | Random device ID. `system` for the worker. |
+| `batch_id` | UUID | Client | Import batch. Null otherwise. |
+| `client_ts` | timestamptz | Client | Device clock. Display only. Never used for order. |
+| `server_ts` | timestamptz | Server | Time of append. |
+| `schema_version` | int | Client | Payload schema version for upcasting. |
+| `payload` | object | Client | Type-specific fields. Validated by `packages/schema`. |
+
+Server-set fields are written once at insert. After that, no field changes.
+
+## 4. Event catalogue
+
+Entity events carry the full new state, not a patch. This makes last writer wins (D07) and rollback simple.
+
+| Event type | Payload fields | Feature |
+|---|---|---|
+| `group.created` | name, base_currency, time_zone | F01 |
+| `group.updated` | name, time_zone | F01 |
+| `member.added` | name, periods[], payment_handles[] | F01, F06 |
+| `member.updated` | name, payment_handles[] | F01, F11 |
+| `member.period_changed` | periods[] (join_date, leave_date) | F06 |
+| `member.archived` | reason (`import_rollback` or `manual`) | F06, F13 |
+| `expense.created` | title, expense_date, category_id, amount, currency, rate, rate_source, base_amount, payers[], split {method, inputs}, shares[], items[], preset_id, recurring_bill_id, occurrence_date, note | F03, F04, F05, F07, F15 |
+| `expense.updated` | Same fields as `expense.created` | F03, F04 |
+| `expense.rate_confirmed` | rate, base_amount, payer and share base amounts | F04 (D13) |
+| `expense.deleted` | none | F08 |
+| `expense.restored` | none | F08 |
+| `settlement.created` | from_member_id, to_member_id, amount, currency, rate, base_amount, settled_date, method, note | F11, F12 |
+| `settlement.updated` | Same fields as `settlement.created` | F12 |
+| `settlement.deleted` | none | F12 |
+| `settlement.restored` | none | F12 |
+| `preset.created` | name, split {method, inputs} | F07 |
+| `preset.updated` | Same fields as `preset.created` | F07 |
+| `preset.deleted` | none | F07 |
+| `recurring.created` | title, amount, currency, payer_member_id, preset_id or split, category_id, frequency, anchor_date, day_of_month, end_date, pro_rata | F05 |
+| `recurring.updated` | Same fields as `recurring.created` | F05 |
+| `recurring.paused` | none | F05 |
+| `recurring.resumed` | resume_from | F05 |
+| `recurring.deleted` | none | F05 |
+| `category.created` | name, icon | F15 |
+| `category.updated` | name, icon | F15 |
+| `category.archived` | none | F15 |
+| `attachment.added` | owner_type, owner_id, mime, bytes, width, height, sha256 | F09 |
+| `attachment.removed` | none | F09 |
+| `import.committed` | source (`splitwise`), file_sha256, event_count | F13 |
+| `entity.rolled_back` | target_event_id | F08 (D05) |
+| `batch.rolled_back` | target_batch_id | F08, F13 |
+
+| Semantic rule | Value |
+|---|---|
+| `expense.updated` on a deleted expense | Fields change. `deleted` stays true. Conflict flag is set. |
+| `expense.rate_confirmed` | Applies only when `rate_source` is `provisional`. Otherwise no change. It does not raise a conflict. |
+| `recurring` posts | Worker writes `expense.created` with `author_kind = system`. |
+| Import batch | All batch events plus `import.committed` go in one push. The server stores them in one transaction. |
+| Batch visibility | The projection ignores a batch without `import.committed`. |
+| `entity.rolled_back` | Entity state becomes the state after `target_event_id`. Version increments. |
+| `batch.rolled_back` | Entities created in the batch become deleted. Members from the batch become archived (D14). |
+| Rollback of a rollback | Allowed. It is an ordinary `entity.rolled_back`. |
+| Rollback of `*.created` | Not allowed. Use delete. |
+
+## 5. Log to projection
+
+```mermaid
+flowchart LR
+  push["Pushed events"] --> val["Validate<br/>schema and core invariants"]
+  val --> append[("events<br/>append only, seq")]
+  append --> red["core reducer<br/>fold by seq"]
+  red --> ent["Entity projections<br/>expenses, settlements, members,<br/>presets, recurring_bills"]
+  ent --> bal["core balances<br/>and transfers"]
+  bal --> ui["UI and export"]
+  append -.->|"rebuild from seq 1"| red
+```
+
+### 5a. Rollback of one entity
+
+```mermaid
+flowchart TB
+  e1["seq 10: expense.created E, v1"] --> e2["seq 14: expense.updated E, v2"]
+  e2 --> e3["seq 20: expense.deleted E, v3"]
+  e3 --> rb["seq 25: entity.rolled_back E, target seq 14"]
+  rb --> r["Reducer replays E up to seq 14"]
+  r --> s["E state equals v2 state, version v4, deleted false"]
+```
+
+### 5b. Rollback of an import batch
+
+```mermaid
+flowchart TB
+  b["Batch B events seq 30 to 89<br/>members M1 M2, expenses X1 to X50"] --> c["seq 90: import.committed B"]
+  c --> later["seq 95: expense.updated X7 by a member"]
+  later --> rb["seq 100: batch.rolled_back B"]
+  rb --> chk{"Entity edited after the batch?"}
+  chk -->|"No"| del["Mark deleted"]
+  chk -->|"Yes, X7"| warn["Mark deleted.<br/>UI listed X7 before confirm"]
+  rb --> mem["M1 M2 become archived.<br/>Never deleted (D14)"]
+```
+
+## 6. Client IndexedDB stores (Dexie)
+
+| Store | Key | Indexes | Content |
+|---|---|---|---|
+| `groups` | group_id | none | Token, name, base currency, selected member ID, cursor seq |
+| `meta` | key | none | Device ID, app settings |
+| `events` | id | [group_id+seq], [group_id+entity_id] | Confirmed log |
+| `outbox` | id | [group_id+local_order], state | Pending events with state and error |
+| `members` | id | group_id | Projection |
+| `expenses` | id | [group_id+expense_date], category_id | Projection with payers, shares, items |
+| `settlements` | id | [group_id+settled_date] | Projection |
+| `presets` | id | group_id | Projection |
+| `recurring` | id | group_id | Projection |
+| `categories` | id | group_id | Fixed list plus custom |
+| `attachments` | id | owner_id, state | Metadata and lifecycle state |
+| `blobs` | attachment_id | state | Local WebP files, upload queue |
+| `rates` | [date+base+quote] | none | Cached rates for offline use (D13) |
+| `conflicts` | event_id | group_id, seen | Conflict notices to show (D07) |
+
+## 7. Invariants
+
+| ID | Invariant | Checked by |
+|---|---|---|
+| I01 | Events are immutable. No update. No delete. | Database grants, API |
+| I02 | `seq` is unique and gap-free in a group. | API transaction |
+| I03 | Same event ID with a different payload hash is rejected. | API |
+| I04 | Shares sum to the expense amount. Base shares sum to the base amount. | core, API, client |
+| I05 | Payers sum to the expense amount. | core, API, client |
+| I06 | Each share and payer references a member of the same group. | API |
+| I07 | Expense amount is greater than 0. | schema |
+| I08 | Settlement amount is greater than 0. From and to members differ. | schema |
+| I09 | A member is never deleted. Archive only. | Event catalogue |
+| I10 | Member periods do not overlap. Leave date is on or after join date. | core |
+| I11 | All money is integer minor units with a currency code. | schema |
+| I12 | Base amounts use the rate stored on the expense. They never change when new rates arrive. | core (D11) |
+| I13 | One expense for each recurring bill and occurrence date. | Unique index |
+| I14 | Item split: items plus tax plus tip equal the amount. | core (D21) |
+| I15 | Percent split inputs sum to 100. Weights are greater than 0. | core |
+| I16 | A rollback target belongs to the same entity and group. | API |
+| I17 | The sum of all balances in a group is 0. | core property test |
+
+Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
+
+## 8. Worked example
+
+Group "Flat 3", base currency EUR. Equal split. Tie-break for the extra cent follows [04 Algorithms](04-algorithms.md). Here it gives the cent to Ana.
+
+| seq | Type | Entity | base_version to version | Author | Payload summary |
+|---|---|---|---|---|---|
+| 1 | `group.created` | G | 0 to 1 | Ana, device dA | name Flat 3, EUR, Europe/Berlin |
+| 2 | `member.added` | Ana | 0 to 1 | Ana, dA | join 2026-01-01 |
+| 3 | `member.added` | Ben | 0 to 1 | Ana, dA | join 2026-01-01 |
+| 4 | `expense.created` | E1 | 0 to 1 | Ana, dA | Groceries, 3001 EUR, payer Ana 3001, shares Ana 1501, Ben 1500 |
+| 5 | `expense.updated` | E1 | 1 to 2 | Ben, dB | Groceries, 4500 EUR, payer Ana 4500, shares Ana 2250, Ben 2250 |
+| 6 | `entity.rolled_back` | E1 | 2 to 3 | Ana, dA | target event seq 4 |
+| 7 | `settlement.created` | S1 | 0 to 1 | Ben, dB | Ben to Ana, 1000 EUR |
+
+Resulting projection:
+
+| Entity | Version | State |
+|---|---|---|
+| E1 | 3 | 3001 EUR, payer Ana, shares Ana 1501, Ben 1500, deleted false |
+| S1 | 1 | Ben to Ana 1000 EUR |
+
+| Member | Paid | Owes | Settlement | Balance |
+|---|---|---|---|---|
+| Ana | +3001 | -1501 | -1000 received | +500 |
+| Ben | 0 | -1500 | +1000 sent | -500 |
+| Sum | | | | 0 |
+
+Transfer from simplification: Ben pays Ana 500 (5.00 EUR).
