@@ -93,6 +93,27 @@ export function expenseEvent(
   });
 }
 
+/** Any client event: the envelope from `o`, the body as given. */
+export function anyEvent(
+  w: Pick<World, 'groupId'>,
+  o: {
+    type: string;
+    entityType: string;
+    entityId: string;
+    author: string;
+    device: string;
+    base: number;
+    payload: object;
+  },
+): ClientEvent {
+  return ClientEvent.parse({
+    ...envelope(w.groupId, o.entityId, o.author, o.device, o.base),
+    type: o.type,
+    entity_type: o.entityType,
+    payload: o.payload,
+  });
+}
+
 /** `settlement.created` or `settlement.updated`. */
 export function settlementEvent(
   w: Pick<World, 'groupId'>,

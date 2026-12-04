@@ -41,6 +41,11 @@ interface Fixtures {
    * server exists only in the harness process, not in apps/api.
    */
   runWorkerTick: (now: string) => Promise<TickResult>;
+  /**
+   * Stores provider rates (base EUR) in the rate table of the API, by day: `{ '2026-12-04':
+   * { GBP: '0.8571' } }`. The rates route serves them to the devices. Test-only, like the tick.
+   */
+  seedRates: (days: Record<string, Record<string, string>>) => Promise<void>;
 }
 
 function required(name: string): string {
@@ -76,6 +81,18 @@ export const test = base.extend<Fixtures>({
       });
       if (!response.ok) throw new Error(`worker tick failed with status ${response.status}`);
       return (await response.json()) as TickResult;
+    });
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  seedRates: async ({}, use) => {
+    const control = required(ENV_CONTROL_URL);
+    await use(async (days) => {
+      const response = await fetch(`${control}/rates`, {
+        method: 'POST',
+        body: JSON.stringify(days),
+      });
+      if (!response.ok) throw new Error(`seeding rates failed with status ${response.status}`);
     });
   },
 

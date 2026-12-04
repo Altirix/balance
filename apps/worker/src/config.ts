@@ -1,8 +1,11 @@
 import {
   ConfigError,
   LOG_LEVELS,
+  ORPHAN_GRACE_SECONDS,
+  parseObjectStorageConfig,
   PLACEHOLDER_PASSWORD_PREFIX,
   type LogLevel,
+  type ObjectStorageConfig,
 } from '@balance/api/store';
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
@@ -29,6 +32,30 @@ export const DEFAULT_RATES_PUBLISH_UTC = '16:30';
 /** Default rate provider URL (Frankfurter, ECB reference rates, 12 Decisions D12). */
 export const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v1';
 
+/** Grace time before an attachment file without an event is an orphan: 24 hours (02 section 6b). */
+export const DEFAULT_ATTACHMENT_GRACE_SECONDS = ORPHAN_GRACE_SECONDS;
+/** Shortest and longest grace time. A device that was offline may push its event much later. */
+export const MIN_ATTACHMENT_GRACE_SECONDS = 3600;
+export const MAX_ATTACHMENT_GRACE_SECONDS = 2_592_000;
+/** Default and largest number of orphan files handled by one call of the clean up. */
+export const DEFAULT_ATTACHMENT_GC_BATCH = 100;
+export const MAX_ATTACHMENT_GC_BATCH = 1000;
+/** Default and largest number of calls in one tick, so a huge backlog is spread over ticks. */
+export const DEFAULT_ATTACHMENT_GC_MAX_BATCHES = 20;
+export const MAX_ATTACHMENT_GC_MAX_BATCHES = 1000;
+
+/** Settings of the orphan attachment clean up (02 Architecture section 6b). */
+export interface AttachmentGcConfig {
+  /** Object storage of the API. The same settings as in config/api.env. */
+  objectStorage: ObjectStorageConfig;
+  /** A file younger than this is never an orphan. */
+  graceSeconds: number;
+  /** Orphans handled by one call; the tick calls again while a call deleted a full batch. */
+  batchSize: number;
+  /** Most calls in one tick. */
+  maxBatches: number;
+}
+
 /** Settings of the worker, from config/worker.env. */
 export interface WorkerConfig {
   databaseUrl: string;
@@ -51,6 +78,8 @@ export interface WorkerConfig {
   ratesBackfillDays: number;
   /** UTC time of day after which the latest rates are fetched once a day. */
   ratesPublishAt: { hour: number; minute: number };
+  /** Orphan attachment clean up. Null: `ATTACHMENT_GC_ENABLED=false`, the worker never opens the store. */
+  attachmentGc: AttachmentGcConfig | null;
 }
 
 /** Invalid worker configuration. A `ConfigError`, so one catch handles it and the limits file. */
@@ -177,6 +206,51 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   );
   if (publishMatch === null) issues.push('RATES_PUBLISH_UTC must be a time HH:MM in UTC');
 
+  const gcRaw = (get('ATTACHMENT_GC_ENABLED') ?? 'true').toLowerCase();
+  if (gcRaw !== 'true' && gcRaw !== 'false') {
+    issues.push('ATTACHMENT_GC_ENABLED must be true or false');
+  }
+  let attachmentGc: AttachmentGcConfig | null = null;
+  if (gcRaw !== 'false') {
+    // The same keys and rules as the API, including the refusal of the placeholder secret.
+    const storageIssues: string[] = [];
+    const objectStorage = parseObjectStorageConfig(get, workerEnv === 'development', storageIssues);
+    issues.push(...storageIssues.map((i) => i.replaceAll('API_ENV', 'WORKER_ENV')));
+    const graceSeconds = parseInteger(
+      get('ATTACHMENT_GC_GRACE_SECONDS') ?? String(DEFAULT_ATTACHMENT_GRACE_SECONDS),
+      MIN_ATTACHMENT_GRACE_SECONDS,
+      MAX_ATTACHMENT_GRACE_SECONDS,
+    );
+    if (graceSeconds === undefined) {
+      issues.push(
+        `ATTACHMENT_GC_GRACE_SECONDS must be an integer from ${MIN_ATTACHMENT_GRACE_SECONDS} to ${MAX_ATTACHMENT_GRACE_SECONDS}`,
+      );
+    }
+    const gcBatch = parseInteger(
+      get('ATTACHMENT_GC_BATCH_SIZE') ?? String(DEFAULT_ATTACHMENT_GC_BATCH),
+      1,
+      MAX_ATTACHMENT_GC_BATCH,
+    );
+    if (gcBatch === undefined) {
+      issues.push(
+        `ATTACHMENT_GC_BATCH_SIZE must be an integer from 1 to ${MAX_ATTACHMENT_GC_BATCH}`,
+      );
+    }
+    const gcMaxBatches = parseInteger(
+      get('ATTACHMENT_GC_MAX_BATCHES') ?? String(DEFAULT_ATTACHMENT_GC_MAX_BATCHES),
+      1,
+      MAX_ATTACHMENT_GC_MAX_BATCHES,
+    );
+    if (gcMaxBatches === undefined) {
+      issues.push(
+        `ATTACHMENT_GC_MAX_BATCHES must be an integer from 1 to ${MAX_ATTACHMENT_GC_MAX_BATCHES}`,
+      );
+    }
+    if (graceSeconds !== undefined && gcBatch !== undefined && gcMaxBatches !== undefined) {
+      attachmentGc = { objectStorage, graceSeconds, batchSize: gcBatch, maxBatches: gcMaxBatches };
+    }
+  }
+
   if (
     issues.length > 0 ||
     logLevel === undefined ||
@@ -200,5 +274,6 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     ratesProviderUrl,
     ratesBackfillDays,
     ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
+    attachmentGc,
   };
 }

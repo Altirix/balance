@@ -7,6 +7,14 @@ const MAX_ORDER = Number.MAX_SAFE_INTEGER;
 /** States that wait for a push. `sending` after a reload means the reply was never read. */
 const WAITING: ReadonlySet<OutboxState> = new Set<OutboxState>(['pending', 'sending', 'error']);
 
+/**
+ * True for a rate confirmation (D13). The device makes these by itself, so a refused one is
+ * dropped without a notice; the rate hook plans it again on the newer state.
+ */
+export function isRateConfirmation(event: Pick<ClientEvent, 'type'>): boolean {
+  return event.type === 'expense.rate_confirmed' || event.type === 'settlement.rate_confirmed';
+}
+
 /** True when the row still needs a push. */
 export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
   return WAITING.has(row.state);
@@ -151,6 +159,12 @@ export async function applyPushResults(
         }
       } else if (r !== undefined && (status === 'invalid' || status === 'id_reuse')) {
         tally.rejected += 1;
+        if (isRateConfirmation(row.event)) {
+          // A later change made this confirmation stale. The rate hook plans a new one on the
+          // state after the pull; the member never sees a notice for it (D13).
+          await db.outbox.delete(id);
+          continue;
+        }
         await db.outbox.update(id, {
           state: 'rejected',
           error: r.reason,
@@ -180,7 +194,8 @@ export async function rejectLocally(
   await db.transaction('rw', db.outbox, async () => {
     const row = await db.outbox.get(id);
     if (row !== undefined && isWaiting(row)) {
-      await db.outbox.update(id, { state: 'rejected', error: reason, error_code: code });
+      if (isRateConfirmation(row.event)) await db.outbox.delete(id);
+      else await db.outbox.update(id, { state: 'rejected', error: reason, error_code: code });
     }
   });
 }

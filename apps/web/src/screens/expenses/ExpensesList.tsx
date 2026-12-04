@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount, formatWithBase, sharesSymbol } from '../../features/currency/format';
+import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { listExpenseRows } from '../../features/expenses/view';
 
@@ -44,13 +45,20 @@ export function Expenses() {
           <ul className="expense-list" aria-label={s.listLabel}>
             {rows.map((row) => {
               const amount = formatAmount(row.amount, row.currency);
+              const both = formatWithBase(
+                row.amount,
+                row.currency,
+                row.baseAmount,
+                row.baseCurrency,
+              );
+              const foreign = row.currency !== row.baseCurrency;
               const date = formatShortDate(row.date, today);
               return (
                 <li key={row.id}>
                   <Link
                     className="expense-row"
                     to={`/expenses/${row.id}`}
-                    aria-label={s.openLabel(row.title, amount, date)}
+                    aria-label={`${s.openLabel(row.title, both, date)}${row.provisional ? `, ${t.currency.rate.provisionalLabel}` : ''}`}
                   >
                     <span className="expense-row__main" aria-hidden="true">
                       <span className="expense-row__title">{row.title}</span>
@@ -58,7 +66,10 @@ export function Expenses() {
                         {row.category.icon} {row.category.label} · {date} ·{' '}
                         {paidText(row.payerNames)}
                       </span>
-                      {row.refund || row.pending || row.recurringBillId !== null ? (
+                      {row.refund ||
+                      row.pending ||
+                      row.provisional ||
+                      row.recurringBillId !== null ? (
                         <span className="expense-row__badges">
                           {row.refund ? (
                             <span className="badge">{t.expenses.common.refundBadge}</span>
@@ -66,6 +77,7 @@ export function Expenses() {
                           {row.recurringBillId !== null ? (
                             <span className="badge">{t.recurring.mark}</span>
                           ) : null}
+                          {row.provisional ? <ProvisionalMark /> : null}
                           {row.pending ? (
                             <span className="badge">{t.expenses.common.pendingBadge}</span>
                           ) : null}
@@ -74,6 +86,13 @@ export function Expenses() {
                     </span>
                     <span className="expense-row__money" aria-hidden="true">
                       <span className="expense-row__amount">{amount}</span>
+                      {foreign ? (
+                        <span className="expense-row__base">
+                          {formatAmount(row.baseAmount, row.baseCurrency, {
+                            withCode: sharesSymbol(row.currency, row.baseCurrency),
+                          })}
+                        </span>
+                      ) : null}
                       <span className="expense-row__share">
                         {row.yourShare === null
                           ? s.notInSplit

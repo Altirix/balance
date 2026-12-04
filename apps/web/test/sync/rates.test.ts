@@ -15,6 +15,7 @@ import {
   RATE_REQUEST_MAX_DAYS,
 } from '../../src/fx/constants';
 import { loadState } from '../../src/group/local';
+import { loadSyncNotices } from '../../src/sync/notices';
 import { loadRateNotice, dismissRateNotice } from '../../src/sync/rate-notice';
 import { createRateHook, refreshRanges, runRateHook } from '../../src/sync/rates';
 import {
@@ -297,6 +298,101 @@ describe('rate hook in the sync engine', () => {
     // Nothing waits any more: a third run queues nothing.
     expect(await engine.syncNow()).toBe('done');
     expect(await outbox(a.db)).toEqual([]);
+  });
+
+  /** B's offline edit of the expense: same provisional rate, other values. */
+  function editByBen(created: ClientEvent, change: Record<string, unknown>): ClientEvent {
+    return ClientEvent.parse({
+      ...created,
+      id: newId(),
+      type: 'expense.updated',
+      base_version: 1,
+      author_member_id: w.ben,
+      device_id: 'device-b',
+      payload: { ...created.payload, ...change },
+    });
+  }
+
+  it('a confirmation made stale by an edit is dropped without a notice and planned again', async () => {
+    const id = newId();
+    const created = provisional(id);
+    w.server.pushDirect([created]);
+    const rates = fakeRates();
+    const engine = engineFor(w, a, {
+      afterPull: createRateHook({ fetchRates: rates.fetchRates, now: () => NOW }),
+    });
+    expect(await engine.syncNow()).toBe('done');
+    expect((await outbox(a.db)).map((r) => r.event.type)).toEqual(['expense.rate_confirmed']);
+
+    // B doubles the amount first. A's confirmation carries base values of the old amount.
+    const edit = editByBen(created, {
+      amount: 8000,
+      base_amount: 6880,
+      payers: [{ member_id: w.ana, amount: 8000, base_amount: 6880 }],
+      split: {
+        method: 'exact',
+        inputs: {
+          participants: [
+            { member_id: w.ana, amount: 4000 },
+            { member_id: w.ben, amount: 4000 },
+          ],
+        },
+      },
+      shares: [
+        { member_id: w.ana, amount: 4000, base_amount: 3440 },
+        { member_id: w.ben, amount: 4000, base_amount: 3440 },
+      ],
+    });
+    expect(w.server.pushDirect([edit])[0]?.status).toBe('inserted');
+
+    expect(await engine.syncNow()).toBe('done');
+    // Refused as stale, dropped, and planned again on the new version: no rejected notice.
+    expect((await loadSyncNotices(a.db, w.groupId)).rejected).toEqual([]);
+    const again = (await outbox(a.db)).map((r) => r.event);
+    expect(again).toEqual([
+      expect.objectContaining({
+        type: 'expense.rate_confirmed',
+        base_version: 2,
+        payload: expect.objectContaining({ base_amount: 6840 }),
+      }),
+    ]);
+    expect(await engine.syncNow()).toBe('done');
+    expect(await outbox(a.db)).toEqual([]);
+    expect(w.server.state.expenses[id]?.data).toMatchObject({
+      amount: 8000,
+      rate: '0.855',
+      rate_source: 'provider',
+      base_amount: 6840,
+    });
+  });
+
+  it('an edit that replaced a confirmation keeps a provisional rate: no notice, confirmed again', async () => {
+    const id = newId();
+    const created = provisional(id);
+    w.server.pushDirect([created]);
+    const rates = fakeRates();
+    const engine = engineFor(w, a, {
+      afterPull: createRateHook({ fetchRates: rates.fetchRates, now: () => NOW }),
+    });
+    expect(await engine.syncNow()).toBe('done');
+    expect(await engine.syncNow()).toBe('done');
+    expect(w.server.state.expenses[id]?.data.rate_source).toBe('provider');
+
+    // B was offline: its title edit still carries the provisional rate and wins by seq.
+    expect(w.server.pushDirect([editByBen(created, { title: 'Gallery' })])[0]).toMatchObject({
+      status: 'inserted',
+      conflict: true,
+    });
+    expect(await engine.syncNow()).toBe('done');
+    expect((await loadSyncNotices(a.db, w.groupId)).conflicts).toEqual([]);
+    expect(await engine.syncNow()).toBe('done');
+    expect(await outbox(a.db)).toEqual([]);
+    expect(w.server.state.expenses[id]?.data).toMatchObject({
+      title: 'Gallery',
+      rate_source: 'provider',
+      base_amount: 3420,
+    });
+    expect(w.server.log.at(-1)).toMatchObject({ type: 'expense.rate_confirmed', conflict: false });
   });
 
   it('never replaces a manual rate and plans nothing without a final rate', async () => {

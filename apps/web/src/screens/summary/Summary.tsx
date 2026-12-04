@@ -111,6 +111,12 @@ export function Summary() {
             <p className="summary__meta">
               {s.totalLine}, {s.expenseCount(result.count)}
             </p>
+            {state &&
+            Object.values(state.expenses).some(
+              (x) => !x.deleted && x.data.currency !== result.currency,
+            ) ? (
+              <p className="summary__meta">{t.currency.summaryNote(result.currency)}</p>
+            ) : null}
           </div>
           <section aria-labelledby="summary-category" className="summary__section">
             <h2 id="summary-category">{s.byCategory}</h2>

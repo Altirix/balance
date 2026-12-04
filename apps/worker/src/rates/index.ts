@@ -26,3 +26,4 @@ export {
   type RateSnapshot,
 } from './provider';
 export { storedDates, upsertSnapshots } from './store';
+export { lockRunRate, RATE_PIVOT, readRateTable, type RateWaitCode, type RunRate } from './table';

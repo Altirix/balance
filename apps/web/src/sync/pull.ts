@@ -2,6 +2,7 @@ import type { StoredEvent } from '@balance/schema';
 import { ApiError, type PullPage } from '../api/client';
 import type { BalanceDb } from '../db/schema';
 import { PULL_MAX_PAGES } from './constants';
+import { reviewConflicts } from './notices';
 import { sameClientEvent } from './outbox';
 
 /** Pull call the engine uses; the API client's `pullEvents` fits. */
@@ -122,6 +123,15 @@ export async function storePulledPage(
   });
 }
 
+/** Decides which new conflicts need a notice on this device. A failure never fails the pull. */
+async function settleConflicts(db: BalanceDb, groupId: string): Promise<void> {
+  try {
+    await reviewConflicts(db, groupId);
+  } catch {
+    // The banner still filters on read; the next pull tries again.
+  }
+}
+
 /** Summary of a pull to the head. */
 export interface PullSummary {
   pages: number;
@@ -133,6 +143,7 @@ export interface PullSummary {
  * Pulls after the stored cursor until `has_more` is false. Each page is stored with its cursor
  * in one transaction. Throws `SeqGapError` on a gap (after storing the good prefix), so the
  * next run pulls again from the last good seq. `beforeRequest` runs before each call (lock lease).
+ * After new events it settles the conflict notices of this device (`reviewConflicts`).
  */
 export async function pullToHead(
   db: BalanceDb,
@@ -153,7 +164,10 @@ export async function pullToHead(
     stored += result.stored;
     if (result.gap) throw new SeqGapError(result.cursor);
     if (result.stale) continue;
-    if (!page.hasMore) return { pages, stored, cursor: result.cursor };
+    if (!page.hasMore) {
+      if (stored > 0) await settleConflicts(db, groupId);
+      return { pages, stored, cursor: result.cursor };
+    }
     if (result.stored === 0) throw new ApiError('response', 200, 'invalid_response');
   }
   throw new ApiError('response', 200, 'invalid_response');

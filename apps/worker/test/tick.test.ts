@@ -299,10 +299,10 @@ describe('recurring worker tick', () => {
     expect(shares).toEqual({ [g.ana]: 55_357, [g.ben]: 55_357, [g.cleo]: 39_286 });
   });
 
-  it('logs a failing bill by code only and posts the other bills and groups', async () => {
+  it('logs a bill that waits for a rate by code only and posts the other bills and groups', async () => {
     const g1 = await seedGroup(t.db);
     const g2 = await seedGroup(t.db);
-    const bad = await createBill(t.db, g1, {
+    const waiting = await createBill(t.db, g1, {
       anchor: '2027-01-15',
       currency: 'USD',
       title: 'Secret title',
@@ -315,15 +315,49 @@ describe('recurring worker tick', () => {
       '2027-01-20T10:00:00Z',
     );
     expect(report.posted).toBe(2);
-    expect(report.failures).toEqual([
-      { groupId: g1.groupId, billId: bad, code: 'CURRENCY_CONVERSION_UNSUPPORTED' },
-    ]);
+    // No rate in the store yet: not a failure, the run waits and keeps its date.
+    expect(report.failures).toEqual([]);
+    expect(report.waiting).toBe(1);
     expect(await dates(g1.groupId)).toEqual(['2027-01-16']);
     expect(await dates(g2.groupId)).toEqual(['2027-01-14']);
-    expect(await nextDueOf(t.db, g1.groupId, bad)).toBe('2027-01-15');
+    expect(await nextDueOf(t.db, g1.groupId, waiting)).toBe('2027-01-15');
     const text = lines.join('\n');
-    expect(text).toContain('CURRENCY_CONVERSION_UNSUPPORTED');
-    for (const secret of ['Secret', g1.groupId, bad, g1.ana]) expect(text).not.toContain(secret);
+    expect(text).toContain('RATE_PENDING');
+    for (const secret of ['Secret', g1.groupId, waiting, g1.ana])
+      expect(text).not.toContain(secret);
+  });
+
+  it('logs a failing bill by code only and posts the other bills', async () => {
+    const g = await seedGroup(t.db);
+    // A percent split that names a member who does not exist cannot be built.
+    const bad = await createBill(t.db, g, {
+      anchor: '2027-01-15',
+      title: 'Secret title',
+      proRata: true,
+      split: {
+        method: 'exact',
+        inputs: {
+          participants: [
+            { member_id: g.ana, amount: 60_000 },
+            { member_id: g.ben, amount: 30_000 },
+          ],
+        },
+      },
+    });
+    await createBill(t.db, g, { anchor: '2027-01-16' });
+    const lines: string[] = [];
+    const report = await tickAt(
+      tickDeps(t.db, { log: (_at, msg) => lines.push(msg) }),
+      '2027-01-20T10:00:00Z',
+    );
+    expect(report.posted).toBe(1);
+    expect(report.failures).toEqual([
+      { groupId: g.groupId, billId: bad, code: 'SPLIT_UNSUPPORTED' },
+    ]);
+    expect(await nextDueOf(t.db, g.groupId, bad)).toBe('2027-01-15');
+    const text = lines.join('\n');
+    expect(text).toContain('SPLIT_UNSUPPORTED');
+    for (const secret of ['Secret', g.groupId, bad, g.ana]) expect(text).not.toContain(secret);
   });
 
   it('does not count system posts as group activity (O3)', async () => {

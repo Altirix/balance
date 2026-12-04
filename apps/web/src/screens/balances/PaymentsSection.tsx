@@ -6,7 +6,9 @@ import {
   removeSettlement,
   type ActionScope,
 } from '../../features/settlements/actions';
-import { amountFieldText, formatAmount, parseAmountField } from '../../features/settlements/money';
+import { formatWithBase } from '../../features/currency/format';
+import { amountFieldText, parseAmountField } from '../../features/settlements/money';
+import { ProvisionalMark } from '../../components/ProvisionalMark';
 import type { PaymentItem } from '../../features/settlements/view';
 import { t } from '../../i18n';
 import { AmountField } from './AmountField';
@@ -53,8 +55,10 @@ interface PaymentRowProps {
   scope: ActionScope;
 }
 
-function PaymentRow({ payment, currency, today, scope }: PaymentRowProps) {
+function PaymentRow({ payment, currency: baseCurrency, today, scope }: PaymentRowProps) {
   const s = t.balances;
+  // The payment may be in another currency than the group currency (F04).
+  const currency = payment.currency;
   const [mode, setMode] = useState<Mode>('view');
   const [text, setText] = useState('');
   const [showError, setShowError] = useState(false);
@@ -65,7 +69,7 @@ function PaymentRow({ payment, currency, today, scope }: PaymentRowProps) {
   const line = s.paymentLine(
     payment.fromName,
     payment.toName,
-    formatAmount(payment.amount, currency),
+    formatWithBase(payment.amount, currency, payment.baseAmount, baseCurrency),
   );
   const result = parseAmountField(text, currency);
   const error = showError ? amountError(result, currency) : null;
@@ -108,7 +112,10 @@ function PaymentRow({ payment, currency, today, scope }: PaymentRowProps) {
     <li className="payment-row">
       <div className="payment-row__main">
         <span className="payment-row__line">{line}</span>
-        <span className="payment-row__date">{formatShortDate(payment.date, today)}</span>
+        <span className="payment-row__date">
+          {formatShortDate(payment.date, today)}
+          {payment.provisional ? <ProvisionalMark /> : null}
+        </span>
       </div>
       {mode === 'view' ? (
         <div className="button-row">

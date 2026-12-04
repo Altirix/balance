@@ -13,6 +13,35 @@ export function isActiveIn(periods: readonly MemberPeriod[], date: string): bool
   return periods.some((p) => isInPeriod(p, date));
 }
 
+const MS_PER_DAY = 86_400_000;
+
+/** Day number (days since 1970-01-01) of a valid `YYYY-MM-DD` date. Date maths only (D28). */
+function dayNumber(date: string): number {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return Date.UTC(y, m - 1, d) / MS_PER_DAY;
+}
+
+/**
+ * Days of `range` (both ends inclusive) on which a member with these periods is active
+ * (04 Algorithms sections 6.1 and 6.4). Periods of one member do not overlap (I10), so the
+ * overlaps add up. Interval maths, not a loop over days: a last run has a period to the end of
+ * the date range. Dates are valid `YYYY-MM-DD` strings.
+ */
+export function activeDaysIn(
+  periods: readonly MemberPeriod[],
+  range: { readonly start: string; readonly end: string },
+): number {
+  const start = dayNumber(range.start);
+  const end = dayNumber(range.end);
+  let days = 0;
+  for (const p of periods) {
+    const from = Math.max(start, dayNumber(p.join_date));
+    const to = Math.min(end, p.leave_date === null ? end : dayNumber(p.leave_date));
+    if (to >= from) days += to - from + 1;
+  }
+  return days;
+}
+
 /** Periods sorted by join date, as a new list. */
 export function sortPeriods(periods: readonly MemberPeriod[]): MemberPeriod[] {
   return [...periods].sort((a, b) => (a.join_date < b.join_date ? -1 : 1));

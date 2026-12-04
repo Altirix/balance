@@ -9,6 +9,12 @@ export interface ExpenseRow {
   /** Signed minor units in the expense currency. Negative is a refund. */
   amount: number;
   currency: string;
+  /** Signed minor units in the group currency. Equal to `amount` for the group currency. */
+  baseAmount: number;
+  /** The group currency. */
+  baseCurrency: string;
+  /** True while the rate is a provisional rate from an offline device (D13). */
+  provisional: boolean;
   refund: boolean;
   /** Names of the payers, the one who paid most first. */
   payerNames: string[];
@@ -52,6 +58,11 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     date: data.expense_date,
     amount: data.amount,
     currency: data.currency,
+    baseAmount: data.base_amount,
+    baseCurrency: state.group?.data.base_currency ?? data.currency,
+    provisional:
+      data.currency !== (state.group?.data.base_currency ?? data.currency) &&
+      data.rate_source === 'provisional',
     refund: data.amount < 0,
     payerNames: payerNamesOf(state, data.payers),
     category: categoryDisplay(state, data.category_id),
