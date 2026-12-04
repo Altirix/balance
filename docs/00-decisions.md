@@ -1,0 +1,132 @@
+# 00 Decisions
+
+This file is the source of truth. All other documents obey it.
+
+## 1. Document rules
+
+| Rule | Value |
+|---|---|
+| Language | Simplified English, loosely ASD-STE100 |
+| Sentence length | 20 words maximum |
+| Voice | Active. One instruction for each sentence. |
+| Terms | Use only the glossary terms. One word, one meaning. |
+| Visual share | About 80% diagrams, tables, images. About 20% prose. |
+| Diagrams | Mermaid in Markdown. SVG files in `docs/img/`. |
+| Punctuation | No em dashes. |
+
+## 2. Glossary
+
+| Term | Meaning |
+|---|---|
+| Group | A set of members who share expenses. |
+| Group link | The secret URL that gives access to one group. |
+| Member | A named person in a group. Not an account. |
+| Device | One browser installation. It has a random device ID. |
+| Expense | A cost that one or more members paid. |
+| Share | The part of an expense that one member owes. |
+| Split method | The rule that makes shares: equal, exact, percent, weight, item. |
+| Preset | A saved split for a group. |
+| Recurring bill | A schedule that posts expenses automatically. |
+| Balance | What a member is owed (+) or owes (-) in the base currency. |
+| Transfer | A suggested payment from the simplification. |
+| Settlement | A recorded payment between two members. Can be partial. |
+| Base currency | The one currency in which a group shows balances. |
+| Event | An immutable record of one change. |
+| Rollback | A new event that restores an earlier state. |
+
+## 3. Feature IDs
+
+| ID | Feature | Phase |
+|---|---|---|
+| F01 | Group link, no accounts | M1 |
+| F02 | Debt simplification | M1 |
+| F03 | Flexible splits (equal, exact, percent, weight, item) | M1 |
+| F04 | Multi-currency with automatic rates | M3 |
+| F05 | Recurring bills | M2 |
+| F06 | Dynamic roster (join and leave dates) | M2 |
+| F07 | Presets (default splits) | M2 |
+| F08 | Activity log and rollback | M1 log, M2 rollback |
+| F09 | Receipt and photo attachments | M3 |
+| F10 | Offline and PWA | M1 shell, M3 full sync |
+| F11 | Payment deep links | M4 |
+| F12 | Partial settlements | M1 |
+| F13 | Export (CSV, PDF, JSON) and Splitwise import | M4 |
+| F14 | AI receipt scan | M5 |
+| F15 | Category and spending summaries | M2 |
+| F16 | Privacy and ad-free guarantee | M1, then always |
+
+## 4. Phases
+
+| Phase | Name | Result |
+|---|---|---|
+| M0 | Foundation | Repository, core package, event log, CI |
+| M1 | Core | Share a link, add expenses, see transfers, settle |
+| M2 | Household | Roster, presets, recurring bills, rollback, summaries |
+| M3 | Travel | Currencies, full offline sync, attachments |
+| M4 | Switch and settle | Payment links, export, Splitwise import |
+| M5 | Smart | AI receipt scan with tap-to-claim |
+
+## 5. Architecture decisions
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| D01 | Access | The group link holds a 128-bit random token. The server stores only its hash. | No accounts. The link is the key. |
+| D02 | Identity | On first open, the user selects a member ("Who are you?"). The device keeps the selection. | Zero friction. The log records member and device. |
+| D03 | Optional guard | A group can set a PIN. A read-only link is a later option. | Protection if a link leaks. |
+| D04 | State model | Event log. Each change is an immutable event. Current state is a projection. | One model gives audit log, rollback, and offline sync. |
+| D05 | Rollback | A rollback is a new event. No event is deleted. | History stays complete. |
+| D06 | Sync | The client makes events with UUIDv7 IDs. Push is idempotent. The server assigns a sequence number. | Safe retry after lost signal. |
+| D07 | Conflicts | Last writer wins for each entity. The log keeps both versions. The UI shows a conflict notice. | Simple. No silent data loss. |
+| D08 | Live update | Server-Sent Events for each group. | Simple. Works through proxies. |
+| D09 | Money | Integer minor units and an ISO 4217 code. No floating point. | Exact sums. |
+| D10 | Rounding | Largest remainder method. Shares always sum to the expense total. | No lost pennies. |
+| D11 | Currency | Each expense keeps original amount, currency, rate, and base amount. The rate locks on the expense date. A user can override it. | History does not change when rates change. |
+| D12 | Rates | Provider adapter. Default: Frankfurter (ECB daily). Second provider for other currencies. Manual rate always possible. | Free. No key. No tracking. |
+| D13 | Offline rates | Offline, the client uses the last cached rate and marks it provisional. Sync replaces it. | Travel use. |
+| D14 | Roster | A member has active periods (join date, leave date). A member is never deleted. | History stays correct. |
+| D15 | Default participants | For an expense on date D, the default participants are the members active on D. | Join and leave dates work automatically. |
+| D16 | Simplification | Net balances first. Exact minimum transfers with subset dynamic programming up to 20 members. Greedy above that. | The exact problem is NP-hard. Groups are small. |
+| D17 | Where logic runs | Split, balance, and simplification logic is one pure TypeScript package. Client and server share it. | Works offline. One implementation. |
+| D18 | Recurring bills | A server worker posts expenses as events from author "system". Frequencies: weekly, monthly, yearly. Day 31 clamps to month end. The worker catches up missed runs. | Bills post without a device online. |
+| D19 | Attachments | The client resizes images to 1600 px WebP and removes EXIF data. Object storage keeps the files. | Small uploads. No location leak. |
+| D20 | Receipt scan | Opt-in for each scan. The server sends the image to a vision model (Claude Haiku). The model returns items, tax, tip, total. The user reviews before save. | Accuracy on long receipts. User keeps control. |
+| D21 | Scan fairness | Tax and tip are distributed in proportion to claimed items. | Standard fair rule. |
+| D22 | Payment links | A member can store payment handles. The app builds a link with the amount. After the tap, the app asks "Mark as paid?". | One tap. Settlement amount stays editable. |
+| D23 | Summaries | Fixed category list plus custom categories. Charts compute on the client. | Works offline. No server analytics. |
+| D24 | Privacy | No accounts, no email, no analytics, no third-party scripts, no ads. | F16. |
+| D25 | Abuse control | Rate limits and a storage quota for each group. | No accounts to ban. |
+
+## 6. Recommended stack
+
+| Layer | Choice |
+|---|---|
+| Repository | pnpm workspace monorepo, TypeScript |
+| `packages/core` | Pure domain logic: splits, balances, simplification, rates, roster |
+| `packages/schema` | Zod schemas for events and API |
+| `apps/web` | React, Vite, vite-plugin-pwa (Workbox), Dexie (IndexedDB) |
+| `apps/api` | Hono on Node.js, Drizzle ORM |
+| `apps/worker` | Recurring bill scheduler, rate fetcher |
+| Database | PostgreSQL |
+| Files | S3-compatible object storage (MinIO for self-host) |
+| Deploy | Docker Compose. Each config in its own file. |
+| Test | Vitest, fast-check (property tests for money), Playwright |
+
+## 7. Open decisions (owner: product owner)
+
+| # | Question | Recommendation |
+|---|---|---|
+| O1 | Licence | AGPL-3.0, self-hostable |
+| O2 | Funding without ads or paywalls | Donations, optional paid hosting for scan volume |
+| O3 | Inactive group retention | Delete after 24 months with a warning banner |
+| O4 | End-to-end encryption | Not in v1. It blocks server recurring bills and scan. |
+| O5 | Second rate provider | Select in M3 |
+| O6 | Frontend framework | React (recommended) or SvelteKit |
+
+## 8. Agent model rule for work units
+
+| Model | Use for | Examples |
+|---|---|---|
+| Fable | Orchestration, decisions, final review | Plans, merges, conflict resolution between units |
+| Opus | Work where an error costs money or data | `packages/core` algorithms, sync and conflict logic, security review, data migrations |
+| Sonnet | Standard feature work | UI screens, API endpoints, importers, exporters, tests |
+| Haiku | Mechanical work | Scaffolding, config files, fixtures, category lists, diagram lint, text checks |
