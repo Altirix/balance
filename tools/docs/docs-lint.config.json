@@ -1,0 +1,8 @@
+{
+  "maxSentenceWords": 20,
+  "globs": ["README.md", "docs/*.md"],
+  "parallelism": 4,
+  "puppeteerExecutablePath": "/opt/pw-browsers/chromium",
+  "mmdcPath": "node_modules/.bin/mmdc",
+  "renderTimeoutMs": 60000
+}
