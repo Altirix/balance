@@ -1,0 +1,21 @@
+export { SplitError, type SplitErrorCode } from './errors';
+export {
+  SPLIT_MIN_PARTICIPANTS,
+  SPLIT_MIN_PAYERS,
+  SPLIT_PERCENT_MAX_BP,
+  SPLIT_PERCENT_TOTAL_BP,
+  SPLIT_WEIGHT_MAX_THOUSANDTHS,
+} from './limits';
+export type {
+  PayerLine,
+  ResolvedSplitContext,
+  ShareLine,
+  SplitContext,
+  SplitHandler,
+  SplitHandlerRegistry,
+  SplitInputsOf,
+} from './types';
+export { equalShares, exactShares, percentShares, weightShares } from './methods';
+export { SPLIT_HANDLERS } from './registry';
+export { computeShares } from './compute';
+export { splitAmongPayers, validatePayerLines } from './payers';
