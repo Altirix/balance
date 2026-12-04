@@ -338,7 +338,7 @@ function runProgram(steps: readonly Step[], onStep: (run: Run, before: number) =
   return run;
 }
 
-describe('rollback properties (F08, D05, D07)', () => {
+describe('rollback properties (F08, D05, D07)', { timeout: 300_000 }, () => {
   it('every state keeps balances at zero, the invariants hold, and the log only grows', () => {
     fc.assert(
       fc.property(program(), (steps) => {

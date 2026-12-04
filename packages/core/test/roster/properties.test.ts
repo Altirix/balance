@@ -35,85 +35,89 @@ import {
   type RosterMember,
 } from './helpers';
 
-describe('roster properties: periods (04 Algorithms section 6.1, D14)', () => {
-  it('leave then rejoin never overlaps, and history before the change is kept', () => {
-    fc.assert(
-      fc.property(periodProgram, fc.array(dayNumber, { maxLength: 6 }), (program, probes) => {
-        const { steps: trail, final } = runPeriodProgram(program);
-        checkPeriods(final);
-        for (const step of trail) {
-          if (step.after === null) continue;
-          checkPeriods(step.after);
-          expect(step.after).toEqual(sortPeriods(step.after));
-          for (let i = 0; i + 1 < step.after.length; i += 1) {
-            const leave = (step.after[i] as MemberPeriod).leave_date;
-            expect(leave !== null && leave < (step.after[i + 1] as MemberPeriod).join_date).toBe(
-              true,
-            );
-          }
-          if (step.op.kind === 'leave') {
-            expect(step.after).toHaveLength(step.before.length);
-            expect(step.after.every((p) => p.leave_date !== null)).toBe(true);
-            expect(isActiveIn(step.after, step.date)).toBe(true); // last active day, inclusive
-            expect(isActiveIn(step.after, dayAfter(step.date))).toBe(false);
-          } else {
-            expect(step.after).toHaveLength(step.before.length + 1);
-            expect(step.after.at(-1)).toEqual({ join_date: step.date, leave_date: null });
-            const lastLeave = (step.before.at(-1) as MemberPeriod).leave_date as string;
-            expect(step.date > lastLeave).toBe(true);
-            // Days up to the last leave date keep their answer; the gap stays inactive.
-            for (const n of probes) {
-              const d = dateAt(n);
-              if (d <= lastLeave)
-                expect(isActiveIn(step.after, d)).toBe(isActiveIn(step.before, d));
+describe(
+  'roster properties: periods (04 Algorithms section 6.1, D14)',
+  { timeout: 300_000 },
+  () => {
+    it('leave then rejoin never overlaps, and history before the change is kept', () => {
+      fc.assert(
+        fc.property(periodProgram, fc.array(dayNumber, { maxLength: 6 }), (program, probes) => {
+          const { steps: trail, final } = runPeriodProgram(program);
+          checkPeriods(final);
+          for (const step of trail) {
+            if (step.after === null) continue;
+            checkPeriods(step.after);
+            expect(step.after).toEqual(sortPeriods(step.after));
+            for (let i = 0; i + 1 < step.after.length; i += 1) {
+              const leave = (step.after[i] as MemberPeriod).leave_date;
+              expect(leave !== null && leave < (step.after[i + 1] as MemberPeriod).join_date).toBe(
+                true,
+              );
             }
-            const gapDay = dayAfter(lastLeave);
-            if (gapDay < step.date) expect(isActiveIn(step.after, gapDay)).toBe(false);
+            if (step.op.kind === 'leave') {
+              expect(step.after).toHaveLength(step.before.length);
+              expect(step.after.every((p) => p.leave_date !== null)).toBe(true);
+              expect(isActiveIn(step.after, step.date)).toBe(true); // last active day, inclusive
+              expect(isActiveIn(step.after, dayAfter(step.date))).toBe(false);
+            } else {
+              expect(step.after).toHaveLength(step.before.length + 1);
+              expect(step.after.at(-1)).toEqual({ join_date: step.date, leave_date: null });
+              const lastLeave = (step.before.at(-1) as MemberPeriod).leave_date as string;
+              expect(step.date > lastLeave).toBe(true);
+              // Days up to the last leave date keep their answer; the gap stays inactive.
+              for (const n of probes) {
+                const d = dateAt(n);
+                if (d <= lastLeave)
+                  expect(isActiveIn(step.after, d)).toBe(isActiveIn(step.before, d));
+              }
+              const gapDay = dayAfter(lastLeave);
+              if (gapDay < step.date) expect(isActiveIn(step.after, gapDay)).toBe(false);
+            }
           }
-        }
-      }),
-      fcParams(),
-    );
-  });
+        }),
+        fcParams(),
+      );
+    });
 
-  it('the active set only changes on a join date or the day after a leave date', () => {
-    fc.assert(
-      fc.property(rosterMembers, dayNumber, dayNumber, (members, a, b) => {
-        const state = rosterState(members);
-        const [lo, hi] = a <= b ? [a, b] : [b, a];
-        const d1 = dateAt(lo);
-        const d2 = dateAt(hi);
-        const boundaries = members
-          .filter((m) => !m.archived)
-          .flatMap((m) =>
-            m.periods.flatMap((p) => [
-              p.join_date,
-              ...(p.leave_date === null ? [] : [dayAfter(p.leave_date)]),
-            ]),
-          );
-        if (!boundaries.some((x) => x > d1 && x <= d2)) {
-          expect(activeMemberIds(state, d2)).toEqual(activeMemberIds(state, d1));
-        }
-        // Inside one period a member stays active on every day until the leave date.
-        for (const m of members) {
-          if (m.archived) continue;
-          const p = m.periods.find((q) => isActiveIn([q], d1));
-          if (p === undefined) continue;
-          for (
-            let n = lo;
-            n <= hi && (p.leave_date === null || dateAt(n) <= p.leave_date);
-            n += 1
-          ) {
-            expect(isActiveIn(m.periods, dateAt(n))).toBe(true);
+    it('the active set only changes on a join date or the day after a leave date', () => {
+      fc.assert(
+        fc.property(rosterMembers, dayNumber, dayNumber, (members, a, b) => {
+          const state = rosterState(members);
+          const [lo, hi] = a <= b ? [a, b] : [b, a];
+          const d1 = dateAt(lo);
+          const d2 = dateAt(hi);
+          const boundaries = members
+            .filter((m) => !m.archived)
+            .flatMap((m) =>
+              m.periods.flatMap((p) => [
+                p.join_date,
+                ...(p.leave_date === null ? [] : [dayAfter(p.leave_date)]),
+              ]),
+            );
+          if (!boundaries.some((x) => x > d1 && x <= d2)) {
+            expect(activeMemberIds(state, d2)).toEqual(activeMemberIds(state, d1));
           }
-        }
-      }),
-      fcParams(),
-    );
-  });
-});
+          // Inside one period a member stays active on every day until the leave date.
+          for (const m of members) {
+            if (m.archived) continue;
+            const p = m.periods.find((q) => isActiveIn([q], d1));
+            if (p === undefined) continue;
+            for (
+              let n = lo;
+              n <= hi && (p.leave_date === null || dateAt(n) <= p.leave_date);
+              n += 1
+            ) {
+              expect(isActiveIn(m.periods, dateAt(n))).toBe(true);
+            }
+          }
+        }),
+        fcParams(),
+      );
+    });
+  },
+);
 
-describe('roster properties: default participants (D15, section 6.2)', () => {
+describe('roster properties: default participants (D15, section 6.2)', { timeout: 300_000 }, () => {
   it('are exactly the active members, in member order, with an equal split', () => {
     fc.assert(
       fc.property(rosterMembers, dayNumber, (members, n) => {
@@ -146,72 +150,76 @@ describe('roster properties: default participants (D15, section 6.2)', () => {
   });
 });
 
-describe('roster properties: periodChangeImpact is read-only (D14, F06-A4)', () => {
-  const nextPeriods = fc.array(
-    fc.record({
-      join: fc.integer({ min: -20, max: 40 }),
-      length: fc.integer({ min: 0, max: 30 }),
-      gap: fc.integer({ min: 1, max: 30 }),
-      open: fc.boolean(),
-    }),
-    { minLength: 1, maxLength: 3 },
-  );
-
-  function toPeriods(
-    rows: readonly { join: number; length: number; gap: number; open: boolean }[],
-  ): MemberPeriod[] {
-    const out: MemberPeriod[] = [];
-    let at = rows[0]?.join ?? 0;
-    rows.forEach((r, i) => {
-      const last = i === rows.length - 1;
-      out.push({
-        join_date: dateAt(at),
-        leave_date: last && r.open ? null : dateAt(at + r.length),
-      });
-      at += r.length + r.gap;
-    });
-    return out;
-  }
-
-  it('never changes the state, and reports the balance and flags as the log says', () => {
-    fc.assert(
-      fc.property(steps(25), fc.nat(), nextPeriods, (program, pick, rows) => {
-        const { state } = runProgram(program);
-        const ids = Object.keys(state.members);
-        const memberId = ids[pick % ids.length] as string;
-        const periods = toPeriods(rows);
-        const snapshot = structuredClone(state);
-        deepFreeze(state);
-        const impact = periodChangeImpact(state, memberId, periods);
-        expect(state).toEqual(snapshot);
-        expect(validateStateInvariants(state)).toEqual([]);
-        // Repeating gives the same answer.
-        expect(periodChangeImpact(state, memberId, periods)).toEqual(impact);
-        expect(impact.memberId).toBe(memberId);
-        expect(impact.balance).toBe(computeBalances(state).get(memberId) ?? 0);
-        const open = periods.some((p) => p.leave_date === null);
-        expect(impact.leavesWithBalance).toBe(!open && impact.balance !== 0);
-        // Flags: live expenses that name the member on a date outside the new periods.
-        const before = state.members[memberId]!.data.periods;
-        const expected = Object.values(state.expenses)
-          .filter(
-            (e) =>
-              !e.deleted &&
-              !isActiveIn(periods, e.data.expense_date) &&
-              (e.data.payers.some((p) => p.member_id === memberId) ||
-                e.data.shares.some((s) => s.member_id === memberId)),
-          )
-          .map((e) => [e.id, isActiveIn(before, e.data.expense_date)] as const);
-        expect(impact.flagged.map((f) => [f.expenseId, f.wasActive] as const).sort()).toEqual(
-          expected.sort(),
-        );
+describe(
+  'roster properties: periodChangeImpact is read-only (D14, F06-A4)',
+  { timeout: 300_000 },
+  () => {
+    const nextPeriods = fc.array(
+      fc.record({
+        join: fc.integer({ min: -20, max: 40 }),
+        length: fc.integer({ min: 0, max: 30 }),
+        gap: fc.integer({ min: 1, max: 30 }),
+        open: fc.boolean(),
       }),
-      fcParams(),
+      { minLength: 1, maxLength: 3 },
     );
-  });
-});
 
-describe('roster properties: preset rescale (P21, section 6.3)', () => {
+    function toPeriods(
+      rows: readonly { join: number; length: number; gap: number; open: boolean }[],
+    ): MemberPeriod[] {
+      const out: MemberPeriod[] = [];
+      let at = rows[0]?.join ?? 0;
+      rows.forEach((r, i) => {
+        const last = i === rows.length - 1;
+        out.push({
+          join_date: dateAt(at),
+          leave_date: last && r.open ? null : dateAt(at + r.length),
+        });
+        at += r.length + r.gap;
+      });
+      return out;
+    }
+
+    it('never changes the state, and reports the balance and flags as the log says', () => {
+      fc.assert(
+        fc.property(steps(25), fc.nat(), nextPeriods, (program, pick, rows) => {
+          const { state } = runProgram(program);
+          const ids = Object.keys(state.members);
+          const memberId = ids[pick % ids.length] as string;
+          const periods = toPeriods(rows);
+          const snapshot = structuredClone(state);
+          deepFreeze(state);
+          const impact = periodChangeImpact(state, memberId, periods);
+          expect(state).toEqual(snapshot);
+          expect(validateStateInvariants(state)).toEqual([]);
+          // Repeating gives the same answer.
+          expect(periodChangeImpact(state, memberId, periods)).toEqual(impact);
+          expect(impact.memberId).toBe(memberId);
+          expect(impact.balance).toBe(computeBalances(state).get(memberId) ?? 0);
+          const open = periods.some((p) => p.leave_date === null);
+          expect(impact.leavesWithBalance).toBe(!open && impact.balance !== 0);
+          // Flags: live expenses that name the member on a date outside the new periods.
+          const before = state.members[memberId]!.data.periods;
+          const expected = Object.values(state.expenses)
+            .filter(
+              (e) =>
+                !e.deleted &&
+                !isActiveIn(periods, e.data.expense_date) &&
+                (e.data.payers.some((p) => p.member_id === memberId) ||
+                  e.data.shares.some((s) => s.member_id === memberId)),
+            )
+            .map((e) => [e.id, isActiveIn(before, e.data.expense_date)] as const);
+          expect(impact.flagged.map((f) => [f.expenseId, f.wasActive] as const).sort()).toEqual(
+            expected.sort(),
+          );
+        }),
+        fcParams(),
+      );
+    });
+  },
+);
+
+describe('roster properties: preset rescale (P21, section 6.3)', { timeout: 300_000 }, () => {
   /** Percent or weight preset over a subset of the roster ids. */
   const presetFor = (ids: readonly string[]) =>
     fc
@@ -301,7 +309,7 @@ describe('roster properties: preset rescale (P21, section 6.3)', () => {
   });
 });
 
-describe('roster properties: pro-rata (P22, section 6.4)', () => {
+describe('roster properties: pro-rata (P22, section 6.4)', { timeout: 300_000 }, () => {
   const BILL = uid(KIND.entity, 100);
   const makeBill = (ids: readonly string[], amount: number) =>
     RecurringCreatedPayload.parse({

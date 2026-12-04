@@ -1,0 +1,76 @@
+import {
+  ConfigError,
+  createDbClient,
+  createFoldingStateLoader,
+  createInstanceGuard,
+  loadLimits,
+  runMigrations,
+  safeErrorLabel,
+} from '@balance/api/store';
+import { loadWorkerConfig } from './config';
+import { makeLog } from './log';
+import { createWorker, heartbeatFile } from './worker';
+
+/** Database connections of the worker: it posts one bill at a time. */
+const WORKER_DB_CONNECTIONS = 2;
+
+/** Milliseconds a shutdown may take before the process exits anyway. */
+const SHUTDOWN_TIMEOUT_MS = 30_000;
+
+async function main(): Promise<void> {
+  let config;
+  let limits;
+  try {
+    config = loadWorkerConfig();
+    limits = loadLimits(config.limitsFile);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+
+  const log = makeLog(config.logLevel);
+  const dbClient = createDbClient(config, WORKER_DB_CONNECTIONS);
+  // Same migrations as the API, idempotent: the worker can start before the API.
+  await runMigrations(dbClient.db);
+  log('info', 'migrations applied');
+
+  const worker = createWorker({
+    db: dbClient.db,
+    loader: createFoldingStateLoader(),
+    quota: limits.quota,
+    instance: createInstanceGuard({ quota: limits.quota }),
+    batchSize: config.batchSize,
+    intervalMs: config.tickSeconds * 1000,
+    now: () => new Date(),
+    log,
+    ...(config.healthFile === null ? {} : { onTick: heartbeatFile(config.healthFile) }),
+  });
+  worker.start();
+  log('info', `worker started, tick every ${config.tickSeconds} seconds`);
+
+  let closing = false;
+  const shutdown = (signal: string): void => {
+    if (closing) return;
+    closing = true;
+    log('info', `received ${signal}, shutting down`);
+    const timer = setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS);
+    timer.unref();
+    worker
+      .stop()
+      .then(() => dbClient.close())
+      .then(
+        () => process.exit(0),
+        () => process.exit(1),
+      );
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
+main().catch((err: unknown) => {
+  console.error(JSON.stringify({ level: 'error', msg: `startup failed: ${safeErrorLabel(err)}` }));
+  process.exit(1);
+});
