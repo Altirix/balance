@@ -1,0 +1,458 @@
+# 05 User flows and wireframes
+
+This document follows [00-decisions.md](00-decisions.md). Feature IDs (F01 to F16) and decision IDs (D01 to D25) come from that file.
+
+## 1. Personas
+
+| Persona | Situation | Main needs | Features used most |
+|---|---|---|---|
+| Housemates | 4 people in a flat. Rent and bills repeat each month. People move in and out. | Bills post by themselves. Fair shares when the roster changes. Clear monthly view. | F05, F06, F07, F02, F15 |
+| Travel group | 6 friends on a trip. Many currencies. Weak signal. | Fast entry offline. Foreign currency. Split a restaurant receipt by item. | F10, F04, F03 (item), F14, F09 |
+| Couple | 2 people. Shared costs with uneven shares. | Zero setup. Percent or weight splits. Partial payments. Privacy. | F03, F07, F12, F16, F13 |
+
+## 2. Screen map
+
+```mermaid
+flowchart TD
+  L["Landing"] -->|"Create group"| C["Create group"]
+  L -->|"Open group link"| W["Who are you"]
+  C --> H["Group home and balances"]
+  W --> H
+  H --> A["Add expense"]
+  A --> SE["Split editor"]
+  SE --> IC["Item claim"]
+  A -->|"Scan receipt"| IC
+  A -->|"Choose preset"| P["Presets"]
+  H --> ED["Expense detail"]
+  ED -->|"Edit"| A
+  ED -->|"History"| AL["Activity log"]
+  H --> SU["Settle up"]
+  H --> AL
+  H --> SM["Summaries"]
+  H --> MO["More"]
+  MO --> MB["Members"]
+  MO --> P
+  MO --> R["Recurring bills"]
+  MO --> EI["Export and import"]
+  MO --> ST["Settings and privacy"]
+  ST -->|"Change identity"| W
+  EI -->|"Import done"| H
+  AL --> ED
+```
+
+The bottom navigation has five tabs: Balances, Expenses, Activity, Summaries, More. A device that already has a selected member skips "Who are you".
+
+## 3. Flows
+
+### a. Create group and share link (F01)
+
+```mermaid
+flowchart LR
+  A["Landing"] -->|"Tap 1: Create group"| B["Form: group name, your name, base currency"]
+  B -->|"Tap 2: Create"| C["Group home and share sheet"]
+  C -->|"Tap 3: Add expense"| D["Add expense form"]
+  D -->|"Tap 4: Save"| E["First expense saved"]
+  C -.->|"Optional tap: Share link"| F["Native share sheet"]
+```
+
+The form pre-fills the base currency from the device locale. You enter your name once, so "Who are you" is skipped. Add other members later, or on the form with the Enter key.
+
+| Measure | Target |
+|---|---|
+| Taps to first saved expense | 4 (5 with Share link) |
+| Time to first saved expense | Under 30 seconds |
+| Fields typed | Group name, your name, amount, description |
+
+![Group home wireframe](img/wf-group-home.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Sync pill | Shows connection state (section 5). |
+| 2 | Your balance | Shows what you owe or are owed. |
+| 3 | Share link | Opens the share sheet with the group link. |
+| 4 | Balance rows | Show each member balance with a bar. |
+| 5 | Suggested transfers | Show the fewest payments (F02). Tap to open Settle up. |
+| 6 | Settle up | Opens the Settle up screen. |
+| 7 | Add expense button | Opens the Add expense form. |
+| 8 | Bottom navigation | Same five tabs on every screen. |
+
+### b. Join by link, select member or add yourself (F01, D02)
+
+```mermaid
+flowchart TD
+  A["Open group link"] --> B{"Device has a saved member?"}
+  B -->|"Yes"| H["Group home"]
+  B -->|"No"| W["Who are you"]
+  W --> C{"Name in the list?"}
+  C -->|"Yes"| D["Tap your name"]
+  C -->|"No"| E["Tap Add me, type name"]
+  D --> F["Device saves choice"]
+  E --> F
+  F --> H
+```
+
+The device keeps the choice. The activity log records member and device for each event.
+
+![Who are you wireframe](img/wf-who-are-you.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Group name | Confirms the right group. |
+| 2 | Heading and hint | Explains that the device remembers the choice. |
+| 3 | Member buttons | One tap selects you. Shows the join date. |
+| 4 | Add me | Creates a new member with a join date of today. |
+| 5 | Privacy note | States there is no account and no email (F16). |
+
+### c. Add expense with each split method and a preset (F03, F07)
+
+```mermaid
+flowchart TD
+  A["Add expense: amount, description, payer, date"] --> B{"Use a preset?"}
+  B -->|"Yes"| C["Preset fills the split"]
+  B -->|"No"| D["Default: equal among members active on the date"]
+  C --> E["Split summary"]
+  D --> E
+  E -->|"Edit"| F["Split editor"]
+  F --> G{"Method tab"}
+  G --> G1["Equal"]
+  G --> G2["Exact"]
+  G --> G3["Percent"]
+  G --> G4["Weight"]
+  G --> G5["Item"]
+  G1 --> H{"Total matches?"}
+  G2 --> H
+  G3 --> H
+  G4 --> H
+  G5 --> I["Item claim"]
+  I --> H
+  H -->|"Yes"| J["Apply split, Save expense"]
+  H -->|"No"| F
+```
+
+Each method has one input and one check. Rounding uses the largest remainder method (D10).
+
+| Method | Member input | Check |
+|---|---|---|
+| Equal | Tick or untick members | At least one member ticked |
+| Exact | Amount for each member | Amounts sum to the total |
+| Percent | Percent for each member | Percents sum to 100 |
+| Weight | Weight for each member (for example 2 nights, 3 nights) | At least one weight above 0 |
+| Item | Tap members on each item | Every item has a member |
+
+![Add expense wireframe](img/wf-add-expense.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Amount | Large number field. Numeric keypad. |
+| 2 | Currency | Opens the currency list (flow d). |
+| 3 | Description | Short text. |
+| 4 | Paid by and date | Default: you and today. |
+| 5 | Category | One tap. Feeds summaries (F15). |
+| 6 | Preset chips | One tap fills the split (F07). |
+| 7 | Split summary | Shows each share. Edit opens the split editor. |
+| 8 | Receipt actions | Attach a photo (F09) or scan (F14). |
+| 9 | Save | Saves the expense as an event. |
+
+![Split editor wireframe](img/wf-split-editor.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Total and payer | Context for the split. |
+| 2 | Method tabs | Equal, Exact, Percent, Weight, Item. |
+| 3 | Percent field | Input for the active method. |
+| 4 | Computed share | Shows the share in GBP. |
+| 5 | Total check | Blocks Apply until the total is right. |
+| 6 | Save as preset | Stores this split as a preset. |
+| 7 | Active members note | Only members active on the date show (D15). |
+| 8 | Apply split | Returns to the expense form. |
+
+### d. Add expense in a foreign currency (F04)
+
+```mermaid
+sequenceDiagram
+  actor M as Member
+  participant App
+  participant Rates as Rate cache and provider
+  M->>App: Enter 40.00, choose EUR
+  alt Online
+    App->>Rates: Rate for expense date
+    Rates-->>App: EUR to GBP 0.8550
+    App-->>M: "€40.00 = £34.20"
+  else Offline
+    App->>Rates: Last cached rate
+    Rates-->>App: EUR to GBP 0.8520
+    App-->>M: "€40.00 = £34.08 (provisional)"
+  end
+  M->>App: Save (or tap the rate to override)
+  Note over App,Rates: After sync the server rate 0.8550 replaces the provisional rate. The expense shows £34.20.
+```
+
+The rate locks on the expense date (D11). A provisional rate shows a clock icon and the word "Provisional" (D13).
+
+### e. Offline add and later sync (F10)
+
+```mermaid
+flowchart LR
+  A["Synced"] -->|"Signal lost"| B["Offline"]
+  B -->|"Member saves expense"| C["Offline, 1 change waiting"]
+  C -->|"Signal returns"| D["Syncing"]
+  D -->|"Server confirms"| A
+  D -->|"Newer change found"| E["Conflict notice"]
+  E -->|"Member taps OK"| A
+  D -->|"Push fails"| C
+```
+
+The member keeps full use of the app offline. Retry is safe because events have unique IDs (D06). Section 5 lists the indicator states.
+
+### f. Settle up (F02, F11, F12)
+
+```mermaid
+sequenceDiagram
+  actor B as Ben
+  participant App
+  participant Pay as Payment app
+  B->>App: Open Settle up
+  App-->>B: "Ben pays Ana £30.00"
+  B->>App: Tap PayPal
+  App->>Pay: Open link with amount £30.00
+  B->>Pay: Pay, then return
+  App-->>B: "Mark as paid?"
+  B->>App: Edit amount to £20.00, tap Yes
+  App-->>B: Settlement £20.00 saved. Transfer left: £10.00
+```
+
+Ben can change the amount at any time before he taps Yes. A partial settlement keeps the rest as a smaller transfer.
+
+![Settle up wireframe](img/wf-settle-up.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Transfer card | Names payer, receiver, and suggested amount. |
+| 2 | Amount field | Editable. Pre-filled with the transfer. |
+| 3 | Partial hint | Tells Ben he can pay less. |
+| 4 | Payment buttons | Open a payment link with the amount (D22). |
+| 5 | Mark as paid | Records a settlement without a payment app. |
+| 6 | Return prompt | Appears after the return from a payment app. |
+| 7 | Other transfers | Opens the rest of the list. |
+
+### g. Scan receipt, review items, tap-to-claim, save (F14, F09)
+
+```mermaid
+flowchart TD
+  A["Add expense: Scan receipt"] --> B["Consent for this scan"]
+  B -->|"Allow"| C["Photo resized, EXIF removed"]
+  B -->|"Cancel"| A
+  C --> D["Scan: items, service, total"]
+  D --> E["Review: fix names and prices"]
+  E --> F["Item claim: tap name, tap items"]
+  F --> G["Service shared in proportion"]
+  G --> H["Save expense with receipt attached"]
+```
+
+Scan needs a connection. Offline, the member types items by hand and attaches the photo. The app asks for consent on every scan (D20).
+
+![Item claim wireframe](img/wf-item-claim.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Receipt summary | Shows venue and total. |
+| 2 | Member picker | Selects who claims. |
+| 3 | Item rows | Name and price of each line. |
+| 4 | Claim circles | Tap to claim. Several members share an item equally. |
+| 5 | Service row | Shared in proportion to claimed items (D21). |
+| 6 | Totals | Each member total. Sum equals the receipt total. |
+| 7 | Save | Saves the expense with item shares. |
+
+### h. Set up a recurring bill (F05)
+
+```mermaid
+flowchart TD
+  A["More: Recurring bills"] --> B["New recurring bill"]
+  B --> C["Title, amount, payer, category"]
+  C --> D["Frequency: weekly, monthly, yearly"]
+  D --> E["Start date and split or preset"]
+  E --> F["Preview: next 3 dates"]
+  F --> G["Save"]
+  G --> H["System posts expenses on each date"]
+```
+
+Day 31 moves to the last day of shorter months (D18). Posted expenses show the author "System" in the activity log.
+
+### i. Member moves out mid-month; new member moves in (F06)
+
+```mermaid
+sequenceDiagram
+  actor A as Ana
+  participant App
+  A->>App: Members, Chloe, Move out, 15 Nov
+  App-->>A: Chloe is inactive from 15 Nov
+  A->>App: Add member Dan, Move in, 16 Nov
+  A->>App: Add expense dated 20 Nov
+  App-->>A: Default participants: Ana, Ben, Dan
+  Note over App: Chloe stays in history. Her balance stays until settled.
+```
+
+No member is deleted (D14). Expenses before 15 Nov keep Chloe in the default participants.
+
+### j. View activity log, see a change diff, rollback (F08)
+
+```mermaid
+flowchart TD
+  A["Activity tab"] --> B["Newest event first"]
+  B --> C["Tap entry"]
+  C --> D["Diff: before and after"]
+  D --> E["Tap Rollback"]
+  E --> F["Confirm: Restore this version?"]
+  F --> G["New rollback event"]
+  G --> H["Balances update. Log shows the rollback."]
+```
+
+Rollback adds a new event. No event is deleted (D05).
+
+![Activity log wireframe](img/wf-activity-log.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Filter chips | Show all, expenses, settlements, or edits. |
+| 2 | Entry title | Who did what. |
+| 3 | Time and device | From the event record (D02). |
+| 4 | Change summary | Before and after values. |
+| 5 | Rollback | Restores the earlier state with a new event. |
+| 6 | Bottom navigation | Activity tab is active. |
+
+### k. Splitwise import and export (F13)
+
+```mermaid
+flowchart TD
+  A["More: Export and import"] --> B{"Choose"}
+  B -->|"Import"| C["Pick Splitwise file"]
+  C --> D["Map members: Splitwise name to member or new"]
+  D --> E["Preview: counts, totals, warnings"]
+  E -->|"Confirm"| F["Events created. Group home."]
+  E -->|"Back"| D
+  B -->|"Export"| G["Choose CSV, PDF, or JSON"]
+  G --> H["File downloads"]
+```
+
+The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Confirm.
+
+### l. Conflict notice after sync (D07)
+
+```mermaid
+sequenceDiagram
+  actor Ben
+  actor Ana
+  participant Server
+  Ana->>Ana: Offline: edit Dinner to £64.00
+  Ben->>Server: Online: edit Dinner to £62.00
+  Ana->>Server: Sync: push edit
+  Note over Server: Last writer wins. Ana's version is current. Both versions stay in the log.
+  Server-->>Ana: "Ben also changed Dinner. Your version is now shown."
+  Server-->>Ben: "Ana changed Dinner after you. See both versions."
+```
+
+The notice has three buttons: "See both", "OK", and "Restore other version" (a rollback). No data is lost.
+
+### m. View summaries (F15)
+
+```mermaid
+flowchart LR
+  A["Summaries tab"] --> B["Pick month"]
+  B --> C["Donut by category"]
+  B --> D["Bars by month"]
+  C -->|"Tap slice"| E["Expense list for category"]
+```
+
+Charts compute on the device (D23).
+
+![Summaries wireframe](img/wf-summaries.svg)
+
+| # | Element | Purpose |
+|---|---|---|
+| 1 | Period selector | Previous and next month. |
+| 2 | Donut chart | Spending share by category. |
+| 3 | Legend | Category, colour, amount. Also readable as text. |
+| 4 | Monthly bars | Last four months. Current month is dark. |
+| 5 | Filters | Limit by member or category. |
+
+## 4. Wireframe index
+
+| File | Screen |
+|---|---|
+| `img/wf-group-home.svg` | Group home |
+| `img/wf-who-are-you.svg` | Who are you |
+| `img/wf-add-expense.svg` | Add expense |
+| `img/wf-split-editor.svg` | Split editor |
+| `img/wf-item-claim.svg` | Item claim |
+| `img/wf-settle-up.svg` | Settle up |
+| `img/wf-activity-log.svg` | Activity log |
+| `img/wf-summaries.svg` | Summaries |
+
+All wireframes use sample data. Amounts add up on each screen.
+
+## 5. UX rules
+
+### Sync and offline indicator states
+
+| State | Pill text | Look | Member action |
+|---|---|---|---|
+| Synced | Synced | Grey dot | None |
+| Offline | Offline | Hollow dot | Keep working. All changes save on the device. |
+| Pending | "n waiting" | Dot with count | None. Sync starts when the signal returns. |
+| Syncing | Syncing | Moving dot | None |
+| Conflict | "Changed by Ben" | Dark pill | Tap to read the notice. |
+| Provisional rate | Provisional | Clock icon beside the amount | Wait for sync or enter a rate. |
+| Sync error | "Cannot sync. Retry" | Dark pill | Tap to retry. Data stays safe. |
+
+Every state has a text label. Colour is never the only signal.
+
+### Empty states
+
+| Screen | Message | Action |
+|---|---|---|
+| Group home, no expenses | "No expenses yet." | Button: Add the first expense |
+| Group home, all settled | "All settled up." | None |
+| Activity log | "No activity yet." | None |
+| Presets | "No presets. Save a split to make one." | Link to split editor |
+| Recurring bills | "No recurring bills." | Button: New recurring bill |
+| Summaries | "No spending in this month." | Button: Previous month |
+| Members (alone) | "You are the only member." | Button: Share link |
+
+### Error messages
+
+| Rule | Example |
+|---|---|
+| Say what happened, then what to do. | "Total is £2.00 short. Add £2.00 to a member." |
+| Use short sentences. No codes. | "Cannot reach the server. Your changes stay on this device." |
+| Name the field. Show the message beside it. | "Amount: enter a number above 0." |
+| Never blame the member. | "This link does not work. Ask for a new group link." |
+| Keep typed data after an error. | The form keeps all fields. |
+
+### Accessibility
+
+| Area | Rule |
+|---|---|
+| Contrast | Text 4.5:1 or more. Large text and icons 3:1 or more. |
+| Touch target | 44 by 44 px minimum. 8 px gap between targets. |
+| Screen reader | Every button and icon has a label. Example: "Rollback Ana added Groceries". |
+| Charts | Each chart has a text table with the same numbers. |
+| Colour | State never depends on colour alone. |
+| Focus | Visible focus ring. Logical tab order. |
+| Text size | Layout works at 200% text size. |
+| Motion | Respect the reduced motion setting. |
+| Live regions | Announce sync state changes and conflict notices. |
+
+### Money input
+
+| Rule | Detail |
+|---|---|
+| Keypad | Numeric keypad with decimal key. |
+| Separator | Accept "." and ",". Show the device locale format. |
+| Decimals | Follow the ISO 4217 minor units. GBP has 2. JPY has 0. |
+| Storage | Integer minor units. No floating point (D09). |
+| Sign | Expense amounts must be above 0. Balances show + and -. |
+| Paste | Remove symbols and spaces. Show the cleaned value. |
+| Currency | Always show the code or symbol beside the amount. |
+| Split fields | Show the remaining amount live. Block save until it is 0. |
+| Rounding | Largest remainder method. Show the extra minor unit on the share (D10). |
+| Foreign amounts | Show original and base amounts together (D11). |

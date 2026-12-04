@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 720" width="360" height="720" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Who are you wireframe</title>
+<desc id="d">First open of a group link. Select your name from four members or add yourself.</desc>
+<rect x="0" y="0" width="360" height="720" rx="0" fill="#f4f4f4" stroke="#555" stroke-width="2"/>
+<rect x="0" y="0" width="360" height="56" fill="#333"/>
+<text x="26" y="35" font-size="22" text-anchor="middle" font-weight="bold" fill="#fff"></text>
+<text x="48" y="34" font-size="18" text-anchor="start" font-weight="bold" fill="#fff">Join group</text>
+<rect x="262" y="16" width="84" height="24" rx="12" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+<circle cx="278" cy="28" r="5" fill="#777" stroke="#777" stroke-width="1"/>
+<text x="290" y="32" font-size="12" text-anchor="start" font-weight="normal" fill="#222">Synced</text>
+<rect x="0" y="656" width="360" height="64" rx="0" fill="#fff" stroke="#999" stroke-width="1"/>
+<rect x="26" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#aaa" stroke-width="1.5"/>
+<text x="36" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#aaa">Balances</text>
+<rect x="98" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#aaa" stroke-width="1.5"/>
+<text x="108" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#aaa">Expenses</text>
+<rect x="170" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#aaa" stroke-width="1.5"/>
+<text x="180" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#aaa">Activity</text>
+<rect x="242" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#aaa" stroke-width="1.5"/>
+<text x="252" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#aaa">Summaries</text>
+<rect x="314" y="664" width="20" height="20" rx="4" fill="#fff" stroke="#aaa" stroke-width="1.5"/>
+<text x="324" y="704" font-size="11" text-anchor="middle" font-weight="normal" fill="#aaa">More</text>
+<text x="16" y="88" font-size="13" text-anchor="start" font-weight="normal" fill="#666">You opened the group Flat 12</text>
+<text x="16" y="122" font-size="26" text-anchor="start" font-weight="bold" fill="#222">Who are you?</text>
+<text x="16" y="146" font-size="13" text-anchor="start" font-weight="normal" fill="#222">Tap your name. This device remembers it.</text>
+<rect x="16" y="162" width="328" height="56" rx="10" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<circle cx="46" cy="190" r="17" fill="#ddd" stroke="#888" stroke-width="1"/>
+<text x="46" y="195.95" font-size="15.3" text-anchor="middle" font-weight="bold" fill="#222">A</text>
+<text x="76" y="187" font-size="16" text-anchor="start" font-weight="bold" fill="#222">Ana</text>
+<text x="76" y="205" font-size="11" text-anchor="start" font-weight="normal" fill="#666">Member since 1 Sep</text>
+<text x="332" y="196" font-size="18" text-anchor="end" font-weight="bold" fill="#666">&gt;</text>
+<rect x="16" y="226" width="328" height="56" rx="10" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<circle cx="46" cy="254" r="17" fill="#ddd" stroke="#888" stroke-width="1"/>
+<text x="46" y="259.95" font-size="15.3" text-anchor="middle" font-weight="bold" fill="#222">B</text>
+<text x="76" y="251" font-size="16" text-anchor="start" font-weight="bold" fill="#222">Ben</text>
+<text x="76" y="269" font-size="11" text-anchor="start" font-weight="normal" fill="#666">Member since 1 Sep</text>
+<text x="332" y="260" font-size="18" text-anchor="end" font-weight="bold" fill="#666">&gt;</text>
+<rect x="16" y="290" width="328" height="56" rx="10" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<circle cx="46" cy="318" r="17" fill="#ddd" stroke="#888" stroke-width="1"/>
+<text x="46" y="323.95" font-size="15.3" text-anchor="middle" font-weight="bold" fill="#222">C</text>
+<text x="76" y="315" font-size="16" text-anchor="start" font-weight="bold" fill="#222">Chloe</text>
+<text x="76" y="333" font-size="11" text-anchor="start" font-weight="normal" fill="#666">Member since 1 Oct</text>
+<text x="332" y="324" font-size="18" text-anchor="end" font-weight="bold" fill="#666">&gt;</text>
+<rect x="16" y="354" width="328" height="56" rx="10" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<circle cx="46" cy="382" r="17" fill="#ddd" stroke="#888" stroke-width="1"/>
+<text x="46" y="387.95" font-size="15.3" text-anchor="middle" font-weight="bold" fill="#222">D</text>
+<text x="76" y="379" font-size="16" text-anchor="start" font-weight="bold" fill="#222">Dan</text>
+<text x="76" y="397" font-size="11" text-anchor="start" font-weight="normal" fill="#666">Member since 1 Dec</text>
+<text x="332" y="388" font-size="18" text-anchor="end" font-weight="bold" fill="#666">&gt;</text>
+<rect x="16" y="422" width="328" height="56" rx="8" fill="#fff" stroke="#777" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="180.0" y="454.9" font-size="14" text-anchor="middle" font-weight="normal" fill="#222">+ I am not listed. Add me</text>
+<rect x="16" y="496" width="328" height="72" rx="8" fill="#ddd" stroke="#bbb" stroke-width="1"/>
+<text x="28" y="520" font-size="13" text-anchor="start" font-weight="bold" fill="#222">No account. No email.</text>
+<text x="28" y="540" font-size="12" text-anchor="start" font-weight="normal" fill="#222">Only this device stores your choice.</text>
+<text x="28" y="556" font-size="12" text-anchor="start" font-weight="normal" fill="#222">You can change it in Settings.</text>
+<circle cx="344" cy="76" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="344" y="80" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">1</text>
+<circle cx="344" cy="110" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="344" y="114" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">2</text>
+<circle cx="16" cy="162" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="16" y="166" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">3</text>
+<circle cx="16" cy="422" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="16" y="426" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">4</text>
+<circle cx="16" cy="496" r="9" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<text x="16" y="500" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">5</text>
+</svg>
