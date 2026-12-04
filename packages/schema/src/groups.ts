@@ -2,8 +2,13 @@ import { z } from 'zod';
 import { ClientEnvelope, checkEnvelope } from './envelope';
 import { groupEventBodies } from './events/group';
 import { memberEventBodies } from './events/member';
-import { GroupId, SYSTEM_DEVICE_ID } from './ids';
-import { MAX_GROUP_NAME_LENGTH, MAX_INITIAL_MEMBERS } from './limits';
+import { DeviceId, GroupId, SYSTEM_DEVICE_ID } from './ids';
+import {
+  MAX_GROUP_NAME_LENGTH,
+  MAX_INITIAL_MEMBERS,
+  MAX_PIN_LENGTH,
+  MIN_PIN_LENGTH,
+} from './limits';
 import { CurrencyCode, TimeZone } from './primitives';
 import { PushResult } from './sync';
 
@@ -115,6 +120,104 @@ export const GroupResponse = z.strictObject({
   base_currency: CurrencyCode,
   time_zone: TimeZone,
   head_seq: z.int().min(0),
+  /** True when the group has a PIN (D03). Never the PIN or its hash. */
+  pin_set: z.boolean(),
 });
 /** Group metadata response type. */
 export type GroupResponse = z.infer<typeof GroupResponse>;
+
+/**
+ * Group PIN (D03): only digits, `MIN_PIN_LENGTH` to `MAX_PIN_LENGTH` of them. Digits only, so a
+ * phone shows the number pad and no letter case or Unicode form can make two PINs look alike.
+ */
+export const GroupPin = z
+  .string()
+  .max(MAX_PIN_LENGTH, { abort: true })
+  .regex(new RegExp(`^[0-9]{${MIN_PIN_LENGTH},${MAX_PIN_LENGTH}}$`), 'Expected a PIN of digits');
+/** Group PIN type. */
+export type GroupPin = z.infer<typeof GroupPin>;
+
+/** True when the value is a well-formed group PIN. Never throws. */
+export function isGroupPinFormat(value: unknown): value is string {
+  return GroupPin.safeParse(value).success;
+}
+
+/**
+ * PIN grant: the unlock credential of one device in a group with a PIN. Same format and entropy
+ * as a group token (128 random bits, base64url). The device makes it, so a lost response cannot
+ * lose it; the server stores only its SHA-256 hash, bound to the group and the device.
+ * Sent in the `PIN_GRANT_HEADER` header, never in a URL.
+ */
+export const PinGrant = GroupToken;
+/** PIN grant type. */
+export type PinGrant = z.infer<typeof PinGrant>;
+
+/** Request header that carries the PIN grant of this device. */
+export const PIN_GRANT_HEADER = 'X-Pin-Grant';
+
+/** Error code (403): the group has a PIN and the request has no valid grant for it. */
+export const PIN_REQUIRED_CODE = 'pin_required';
+/** Error code (403): the PIN in the request is not the group PIN. */
+export const PIN_INCORRECT_CODE = 'pin_incorrect';
+/** Error code (409): the PIN changed while the request ran. Ask again. */
+export const PIN_CHANGED_CODE = 'pin_changed';
+/** Error code (409): too many devices hold a grant. A PIN change starts the list again. */
+export const PIN_DEVICES_FULL_CODE = 'pin_devices_full';
+/** Error code (409): the new group token is already in use. Make another one. */
+export const TOKEN_IN_USE_CODE = 'token_in_use';
+
+/** A device ID that a person's device may use: not the reserved `system`. */
+const MemberDeviceId = DeviceId.refine((id) => id !== SYSTEM_DEVICE_ID, 'Device "system" is reserved');
+
+/**
+ * Body of `POST /v1/groups/{id}/unlock`: the PIN, and the grant this device made for itself.
+ * Auth: the group token only (no grant yet).
+ */
+export const UnlockRequest = z.strictObject({
+  pin: GroupPin,
+  grant: PinGrant,
+  device_id: MemberDeviceId,
+});
+/** Unlock request type. */
+export type UnlockRequest = z.infer<typeof UnlockRequest>;
+
+/**
+ * Body of `POST /v1/groups/{id}/pin`: set or change the PIN. `current_pin` is required when the
+ * group has a PIN. Every grant is revoked; `grant` becomes the grant of this device.
+ */
+export const SetPinRequest = z.strictObject({
+  current_pin: GroupPin.nullable(),
+  new_pin: GroupPin,
+  grant: PinGrant,
+  device_id: MemberDeviceId,
+});
+/** Set PIN request type. */
+export type SetPinRequest = z.infer<typeof SetPinRequest>;
+
+/** Body of `POST /v1/groups/{id}/pin/remove`. Every grant is revoked. */
+export const RemovePinRequest = z.strictObject({
+  current_pin: GroupPin,
+});
+/** Remove PIN request type. */
+export type RemovePinRequest = z.infer<typeof RemovePinRequest>;
+
+/**
+ * Body of `POST /v1/groups/{id}/link`: replace the group token (D26). The device makes the new
+ * token like at group create, so a lost response cannot lose the key. Every grant is revoked;
+ * when the group has a PIN, `grant` becomes the grant of this device. A retry with the new token
+ * as the Bearer token and the same body is a no-op success.
+ */
+export const RotateLinkRequest = z.strictObject({
+  token: GroupToken,
+  grant: PinGrant,
+  device_id: MemberDeviceId,
+});
+/** Rotate link request type. */
+export type RotateLinkRequest = z.infer<typeof RotateLinkRequest>;
+
+/** Response body of the PIN and link routes. It never holds a token, grant, or PIN. */
+export const GroupSecurityResponse = z.strictObject({
+  pin_set: z.boolean(),
+});
+/** Group security response type. */
+export type GroupSecurityResponse = z.infer<typeof GroupSecurityResponse>;

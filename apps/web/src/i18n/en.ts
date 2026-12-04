@@ -1,6 +1,7 @@
 import { activity } from './en.activity';
 import { balances } from './en.balances';
 import { expenses } from './en.expenses';
+import { summary } from './en.summary';
 import { syncNotices } from './en.sync';
 
 /**
@@ -11,6 +12,7 @@ export const en = {
   activity,
   balances,
   expenses,
+  summary,
   syncNotices,
   app: { name: 'Balance', skipToContent: 'Skip to content' },
   nav: {

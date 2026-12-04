@@ -661,6 +661,25 @@ Catch-up example: monthly anchor 2026-09-15. Last posted run 2026-09-15. The wor
 | 2026-12-15 | No | | Wait |
 | 2026-11-15 (retry after crash) | Yes | `bill1:2026-11-15` | Unique conflict. Skip. |
 
+### 8.4 Rules the docs did not fix
+
+`packages/core/src/recurrence` uses these rules. Change them here first.
+
+| Topic | Rule |
+|---|---|
+| Interval and count | Core accepts `interval` (every n weeks, months, or years) and `count` (most runs). Both are core only. The event schema does not have them yet. |
+| `day_of_month` | Monthly and yearly runs aim for this day. They clamp it to the month end. Null means the anchor day. Weekly bills ignore it. |
+| `day_of_month` before the anchor day | The first run is in the next month (or year). No run is before the anchor. |
+| Worker state | The worker can resume from the last posted run date or from `next_due`. Section 8.2 uses an index. The `recurring_bills` table stores `next_due`. Both give the same runs. |
+| Pause | A paused bill posts nothing. After resume, no run before `resume_from` posts. This also skips runs that were due before the pause but never posted. |
+| Foreign currency bill | Not supported until the rate step (M3). The worker gets an error for the bill. |
+| Item split | A recurring bill cannot use an item split. A receipt does not repeat. |
+| Pro-rata with an exact split | Not supported. Section 6.4 gives base weights for equal and preset splits only. |
+| Exact split with an inactive member | Fallback: equal split among the members active on the run date. |
+| Rate fields | Same currency: rate `1`, rate source `provider`, base amounts equal amounts. |
+| IDs of a posted run | Event ID and expense ID derive from group, bill, and run date. A second worker run makes the same IDs. |
+| ID order | The time part of these UUIDv7 IDs is the run date at 00:00 UTC. They sort by run date, not by creation time (D06). |
+
 ---
 
 ## 9. Property tests

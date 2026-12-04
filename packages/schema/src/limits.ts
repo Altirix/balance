@@ -102,3 +102,12 @@ export const MIN_YEAR = 2000;
 
 /** Last year a calendar date or timestamp may have (F6). */
 export const MAX_YEAR = 2100;
+
+/**
+ * Shortest group PIN (D03). D03 sets no length, so this is a chosen guard: 6 digits give one
+ * million values, which the per-group attempt budget (config/limits.json) makes slow to guess.
+ */
+export const MIN_PIN_LENGTH = 6;
+
+/** Longest group PIN (D03). Long enough for a passphrase of digits, short enough to type. */
+export const MAX_PIN_LENGTH = 12;

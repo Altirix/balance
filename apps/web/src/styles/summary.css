@@ -1,0 +1,147 @@
+/* Summaries screen (F15). Tokens only. Charts use SVG classes, never inline styles (CSP). */
+.summary {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.summary__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.summary__ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.summary__range {
+  flex: 1 1 auto;
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.summary__range[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.summary__custom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.summary__section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.summary__section h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.summary__total {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.summary__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.chart--months {
+  max-width: 100%;
+}
+
+.chart__track {
+  fill: none;
+  stroke: var(--color-border);
+}
+
+.chart__label {
+  fill: var(--color-text-muted);
+  font-size: 10px;
+  font-family: var(--font-sans);
+}
+
+.chart__center {
+  fill: var(--color-text);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 5px;
+}
+
+.chart__swatch {
+  stroke: var(--color-text);
+}
+
+.chart__bar {
+  fill: var(--color-pill-bg);
+  stroke: var(--color-border);
+}
+
+.chart__bar--current {
+  fill: var(--color-primary);
+  stroke: var(--color-primary);
+}
+
+.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.summary-table caption {
+  padding-bottom: var(--space-2);
+  text-align: left;
+  color: var(--color-text-muted);
+}
+
+.summary-table th,
+.summary-table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.summary-table th:first-child,
+.summary-table td:first-child {
+  text-align: left;
+}
+
+.summary-table__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+
+.summary-details > summary {
+  min-height: var(--size-touch);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
