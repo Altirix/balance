@@ -1,0 +1,11 @@
+# Security headers for every response. Imported by config/Caddyfile.
+# The CSP allows only same-origin files. It has no 'unsafe-inline' and no 'unsafe-eval' (D24).
+header {
+	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	Referrer-Policy "no-referrer"
+	X-Content-Type-Options "nosniff"
+	Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	Permissions-Policy "accelerometer=(), ambient-light-sensor=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()"
+	Cross-Origin-Opener-Policy "same-origin"
+	-Server
+}

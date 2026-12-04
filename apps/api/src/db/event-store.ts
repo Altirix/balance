@@ -15,6 +15,7 @@ import {
   type PushErrorCode,
 } from '@balance/schema';
 import { tokenHashesEqual } from '../auth/token';
+import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
 import { devices, events, groups, type EventRow } from './schema/index';
@@ -45,6 +46,11 @@ export interface AppendOptions {
   loader: GroupStateLoader;
   /** Accept `author_kind: system` events. Only a worker path may set it (D18, D29). */
   allowSystemAuthor?: boolean;
+  /**
+   * Group quota (D25), enforced after the group row lock, so it cannot be raced. Throws
+   * `QuotaExceededError` and the transaction rolls back. Left out, nothing is limited.
+   */
+  quota?: GroupQuota;
 }
 
 /** Outcome of an append that stored every new event. */
@@ -219,10 +225,16 @@ export async function appendInTransaction(
   options: AppendOptions,
 ): Promise<AppendOutcome> {
   if (clientEvents.length > MAX_PUSH_EVENTS) throw new PushTooLargeError();
+  if (options.quota !== undefined) {
+    checkBatchBytes(
+      options.quota,
+      clientEvents.map((e) => e.payload),
+    );
+  }
   // The row lock serialises appends for one group: head_seq + 1 is gapless (I02), and the state
   // loaded below stays current until commit.
   const [group] = await tx
-    .select({ headSeq: groups.headSeq })
+    .select({ headSeq: groups.headSeq, storageBytes: groups.storageBytes })
     .from(groups)
     .where(eq(groups.id, groupId))
     .for('update');
@@ -305,6 +317,18 @@ export async function appendInTransaction(
   const plannedIds = new Set(planned.keys());
   if (failed) throw new EventsRejectedError(abortPlanned(results, plannedIds), group.headSeq);
 
+  const newBytes = toInsert.reduce((sum, i) => sum + eventStorageBytes(i.event.payload), 0);
+  if (options.quota !== undefined) {
+    checkQuota(options.quota, {
+      headSeq: group.headSeq,
+      storageBytes: group.storageBytes,
+      membersBefore: Object.keys(loaded.state.members).length,
+      membersAfter: Object.keys(state.members).length,
+      newEvents: toInsert.length,
+      newBytes,
+    });
+  }
+
   const rows = new Map<string, EventRow>();
   let seq = group.headSeq;
   for (const { event: e, hash, version, conflict } of toInsert) {
@@ -346,7 +370,11 @@ export async function appendInTransaction(
   if (head !== group.headSeq) {
     await tx
       .update(groups)
-      .set({ headSeq: head, lastActivityAt: sql`now()` })
+      .set({
+        headSeq: head,
+        storageBytes: group.storageBytes + newBytes,
+        lastActivityAt: sql`now()`,
+      })
       .where(eq(groups.id, groupId));
   }
   const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;

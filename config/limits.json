@@ -1,0 +1,27 @@
+{
+  "_doc": "Rate limits and group quota (D25). Read at API start. Keys that start with an underscore are comments. The file name is limits.json, not limits.yaml, because the API has no YAML parser.",
+  "rate": {
+    "_doc": "Each budget allows max requests for each windowSeconds (token bucket). Over the budget gives 429 with Retry-After. Counters live in memory only and reset on restart.",
+    "maxTrackedKeys": 10000,
+    "_maxTrackedKeys": "Most keys that each budget tracks. The oldest key is dropped first. This bounds memory.",
+    "groupCreate": { "max": 10, "windowSeconds": 3600 },
+    "_groupCreate": "Group creation for each client IP. Strict.",
+    "authFailure": { "max": 20, "windowSeconds": 900 },
+    "_authFailure": "Failed auth attempts for each client IP. Strict. Slows token guessing.",
+    "pushPerGroup": { "max": 120, "windowSeconds": 60 },
+    "pushPerIp": { "max": 240, "windowSeconds": 60 },
+    "_push": "Event push, counted for each group and for each client IP.",
+    "pullPerGroup": { "max": 600, "windowSeconds": 60 },
+    "pullPerIp": { "max": 1200, "windowSeconds": 60 },
+    "_pull": "Event pull, counted for each group and for each client IP. Looser than push."
+  },
+  "quota": {
+    "_doc": "Storage limits for each group. Checked inside the push transaction.",
+    "maxEventsPerGroup": 100000,
+    "maxMembersPerGroup": 200,
+    "maxPushBatchBytes": 1048576,
+    "_maxPushBatchBytes": "Most payload bytes in one push or create request.",
+    "maxGroupStorageBytes": 104857600,
+    "_maxGroupStorageBytes": "Most stored payload bytes for each group. Attachments will count here in phase M3."
+  }
+}

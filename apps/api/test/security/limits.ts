@@ -1,0 +1,19 @@
+import { DEFAULT_LIMITS, type LimitsConfig } from '../../src/config';
+
+/** Limits so loose that route tests never hit them. Security tests use their own small limits. */
+export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
+  rate: {
+    maxTrackedKeys: 1000,
+    groupCreate: { max: 1_000_000, windowSeconds: 1 },
+    authFailure: { max: 1_000_000, windowSeconds: 1 },
+    pushPerGroup: { max: 1_000_000, windowSeconds: 1 },
+    pushPerIp: { max: 1_000_000, windowSeconds: 1 },
+    pullPerGroup: { max: 1_000_000, windowSeconds: 1 },
+    pullPerIp: { max: 1_000_000, windowSeconds: 1 },
+  },
+  quota: {
+    ...DEFAULT_LIMITS.quota,
+    maxEventsPerGroup: 1_000_000,
+    maxMembersPerGroup: 1_000_000,
+  },
+};

@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
-import { ConfigError, loadConfig, LOG_LEVELS, type LogLevel } from './config';
+import { ConfigError, loadConfig, loadLimits, LOG_LEVELS, type LogLevel } from './config';
 import { createDbClient } from './db/client';
 import { runMigrations } from './db/migrate';
 
@@ -15,8 +15,10 @@ function makeLog(level: LogLevel) {
 
 async function main(): Promise<void> {
   let config;
+  let limits;
   try {
     config = loadConfig();
+    limits = loadLimits(config.limitsFile);
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(err.message);
@@ -32,6 +34,7 @@ async function main(): Promise<void> {
   log('info', 'migrations applied');
   const app = createApp({
     config,
+    limits,
     db: dbClient.db,
     // Log the error name only: messages of database errors can hold query parameters.
     onUnhandledError: (err) => log('error', `unhandled error: ${err.name}`),

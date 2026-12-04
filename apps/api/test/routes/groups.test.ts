@@ -9,6 +9,7 @@ import {
 } from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
+import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { toStoredEventJson } from '../../src/db/event-store';
 import { devices, events, groups } from '../../src/db/schema/index';
@@ -29,6 +30,7 @@ beforeEach(async () => {
   app = createApp({
     config: { maxBodyBytes: 1_048_576, version: 'test' },
     db: t.db,
+    limits: PERMISSIVE_TEST_LIMITS,
     onUnhandledError: (err) => unhandled.push(err),
   });
 });
