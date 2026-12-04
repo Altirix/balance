@@ -30,7 +30,9 @@ describe('pushEvents', () => {
     const { w, e } = event();
     const fetchMock = vi.fn(async () =>
       json({
-        results: [{ id: e.id, status: 'inserted', seq: 6, conflict: false, code: null, reason: null }],
+        results: [
+          { id: e.id, status: 'inserted', seq: 6, conflict: false, code: null, reason: null },
+        ],
         head_seq: 6,
       }),
     );
@@ -51,7 +53,14 @@ describe('pushEvents', () => {
         {
           error: { code: 'events_rejected', message: 'No event was stored.' },
           results: [
-            { id: e.id, status: 'invalid', seq: null, conflict: false, code: 'UNKNOWN_ENTITY', reason: 'r' },
+            {
+              id: e.id,
+              status: 'invalid',
+              seq: null,
+              conflict: false,
+              code: 'UNKNOWN_ENTITY',
+              reason: 'r',
+            },
           ],
           head_seq: 5,
         },
@@ -67,8 +76,14 @@ describe('pushEvents', () => {
   it('throws ApiError for 401, other errors, bad replies and no answer', async () => {
     const { w, e } = event();
     const cases: [() => Promise<Response>, Partial<ApiError>][] = [
-      [async () => json({ error: { code: 'unauthorized', message: 'x' } }, 401), { status: 401, code: 'unauthorized' }],
-      [async () => json({ error: { code: 'invalid_request', message: 'x' } }, 422), { status: 422, kind: 'http' }],
+      [
+        async () => json({ error: { code: 'unauthorized', message: 'x' } }, 401),
+        { status: 401, code: 'unauthorized' },
+      ],
+      [
+        async () => json({ error: { code: 'invalid_request', message: 'x' } }, 422),
+        { status: 422, kind: 'http' },
+      ],
       [async () => json({ results: 'nope' }), { kind: 'response' }],
       [async () => Promise.reject(new TypeError('offline')), { kind: 'network', status: 0 }],
     ];
