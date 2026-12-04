@@ -494,7 +494,9 @@ export async function createGroupWithEvents(
   const all = [event, ...followUp];
   if (!all.every(isStorable)) {
     throw new EventsRejectedError(
-      all.map((e) => (isStorable(e) ? failure(e.id, 'aborted', 'ABORTED', ABORTED_REASON) : unstorable(e.id))),
+      all.map((e) =>
+        isStorable(e) ? failure(e.id, 'aborted', 'ABORTED', ABORTED_REASON) : unstorable(e.id),
+      ),
       0,
     );
   }

@@ -70,6 +70,12 @@ export const PushResult = z.strictObject({
   conflict: z.boolean(),
   code: PushErrorCode.nullable(),
   reason: z.string().max(MAX_PUSH_REASON_LENGTH, { abort: true }).nullable(),
+  /** Entity version after this event, for `inserted` and `duplicate`, else null. */
+  entity_version: z.int().min(1).nullable(),
+  /** Server time of storage, for `inserted` and `duplicate`, else null. */
+  server_ts: z.iso.datetime().nullable(),
+  /** True when the client timestamp is far ahead of the server clock. The event is stored. */
+  clock_ahead: z.boolean(),
 });
 /** Push result type. */
 export type PushResult = z.infer<typeof PushResult>;

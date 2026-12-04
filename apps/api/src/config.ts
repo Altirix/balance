@@ -61,7 +61,10 @@ function parseUrl(raw: string, protocols: string[]): boolean {
 
 /** True for `localhost`, `::1`, and any `127.x.x.x` address. */
 export function isLoopbackHost(host: string): boolean {
-  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const h = host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   return h === 'localhost' || h === '::1' || /^127\.\d+\.\d+\.\d+$/.test(h);
 }
 
@@ -146,7 +149,8 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   }
 
   const ackRaw = (get('API_ACK_NO_PROXY') ?? 'false').toLowerCase();
-  if (ackRaw !== 'true' && ackRaw !== 'false') issues.push('API_ACK_NO_PROXY must be true or false');
+  if (ackRaw !== 'true' && ackRaw !== 'false')
+    issues.push('API_ACK_NO_PROXY must be true or false');
   const ackNoProxy = ackRaw === 'true';
   if (!isLoopbackHost(host) && trustedProxyHops === 0 && !ackNoProxy) {
     issues.push(

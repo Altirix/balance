@@ -28,7 +28,8 @@ export const STATE_CACHE_MAX_BYTES = 512 * 1024 * 1024;
 
 /**
  * Estimated heap bytes of one folded event beyond its payload: the record, its revision in the
- * history, and the envelope fields. Measured at about 500 bytes for a 100,000-event log.
+ * history, and the envelope fields. With the payload factor below this matches a measured
+ * 1,300 bytes per event (130 MB) for a 100,000-settlement log with 224-byte payloads.
  */
 export const STATE_CACHE_EVENT_OVERHEAD_BYTES = 640;
 

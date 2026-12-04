@@ -1,10 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newId } from '@balance/schema';
 import { appendEvents } from '../../src/db/event-store';
 import { eventStorageBytes } from '../../src/security/quota';
 import { safeErrorLabel } from '../../src/security/safe-error';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
-import { CREATOR, expenseEvent, memberAdded, openTestDb, seedGroup, type TestDb } from '../db/helpers';
+import {
+  CREATOR,
+  expenseEvent,
+  memberAdded,
+  openTestDb,
+  seedGroup,
+  type TestDb,
+} from '../db/helpers';
 
 let t: TestDb;
 beforeAll(async () => {
@@ -63,7 +69,6 @@ describe('storage accounting is close to real disk use (F18)', () => {
     expect(eventStorageBytes(p)).toBe(eventStorageBytes({ ...p }));
     expect(eventStorageBytes({ a: 'x'.repeat(101) })).toBeGreaterThanOrEqual(eventStorageBytes(p));
     expect(eventStorageBytes(p)).toBeGreaterThan(Buffer.byteLength(JSON.stringify(p)));
-    expect(newId()).toBeTruthy();
   });
 });
 
@@ -84,8 +89,8 @@ describe('safe error labels (F17)', () => {
       'Error',
     );
     // A code that is not a SQLSTATE is not logged.
-    expect(safeErrorLabel(Object.assign(new Error('x'), { code: 'ECONNREFUSED at 10.0.0.1' }))).toBe(
-      'Error',
-    );
+    expect(
+      safeErrorLabel(Object.assign(new Error('x'), { code: 'ECONNREFUSED at 10.0.0.1' })),
+    ).toBe('Error');
   });
 });

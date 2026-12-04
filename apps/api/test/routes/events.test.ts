@@ -1,13 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
 import type { z } from 'zod';
-import {
-  ClientEvent,
-  MAX_PULL_LIMIT,
-  MAX_PUSH_EVENTS,
-  newId,
-  PullResponse,
-} from '@balance/schema';
+import { ClientEvent, MAX_PULL_LIMIT, MAX_PUSH_EVENTS, newId, PullResponse } from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
@@ -73,7 +67,10 @@ async function push(g: TestGroup, events: unknown[], token = g.token): Promise<R
   });
 }
 
-async function pushOk(g: TestGroup, events: ClientEvent[]): Promise<z.infer<typeof PushResponseWire>> {
+async function pushOk(
+  g: TestGroup,
+  events: ClientEvent[],
+): Promise<z.infer<typeof PushResponseWire>> {
   const res = await push(g, events);
   expect(res.status).toBe(200);
   return PushResponseWire.parse(await res.json());

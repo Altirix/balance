@@ -50,7 +50,17 @@ function failure(
   status: 'invalid' | 'id_reuse' | 'aborted',
   code: PushErrorCode,
 ): PushResult {
-  return { id, status, seq: null, conflict: false, code, reason: `${code} (fake)` } as PushResult;
+  return {
+    id,
+    status,
+    seq: null,
+    conflict: false,
+    code,
+    reason: `${code} (fake)`,
+    entity_version: null,
+    server_ts: null,
+    clock_ahead: false,
+  } as PushResult;
 }
 
 /**
@@ -160,6 +170,9 @@ export class FakeServer {
             conflict: stored.conflict,
             code: null,
             reason: null,
+            entity_version: null,
+            server_ts: null,
+            clock_ahead: false,
           });
         } else {
           failed = true;
@@ -177,6 +190,9 @@ export class FakeServer {
             conflict: twin.conflict,
             code: null,
             reason: null,
+            entity_version: null,
+            server_ts: null,
+            clock_ahead: false,
           });
         } else {
           failed = true;
@@ -219,6 +235,9 @@ export class FakeServer {
         conflict: stored.conflict,
         code: null,
         reason: null,
+        entity_version: null,
+        server_ts: null,
+        clock_ahead: false,
       });
     }
     if (failed) {

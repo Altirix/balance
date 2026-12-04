@@ -72,9 +72,20 @@ describe('token bucket', () => {
   it('takeAll takes from every bucket or from none', () => {
     const a = createRateLimiter({ budget: { max: 1, windowSeconds: 60 }, maxKeys: 10 });
     const b = createRateLimiter({ budget: { max: 3, windowSeconds: 60 }, maxKeys: 10 });
-    expect(takeAll([[a, 'x'], [b, 'y']]).allowed).toBe(true);
+    expect(
+      takeAll([
+        [a, 'x'],
+        [b, 'y'],
+      ]).allowed,
+    ).toBe(true);
     // a is empty: b must not lose a token for the refused request.
-    for (let i = 0; i < 5; i += 1) expect(takeAll([[a, 'x'], [b, 'y']]).allowed).toBe(false);
+    for (let i = 0; i < 5; i += 1)
+      expect(
+        takeAll([
+          [a, 'x'],
+          [b, 'y'],
+        ]).allowed,
+      ).toBe(false);
     expect(b.take('y').allowed).toBe(true);
     expect(b.take('y').allowed).toBe(true);
     expect(b.take('y').allowed).toBe(false);
@@ -381,7 +392,6 @@ describe('event budgets', () => {
     expect((await push(app, g, [oneMember(g, 'M3')], '203.0.113.3')).status).toBe(200);
     await expectRateLimited(await push(app, g, [oneMember(g, 'M4')], '203.0.113.4'));
   });
-
 
   it('limits push for each group, not across groups', async () => {
     const app = makeApp(t, limitsWith({ pushPerGroup: { max: 2, windowSeconds: 60 } }));

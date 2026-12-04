@@ -77,7 +77,9 @@ function eventBytes(row: EventRow): number {
  * A miss folds the log once, in pages of `pageEvents` rows, yielding to the event loop between
  * pages, so other groups' requests keep running during a cold fold of a large group.
  */
-export function createFoldingStateLoader(options: FoldingStateLoaderOptions = {}): GroupStateLoader {
+export function createFoldingStateLoader(
+  options: FoldingStateLoaderOptions = {},
+): GroupStateLoader {
   const maxGroups = options.maxGroups ?? STATE_CACHE_MAX_GROUPS;
   const maxBytes = options.maxBytes ?? STATE_CACHE_MAX_BYTES;
   const pageEvents = options.pageEvents ?? STATE_LOAD_PAGE_EVENTS;

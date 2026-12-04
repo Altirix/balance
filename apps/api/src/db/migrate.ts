@@ -37,7 +37,9 @@ const entry = process.argv[1];
 if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
   main().catch((err: unknown) => {
     // The error class name and SQLSTATE only. Messages of database errors can hold SQL and values.
-    console.error(JSON.stringify({ level: 'error', msg: `migration failed: ${safeErrorLabel(err)}` }));
+    console.error(
+      JSON.stringify({ level: 'error', msg: `migration failed: ${safeErrorLabel(err)}` }),
+    );
     process.exit(1);
   });
 }
