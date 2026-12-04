@@ -1,8 +1,9 @@
 /**
  * Size limits of every string and list in the schemas (security review M1-15, F1).
  * Each string has a largest length and each list a largest item count, so no refinement,
- * pattern, or transform ever runs on input of attacker-chosen size. Lengths count UTF-16 code
- * units, as `String.prototype.length` and the HTML `maxLength` attribute do.
+ * pattern, or transform ever runs on input of attacker-chosen size. Zod counts string lengths in
+ * code points (a surrogate pair counts once). The HTML `maxLength` attribute counts UTF-16 units,
+ * so a form field with the same `maxLength` never produces a value over the limit.
  */
 
 /** Largest number of events in one push (02 Architecture section 7). */

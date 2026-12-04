@@ -44,8 +44,7 @@ function isPictographic(cp: number | undefined): boolean {
 
 function isEmojiJoinBase(cp: number | undefined): boolean {
   return (
-    cp !== undefined &&
-    (cp === VS16 || (cp >= 0x1f3fb && cp <= 0x1f3ff) || isPictographic(cp))
+    cp !== undefined && (cp === VS16 || (cp >= 0x1f3fb && cp <= 0x1f3ff) || isPictographic(cp))
   );
 }
 
