@@ -74,13 +74,13 @@ This file is the source of truth. All other documents obey it.
 
 | # | Topic | Decision | Reason |
 |---|---|---|---|
-| D01 | Access | The group link holds a 128-bit random token. The server stores only its hash. | No accounts. The link is the key. |
+| D01 | Access | The group link holds a 128-bit random token. The server stores only its hash. The token sits in the URL fragment. | No accounts. The link is the key. A fragment stays out of server logs. |
 | D02 | Identity | On first open, the user selects a member ("Who are you?"). The device keeps the selection. | Zero friction. The log records member and device. |
 | D03 | Optional guard | A group can set a PIN. A read-only link is a later option. | Protection if a link leaks. |
 | D04 | State model | Event log. Each change is an immutable event. Current state is a projection. | One model gives audit log, rollback, and offline sync. |
 | D05 | Rollback | A rollback is a new event. No event is deleted. | History stays complete. |
 | D06 | Sync | The client makes events with UUIDv7 IDs. Push is idempotent. The server assigns a sequence number. | Safe retry after lost signal. |
-| D07 | Conflicts | Last writer wins for each entity. The log keeps both versions. The UI shows a conflict notice. | Simple. No silent data loss. |
+| D07 | Conflicts | Last writer wins for each entity. The server sequence number sets the order. The log keeps both versions. The UI shows a conflict notice. | Simple. No silent data loss. |
 | D08 | Live update | Server-Sent Events for each group. | Simple. Works through proxies. |
 | D09 | Money | Integer minor units and an ISO 4217 code. No floating point. | Exact sums. |
 | D10 | Rounding | Largest remainder method. Shares always sum to the expense total. Ties go to the lowest member ID. | No lost pennies. |
@@ -100,6 +100,9 @@ This file is the source of truth. All other documents obey it.
 | D24 | Privacy | No accounts, no email, no analytics, no third-party scripts, no ads. | F16. |
 | D25 | Abuse control | Rate limits and a storage quota for each group. | No accounts to ban. |
 | D26 | Link rotation | A member can rotate the group link. The old token stops at once. | Recovery after a link leak. |
+| D28 | Time zone | Each group has one time zone. All dates use it. | Join dates and bill dates need one calendar. |
+| D29 | Author | An event author is a member or "system". | Recurring bills have no member author. |
+| D30 | Import rollback | A rollback of an import archives the imported members. It does not delete them. | D14 stays true. |
 | D27 | Group delete | A member can delete the group and all its data. The app asks for confirmation. | The user controls the data. |
 
 ## 6. Recommended stack
@@ -127,6 +130,9 @@ This file is the source of truth. All other documents obey it.
 | O4 | End-to-end encryption | Not in v1. It blocks server recurring bills and scan. |
 | O5 | Second rate provider | Select in M3 |
 | O6 | Frontend framework | React (recommended) or SvelteKit |
+| O7 | Base currency change after group creation | Not in v1 |
+| O8 | Receipt images go to an external vision model provider | Accept, with consent for each scan (D20) |
+| O9 | Log snapshots for fast first load of large groups | Add when a group passes 5,000 events |
 
 ## 8. Agent model rule for work units
 
