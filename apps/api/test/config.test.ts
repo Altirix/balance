@@ -15,6 +15,23 @@ describe('loadConfig', () => {
     expect(c.logLevel).toBe('debug');
     expect(c.maxBodyBytes).toBe(1048576);
     expect(c.version).toBe('0.0.0');
+    // R2: a slow body cannot keep a request open for long.
+    expect(c.requestTimeoutMs).toBe(30_000);
+    expect(c.headersTimeoutMs).toBe(30_000);
+  });
+
+  it('reads the request timeouts and refuses bad ones', () => {
+    const c = loadConfig({
+      ...good,
+      API_REQUEST_TIMEOUT_SECONDS: '45',
+      API_HEADERS_TIMEOUT_SECONDS: '20',
+    });
+    expect(c.requestTimeoutMs).toBe(45_000);
+    expect(c.headersTimeoutMs).toBe(20_000);
+    expect(() => loadConfig({ ...good, API_REQUEST_TIMEOUT_SECONDS: '0' })).toThrow(ConfigError);
+    expect(() =>
+      loadConfig({ ...good, API_REQUEST_TIMEOUT_SECONDS: '10', API_HEADERS_TIMEOUT_SECONDS: '20' }),
+    ).toThrow(ConfigError);
   });
 
   it('rejects a bad env and lists every problem', () => {

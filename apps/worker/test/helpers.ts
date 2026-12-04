@@ -15,6 +15,7 @@ import {
   recurringBills,
   type Database,
   type GroupStateLoader,
+  SERVER_CALLER,
 } from '@balance/api/store';
 import { silentLog } from '../src/log';
 import { runTick, type TickDeps, type TickReport } from '../src/tick';
@@ -173,7 +174,7 @@ export async function push(
   list: ClientEvent[],
   loader: GroupStateLoader = createFoldingStateLoader(),
 ): Promise<void> {
-  const out = await appendEvents(db, groupId, list, { loader });
+  const out = await appendEvents(db, groupId, list, { loader, caller: SERVER_CALLER });
   if (!out.accepted) {
     throw new Error(`push rejected: ${out.results.map((r) => r.code ?? r.status).join(', ')}`);
   }

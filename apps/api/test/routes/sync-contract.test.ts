@@ -2,7 +2,12 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId, PushRejectedResponse, PushResponse, type ClientEvent } from '@balance/schema';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
-import { appendEvents, createGroupWithEvents, EventsRejectedError } from '../../src/db/event-store';
+import {
+  appendEvents,
+  createGroupWithEvents,
+  EventsRejectedError,
+  SERVER_CALLER,
+} from '../../src/db/event-store';
 import { groups } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
@@ -124,6 +129,7 @@ describe('input the database cannot hold becomes a per-event result, never a 500
       const bad = make(g.id);
       const out = await appendEvents(t.db, g.id, [good, bad], {
         loader: createFoldingStateLoader(),
+        caller: SERVER_CALLER,
       });
       expect(out.accepted).toBe(false);
       expect(out.results.map((r) => r.status)).toEqual(['aborted', 'invalid']);
@@ -184,7 +190,10 @@ describe('backstop for a data exception at insert time', () => {
     const good = oneMember(g, 'Good');
     // Passes every check of this code, and is not a uuid for Postgres: SQLSTATE 22P02.
     const bad = raw(g.id, { batch_id: 'not-a-uuid' });
-    const out = await appendEvents(t.db, g.id, [good, bad], { loader: createFoldingStateLoader() });
+    const out = await appendEvents(t.db, g.id, [good, bad], {
+      loader: createFoldingStateLoader(),
+      caller: SERVER_CALLER,
+    });
     expect(out.accepted).toBe(false);
     expect(out.results.map((r) => r.status)).toEqual(['aborted', 'invalid']);
     expect(out.results[1]).toMatchObject({ code: 'INVARIANT_VIOLATION' });

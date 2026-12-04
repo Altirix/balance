@@ -77,10 +77,7 @@ export function draftFromRecurring(data: RecurringCreatedPayload): RecurringDraf
     endDate: data.end_date ?? '',
     proRata: data.pro_rata,
     presetId: data.preset_id,
-    split:
-      data.split === null
-        ? newSplitDraft([])
-        : draftFromSplit(data.split, data.currency, {}),
+    split: data.split === null ? newSplitDraft([]) : draftFromSplit(data.split, data.currency, {}),
   };
 }
 
@@ -126,7 +123,10 @@ function parseDay(text: string): number | null | 'invalid' {
 }
 
 /** Check every field of the bill form. Money and splits come from core. */
-export function evaluateRecurring(draft: RecurringDraft, ctx: RecurringContext): RecurringEvaluation {
+export function evaluateRecurring(
+  draft: RecurringDraft,
+  ctx: RecurringContext,
+): RecurringEvaluation {
   const parsed = parseAmountText(draft.amount, ctx.currency);
   const total = parsed.ok ? parsed.amount : null;
   const amountError = parsed.ok ? null : { error: parsed.error, digits: parsed.digits };
@@ -160,7 +160,10 @@ export function evaluateRecurring(draft: RecurringDraft, ctx: RecurringContext):
     split.split !== null && split.error === null && Object.keys(split.fieldErrors).length === 0;
   // An exact split must add up to the amount, so it needs the amount.
   const splitReady = draft.split.method === 'exact' ? split.valid && total !== null : ownSplitOk;
-  const splitOk = draft.presetId !== null ? !presetError : splitReady && split.balance.kind !== 'short' && split.balance.kind !== 'over';
+  const splitOk =
+    draft.presetId !== null
+      ? !presetError
+      : splitReady && split.balance.kind !== 'short' && split.balance.kind !== 'over';
 
   let payload: RecurringCreatedPayload | null = null;
   let ruleError: RecurrenceErrorCode | null = null;

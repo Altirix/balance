@@ -29,6 +29,13 @@
       "when": 1796413984885,
       "tag": "0003_recurring_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796422459857,
+      "tag": "0004_pin_grants_by_hash",
+      "breakpoints": true
     }
   ]
 }

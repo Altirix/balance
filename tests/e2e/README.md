@@ -16,6 +16,7 @@ These tests run the real web app against the real API. Two browser contexts act 
 | 10 rollback | Device A edits an amount. Device B undoes it from the activity log. Both phones show the old amount and equal balances. The log keeps three entries. |
 | 11 roster and presets | Chloe's last day is set. A later expense leaves her out and a preset drops and rescales. The old expense and her balance stay. Both phones agree. |
 | 12 PIN and new link | A sets a PIN and gets a new link. The old link gets 401. Offline B comes back held, pastes the new link, enters the PIN, and its waiting expense syncs to A. |
+| 13 recurring catch-up | A monthly bill posts three missed runs on a worker tick. Both phones show three expenses in date order and balances that sum to zero. A second tick adds nothing. A paused bill adds nothing. After a resume date, the next run posts once. |
 
 The harness builds the web app. It starts the API on in-memory PGlite and a static server on random ports.
 The static server sends the real security headers from `config/security-headers.caddy`.
@@ -26,3 +27,5 @@ Run the suite from the repository root:
     pnpm --filter @balance/e2e exec playwright test --trace off
 
 Set `E2E_SKIP_BUILD=1` to reuse an existing `apps/web/dist`.
+
+The harness also starts a test-only control server on 127.0.0.1. It exists only in the harness process, never in `apps/api`. The `runWorkerTick(now)` fixture calls it to run one real tick of the recurring worker against the harness database, with `now` as the clock.

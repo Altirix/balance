@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { GroupResponse, GroupSecurityResponse, newId } from '@balance/schema';
 import type { Hono } from 'hono';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
+import { DEFAULT_LIMITS } from '../../src/config';
 import { groups, pinGrants } from '../../src/db/schema/index';
 import { openTestDb, type TestDb } from '../db/helpers';
 import {
@@ -193,12 +194,13 @@ describe('group PIN', () => {
     expect(GroupSecurityResponse.parse(await ok.json())).toEqual({ pin_set: true });
     expect((await pullAs(app, g, { token: g.token, grant: grantB })).status).toBe(200);
 
-    // A retry with the same grant (lost response) is fine, and a new grant of the same device
-    // replaces the old one.
+    // A retry with the same grant (lost response) is fine and stores nothing new. A new grant
+    // with the same device ID is added: grants are keyed by their hash, not the device (R4).
     expect((await unlock(app, g, g.token, PIN, grantB)).status).toBe(200);
+    expect(await t.db.select().from(pinGrants).where(eq(pinGrants.groupId, g.id))).toHaveLength(2);
     const grantB2 = newGroupToken();
     expect((await unlock(app, g, g.token, PIN, grantB2)).status).toBe(200);
-    await expectCode(await pullAs(app, g, { token: g.token, grant: grantB }), 403, 'pin_required');
+    expect((await pullAs(app, g, { token: g.token, grant: grantB })).status).toBe(200);
     expect((await pullAs(app, g, { token: g.token, grant: grantB2 })).status).toBe(200);
   });
 
@@ -304,17 +306,25 @@ describe('group PIN', () => {
     expect((await storedGroup(g.id)).pinHash).toBeNull();
   });
 
-  it('limits the grants of one group', async () => {
+  it('limits the grants of one group: at the cap the oldest grant is dropped (R5)', async () => {
     const small = makeApp(t, limitsWith({}, { maxPinGrantsPerGroup: 2 }));
-    const { g } = await groupWithPin(small);
-    expect((await unlock(small, g, g.token, PIN, newGroupToken(), DEVICE_B)).status).toBe(200);
+    const { g, grantA } = await groupWithPin(small);
+    const grantB = newGroupToken();
+    const grantC = newGroupToken();
+    expect((await unlock(small, g, g.token, PIN, grantB, DEVICE_B)).status).toBe(200);
+    // Made-up device IDs cannot block real devices: the oldest grant (A) makes room.
+    expect((await unlock(small, g, g.token, PIN, grantC, 'device-c-0003')).status).toBe(200);
+    expect(await t.db.select().from(pinGrants).where(eq(pinGrants.groupId, g.id))).toHaveLength(2);
     await expectCode(
-      await unlock(small, g, g.token, PIN, newGroupToken(), 'device-c-0003'),
-      409,
-      'pin_devices_full',
+      await pullAs(small, g, { token: g.token, grant: grantA }),
+      403,
+      'pin_required',
     );
-    // A device that holds a grant may renew it.
-    expect((await unlock(small, g, g.token, PIN, newGroupToken(), DEVICE_B)).status).toBe(200);
+    expect((await pullAs(small, g, { token: g.token, grant: grantB })).status).toBe(200);
+    expect((await pullAs(small, g, { token: g.token, grant: grantC })).status).toBe(200);
+    // A retry of a stored grant drops nothing.
+    expect((await unlock(small, g, g.token, PIN, grantB, DEVICE_B)).status).toBe(200);
+    expect((await pullAs(small, g, { token: g.token, grant: grantC })).status).toBe(200);
   });
 });
 
@@ -592,5 +602,203 @@ describe('secrets', () => {
     } finally {
       for (const s of spies) s.mockRestore();
     }
+  });
+});
+
+/** A push whose body waits until `release` is called. Its headers pass auth at once. */
+function stalledPush(a: Hono, g: Group, c: Creds, name: string) {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  const payload = new TextEncoder().encode(JSON.stringify({ events: [oneMember(g, name)] }));
+  const body = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      await gate;
+      ctrl.enqueue(payload);
+      ctrl.close();
+    },
+  });
+  const init = {
+    method: 'POST',
+    headers: { ...headers(c), 'content-length': String(payload.length) },
+    body,
+    duplex: 'half',
+  } as RequestInit;
+  const pending = a.request(`/v1/groups/${g.id}/events`, init, socket('203.0.113.9'));
+  return { pending, release };
+}
+
+describe('security review M2-14', () => {
+  it('R1: right-PIN unlocks use a budget that nothing gives back', async () => {
+    const limited = makeApp(t, DEFAULT_LIMITS);
+    const { g, grantA } = await groupWithPin(limited);
+    const statuses: number[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      statuses.push((await unlock(limited, g, g.token, PIN, newGroupToken())).status);
+    }
+    // Setting the PIN ran one hash too, so the IP has max - 1 checks left.
+    const allowed = DEFAULT_LIMITS.rate.pinCheckPerIp.max - 1;
+    expect(statuses.slice(0, allowed).every((s) => s === 200)).toBe(true);
+    expect(statuses.slice(allowed).every((s) => s === 429)).toBe(true);
+    // Sync of a device that holds a grant is not touched (F3).
+    const a = { token: g.token, grant: grantA };
+    expect((await pullAs(limited, g, a)).status).toBe(200);
+    expect((await pushAs(limited, g, a, 'Ben')).status).toBe(200);
+  }, 60_000);
+
+  it('R1: the group check budget holds across addresses and a rotation refills it', async () => {
+    const limited = makeApp(t, limitsWith({ pinCheckPerGroup: { max: 3, windowSeconds: 900 } }));
+    const { g, grantA } = await groupWithPin(limited);
+    for (let i = 0; i < 2; i += 1) {
+      const res = await unlock(
+        limited,
+        g,
+        g.token,
+        PIN,
+        newGroupToken(),
+        DEVICE_B,
+        `203.0.113.${i}`,
+      );
+      expect(res.status).toBe(200);
+    }
+    await expectRateLimited(
+      await unlock(limited, g, g.token, PIN, newGroupToken(), DEVICE_B, '203.0.113.7'),
+    );
+    const a = { token: g.token, grant: grantA };
+    expect((await pullAs(limited, g, a)).status).toBe(200);
+    const newToken = newGroupToken();
+    expect((await rotate(limited, g, a, newToken, newGroupToken())).status).toBe(200);
+    expect((await unlock(limited, g, newToken, PIN, newGroupToken())).status).toBe(200);
+  });
+
+  it('R1: unlock is behind the push limiter, in buckets apart from the group sync budget', async () => {
+    const limited = makeApp(
+      t,
+      limitsWith({
+        pushPerGroup: { max: 3, windowSeconds: 3600 },
+        pushPerIp: { max: 1000, windowSeconds: 3600 },
+      }),
+    );
+    const { g, grantA } = await groupWithPin(limited);
+    // The PIN set used one push token of the group. A stranger with the link spams unlock.
+    for (let i = 0; i < 3; i += 1) {
+      const res = await unlock(
+        limited,
+        g,
+        g.token,
+        '000000',
+        newGroupToken(),
+        DEVICE_B,
+        `203.0.113.${i}`,
+      );
+      expect(res.status).toBe(403);
+    }
+    await expectRateLimited(
+      await unlock(limited, g, g.token, PIN, newGroupToken(), DEVICE_B, '203.0.113.8'),
+    );
+    // The member's pushes still have the group push budget.
+    const a = { token: g.token, grant: grantA };
+    expect((await pushAs(limited, g, a, 'Ben')).status).toBe(200);
+    expect((await pushAs(limited, g, a, 'Cleo')).status).toBe(200);
+  });
+
+  it('R2: a push that passed auth before a rotation stores nothing after it', async () => {
+    const g = await createGroup(app);
+    const stalled = stalledPush(app, g, { token: g.token }, 'Mallory');
+    await new Promise((r) => setTimeout(r, 50));
+    const newToken = newGroupToken();
+    expect((await rotate(app, g, { token: g.token }, newToken, newGroupToken())).status).toBe(200);
+    stalled.release();
+    await expectCode(await stalled.pending, 401, 'unauthorized');
+    const log = await (await pullAs(app, g, { token: newToken })).text();
+    expect(log).not.toContain('Mallory');
+  });
+
+  it('R2: a push that passed auth before a PIN change stores nothing after it', async () => {
+    const { g, grantA } = await groupWithPin();
+    const a = { token: g.token, grant: grantA };
+    const stalled = stalledPush(app, g, a, 'Mallory');
+    await new Promise((r) => setTimeout(r, 50));
+    const grantA2 = newGroupToken();
+    const changed = await setPin(app, g, a, { current_pin: PIN, new_pin: PIN2, grant: grantA2 });
+    expect(changed.status).toBe(200);
+    stalled.release();
+    await expectCode(await stalled.pending, 403, 'pin_required');
+    const log = await (await pullAs(app, g, { token: g.token, grant: grantA2 })).text();
+    expect(log).not.toContain('Mallory');
+  });
+
+  it('R2: a push that passed auth before a PIN was first set stores nothing after it', async () => {
+    const g = await createGroup(app);
+    const stalled = stalledPush(app, g, { token: g.token }, 'Mallory');
+    await new Promise((r) => setTimeout(r, 50));
+    const grantA = newGroupToken();
+    const res = await setPin(
+      app,
+      g,
+      { token: g.token },
+      { current_pin: null, new_pin: PIN, grant: grantA },
+    );
+    expect(res.status).toBe(200);
+    stalled.release();
+    await expectCode(await stalled.pending, 403, 'pin_required');
+  });
+
+  it('R3: filling the key map cannot refill a used PIN budget (fail closed)', async () => {
+    const limited = makeApp(
+      t,
+      limitsWith({ maxTrackedKeys: 3, pinAttemptPerGroup: { max: 2, windowSeconds: 900 } }),
+    );
+    const { g: target } = await groupWithPin(limited);
+    const wrong = (g: Group, ip: string) =>
+      unlock(limited, g, g.token, '000000', newGroupToken(), DEVICE_B, ip);
+    await expectCode(await wrong(target, '203.0.113.1'), 403, 'pin_incorrect');
+    await expectCode(await wrong(target, '203.0.113.2'), 403, 'pin_incorrect');
+    await expectRateLimited(await wrong(target, '203.0.113.3'));
+    // The attacker's own groups with PINs try to push the target's key out of the map.
+    const own = [
+      await groupWithPin(limited),
+      await groupWithPin(limited),
+      await groupWithPin(limited),
+    ];
+    await expectCode(await wrong(own[0]!.g, '203.0.113.10'), 403, 'pin_incorrect');
+    await expectCode(await wrong(own[1]!.g, '203.0.113.11'), 403, 'pin_incorrect');
+    // The map is full of buckets in use: a new key is refused, none is dropped.
+    await expectRateLimited(await wrong(own[2]!.g, '203.0.113.12'));
+    await expectRateLimited(await wrong(target, '203.0.113.60'));
+  });
+
+  it('R4: an unlock with the device ID of another device does not touch its grant', async () => {
+    const { g, grantA } = await groupWithPin();
+    const a = { token: g.token, grant: grantA };
+    expect((await getGroup(app, g, a)).status).toBe(200);
+    const grantX = newGroupToken();
+    expect((await unlock(app, g, g.token, PIN, grantX, DEVICE_A)).status).toBe(200);
+    expect((await getGroup(app, g, a)).status).toBe(200);
+    expect((await getGroup(app, g, { token: g.token, grant: grantX })).status).toBe(200);
+  });
+
+  it('R7: the same grant may exist in two groups; each opens only its own group', async () => {
+    const { g: one } = await groupWithPin();
+    const { g: two } = await groupWithPin();
+    const shared = newGroupToken();
+    expect((await unlock(app, one, one.token, PIN, shared)).status).toBe(200);
+    expect((await unlock(app, two, two.token, PIN, shared)).status).toBe(200);
+    expect((await getGroup(app, one, { token: one.token, grant: shared })).status).toBe(200);
+    expect((await getGroup(app, two, { token: two.token, grant: shared })).status).toBe(200);
+    // Changing the PIN of one group revokes the grant there only.
+    const a2 = newGroupToken();
+    const pins = await t.db.select().from(pinGrants).where(eq(pinGrants.groupId, one.id));
+    expect(pins).toHaveLength(2);
+    const holder = { token: one.token, grant: shared };
+    const res = await setPin(app, one, holder, { current_pin: PIN, new_pin: PIN2, grant: a2 });
+    expect(res.status).toBe(200);
+    await expectCode(
+      await getGroup(app, one, { token: one.token, grant: shared }),
+      403,
+      'pin_required',
+    );
+    expect((await getGroup(app, two, { token: two.token, grant: shared })).status).toBe(200);
   });
 });

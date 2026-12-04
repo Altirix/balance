@@ -1,0 +1,8 @@
+/* Recurring bill screens (F05). Rows reuse the preset list styles in roster.css. */
+.bill-row__status {
+  margin-left: var(--space-2);
+}
+
+.recurring-form .card__rows {
+  margin: 0;
+}

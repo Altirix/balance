@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { ClientEvent, newId } from '@balance/schema';
-import { appendEvents, purgeGroup } from '../../src/db/event-store';
+import { appendEvents, purgeGroup, SERVER_CALLER } from '../../src/db/event-store';
 import { recurringBills } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import { CREATOR, DEVICE, openTestDb, seedGroup, type TestDb } from './helpers';
@@ -68,7 +68,7 @@ async function row(groupId: string, billId: string) {
 }
 
 async function push(groupId: string, e: ClientEvent): Promise<void> {
-  const out = await appendEvents(t.db, groupId, [e], { loader });
+  const out = await appendEvents(t.db, groupId, [e], { loader, caller: SERVER_CALLER });
   expect(out.accepted).toBe(true);
 }
 

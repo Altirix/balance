@@ -181,7 +181,9 @@ export function SplitEditor(props: SplitEditorProps) {
           />
         ) : (
           <>
-            <h2 className="split-editor__subheading">{props.membersHeading ?? s.membersHeading(props.dateLabel)}</h2>
+            <h2 className="split-editor__subheading">
+              {props.membersHeading ?? s.membersHeading(props.dateLabel)}
+            </h2>
             <ul className="split-rows" aria-label={s.membersList}>
               {members.map((m) => {
                 const included = draft.included.includes(m.id);

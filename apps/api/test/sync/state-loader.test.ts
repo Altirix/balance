@@ -6,6 +6,7 @@ import {
   MAX_READ_LIMIT,
   readEvents,
   rowToStoredEvent,
+  SERVER_CALLER,
 } from '../../src/db/event-store';
 import { createFoldingStateLoader, type FoldReport } from '../../src/sync/state-loader';
 import { CREATOR, expenseEvent, openTestDb, seedGroup, type TestDb } from '../db/helpers';
@@ -31,7 +32,7 @@ async function bigGroup(count: number): Promise<string> {
     const batch = Array.from({ length: Math.min(MAX_PUSH_EVENTS, count - done) }, () =>
       expense(groupId),
     );
-    const out = await appendEvents(t.db, groupId, batch, { loader });
+    const out = await appendEvents(t.db, groupId, batch, { loader, caller: SERVER_CALLER });
     expect(out.accepted).toBe(true);
   }
   return groupId;
@@ -61,7 +62,10 @@ describe('state loader cache (security review F2)', () => {
     // A fresh loader, as after an API restart.
     const loader = createFoldingStateLoader({ onFold: (r) => folds.push(r) });
     for (let i = 0; i < 300; i++) {
-      const out = await appendEvents(t.db, groupId, [expense(groupId)], { loader });
+      const out = await appendEvents(t.db, groupId, [expense(groupId)], {
+        loader,
+        caller: SERVER_CALLER,
+      });
       expect(out.accepted).toBe(true);
     }
     // Only the first push folded the stored log; the other 299 used the cached state.
@@ -81,6 +85,7 @@ describe('state loader cache (security review F2)', () => {
     // Another API instance (its own loader) appends 3 events.
     await appendEvents(t.db, groupId, [expense(groupId), expense(groupId), expense(groupId)], {
       loader: createFoldingStateLoader(),
+      caller: SERVER_CALLER,
     });
     const loaded = await load(loader, groupId);
     expect(folds).toEqual([

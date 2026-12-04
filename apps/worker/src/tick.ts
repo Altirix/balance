@@ -8,6 +8,7 @@ import {
 import type { ClientEvent, PushErrorCode } from '@balance/schema';
 import {
   appendInTransaction,
+  SERVER_CALLER,
   claimKey,
   events,
   EventsRejectedError,
@@ -217,6 +218,8 @@ async function appendRuns(
           pending.map((r) => r.event),
           {
             loader: deps.loader,
+            // The worker is the server itself: no client credential to check (M2-14 R2).
+            caller: SERVER_CALLER,
             allowSystemAuthor: true,
             quota: deps.quota,
             instance: deps.instance,

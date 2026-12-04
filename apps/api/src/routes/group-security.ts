@@ -2,7 +2,6 @@ import { Hono, type Context } from 'hono';
 import type { z } from 'zod';
 import {
   PIN_CHANGED_CODE,
-  PIN_DEVICES_FULL_CODE,
   PIN_INCORRECT_CODE,
   RemovePinRequest,
   RotateLinkRequest,
@@ -19,7 +18,6 @@ import {
   CredentialsChangedError,
   GrantRevokedError,
   PinChangedError,
-  PinDevicesFullError,
   removePin,
   rotateToken,
   SecretInUseError,
@@ -28,7 +26,7 @@ import {
   utcDate,
 } from '../db/group-security';
 import { errorBody } from '../http/errors';
-import type { RateLimits } from '../security/rate-limit';
+import type { PinWorkKind, RateLimits } from '../security/rate-limit';
 import type { GroupQuota } from '../security/quota';
 
 /** Paths under the API prefix. */
@@ -80,13 +78,6 @@ function storeErrorResponse(c: Context, err: unknown): Response {
   if (err instanceof CredentialsChangedError) return unauthorized(c);
   if (err instanceof GrantRevokedError) return pinRequired(c);
   if (err instanceof PinChangedError) return pinChanged(c);
-  if (err instanceof PinDevicesFullError) {
-    const body = errorBody(
-      PIN_DEVICES_FULL_CODE,
-      'Too many devices use this PIN. Change the PIN to start again.',
-    );
-    return c.json(body, 409);
-  }
   if (err instanceof SecretInUseError) {
     return c.json(errorBody(TOKEN_IN_USE_CODE, 'Make a new secret and try again.'), 409);
   }
@@ -106,7 +97,7 @@ export interface GroupSecurityRoutesOptions {
  *
  * | Route | Auth | Effect |
  * |---|---|---|
- * | `POST /groups/:id/unlock` | token | right PIN: stores the device grant |
+ * | `POST /groups/:id/unlock` | token | right PIN: adds the grant of the device |
  * | `POST /groups/:id/pin` | token and grant | sets or changes the PIN, revokes all grants |
  * | `POST /groups/:id/pin/remove` | token and grant | removes the PIN, revokes all grants |
  * | `POST /groups/:id/link` | token and grant | replaces the token, revokes all grants |
@@ -114,7 +105,10 @@ export interface GroupSecurityRoutesOptions {
 export function groupSecurityRoutes(
   db: Database,
   quota: GroupQuota,
-  limits: Pick<RateLimits, 'chargeAuthFailure' | 'reservePinAttempt' | 'resetPinAttempts' | 'push'>,
+  limits: Pick<
+    RateLimits,
+    'chargeAuthFailure' | 'reservePinWork' | 'resetPinAttempts' | 'push' | 'unlock'
+  >,
   options: GroupSecurityRoutesOptions = {},
 ): Hono<Env> {
   const routes = new Hono<Env>();
@@ -123,27 +117,32 @@ export function groupSecurityRoutes(
   const tokenOnly = groupAuth(db, limits, { requireGrant: false });
 
   /**
-   * Checks a PIN against the stored hash under the attempt budgets. Returns null when it is
-   * right, else the response to send (403 or 429).
+   * Runs slow PIN work under the PIN budgets and a hash slot (`reservePinWork`, M2-14 R1). `work`
+   * gets `verify`, which checks a PIN against the stored hash (at most once, only for kind
+   * `verify`), and returns the response to send, or null when the work is done. Refusals (429)
+   * come before any hash runs.
    */
-  async function checkPin(
+  async function withPinWork(
     c: Context,
     groupId: string,
-    pin: string,
-    stored: string,
+    kind: PinWorkKind,
+    work: (verify: (pin: string, stored: string) => Promise<boolean>) => Promise<Response | null>,
   ): Promise<Response | null> {
-    const hold = limits.reservePinAttempt(c, groupId);
+    const hold = limits.reservePinWork(c, groupId, kind);
     if (hold instanceof Response) return hold;
-    let correct = false;
+    let correct = kind === 'hash';
     try {
-      correct = await verifyPin(pin, stored);
+      await hold.ready;
+      return await work(async (pin, stored) => {
+        correct = await verifyPin(pin, stored);
+        return correct;
+      });
     } finally {
       hold.settle(correct);
     }
-    return correct ? null : pinIncorrect(c);
   }
 
-  routes.post(UNLOCK_PATH, tokenOnly, async (c) => {
+  routes.post(UNLOCK_PATH, tokenOnly, limits.unlock, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, UnlockRequest);
@@ -151,7 +150,9 @@ export function groupSecurityRoutes(
     const { pinHash, tokenHash } = c.get('credentials');
     // No PIN: nothing to unlock, nothing stored. The client goes on without a grant.
     if (pinHash === null) return c.json(securityBody(false));
-    const refused = await checkPin(c, group.id, body.data.pin, pinHash);
+    const refused = await withPinWork(c, group.id, 'verify', async (verify) =>
+      (await verify(body.data.pin, pinHash)) ? null : pinIncorrect(c),
+    );
     if (refused !== null) return refused;
     try {
       await storeUnlock(db, {
@@ -177,13 +178,24 @@ export function groupSecurityRoutes(
     const body = await readSecretBody(c, SetPinRequest);
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
-    if (pinHash !== null) {
-      // Changing a PIN needs the current one, also from a device that holds a grant.
-      if (body.data.current_pin === null) return pinIncorrect(c);
-      const refused = await checkPin(c, group.id, body.data.current_pin, pinHash);
-      if (refused !== null) return refused;
-    }
-    const newPinHash = await hashPin(body.data.new_pin);
+    // Changing a PIN needs the current one, also from a device that holds a grant.
+    if (pinHash !== null && body.data.current_pin === null) return pinIncorrect(c);
+    let newPinHash = '';
+    // One hold for both hashes (check the current PIN, hash the new one).
+    const refused = await withPinWork(
+      c,
+      group.id,
+      pinHash === null ? 'hash' : 'verify',
+      async (verify) => {
+        const current = body.data.current_pin;
+        if (pinHash !== null && current !== null && !(await verify(current, pinHash))) {
+          return pinIncorrect(c);
+        }
+        newPinHash = await hashPin(body.data.new_pin);
+        return null;
+      },
+    );
+    if (refused !== null) return refused;
     try {
       await storePin(db, {
         groupId: group.id,
@@ -209,7 +221,9 @@ export function groupSecurityRoutes(
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
     if (pinHash === null) return c.json(securityBody(false));
-    const refused = await checkPin(c, group.id, body.data.current_pin, pinHash);
+    const refused = await withPinWork(c, group.id, 'verify', async (verify) =>
+      (await verify(body.data.current_pin, pinHash)) ? null : pinIncorrect(c),
+    );
     if (refused !== null) return refused;
     try {
       await removePin(db, { groupId: group.id, tokenHash, verifiedPinHash: pinHash });
