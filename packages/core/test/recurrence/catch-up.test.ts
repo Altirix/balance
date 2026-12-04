@@ -165,7 +165,11 @@ describe('catch-up (04 Algorithms section 8.2)', () => {
       nextDue: null,
     });
     const counted = rule('yearly', '2027-06-01', { count: 2 });
-    const result = dueOccurrencesOn({ rule: counted, lastPosted: '2027-06-01', today: '2040-01-01' });
+    const result = dueOccurrencesOn({
+      rule: counted,
+      lastPosted: '2027-06-01',
+      today: '2040-01-01',
+    });
     expect(result.due).toEqual(['2028-06-01']);
     expect(result.nextDue).toBeNull();
   });

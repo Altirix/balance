@@ -184,7 +184,11 @@ describe('buildOccurrenceExpense', () => {
     it('preset 50/30/20', () => {
       const b = bill({ pro_rata: true, preset_id: PRESET, split: null });
       const result = buildOccurrenceExpense(
-        input({ bill: b, preset: PRESET_50_30_20, roster: { activeMemberIds: [A, B], activeDays } }),
+        input({
+          bill: b,
+          preset: PRESET_50_30_20,
+          roster: { activeMemberIds: [A, B], activeDays },
+        }),
       );
       expect(shareMap(result)).toEqual({ [A]: 79623, [B]: 47774, [C]: 22603 });
     });
@@ -246,12 +250,19 @@ describe('buildOccurrenceExpense', () => {
     ['a date that is not a run', { occurrenceDate: '2027-07-02' }, 'NOT_AN_OCCURRENCE'],
     ['a date before the anchor', { occurrenceDate: '2027-06-01' }, 'NOT_AN_OCCURRENCE'],
     ['a foreign currency', { baseCurrency: 'EUR' }, 'CURRENCY_CONVERSION_UNSUPPORTED'],
-    ['a preset bill without the preset', { bill: bill({ preset_id: PRESET, split: null }) }, 'PRESET_MISSING'],
+    [
+      'a preset bill without the preset',
+      { bill: bill({ preset_id: PRESET, split: null }) },
+      'PRESET_MISSING',
+    ],
     ['no active member', { roster: { activeMemberIds: [] } }, 'NO_ACTIVE_MEMBERS'],
     ['pro-rata without active days', { bill: bill({ pro_rata: true }) }, 'ROSTER_INVALID'],
     [
       'pro-rata with negative days',
-      { bill: bill({ pro_rata: true }), roster: { activeMemberIds: [A], activeDays: new Map([[A, -1]]) } },
+      {
+        bill: bill({ pro_rata: true }),
+        roster: { activeMemberIds: [A], activeDays: new Map([[A, -1]]) },
+      },
       'ROSTER_INVALID',
     ],
     [
