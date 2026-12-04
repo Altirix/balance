@@ -1,13 +1,17 @@
+import { activity } from './en.activity';
 import { balances } from './en.balances';
 import { expenses } from './en.expenses';
+import { syncNotices } from './en.sync';
 
 /**
  * All UI strings live here. Components import `en` and never inline text.
  * To add a language, make a module with the same shape and select it in `i18n/index.ts`.
  */
 export const en = {
+  activity,
   balances,
   expenses,
+  syncNotices,
   app: { name: 'Balance', skipToContent: 'Skip to content' },
   nav: {
     label: 'Main',
