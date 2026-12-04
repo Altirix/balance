@@ -184,6 +184,7 @@ export function PhotoSection(props: Props) {
             <PhotoCard
               key={item.photo.id}
               item={item}
+              ownerType={ownerType}
               label={a.section.open(index + 1, items.length)}
               readOnly={readOnly}
               onOpen={() => setViewing(item.photo.id)}
@@ -198,7 +199,11 @@ export function PhotoSection(props: Props) {
           ))}
         </ul>
       )}
-      {draft && items.length > 0 ? <p className="field__hint">{a.section.draftNote}</p> : null}
+      {draft && items.length > 0 ? (
+        <p className="field__hint">
+          {ownerType === 'settlement' ? a.section.draftNoteSettlement : a.section.draftNote}
+        </p>
+      ) : null}
       {notice ? <Notice role="status">{a.notice.instanceFull}</Notice> : null}
       {problem !== null ? (
         <Notice tone="error" role="alert">
@@ -258,7 +263,9 @@ export function PhotoSection(props: Props) {
           className="confirm"
         >
           <h2 id="photo-confirm-title">{a.confirm.title}</h2>
-          <p id="photo-confirm-body">{a.confirm.body}</p>
+          <p id="photo-confirm-body">
+            {ownerType === 'settlement' ? a.confirm.bodySettlement : a.confirm.body}
+          </p>
           {removeFailed ? (
             <Notice tone="error" role="alert">
               {a.confirm.failed}
@@ -300,15 +307,21 @@ export function PhotoSection(props: Props) {
 interface CardProps {
   item: Item;
   label: string;
+  ownerType: Props['ownerType'];
   readOnly: boolean;
   onOpen: () => void;
   onRemove: () => void;
   onRetry: () => void;
 }
 
-function PhotoCard({ item, label, readOnly, onOpen, onRemove, onRetry }: CardProps) {
+function PhotoCard({ item, label, ownerType, readOnly, onOpen, onRemove, onRetry }: CardProps) {
   const { file } = usePhotoFile(item.photo, canFetch(item));
-  const stateText = item.local === null || item.local === 'remote' ? null : a.states[item.local];
+  const stateText =
+    item.local === null || item.local === 'remote'
+      ? null
+      : item.local === 'draft' && ownerType === 'settlement'
+        ? a.states.draftSettlement
+        : a.states[item.local];
   return (
     <li className="photos__item">
       <button type="button" className="photos__thumb" aria-label={label} onClick={onOpen}>

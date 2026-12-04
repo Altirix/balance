@@ -255,7 +255,7 @@ Check: 6625 - 500 + 490 + 1200 = 7815.
 |---|---|---|
 | `amount`, `currency` | 10000, EUR | Original |
 | `rate` | `"0.8571"` | Decimal string. Base units for 1 original unit. |
-| `rateDate` | 2027-03-14 | Published date of the rate used: the expense date (group time zone), or the latest earlier published day (D12). Stored as the optional `rate_date`. None for a manual rate. |
+| `rateDate` | 2027-03-14 | Published date of the rate used: the expense date (group time zone), or the latest earlier published day (D12). Stored as the optional `rate_date`. None for a manual rate. A recurring run stores it too (section 8.4). |
 | `rateSource` | `provider`, `manual`, `provisional` | `provisional` means a cached rate from an offline device (D13). |
 | `baseAmount` | 8571 | Minor units of the base currency |
 | Shares and payer lines | Original and base | Both are stored |
@@ -326,6 +326,8 @@ flowchart TD
 | Deleted entry | Not confirmed while deleted. After a restore, the next sync confirms it. |
 | Event ID | A new UUIDv7 for each event (D06). An ID derived from the expense does not work: the server compares the whole event (I03), and two devices have other device and author fields. |
 | Two devices | Both can send a confirmation. The first by seq applies. The second finds `rateSource = provider` and changes nothing. No conflict (data model section 4). |
+| Stale confirmation | A confirmation applies only when its `base_version` is the current version of the entry. A confirmation planned before another change (a new date, an edit on another device) changes nothing and raises no conflict. The next plan on the newer state confirms the entry again. |
+| Rate date window | A confirmation that applies must have a `rate_date` from the entry date back to `MAX_RATE_LOOKBACK_DAYS` (7) days before it, as `lockRate` gives (D12). Otherwise core rejects it (`RATE_DATE_IN_WINDOW`). A confirmation without `rate_date` (before M3-04) skips this check. |
 | No member | A device with no chosen member sends no confirmation. Another device does. |
 | Notice | When a confirmation changes a base amount, the app tells the member that balances changed (05 User flows section 5). |
 | Settlements | Same rules with `settlement.rate_confirmed` (section 5.1). |
@@ -656,7 +658,7 @@ postDueRuns(bill, nowUtc):
 | Idempotency key | `(billId, run date)`. A unique database constraint rejects a second post. |
 | Catch-up | The worker posts every missed run in date order. Each run has its own expense date. |
 | Roster | Default participants use the run date (D15), so a catch-up run uses the roster of its own date. |
-| Rate | The rate locks on the run date (D11). |
+| Rate | The rate locks on the run date (D11). The run stores the published date of that rate as `rate_date` (section 4.1). |
 
 ### 8.3 Examples
 
@@ -687,11 +689,12 @@ Catch-up example: monthly anchor 2026-09-15. Last posted run 2026-09-15. The wor
 | `day_of_month` before the anchor day | The first run is in the next month (or year). No run is before the anchor. |
 | Worker state | The worker can resume from the last posted run date or from `next_due`. Section 8.2 uses an index. The `recurring_bills` table stores `next_due`. Both give the same runs. |
 | Pause | A paused bill posts nothing. After resume, no run before `resume_from` posts. This also skips runs that were due before the pause but never posted. |
-| Foreign currency bill | Not supported until the rate step (M3). The worker gets an error for the bill. |
+| Foreign currency bill | The worker posts a run with the final provider rate of the run date (section 4.5, `rateIsFinal`). Until then the run waits. |
+| Rate date of a run | The published date of the rate: the run date, or an earlier day in the look-back window. Example: a Saturday run stores Friday's rate and `rate_date` Friday. A provider rate date outside that window is `EXPENSE_INVALID`. |
 | Item split | A recurring bill cannot use an item split. A receipt does not repeat. |
 | Pro-rata with an exact split | Not supported. Section 6.4 gives base weights for equal and preset splits only. |
 | Exact split with an inactive member | Fallback: equal split among the members active on the run date. |
-| Rate fields | Same currency: rate `1`, rate source `provider`, base amounts equal amounts. |
+| Rate fields | Same currency: rate `1`, rate source `provider`, no `rate_date`, base amounts equal amounts. |
 | IDs of a posted run | Event ID and expense ID derive from group, bill, and run date. A second worker run makes the same IDs. |
 | ID order | The time part of these UUIDv7 IDs is the run date at 00:00 UTC. They sort by run date, not by creation time (D06). |
 

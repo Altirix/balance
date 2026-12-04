@@ -231,7 +231,12 @@ describe('buildOccurrenceExpense with a locked rate', () => {
     if (lock.status !== 'locked') throw new Error('expected a rate');
     const { payload } = buildOccurrenceExpense({ ...base, rate: lock });
     // 1500.00 GBP x 1.166725003 = 1750.0875045 EUR.
-    expect(payload).toMatchObject({ rate: '1.166725003', rate_source: 'provider' });
+    // No rate on the run date: the rate of 30 June, stored as the rate date (D12).
+    expect(payload).toMatchObject({
+      rate: '1.166725003',
+      rate_source: 'provider',
+      rate_date: '2027-06-30',
+    });
     expect(payload.base_amount).toBe(175009);
     expect(payload.payers).toEqual([{ member_id: A, amount: 150000, base_amount: 175009 }]);
     expect(payload.shares.map((s) => s.base_amount)).toEqual([58337, 58336, 58336]);
@@ -242,14 +247,47 @@ describe('buildOccurrenceExpense with a locked rate', () => {
     const { payload } = buildOccurrenceExpense({
       ...base,
       baseCurrency: 'GBP',
-      rate: { rate: '0.5', source: 'manual' },
+      rate: { rate: '0.5', source: 'manual', rateDate: null },
     });
     expect(payload).toMatchObject({ rate: '1', rate_source: 'provider', base_amount: 150000 });
+    expect(payload.rate_date).toBeUndefined();
+  });
+
+  it('stores the rate date of a weekend run: Friday for a Saturday', () => {
+    const saturday = RecurringCreatedPayload.parse({ ...bill, anchor_date: '2027-07-03' });
+    const { payload } = buildOccurrenceExpense({
+      ...base,
+      bill: saturday,
+      occurrenceDate: '2027-07-03',
+      rate: { rate: '1.2', source: 'provider', rateDate: '2027-07-02' },
+    });
+    expect(payload).toMatchObject({ expense_date: '2027-07-03', rate_date: '2027-07-02' });
+  });
+
+  it('stores no rate date for a manual rate', () => {
+    const { payload } = buildOccurrenceExpense({
+      ...base,
+      rate: { rate: '1.2', source: 'manual', rateDate: '2027-07-01' },
+    });
+    expect(payload.rate_source).toBe('manual');
+    expect(payload.rate_date).toBeUndefined();
+  });
+
+  it.each([
+    ['after the run date', '2027-07-02'],
+    ['before the look-back window', '2027-06-23'],
+  ])('turns a provider rate date %s into EXPENSE_INVALID', (_name, rateDate) => {
+    try {
+      buildOccurrenceExpense({ ...base, rate: { rate: '1.2', source: 'provider', rateDate } });
+      throw new Error('expected EXPENSE_INVALID');
+    } catch (error) {
+      expect((error as RecurrenceError).code).toBe('EXPENSE_INVALID');
+    }
   });
 
   it('turns an unusable rate into EXPENSE_INVALID', () => {
     try {
-      buildOccurrenceExpense({ ...base, rate: { rate: '0', source: 'manual' } });
+      buildOccurrenceExpense({ ...base, rate: { rate: '0', source: 'manual', rateDate: null } });
       throw new Error('expected EXPENSE_INVALID');
     } catch (error) {
       expect((error as RecurrenceError).code).toBe('EXPENSE_INVALID');

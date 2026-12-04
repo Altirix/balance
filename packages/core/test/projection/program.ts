@@ -221,8 +221,10 @@ export function runProgram(
         const sid = s.flag ? pick(settlements, s.b) : undefined;
         const srec = sid === undefined ? undefined : st.settlements[sid];
         if (sid && srec) {
-          const confirm = { rate: '3', rate_date: '2026-01-20', base_amount: srec.data.amount * 3 };
-          add(sid, body('settlement.rate_confirmed', confirm));
+          // Settled on 2026-01-20: a rate date in its look-back window. Some are stale (D13).
+          const confirm = { rate: '3', rate_date: '2026-01-16', base_amount: srec.data.amount * 3 };
+          const old = s.a % 3 === 0 ? { baseVersion: Math.max(0, srec.version - 1) } : {};
+          add(sid, body('settlement.rate_confirmed', confirm), old);
           break;
         }
         const e = pick(expenses, s.b);
@@ -234,11 +236,13 @@ export function runProgram(
             e,
             body('expense.rate_confirmed', {
               rate: '3',
-              ...(s.a % 2 === 0 ? { rate_date: '2026-01-20' } : {}),
+              // Dated 2026-01-10 (a Saturday): Friday's rate, in the look-back window.
+              ...(s.a % 2 === 0 ? { rate_date: '2026-01-09' } : {}),
               base_amount: rec.data.amount * 3,
               payers: base(rec.data.payers),
               shares: base(rec.data.shares),
             }),
+            s.b % 3 === 0 ? { baseVersion: Math.max(0, rec.version - 1) } : {},
           );
         }
         break;

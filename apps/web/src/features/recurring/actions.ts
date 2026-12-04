@@ -14,16 +14,16 @@ function author(who: Who, deviceId: string) {
   return { groupId: who.groupId, deviceId, authorMemberId: who.memberId };
 }
 
-function check(payload: RecurringCreatedPayload, baseCurrency: string): void {
-  const code = billRuleProblem(payload, baseCurrency);
+function check(payload: RecurringCreatedPayload): void {
+  const code = billRuleProblem(payload);
   if (code !== null) throw new RecurringInvalidError(code);
 }
 
 /** Save a new bill: `recurring.created`. Returns the new bill ID. */
 export async function createRecurring(who: Who, payload: RecurringCreatedPayload): Promise<string> {
   const billId = newId();
-  await queueEvent(who, (deviceId, state) => {
-    check(payload, state.group?.data.base_currency ?? payload.currency);
+  await queueEvent(who, (deviceId) => {
+    check(payload);
     return buildRecurringCreated(author(who, deviceId), billId, payload);
   });
   return billId;
@@ -36,8 +36,8 @@ export async function updateRecurring(
   baseVersion: number,
   payload: RecurringCreatedPayload,
 ): Promise<void> {
-  await queueEvent(who, (deviceId, state) => {
-    check(payload, state.group?.data.base_currency ?? payload.currency);
+  await queueEvent(who, (deviceId) => {
+    check(payload);
     return buildRecurringUpdated(author(who, deviceId), billId, baseVersion, payload);
   });
 }

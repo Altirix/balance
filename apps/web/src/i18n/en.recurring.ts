@@ -64,7 +64,7 @@ export const recurring = {
     amount: 'Amount',
     amountHint: 'The amount of each run.',
     currency: 'Currency',
-    currencyHint: 'Recurring bills use the group currency for now. Other currencies come later.',
+    foreignHint: 'Each run uses the rate of its run date and is added when that rate is ready.',
     paidBy: 'Paid by',
     category: 'Category',
     frequency: 'How often',
@@ -127,8 +127,7 @@ export const recurring = {
     NO_ACTIVE_MEMBERS: 'No member is active on a run date. Check the member dates.',
     SPLIT_UNSUPPORTED:
       'This split cannot repeat. Use equal, percent, or weight. Pro-rata does not work with exact amounts.',
-    CURRENCY_CONVERSION_UNSUPPORTED:
-      'Recurring bills use the group currency for now. Other currencies come later.',
+    CURRENCY_CONVERSION_UNSUPPORTED: 'No rate is ready for the currency of this bill.',
     EXPENSE_INVALID: 'The bill does not make a valid expense. Check the amount and the split.',
   },
 } as const;

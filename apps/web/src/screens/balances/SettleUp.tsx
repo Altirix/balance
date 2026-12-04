@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { newId } from '@balance/schema';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
@@ -15,11 +16,15 @@ import {
 } from '../../features/settlements/money';
 import { previewPayment } from '../../features/settlements/preview';
 import { buildBalanceView, type BalanceView } from '../../features/settlements/view';
+import { releaseDrafts } from '../../features/attachments/local';
+import { kickUploads } from '../../features/attachments/queue';
+import { getDb } from '../../db/schema';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { AmountField } from './AmountField';
 import { amountError } from './amount-error';
 import { RateSection } from '../expenses/RateSection';
+import { PhotoSection } from '../attachments/PhotoSection';
 import '../../styles/balances.css';
 
 /** Settle up: pick or confirm who pays whom, set the amount (partial is fine), mark as paid. */
@@ -88,6 +93,8 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A new payment has its ID from the start, so photos picked in the form can name their owner.
+  const [photoOwnerId] = useState(() => newId());
   const inputRef = useRef<HTMLInputElement>(null);
 
   const suggested = view.transfers.find((x) => x.from === payer && x.to === receiver);
@@ -135,7 +142,12 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
             ? { foreign: { currency, rate: rateReady, baseAmount: baseMinor } }
             : {}),
         },
+        undefined,
+        photoOwnerId,
       );
+      // The payment is queued: its photos may upload now. It never waits for them.
+      await releaseDrafts(getDb(), photoOwnerId);
+      kickUploads(group.group_id);
       void navigate('/group');
     } catch {
       setFailed(true);
@@ -273,6 +285,14 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
             {t.currency.settle.needsRate}
           </p>
         ) : null}
+        <PhotoSection
+          groupId={group.group_id}
+          memberId={memberId}
+          state={state}
+          ownerType="settlement"
+          ownerId={photoOwnerId}
+          draft
+        />
       </form>
 
       <section aria-labelledby="preview-title" className="card stack">

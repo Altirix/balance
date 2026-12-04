@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { IsoDate, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import type { RecurringRecord } from '@balance/core';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../features/currency/format';
 import { memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {

@@ -118,7 +118,12 @@ describe('one test for each event type', () => {
         { member_id: ben, base_amount: 4285 },
       ],
     };
-    const stored = log.add(id, body('expense.rate_confirmed', confirm), { baseVersion: 0 });
+    // Planned before another change: stale, so no change and no conflict (D13).
+    const stale = log.add(id, body('expense.rate_confirmed', confirm), { baseVersion: 0 });
+    expect(stale.conflict).toBe(false);
+    expect(log.state.expenses[id]?.data).toMatchObject({ rate: '0.86', base_amount: 8600 });
+    expect(log.state.expenses[id]?.version).toBe(2);
+    const stored = log.add(id, body('expense.rate_confirmed', confirm));
     expect(stored.conflict).toBe(false);
     const data = log.state.expenses[id]?.data;
     expect(data).toMatchObject({ rate: '0.8571', rate_source: 'provider', base_amount: 8571 });
@@ -126,7 +131,7 @@ describe('one test for each event type', () => {
     // A second confirmation finds a provider rate: no change, version still moves.
     log.add(id, body('expense.rate_confirmed', { ...confirm, rate: '0.9' }));
     expect(log.state.expenses[id]?.data.rate).toBe('0.8571');
-    expect(log.state.expenses[id]?.version).toBe(3);
+    expect(log.state.expenses[id]?.version).toBe(4);
   });
 
   eventTest('expense.deleted', () => {
@@ -166,7 +171,10 @@ describe('one test for each event type', () => {
     };
     log.add(id, body('settlement.created', provisional));
     const confirm = { rate: '0.8571', rate_date: '2026-01-20', base_amount: 8571 };
-    const stored = log.add(id, body('settlement.rate_confirmed', confirm), { baseVersion: 0 });
+    const stale = log.add(id, body('settlement.rate_confirmed', confirm), { baseVersion: 0 });
+    expect(stale.conflict).toBe(false);
+    expect(log.state.settlements[id]?.data.rate_source).toBe('provisional');
+    const stored = log.add(id, body('settlement.rate_confirmed', confirm));
     expect(stored.conflict).toBe(false);
     expect(log.state.settlements[id]?.data).toMatchObject({
       amount: 10000,
@@ -179,7 +187,7 @@ describe('one test for each event type', () => {
     // A provider rate is final: a second confirmation changes nothing but the version.
     log.add(id, body('settlement.rate_confirmed', { ...confirm, rate: '0.9', base_amount: 9000 }));
     expect(log.state.settlements[id]?.data.rate).toBe('0.8571');
-    expect(log.state.settlements[id]?.version).toBe(3);
+    expect(log.state.settlements[id]?.version).toBe(4);
   });
 
   eventTest('settlement.deleted', () => {

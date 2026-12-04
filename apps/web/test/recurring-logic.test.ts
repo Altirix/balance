@@ -8,6 +8,7 @@ import {
   deleteRecurring,
   describeSchedule,
   draftFromRecurring,
+  billRuleProblem,
   evaluateRecurring,
   lastPostedRun,
   liveBills,
@@ -30,12 +31,13 @@ afterEach(resetAll);
 const TODAY = '2026-12-04';
 
 function ctxOf(g: Flat) {
-  return { currency: 'GBP', groupMemberIds: Object.values(g.ids), livePresetIds: [] };
+  return { groupMemberIds: Object.values(g.ids), livePresetIds: [] };
 }
 
 function draftOf(g: Flat, over: Partial<RecurringDraft> = {}): RecurringDraft {
   return {
     ...newRecurringDraft({
+      currency: 'GBP',
       date: '2026-12-01',
       payerId: g.ids.Ana as string,
       participantIds: Object.values(g.ids),
@@ -149,6 +151,27 @@ describe('evaluateRecurring', () => {
     expect(missing.valid).toBe(false);
   });
 
+  it('accepts a bill in another currency and parses the amount with its minor units', async () => {
+    const g = await seedFlat();
+    const eur = evaluateRecurring(draftOf(g, { currency: 'EUR', amount: '40.50' }), ctxOf(g));
+    expect(eur.valid).toBe(true);
+    expect(eur.payload).toMatchObject({ currency: 'EUR', amount: 4050 });
+    expect(eur.ruleError).toBeNull();
+    // JPY has no minor unit: the amount text follows the bill currency, not the group currency.
+    expect(
+      evaluateRecurring(draftOf(g, { currency: 'JPY', amount: '4800' }), ctxOf(g)).payload,
+    ).toMatchObject({ currency: 'JPY', amount: 4800 });
+    expect(billRuleProblem(rentPayload(g, { currency: 'EUR' }))).toBeNull();
+  });
+
+  it('keeps the currency when a saved bill opens in the form', async () => {
+    const g = await seedFlat();
+    const payload = rentPayload(g, { currency: 'EUR', amount: 4000 });
+    const draft = draftFromRecurring(payload);
+    expect(draft).toMatchObject({ currency: 'EUR', amount: '40.00' });
+    expect(evaluateRecurring(draft, ctxOf(g)).payload).toEqual(payload);
+  });
+
   it('round trips a saved bill through the draft', async () => {
     const g = await seedFlat();
     const payload = rentPayload(g, { day_of_month: 31, end_date: '2027-12-31', pro_rata: true });
@@ -195,12 +218,13 @@ describe('recurring actions', () => {
     expect(events.every((e) => e.author_kind === 'member')).toBe(true);
   });
 
-  it('refuses a bill that core cannot post', async () => {
+  it('refuses a bill that core cannot post, and queues a bill in another currency', async () => {
     const g = await seedFlat();
-    await expect(
-      createRecurring(g.who, rentPayload(g, { currency: 'EUR' })),
-    ).rejects.toBeInstanceOf(RecurringInvalidError);
+    const item = rentPayload(g, { split: { method: 'item', inputs: { items: [] } } as never });
+    await expect(createRecurring(g.who, item)).rejects.toBeInstanceOf(RecurringInvalidError);
     expect(await outboxEvents()).toHaveLength(0);
+    await createRecurring(g.who, rentPayload(g, { currency: 'EUR' }));
+    expect(await outboxEvents()).toHaveLength(1);
   });
 });
 

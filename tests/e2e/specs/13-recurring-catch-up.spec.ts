@@ -78,7 +78,16 @@ async function expectRuns(pages: Page[], dates: string[]): Promise<void> {
   for (const page of pages) {
     await expect
       .poll(
-        async () => (await expenseLabels(page)).map((l) => l.split(', ').slice(-1)[0]).reverse(),
+        async () =>
+          (await expenseLabels(page))
+            .map(
+              (l) =>
+                l
+                  .replace(/, Recurring$/, '')
+                  .split(', ')
+                  .slice(-1)[0],
+            )
+            .reverse(),
         {
           message: 'expense dates, oldest first',
         },

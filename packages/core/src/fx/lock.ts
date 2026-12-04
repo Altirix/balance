@@ -130,6 +130,25 @@ export function lockRate(input: LockRateInput): RateLock {
   return { status: 'missing', reason: 'NO_RATE_IN_WINDOW' };
 }
 
+/**
+ * True when `rateDate` is a date that `lockRate` can give for `expenseDate` (D12): on or before
+ * the expense date and at most `FX_LOOKBACK_DAYS` days before it (weekends, holidays). False for
+ * a date that is not a calendar date. A provider rate (a recurring run, a rate confirmation)
+ * must pass it; a provisional rate need not (`nearestCachedRate` has no window).
+ */
+export function rateDateInWindow(rateDate: string, expenseDate: string): boolean {
+  let rateDay: number;
+  let expenseDay: number;
+  try {
+    rateDay = dayOf(rateDate, 'rate date');
+    expenseDay = dayOf(expenseDate, 'expense date');
+  } catch (error) {
+    if (error instanceof FxError) return false;
+    throw error;
+  }
+  return rateDay <= expenseDay && expenseDay - rateDay <= FX_LOOKBACK_DAYS;
+}
+
 /** Inputs of `chooseRate`. */
 export interface ChooseRateInput {
   /** A rate the user typed. It always wins (D11, section 4.2). */

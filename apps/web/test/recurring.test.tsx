@@ -205,11 +205,15 @@ describe('recurring bill form', () => {
     });
   });
 
-  it('says the currency is fixed and offers no item split', async () => {
+  it('offers the currency picker, hides the foreign hint for the group currency, and offers no item split', async () => {
     await seedFlat();
     renderAt('/more/recurring/new');
-    expect(await screen.findByText(f.currencyHint)).toBeVisible();
-    expect(screen.getByLabelText(f.currency)).toBeDisabled();
+    expect(
+      await screen.findByRole('button', {
+        name: en.currency.picker.openLabel('GBP British pound'),
+      }),
+    ).toBeEnabled();
+    expect(screen.queryByText(f.foreignHint)).toBeNull();
     await fillBasics();
     await userEvent.click(screen.getByRole('button', { name: f.splitEditLabel }));
     const tabs = await screen.findAllByRole('tab');
@@ -329,6 +333,52 @@ describe('recurring bill form', () => {
   });
 });
 
+describe('recurring bill in another currency', () => {
+  it('saves a EUR bill in a GBP group with a one-line hint and no rate section', async () => {
+    await seedFlat();
+    renderAt('/more/recurring/new');
+    await fillBasics('Gym', '40.00');
+    await userEvent.click(
+      screen.getByRole('button', { name: en.currency.picker.openLabel('GBP British pound') }),
+    );
+    await userEvent.type(
+      screen.getByRole('combobox', { name: en.currency.picker.searchLabel }),
+      'EUR',
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: en.currency.picker.optionLabel('€', 'EUR', 'Euro'),
+      }),
+    );
+    expect(await screen.findByText(f.foreignHint)).toBeVisible();
+    expect(f.foreignHint).toBe(
+      'Each run uses the rate of its run date and is added when that rate is ready.',
+    );
+    // No rate section: no rate text, no own-rate field.
+    expect(screen.queryByText(en.currency.rate.ownRate)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: f.save }));
+    expect(await screen.findByText(r.saved('Gym'))).toBeVisible();
+    const [event] = await outboxEvents();
+    expect(event).toMatchObject({
+      type: 'recurring.created',
+      payload: { title: 'Gym', amount: 4000, currency: 'EUR' },
+    });
+    const li = await row('Gym');
+    expect(li).toHaveTextContent('€40.00');
+  });
+
+  it('shows the amount of a saved EUR bill in euros and keeps the currency on edit', async () => {
+    const g = await seedFlat();
+    const id = await saveBill(g, { title: 'Gym', amount: 4000, currency: 'EUR' });
+    renderAt(`/more/recurring/${id}`);
+    expect(await screen.findByLabelText(f.amount)).toHaveValue('40.00');
+    expect(
+      screen.getByRole('button', { name: en.currency.picker.openLabel('EUR Euro') }),
+    ).toBeVisible();
+    expect(screen.getByText(f.foreignHint)).toBeVisible();
+  });
+});
+
 describe('expenses made by a bill', () => {
   it('shows a Recurring mark in the list and a link on the detail screen', async () => {
     const g = await seedFlat();
@@ -337,6 +387,8 @@ describe('expenses made by a bill', () => {
     const router = renderAt('/expenses');
     const link = await screen.findByRole('link', { name: /^Rent, / });
     expect(within(link).getByText(r.mark)).toBeInTheDocument();
+    // The mark is hidden from screen readers, so the row label carries it.
+    expect(link).toHaveAccessibleName(/, Recurring$/);
     await userEvent.click(link);
     const bill = await screen.findByRole('link', { name: r.detailLink('Rent') });
     expect(bill).toHaveAttribute('href', `/more/recurring/${id}`);
