@@ -178,6 +178,12 @@ export interface ProjectionState {
   readonly conflicts: readonly ConflictNotice[];
   /** IDs of pending client events layered on this state. Empty for a confirmed state. */
   readonly pendingEventIds: readonly string[];
+  /**
+   * Expense ID for each recurring bill and run date (key `occurrenceKey`) that an
+   * `expense.created` claimed (I13). It never shrinks: like the server's `recurring_occurrences`
+   * table, a delete, an edit, or a rollback of that expense keeps the claim.
+   */
+  readonly occurrences: Readonly<Record<string, string>>;
 }
 
 /** Returns the state before any event. Give `groupId` to reject events of other groups. */
@@ -198,5 +204,11 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     stagedBatches: {},
     conflicts: [],
     pendingEventIds: [],
+    occurrences: {},
   };
+}
+
+/** Key of `ProjectionState.occurrences`: recurring bill ID and run date (I13). */
+export function occurrenceKey(billId: string, occurrenceDate: string): string {
+  return `${billId}:${occurrenceDate}`;
 }

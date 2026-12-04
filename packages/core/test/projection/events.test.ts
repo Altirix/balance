@@ -153,6 +153,35 @@ describe('one test for each event type', () => {
     expect(log.state.settlements[IDS.settlement]?.data.amount).toBe(150);
   });
 
+  eventTest('settlement.rate_confirmed', () => {
+    const { log, ana, ben } = richGroup();
+    const id = uid(KIND.entity, 201);
+    const provisional = {
+      ...settlementPayload(ben, ana, 10000),
+      currency: 'USD',
+      rate: '0.86',
+      rate_source: 'provisional',
+      rate_date: '2026-01-16',
+      base_amount: 8600,
+    };
+    log.add(id, body('settlement.created', provisional));
+    const confirm = { rate: '0.8571', rate_date: '2026-01-20', base_amount: 8571 };
+    const stored = log.add(id, body('settlement.rate_confirmed', confirm), { baseVersion: 0 });
+    expect(stored.conflict).toBe(false);
+    expect(log.state.settlements[id]?.data).toMatchObject({
+      amount: 10000,
+      currency: 'USD',
+      rate: '0.8571',
+      rate_source: 'provider',
+      rate_date: '2026-01-20',
+      base_amount: 8571,
+    });
+    // A provider rate is final: a second confirmation changes nothing but the version.
+    log.add(id, body('settlement.rate_confirmed', { ...confirm, rate: '0.9', base_amount: 9000 }));
+    expect(log.state.settlements[id]?.data.rate).toBe('0.8571');
+    expect(log.state.settlements[id]?.version).toBe(3);
+  });
+
   eventTest('settlement.deleted', () => {
     const { log } = richGroup();
     log.add(IDS.settlement, body('settlement.deleted'));

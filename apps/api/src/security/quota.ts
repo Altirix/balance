@@ -25,7 +25,8 @@ export const EVENT_ROW_OVERHEAD_BYTES = 400;
 export const PAYLOAD_STORAGE_RATIO = [4, 3] as const;
 
 /** Which limit a refused request hit. */
-export type QuotaKind = 'batch_bytes' | 'events' | 'members' | 'storage_bytes';
+export type QuotaKind =
+  'batch_bytes' | 'events' | 'members' | 'storage_bytes' | 'attachments' | 'attachment_bytes';
 
 /** Fixed client-facing text of each refusal. No request data is put in it. */
 export const QUOTA_MESSAGES: Record<QuotaKind, string> = {
@@ -33,6 +34,8 @@ export const QUOTA_MESSAGES: Record<QuotaKind, string> = {
   events: 'This group has reached its event limit.',
   members: 'This group has reached its member limit.',
   storage_bytes: 'This group has reached its storage limit.',
+  attachments: 'This group has reached its limit of attachment files.',
+  attachment_bytes: 'This group has reached its limit of attachment storage.',
 };
 
 /** Thrown inside the append transaction, so the transaction rolls back and nothing is stored. */
@@ -89,13 +92,26 @@ export function checkBatchBytes(quota: GroupQuota, payloads: readonly unknown[])
   if (total > quota.maxPushBatchBytes) throw new QuotaExceededError('batch_bytes');
 }
 
+/** What a group holds in attachment files, read under the group row lock. */
+export interface AttachmentUsage {
+  files: number;
+  bytes: number;
+}
+
 /**
- * Hook for the attachment storage quota (phase M3). Attachments will add their bytes to the same
- * `groups.storage_bytes` counter inside the upload transaction. Not wired yet: nothing calls it.
+ * Checks one new attachment file against the group attachment limits (M3-09). Run inside the
+ * upload transaction after the group row is locked, so two uploads cannot both pass on stale
+ * counts. A repeat of a stored file never gets here: it adds nothing.
  */
-export function reserveAttachmentBytes(request: { groupId: string; bytes: number }): never {
-  void request;
-  throw new Error('Attachment storage quota is part of phase M3');
+export function checkAttachmentQuota(
+  quota: Pick<GroupQuota, 'maxAttachmentsPerGroup' | 'maxAttachmentBytesPerGroup'>,
+  usage: AttachmentUsage,
+  newBytes: number,
+): void {
+  if (usage.files + 1 > quota.maxAttachmentsPerGroup) throw new QuotaExceededError('attachments');
+  if (usage.bytes + newBytes > quota.maxAttachmentBytesPerGroup) {
+    throw new QuotaExceededError('attachment_bytes');
+  }
 }
 
 /**

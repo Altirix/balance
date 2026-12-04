@@ -1,7 +1,12 @@
 # Balance edge: TLS, the built web app, and the /v1 proxy to the API.
 # Set SITE_ADDRESS to your domain. The default is for local tests only.
 {$SITE_ADDRESS:localhost} {
-	encode zstd gzip
+	# Compress everything but the live update stream (D08). A compressor holds bytes back until
+	# it has enough, so a head notice could wait. The API also sends Cache-Control no-transform.
+	@compressible {
+		not path /v1/groups/*/stream
+	}
+	encode @compressible zstd gzip
 
 	# No access log. Client IPs stay out of files (07 Privacy).
 	log {
@@ -15,7 +20,9 @@
 	# sent by a client never reaches the API. If you put another proxy or a CDN in front of
 	# Caddy, the hop count is 2 and this line must change. See deploy/README.md.
 	handle /v1/* {
-		# Flush at once so Server-Sent Events are not buffered.
+		# Flush at once so Server-Sent Events (GET /v1/groups/{id}/stream) are not buffered.
+		# A stream stays open for up to stream.maxLifetimeSeconds in config/limits.json. Caddy has
+		# no read timeout on it by default; heartbeats every stream.heartbeatSeconds keep it busy.
 		reverse_proxy {$API_UPSTREAM:api:8787} {
 			flush_interval -1
 			header_up X-Forwarded-For {remote_host}

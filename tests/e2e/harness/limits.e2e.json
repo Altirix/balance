@@ -14,5 +14,11 @@
     "maxMembersPerGroup": 200,
     "maxPushBatchBytes": 1048576,
     "maxGroupStorageBytes": 104857600
+  },
+  "stream": {
+    "_doc": "Every phone of the suite connects from 127.0.0.1, so the IP caps are loose.",
+    "maxPerIp": 1000,
+    "maxPerInstance": 1000,
+    "openPerIp": { "max": 100000, "windowSeconds": 60 }
   }
 }

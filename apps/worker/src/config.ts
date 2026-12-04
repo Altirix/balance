@@ -21,6 +21,14 @@ export const DEFAULT_BATCH_SIZE = 100;
 /** Largest batch size the worker accepts. */
 export const MAX_BATCH_SIZE = 10_000;
 
+/** Default and largest number of past days the rate backfill loads at start. */
+export const DEFAULT_RATES_BACKFILL_DAYS = 90;
+export const MAX_RATES_BACKFILL_DAYS = 365;
+/** Default UTC time after which the daily rate fetch runs (ECB publishes about 16:00 CET). */
+export const DEFAULT_RATES_PUBLISH_UTC = '16:30';
+/** Default rate provider URL (Frankfurter, ECB reference rates, 12 Decisions D12). */
+export const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v1';
+
 /** Settings of the worker, from config/worker.env. */
 export interface WorkerConfig {
   databaseUrl: string;
@@ -35,6 +43,14 @@ export interface WorkerConfig {
   healthFile: string | null;
   /** `development` allows the placeholder passwords of the example env files. */
   workerEnv: WorkerEnv;
+  /** False: the worker never contacts the rate provider (D12). */
+  ratesEnabled: boolean;
+  /** Base URL of the rate provider, with its API version. */
+  ratesProviderUrl: string;
+  /** Days of rate history loaded at start. */
+  ratesBackfillDays: number;
+  /** UTC time of day after which the latest rates are fetched once a day. */
+  ratesPublishAt: { hour: number; minute: number };
 }
 
 /** Invalid worker configuration. A `ConfigError`, so one catch handles it and the limits file. */
@@ -66,6 +82,17 @@ function urlPassword(raw: string): string | null {
 function isPostgresUrl(raw: string): boolean {
   try {
     return ['postgres:', 'postgresql:'].includes(new URL(raw).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** An https URL with no credentials, query, or fragment. Development also accepts http. */
+function isProviderUrl(raw: string, allowHttp: boolean): boolean {
+  try {
+    const u = new URL(raw);
+    const scheme = u.protocol === 'https:' || (allowHttp && u.protocol === 'http:');
+    return scheme && u.username === '' && u.password === '' && u.search === '' && u.hash === '';
   } catch {
     return false;
   }
@@ -125,12 +152,39 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     }
   }
 
+  const ratesEnabledRaw = (get('RATES_ENABLED') ?? 'true').toLowerCase();
+  if (ratesEnabledRaw !== 'true' && ratesEnabledRaw !== 'false') {
+    issues.push('RATES_ENABLED must be true or false');
+  }
+  const ratesEnabled = ratesEnabledRaw !== 'false';
+
+  const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_RATES_PROVIDER_URL;
+  if (!isProviderUrl(ratesProviderUrl, workerEnv === 'development')) {
+    issues.push('RATES_PROVIDER_URL must be an https:// URL without credentials or query');
+  }
+
+  const ratesBackfillDays = parseInteger(
+    get('RATES_BACKFILL_DAYS') ?? String(DEFAULT_RATES_BACKFILL_DAYS),
+    1,
+    MAX_RATES_BACKFILL_DAYS,
+  );
+  if (ratesBackfillDays === undefined) {
+    issues.push(`RATES_BACKFILL_DAYS must be an integer from 1 to ${MAX_RATES_BACKFILL_DAYS}`);
+  }
+
+  const publishMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
+    get('RATES_PUBLISH_UTC') ?? DEFAULT_RATES_PUBLISH_UTC,
+  );
+  if (publishMatch === null) issues.push('RATES_PUBLISH_UTC must be a time HH:MM in UTC');
+
   if (
     issues.length > 0 ||
     logLevel === undefined ||
     tickSeconds === undefined ||
     batchSize === undefined ||
-    workerEnv === undefined
+    workerEnv === undefined ||
+    ratesBackfillDays === undefined ||
+    publishMatch === null
   ) {
     throw new WorkerConfigError(issues);
   }
@@ -142,5 +196,9 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     limitsFile,
     healthFile,
     workerEnv,
+    ratesEnabled,
+    ratesProviderUrl,
+    ratesBackfillDays,
+    ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
   };
 }

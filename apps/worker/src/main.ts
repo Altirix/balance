@@ -9,6 +9,8 @@ import {
 } from '@balance/api/store';
 import { loadWorkerConfig } from './config';
 import { makeLog } from './log';
+import { createFrankfurterProvider } from './rates/frankfurter';
+import { createRateJob } from './rates/job';
 import { createWorker, heartbeatFile } from './worker';
 
 /** Database connections of the worker: it posts one bill at a time. */
@@ -46,6 +48,17 @@ async function main(): Promise<void> {
     intervalMs: config.tickSeconds * 1000,
     now: () => new Date(),
     log,
+    ...(config.ratesEnabled
+      ? {
+          rates: createRateJob({
+            db: dbClient.db,
+            provider: createFrankfurterProvider({ url: config.ratesProviderUrl }),
+            log,
+            backfillDays: config.ratesBackfillDays,
+            publishAt: config.ratesPublishAt,
+          }),
+        }
+      : {}),
     ...(config.healthFile === null ? {} : { onTick: heartbeatFile(config.healthFile) }),
   });
   worker.start();

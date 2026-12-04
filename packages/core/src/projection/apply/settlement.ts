@@ -1,14 +1,21 @@
 import type { Draft } from '../draft';
 import type { SettlementCreatedPayload } from '@balance/schema';
 import { isCurrencyCode } from '../../money/currency';
+import { CONFIRMED_RATE_SOURCE, REPLACEABLE_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations, type InvariantViolation } from '../errors';
+import { validateSettlementRate } from '../invariants';
 import { createdMeta, putRecord, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ProjectionState, SettlementRecord } from '../state';
 import { baseCurrency, current, rejectDeleted, requireMembers } from './common';
+import { withRateDate } from './expense';
 
 /** Settlement event types. */
 export type SettlementEvent = AppliedEventOf<
-  'settlement.created' | 'settlement.updated' | 'settlement.deleted' | 'settlement.restored'
+  | 'settlement.created'
+  | 'settlement.updated'
+  | 'settlement.rate_confirmed'
+  | 'settlement.deleted'
+  | 'settlement.restored'
 >;
 
 function checkSettlement(
@@ -24,13 +31,35 @@ function checkSettlement(
   if (!isCurrencyCode(data.currency)) {
     violations.push({ invariant: 'I11', message: `unknown currency ${data.currency}` });
   }
-  if (baseCurrency(state) === data.currency && data.base_amount !== data.amount) {
+  const base = baseCurrency(state);
+  if (base === data.currency && data.base_amount !== data.amount) {
     violations.push({ invariant: 'I12', message: 'base amount differs in base currency' });
   }
+  if (base !== undefined) violations.push(...validateSettlementRate(data, base));
   throwIfViolations(violations, event.id);
 }
 
-/** Applies settlement events. An update to a deleted settlement is rejected. */
+/** Applies `settlement.rate_confirmed`: only a provisional rate changes (D13). */
+function confirmRate(
+  state: ProjectionState,
+  prev: SettlementRecord,
+  event: AppliedEventOf<'settlement.rate_confirmed'>,
+): SettlementCreatedPayload {
+  if (prev.data.rate_source !== REPLACEABLE_RATE_SOURCE) return prev.data;
+  const data: SettlementCreatedPayload = {
+    ...withRateDate(prev.data, event.payload.rate_date),
+    rate: event.payload.rate,
+    rate_source: CONFIRMED_RATE_SOURCE,
+    base_amount: event.payload.base_amount,
+  };
+  checkSettlement(state, data, event);
+  return data;
+}
+
+/**
+ * Applies settlement events. An update to a deleted settlement is rejected. A rate confirmation
+ * applies to a deleted settlement too, like `expense.rate_confirmed` (data model section 4).
+ */
 export function applySettlementEvent(state: Draft, event: SettlementEvent): void {
   if (event.type === 'settlement.created') {
     checkSettlement(state, event.payload, event);
@@ -45,6 +74,9 @@ export function applySettlementEvent(state: Draft, event: SettlementEvent): void
       rejectDeleted(prev.deleted, event);
       checkSettlement(state, event.payload, event);
       record = { ...prev, ...meta, data: event.payload };
+      break;
+    case 'settlement.rate_confirmed':
+      record = { ...prev, ...meta, data: confirmRate(state, prev, event) };
       break;
     case 'settlement.deleted':
       record = { ...prev, ...meta, deleted: true };

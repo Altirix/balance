@@ -5,6 +5,8 @@ const good = {
   API_PORT: '8787',
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   OBJECT_STORAGE_ENDPOINT: 'http://localhost:9000',
+  OBJECT_STORAGE_ACCESS_KEY: 'balance',
+  OBJECT_STORAGE_SECRET_KEY: 'a-real-secret-key',
   LOG_LEVEL: 'debug',
 };
 
@@ -42,7 +44,8 @@ describe('loadConfig', () => {
     } catch (err) {
       expect(err).toBeInstanceOf(ConfigError);
       const issues = (err as ConfigError).issues;
-      expect(issues.length).toBe(4);
+      // Port, database URL, log level, and the endpoint and two keys of the object store.
+      expect(issues.length).toBe(6);
     }
   });
 

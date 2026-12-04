@@ -183,11 +183,19 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
       entity_type: 'expense',
       valid: {
         rate: '0.8571',
+        rate_date: '2026-01-05',
         base_amount: 8571,
         payers: [{ member_id: ids.ana, base_amount: 8571 }],
         shares: [{ member_id: ids.ana, base_amount: 8571 }],
       },
       invalid: [
+        {
+          rate: '0.8571',
+          rate_date: '2026-1-5',
+          base_amount: 8571,
+          payers: [{ member_id: ids.ana, base_amount: 8571 }],
+          shares: [{ member_id: ids.ana, base_amount: 8571 }],
+        },
         {
           rate: '0.85712345678',
           base_amount: 8571,
@@ -210,6 +218,14 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
       entity_type: 'settlement',
       valid: { ...settlementState, amount: 500, method: 'revolut' },
       invalid: [{ ...settlementState, amount: -5 }],
+    },
+    'settlement.rate_confirmed': {
+      entity_type: 'settlement',
+      valid: { rate: '0.8571', rate_date: '2026-01-05', base_amount: 857 },
+      invalid: [
+        { rate: '0.8571', base_amount: 0 },
+        { rate: '0.8571', base_amount: 857, rate_source: 'provider' },
+      ],
     },
     'settlement.deleted': { entity_type: 'settlement', valid: {}, invalid: [{ x: 1 }] },
     'settlement.restored': { entity_type: 'settlement', valid: {}, invalid: ['none'] },

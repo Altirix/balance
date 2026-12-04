@@ -60,8 +60,11 @@ function confirmRate(
       event.id,
     );
   }
+  const rest = { ...prev.data };
+  delete rest.rate_date;
   const data: ExpenseCreatedPayload = {
-    ...prev.data,
+    ...rest,
+    ...(payload.rate_date === undefined ? {} : { rate_date: payload.rate_date }),
     rate: payload.rate,
     rate_source: CONFIRMED_RATE_SOURCE,
     base_amount: payload.base_amount,
@@ -78,9 +81,25 @@ function confirmRate(
  */
 export function applyExpenseEvent(state: ProjectionState, event: ExpenseEvent): ProjectionState {
   if (event.type === 'expense.created') {
+    const { recurring_bill_id: billId, occurrence_date: date } = event.payload;
+    const key = billId === null || date === null ? null : `${billId}:${date}`;
+    const holder = key === null ? undefined : state.occurrences[key];
+    if (holder !== undefined) {
+      throwIfViolations(
+        [
+          {
+            invariant: 'I13',
+            message: `recurring bill ${billId} already has expense ${holder} for ${date}`,
+          },
+        ],
+        event.id,
+      );
+    }
     checkExpense(state, event.payload, event);
     const record: ExpenseRecord = { ...createdMeta(event), data: event.payload, deleted: false };
-    return putRecord(state, 'expense', record, event.type);
+    const next = putRecord(state, 'expense', record, event.type);
+    if (key === null) return next;
+    return { ...next, occurrences: { ...state.occurrences, [key]: event.entity_id } };
   }
   const prev = current(state, 'expense', event);
   const meta = touchedMeta(event);

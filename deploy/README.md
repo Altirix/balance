@@ -9,7 +9,7 @@
 | `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API at start. |
 | `config/api.env.example` | Template for API settings, including the proxy hop count. |
 | `config/minio.env.example` | Template for object storage settings. |
-| `config/worker.env.example` | Template for the recurring bill worker: tick interval, batch size, health file. |
+| `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
 | `config/worker.env` | Real worker settings. Not committed. |
@@ -39,7 +39,7 @@ openssl rand -base64 24
 
 Two checks stop a start with a placeholder:
 
-- The API refuses to start when `DATABASE_URL` (or `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`) still holds one. The error names the setting, never the value.
+- The API refuses to start when `DATABASE_URL` (or `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `OBJECT_STORAGE_SECRET_KEY`) still holds one. The error names the setting, never the value.
 - Compose runs a small `preflight` service first. If an env file still holds a placeholder, it fails and Postgres and MinIO do not start.
 
 For local work only, set `API_ENV=development` for the API and `BALANCE_ENV=development` for compose. Never do that on a server.
@@ -57,6 +57,37 @@ The `worker` service posts recurring bills (D18). It runs the TypeScript source 
 | `WORKER_ENV` | `production` | `development` accepts the placeholder password. |
 
 One tick posts at most 400 missed runs of each bill. The rest post on the next tick. More than one worker can run: a bill is posted by one worker at a time, and a run is never posted twice. The worker stops after the bill it is on when it gets `SIGTERM`. Logs hold codes and counts only, never titles, names, or amounts.
+
+### Exchange rates
+
+The worker also fills a cache of public exchange rates (D12, ECB reference rates from Frankfurter, no key). The API serves it at `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`, so browsers never call the provider. The worker needs outbound HTTPS to the provider host only. The request holds a date and the base currency (`EUR`), a fixed User-Agent, and nothing else. The provider sees the server's IP address.
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `RATES_ENABLED` | `true` | `false`: the worker never contacts the provider. Clients then use manual rates only. |
+| `RATES_PROVIDER_URL` | `https://api.frankfurter.dev/v1` | Provider base URL with API version. Must be `https`. |
+| `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
+| `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
+
+A failed fetch is logged as a code and tried again at the next tick. It never delays the recurring bills. More than one worker can run: rates are stored with idempotent upserts. The read budget for `/v1/rates` is `rate.ratesPerIp` in `config/limits.json`.
+
+## Attachment storage
+
+Attachment files (receipt photos, at most 2 MiB each) live in object storage. The API talks to it through a small port with three adapters. You choose one with `OBJECT_STORAGE_DRIVER` in `config/api.env`.
+
+| Driver | Use it for | Settings |
+|---|---|---|
+| `s3` (default) | The compose stack with MinIO, or any S3 compatible store. | `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` |
+| `filesystem` | One box with no MinIO. Files go in a folder. Back up this folder with the database. | `OBJECT_STORAGE_PATH` |
+| `memory` | Development only. Every file is lost at restart. The API refuses it unless `API_ENV=development`. | none |
+
+For `s3`: set the access key and secret to the MinIO root user and password of `config/minio.env`, or make a MinIO service account that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
+
+Rules the API applies on every upload (details in `docs/02-architecture.md`, section 5g): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
+
+Group delete removes the database rows and every object under the prefix `<groupId>/`. A file that got no `attachment.added` event within 24 hours is an orphan. The worker function `collectOrphanAttachments` (exported by `@balance/api/store`) deletes orphans. It is safe to run from every worker tick, and it handles one batch at a time. A removed attachment keeps its file, so a rollback can restore it. It goes only with the group.
+
+Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
 
 ## The client IP and the proxy
 
@@ -94,11 +125,14 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `pushPerIp`, `pullPerIp` | A flood from one IP. | People behind one shared IP, and only holders of a valid link. |
 | `pushPerGroup`, `pullPerGroup` | A flood on one group. | Members of that group. Any holder of the link can use it up. This is by design. |
 | `maxInstanceGroups` | Number of groups on the server. Exact. | New groups get `413 instance_full`. |
-| `maxInstanceStorageBytes` | Total stored bytes. Approximate (read every 30 seconds). | New groups and pushes that add events get `413 instance_full`. Reads keep working. |
+| `maxInstanceStorageBytes` | Total stored bytes, events and attachment files together. Approximate (read every 30 seconds). | New groups, pushes that add events, and new attachment files get `413 instance_full`. Reads and downloads keep working. |
 | `pinAttemptPerIp`, `pinAttemptPerGroup` | Wrong group PIN entries. A right PIN gives its token back. | Holders of the link who try PINs. A device that holds a PIN grant never needs it to sync. |
 | `pinCheckPerIp`, `pinCheckPerGroup` | Slow PIN hash work. Every unlock, PIN set, change, or removal uses one token, right PIN or wrong. Nothing gives it back. | Devices that enter a PIN. Sync of a device that holds a grant never uses it. A link rotation refills the group budget. |
 | `pinHashSlots` | Memory and CPU: PIN hashes that run at once (`running`, 32 MiB each) and PIN requests that may wait (`queued`). | Over both, a PIN request gets `429` at once, before any hash runs. |
+| `uploadPerIp`, `uploadPerGroup` | Attachment uploads. Buckets of their own, never the push buckets, so a burst of photos cannot stop sync. | Members who upload many photos at once get `429`. Sync keeps working. |
+| `maxAttachmentsPerGroup`, `maxAttachmentBytesPerGroup` | Files and bytes of attachments in one group (500 files, 50 MiB). | That group gets `413 quota_exceeded` for a new file. A repeat of a stored file still gets `200`. |
 | `maxPinGrantsPerGroup` | Rows of PIN grants in one group. | At the cap, a new unlock drops the oldest grant. That device enters the PIN again. |
+| `stream` section | Open live update streams and stream opens (see "Live updates" below). | Over a cap a device gets `429` and pulls every 60 s instead. Pulls never feel it. |
 | `maxTrackedKeys` | Memory of every budget. | Most budgets forget the least recently used key. The four PIN budgets never forget a key in use: when full, a new key gets `429` until one refills. |
 
 Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an estimate of disk use, not an exact count.
@@ -112,6 +146,46 @@ Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an 
 
 A push is also checked again under the group row lock, so a request whose body arrives after a link rotation or a PIN change stores nothing.
 
+These timeouts cover receiving a request. They do not end a live update stream: a stream is a GET with no body. Streams end by their own rules below.
+
+## Live updates (Server-Sent Events)
+
+Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 5i.
+
+```mermaid
+flowchart LR
+  dev["Devices"] -->|"stream, head seq only"| api["API process"]
+  dev -->|"pull events"| api
+  api -->|"one LISTEN connection"| pg[("Postgres")]
+  worker["Worker"] -->|"append with NOTIFY"| pg
+  api -->|"push with NOTIFY"| pg
+```
+
+| Setting in the `stream` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `maxPerGroup` | `50` | Open streams for one group |
+| `maxPerIp` | `20` | Open streams for one client IP |
+| `maxPerInstance` | `2000` | Open streams for one API process |
+| `openPerIp` | `60` in `60` s | Stream opens for one client IP. Its own bucket: it never uses the pull budget. |
+| `heartbeatSeconds` | `25` | A comment line that keeps idle streams alive through proxies |
+| `recheckSeconds` | `30` | Each stream checks its token and PIN grant again this often |
+| `pollSeconds` | `2` | Head reads while the notice connection to Postgres is down |
+| `retrySeconds` | `3` | Retry hint sent to devices |
+| `busyRetrySeconds` | `30` | `Retry-After` of a `429` for a full cap |
+| `maxLifetimeSeconds` | `3600` | The API closes a stream after this long. The device opens a new one. |
+
+What to know:
+
+| Topic | Detail |
+|---|---|
+| Full cap | The API answers `429`. The device pulls every 60 s instead. Sync never stops. |
+| New link or PIN | Open streams of the group close at once. Those devices show "link no longer valid" or ask for the PIN. |
+| Database connections | Each API process uses one extra Postgres connection for `LISTEN`. If it drops, the API polls heads every `pollSeconds` and connects again. |
+| Caddy | The shipped Caddyfile flushes `/v1` at once (`flush_interval -1`) and does not compress the stream. Keep both if you change it. |
+| Another proxy or a CDN | It must not buffer `text/event-stream` and must allow a request to stay open for `maxLifetimeSeconds`. Many CDNs cut idle requests after 100 s. The heartbeat keeps the stream busy. |
+| Shutdown or reload | The API closes every stream. Devices reconnect after `retrySeconds`, with backoff if it keeps failing. |
+| Many people behind one IP | Raise `maxPerIp`. Each open app with a visible tab holds one stream. |
+
 ## Same origin only
 
 The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
@@ -121,6 +195,7 @@ The web app and the API must share one origin. The Caddyfile does this: it serve
 | Status and code | Meaning |
 |---|---|
 | `413 batch_too_large` | This request is too big. Send fewer events at once. |
-| `413 quota_exceeded` | This group has reached its own limit. |
+| `413 quota_exceeded` | This group has reached its own limit (events, or attachment files). |
 | `413 instance_full` | The whole server is full. Try later or tell the operator. |
 | `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
+| `503 storage_unavailable` | The object store did not answer. The upload can be sent again. |

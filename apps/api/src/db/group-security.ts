@@ -1,6 +1,7 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
 import { groups, pinGrants } from './schema/index';
+import { notifyGroupChanged } from './head-notify';
 import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
 
@@ -183,6 +184,8 @@ export async function storeUnlock(db: Database, input: UnlockInput): Promise<voi
     const { pinHash } = await lockGroup(tx, input.groupId, input.tokenHash);
     if (pinHash !== input.verifiedPinHash) throw new PinChangedError();
     await putGrant(tx, input.groupId, input.grant, input.maxGrants);
+    // At the cap the oldest grant was dropped: its open streams check again and close.
+    await notifyGroupChanged(tx, input.groupId);
   });
 }
 
@@ -206,6 +209,8 @@ export async function storePin(db: Database, input: SetPinInput): Promise<void> 
     await revokeAllGrants(tx, input.groupId);
     // The new PIN has no grants yet, so the cap drops nothing.
     await putGrant(tx, input.groupId, input.grant, Number.MAX_SAFE_INTEGER);
+    // Open streams check their grant again and close when it was revoked (M3-06).
+    await notifyGroupChanged(tx, input.groupId);
   });
 }
 
@@ -219,6 +224,7 @@ export async function removePin(
     if (pinHash !== input.verifiedPinHash) throw new PinChangedError();
     await tx.update(groups).set({ pinHash: null }).where(eq(groups.id, input.groupId));
     await revokeAllGrants(tx, input.groupId);
+    await notifyGroupChanged(tx, input.groupId);
   });
 }
 
@@ -256,6 +262,8 @@ export async function rotateToken(db: Database, input: RotateInput): Promise<{ p
     if (pinHash !== null) {
       await putGrant(tx, input.groupId, input.grant, Number.MAX_SAFE_INTEGER);
     }
+    // Open streams of the old link check again and close (M3-06).
+    await notifyGroupChanged(tx, input.groupId);
     return { pinSet: pinHash !== null };
   });
 }

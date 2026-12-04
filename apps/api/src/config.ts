@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -24,7 +25,8 @@ export const PLACEHOLDER_PASSWORD_PREFIX = 'change-me';
 export interface ApiConfig {
   port: number;
   databaseUrl: string;
-  objectStorageEndpoint: string;
+  /** Object storage for attachment files (D19). Holds the secret key: never log it. */
+  objectStorage: ObjectStorageConfig;
   logLevel: LogLevel;
   maxBodyBytes: number;
   version: string;
@@ -120,12 +122,6 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
   }
 
-  const objectStorageEndpoint = get('OBJECT_STORAGE_ENDPOINT');
-  if (objectStorageEndpoint === undefined) issues.push('OBJECT_STORAGE_ENDPOINT is required');
-  else if (!parseUrl(objectStorageEndpoint, ['http:', 'https:'])) {
-    issues.push('OBJECT_STORAGE_ENDPOINT must be an http:// or https:// URL');
-  }
-
   const logLevelRaw = get('LOG_LEVEL') ?? 'info';
   const logLevel = LOG_LEVELS.find((l) => l === logLevelRaw);
   if (logLevel === undefined) issues.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`);
@@ -182,6 +178,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   const appEnvRaw = (get('API_ENV') ?? 'production').toLowerCase();
   const appEnv = APP_ENVS.find((e) => e === appEnvRaw);
   if (appEnv === undefined) issues.push(`API_ENV must be one of: ${APP_ENVS.join(', ')}`);
+  const objectStorage = parseObjectStorageConfig(get, appEnv === 'development', issues);
   if (appEnv !== 'development') {
     const secrets = [
       ['DATABASE_URL', databaseUrl === undefined ? null : urlPassword(databaseUrl)],
@@ -235,7 +232,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   return {
     port,
     databaseUrl: databaseUrl as string,
-    objectStorageEndpoint: objectStorageEndpoint as string,
+    objectStorage,
     logLevel,
     maxBodyBytes,
     version,
@@ -279,14 +276,64 @@ export const DEFAULT_PIN_CHECK_PER_IP = { max: 30, windowSeconds: 900 } as const
  * for a slot. A request over both gets 429 before any hash runs.
  */
 export const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
+/**
+ * Default of `rate.ratesPerIp` (M3-01): reads of the public rate table for each client IP. A
+ * client reads it about once a session, and the answer is cacheable, so the budget is small.
+ */
+export const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
 /** Default of `quota.maxPinGrantsPerGroup`: devices that hold a PIN grant in one group. */
 export const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
 export const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
 /** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted bytes. */
 export const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
+/**
+ * Defaults of the attachment upload budgets (M3-09). Optional in the file. Uploads have their own
+ * buckets, so a burst of photos cannot use the push budget and lock out sync (F3). They match
+ * config/limits.json, which a test keeps in step.
+ */
+export const DEFAULT_UPLOAD_PER_GROUP = { max: 30, windowSeconds: 60 } as const;
+/** Default of `rate.uploadPerIp`. */
+export const DEFAULT_UPLOAD_PER_IP = { max: 60, windowSeconds: 60 } as const;
+/** Default of `quota.maxAttachmentsPerGroup`: files in one group. */
+export const DEFAULT_MAX_ATTACHMENTS_PER_GROUP = 500;
+/** Default of `quota.maxAttachmentBytesPerGroup`: 50 MiB of attachment files in one group. */
+export const DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP = 52_428_800;
 /** Default of `sync.maxClientClockAheadSeconds`: one day. */
 export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
+
+/** Default of `stream.openPerIp`: stream opens for each client IP (M3-06). */
+const STREAM_OPEN = { max: 60, windowSeconds: 60 } as const;
+/**
+ * Defaults of the optional `stream` section (M3-06, D08): caps of open event streams and their
+ * intervals. They match config/limits.json, which a test keeps in step.
+ */
+export const DEFAULT_STREAM_LIMITS = {
+  maxPerGroup: 50,
+  maxPerIp: 20,
+  maxPerInstance: 2_000,
+  openPerIp: STREAM_OPEN,
+  heartbeatSeconds: 25,
+  recheckSeconds: 30,
+  pollSeconds: 2,
+  retrySeconds: 3,
+  busyRetrySeconds: 30,
+  maxLifetimeSeconds: 3_600,
+} as const;
+const D = DEFAULT_STREAM_LIMITS;
+/** The `stream` section. Seconds are bounded so a typing mistake cannot stop heartbeats. */
+const StreamLimitsSchema = z.strictObject({
+  maxPerGroup: positiveInt.default(D.maxPerGroup),
+  maxPerIp: positiveInt.default(D.maxPerIp),
+  maxPerInstance: positiveInt.default(D.maxPerInstance),
+  openPerIp: Budget.default({ ...STREAM_OPEN }),
+  heartbeatSeconds: positiveInt.max(120).default(D.heartbeatSeconds),
+  recheckSeconds: positiveInt.max(600).default(D.recheckSeconds),
+  pollSeconds: positiveInt.max(60).default(D.pollSeconds),
+  retrySeconds: positiveInt.max(600).default(D.retrySeconds),
+  busyRetrySeconds: positiveInt.max(3_600).default(D.busyRetrySeconds),
+  maxLifetimeSeconds: positiveInt.max(86_400).default(D.maxLifetimeSeconds),
+});
 
 /** Schema of config/limits.json. Keys that start with an underscore are comments. */
 const LimitsSchema = z.strictObject({
@@ -304,6 +351,9 @@ const LimitsSchema = z.strictObject({
     pinCheckPerGroup: Budget.default({ ...DEFAULT_PIN_CHECK_PER_GROUP }),
     pinCheckPerIp: Budget.default({ ...DEFAULT_PIN_CHECK_PER_IP }),
     pinHashSlots: Slots.default({ ...DEFAULT_PIN_HASH_SLOTS }),
+    uploadPerGroup: Budget.default({ ...DEFAULT_UPLOAD_PER_GROUP }),
+    uploadPerIp: Budget.default({ ...DEFAULT_UPLOAD_PER_IP }),
+    ratesPerIp: Budget.default({ ...DEFAULT_RATES_PER_IP }),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
@@ -313,12 +363,15 @@ const LimitsSchema = z.strictObject({
     maxInstanceGroups: positiveInt.default(DEFAULT_MAX_INSTANCE_GROUPS),
     maxInstanceStorageBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_STORAGE_BYTES),
     maxPinGrantsPerGroup: positiveInt.default(DEFAULT_MAX_PIN_GRANTS_PER_GROUP),
+    maxAttachmentsPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENTS_PER_GROUP),
+    maxAttachmentBytesPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP),
   }),
   sync: z
     .strictObject({
       maxClientClockAheadSeconds: positiveInt.default(DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS),
     })
     .default({ maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS }),
+  stream: StreamLimitsSchema.default({ ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } }),
 });
 
 /** Validated rate limits and group quota (D25). */
@@ -344,6 +397,9 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     pinCheckPerGroup: { ...DEFAULT_PIN_CHECK_PER_GROUP },
     pinCheckPerIp: { ...DEFAULT_PIN_CHECK_PER_IP },
     pinHashSlots: { ...DEFAULT_PIN_HASH_SLOTS },
+    uploadPerGroup: { ...DEFAULT_UPLOAD_PER_GROUP },
+    uploadPerIp: { ...DEFAULT_UPLOAD_PER_IP },
+    ratesPerIp: { ...DEFAULT_RATES_PER_IP },
   },
   quota: {
     maxEventsPerGroup: 100_000,
@@ -353,8 +409,11 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     maxInstanceGroups: DEFAULT_MAX_INSTANCE_GROUPS,
     maxInstanceStorageBytes: DEFAULT_MAX_INSTANCE_STORAGE_BYTES,
     maxPinGrantsPerGroup: DEFAULT_MAX_PIN_GRANTS_PER_GROUP,
+    maxAttachmentsPerGroup: DEFAULT_MAX_ATTACHMENTS_PER_GROUP,
+    maxAttachmentBytesPerGroup: DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP,
   },
   sync: { maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS },
+  stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },
 };
 
 function stripComments(value: unknown): unknown {

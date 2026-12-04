@@ -4,6 +4,9 @@ import { ConfigError, loadConfig, loadLimits, LOG_LEVELS, type LogLevel } from '
 import { createDbClient } from './db/client';
 import { runMigrations } from './db/migrate';
 import { safeErrorLabel } from './security/safe-error';
+import { createPgHeadListener } from './sync/head-listener';
+import { createStreamHub, streamSettings } from './sync/stream-hub';
+import { createObjectStorage } from './storage/config';
 
 function makeLog(level: LogLevel) {
   const min = LOG_LEVELS.indexOf(level);
@@ -33,10 +36,25 @@ async function main(): Promise<void> {
   // Migrations are idempotent; applying them at start keeps the schema in step with the code.
   await runMigrations(dbClient.db);
   log('info', 'migrations applied');
+  // The object store for attachment files. For S3 this also makes the bucket when it is missing.
+  const storage = await createObjectStorage(config.objectStorage);
+  log('info', `object storage ready (${config.objectStorage.driver})`);
+  // Live update streams (D08): one shared LISTEN connection for this process, not one per stream.
+  const streamHub = createStreamHub({
+    db: dbClient.db,
+    settings: streamSettings(limits.stream),
+    listener: createPgHeadListener({
+      connectionString: config.databaseUrl,
+      onError: (label) => log('warn', `stream listener: ${label}`),
+    }),
+    onError: (label) => log('warn', `stream check: ${label}`),
+  });
   const app = createApp({
     config,
     limits,
     db: dbClient.db,
+    streamHub,
+    storage,
     // Log the error name and SQLSTATE only: messages of database errors can hold query parameters.
     onUnhandledError: (err) => log('error', `unhandled error: ${safeErrorLabel(err)}`),
   });
@@ -46,6 +64,9 @@ async function main(): Promise<void> {
       port: config.port,
       hostname: config.host,
       // A slow body cannot hold a request open for long after its headers passed auth (R2).
+      // Node applies `requestTimeout` to receiving the request only. A stream (a GET with no
+      // body) is received at once, so the timeout does not end it. Streams end by their own
+      // `maxLifetimeSeconds`, a failed credential check, the client, or shutdown.
       serverOptions: {
         requestTimeout: config.requestTimeoutMs,
         headersTimeout: config.headersTimeoutMs,
@@ -63,6 +84,8 @@ async function main(): Promise<void> {
     log('info', `received ${signal}, shutting down`);
     const timer = setTimeout(() => process.exit(1), 10_000);
     timer.unref();
+    // Open streams would keep the server from closing. End them first; devices reconnect.
+    void streamHub.close();
     server.close((err) => {
       dbClient.close().then(
         () => process.exit(err ? 1 : 0),

@@ -28,7 +28,9 @@ export function currentEntityVersion(state: ProjectionState, event: VersionKey):
  * `expense.rate_confirmed` never conflicts. `expense.updated` on a deleted expense always does.
  */
 export function conflictFlag(state: ProjectionState, event: VersionKey): boolean {
-  if (event.type === 'expense.rate_confirmed') return false;
+  if (event.type === 'expense.rate_confirmed' || event.type === 'settlement.rate_confirmed') {
+    return false;
+  }
   if (event.type === 'expense.updated' && getRecord(state, 'expense', event.entity_id)?.deleted) {
     return true;
   }

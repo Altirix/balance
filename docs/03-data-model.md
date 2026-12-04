@@ -25,6 +25,7 @@ erDiagram
   groups ||--o{ presets : has
   groups ||--o{ recurring_bills : has
   groups ||--o{ attachments : stores
+  groups ||--o{ attachment_objects : counts
   groups ||--o{ categories : adds
   groups ||--o{ devices : sees
   groups ||--o{ pin_grants : unlocks
@@ -95,6 +96,7 @@ erDiagram
     char3 currency
     numeric rate
     text rate_source "provider manual provisional"
+    date rate_date "nullable"
     bigint base_amount
     text split_method
     jsonb split_inputs
@@ -134,6 +136,8 @@ erDiagram
     bigint amount
     char3 currency
     numeric rate
+    text rate_source "nullable, provider manual provisional"
+    date rate_date "nullable"
     bigint base_amount
     date settled_date
     text method "manual or provider name"
@@ -182,12 +186,22 @@ erDiagram
     text state "uploaded linked removed"
     timestamptz uploaded_at
   }
-  rates {
-    date rate_date PK
+  attachment_objects {
+    uuid group_id PK
+    uuid attachment_id PK
+    int bytes "1 to 2 MiB"
+    bytea sha256
+    text mime "image/webp or image/jpeg"
+    int width "1 to 1600"
+    int height "1 to 1600"
+    timestamptz created_at
+  }
+  fx_rates {
+    date date PK
     char3 base PK
     char3 quote PK
-    numeric rate
-    text provider
+    text rate "decimal string as published"
+    text source "provider name"
     timestamptz fetched_at
   }
   categories {
@@ -231,12 +245,16 @@ erDiagram
 | `groups (token_hash)` unique | Auth lookup (D01) |
 | `pin_grants (group_id, grant_hash)` primary key | Grant lookup. An unlock adds its own grant and never replaces another device's grant. |
 | `pin_grants (group_id, id)` | Drop the oldest grant at `maxPinGrantsPerGroup` |
+| `attachment_objects (group_id, attachment_id)` primary key | One file for each attachment ID in a group. The upload is idempotent by this key. Quota sums the rows of a group. |
+| `attachment_objects (created_at)` | Garbage collection of orphan files |
 | `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
 | `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
 
 Server tables in M2. The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
 
 `devices` stores dates only, not times or user agents. See [07 Privacy](07-privacy.md).
+
+`attachment_objects` (M3-09) is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The `attachments` table above is the client view of the same files. The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
 
 ## 3. Event envelope
 
@@ -274,13 +292,14 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `member.updated` | name, payment_handles[] | F01, F11 |
 | `member.period_changed` | periods[] (join_date, leave_date) | F06 |
 | `member.archived` | reason (`import_rollback` or `manual`) | F06, F13 |
-| `expense.created` | title, expense_date, category_id, amount, currency, rate, rate_source, base_amount, payers[], split {method, inputs}, shares[], items[], preset_id, recurring_bill_id, occurrence_date, note | F03, F04, F05, F07, F15 |
+| `expense.created` | title, expense_date, category_id, amount, currency, rate, rate_source, rate_date (optional), base_amount, payers[], split {method, inputs}, shares[], items[], preset_id, recurring_bill_id, occurrence_date, note | F03, F04, F05, F07, F15 |
 | `expense.updated` | Same fields as `expense.created` | F03, F04 |
-| `expense.rate_confirmed` | rate, base_amount, payer and share base amounts | F04 (D13) |
+| `expense.rate_confirmed` | rate, rate_date (optional), base_amount, payer and share base amounts | F04 (D13) |
 | `expense.deleted` | none | F08 |
 | `expense.restored` | none | F08 |
-| `settlement.created` | from_member_id, to_member_id, amount, currency, rate, base_amount, settled_date, method, note | F11, F12 |
+| `settlement.created` | from_member_id, to_member_id, amount, currency, rate, rate_source (optional), rate_date (optional), base_amount, settled_date, method, note | F11, F12 |
 | `settlement.updated` | Same fields as `settlement.created` | F12 |
+| `settlement.rate_confirmed` | rate, rate_date (optional), base_amount | F04, F12 (D13) |
 | `settlement.deleted` | none | F12 |
 | `settlement.restored` | none | F12 |
 | `preset.created` | name, split {method, inputs} | F07 |
@@ -303,7 +322,10 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Semantic rule | Value |
 |---|---|
 | `expense.updated` on a deleted expense | Fields change. `deleted` stays true. Conflict flag is set. |
-| `expense.rate_confirmed` | Applies only when `rate_source` is `provisional`. Otherwise no change. It does not raise a conflict. |
+| `expense.rate_confirmed` | Applies only when `rate_source` is `provisional`. Otherwise no change. It does not raise a conflict. Original amounts never change. The new `rate_date` replaces the old one (none in the event removes it). |
+| `settlement.rate_confirmed` | Same rule as `expense.rate_confirmed`. A settlement without `rate_source` (events from before M3-04) is never replaced. |
+| `rate_date` | Published date of the provider rate used: the expense or settled date, or the latest earlier published day (D12). Absent for a manual rate and in events from before M3-04. Optional, so old events stay valid. |
+| Settlement rate | A settlement in another currency follows the expense rule (BASE_MATCHES_RATE): `base_amount = convertMinor(amount, rate)`. In the base currency the rate is 1. |
 | `recurring` posts | Worker writes `expense.created` with `author_kind = system`. |
 | Import batch | All batch events plus `import.committed` go in one push. The server stores them in one transaction. |
 | Batch visibility | The projection ignores a batch without `import.committed`. |
@@ -365,7 +387,7 @@ flowchart TB
 | `categories` | id | group_id | Fixed list plus custom |
 | `attachments` | id | owner_id, state | Metadata and lifecycle state |
 | `blobs` | attachment_id | state | Local WebP files, upload queue |
-| `rates` | [date+base+quote] | none | Cached rates for offline use (D13) |
+| `fx_rates` | [date+quote] | date | Cached provider rates for offline use (D13). Each row keeps the provider base. Version 4 replaced the unused `rates` store. Shared by all groups. |
 | `conflicts` | event_id | group_id, seen | Conflict notices to show (D07) |
 
 ## 7. Invariants
@@ -384,7 +406,7 @@ flowchart TB
 | I10 | Member periods do not overlap. Leave date is on or after join date. | core |
 | I11 | All money is integer minor units with a currency code. | schema |
 | I12 | Base amounts use the rate stored on the expense. They never change when new rates arrive. | core (D11) |
-| I13 | One expense for each recurring bill and occurrence date. | Unique index |
+| I13 | One expense for each recurring bill and occurrence date. | Unique index, core (claims kept in the projection, never removed) |
 | I14 | Item split: items minus discount, plus tax that is not included, plus tip equal the amount. | core (D21) |
 | I15 | Percent split inputs sum to 100. Each weight is 0 or more. The sum of weights is greater than 0. | core |
 | I16 | A rollback target belongs to the same entity and group. | API |

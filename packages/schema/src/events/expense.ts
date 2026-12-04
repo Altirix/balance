@@ -33,6 +33,12 @@ export const ExpenseStatePayload = z
     currency: CurrencyCode,
     rate: Rate,
     rate_source: RateSource,
+    /**
+     * Published date of the provider rate used (04 Algorithms section 4.1): the expense date, or
+     * the latest earlier published day (D12). Optional: absent for a manual rate and in events
+     * from before M3-04.
+     */
+    rate_date: IsoDate.optional(),
     base_amount: MinorAmount,
     payers: uniqueMemberList(Payer).min(1),
     split: Split,
@@ -74,9 +80,13 @@ export const BaseAmountLine = z.strictObject({
   base_amount: MinorAmount,
 });
 
-/** Payload of `expense.rate_confirmed` (D13): final rate and new base amounts. */
+/**
+ * Payload of `expense.rate_confirmed` (D13): final rate and new base amounts. `rate_date` is the
+ * published date of the final rate; optional, so events from before M3-04 stay valid.
+ */
 export const ExpenseRateConfirmedPayload = z.strictObject({
   rate: Rate,
+  rate_date: IsoDate.optional(),
   base_amount: MinorAmount,
   payers: uniqueMemberList(BaseAmountLine).min(1),
   shares: uniqueMemberList(BaseAmountLine).min(1),

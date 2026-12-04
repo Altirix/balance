@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import { AttachmentMime } from './events/attachment';
+import { UuidV7 } from './ids';
+import { Sha256Hex } from './primitives';
+
+/**
+ * Wire contract of the attachment upload API (D19, 02 Architecture section 7). The web client and
+ * the API share these names. The upload is a raw body: `PUT /v1/groups/{id}/attachments/{attId}`.
+ */
+
+/** Longest side of an attachment in pixels (D19). The same value caps `width` and `height`. */
+export const MAX_ATTACHMENT_SIDE = 1600;
+
+/** Request header that carries the lower-case hex SHA-256 the client computed of the body. */
+export const ATTACHMENT_SHA256_HEADER = 'X-Attachment-Sha256';
+
+/** Error code (415): the `Content-Type` is not `image/webp` or `image/jpeg`. */
+export const UNSUPPORTED_MEDIA_TYPE_CODE = 'unsupported_media_type';
+/** Error code (413): the body is over `MAX_ATTACHMENT_BYTES`. */
+export const ATTACHMENT_TOO_LARGE_CODE = 'attachment_too_large';
+/** Error code (422): the bytes are not a well formed file of the declared type. */
+export const ATTACHMENT_INVALID_CODE = 'attachment_invalid';
+/** Error code (422): the SHA-256 of the body is not the declared one. Upload again. */
+export const ATTACHMENT_HASH_MISMATCH_CODE = 'attachment_hash_mismatch';
+/** Error code (422): the file has EXIF, XMP, ICC, a comment, or other non-picture data. */
+export const ATTACHMENT_METADATA_CODE = 'attachment_has_metadata';
+/** Error code (422): a side is over `MAX_ATTACHMENT_SIDE` or zero. */
+export const ATTACHMENT_DIMENSIONS_CODE = 'attachment_dimensions';
+/** Error code (409): the attachment ID holds a file with another hash. IDs are never reused. */
+export const ATTACHMENT_CONFLICT_CODE = 'attachment_conflict';
+/** Error code (503): the object store did not take or give the file. Try again later. */
+export const STORAGE_UNAVAILABLE_CODE = 'storage_unavailable';
+
+/** Body of a successful upload: 201 for a new file, 200 for a repeat of the same file. */
+export const AttachmentUploadResponse = z.strictObject({
+  attachment_id: UuidV7,
+  mime: AttachmentMime,
+  bytes: z.int().min(1),
+  width: z.int().min(1).max(MAX_ATTACHMENT_SIDE),
+  height: z.int().min(1).max(MAX_ATTACHMENT_SIDE),
+  sha256: Sha256Hex,
+});
+/** Upload response type. */
+export type AttachmentUploadResponse = z.infer<typeof AttachmentUploadResponse>;

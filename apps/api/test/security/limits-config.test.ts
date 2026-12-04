@@ -10,14 +10,17 @@ describe('limits file', () => {
       rate: Record<string, unknown>;
       quota: Record<string, unknown>;
       sync?: unknown;
+      stream?: unknown;
     };
     delete base.rate.groupCreateGlobal;
     delete base.rate.pinCheckPerGroup;
     delete base.rate.pinCheckPerIp;
     delete base.rate.pinHashSlots;
+    delete base.rate.ratesPerIp;
     delete base.quota.maxInstanceGroups;
     delete base.quota.maxInstanceStorageBytes;
     delete base.sync;
+    delete base.stream;
     expect(parseLimits(JSON.stringify(base))).toEqual(DEFAULT_LIMITS);
   });
 
@@ -44,6 +47,8 @@ describe('security env keys', () => {
     API_PORT: '8787',
     DATABASE_URL: 'postgres://u:p@localhost:5432/db',
     OBJECT_STORAGE_ENDPOINT: 'http://localhost:9000',
+    OBJECT_STORAGE_ACCESS_KEY: 'balance',
+    OBJECT_STORAGE_SECRET_KEY: 'a-real-secret-key',
   };
   const issues = (env: Record<string, string>): string[] => {
     try {
@@ -107,7 +112,9 @@ describe('security env keys', () => {
     const c = loadConfig({
       ...env,
       DATABASE_URL: 'postgres://balance:s3cret-x@postgres:5432/balance',
+      OBJECT_STORAGE_SECRET_KEY: 's3cret-y',
     });
+    expect(c.objectStorage.driver).toBe('s3');
     expect(c.trustedProxyHops).toBe(1);
     expect(c.host).toBe('0.0.0.0');
     expect(env.CORS_ALLOWED_ORIGINS).toBeUndefined();

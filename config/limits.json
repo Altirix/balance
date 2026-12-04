@@ -23,7 +23,12 @@
     "pinCheckPerIp": { "max": 30, "windowSeconds": 900 },
     "_pinCheck": "Optional. Every PIN request that runs the slow PIN hash (unlock, set, change, or remove a PIN), right PIN or wrong, counted for each group and for each client IP. Nothing gives a token back. It bounds hash work. Sync of a device that holds a grant never uses it. A link rotation refills the group budget.",
     "pinHashSlots": { "running": 2, "queued": 16 },
-    "_pinHashSlots": "Optional. PIN hashes that run at once (each uses 32 MiB and about 100 ms of one core), and PIN requests that may wait for one. A PIN request over both gets 429 at once, before any hash runs."
+    "_pinHashSlots": "Optional. PIN hashes that run at once (each uses 32 MiB and about 100 ms of one core), and PIN requests that may wait for one. A PIN request over both gets 429 at once, before any hash runs.",
+    "uploadPerGroup": { "max": 30, "windowSeconds": 60 },
+    "uploadPerIp": { "max": 60, "windowSeconds": 60 },
+    "_upload": "Optional. Attachment uploads, counted for each group and for each client IP, in buckets of their own. A burst of photos never uses the push budget, so it cannot lock out sync. Only requests with a valid token count. Attachment downloads use the pull budgets, in their own group bucket.",
+    "ratesPerIp": { "max": 60, "windowSeconds": 60 },
+    "_ratesPerIp": "Optional. Reads of the public rate table (GET /v1/rates) for each client IP. The answer is cacheable (ETag and max-age), so a client needs about one request for each session."
   },
   "quota": {
     "_doc": "Storage limits. The group limits are checked inside the push transaction. Counted bytes are an estimate of disk use (payload at 4/3 plus 400 bytes for each event).",
@@ -32,11 +37,15 @@
     "maxPushBatchBytes": 1048576,
     "_maxPushBatchBytes": "Most counted bytes in one push or create request. Over it gives 413 batch_too_large.",
     "maxGroupStorageBytes": 104857600,
-    "_maxGroupStorageBytes": "Most counted bytes for each group. Attachments will count here in phase M3. Over it gives 413 quota_exceeded.",
+    "_maxGroupStorageBytes": "Most counted bytes of events for each group. Attachment files have their own limits below. Over it gives 413 quota_exceeded.",
     "maxInstanceGroups": 100000,
     "_maxInstanceGroups": "Optional. Most groups on the instance. Exact: group creation is serialised. Over it gives 413 instance_full for a new group.",
     "maxInstanceStorageBytes": 10737418240,
-    "_maxInstanceStorageBytes": "Optional. Most counted bytes on the instance, 10 GiB. Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create or a push that adds events. Reads keep working. Set it below your disk size.",
+    "_maxInstanceStorageBytes": "Optional. Most counted bytes on the instance, 10 GiB, events and attachment files together. Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create, a push that adds events, or a new attachment upload. Reads keep working. Set it below your disk size.",
+    "maxAttachmentsPerGroup": 500,
+    "_maxAttachmentsPerGroup": "Optional. Most attachment files in one group. Over it gives 413 quota_exceeded. A repeat of a stored upload still gives 200.",
+    "maxAttachmentBytesPerGroup": 52428800,
+    "_maxAttachmentBytesPerGroup": "Optional. Most attachment bytes in one group, 50 MiB. Counted from the stored file sizes, not from the events, and apart from maxGroupStorageBytes. Over it gives 413 quota_exceeded.",
     "maxPinGrantsPerGroup": 500,
     "_maxPinGrantsPerGroup": "Optional. Most PIN grants in one group. At the cap, a new unlock drops the oldest grant, so that device must enter the PIN again. A PIN change or a link rotation clears every grant."
   },
@@ -44,5 +53,26 @@
     "_doc": "Optional section.",
     "maxClientClockAheadSeconds": 86400,
     "_maxClientClockAheadSeconds": "A client time more than this far after the server time is still stored as sent, and the push result says clock_ahead. The log order is the server seq, so a wrong client clock cannot reorder anything."
+  },
+  "stream": {
+    "_doc": "Optional section. Live update streams (GET /v1/groups/{id}/stream, D08). A stream sends only the new head seq of the group, never event data. Devices then pull. Over a cap the API answers 429 and the device pulls on a timer instead, so a full stream cap never stops sync.",
+    "maxPerGroup": 50,
+    "maxPerIp": 20,
+    "maxPerInstance": 2000,
+    "_max": "Most open streams for each group, for each client IP, and for this API process.",
+    "openPerIp": { "max": 60, "windowSeconds": 60 },
+    "_openPerIp": "Stream opens for each client IP (token bucket). It has its own bucket, so it never uses the pull budget.",
+    "heartbeatSeconds": 25,
+    "_heartbeatSeconds": "A comment line keeps idle streams alive through proxies. Most 120.",
+    "recheckSeconds": 30,
+    "_recheckSeconds": "Each open stream checks its token and PIN grant again this often, and on every notice. A link rotation or PIN change also sends a notice, so the stream closes at once. Most 600.",
+    "pollSeconds": 2,
+    "_pollSeconds": "Reads the head of every group with an open stream this often, only while the database notice connection is down. Most 60.",
+    "retrySeconds": 3,
+    "_retrySeconds": "The retry hint sent to devices at the start of a stream. Most 600.",
+    "busyRetrySeconds": 30,
+    "_busyRetrySeconds": "Retry-After of a 429 for a full stream cap. Most 3600.",
+    "maxLifetimeSeconds": 3600,
+    "_maxLifetimeSeconds": "The API closes a stream after this long. The device opens a new one, which checks the credentials in full. Most 86400."
   }
 }

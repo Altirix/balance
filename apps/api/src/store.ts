@@ -44,9 +44,23 @@ export {
   takenOccurrences,
   type OccurrenceClaim,
 } from './db/recurring';
-export { groups, recurringBills, recurringOccurrences, events } from './db/schema/index';
+export { groups, recurringBills, recurringOccurrences, events, fxRates } from './db/schema/index';
 export { createInstanceGuard, InstanceFullError, type InstanceGuard } from './security/instance';
 export { QuotaExceededError, type GroupQuota } from './security/quota';
 export { safeErrorLabel } from './security/safe-error';
 export { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
 export { hashGroupToken, newGroupToken } from './auth/token';
+export {
+  collectOrphanAttachments,
+  ORPHAN_GRACE_SECONDS,
+  purgeGroupAndObjects,
+  type CollectOptions,
+  type CollectResult,
+} from './attachments/store';
+export {
+  createObjectStorage,
+  parseObjectStorageConfig,
+  type ObjectStorageConfig,
+} from './storage/config';
+export { StorageError, type ObjectStorage } from './storage/types';
+export { attachmentObjects } from './db/schema/index';

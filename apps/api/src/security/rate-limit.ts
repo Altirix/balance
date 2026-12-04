@@ -298,10 +298,26 @@ export interface RateLimits {
    * spend it and stop the sync of members who hold a grant (F3).
    */
   unlock: MiddlewareHandler<GroupAuthEnv>;
+  /**
+   * Upload budgets for attachment files: buckets of their own (`uploadPerIp`, `uploadPerGroup`),
+   * never the push buckets, so a burst of photos cannot lock out sync (F3). Mount after
+   * `groupAuth`, before the body is read.
+   */
+  upload: MiddlewareHandler<GroupAuthEnv>;
+  /**
+   * Download budgets for attachment files: the pull budget of the IP, and a group bucket of its
+   * own with the pull size, so showing many photos cannot use the pull bucket of the sync.
+   */
+  download: MiddlewareHandler<GroupAuthEnv>;
+  /** Budget of the public rate table (`GET /v1/rates`), for each client IP. No group, no auth. */
+  rates: MiddlewareHandler;
 }
 
 /** Key prefix of the unlock buckets in the push group limiter. Group IDs are UUIDs. */
 const UNLOCK_KEY_PREFIX = 'unlock:';
+
+/** Key prefix of the attachment download buckets in the pull group limiter. */
+const DOWNLOAD_KEY_PREFIX = 'attachment:';
 
 /** Builds the rate limit middleware from the limits file. */
 export function createRateLimits(options: RateLimitsOptions): RateLimits {
@@ -320,6 +336,9 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const pinIp = make(limits.pinAttemptPerIp, true);
   const checkGroup = make(limits.pinCheckPerGroup, true);
   const checkIp = make(limits.pinCheckPerIp, true);
+  const ratesIp = make(limits.ratesPerIp);
+  const uploadGroup = make(limits.uploadPerGroup);
+  const uploadIp = make(limits.uploadPerIp);
   const pinGate = createWorkGate(limits.pinHashSlots);
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
@@ -402,5 +421,12 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     push: both(pushGroup, pushIp),
     pull: both(pullGroup, pullIp),
     unlock: both(pushGroup, pushIp, UNLOCK_KEY_PREFIX),
+    upload: both(uploadGroup, uploadIp),
+    download: both(pullGroup, pullIp, DOWNLOAD_KEY_PREFIX),
+    rates: createMiddleware(async (c, next) => {
+      const r = ratesIp.take(clientIpKey(c, trustedProxyHops));
+      if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
+      await next();
+    }),
   };
 }

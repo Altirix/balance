@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { Transaction } from '../db/client';
-import { groups } from '../db/schema/index';
+import { attachmentObjects, groups } from '../db/schema/index';
 import { INSTANCE_FULL_CODE } from '@balance/schema';
 import { errorBody } from '../http/errors';
 import type { GroupQuota } from './quota';
@@ -52,7 +52,7 @@ export interface InstanceUsage {
  * - Group count is EXACT. Creating a group takes a Postgres advisory lock for the whole
  *   transaction and counts the groups under it, so two creates cannot both take the last place.
  *   Creation is rare and has its own instance-wide budget, so the lock costs nothing in practice.
- * - Stored bytes are APPROXIMATE. An exact cap needs one shared counter that every push locks,
+ * - Stored bytes (events and attachment files) are APPROXIMATE. An exact cap needs one shared counter that every push locks,
  *   which would make all groups wait for each other. Instead the total is read from the groups
  *   table at most every `INSTANCE_USAGE_TTL_SECONDS` seconds and this process adds its own
  *   commits to it. The overshoot is what other API processes store inside one interval, plus what
@@ -96,7 +96,15 @@ export function createInstanceGuard(options: InstanceGuardOptions): InstanceGuar
         bytes: sql<string>`coalesce(sum(${groups.storageBytes}), 0)::text`,
       })
       .from(groups);
-    cached = { groups: row?.groups ?? 0, storageBytes: Number(row?.bytes ?? 0), at: t };
+    // Attachment files count too (M3-09): their bytes are in their own table, not in the group.
+    const [files] = await tx
+      .select({ bytes: sql<string>`coalesce(sum(${attachmentObjects.bytes}), 0)::text` })
+      .from(attachmentObjects);
+    cached = {
+      groups: row?.groups ?? 0,
+      storageBytes: Number(row?.bytes ?? 0) + Number(files?.bytes ?? 0),
+      at: t,
+    };
     return cached;
   }
 

@@ -74,6 +74,7 @@ function dispatch(state: ProjectionState, event: AppliedEvent): ProjectionState 
       return applyExpenseEvent(state, event);
     case 'settlement.created':
     case 'settlement.updated':
+    case 'settlement.rate_confirmed':
     case 'settlement.deleted':
     case 'settlement.restored':
       return applySettlementEvent(state, event);
