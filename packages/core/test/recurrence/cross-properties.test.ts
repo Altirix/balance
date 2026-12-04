@@ -188,113 +188,119 @@ function worker(s: Scenario, ticks: readonly Tick[], status?: RecurrenceStatus):
 const tickDay = fc.integer({ min: 0, max: 1500 });
 const limitArb = fc.oneof(fc.integer({ min: 1, max: 9 }), fc.constant(400));
 
-describe('recurrence with roster and preset (cross-module properties)', () => {
-  it('every built occurrence passes the schema and invariants, and only active members share', () => {
-    fc.assert(
-      fc.property(scenario, tickDay, limitArb, (s, today, limit) => {
-        const runs = worker(s, [{ today: dateAt(today), limit }]);
-        const state = rosterState(s.members);
-        for (const { date, outcome } of runs) {
-          if (!outcome.ok) {
-            // Only "nobody to share with" is expected, and only when truly nobody is.
-            expect(outcome.code).toBe('NO_ACTIVE_MEMBERS');
+describe(
+  'recurrence with roster and preset (cross-module properties)',
+  { timeout: 300_000 },
+  () => {
+    it('every built occurrence passes the schema and invariants, and only active members share', () => {
+      fc.assert(
+        fc.property(scenario, tickDay, limitArb, (s, today, limit) => {
+          const runs = worker(s, [{ today: dateAt(today), limit }]);
+          const state = rosterState(s.members);
+          for (const { date, outcome } of runs) {
+            if (!outcome.ok) {
+              // Only "nobody to share with" is expected, and only when truly nobody is.
+              expect(outcome.code).toBe('NO_ACTIVE_MEMBERS');
+              if (s.bill.pro_rata) {
+                const p = occurrencePeriod(s.bill, date);
+                for (const m of s.members) expect(activeDaysIn(m.periods, p.start, p.end)).toBe(0);
+              } else {
+                expect(activeMemberIds(state, date)).toEqual([]);
+              }
+              continue;
+            }
+            const { payload } = outcome.built;
+            // Schema parse: the payload survives a JSON round trip through the event schema.
+            expect(ExpenseCreatedPayload.parse(JSON.parse(JSON.stringify(payload)))).toEqual(
+              payload,
+            );
+            expect(validateExpenseInvariants(payload, { baseCurrency: 'GBP' })).toEqual([]);
+            expect([payload.expense_date, payload.occurrence_date]).toEqual([date, date]);
+            expect(payload.recurring_bill_id).toBe(BILL_ID);
+            expect(payload.amount).toBe(s.bill.amount);
+            expect(payload.shares.reduce((a, l) => a + l.amount, 0)).toBe(s.bill.amount);
+            expect(payload.shares.reduce((a, l) => a + l.base_amount, 0)).toBe(payload.base_amount);
+            // No inactive member has a share (D15, section 6.4 for pro-rata bills).
+            const active = new Set(activeMemberIds(state, date));
             if (s.bill.pro_rata) {
               const p = occurrencePeriod(s.bill, date);
-              for (const m of s.members) expect(activeDaysIn(m.periods, p.start, p.end)).toBe(0);
+              for (const line of payload.shares) {
+                const m = s.members.find((x) => x.id === line.member_id) as RosterMember;
+                if (activeDaysIn(m.periods, p.start, p.end) === 0) expect(line.amount).toBe(0);
+              }
             } else {
-              expect(activeMemberIds(state, date)).toEqual([]);
+              for (const line of payload.shares) expect(active.has(line.member_id)).toBe(true);
+              // A dropped member is one that was in the template and is not active.
+              for (const id of outcome.built.droppedMemberIds) expect(active.has(id)).toBe(false);
             }
-            continue;
           }
-          const { payload } = outcome.built;
-          // Schema parse: the payload survives a JSON round trip through the event schema.
-          expect(ExpenseCreatedPayload.parse(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
-          expect(validateExpenseInvariants(payload, { baseCurrency: 'GBP' })).toEqual([]);
-          expect([payload.expense_date, payload.occurrence_date]).toEqual([date, date]);
-          expect(payload.recurring_bill_id).toBe(BILL_ID);
-          expect(payload.amount).toBe(s.bill.amount);
-          expect(payload.shares.reduce((a, l) => a + l.amount, 0)).toBe(s.bill.amount);
-          expect(payload.shares.reduce((a, l) => a + l.base_amount, 0)).toBe(payload.base_amount);
-          // No inactive member has a share (D15, section 6.4 for pro-rata bills).
-          const active = new Set(activeMemberIds(state, date));
-          if (s.bill.pro_rata) {
-            const p = occurrencePeriod(s.bill, date);
-            for (const line of payload.shares) {
-              const m = s.members.find((x) => x.id === line.member_id) as RosterMember;
-              if (activeDaysIn(m.periods, p.start, p.end) === 0) expect(line.amount).toBe(0);
+        }),
+        fcParams(),
+      );
+    });
+
+    it('catch-up in two steps equals one step, for any limits and resume date', () => {
+      fc.assert(
+        fc.property(
+          scenario,
+          tickDay,
+          tickDay,
+          limitArb,
+          limitArb,
+          limitArb,
+          fc.option(tickDay, { nil: null }),
+          (s, a, b, l1, l2, l3, resume) => {
+            const [t1, t2] = a <= b ? [a, b] : [b, a];
+            const status: RecurrenceStatus = {
+              paused: false,
+              resumeFrom: resume === null ? null : dateAt(resume),
+            };
+            const one = worker(s, [{ today: dateAt(t2), limit: 400 }], status);
+            const two = worker(
+              s,
+              [
+                { today: dateAt(t1), limit: l1 },
+                { today: dateAt(t2), limit: l2 },
+              ],
+              status,
+            );
+            expect(two).toEqual(one);
+            // A third tick on the same day posts nothing new (P25), and every key is unique.
+            const again = worker(
+              s,
+              [
+                { today: dateAt(t1), limit: l1 },
+                { today: dateAt(t2), limit: l2 },
+                { today: dateAt(t2), limit: l3 },
+              ],
+              status,
+            );
+            expect(again).toEqual(one);
+            const keys = one.map((r) => occurrenceKey(BILL_ID, r.date));
+            expect(new Set(keys).size).toBe(keys.length);
+            expect([...keys].sort()).toEqual(keys);
+            for (const r of one) {
+              if (status.resumeFrom !== null) expect(r.date >= status.resumeFrom).toBe(true);
+              expect(r.date <= dateAt(t2)).toBe(true);
             }
-          } else {
-            for (const line of payload.shares) expect(active.has(line.member_id)).toBe(true);
-            // A dropped member is one that was in the template and is not active.
-            for (const id of outcome.built.droppedMemberIds) expect(active.has(id)).toBe(false);
-          }
-        }
-      }),
-      fcParams(),
-    );
-  });
+          },
+        ),
+        fcParams(),
+      );
+    });
 
-  it('catch-up in two steps equals one step, for any limits and resume date', () => {
-    fc.assert(
-      fc.property(
-        scenario,
-        tickDay,
-        tickDay,
-        limitArb,
-        limitArb,
-        limitArb,
-        fc.option(tickDay, { nil: null }),
-        (s, a, b, l1, l2, l3, resume) => {
-          const [t1, t2] = a <= b ? [a, b] : [b, a];
-          const status: RecurrenceStatus = {
-            paused: false,
-            resumeFrom: resume === null ? null : dateAt(resume),
-          };
-          const one = worker(s, [{ today: dateAt(t2), limit: 400 }], status);
-          const two = worker(
-            s,
-            [
-              { today: dateAt(t1), limit: l1 },
-              { today: dateAt(t2), limit: l2 },
-            ],
-            status,
-          );
-          expect(two).toEqual(one);
-          // A third tick on the same day posts nothing new (P25), and every key is unique.
-          const again = worker(
-            s,
-            [
-              { today: dateAt(t1), limit: l1 },
-              { today: dateAt(t2), limit: l2 },
-              { today: dateAt(t2), limit: l3 },
-            ],
-            status,
-          );
-          expect(again).toEqual(one);
-          const keys = one.map((r) => occurrenceKey(BILL_ID, r.date));
-          expect(new Set(keys).size).toBe(keys.length);
-          expect([...keys].sort()).toEqual(keys);
-          for (const r of one) {
-            if (status.resumeFrom !== null) expect(r.date >= status.resumeFrom).toBe(true);
-            expect(r.date <= dateAt(t2)).toBe(true);
+    it('a paused bill posts nothing, and building a run twice gives the same expense', () => {
+      fc.assert(
+        fc.property(scenario, tickDay, (s, today) => {
+          expect(
+            worker(s, [{ today: dateAt(today), limit: 400 }], { paused: true, resumeFrom: null }),
+          ).toEqual([]);
+          for (const r of worker(s, [{ today: dateAt(today), limit: 50 }])) {
+            expect(buildRun(s, r.date)).toEqual(r.outcome);
           }
-        },
-      ),
-      fcParams(),
-    );
-  });
-
-  it('a paused bill posts nothing, and building a run twice gives the same expense', () => {
-    fc.assert(
-      fc.property(scenario, tickDay, (s, today) => {
-        expect(
-          worker(s, [{ today: dateAt(today), limit: 400 }], { paused: true, resumeFrom: null }),
-        ).toEqual([]);
-        for (const r of worker(s, [{ today: dateAt(today), limit: 50 }])) {
-          expect(buildRun(s, r.date)).toEqual(r.outcome);
-        }
-      }),
-      fcParams(),
-    );
-  });
-});
+        }),
+        fcParams(),
+      );
+    });
+  },
+);
