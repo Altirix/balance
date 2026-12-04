@@ -58,6 +58,8 @@ services:
       retries: 5
 
   # Recurring bill worker (D18). Posts due bills as author "system" through the API append path.
+  # It also fetches exchange rates (D12) and deletes orphan attachment files in object storage
+  # (M3-09), with the OBJECT_STORAGE_* settings of config/worker.env (copy them from api.env).
   # Runs the source of this checkout: run `pnpm install` in the repository root first.
   # No port. Health: the file it writes after each tick must be younger than two ticks.
   worker:
@@ -73,6 +75,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Start order only. A store that is down never stops the bills: the clean up logs a code
+      # and tries again at the next tick.
+      minio:
+        condition: service_started
     volumes:
       - ..:/app:ro
     healthcheck:

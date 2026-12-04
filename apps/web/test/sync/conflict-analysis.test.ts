@@ -31,7 +31,7 @@ function analyzeLast(): Record<string, ConflictAnalysis | null> {
   return out;
 }
 
-function lostFields(a: ConflictAnalysis | null): string[] {
+function lostFields(a: ConflictAnalysis | null | undefined): string[] {
   return (a?.lost ?? []).map((l) => l.field).sort();
 }
 

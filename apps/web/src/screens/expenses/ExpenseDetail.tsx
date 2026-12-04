@@ -8,7 +8,8 @@ import { formatAmount, formatWithBase } from '../../features/currency/format';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
 import { formatDeduction } from '../../features/expenses/format';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
-import { initialOf, memberName } from '../../features/expenses/members';
+import { inactiveOnDate, initialOf, memberName } from '../../features/expenses/members';
+import { joinNames } from '../../features/roster';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
 import { billOfExpense } from '../../features/recurring';
@@ -81,6 +82,7 @@ export function ExpenseDetail() {
           <span className="badge">{t.expenses.common.pendingBadge}</span>
         ) : null}
       </p>
+      <InactiveNotice state={state} date={data.expense_date} today={today} lines={data} />
 
       <dl className="detail-list">
         <div>
@@ -264,5 +266,31 @@ export function ExpenseDetail() {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Soft warning: a member of the expense is not active on its date (D15). This happens when
+ * a member's leave date and this expense came from two devices. It is allowed (F06).
+ */
+function InactiveNotice(props: {
+  state: Parameters<typeof inactiveOnDate>[0];
+  date: string;
+  today: string;
+  lines: { payers: readonly { member_id: string }[]; shares: readonly { member_id: string }[] };
+}) {
+  const ids = [...props.lines.payers, ...props.lines.shares].map((l) => l.member_id);
+  const names = inactiveOnDate(props.state, props.date, ids).map((id) =>
+    memberName(props.state, id),
+  );
+  if (names.length === 0) return null;
+  return (
+    <Notice role="status">
+      {t.members.inactiveOnExpense(
+        joinNames(names),
+        names.length,
+        formatShortDate(props.date, props.today),
+      )}
+    </Notice>
   );
 }
