@@ -27,9 +27,10 @@ function conflictText(c: ConflictItem): string {
  */
 export function SyncNotices() {
   const session = useGroupSession();
-  const groupId = session.status === 'ready' || session.status === 'no-member'
-    ? session.group.group_id
-    : undefined;
+  const groupId =
+    session.status === 'ready' || session.status === 'no-member'
+      ? session.group.group_id
+      : undefined;
   const { conflicts, rejected } = useSyncNotices(groupId);
   const engine = useSyncEngineStatus();
   const linkInvalid = engine !== null && engine.groupId === groupId && engine.linkInvalid;
@@ -56,7 +57,12 @@ export function SyncNotices() {
           <button
             type="button"
             className="button button--secondary"
-            onClick={() => void dismissConflicts(db, conflicts.map((c) => c.eventId))}
+            onClick={() =>
+              void dismissConflicts(
+                db,
+                conflicts.map((c) => c.eventId),
+              )
+            }
           >
             {s.ok}
           </button>

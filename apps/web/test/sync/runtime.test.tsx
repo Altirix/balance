@@ -8,7 +8,15 @@ import { getSyncStatus, requestRetry } from '../../src/state/sync-status';
 import { activeEngine, startSync } from '../../src/sync/runtime';
 import { SyncNotices } from '../../src/sync/SyncNotices';
 import { resetAll } from '../helpers';
-import { makeDevice, makeWorld, outbox, queue, settlementEvent, useServer, type World } from './support';
+import {
+  makeDevice,
+  makeWorld,
+  outbox,
+  queue,
+  settlementEvent,
+  useServer,
+  type World,
+} from './support';
 
 let w: World;
 let stop: () => void = () => {};
@@ -51,7 +59,11 @@ describe('startSync (app runtime)', () => {
     const first = settle(1);
     await queue(db, first);
     await vi.waitFor(() => expect(w.server.pushedIds).toContain(first.id), wait);
-    await vi.waitFor(async () => expect(await outbox(db)).toEqual([]), wait);
+    // The pull empties the outbox mid-run; the run clears `syncing` only when it ends.
+    await vi.waitFor(async () => {
+      expect(await outbox(db)).toEqual([]);
+      expect(activeEngine.get()?.status.get().running).toBe(false);
+    }, wait);
     expect(getSyncStatus()).toEqual({ kind: 'synced' });
 
     w.server.mode = 'offline';

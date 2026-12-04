@@ -224,6 +224,9 @@ describe('push', () => {
     const engine = engineFor(w, a);
     expect(await engine.syncNow()).toBe('done');
     expect(w.server.pushedIds).toEqual([]);
-    expect((await outbox(a.db))[0]).toMatchObject({ state: 'rejected', error_code: 'CLIENT_INVALID' });
+    expect((await outbox(a.db))[0]).toMatchObject({
+      state: 'rejected',
+      error_code: 'CLIENT_INVALID',
+    });
   });
 });

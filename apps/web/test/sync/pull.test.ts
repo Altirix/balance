@@ -69,9 +69,7 @@ describe('pull', () => {
     expect((await a.db.groups.get(w.groupId))?.cursor_seq).toBe(6);
 
     expect(await engine.syncNow()).toBe('done');
-    expect(w.server.requests.filter((r) => r.kind === 'pull').map((r) => r.after)).toEqual([
-      5, 6,
-    ]);
+    expect(w.server.requests.filter((r) => r.kind === 'pull').map((r) => r.after)).toEqual([5, 6]);
     expect(await log(a.db, w.groupId)).toEqual(w.server.log);
     expect(engine.status.get()).toMatchObject({ problem: null, error: false, failures: 0 });
   });

@@ -196,6 +196,9 @@ function canonicalJson(value: unknown, top = false): string {
  * True when a stored event is the same client event: every client field equal, server fields
  * ignored. The server compares the same content to tell `duplicate` from `id_reuse` (I03).
  */
-export function sameClientEvent(a: StoredEvent | ClientEvent, b: StoredEvent | ClientEvent): boolean {
+export function sameClientEvent(
+  a: StoredEvent | ClientEvent,
+  b: StoredEvent | ClientEvent,
+): boolean {
   return canonicalJson(a, true) === canonicalJson(b, true);
 }

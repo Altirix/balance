@@ -1,4 +1,10 @@
-import { applyEvent, project, ProjectionError, stampEvent, type ProjectionState } from '@balance/core';
+import {
+  applyEvent,
+  project,
+  ProjectionError,
+  stampEvent,
+  type ProjectionState,
+} from '@balance/core';
 import {
   MAX_PULL_LIMIT,
   PushRequest,

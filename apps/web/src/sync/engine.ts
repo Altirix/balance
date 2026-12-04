@@ -42,14 +42,7 @@ export type RunResult = 'done' | 'busy' | 'failed' | 'offline' | 'stopped' | 'li
 
 /** What starts a run. Every trigger but `periodic` and `backoff` starts the retry count anew. */
 export type SyncTrigger =
-  | 'start'
-  | 'outbox'
-  | 'online'
-  | 'visible'
-  | 'periodic'
-  | 'backoff'
-  | 'retry'
-  | 'manual';
+  'start' | 'outbox' | 'online' | 'visible' | 'periodic' | 'backoff' | 'retry' | 'manual';
 
 /** Options of `createSyncEngine`. Everything but `groupId` has a production default. */
 export interface SyncEngineOptions {

@@ -1,11 +1,7 @@
 import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backoffDelay } from '../../src/sync/backoff';
-import {
-  BACKOFF_MAX_MS,
-  FAILURES_BEFORE_ERROR,
-  MAX_AUTO_RETRIES,
-} from '../../src/sync/constants';
+import { BACKOFF_MAX_MS, FAILURES_BEFORE_ERROR, MAX_AUTO_RETRIES } from '../../src/sync/constants';
 import {
   engineFor,
   makeDevice,
@@ -39,7 +35,9 @@ describe('engine retry timing (fake timers)', () => {
     a = await makeDevice(w, w.ana, 'device-a');
     useServer(w.server);
     // IndexedDB (fake-indexeddb) uses setImmediate, which stays real.
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
   });
 
   afterEach(() => {
