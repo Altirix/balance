@@ -17,8 +17,10 @@ flowchart LR
   db[("PostgreSQL")]
   obj[("Object storage<br/>S3 or MinIO")]
   rates["Rate provider<br/>Frankfurter and second provider"]
-  vision["Vision model<br/>Claude Haiku"]
   pay["Payment apps"]
+  subgraph operator["Operator hardware"]
+    scanrt["Scan runtime (optional)<br/>Ollama, local vision model, GPU"]
+  end
 
   d1 --> pwa
   d2 --> pwa
@@ -26,7 +28,7 @@ flowchart LR
   api -->|"SSE"| pwa
   api --> db
   api --> obj
-  api -->|"opt-in scan only"| vision
+  api -->|"internal network, optional"| scanrt
   worker --> db
   worker -->|"daily fetch"| rates
   api -->|"cache miss"| rates
@@ -41,7 +43,7 @@ flowchart LR
 | PostgreSQL | Event log and server projection. | D04 |
 | Object storage | Attachment files. | D19 |
 | Rate provider | Daily exchange rates. No key. | D12 |
-| Vision model | Reads receipt images. Called only on opt-in. | D20 |
+| Scan runtime | Optional. Runs a local vision model on the operator GPU. Reads receipt images. No key. No external call. | D20 |
 | Payment apps | Opened by deep link on the device. The server never contacts them. | D22 |
 
 ## 2. Monorepo containers and dependencies
@@ -326,25 +328,39 @@ sequenceDiagram
 
 ### 5h. Receipt scan (D20)
 
+The scan is a job. The client polls the job status. The API holds no request open during inference.
+
 ```mermaid
 sequenceDiagram
   actor U as Member
   participant App as Web app
   participant API as API
-  participant VM as Vision model
-  U->>App: Tap Scan receipt and confirm opt-in
+  participant Q as Scan queue
+  participant SR as Scan runtime (local GPU)
+  U->>App: Tap Scan receipt
   App->>App: Resize image, drop EXIF
   App->>API: POST /v1/scan with image
-  API->>API: Check scan quota and rate limit
-  API->>VM: Image plus fixed instructions and JSON output schema
-  VM-->>API: Items, tax, tip, total
-  API->>API: Zod check, numbers to minor units, sum check
-  API-->>App: Draft with warnings, image not kept
-  App-->>U: Review screen with tap-to-claim
-  U->>App: Fix items, claim items, save
+  API->>API: Check scan on, quota, rate limit, queue length
+  API->>Q: Add job with image in memory
+  API-->>App: 202 with job id, status queued
+  loop Every 2 seconds until done
+    App->>API: GET /v1/scan/job id
+    API-->>App: queued, running, done, or failed
+  end
+  App-->>U: Progress screen
+  Q->>SR: Image plus fixed instructions and JSON output schema
+  SR-->>Q: Items, tax, tip, total
+  Q->>Q: Zod check, numbers to minor units, sum check
+  API-->>App: Status done with draft and warnings
+  API->>API: Delete image and job data after first read or 10 minutes
+  App-->>U: Review screen, then assign items
+  U->>App: Fix items, assign items to members, save
   App->>App: core splits items, tax and tip in proportion (D21)
   App->>API: POST /v1/events with expense.created, split method item
 ```
+
+A job that runs past the timeout in `config/scan.env` ends as `failed`. The member then types items by hand.
+If scan is off, the API returns `404` for `/scan`. The app hides the scan button.
 
 The scan draft is not an event. Only the saved expense goes into the log.
 
@@ -414,7 +430,8 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | PUT | `/attachments/{id}` | Upload one WebP file. Idempotent by ID and SHA-256. | Group token |
 | GET | `/attachments/{id}` | Download one file. | Group token |
 | GET | `/rates?date=&from=&to=` | Rate for a date. Cache first, then provider. | Group token |
-| POST | `/scan` | Receipt image to draft. Not stored. | Group token, scan quota |
+| POST | `/scan` | Receipt image to scan job. Returns 202 and a job ID. Image not stored. | Group token, scan quota |
+| GET | `/scan/{job}` | Job status. Returns the draft when done. Draft is deleted after the first read. | Group token |
 | GET | `/export?format=json\|csv` | Full log as JSON or projection as CSV. PDF is built on the client. | Group token |
 | GET | `/healthz` | Liveness. | None |
 
@@ -441,6 +458,8 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Cells that start with `=`, `+`, `-`, `@` get a leading quote. |
 | Prompt injection from receipt text | Model has no tools. Output must match a strict schema. Numbers checked. Text shown as plain text. Member reviews before save. |
+| GPU exhaustion by scan abuse | Scan quota for each group. One job at a time on the GPU. Queue length limit in `config/scan.env`. Job timeout. Full queue gives a clear refusal. Rate limit for each group and IP. |
+| Scan runtime exposed to the internet | Runtime listens on the internal network only. Caddy has no route to it. No API key, so no outside access. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
 | Quota exhaustion and DoS | Rate limits for events, scans, and uploads for each group and IP. Body size limits. Page limit 500. SSE connection limit for each group. |
 | Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |
@@ -464,7 +483,10 @@ flowchart LR
     v3[("volume caddydata")]
   end
   ext1["Rate providers"]
-  ext2["Vision model API"]
+  subgraph gpuhost["Operator GPU host (optional compose.scan.yaml)"]
+    scanrt["scan-runtime<br/>Ollama, local vision model"]
+    v4[("volume modeldata")]
+  end
   user -->|"443"| caddy
   caddy -->|"/v1"| api
   api --> pg
@@ -476,7 +498,8 @@ flowchart LR
   caddy --- v3
   worker --> ext1
   api --> ext1
-  api --> ext2
+  api -->|"internal network"| scanrt
+  scanrt --- v4
 ```
 
 | Config file | Content |
@@ -490,16 +513,18 @@ flowchart LR
 | `config/minio.env` | Root user, password, bucket name. |
 | `config/limits.yaml` | Rate limits, storage quota, scan quota, body sizes. |
 | `config/rates.yaml` | Provider order, base URLs, fetch time. |
-| `config/scan.env` | Scan on or off, model ID, API key. |
+| `config/scan.env` | Scan on or off, runtime URL (OpenAI-compatible API), model name, timeout, queue length. No API key. |
+| `compose.scan.yaml` | Optional. The `scan-runtime` service (Ollama) with GPU access. Not needed when scan is off. |
 | `.env.example` | Template for secrets. The real `.env` files are not committed. |
 
-Only `caddy` exposes a port. Other services use the internal network.
+Only `caddy` exposes a port. Other services, including `scan-runtime`, use the internal network.
+The `scan-runtime` service can run on the same host or on another GPU host that the internal network reaches.
 
 ## 10. Feature to component traceability
 
 Key: X = main work, o = supporting work.
 
-| Feature | core | schema | web UI | local store and outbox | service worker | api | worker | PostgreSQL | object storage | rate provider | vision model |
+| Feature | core | schema | web UI | local store and outbox | service worker | api | worker | PostgreSQL | object storage | rate provider | scan runtime |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | F01 Group link | | X | X | X | | X | | X | | | |
 | F02 Simplification | X | | X | o | | | | | | | |

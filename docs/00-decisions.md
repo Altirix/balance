@@ -68,7 +68,7 @@ This file is the source of truth. All other documents obey it.
 | M2 | Household | Roster, presets, recurring bills, rollback, summaries |
 | M3 | Travel | Currencies, full offline sync, attachments |
 | M4 | Switch and settle | Payment links, export, Splitwise import |
-| M5 | Smart | AI receipt scan with tap-to-claim |
+| M5 | Smart | Receipt scan on a local GPU with item assignment |
 
 ## 5. Architecture decisions
 

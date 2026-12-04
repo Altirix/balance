@@ -51,7 +51,7 @@ mindmap
 | F11 | Payment deep links | Pay in one tap | Should | M4 |
 | F12 | Partial settlements | Pay off part of a balance | Must | M1 |
 | F13 | Export and Splitwise import | Take your data in or out | Should | M4 |
-| F14 | AI receipt scan | Claim receipt items with a tap | Could | M5 |
+| F14 | AI receipt scan | Assign receipt items with a tap | Could | M5 |
 | F15 | Category and spending summaries | See where the money goes | Could | M2 |
 | F16 | Privacy and ad-free guarantee | Trust the app with money data | Must | M1, then always |
 
@@ -445,33 +445,37 @@ sequenceDiagram
 
 | Row | Content |
 |---|---|
-| Goal | Turn a receipt photo into claimable items. |
-| User story | As a diner, I scan the receipt. Each person taps their items. |
-| In scope | Opt-in for each scan. Items, tax, tip, total. Review step. Tap-to-claim. |
-| Out of scope (v1) | Scan with no opt-in. Scan history for model training. |
+| Goal | Turn a receipt photo into items. Assign each item to members. |
+| User story | As a diner, I scan the receipt. I tap a name, then tap items. Any member can assign items for any member. |
+| In scope | Local vision model on the operator GPU. Items, tax, tip, total. Progress display. Review step. Tap-to-assign. Scan quota and queue. |
+| Out of scope (v1) | External vision provider. Scan history for model training. Scan with no review. |
 | Decisions | D20, D21, D19 |
 | Depends on | F03, F09 |
 | Phase | M5 |
 
 ```mermaid
 flowchart LR
-    A["Photo"] --> B["Member opts in"]
-    B --> C["Server sends image to vision model"]
+    A["Photo"] --> B["Server queues a scan job"]
+    B --> C["Local vision model on operator GPU"]
     C --> D["Items, tax, tip, total"]
     D --> E["Member reviews and edits"]
-    E --> F["Members tap to claim items"]
-    F --> G["Tax and tip split by claimed items"]
+    E --> F["Members assign items by tap"]
+    F --> G["Tax and tip split by assigned items"]
     G --> H["Item split saved as expense"]
 ```
 
 | ID | Criterion |
 |---|---|
-| F14-A1 | The app sends no image to the model without opt-in for that scan. |
+| F14-A1 | The image never leaves the operator's hardware. The scan needs no consent step and no API key. |
 | F14-A2 | The scan returns items, tax, tip, and total. |
 | F14-A3 | The member can edit every extracted value before saving. |
-| F14-A4 | Tax and tip split in proportion to the claimed items. |
+| F14-A4 | Tax and tip split in proportion to the assigned items. |
 | F14-A5 | The saved shares sum to the receipt total. |
 | F14-A6 | A failed scan leaves the member able to enter items by hand. |
+| F14-A7 | Any member can assign items to any member. Each item needs an assignee before save. |
+| F14-A8 | If no GPU or runtime is configured, scan is off. The UI hides the scan button. Manual entry still works. |
+| F14-A9 | The UI shows progress during a scan. The request tolerates slow inference (job with status polling). |
+| F14-A10 | A scan quota and a queue limit protect GPU time. Over the limit, the app shows a clear refusal. |
 
 ### F15 Category and spending summaries
 
