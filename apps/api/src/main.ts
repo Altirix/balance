@@ -1,6 +1,8 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { ConfigError, loadConfig, LOG_LEVELS, type LogLevel } from './config';
+import { createDbClient } from './db/client';
+import { runMigrations } from './db/migrate';
 
 function makeLog(level: LogLevel) {
   const min = LOG_LEVELS.indexOf(level);
@@ -11,7 +13,7 @@ function makeLog(level: LogLevel) {
   };
 }
 
-function main(): void {
+async function main(): Promise<void> {
   let config;
   try {
     config = loadConfig();
@@ -24,7 +26,16 @@ function main(): void {
   }
 
   const log = makeLog(config.logLevel);
-  const app = createApp({ config });
+  const dbClient = createDbClient(config);
+  // Migrations are idempotent; applying them at start keeps the schema in step with the code.
+  await runMigrations(dbClient.db);
+  log('info', 'migrations applied');
+  const app = createApp({
+    config,
+    db: dbClient.db,
+    // Log the error name only: messages of database errors can hold query parameters.
+    onUnhandledError: (err) => log('error', `unhandled error: ${err.name}`),
+  });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     log('info', `listening on port ${info.port}`);
   });
@@ -37,11 +48,18 @@ function main(): void {
     const timer = setTimeout(() => process.exit(1), 10_000);
     timer.unref();
     server.close((err) => {
-      process.exit(err ? 1 : 0);
+      dbClient.close().then(
+        () => process.exit(err ? 1 : 0),
+        () => process.exit(1),
+      );
     });
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-main();
+main().catch((err: unknown) => {
+  const name = err instanceof Error ? err.name : 'unknown error';
+  console.error(JSON.stringify({ level: 'error', msg: `startup failed: ${name}` }));
+  process.exit(1);
+});
