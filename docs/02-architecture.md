@@ -394,6 +394,15 @@ stateDiagram-v2
 
 A conflict is not a rejection. The server accepts it and sets the conflict flag.
 
+| Server answer | Meaning | Client action |
+|---|---|---|
+| `413 batch_too_large` | The request holds too many events or bytes. | Send smaller batches. |
+| `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
+| `413 instance_full` | The server reached its total limit. | Keep events in the outbox. Try again later. |
+| `429` | Too many requests. | Wait for the time in `Retry-After`. |
+
+The limits are in `config/limits.json`. The operator guide is `deploy/README.md`.
+
 ### 6b. Attachment lifecycle
 
 ```mermaid
