@@ -1,0 +1,132 @@
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
+import { ENV_API_URL, ENV_BASE_URL } from '../harness/paths.ts';
+
+/** Phone viewport of every device. */
+export const PHONE = { width: 390, height: 844 } as const;
+
+/** One simulated phone: its own browser context (own storage, service worker, network). */
+export interface Device {
+  name: string;
+  context: BrowserContext;
+  page: Page;
+}
+
+/** Everything the run watched on all devices. */
+export interface Watch {
+  /** Console errors, page errors, and CSP violation events. */
+  problems: string[];
+  /** Every request URL the browser made, page and service worker. */
+  requests: string[];
+  /** Secrets (group tokens) that must never appear in a request URL. */
+  secrets: Set<string>;
+  /** Console errors that match one of these are expected in this test (named in the test). */
+  allowConsole: RegExp[];
+  /** Skip the final check for CSP violations (only the test that provokes one sets this). */
+  expectCspViolations: boolean;
+}
+
+interface Fixtures {
+  /** Opens a new isolated phone. */
+  newDevice: (name: string) => Promise<Device>;
+  /** Collected problems and requests. Checked after every test. */
+  watch: Watch;
+  /** Base URL of the web app (same origin as the API proxy). */
+  appUrl: string;
+  /** URL of the API port itself, for direct reads of the server log. */
+  apiUrl: string;
+}
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value === '') throw new Error(`${name} is not set by global setup`);
+  return value;
+}
+
+// Runs in every page before any script: report CSP violations as console errors.
+const CSP_REPORTER = `
+  document.addEventListener('securitypolicyviolation', (e) => {
+    console.error('securitypolicyviolation: ' + e.violatedDirective + ' ' + e.blockedURI);
+  });
+`;
+
+export const test = base.extend<Fixtures>({
+  // Playwright needs an object pattern as the first argument, even when it is empty.
+  // eslint-disable-next-line no-empty-pattern
+  appUrl: async ({}, use) => {
+    await use(required(ENV_BASE_URL));
+  },
+  // eslint-disable-next-line no-empty-pattern
+  apiUrl: async ({}, use) => {
+    await use(required(ENV_API_URL));
+  },
+
+  watch: [
+    async ({ appUrl }, use) => {
+      const watch: Watch = {
+        problems: [],
+        requests: [],
+        secrets: new Set(),
+        allowConsole: [],
+        expectCspViolations: false,
+      };
+      await use(watch);
+
+      // Run-wide checks (test 8 and every other test): same origin only, no token in a URL,
+      // no console error, no CSP violation.
+      const origin = new URL(appUrl).origin;
+      const outside = watch.requests.filter((url) => {
+        const scheme = new URL(url).protocol;
+        if (scheme === 'data:' || scheme === 'blob:' || scheme === 'about:') return false;
+        return new URL(url).origin !== origin;
+      });
+      expect(outside, 'requests outside the app origin').toEqual([]);
+
+      const leaking = watch.requests.filter((url) =>
+        [...watch.secrets].some((secret) => url.includes(secret)),
+      );
+      expect(leaking, 'requests with a token in the URL').toEqual([]);
+
+      const unexpected = watch.problems.filter((problem) => {
+        if (watch.allowConsole.some((re) => re.test(problem))) return false;
+        const isCsp = /securitypolicyviolation|violates the following Content Security Policy/.test(
+          problem,
+        );
+        if (watch.expectCspViolations && isCsp) return false;
+        return true;
+      });
+      expect(unexpected, 'console errors and CSP violations').toEqual([]);
+    },
+    { auto: true },
+  ],
+
+  newDevice: async ({ browser, appUrl, watch }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async (name) => {
+      const context = await browser.newContext({
+        baseURL: appUrl,
+        viewport: PHONE,
+        locale: 'en-GB',
+        timezoneId: 'Europe/London',
+        permissions: ['clipboard-read', 'clipboard-write'],
+      });
+      contexts.push(context);
+      await context.addInitScript(CSP_REPORTER);
+      context.on('request', (request) => watch.requests.push(request.url()));
+      const page = await context.newPage();
+      // The "Balance works offline" banner is fixed above the bottom bar and covers the
+      // "Add expense" button until it is dismissed (defect D1 in the report). A person taps
+      // Dismiss, so the page does the same whenever the banner blocks an action.
+      await page.addLocatorHandler(page.getByRole('button', { name: 'Dismiss' }), (dismiss) =>
+        dismiss.click(),
+      );
+      page.on('console', (message) => {
+        if (message.type() === 'error') watch.problems.push(`[${name}] ${message.text()}`);
+      });
+      page.on('pageerror', (error) => watch.problems.push(`[${name}] pageerror: ${error.message}`));
+      return { name, context, page };
+    });
+    await Promise.all(contexts.map((context) => context.close()));
+  },
+});
+
+export { expect };
