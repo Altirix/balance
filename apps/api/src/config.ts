@@ -12,6 +12,12 @@ export type AppEnv = (typeof APP_ENVS)[number];
 /** Most proxy hops the API accepts. A larger value is almost surely a typing mistake. */
 export const MAX_TRUSTED_PROXY_HOPS = 5;
 
+/** Default of `API_REQUEST_TIMEOUT_SECONDS` and `API_HEADERS_TIMEOUT_SECONDS`. */
+export const DEFAULT_REQUEST_TIMEOUT_SECONDS = 30;
+
+/** Largest request or headers timeout in seconds. */
+export const MAX_REQUEST_TIMEOUT_SECONDS = 600;
+
 /** Prefix of every placeholder password in config/*.env.example (F10). */
 export const PLACEHOLDER_PASSWORD_PREFIX = 'change-me';
 
@@ -38,6 +44,13 @@ export interface ApiConfig {
   appEnv: AppEnv;
   /** Path of the limits JSON file (config/limits.json). */
   limitsFile: string;
+  /**
+   * Most milliseconds for the whole request, body included (Node `requestTimeout`). A slow body
+   * cannot keep a request open for long after its headers passed auth.
+   */
+  requestTimeoutMs: number;
+  /** Most milliseconds to receive the request headers (Node `headersTimeout`). */
+  headersTimeoutMs: number;
 }
 
 export class ConfigError extends Error {
@@ -187,11 +200,35 @@ export function loadConfig(env: Env = process.env): ApiConfig {
 
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
 
+  // Request timeouts (M2-14 R2). Headers may not take longer than the whole request.
+  const timeout = (key: string): number | undefined => {
+    const n = parseInteger(
+      get(key) ?? String(DEFAULT_REQUEST_TIMEOUT_SECONDS),
+      1,
+      MAX_REQUEST_TIMEOUT_SECONDS,
+    );
+    if (n === undefined) {
+      issues.push(`${key} must be an integer from 1 to ${MAX_REQUEST_TIMEOUT_SECONDS}`);
+    }
+    return n;
+  };
+  const requestTimeoutSeconds = timeout('API_REQUEST_TIMEOUT_SECONDS');
+  const headersTimeoutSeconds = timeout('API_HEADERS_TIMEOUT_SECONDS');
+  if (
+    requestTimeoutSeconds !== undefined &&
+    headersTimeoutSeconds !== undefined &&
+    headersTimeoutSeconds > requestTimeoutSeconds
+  ) {
+    issues.push('API_HEADERS_TIMEOUT_SECONDS must not be above API_REQUEST_TIMEOUT_SECONDS');
+  }
+
   if (
     issues.length > 0 ||
     logLevel === undefined ||
     maxBodyBytes === undefined ||
-    appEnv === undefined
+    appEnv === undefined ||
+    requestTimeoutSeconds === undefined ||
+    headersTimeoutSeconds === undefined
   ) {
     throw new ConfigError(issues);
   }
@@ -208,11 +245,14 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     ackNoProxy,
     appEnv,
     limitsFile,
+    requestTimeoutMs: requestTimeoutSeconds * 1000,
+    headersTimeoutMs: headersTimeoutSeconds * 1000,
   };
 }
 
 const positiveInt = z.number().int().positive();
 const Budget = z.strictObject({ max: positiveInt, windowSeconds: positiveInt });
+const Slots = z.strictObject({ running: positiveInt, queued: z.number().int().min(0) });
 
 /**
  * Defaults of the keys added after the first limits file (F5, F6). They are optional in the file,
@@ -226,6 +266,19 @@ export const DEFAULT_GROUP_CREATE_GLOBAL = { max: 600, windowSeconds: 3600 } as 
 export const DEFAULT_PIN_ATTEMPT_PER_GROUP = { max: 10, windowSeconds: 900 } as const;
 /** Default of `rate.pinAttemptPerIp`. */
 export const DEFAULT_PIN_ATTEMPT_PER_IP = { max: 20, windowSeconds: 900 } as const;
+/**
+ * Defaults of the PIN check budgets (M2-14 R1). Optional in the file. Every request that runs
+ * scrypt uses one token, right PIN or wrong, and nothing gives it back. They bound the slow hash
+ * work that one IP or one group can cause.
+ */
+export const DEFAULT_PIN_CHECK_PER_GROUP = { max: 60, windowSeconds: 900 } as const;
+/** Default of `rate.pinCheckPerIp`. */
+export const DEFAULT_PIN_CHECK_PER_IP = { max: 30, windowSeconds: 900 } as const;
+/**
+ * Default of `rate.pinHashSlots`: scrypt runs at once (32 MiB each), and requests that may wait
+ * for a slot. A request over both gets 429 before any hash runs.
+ */
+export const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
 /** Default of `quota.maxPinGrantsPerGroup`: devices that hold a PIN grant in one group. */
 export const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
@@ -248,6 +301,9 @@ const LimitsSchema = z.strictObject({
     groupCreateGlobal: Budget.default({ ...DEFAULT_GROUP_CREATE_GLOBAL }),
     pinAttemptPerGroup: Budget.default({ ...DEFAULT_PIN_ATTEMPT_PER_GROUP }),
     pinAttemptPerIp: Budget.default({ ...DEFAULT_PIN_ATTEMPT_PER_IP }),
+    pinCheckPerGroup: Budget.default({ ...DEFAULT_PIN_CHECK_PER_GROUP }),
+    pinCheckPerIp: Budget.default({ ...DEFAULT_PIN_CHECK_PER_IP }),
+    pinHashSlots: Slots.default({ ...DEFAULT_PIN_HASH_SLOTS }),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
@@ -269,6 +325,8 @@ const LimitsSchema = z.strictObject({
 export type LimitsConfig = z.infer<typeof LimitsSchema>;
 /** One rate budget: `max` requests for each `windowSeconds`. */
 export type RateBudget = LimitsConfig['rate']['groupCreate'];
+/** Slots of slow work: how many run at once and how many may wait. */
+export type WorkSlots = LimitsConfig['rate']['pinHashSlots'];
 
 /** Defaults. They match config/limits.json, which a test keeps in step. */
 export const DEFAULT_LIMITS: LimitsConfig = {
@@ -283,6 +341,9 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     groupCreateGlobal: { ...DEFAULT_GROUP_CREATE_GLOBAL },
     pinAttemptPerGroup: { ...DEFAULT_PIN_ATTEMPT_PER_GROUP },
     pinAttemptPerIp: { ...DEFAULT_PIN_ATTEMPT_PER_IP },
+    pinCheckPerGroup: { ...DEFAULT_PIN_CHECK_PER_GROUP },
+    pinCheckPerIp: { ...DEFAULT_PIN_CHECK_PER_IP },
+    pinHashSlots: { ...DEFAULT_PIN_HASH_SLOTS },
   },
   quota: {
     maxEventsPerGroup: 100_000,
