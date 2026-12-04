@@ -18,10 +18,11 @@ These tests run the real web app against the real API. Two browser contexts act 
 | 12 PIN and new link | A sets a PIN and gets a new link. The old link gets 401. Offline B comes back held, pastes the new link, enters the PIN, and its waiting expense syncs to A. |
 | 13 recurring catch-up | A monthly bill posts three missed runs on a worker tick. Both phones show three expenses in date order and balances that sum to zero. A second tick adds nothing. A paused bill adds nothing. After a resume date, the next run posts once. |
 | 14 image pipeline | A photo with EXIF orientation, GPS, XMP, and a comment comes out upright, at most 1600 px, WebP, with no metadata. Small photos are not scaled up. PNG alpha is kept. Bad input gets typed errors. The canvas, Image, and JPEG fallbacks work. The test loads the module from source through `page.route` under the real CSP. |
+| 15 live update | A adds an expense and B shows it within 3 seconds with no reload. A worker tick post reaches both phones the same way. A new link closes B's stream, and B shows the held state without a reload. |
 
 The harness builds the web app. It starts the API on in-memory PGlite and a static server on random ports.
 The static server sends the real security headers from `config/security-headers.caddy`.
-It also proxies `/v1` to the API, so the browser sees one origin.
+It also proxies `/v1` to the API, so the browser sees one origin. Responses stream chunk by chunk, so the live update stream works through it. The API hears new heads through the `LISTEN` of PGlite.
 
 Run the suite from the repository root:
 
