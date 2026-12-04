@@ -9,6 +9,7 @@ import { consumeLinkToken, PENDING_GRANT_KEY } from '../src/app/link-token';
 import { routes } from '../src/app/routes';
 import { getActiveGroupId, setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
+import { LOCK_NAME_PREFIX } from '../src/sync/constants';
 import { buildGroupLink } from '../src/group/link';
 import { leaveGroupOnDevice, recoverCredentials, rotateLink, setPin } from '../src/group/security';
 import { en } from '../src/i18n/en';
@@ -45,6 +46,8 @@ class SecureServer {
   pin: string | null = null;
   readonly grants = new Map<string, string>();
   loseNext = false;
+  /** While set, a link call waits for it before it does its work. */
+  holdLink: Promise<void> | null = null;
   readonly seen: Seen[] = [];
   constructor(readonly inner: FakeServer) {}
 
@@ -96,6 +99,7 @@ class SecureServer {
       return this.done({ pin_set: false });
     }
     if (path === '/link') {
+      if (this.holdLink !== null) await this.holdLink;
       if (data.token !== this.inner.token) {
         this.inner.token = String(data.token);
         this.grants.clear();
@@ -276,6 +280,39 @@ describe('link rotation', () => {
     expect((await db.groups.get(w.groupId))?.token).toBe(first);
   });
 
+  it('R8: a check that reaches the server before the rotation commits keeps the saved pair', async () => {
+    const db = await deviceB();
+    let release!: () => void;
+    server.holdLink = new Promise<void>((r) => {
+      release = r;
+    });
+    const rotating = rotateLink(w.groupId);
+    await vi.waitFor(() => expect(server.seen.some((s) => s.url.endsWith('/link'))).toBe(true));
+    // Sync meets a 401 meanwhile and checks the saved pair: the server has not swapped yet.
+    const saved = (await db.groups.get(w.groupId))?.next_token;
+    expect(saved).toBeTruthy();
+    expect(await recoverCredentials(w.groupId, db)).toBe('unknown');
+    expect((await db.groups.get(w.groupId))?.next_token).toBe(saved);
+    // The rotation commits, and its answer is lost.
+    server.loseNext = true;
+    release();
+    expect(await rotating).toEqual({ kind: 'unreachable' });
+    expect(server.inner.token).toBe(saved);
+    // No key was lost: the next check promotes the saved pair.
+    expect(await recoverCredentials(w.groupId, db)).toBe('promoted');
+    expect((await db.groups.get(w.groupId))?.token).toBe(saved);
+  });
+
+  it('R8: a refusal after the server answered the call drops the pair', async () => {
+    const db = await deviceB();
+    const pair = { next_token: 'C'.repeat(21) + 'A', next_grant: null };
+    await db.groups.update(w.groupId, { ...pair, next_call_until: Date.now() + 60_000 });
+    expect(await recoverCredentials(w.groupId, db)).toBe('unknown');
+    expect((await db.groups.get(w.groupId))?.next_token).toBe(pair.next_token);
+    await db.groups.update(w.groupId, { next_call_until: null });
+    expect(await recoverCredentials(w.groupId, db)).toBe('dropped');
+  });
+
   it('drops a saved pair that the server never took', async () => {
     const db = await deviceB();
     await db.groups.update(w.groupId, { next_token: 'C'.repeat(21) + 'A', next_grant: null });
@@ -345,6 +382,31 @@ describe('Settings', () => {
     expect(await getActiveGroupId(db)).toBeUndefined();
     // The device ID is not group data: it stays.
     expect((await db.meta.get('device_id'))?.value).toBe(deviceId);
+  });
+
+  it('R6, R9: leave deletes every attachment and file of the group and its sync lock row', async () => {
+    const db = await deviceB();
+    const other = newId();
+    const blob = new Blob(['x']);
+    // An attachment whose expense is not in the projection (not pulled yet, or deleted).
+    await db.attachments.bulkPut([
+      { id: 'a1', group_id: w.groupId, owner_id: newId(), state: 'local', data: null },
+      { id: 'a2', group_id: other, owner_id: newId(), state: 'local', data: null },
+    ]);
+    await db.blobs.bulkPut([
+      { attachment_id: 'a1', group_id: w.groupId, state: 'queued', blob },
+      { attachment_id: 'a2', group_id: other, state: 'queued', blob },
+    ]);
+    const lock = `${LOCK_NAME_PREFIX}${w.groupId}`;
+    await db.meta.bulkPut([
+      { key: lock, value: { owner: 'tab', expires: Date.now() + 60_000 } },
+      { key: `${LOCK_NAME_PREFIX}${other}`, value: { owner: 'tab', expires: 1 } },
+    ]);
+    await leaveGroupOnDevice(w.groupId, db);
+    expect(await db.attachments.toCollection().primaryKeys()).toEqual(['a2']);
+    expect(await db.blobs.toCollection().primaryKeys()).toEqual(['a2']);
+    expect(await db.meta.get(lock)).toBeUndefined();
+    expect(await db.meta.get(`${LOCK_NAME_PREFIX}${other}`)).toBeDefined();
   });
 
   it('leave keeps other groups', async () => {
