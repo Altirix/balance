@@ -27,6 +27,8 @@ interface Props {
   /** Called with the plan whenever one is ready, and with null while a new one is made. */
   onPlan: (plan: ImportPlan | null) => void;
   plan: ImportPlan | null;
+  /** True when the plan is over the batch byte cap. Import stays off and a message shows. */
+  tooLarge?: boolean;
 }
 
 /**
@@ -35,7 +37,15 @@ interface Props {
  * import creates, with a text mark that is not colour only), warnings, left out rows, and
  * blockers with their line numbers. Every text from the file is a plain text child.
  */
-export function PreviewStep({ runner, file, input, baseCurrency, onPlan, plan }: Props) {
+export function PreviewStep({
+  runner,
+  file,
+  input,
+  baseCurrency,
+  onPlan,
+  plan,
+  tooLarge = false,
+}: Props) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -70,7 +80,14 @@ export function PreviewStep({ runner, file, input, baseCurrency, onPlan, plan }:
           {s.working}
         </p>
       ) : (
-        <PlanView plan={plan} baseCurrency={baseCurrency} source={input?.source ?? 'splitwise'} />
+        <>
+          {tooLarge ? (
+            <p role="alert" className="field__error">
+              {s.tooLarge}
+            </p>
+          ) : null}
+          <PlanView plan={plan} baseCurrency={baseCurrency} source={input?.source ?? 'splitwise'} />
+        </>
       )}
     </section>
   );

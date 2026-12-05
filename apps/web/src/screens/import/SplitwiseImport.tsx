@@ -12,6 +12,7 @@ import {
   discardImport,
   existingMembersOf,
   loadJob,
+  planTooLarge,
   planInputFor,
   reducer,
   sourceFor,
@@ -26,6 +27,7 @@ import {
 } from '../../features/import';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { t } from '../../i18n';
+import { OpenBatchNotice } from './OpenBatchNotice';
 import { DoneStep } from './DoneStep';
 import { FileStep } from './FileStep';
 import { MembersStep } from './MembersStep';
@@ -214,6 +216,7 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
     setPhase({ name: 'wizard' });
   }
 
+  const tooLarge = useMemo(() => plan !== null && plan.ready && planTooLarge(plan), [plan]);
   const nav = stepNumber(wizard);
   const canNext =
     (wizard.step === 'members' && canLeaveMembers(wizard, existing)) ||
@@ -222,6 +225,16 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
   return (
     <section aria-labelledby="screen-title" className="import stack">
       <h1 id="screen-title">{s.title}</h1>
+
+      {phase.name === 'wizard' && deviceId !== null ? (
+        <OpenBatchNotice
+          groupId={ctx.groupId}
+          memberId={ctx.memberId}
+          state={ctx.state}
+          deviceId={deviceId}
+          timeZone={ctx.timeZone}
+        />
+      ) : null}
 
       {phase.name === 'wizard' ? (
         <>
@@ -266,6 +279,7 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
               baseCurrency={ctx.currency}
               plan={plan}
               onPlan={setPlan}
+              tooLarge={tooLarge}
             />
           ) : null}
 
@@ -274,7 +288,7 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
               <button
                 type="button"
                 className="button"
-                disabled={plan === null || !plan.ready}
+                disabled={plan === null || !plan.ready || tooLarge}
                 onClick={begin}
               >
                 {s.preview.import}

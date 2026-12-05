@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M4 waves 1 and 2 verified. The fix round for the M4 security review is running.
+Last update: 2026-12-05, M4 closed. M5 is not started and needs the owner's go-ahead.
 
 ## 1. Where the work is
 
@@ -11,7 +11,7 @@ flowchart LR
     M0["M0 Foundations<br/>done"] --> M1["M1 Core<br/>done"]
     M1 --> M2["M2 Household<br/>done"]
     M2 --> M3["M3 Travel<br/>done"]
-    M3 --> M4["M4 Switch and settle<br/>in progress"]
+    M3 --> M4["M4 Switch and settle<br/>done"]
     M4 --> M5["M5 Receipt scan"]
 ```
 
@@ -21,11 +21,11 @@ flowchart LR
 | Branch | `claude/gracious-maxwell-j75nzc` (push here only) |
 | Pull request | None. Open one only when the owner asks. |
 | GitHub CI | Never run. All checks ran in the cloud container only. |
-| Standing orders from the owner | Finish M2. Then M3. Then M4. Use many agents. Continue without input. |
+| Standing orders from the owner | Finish M2, M3, M4 with many agents and no input: all done. The orders end here. Ask the owner before M5. |
 
 ## 2. Unit status
 
-M2 and M3 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; its fix round table lists the open Low items.
+M2, M3, and M4 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; its fix round table lists the open Low items. The M4 review (`docs/reviews/m4-13-security-review.md`) has its High and Medium findings fixed; T17 is open, T4 and T16 are accepted.
 
 ### M3 Travel
 
@@ -45,7 +45,7 @@ All units are done and verified, except M3-02 (second rate provider), which wait
 | DOC-09 | `docs/09-application-architecture.md`: the application as built. `02-architecture.md` settled against the code. The owner asked for it. | Sonnet | Done | Keep it current with each unit |
 | M4-12 | Playwright: export, import, delete (spec 25), Settle Up import (spec 26) | Sonnet | Done, verified | Nothing |
 | DEPLOY | `deploy/Dockerfile` (api, worker, web), compose services, migrate service; layering lint and test | Sonnet | Written. NEVER built or run: the work container has no Docker daemon. | Build and start once on a machine with Docker. Fix what breaks. See `deploy/README.md`. |
-| M4-13 | Security review of M4 (`docs/reviews/m4-13-security-review.md`): 1 High (T1), 1 Medium (T2), 6 Low, 9 Info | Opus | Review done. Fix round in flight. | Verify the fixes. T1 must be fixed before M4 closes. |
+| M4-13 | Security review of M4 and its fix round | Opus | Done, verified. T14 and T15 (Caddy, compose) are fixed but never run. | Check on first deploy |
 
 ### In flight means this
 
@@ -115,7 +115,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-05, M4 wave 2: 2518 unit tests in 191 files, 34 of 34 end-to-end. |
+| Last full green run | 2026-12-05, M4 close: 2581 unit tests in 193 files, 34 of 34 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -136,7 +136,13 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
 | S2, S7, S9, S12, S13 | Open Low and Info findings of the M3 review: shared instance quota, stream caps, revocation delay with no LISTEN, rate plausibility band, MinIO root user in examples. | Any milestone |
 | Import batches | Done in M4 wave 2: several pushes, `import.committed` last, core rules and caps (03 Data model 5b). Abandoned batches stay stored and count in the quota: the log is immutable, so they are capped, not removed. The activity log and the JSON export still read raw batch events: see the web items of the wave 2 report. | Web, M4-09 |
-| First real deploy | The images and the compose stack were never built or run. The MinIO image tag is not confirmed. | Operator, first |
+| First real deploy | The images, the compose stack, and the Caddy config were never built, run, or loaded. The MinIO image tag is not confirmed. Check: https redirect, certificate issue, `/healthz`, migrations, worker start. | Operator, first |
+| Import batch size | One import batch holds at most 32 MiB of counted event data and 10,200 events. A larger file must be split. | Product owner |
+| Batch checks at arrival | Batch events are checked at commit, not at arrival. Budgets and a memo bound the cost (T1). A staged view per open batch would remove the root cause. | Later, Opus |
+| Refused commit memo | It lives in each API process and is lost on restart. The budgets still hold. | Accepted |
+| Copied constants | `apps/web/src/features/import/constants.ts` copies the byte ratio and row overhead from `apps/api/src/security/quota.ts`. Move them to `packages/schema`. | Small fix |
+| Migrate config | `apps/api/src/db/migrate.ts` loads the full API config. Compose gives it filler values. It should read `DATABASE_URL` only. | Small fix |
+| Look-alike names (T17) | No warning for names that look the same in other scripts. | Later |
 | Settle Up format | Built from a recalled column list. Decimal commas are refused. | Owner: sample export |
 | Restore on another server | A JSON restore with provider rates fails where the server has no rate history for those dates. Fix: a larger worker `backfillDays`. | Operator note |
 | Abandoned imports | Events of a cancelled import stay in the log and count toward the quota. | Accepted |

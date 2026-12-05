@@ -13,6 +13,7 @@ import {
   syncOutbox,
   type ImportDeps,
 } from '../export/run-import';
+import { countedPlanBytes } from './batch-bytes';
 import { checkImportCapacity, type ImportCapacity } from './capacity';
 import { clearJob, loadJob, saveJob, type ImportJob } from './job';
 
@@ -154,7 +155,12 @@ export async function startImport(
     members: plan.counts.membersCreated,
   };
   // Before anything is saved or sent: an import that cannot fit would stop part way with 413.
-  const capacity = await checkImportCapacity(job.groupId, plan.events.length, db);
+  const capacity = await checkImportCapacity(
+    job.groupId,
+    plan.events.length,
+    db,
+    countedPlanBytes(plan),
+  );
   if (!capacity.fits) {
     return {
       outcome: 'refused',

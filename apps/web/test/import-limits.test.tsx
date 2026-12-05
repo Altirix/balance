@@ -1,4 +1,4 @@
-import { MAX_EXPORT_EVENTS } from '@balance/schema';
+import { DEFAULT_MAX_BATCH_BYTES, MAX_EXPORT_EVENTS } from '@balance/schema';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,14 +6,20 @@ import { getDb } from '../src/db/schema';
 import { defaultSyncRound } from '../src/features/export/run-import';
 import {
   checkImportCapacity,
+  countedEventBytes,
+  countedPlanBytes,
+  planTooLarge,
   discardImport,
   loadJob,
   NO_ROOM_CODE,
   OPEN_LIMIT_CODE,
   startImport,
+  type ImportFile,
+  type ImportRunner,
 } from '../src/features/import';
 import { loadOutbox } from '../src/group/local';
 import { en } from '../src/i18n/en';
+import { PreviewStep } from '../src/screens/import/PreviewStep';
 import { RunStep } from '../src/screens/import/RunStep';
 import { resetAll } from './helpers';
 import { fixtureText, planOf, seedWorld } from './import-support';
@@ -183,6 +189,31 @@ describe('messages of the run step', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(en.splitwise.run.refusedSize);
   });
 
+  it('words BATCH_SIZE_LIMIT as a file that is too large, not as an app fault', () => {
+    show({ ...stopped, code: 'BATCH_SIZE_LIMIT' });
+    const text = screen.getByRole('alert').textContent ?? '';
+    expect(text).toMatch(/too large for one import/);
+    expect(text).toMatch(/Split it into smaller files/);
+  });
+
+  it('shows the too-large message when the byte cap stopped the run', () => {
+    show({
+      ...stopped,
+      refused: 0,
+      code: NO_ROOM_CODE,
+      noRoom: {
+        fits: false,
+        tooLarge: true,
+        bytes: DEFAULT_MAX_BATCH_BYTES + 1,
+        byteLimit: DEFAULT_MAX_BATCH_BYTES,
+        used: 10,
+        adding: 40,
+        limit: 100_000,
+      },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(en.splitwise.run.tooLarge);
+  });
+
   it('gives BATCH_OPEN_LIMIT its own message', () => {
     show({ ...stopped, code: 'BATCH_OPEN_LIMIT' });
     expect(screen.getByRole('alert')).toHaveTextContent(en.splitwise.run.refusedLimit);
@@ -193,10 +224,88 @@ describe('messages of the run step', () => {
       ...stopped,
       refused: 0,
       code: NO_ROOM_CODE,
-      noRoom: { fits: false, used: 99_990, adding: 40, limit: 100_000 },
+      noRoom: {
+        fits: false,
+        tooLarge: false,
+        bytes: 0,
+        byteLimit: DEFAULT_MAX_BATCH_BYTES,
+        used: 99_990,
+        adding: 40,
+        limit: 100_000,
+      },
     });
     expect(screen.getByRole('alert')).toHaveTextContent(
       en.splitwise.run.noRoom(99_990, 40, 100_000),
     );
+  });
+});
+
+describe('batch byte cap before the first push', () => {
+  it('counts a payload like the server: JSON bytes times 4/3 rounded up, plus 400', () => {
+    // {"a":"é"} is 10 bytes in UTF-8: 10 * 4 / 3 = 13.33, rounded up to 14.
+    expect(countedEventBytes({ a: 'é' })).toBe(14 + 400);
+    expect(countedEventBytes({})).toBe(Math.ceil((2 * 4) / 3) + 400);
+  });
+
+  it('leaves the commit event out of the sum', async () => {
+    const w = await seedWorld();
+    const plan = await planOf(w, fixtureText('payments'));
+    const body = plan.events.slice(0, -1).reduce((n, e) => n + countedEventBytes(e.payload), 0);
+    expect(countedPlanBytes(plan)).toBe(body);
+    expect(planTooLarge(plan)).toBe(false);
+    expect(planTooLarge(plan, body)).toBe(false);
+    expect(planTooLarge(plan, body - 1)).toBe(true);
+  });
+
+  it('flags a batch over the cap and fits one at exactly the cap', async () => {
+    const w = await seedWorld();
+    serve(w, 40);
+    expect(
+      await checkImportCapacity(w.groupId, 10, getDb(), DEFAULT_MAX_BATCH_BYTES),
+    ).toMatchObject({ fits: true, tooLarge: false });
+    expect(
+      await checkImportCapacity(w.groupId, 10, getDb(), DEFAULT_MAX_BATCH_BYTES + 1),
+    ).toMatchObject({ fits: false, tooLarge: true, byteLimit: DEFAULT_MAX_BATCH_BYTES });
+  });
+
+  it('stops startImport before anything is saved or sent when the batch is too large', async () => {
+    const w = await seedWorld();
+    const posts = serve(w, 40);
+    const plan = await planOf(w, fixtureText('payments'));
+    // Make one payload huge so the counted bytes pass the cap.
+    const events = plan.events.map((e, i) =>
+      i === 0 ? { ...e, payload: { ...e.payload, pad: 'x'.repeat(DEFAULT_MAX_BATCH_BYTES) } } : e,
+    ) as typeof plan.events;
+    const result = await startImport({ ...plan, events });
+    expect(result.outcome).toBe('refused');
+    expect(result.code).toBe(NO_ROOM_CODE);
+    expect(result.noRoom).toMatchObject({ tooLarge: true });
+    expect(posts).toEqual([]);
+    expect(await loadJob(w.groupId)).toBeNull();
+    expect(await loadOutbox(w.groupId)).toEqual([]);
+  });
+});
+
+describe('preview of a plan that is too large', () => {
+  it('shows the message early, and not for a plan that fits', async () => {
+    const w = await seedWorld();
+    const plan = await planOf(w, fixtureText('payments'));
+    const view = (tooLarge: boolean) => (
+      <MemoryRouter>
+        <PreviewStep
+          runner={{} as ImportRunner}
+          file={{} as ImportFile}
+          input={null}
+          baseCurrency="GBP"
+          plan={plan}
+          onPlan={() => {}}
+          tooLarge={tooLarge}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(view(false));
+    expect(screen.queryByText(en.splitwise.preview.tooLarge)).not.toBeInTheDocument();
+    rerender(view(true));
+    expect(screen.getByRole('alert')).toHaveTextContent(en.splitwise.preview.tooLarge);
   });
 });

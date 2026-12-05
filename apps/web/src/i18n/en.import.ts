@@ -172,6 +172,8 @@ export const splitwise = {
     ready: 'The check passed. The balances match the file.',
     notReady: 'The import is blocked.',
     import: 'Import',
+    tooLarge:
+      'This file is too large for one import. Split it into smaller files and import them one after another.',
     importHint:
       'This adds the entries to the group for everyone. You can undo the whole import later in the activity log.',
   },
@@ -190,7 +192,9 @@ export const splitwise = {
     refusedLimit:
       'This group already has unfinished imports on the server. Cancel this import, wait a moment, and try again.',
     refusedSize:
-      'This import has more entries than the server accepts in one import. Nothing was added to the group. Import a smaller file.',
+      'This file is too large for one import. Nothing was added to the group. Split it into smaller files and import them one after another.',
+    tooLarge:
+      'This file is too large for one import. Split it into smaller files and import them one after another.',
     noRoom: (used: number, adding: number, limit: number) =>
       `This import does not fit. The group already holds about ${used} entries, the import adds ${adding}, and a group holds at most ${limit}. Nothing was sent. Import a smaller file, or use a new group.`,
     retry: 'Try again',
@@ -205,6 +209,22 @@ export const splitwise = {
     undoHint: 'To undo the whole import, open the activity log and tap "Undo import".',
     openActivity: 'Open the activity log',
     openBalances: 'See the balances',
+  },
+  openBatch: {
+    title: 'An import is not finished',
+    body: (who: string, when: string) =>
+      `${who} started an import ${when} that was never finished. It is not shown in the group, and it takes one of the few places for imports.`,
+    whoUnknown: 'A member',
+    whenUnknown: 'earlier',
+    close: 'Close unfinished import',
+    confirmTitle: 'Close this import?',
+    confirmBody:
+      'The entries of this import stay hidden and the import cannot be continued. Nothing in the group changes.',
+    confirm: 'Close import',
+    keep: 'Keep it',
+    closing: 'Closing',
+    closed: 'The import was closed.',
+    failed: 'Could not close the import. Try again.',
   },
   controls: {
     next: 'Next',
