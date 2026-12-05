@@ -337,7 +337,7 @@ export function prepareBatchRollback(
     base_version: batch.version,
     author_kind: 'member',
     author_member_id: newId(),
-    device_id: 'preview',
+    device_id: 'preview-device',
     batch_id: null,
     client_ts: new Date().toISOString(),
     schema_version: 1,

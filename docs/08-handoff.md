@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M4 wave 1 verified. Wave 2 running.
+Last update: 2026-12-05, M4 wave 1 verified. Wave 2 was stopped by a usage limit with four units in flight.
 
 ## 1. Where the work is
 
@@ -39,7 +39,10 @@ All units are done and verified, except M3-02 (second rate provider), which wait
 | M4-07, M4-14, M4-08, M4-11 | Splitwise parser, fixtures, mapping to events, balance tests | Opus | Done, verified | Nothing |
 | M4-04, M4-05, M4-06 | CSV export, print view for PDF (D32), JSON export and restore | Sonnet | Done, verified | Nothing |
 | M4-10 | Group delete, tombstone, retention job, warning banner | Opus | Done, verified | Nothing |
-| M4-09 | Import wizard with preview. Also: import batch over several pushes, server check of rate confirmations (S3). | Sonnet and Opus | In flight, wave 2 | Verify or redo |
+| M4-09 | Import wizard with preview (`apps/web/src/screens/import`, `features/import`) | Sonnet | In flight, stopped part way | Finish from the files in the tree |
+| M4-09b | Server rules: import batch over several pushes with `import.committed` last and an event count check; server check of confirmed rates (S3) | Opus | In flight, stopped part way | Finish from the files in the tree |
+| M4-15 | Settle Up CSV import in core (`packages/core/src/import/settleup`), same `ImportPlan` as Splitwise, plus `detectImportSource`. The owner asked for it. The file format is not confirmed: ask the owner for a sample export. | Opus | In flight, stopped part way | Finish, then add the source choice to the wizard |
+| DOC-09 | `docs/09-application-architecture.md`: the application as built. The owner asked for it. Also fix the stale status line in `README.md`. | Sonnet | In flight, stopped part way | Finish, check claims against the code |
 | M4-12 | Playwright: export, import, delete | Sonnet | Not started, wave 2 | After M4-09 and M4-10 |
 | M4-13 | Security review of import parsing and deletion | Opus | Not started | Last. Fix every High finding. |
 
