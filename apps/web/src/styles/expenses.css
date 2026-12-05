@@ -970,3 +970,8 @@ form:has(:is(input, select, textarea):focus) .form-actions {
 .screen-top--action h1 {
   font-size: var(--text-lg);
 }
+
+/* Focus and scrolling into view keep clear of the save bar and the navigation under it. */
+html:has(.form-actions) {
+  scroll-padding-bottom: calc(var(--size-nav) + 5rem + env(safe-area-inset-bottom));
+}
