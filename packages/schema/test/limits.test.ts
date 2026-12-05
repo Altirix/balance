@@ -295,3 +295,10 @@ describe('import and rate check bounds (security review M4-13)', () => {
     expect(l.DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT).toBeLessThanOrEqual(100);
   });
 });
+
+describe('stored event byte count (shared by the API and the import wizard)', () => {
+  it('holds the ratio and the row overhead that the server counts with', () => {
+    expect(l.PAYLOAD_STORAGE_RATIO).toEqual([4, 3]);
+    expect(l.EVENT_ROW_OVERHEAD_BYTES).toBe(400);
+  });
+});

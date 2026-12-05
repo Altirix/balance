@@ -211,6 +211,22 @@ export const MAX_OPEN_BATCH_MAX_AGE_DAYS = 365;
 export const DEFAULT_MAX_BATCH_BYTES = 32 * 1024 * 1024;
 
 /**
+ * How the server counts the stored bytes of one event (`eventStorageBytes` in the API): the
+ * payload as compact JSON times this ratio (numerator, denominator), rounded up, plus
+ * `EVENT_ROW_OVERHEAD_BYTES`. The API counts with it and the import wizard of the web app
+ * predicts with it, so the two never drift apart. jsonb takes about a third more bytes than the
+ * compact JSON text.
+ */
+export const PAYLOAD_STORAGE_RATIO = [4, 3] as const;
+
+/**
+ * Fixed bytes that the server adds for each stored event: the tuple header, about fifteen fixed
+ * columns, the payload hash, and the four index entries of an event. Measured, see
+ * `apps/api/src/security/quota.ts`. Groups made before this rule used 256 and are not recounted.
+ */
+export const EVENT_ROW_OVERHEAD_BYTES = 400;
+
+/**
  * Counted bytes of staged batch events that cost one unit of the batch commit budgets (T1). A
  * commit costs `max(event_count, staged bytes / this)` units, at most `MAX_IMPORT_BATCH_EVENTS`.
  * So a batch of a few very wide events costs as much as its work, not as its count.
