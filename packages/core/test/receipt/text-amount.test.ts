@@ -29,12 +29,20 @@ describe('parseAmountWord: decimal marks and separators (R1)', () => {
     expect(word(text)).toBe(minor);
   });
 
-  it.each(['12.5', '12.500', '12', '1,234', '1.234', '12..50', '.50', '12.', '1,23.45', '12,3456.00'])(
-    '%s is no amount with 2 decimals',
-    (text) => {
-      expect(word(text)).toBeNull();
-    },
-  );
+  it.each([
+    '12.5',
+    '12.500',
+    '12',
+    '1,234',
+    '1.234',
+    '12..50',
+    '.50',
+    '12.',
+    '1,23.45',
+    '12,3456.00',
+  ])('%s is no amount with 2 decimals', (text) => {
+    expect(word(text)).toBeNull();
+  });
 
   it('reads zero-decimal currencies: digits, thousands, and a .00 ending', () => {
     expect(word('980', 0)).toBe(980);
@@ -117,11 +125,19 @@ describe('parseAmountWord: OCR letters in a number (R1)', () => {
   });
 
   it('reads a leading S before a digit as the dollar sign', () => {
-    expect(parseAmountWord('S3.99', 2, MARKS)).toEqual({ minor: 399, corrected: false, code: null });
+    expect(parseAmountWord('S3.99', 2, MARKS)).toEqual({
+      minor: 399,
+      corrected: false,
+      code: null,
+    });
   });
 
   it('keeps a flag letter after a full number instead of reading it as a digit', () => {
-    expect(parseAmountWord('12.50B', 2, MARKS)).toEqual({ minor: 1250, corrected: false, code: null });
+    expect(parseAmountWord('12.50B', 2, MARKS)).toEqual({
+      minor: 1250,
+      corrected: false,
+      code: null,
+    });
     expect(parseAmountWord('12.50S', 2, MARKS)?.minor).toBe(1250);
   });
 

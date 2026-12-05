@@ -66,37 +66,11 @@
       "line": 9
     }
   ],
-  "item_lines": [
-    [
-      2
-    ],
-    [
-      3
-    ],
-    [
-      4
-    ],
-    [
-      5
-    ],
-    [
-      7
-    ]
-  ],
+  "item_lines": [[2], [3], [4], [5], [7]],
   "confidence": {
     "mean": 78,
-    "low_lines": [
-      3,
-      9
-    ],
-    "check_items": [
-      0,
-      1
-    ],
-    "check_lines": [
-      2,
-      3,
-      9
-    ]
+    "low_lines": [3, 9],
+    "check_items": [0, 1],
+    "check_lines": [2, 3, 9]
   }
 }

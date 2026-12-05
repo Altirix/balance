@@ -373,7 +373,12 @@ function nameLetters(words: readonly string[]): number {
 }
 
 /** Item from label words and the line amount: quantity forms read, name cleaned. */
-function itemShape(words: readonly string[], amount: TextAmount, exponent: number, locale: PreparedLocale): RowShape {
+function itemShape(
+  words: readonly string[],
+  amount: TextAmount,
+  exponent: number,
+  locale: PreparedLocale,
+): RowShape {
   let name = words;
   let quantity = 1;
   let unit: number | null = null;

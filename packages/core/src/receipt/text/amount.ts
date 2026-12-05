@@ -51,7 +51,7 @@ const SYMBOLS = new Set([
 const SYMBOL_CODES: Readonly<Record<string, string>> = {
   '£': 'GBP',
   '€': 'EUR',
-  '円': 'JPY',
+  円: 'JPY',
   '₹': 'INR',
 };
 
@@ -71,6 +71,11 @@ const CONFUSABLE: Readonly<Record<string, string>> = {
 
 function isDigit(ch: string | undefined): boolean {
   return ch !== undefined && ch >= '0' && ch <= '9';
+}
+
+function hasDigit(text: string): boolean {
+  for (const ch of text) if (isDigit(ch)) return true;
+  return false;
 }
 
 function isUpper(ch: string | undefined): boolean {
@@ -318,9 +323,12 @@ export function trailingAmount(
   let start = j;
   if (amount === null && j >= 1) {
     const prev = words[j - 1] ?? '';
+    // The left part must hold a real digit; its last character may be an OCR letter (`12B .50`).
+    const lastLeft = prev[prev.length - 1] ?? '';
+    const leftNumber = (isDigit(lastLeft) || CONFUSABLE[lastLeft] !== undefined) && hasDigit(prev);
     const joins =
-      ((word.startsWith('.') || word.startsWith(',')) && isDigit(prev[prev.length - 1])) ||
-      ((prev.endsWith('.') || prev.endsWith(',')) && isDigit(word[0]));
+      ((word.startsWith('.') || word.startsWith(',')) && leftNumber) ||
+      ((prev.endsWith('.') || prev.endsWith(',')) && isDigit(word[0]) && hasDigit(prev));
     if (joins) {
       amount = parseAmountWord(prev + word, exponent, marks);
       start = j - 1;
