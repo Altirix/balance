@@ -133,6 +133,32 @@ describe('upload queue', () => {
     expect((await outboxTypes()).filter((t) => t === 'attachment.added')).toHaveLength(1);
   });
 
+  it('tries nothing while the device is offline, and puts back a photo a reload left uploading', async () => {
+    const expenseId = await pendingExpense(g);
+    const photo = await photoFor(expenseId);
+    // A reload or a closed tab during an upload attempt left the photo in `uploading`.
+    await getDb().attachments.update(photo.id, { state: 'uploading' });
+    const upload = vi.fn(ok);
+    const offline = () => false;
+
+    const result = await runUploadQueue(g.groupId, { upload, scheduleRetry, isOnline: offline });
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(result).toEqual({ uploaded: 0, failed: 0, waiting: 1, stopped: 'network' });
+    const row = await stateOf(photo.id);
+    expect(row?.state).toBe('queued');
+    expect(row?.data.attempts).toBe(0);
+    expect(row?.data.retry_at).toBeNull();
+    // No timer: the sync engine runs the queue after its first pull when the connection is back.
+    expect(retries).toHaveLength(0);
+    expect(await outboxTypes()).toEqual(['expense.created']);
+
+    const back = await runUploadQueue(g.groupId, { upload, scheduleRetry, isOnline: () => true });
+    expect(back.uploaded).toBe(1);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect((await stateOf(photo.id))?.state).toBe('uploaded');
+  });
+
   it('uploads again and queues the same event when the server says the file is missing (S5)', async () => {
     const expenseId = await pendingExpense(g);
     const photo = await photoFor(expenseId);

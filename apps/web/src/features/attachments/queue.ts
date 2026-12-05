@@ -28,6 +28,12 @@ export interface QueueDeps {
   random?: () => number;
   /** Called with the delay when a retry is wanted. Default: a timer that runs the queue again. */
   scheduleRetry?: (groupId: string, delayMs: number) => void;
+  /** False when the device has no connection. Default: `navigator.onLine`. */
+  isOnline?: () => boolean;
+}
+
+function browserOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
 }
 
 /** What one run did, for tests and the screen. */
@@ -211,8 +217,9 @@ async function update(
  * errors, 5xx and 429 keep the photo queued with a backoff; 413, 415, 422 and 409 fail it for
  * good; a full instance keeps it queued with a notice; 401 and 403 leave it queued (the sync
  * engine finds out the same and stops, and its Held and PIN handling decides what comes next).
- * Safe to run twice at once and after a crash: the server treats the same ID and hash as a
- * no-op, and the event ID is fixed.
+ * With no connection it only tidies up (old drafts, refused events, a photo left `uploading` by a
+ * closed tab) and tries nothing. Safe to run twice at once and after a crash: the server treats
+ * the same ID and hash as a no-op, and the event ID is fixed.
  */
 export async function runUploadQueue(groupId: string, deps: QueueDeps = {}): Promise<QueueResult> {
   const db = deps.db ?? getDb();
@@ -231,6 +238,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
   const now = deps.now ?? (() => Date.now());
   const random = deps.random ?? Math.random;
   const schedule = deps.scheduleRetry ?? defaultSchedule;
+  const isOnline = deps.isOnline ?? browserOnline;
   const result: QueueResult = { ...EMPTY };
 
   const group = await db.groups.get(groupId);
@@ -256,6 +264,14 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
     });
   rows.sort((a, b) => a.data.created_at - b.data.created_at);
   if (rows.length === 0) return result;
+  // With no connection, no attempt and no timer: a photo never reads `uploading` while offline,
+  // so a reload or a closed tab cannot leave it there. The sync engine runs the queue again after
+  // its first pull when the connection is back (`withUploads`).
+  if (!isOnline()) {
+    result.waiting = rows.length;
+    result.stopped = 'network';
+    return result;
+  }
 
   const state = await loadState(groupId, db);
   const deviceId = await getDeviceId(db);
