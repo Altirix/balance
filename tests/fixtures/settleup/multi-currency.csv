@@ -1,0 +1,6 @@
+Who paid,Amount,Currency,For whom,Split amounts,Purpose,Category,Date & time,Exchange rate,Converted amount,Type,Receipt
+Ana,200.00,EUR,Ana;Ben,100.00;100.00,Museum,🎟️,2026-07-01 10:00:00,0.85,170.00,expense,https://example.com/r/1.jpg
+Ben,4800,JPY,Ana;Ben,2400;2400,Ramen,🍜,2026-07-02 10:00:00,0.0052,24.96,expense,
+Ana,50.000,KWD,Ana;Ben,,Taxi,🚕,2026-07-03 10:00:00,,,expense,https://example.com/r/2.jpg
+Ben,30.00,GBP,Ana,30.00,Ben pays Ana,,2026-07-04,1,30.00,transfer,
+Ana,10.00,USD,Ben,10.00,Book,,2026-07-05,0.7891234567891,7.89,expense,

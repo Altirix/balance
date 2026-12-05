@@ -265,24 +265,46 @@ function readRow(r: Reader, members: Members): SettleUpRow {
   const line = r.record.line;
   const date = settleUpDate(cellOf(r, 'dateTime'));
   if (date === null) {
-    rowError('DATE_INVALID', 'The date is not a valid date and time', line, r.columns.dateTime ?? null);
+    rowError(
+      'DATE_INVALID',
+      'The date is not a valid date and time',
+      line,
+      r.columns.dateTime ?? null,
+    );
   }
   const typeText = cellOf(r, 'type').trim().toLowerCase();
   const type: SettleUpRowType | null =
-    typeText === '' ? 'expense' : (['expense', 'transfer', 'income'] as const).find((t) => t === typeText) ?? null;
+    typeText === ''
+      ? 'expense'
+      : ((['expense', 'transfer', 'income'] as const).find((t) => t === typeText) ?? null);
   if (type === null) {
-    rowError('TYPE_UNKNOWN', 'The type is not expense, transfer, or income', line, r.columns.type ?? null);
+    rowError(
+      'TYPE_UNKNOWN',
+      'The type is not expense, transfer, or income',
+      line,
+      r.columns.type ?? null,
+    );
   }
   const currency = cellOf(r, 'currency').trim();
   if (!isCurrencyCode(currency)) {
-    rowError('CURRENCY_UNKNOWN', 'The currency is not a known ISO 4217 code', line, r.columns.currency ?? null);
+    rowError(
+      'CURRENCY_UNKNOWN',
+      'The currency is not a known ISO 4217 code',
+      line,
+      r.columns.currency ?? null,
+    );
   }
   const exponent = currencyExponent(currency);
   const payerNames = namesOf(r, 'whoPaid');
   const participantNames = namesOf(r, 'forWhom');
   const paid = amountsOf(r, 'amount', exponent);
   if (paid.length !== payerNames.length) {
-    rowError('LIST_INVALID', 'The amounts do not match the payers one to one', line, r.columns.amount ?? null);
+    rowError(
+      'LIST_INVALID',
+      'The amounts do not match the payers one to one',
+      line,
+      r.columns.amount ?? null,
+    );
   }
   const split = amountsOf(r, 'splitAmounts', exponent);
   if (split.length !== 0 && split.length !== participantNames.length) {
@@ -299,7 +321,12 @@ function readRow(r: Reader, members: Members): SettleUpRow {
     rowError('AMOUNT_SIGNS_MIXED', 'A row mixes positive and negative amounts', line, null);
   }
   if (paidSign !== 0 && split.length !== 0 && splitSign === 0) {
-    rowError('SPLIT_INVALID', 'All split amounts are 0 but the amount is not', line, r.columns.splitAmounts ?? null);
+    rowError(
+      'SPLIT_INVALID',
+      'All split amounts are 0 but the amount is not',
+      line,
+      r.columns.splitAmounts ?? null,
+    );
   }
   return {
     line,
@@ -318,7 +345,10 @@ function readRow(r: Reader, members: Members): SettleUpRow {
   };
 }
 
-function decode(input: string | Uint8Array, limits: CsvLimits): string | ImportIssue<FileIssueCode> {
+function decode(
+  input: string | Uint8Array,
+  limits: CsvLimits,
+): string | ImportIssue<FileIssueCode> {
   if (typeof input === 'string') return input;
   if (input.length > limits.maxBytes) {
     return issue('FILE_TOO_LARGE', 'The file is larger than the import limit');
@@ -328,7 +358,10 @@ function decode(input: string | Uint8Array, limits: CsvLimits): string | ImportI
 }
 
 /** First non-blank record of a CSV text, or null when the CSV layer stops or the file is empty. */
-export function firstRecord(input: string | Uint8Array, limits: CsvLimits = CSV_LIMITS): CsvRecord | null {
+export function firstRecord(
+  input: string | Uint8Array,
+  limits: CsvLimits = CSV_LIMITS,
+): CsvRecord | null {
   const text = decode(input, limits);
   if (typeof text !== 'string') return null;
   const csv = parseCsv(text, limits);
@@ -393,7 +426,11 @@ export function parseSettleUpCsv(
       if (members.list.length > MAX_MEMBERS_PER_GROUP) {
         return {
           ok: false,
-          error: issue('TOO_MANY_MEMBERS', 'The file has more people than a group can have', record.line),
+          error: issue(
+            'TOO_MANY_MEMBERS',
+            'The file has more people than a group can have',
+            record.line,
+          ),
         };
       }
     } catch (error) {
@@ -402,7 +439,11 @@ export function parseSettleUpCsv(
       if (rowErrors.length > MAX_IMPORT_ROW_ERRORS) {
         return {
           ok: false,
-          error: issue('TOO_MANY_ROW_ERRORS', 'The file has too many rows with problems', record.line),
+          error: issue(
+            'TOO_MANY_ROW_ERRORS',
+            'The file has too many rows with problems',
+            record.line,
+          ),
         };
       }
     }

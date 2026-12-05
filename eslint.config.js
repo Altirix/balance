@@ -1,6 +1,82 @@
+import { builtinModules } from 'node:module';
+import path from 'node:path';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+
+// Layering rules (docs/02-architecture.md section 2, docs/09-application-architecture.md section 2).
+// The allowed workspace dependency graph is also checked by tools/ci/test/layering.test.ts.
+//
+//   schema  imports no workspace package
+//   core    imports only @balance/schema, and has no I/O, no clock, no random
+//   api     imports core and schema (never web or worker)
+//   worker  imports the API only through @balance/api/store
+//   web     never imports @balance/api or @balance/worker
+//   nothing imports another package by a relative path
+//
+// Rules apply to `src` folders. Test code and the e2e harness are looser (see the end of the file).
+
+const message = (text) => ({ message: text });
+
+/** Import pattern for every workspace package except the allowed ones. `allowedRe` is the inside of a negative lookahead. */
+function workspaceExcept(allowedRe, why) {
+  return { regex: `^@balance/(?!${allowedRe})`, ...message(why) };
+}
+
+// Node built-ins, with and without the `node:` prefix.
+const NODE_BUILTINS = [
+  ...new Set(
+    builtinModules.filter((name) => !name.startsWith('_')).flatMap((n) => [n, `node:${n}`]),
+  ),
+].map((name) => ({ name, ...message('packages/core has no I/O: no Node built-in modules.') }));
+
+// A rule that finds a relative import that leaves the package folder, such as
+// `../../../apps/worker/src/index.ts` or `../../core/src/index.ts`. Package root = the first two
+// path segments (`apps/api`, `packages/core`, `tests/e2e`, ...).
+const LAYERING_PLUGIN = {
+  rules: {
+    'no-cross-package-relative': {
+      meta: {
+        type: 'problem',
+        schema: [
+          {
+            type: 'object',
+            properties: { allow: { type: 'array', items: { type: 'string' } } },
+            additionalProperties: false,
+          },
+        ],
+        messages: {
+          cross:
+            'Relative import leaves its package ({{from}} to {{to}}). Import the package by name, for example @balance/core.',
+        },
+      },
+      create(context) {
+        const root = process.cwd();
+        const file = path.relative(root, context.filename).split(path.sep).join('/');
+        const packageOf = (rel) => rel.split('/').slice(0, 2).join('/');
+        const allow = new Set(context.options[0]?.allow ?? []);
+        const check = (node, source) => {
+          if (typeof source !== 'string' || !source.startsWith('.')) return;
+          const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), source));
+          if (packageOf(target) === packageOf(file)) return;
+          if (allow.has(`${file} -> ${target}`)) return;
+          context.report({
+            node,
+            messageId: 'cross',
+            data: { from: packageOf(file), to: packageOf(target) },
+          });
+        };
+        return {
+          ImportDeclaration: (node) => check(node, node.source.value),
+          ExportAllDeclaration: (node) => check(node, node.source.value),
+          ExportNamedDeclaration: (node) => node.source && check(node, node.source.value),
+          ImportExpression: (node) =>
+            node.source.type === 'Literal' && check(node, node.source.value),
+        };
+      },
+    },
+  },
+};
 
 export default tseslint.config(
   {
@@ -9,4 +85,151 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
+
+  // No relative import across package roots, anywhere in the workspace.
+  {
+    files: ['{apps,packages,tools,tests}/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
+    plugins: { layering: LAYERING_PLUGIN },
+    rules: {
+      'layering/no-cross-package-relative': [
+        'error',
+        {
+          allow: [
+            // The e2e harness runs the worker tick in process. The worker has no HTTP entry, so
+            // the harness reads its source by path. This is the one allowed path. Keep it short.
+            'tests/e2e/harness/server.ts -> apps/worker/src/index.ts',
+            'tests/e2e/harness/server.ts -> apps/worker/src/rates/index.ts',
+          ],
+        },
+      ],
+    },
+  },
+
+  // packages/schema: no workspace package.
+  {
+    files: ['packages/schema/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [workspaceExcept([], 'packages/schema imports no workspace package.')] },
+      ],
+    },
+  },
+
+  // packages/core: only @balance/schema. No I/O, no clock, no random.
+  // Time and ids come in as arguments. Today the code of core already does this, so the rules
+  // are errors. `new Date(value)` with an argument is pure and stays allowed.
+  {
+    files: ['packages/core/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: NODE_BUILTINS,
+          patterns: [
+            workspaceExcept(['@balance/schema'], 'packages/core imports only @balance/schema.'),
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'fetch',
+          'XMLHttpRequest',
+          'WebSocket',
+          'EventSource',
+          'process',
+          'Buffer',
+          'require',
+          'crypto',
+          'performance',
+          'localStorage',
+          'sessionStorage',
+          'indexedDB',
+          'navigator',
+          'document',
+          'window',
+          'console',
+        ].map((name) => ({
+          name,
+          message: 'packages/core is pure: no I/O, no clock, no random. Pass values in.',
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+          message: 'packages/core does not read the clock. Pass the time in as an argument.',
+        },
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: 'packages/core does not read the clock. Pass the time in as an argument.',
+        },
+        {
+          selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+          message: 'packages/core has no random. Pass ids and random values in.',
+        },
+      ],
+    },
+  },
+
+  // apps/api: core and schema only (and its own files).
+  {
+    files: ['apps/api/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            workspaceExcept(
+              ['@balance/core', '@balance/schema'],
+              'apps/api imports only @balance/core and @balance/schema. Never web or worker.',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+
+  // apps/worker: the API only through @balance/api/store.
+  {
+    files: ['apps/worker/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@balance/api',
+              ...message('The worker imports the API only through @balance/api/store.'),
+            },
+          ],
+          patterns: [
+            workspaceExcept(
+              ['@balance/core', '@balance/schema', '@balance/api/store'],
+              'The worker imports the API only through @balance/api/store. Never web.',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+
+  // apps/web: never the API or the worker.
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            workspaceExcept(
+              ['@balance/core', '@balance/schema'],
+              'apps/web never imports @balance/api or @balance/worker.',
+            ),
+          ],
+        },
+      ],
+    },
+  },
 );

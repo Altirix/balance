@@ -1,0 +1,4 @@
+Who paid,Amount,Currency,For whom,Split amounts,Purpose,Category,Date & time,Exchange rate,Converted amount,Type,Receipt
+Ana,60.00,GBP,Ana;Ben;Cleo,20.00;20.00;20.00,Dinner,🍔,2026-03-01 19:30:00,1,60.00,expense,
+Ben,10.00,GBP,Ana;Ben;Cleo,3.34;3.33;3.33,Coffee,☕,2026-03-02 08:00:00,1,10.00,expense,
+Cleo,25.50,GBP,Ana;Cleo,,Taxi,🚕,2026-03-03T22:10:00Z,,,expense,

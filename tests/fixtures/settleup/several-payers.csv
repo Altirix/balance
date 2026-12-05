@@ -1,0 +1,6 @@
+Who paid,Amount,Currency,For whom,Split amounts,Purpose,Category,Date & time,Type
+Ana;Ben,60.00;30.00,EUR,Ana;Ben;Cleo,30.00;30.00;30.00,Groceries,🛒,2026-04-01 10:00:00,expense
+Ben;Cleo,10.00;5.00,EUR,Ana;Ben;Cleo;Dan,5.00;5.00;5.00;5.00,Split does not add up,,2026-04-02 10:00:00,expense
+Dan,9.00,EUR,Cleo,9.00,Dan pays for Cleo,,2026-04-03,expense
+Ana,12.00,EUR,Ana,12.00,Ana pays for herself,,2026-04-04,expense
+Ana,1.00,EUR,Ana;Ben;Cleo,1;1;1,Weights not amounts,,2026-04-05,expense

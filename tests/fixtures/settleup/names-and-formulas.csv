@@ -1,0 +1,6 @@
+﻿who paid, AMOUNT ,Currency,For Whom,Split Amounts,Purpose,Category,Date and time,Type,Notes
+"=cmd|' /C calc'!A0",30.00,GBP,"=cmd|' /C calc'!A0;Smith, Jo;@SUM(1)",,"=HYPERLINK(""http://x"")",,2026-10-01 09:00,expense,note one
+"Smith, Jo",12.00,GBP,"Ana ""Q"";@SUM(1)",6.00;6.00,"+1+1",🍕,2026-10-02,expense,
+"Ana ""Q""",3.00,GBP,"Smith, Jo",,"line one
+line two",,2026-10-03T08:00:00.123+02:00,transfer,
+-x-,1.00,GBP,"-x-;Ana ""Q""",,  ,,2026-10-04,expense,

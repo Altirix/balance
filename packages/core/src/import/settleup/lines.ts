@@ -30,13 +30,17 @@ export function settleUpRowLines(row: SettleUpRow): SettleUpRowLines {
   for (const p of row.paid) total += p;
   const paid = row.payers.map((member, i) => ({ member, amount: row.paid[i] as number }));
   const split = row.splitAmounts;
-  const weights =
-    split === null ? row.participants.map(() => 1) : split.map((v) => Math.abs(v));
+  const weights = split === null ? row.participants.map(() => 1) : split.map((v) => Math.abs(v));
   let splitSum = 0;
   for (const v of split ?? []) splitSum += v;
   const adjusted = split !== null && splitSum !== total;
   if (total === 0) {
-    return { total, paid, owed: row.participants.map((member) => ({ member, amount: 0 })), adjusted };
+    return {
+      total,
+      paid,
+      owed: row.participants.map((member) => ({ member, amount: 0 })),
+      adjusted,
+    };
   }
   const parts = allocate(total, keys(row.participants.length), weights);
   const owed = row.participants.map((member, i) => ({ member, amount: parts[i] as number }));

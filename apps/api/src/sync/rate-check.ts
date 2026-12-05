@@ -15,8 +15,7 @@ export const RATE_MISMATCH_REASON =
   'This rate is not the provider rate that the server has for this date.';
 
 /** Fixed reason of a push result for a provider rate that the server cannot give yet (S3). */
-export const RATE_UNAVAILABLE_REASON =
-  'The server has no final provider rate for this date yet.';
+export const RATE_UNAVAILABLE_REASON = 'The server has no final provider rate for this date yet.';
 
 const MS_PER_DAY = 86_400_000;
 
