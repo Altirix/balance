@@ -33,7 +33,7 @@ export type {
   SettlementRecord,
 } from './state';
 export { getRecord } from './records';
-export { closesOpenBatch, isBatchMemberEvent } from './apply/batch';
+export { checkBatchCommit, closesOpenBatch, isBatchMemberEvent } from './apply/batch';
 export {
   expenseMemberIds,
   splitMemberIds,

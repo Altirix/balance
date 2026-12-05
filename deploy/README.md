@@ -10,6 +10,7 @@
 | `config/security-headers.caddy` | Strict CSP and other security headers. Imported by the Caddyfile. |
 | `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API at start. |
 | `config/api.env.example` | Template for API settings, including the proxy hop count. |
+| `config/migrate.env.example` | Template for the migration job: only `DATABASE_URL`. |
 | `config/minio.env.example` | Template for object storage settings. |
 | `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch, attachment clean up. |
 | `config/web.env.example` | Template for Caddy: the site address (your domain) and the API upstream. |
@@ -17,6 +18,7 @@
 | `config/minio.env` | Real object storage settings. Not committed. |
 | `config/worker.env` | Real worker settings. Not committed. |
 | `config/api.env` | Real API settings. Not committed. |
+| `config/migrate.env` | Real migration job settings. Not committed. |
 | `config/web.env` | Real Caddy settings. Not committed. |
 
 ## Not tested
@@ -24,7 +26,8 @@
 | Fact | Detail |
 |---|---|
 | Images | Never built. The machine that wrote `deploy/Dockerfile` has no Docker daemon. |
-| Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. |
+| Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. The stack was never built or run, also after the port change below. |
+| Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary on the machine). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
 | What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
 | What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
 
@@ -45,7 +48,10 @@ Please run the build and the start below once, and report what failed.
 | Node | `node:22-alpine`, pinned by digest. Same major version as `.nvmrc`. |
 | Source is part of the image | A code change needs `docker compose build`. The old setup mounted the checkout. |
 | Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
-| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. Caddy keeps only `NET_BIND_SERVICE`. |
+| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. |
+| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret. The script reads the whole API configuration, so compose sets harmless values for `API_PORT` and the storage driver. |
+| Caddy admin | The admin API is off (`admin off`). The health check asks `http://127.0.0.1:8080/healthz`. |
+| Request size | Caddy refuses a `/v1` body over 3 MB (the largest API body is a 2 MiB photo). |
 
 ## Start
 
@@ -55,11 +61,12 @@ You need Docker with Compose v2. Run these commands from the repository root. Co
 cp config/postgres.env.example config/postgres.env
 cp config/minio.env.example config/minio.env
 cp config/api.env.example config/api.env
+cp config/migrate.env.example config/migrate.env
 cp config/worker.env.example config/worker.env
 cp config/web.env.example config/web.env
 ```
 
-Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env` and `worker.env`, and the same MinIO password in both `OBJECT_STORAGE_SECRET_KEY` lines. Then build the images:
+Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env`, and the same MinIO password in both `OBJECT_STORAGE_SECRET_KEY` lines. Then build the images:
 
 ```bash
 docker compose -f deploy/compose.yaml build
@@ -98,7 +105,7 @@ docker compose -f deploy/compose.yaml down
 
 | Port | Service | Published |
 |---|---|---|
-| 80, 443, 443/udp | `web` (Caddy) | Yes, on all addresses |
+| 80, 443, 443/udp (host) | `web` (Caddy) | Yes, on all addresses. Inside the container Caddy listens on 8080, 8443, and 8443/udp. |
 | 8787 | `api` | No. Only Caddy reaches it. |
 | 5432 | `postgres` | No |
 | 9000, 9001 | `minio` | No |

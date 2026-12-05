@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import {
+  DEFAULT_MAX_BATCH_BYTES,
   DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
+  DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
+  DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
+  DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT,
   DEFAULT_RETENTION_INACTIVE_MONTHS,
   DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
@@ -9,7 +13,10 @@ import {
   DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
+  MAX_IMPORT_BATCH_EVENTS,
+  MAX_OPEN_BATCH_MAX_AGE_DAYS,
   MAX_OPEN_BATCHES_PER_GROUP,
+  MAX_PUSH_EVENTS,
   MAX_UPLOAD_BODY_DEADLINE_SECONDS,
   MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   MAX_RETENTION_MAX_DELETES_PER_TICK,
@@ -326,6 +333,28 @@ export const DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP = 52_428_800;
 export const DEFAULT_GROUP_DELETE_PER_GROUP = { max: 5, windowSeconds: 3600 } as const;
 /** Default of `rate.groupDeletePerIp`. */
 export const DEFAULT_GROUP_DELETE_PER_IP = { max: 10, windowSeconds: 3600 } as const;
+/**
+ * Defaults of the batch commit budgets (security review M4-13, T1), in work units: one staged
+ * event, or `BATCH_COMMIT_UNIT_BYTES` counted bytes of staged events, whichever is more. Optional
+ * in the file. Two of the largest imports fit in one hour for each group. They have buckets of
+ * their own, so imports never use the push budget.
+ */
+export const DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP = {
+  max: 2 * MAX_IMPORT_BATCH_EVENTS,
+  windowSeconds: 3600,
+} as const;
+/** Default of `rate.batchCommitEventsPerIp`. */
+export const DEFAULT_BATCH_COMMIT_EVENTS_PER_IP = {
+  max: 4 * MAX_IMPORT_BATCH_EVENTS,
+  windowSeconds: 3600,
+} as const;
+/**
+ * A batch commit budget must hold the largest batch (`MAX_IMPORT_BATCH_EVENTS`), or a legal import
+ * could never commit.
+ */
+const CommitBudget = Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
+  message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
+});
 /** Default of `sync.maxClientClockAheadSeconds`: one day. */
 export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
 
@@ -395,6 +424,7 @@ export const DEFAULT_RETENTION_LIMITS = {
   warningDays: DEFAULT_RETENTION_WARNING_DAYS,
   maxDeletesPerTick: DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
   maxClockSkewSeconds: DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
+  maxDueSharePercent: DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT,
 } as const;
 const R = DEFAULT_RETENTION_LIMITS;
 /** The `retention` section. The warning period must be shorter than the inactive period. */
@@ -412,6 +442,7 @@ const RetentionLimitsSchema = z
     maxClockSkewSeconds: positiveInt
       .max(MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS)
       .default(R.maxClockSkewSeconds),
+    maxDueSharePercent: positiveInt.max(100).default(R.maxDueSharePercent),
   })
   .refine((r) => r.warningDays < r.inactiveMonths * 28, {
     message: 'warningDays must be shorter than inactiveMonths',
@@ -438,6 +469,8 @@ const LimitsSchema = z.strictObject({
     ratesPerIp: Budget.default({ ...DEFAULT_RATES_PER_IP }),
     groupDeletePerGroup: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_GROUP }),
     groupDeletePerIp: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_IP }),
+    batchCommitEventsPerGroup: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP }),
+    batchCommitEventsPerIp: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP }),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
@@ -452,12 +485,22 @@ const LimitsSchema = z.strictObject({
     maxOpenBatchesPerGroup: positiveInt
       .max(MAX_OPEN_BATCHES_PER_GROUP)
       .default(DEFAULT_MAX_OPEN_BATCHES_PER_GROUP),
+    openBatchMaxAgeDays: positiveInt
+      .max(MAX_OPEN_BATCH_MAX_AGE_DAYS)
+      .default(DEFAULT_OPEN_BATCH_MAX_AGE_DAYS),
+    maxBatchBytes: positiveInt.default(DEFAULT_MAX_BATCH_BYTES),
   }),
   sync: z
     .strictObject({
       maxClientClockAheadSeconds: positiveInt.default(DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS),
+      maxRateLookupsPerPush: positiveInt
+        .max(MAX_PUSH_EVENTS)
+        .default(DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH),
     })
-    .default({ maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS }),
+    .default({
+      maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS,
+      maxRateLookupsPerPush: DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
+    }),
   stream: StreamLimitsSchema.default({ ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } }),
   upload: UploadLimitsSchema.default({ ...DEFAULT_UPLOAD_LIMITS }),
   retention: RetentionLimitsSchema.default({ ...DEFAULT_RETENTION_LIMITS }),
@@ -491,6 +534,8 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     ratesPerIp: { ...DEFAULT_RATES_PER_IP },
     groupDeletePerGroup: { ...DEFAULT_GROUP_DELETE_PER_GROUP },
     groupDeletePerIp: { ...DEFAULT_GROUP_DELETE_PER_IP },
+    batchCommitEventsPerGroup: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP },
+    batchCommitEventsPerIp: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP },
   },
   quota: {
     maxEventsPerGroup: 100_000,
@@ -503,8 +548,13 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     maxAttachmentsPerGroup: DEFAULT_MAX_ATTACHMENTS_PER_GROUP,
     maxAttachmentBytesPerGroup: DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP,
     maxOpenBatchesPerGroup: DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
+    openBatchMaxAgeDays: DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
+    maxBatchBytes: DEFAULT_MAX_BATCH_BYTES,
   },
-  sync: { maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS },
+  sync: {
+    maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS,
+    maxRateLookupsPerPush: DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
+  },
   stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },
   upload: { ...DEFAULT_UPLOAD_LIMITS },
   retention: { ...DEFAULT_RETENTION_LIMITS },

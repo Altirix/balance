@@ -1,0 +1,52 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ESLint } from 'eslint';
+import { describe, expect, it } from 'vitest';
+
+// Proof for the purity rules of packages/core in eslint.config.js (security review T12). Each
+// snippet is linted as a file of packages/core/src with the real config.
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const FILE = resolve(ROOT, 'packages/core/src/probe.ts');
+
+async function rulesHit(code: string, filePath = FILE): Promise<string[]> {
+  const eslint = new ESLint({ cwd: ROOT });
+  const [result] = await eslint.lintText(code, { filePath });
+  return (result?.messages ?? [])
+    .map((m) => m.ruleId)
+    .filter((id): id is string => id !== null && id.startsWith('no-restricted'));
+}
+
+describe('core purity lint rules', () => {
+  const refused: [string, string][] = [
+    ['dynamic import', "export const load = () => import('node:fs');"],
+    ['globalThis.fetch', 'export const f = () => globalThis.fetch;'],
+    ['globalThis.crypto', 'export const c = () => globalThis.crypto;'],
+    ['self', 'export const s = () => self;'],
+    ['global', 'export const g = () => global;'],
+    ['computed Date member', "export const n = () => Date['now']();"],
+    ['computed Math member', "export const r = () => Math['random']();"],
+    ['setTimeout', 'export const t = () => setTimeout(() => undefined, 1);'],
+    ['setInterval', 'export const t = () => setInterval(() => undefined, 1);'],
+    ['setImmediate', 'export const t = () => setImmediate(() => undefined);'],
+    ['clearTimeout', 'export const t = () => clearTimeout(undefined);'],
+    ['queueMicrotask', 'export const t = () => queueMicrotask(() => undefined);'],
+    ['Date.now (still refused)', 'export const n = () => Date.now();'],
+    ['fetch (still refused)', "export const f = () => fetch('/');"],
+  ];
+
+  it.each(refused)('refuses %s in packages/core', async (_name, code) => {
+    expect((await rulesHit(code)).length).toBeGreaterThan(0);
+  });
+
+  it('allows pure code: new Date(value), Math.max, a dotted Date member', async () => {
+    const code = 'export const d = (v: number) => new Date(v).getTime() + Math.max(1, 2);';
+    expect(await rulesHit(code)).toEqual([]);
+  });
+
+  it('does not apply the core rules to other packages', async () => {
+    const web = resolve(ROOT, 'apps/web/src/probe.ts');
+    expect(await rulesHit('export const t = () => setTimeout(() => undefined, 1);', web)).toEqual(
+      [],
+    );
+  });
+});

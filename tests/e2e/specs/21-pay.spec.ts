@@ -37,7 +37,9 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   await expect(b.page.getByLabel('Amount to send')).toHaveValue('16.00');
 
   // Ana saved her details a moment ago, so the notice shows, with an alert role (T2).
-  const changed = b.page.getByRole('alert').filter({ hasText: 'Payment details changed by Ana on' });
+  const changed = b.page
+    .getByRole('alert')
+    .filter({ hasText: 'Payment details changed by Ana on' });
   await expect(changed).toContainText('Check them with Ana before you pay.');
 
   // The links hold the amount. The test reads the href and never opens the outside site.

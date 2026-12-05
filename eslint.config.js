@@ -186,7 +186,7 @@ export default tseslint.config(
         },
         {
           // `Date['now']()` and `Math['random']()` skip the member rules above.
-          selector: "MemberExpression[computed=true][object.name=/^(Date|Math)$/]",
+          selector: 'MemberExpression[computed=true][object.name=/^(Date|Math)$/]',
           message: 'packages/core reads no clock and no random. Do not index Date or Math.',
         },
       ],

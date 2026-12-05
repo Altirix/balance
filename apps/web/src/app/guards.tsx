@@ -21,10 +21,6 @@ export function RequireMember() {
       return <Navigate to={session.group.deleted_held === true ? '/deleted' : '/who'} replace />;
     case 'ready':
       // A deleted group that still holds unsent changes shows only the deleted screen (T7).
-      return session.group.deleted_held === true ? (
-        <Navigate to="/deleted" replace />
-      ) : (
-        <Outlet />
-      );
+      return session.group.deleted_held === true ? <Navigate to="/deleted" replace /> : <Outlet />;
   }
 }

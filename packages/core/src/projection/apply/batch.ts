@@ -46,8 +46,11 @@ const BATCH_EVENT_TYPES: ReadonlySet<EventType> = new Set<EventType>(
   [...CREATE_EVENT_TYPES].filter((t) => t !== 'group.created' && t !== 'import.committed'),
 );
 
+/** Author and device fields of an event. */
+type Sender = Pick<AppliedEvent, 'device_id' | 'author_kind' | 'author_member_id'>;
+
 /** True when two events have the same author and device (one batch, one sender). */
-function sameSender(a: AppliedEvent, b: AppliedEvent): boolean {
+function sameSender(a: Sender, b: Sender): boolean {
   return (
     a.device_id === b.device_id &&
     a.author_kind === b.author_kind &&
@@ -95,14 +98,16 @@ export function stageBatchEvent(state: Draft, event: AppliedEvent): void {
 }
 
 /**
- * Applies `import.committed`: applies the staged batch events in order, then adds the batch.
- * The commit must come last, from the author and device of the batch, and `event_count` must
- * equal the staged events, so a part of a batch never becomes visible.
+ * The cheap checks of `import.committed`, before any staged event applies: the batch ID, the
+ * count, and the sender. Throws `BATCH_INVALID`. The server runs it before it charges the work of
+ * a commit (security review M4-13, T1); `commitBatch` runs it first.
  */
-export function commitBatch(
-  state: Draft,
-  event: AppliedEventOf<'import.committed'>,
-  applyDirect: ApplyDirect,
+export function checkBatchCommit(
+  state: ProjectionState,
+  event: Sender &
+    Pick<AppliedEvent, 'id' | 'entity_id' | 'batch_id'> & {
+      readonly payload: { readonly event_count: number };
+    },
 ): void {
   const batchId = event.entity_id;
   if (event.batch_id !== null && event.batch_id !== batchId) {
@@ -124,6 +129,21 @@ export function commitBatch(
       event.id,
     );
   }
+}
+
+/**
+ * Applies `import.committed`: applies the staged batch events in order, then adds the batch.
+ * The commit must come last, from the author and device of the batch, and `event_count` must
+ * equal the staged events, so a part of a batch never becomes visible.
+ */
+export function commitBatch(
+  state: Draft,
+  event: AppliedEventOf<'import.committed'>,
+  applyDirect: ApplyDirect,
+): void {
+  checkBatchCommit(state, event);
+  const batchId = event.entity_id;
+  const staged = state.stagedBatches[batchId] ?? [];
   state.unstage(batchId);
   const entities: EntityRef[] = [];
   for (const e of staged) {

@@ -17,12 +17,12 @@ export interface TakeResult {
 
 /** One token bucket for each key, kept in memory only. */
 export interface RateLimiter {
-  /** Uses one token. Not allowed when the bucket is empty. */
-  take(key: string): TakeResult;
-  /** Reads the bucket without using a token. */
-  check(key: string): TakeResult;
-  /** Gives one token back, up to the capacity. For work that turned out not to count. */
-  refund(key: string): void;
+  /** Uses `cost` tokens (default 1). Not allowed when the bucket holds fewer. */
+  take(key: string, cost?: number): TakeResult;
+  /** Reads the bucket without using a token: would a take of `cost` tokens pass? */
+  check(key: string, cost?: number): TakeResult;
+  /** Gives `cost` tokens back (default 1), up to the capacity. For work that did not count. */
+  refund(key: string, cost?: number): void;
   /** Fills the bucket of a key again (forgets it). */
   reset(key: string): void;
   /** Number of keys tracked now. Never above the cap. */
@@ -77,9 +77,11 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     return b === undefined ? capacity : refilled(b, t);
   }
 
-  function verdict(tokens: number): TakeResult {
-    if (tokens >= 1) return { allowed: true, retryAfterSeconds: 0 };
-    const seconds = Math.ceil((1 - tokens) / perMs / 1000);
+  function verdict(tokens: number, cost: number): TakeResult {
+    if (tokens >= cost) return { allowed: true, retryAfterSeconds: 0 };
+    // A cost above the capacity never fits: the caller must refuse such a request on its own.
+    const wanted = Math.min(cost, capacity);
+    const seconds = Math.ceil((wanted - tokens) / perMs / 1000);
     return { allowed: false, retryAfterSeconds: Math.max(1, seconds) };
   }
 
@@ -97,16 +99,16 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   }
 
   return {
-    check(key) {
+    check(key, cost = 1) {
       const t = now();
-      return noRoom(key, t) ?? verdict(read(key, t));
+      return noRoom(key, t) ?? verdict(read(key, t), cost);
     },
-    take(key) {
+    take(key, cost = 1) {
       const t = now();
       const full = noRoom(key, t);
       if (full !== null) return full;
       const tokens = read(key, t);
-      const result = verdict(tokens);
+      const result = verdict(tokens, cost);
       if (!result.allowed) return result;
       buckets.delete(key); // re-insert so the Map order is least recently used first
       if (buckets.size >= maxKeys) {
@@ -118,14 +120,14 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
           buckets.delete(oldest.value);
         }
       }
-      buckets.set(key, { tokens: tokens - 1, at: t });
+      buckets.set(key, { tokens: tokens - cost, at: t });
       return result;
     },
-    refund(key) {
+    refund(key, cost = 1) {
       const b = buckets.get(key);
       if (b === undefined) return;
       const t = now();
-      const tokens = Math.min(capacity, refilled(b, t) + 1);
+      const tokens = Math.min(capacity, refilled(b, t) + cost);
       if (tokens >= capacity) buckets.delete(key);
       else buckets.set(key, { tokens, at: t });
     },
@@ -136,21 +138,21 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   };
 }
 
-/** One bucket to use: a limiter and the key in it. */
-export type BucketRef = readonly [limiter: RateLimiter, key: string];
+/** One bucket to use: a limiter, the key in it, and the tokens to take (default 1). */
+export type BucketRef = readonly [limiter: RateLimiter, key: string, cost?: number];
 
 /**
- * Takes one token from each bucket, or from none. The checks and the takes run in one
+ * Takes the tokens from each bucket (one, or the cost of the entry), or from none. The checks and the takes run in one
  * synchronous step, so no other request can run between them (F16). The first empty bucket, in
  * the given order, decides the refusal. Put the cheapest to abuse first (the IP), so a refused
  * request never uses a token of a bucket that others share (the group).
  */
 export function takeAll(buckets: readonly BucketRef[]): TakeResult {
-  for (const [limiter, key] of buckets) {
-    const r = limiter.check(key);
+  for (const [limiter, key, cost] of buckets) {
+    const r = limiter.check(key, cost);
     if (!r.allowed) return r;
   }
-  for (const [limiter, key] of buckets) limiter.take(key);
+  for (const [limiter, key, cost] of buckets) limiter.take(key, cost);
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
@@ -271,6 +273,21 @@ export interface RateLimits {
    */
   chargeAuthFailure(c: Context): TakeResult;
   /**
+   * Reads the failed-auth budget of the request IP without using a token (security review M4-13,
+   * T9). A request whose IP has spent it gets 429 before any further database read.
+   */
+  checkAuthFailure(c: Context): TakeResult;
+  /**
+   * Takes `units` of import commit work from the IP and the group budgets
+   * (`batchCommitEventsPerIp`, `batchCommitEventsPerGroup`), in one step, or none (M4-13, T1).
+   * Buckets of their own, never the push buckets.
+   */
+  takeCommitWork(c: Context, groupId: string, units: number): TakeResult;
+  /** Gives commit work units back, for a commit that turned out to be a stored repeat. */
+  refundCommitWork(c: Context, groupId: string, units: number): void;
+  /** Most units that one push may take: the smaller capacity of the two commit budgets. */
+  commitWorkCapacity: number;
+  /**
    * Holds what a PIN request needs before its slow scrypt work, in this order (M2-14 R1):
    *
    * | Step | Refused with |
@@ -346,6 +363,8 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const uploadIp = make(limits.uploadPerIp);
   const deleteGroup = make(limits.groupDeletePerGroup);
   const deleteIp = make(limits.groupDeletePerIp);
+  const commitGroup = make(limits.batchCommitEventsPerGroup);
+  const commitIp = make(limits.batchCommitEventsPerIp);
   const pinGate = createWorkGate(limits.pinHashSlots);
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
@@ -385,6 +404,24 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
       // take is atomic. An empty bucket refuses and stays empty.
       return authFail.take(clientIpKey(c, trustedProxyHops));
     },
+    checkAuthFailure(c) {
+      return authFail.check(clientIpKey(c, trustedProxyHops));
+    },
+    takeCommitWork(c, groupId, units) {
+      // The IP first, so a refused IP never uses the budget that the whole group shares.
+      return takeAll([
+        [commitIp, clientIpKey(c, trustedProxyHops), units],
+        [commitGroup, groupId, units],
+      ]);
+    },
+    refundCommitWork(c, groupId, units) {
+      commitIp.refund(clientIpKey(c, trustedProxyHops), units);
+      commitGroup.refund(groupId, units);
+    },
+    commitWorkCapacity: Math.min(
+      limits.batchCommitEventsPerGroup.max,
+      limits.batchCommitEventsPerIp.max,
+    ),
     reservePinWork(c, groupId, kind) {
       // The slot first: a request refused for load uses no budget.
       const slot = pinGate.enter();
