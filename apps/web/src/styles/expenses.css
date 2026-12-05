@@ -534,9 +534,13 @@ select.input {
 .expense-list {
   list-style: none;
   margin: 0;
-  padding: 0 0 calc(var(--size-touch) + var(--space-5));
+  padding: 0 0 var(--space-4);
   display: grid;
   gap: var(--space-2);
+}
+
+.button--block + .expense-list {
+  margin-top: var(--space-3);
 }
 
 .expense-row {
@@ -588,20 +592,6 @@ select.input {
 
 .expense-row__badges .badge {
   margin-left: 0;
-}
-
-.fab {
-  position: fixed;
-  right: var(--space-4);
-  bottom: calc(var(--size-nav) + var(--space-4) + env(safe-area-inset-bottom));
-  z-index: 9;
-  min-height: 52px;
-  width: max-content;
-  white-space: nowrap;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
-  gap: var(--space-2);
 }
 
 .empty {
@@ -684,4 +674,22 @@ select.input {
 
 .split-row__who--static {
   cursor: default;
+}
+
+/* Split editor actions: one group. Save as preset is a secondary line, then Cancel and Apply. */
+.split-actions {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.split-actions__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-2);
+}
+
+.split-actions__main .button {
+  width: 100%;
+  text-align: center;
 }

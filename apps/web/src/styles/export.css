@@ -1,12 +1,45 @@
 /* Export, restore, and print view (F13). Tokens only. No inline styles (CSP). */
-.export__ranges {
-  display: flex;
-  flex-wrap: wrap;
+.export {
+  gap: var(--space-5);
+}
+
+.export > section.stack {
+  gap: var(--space-3);
+}
+
+.export h1,
+.export h2,
+.export p {
+  margin: 0;
+}
+
+.export h2 {
+  font-size: var(--text-lg);
+}
+
+/* Action buttons: one full-width column, equal heights. */
+.export .button-row {
+  display: grid;
   gap: var(--space-2);
 }
 
+.export p > .button,
+.export .button-row > .button {
+  display: flex;
+  width: 100%;
+}
+
+.export__ranges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.export__range:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .export__range {
-  flex: 1 1 auto;
   min-height: var(--size-touch);
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);

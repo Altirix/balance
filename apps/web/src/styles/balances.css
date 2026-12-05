@@ -177,6 +177,12 @@
   font-weight: 700;
 }
 
+.transfer-card__amount {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .transfer-card__text {
   flex: 1;
   min-width: 0;
@@ -200,37 +206,6 @@
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 700;
-}
-
-/* Floating add-expense button, above the bottom navigation. */
-.fab {
-  position: fixed;
-  right: var(--space-4);
-  bottom: calc(var(--size-nav) + var(--space-4) + env(safe-area-inset-bottom));
-  z-index: 9;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
-  text-decoration: none;
-}
-
-.fab__plus {
-  position: relative;
-  width: 22px;
-  height: 22px;
-  background:
-    linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat,
-    linear-gradient(currentColor, currentColor) center / 3px 100% no-repeat;
-}
-
-.button.balances__settle {
-  /* Keep the floating add button off the Settle up button. */
-  width: calc(100% - 72px);
 }
 
 /* Payments */
@@ -325,4 +300,13 @@
 
 .confirm__title {
   font-weight: 700;
+}
+
+/* The share note is a live region: when empty it stays in the page but takes no room. */
+.balances__note:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
 }

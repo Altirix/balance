@@ -264,33 +264,35 @@ export function SplitEditor(props: SplitEditorProps) {
 
       <p className="field__hint">{s.rounding}</p>
 
-      {props.onSavePreset !== undefined &&
-      (draft.method === 'percent' || draft.method === 'weight') ? (
-        <SavePresetBox
-          canSave={canApply}
-          onSave={(name) => {
-            const split = evaluation.split;
-            if (split?.method !== 'percent' && split?.method !== 'weight') {
-              return Promise.resolve(t.presets.saveAs.unavailable);
-            }
-            return props.onSavePreset?.(name, split) ?? Promise.resolve(null);
-          }}
-        />
-      ) : null}
+      <div className="split-actions">
+        {props.onSavePreset !== undefined &&
+        (draft.method === 'percent' || draft.method === 'weight') ? (
+          <SavePresetBox
+            canSave={canApply}
+            onSave={(name) => {
+              const split = evaluation.split;
+              if (split?.method !== 'percent' && split?.method !== 'weight') {
+                return Promise.resolve(t.presets.saveAs.unavailable);
+              }
+              return props.onSavePreset?.(name, split) ?? Promise.resolve(null);
+            }}
+          />
+        ) : null}
 
-      <div className="button-row button-row--end">
-        <button type="button" className="button button--secondary" onClick={props.onCancel}>
-          {s.cancel}
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={!canApply}
-          aria-describedby="split-status"
-          onClick={apply}
-        >
-          {s.apply}
-        </button>
+        <div className="split-actions__main">
+          <button type="button" className="button button--secondary" onClick={props.onCancel}>
+            {s.cancel}
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={!canApply}
+            aria-describedby="split-status"
+            onClick={apply}
+          >
+            {s.apply}
+          </button>
+        </div>
       </div>
     </section>
   );

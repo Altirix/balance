@@ -73,9 +73,14 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
           {s.shareLink}
         </button>
       </header>
-      <p role="status" className="field__hint">
+      <p role="status" className="field__hint balances__note">
         {shareNote}
       </p>
+      {view.hasExpenses ? (
+        <Link className="button button--block" to="/group/add">
+          <span aria-hidden="true">+</span>&nbsp;{s.addExpense}
+        </Link>
+      ) : null}
       {openReceipts.length > 0 ? (
         <Link
           className="receipt-home-notice"
@@ -95,10 +100,6 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
           </Link>
         </div>
       )}
-
-      <Link className="fab" to="/group/add" aria-label={s.addExpense}>
-        <span aria-hidden="true" className="fab__plus" />
-      </Link>
     </section>
   );
 }
@@ -150,7 +151,7 @@ function Populated({ view, scope }: { view: BalanceView; scope: ActionScope }) {
             {view.method === 'greedy' ? (
               <p className="field__hint">{s.greedyNote(EXACT_MEMBER_LIMIT)}</p>
             ) : null}
-            <Link className="button button--block balances__settle" to="/group/settle">
+            <Link className="button button--secondary button--block" to="/group/settle">
               {s.settleUp}
             </Link>
           </>
