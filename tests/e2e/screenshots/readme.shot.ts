@@ -2,7 +2,14 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT } from '../harness/paths.ts';
-import { addDays, escapeRegExp, openTab, parseLink, type GroupLink } from '../support/app.ts';
+import {
+  addDays,
+  escapeRegExp,
+  openTab,
+  parseLink,
+  pickCategory,
+  type GroupLink,
+} from '../support/app.ts';
 
 /**
  * Takes the screenshots of the README at phone size (390 x 844, device scale factor 2) and
@@ -145,7 +152,7 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   await page.getByLabel('Description').fill(e.title);
   await page.getByLabel('Paid by').selectOption({ label: e.paidBy });
   await page.getByLabel('Date').fill(e.day);
-  await page.locator('label.chip', { hasText: e.category }).click();
+  await pickCategory(page, e.category);
   if (e.skip !== undefined || e.percent !== undefined) {
     await page.getByRole('button', { name: 'Edit split' }).click();
     if (e.percent !== undefined) {
@@ -316,7 +323,7 @@ test('README screenshots', async ({ browser }) => {
   await page.getByLabel('Description').fill('Dinner at Taberna do Mar');
   await page.getByLabel('Paid by').selectOption({ label: 'Tiago' });
   await page.getByLabel('Date').fill(day(4));
-  await page.locator('label.chip', { hasText: 'Eating out' }).click();
+  await pickCategory(page, 'Eating out');
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Item' }).click();
   const lines = [
@@ -383,8 +390,8 @@ test('README screenshots', async ({ browser }) => {
     category: 'Entertainment',
     day: end,
   });
-  // Scrolled to the category chips and the split card below them.
-  await shot(page, '02-add-expense', { scrollTo: 'Category', offset: 90 });
+  // The compact category row and the split card, with the fields above them.
+  await shot(page, '02-add-expense', { scrollTo: 'Amount', offset: 80 });
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Percent' }).click();
   const percents = { Marta: '40', Tiago: '20', Ines: '20', Jonas: '20' };
@@ -494,7 +501,7 @@ test('README screenshots', async ({ browser }) => {
     await flat.page.getByLabel('Amount', { exact: true }).fill(bill.amount);
     await flat.page.getByLabel('Description').fill(bill.title);
     await flat.page.locator('label.chip', { hasText: bill.every }).click();
-    await flat.page.locator('label.chip', { hasText: bill.category }).click();
+    await pickCategory(flat.page, bill.category);
     await flat.page.getByLabel('First date').fill(bill.first);
     await flat.page.getByRole('button', { name: 'Save recurring bill' }).click();
     await expect(flat.page.getByText(`The recurring bill ${bill.title} was saved.`)).toBeVisible();

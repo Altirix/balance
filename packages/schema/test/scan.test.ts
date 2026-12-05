@@ -85,9 +85,71 @@ describe('scanModelJsonSchema', () => {
     expect(schema.type).toBe('object');
     expect(schema.additionalProperties).toBe(false);
     expect(Object.keys(schema.properties as object).sort()).toEqual(
-      ['currency', 'discount', 'items', 'service', 'tax', 'tax_included', 'tip', 'total'].sort(),
+      [
+        'currency',
+        'discount',
+        'item_count',
+        'items',
+        'savings',
+        'service',
+        'tax',
+        'tax_included',
+        'tax_summary',
+        'tip',
+        'total',
+      ].sort(),
     );
     expect(schema.required).toEqual(['items']);
+  });
+});
+
+describe('scan tax fields (04 section 3.11)', () => {
+  it('reads line codes, a tax summary, the item count, and savings from the model', () => {
+    const answer = {
+      ...good,
+      items: [
+        { name: 'Dates', line_price: '8.99', tax_code: 'Z' },
+        { name: 'Coupon', line_price: '-4.50', tax_code: 'Z' },
+      ],
+      tax_summary: [{ code: 'A', rate: '20.00%', net: '163.74', tax: '32.74', gross: null }],
+      item_count: 45,
+      savings: '50.00',
+    };
+    expect(ScanModelOutput.safeParse(answer).success).toBe(true);
+    expect(
+      ScanModelOutput.safeParse({ ...answer, tax_summary: [{ code: 'A', url: 'x' }] }).success,
+    ).toBe(false);
+  });
+
+  it('checks the draft tax groups, line codes, and coupons', () => {
+    const draft = {
+      currency: 'GBP',
+      items: [
+        {
+          name: 'Dates',
+          quantity: 1,
+          unit_minor: null,
+          line_minor: 899,
+          tax_code: 'Z',
+          coupon_minor: 450,
+        },
+      ],
+      tax_minor: 0,
+      tip_minor: 0,
+      discount_minor: 0,
+      total_minor: 449,
+      tax_groups: [{ code: 'Z', rate: '0', net_minor: 449, tax_minor: 0 }],
+      item_count: 1,
+      savings_minor: 450,
+    };
+    expect(ScanDraft.safeParse(draft).success).toBe(true);
+    expect(ScanDraft.safeParse({ ...draft, tax_groups: [{ code: 'Z' }] }).success).toBe(false);
+    expect(
+      ScanDraft.safeParse({ ...draft, tax_groups: [draft.tax_groups[0], draft.tax_groups[0]] })
+        .success,
+    ).toBe(false);
+    const bad = { ...draft.items[0], tax_code: 'z' };
+    expect(ScanDraft.safeParse({ ...draft, items: [bad] }).success).toBe(false);
   });
 });
 

@@ -356,18 +356,41 @@ describe('expenses list', () => {
   });
 });
 
+const pk = en.categories.picker;
+
 describe('category picker', () => {
-  it('lists the 16 seed categories with icons, starts on Other, and stores the entity ID', async () => {
+  const trigger = (name: string) =>
+    screen.getByRole('button', { name: `Category: ${name}, change` });
+
+  it('is one compact row, starts on Other, and lists every category only when opened', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    const group = screen.getByRole('group', { name: e.form.category });
-    const radios = within(group).getAllByRole('radio');
-    expect(radios).toHaveLength(DEFAULT_CATEGORIES.length);
-    expect(within(group).getByRole('radio', { name: /Other/ })).toBeChecked();
-    expect(group).toHaveTextContent('🍕');
+    const row = screen.getByRole('group', { name: e.form.category });
+    expect(trigger('Other')).toHaveTextContent('Other');
+    expect(trigger('Other')).toHaveAttribute('aria-expanded', 'false');
+    // Up to 4 quick picks (first defaults, no history), none of them the chosen one.
+    const quick = within(within(row).getByRole('group', { name: pk.quick })).getAllByRole('button');
+    expect(quick.length).toBeLessThanOrEqual(4);
+    expect(within(row).queryAllByRole('radio')).toHaveLength(0);
 
-    await userEvent.click(within(group).getByRole('radio', { name: /Eating out/ }));
+    await userEvent.click(trigger('Other'));
+    const list = screen.getByRole('radiogroup', { name: pk.chooser(e.form.category) });
+    expect(within(list).getAllByRole('radio')).toHaveLength(DEFAULT_CATEGORIES.length);
+    expect(within(list).getByRole('radio', { name: /Other/ })).toBeChecked();
+    expect(list).toHaveTextContent('🍕');
+    // 16 defaults is above the search threshold.
+    expect(screen.getByRole('searchbox', { name: pk.search })).toBeVisible();
+  });
+
+  it('stores the entity ID of the picked category and closes the chooser', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await amountField();
+    await userEvent.click(trigger('Other'));
+    await userEvent.click(screen.getByRole('radio', { name: /Eating out/ }));
+    expect(screen.queryByRole('radiogroup', { name: pk.chooser(e.form.category) })).toBeNull();
+    expect(trigger('Eating out')).toHaveFocus();
     await userEvent.type(await amountField(), '20');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Lunch');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
@@ -375,6 +398,43 @@ describe('category picker', () => {
     const [event] = await outboxEvents();
     if (event?.type !== 'expense.created') throw new Error('expected a created expense');
     expect(event.payload.category_id).toBe(categoryById('eating-out').entityId);
+  });
+
+  it('filters by search, moves with arrow keys, and Escape closes without a change', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await amountField();
+    const user = userEvent.setup();
+    await user.click(trigger('Other'));
+    await user.type(screen.getByRole('searchbox', { name: pk.search }), 'eat');
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Eating out'),
+    ]);
+    await user.clear(screen.getByRole('searchbox', { name: pk.search }));
+    await user.type(screen.getByRole('searchbox', { name: pk.search }), 'zzz');
+    expect(screen.getByText(pk.noMatch)).toBeVisible();
+    await user.clear(screen.getByRole('searchbox', { name: pk.search }));
+
+    // Arrow keys move the focus, Enter picks.
+    const other = screen.getByRole('radio', { name: /Other/ });
+    other.focus();
+    await user.keyboard('{Home}');
+    expect(screen.getAllByRole('radio')[0]).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getAllByRole('radio')[1]).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(trigger('Other')).toHaveFocus();
+
+    await user.click(trigger('Other'));
+    await user.click(screen.getByRole('button', { name: pk.close }));
+    expect(trigger('Other')).toHaveFocus();
+    await user.click(trigger('Other'));
+    await user.keyboard('{Home}{Enter}');
+    expect(screen.getByRole('button', { name: /^Category: .*, change$/ })).not.toHaveAccessibleName(
+      'Category: Other, change',
+    );
   });
 
   it('shows the icon and name in the list and on the detail screen', async () => {

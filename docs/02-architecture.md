@@ -160,7 +160,7 @@ Zod schemas and their types, plus small runtime helpers. `index.ts` loads `zod-c
 | `group-delete.ts` | Delete and keep requests, typed name check, status codes |
 | `rates.ts` | `/rates` query and response. Range at most 120 days. Cache age 900 s. |
 | `attachment-upload.ts` | Upload header, error codes, side limit |
-| `scan.ts` | `ScanDraft`, job and status responses, failure reasons, the JSON schema the model must follow |
+| `scan.ts` | `ScanDraft` (with tax codes, coupons, tax groups), job and status responses, failure reasons, the JSON schema the model must follow |
 | `categories.ts`, `currencies.ts` | Fixed category list, currency list |
 | `export.ts` | Export file format `balance-export`, version 1 |
 | `zod-config.ts` | Turns off the Zod code generation path. A strict CSP then sees no `new Function` (D24). |
@@ -173,7 +173,7 @@ Pure functions only. The client and the server share them.
 |---|---|---|
 | `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
 | `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
-| `receipt` | Scan draft to item split expense, tap-to-assign, receipt text parser | `receiptDraftFromScan`, `parseReceiptText`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments` |
+| `receipt` | Scan draft to item split expense, tap-to-assign, receipt text parser, tax codes and tax groups | `receiptDraftFromScan`, `parseReceiptText`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon` |
 | `projection` | Fold of events into state, rollback plan, rate claims | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
 | `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
 | `simplify` | Fewest transfers (D16) | `simplifyDebts`, `greedyTransfers`, `exactTransfers` |
@@ -1245,6 +1245,18 @@ The answer is never run, fetched, or sent on. The member reviews the draft, and 
 The draft shape is `ScanDraft` in `packages/schema/src/scan.ts`: currency, items, tax, tip, discount, service, total, and warnings.
 Warnings include `total_mismatch`, `total_missing`, `item_price_invalid`, `item_amount_outlier`, `currency_differs`, and `tax_included_unknown`.
 The scan draft is not an event.
+
+Tax data (prompt version 3, [04 Algorithms](04-algorithms.md) section 3.11):
+
+| Part | Rule |
+|---|---|
+| Model output | Each item may have `tax_code`. A coupon is its own item with a negative price, right after its item. `tax_summary` holds rows `{code, rate, net, tax, gross}`. `item_count` and `savings` are as printed. |
+| Draft items | `tax_code` (cleaned, 1 to 4 letters or digits) and `coupon_minor`. A negative line goes on the item before it (`attachCoupon`) when it fits. Otherwise it is a discount, as before. |
+| Draft groups | `tax_groups`: `code`, `rate`, `net_minor`, `tax_minor`, at most 8. Net is gross minus tax when only those are printed. |
+| Tax mode | `inferTaxMode`: the sums decide before the model. A total read before tax becomes that total plus the tax (`total_excludes_tax`). |
+| Missing code | `inferTaxCodes` from the table (`tax_code_inferred`) |
+| Checks | `scanTaxWarnings`: `tax_code_unknown`, `tax_groups_mismatch`, `tax_rate_mismatch`, `tax_group_net_mismatch`, `tax_group_empty`, `item_count_mismatch`, `savings_mismatch` |
+| Draft to expense | `receiptDraftFromScan` turns the groups into `tax_groups` of the item split, with the printed tax of each code, or rate times its lines |
 
 | `scan.env` setting | Default | Meaning |
 |---|---|---|

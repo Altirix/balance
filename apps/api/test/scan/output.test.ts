@@ -399,4 +399,121 @@ describe('buildDraft', () => {
       ['currency', 'discount_minor', 'items', 'tax_minor', 'tip_minor', 'total_minor'].sort(),
     );
   });
+
+  describe('tax codes and the VAT summary (04 section 3.11)', () => {
+    const costco = {
+      currency: 'GBP',
+      items: [
+        { name: 'PITD MEDJOOL DATE', quantity: 1, line_price: '8.99', tax_code: 'Z' },
+        { name: 'IRC ORGANIC PITTED', quantity: 1, line_price: '-4.50', tax_code: 'Z' },
+        { name: 'FUR BODY PILLOW', quantity: 1, line_price: '18.99', tax_code: 'A' },
+        { name: 'IRC BHF NATALIE BO', quantity: 1, line_price: '-9.00', tax_code: 'A' },
+        { name: 'MEDIUM EGGS 5 DZN', quantity: 1, line_price: '9.99', tax_code: null },
+        { name: 'ORAL B 3D', quantity: 1, line_price: '9.99', tax_code: 'a' },
+      ],
+      tax: '4.00',
+      tax_summary: [
+        { code: 'A', rate: '20.00%', net: '19.98', tax: '4.00' },
+        { code: 'Z', rate: '0.00%', net: '14.48', tax: '0.00' },
+      ],
+      total: '38.46',
+      item_count: 4,
+      savings: '13.50',
+    };
+
+    it('puts coupons on their items, tells the cut code, and adds the VAT on top', () => {
+      const built = make(costco, 'GBP');
+      expect(built?.draft.items.map((i) => [i.line_minor, i.coupon_minor, i.tax_code])).toEqual([
+        [899, 450, 'Z'],
+        [1899, 900, 'A'],
+        [999, undefined, 'Z'],
+        [999, undefined, 'A'],
+      ]);
+      expect(built?.draft.tax_included).toBe(false);
+      expect(built?.draft.tax_minor).toBe(400);
+      expect(built?.draft.total_minor).toBe(3846);
+      expect(built?.draft.tax_groups).toEqual([
+        { code: 'A', rate: '20', net_minor: 1998, tax_minor: 400 },
+        { code: 'Z', rate: '0', net_minor: 1448, tax_minor: 0 },
+      ]);
+      expect(built?.draft.item_count).toBe(4);
+      expect(built?.draft.savings_minor).toBe(1350);
+      expect(built?.warnings).toEqual([{ code: 'tax_code_inferred', index: 2 }]);
+    });
+
+    it('takes a total read before VAT as that total plus the VAT', () => {
+      const built = make({ ...costco, total: '34.46', tax_included: true }, 'GBP');
+      expect(built?.draft.tax_included).toBe(false);
+      expect(built?.draft.total_minor).toBe(3846);
+      expect(built?.warnings.map((w) => w.code)).toEqual([
+        'total_excludes_tax',
+        'tax_code_inferred',
+      ]);
+    });
+
+    it('keeps prices with VAT included when the lines sum to the total', () => {
+      const built = make(
+        {
+          currency: 'EUR',
+          items: [
+            { name: 'Wine', line_price: '12.00', tax_code: 'A' },
+            { name: 'Book', line_price: '10.70', tax_code: 'B' },
+          ],
+          tax: '2.70',
+          tax_summary: [
+            { code: 'A', rate: '20', net: '10.00', tax: '2.00', gross: '12.00' },
+            { code: 'B', rate: '7', net: null, tax: '0.70', gross: '10.70' },
+          ],
+          total: '22.70',
+        },
+        'EUR',
+      );
+      expect(built?.draft.tax_included).toBe(true);
+      expect(built?.draft.tax_groups?.[1]).toEqual({
+        code: 'B',
+        rate: '7',
+        net_minor: 1000,
+        tax_minor: 70,
+      });
+      expect(built?.warnings).toEqual([]);
+    });
+
+    it('reads a US receipt with one tax line for the taxable lines', () => {
+      const built = make(
+        {
+          currency: 'USD',
+          items: [
+            { name: 'Paper towels', line_price: '12.99', tax_code: 'T' },
+            { name: 'Milk', line_price: '3.49', tax_code: null },
+            { name: 'Detergent', line_price: '8.99', tax_code: 'T' },
+          ],
+          tax: '1.95',
+          tax_summary: [{ code: 'T', rate: '8.875', tax: '1.95' }],
+          total: '27.42',
+        },
+        'USD',
+      );
+      expect(built?.draft.tax_included).toBe(false);
+      expect(built?.warnings).toEqual([]);
+    });
+
+    it('warns when the summary and the lines disagree, and drops bad rows', () => {
+      const built = make(
+        {
+          ...costco,
+          tax: '5.00',
+          tax_summary: [
+            ...costco.tax_summary,
+            { code: '***', rate: '5', tax: '1.00' },
+            { code: 'A', rate: '5', tax: '1.00' },
+            { code: 'V', rate: null, tax: null },
+          ],
+          total: '39.46',
+        },
+        'GBP',
+      );
+      expect(built?.draft.tax_groups?.map((g) => g.code)).toEqual(['A', 'Z']);
+      expect(built?.warnings.map((w) => w.code)).toContain('tax_groups_mismatch');
+    });
+  });
 });

@@ -1,10 +1,10 @@
 import { currencyExponent } from '../../money/currency';
 import type {
-  ReceiptCheck,
-  ReceiptCheckResult,
+  LayoutCheck,
+  LayoutCheckResult,
   ReceiptLayoutWarning,
-  ReceiptLine,
-  ReceiptTotals,
+  LayoutLine,
+  LayoutTotals,
 } from './layout-types';
 
 /*
@@ -26,7 +26,7 @@ const MAX_UNKNOWN_CODES = 8;
 const MAX_ASSIGNMENTS = 4096;
 
 /** Options of the checks. */
-export interface ReceiptCheckOptions {
+export interface LayoutCheckOptions {
   /** Currency of the receipt: sets the decimal places of the amounts in the messages. */
   readonly currency: string;
 }
@@ -43,7 +43,7 @@ export function formatMinor(minor: number, exponent: number): string {
 }
 
 /** Links each coupon (negative line) to the nearest item above it. */
-export function linkCoupons(lines: readonly ReceiptLine[]): ReceiptLine[] {
+export function linkLayoutCoupons(lines: readonly LayoutLine[]): LayoutLine[] {
   let last = -1;
   return lines.map((line, index) => {
     if (line.lineMinor >= 0) {
@@ -63,7 +63,7 @@ interface Sums {
   readonly couponSum: number;
 }
 
-function sumsOf(lines: readonly ReceiptLine[]): Sums {
+function sumsOf(lines: readonly LayoutLine[]): Sums {
   let count = 0;
   let lineSum = 0;
   let coupons = 0;
@@ -83,7 +83,7 @@ function sumsOf(lines: readonly ReceiptLine[]): Sums {
 }
 
 /** The printed number the lines should add up to, for a tax mode. */
-function lineTarget(totals: ReceiptTotals, included: boolean): number | null {
+function lineTarget(totals: LayoutTotals, included: boolean): number | null {
   if (included) return totals.totalMinor ?? totals.paymentMinor;
   if (totals.totalExclMinor !== null) return totals.totalExclMinor;
   const paid = totals.totalMinor ?? totals.paymentMinor;
@@ -97,7 +97,7 @@ function lineTarget(totals: ReceiptTotals, included: boolean): number | null {
 }
 
 /** The tax table row a code should add up to, for a tax mode. */
-function groupTargets(totals: ReceiptTotals, included: boolean): Map<string, number> {
+function groupTargets(totals: LayoutTotals, included: boolean): Map<string, number> {
   const out = new Map<string, number>();
   for (const g of totals.taxGroups) {
     if (g.code === null) continue;
@@ -113,12 +113,12 @@ function groupTargets(totals: ReceiptTotals, included: boolean): Map<string, num
 
 /** All checks of the lines for a tax mode (null: the mode-free checks only). */
 function evaluate(
-  lines: readonly ReceiptLine[],
-  totals: ReceiptTotals,
+  lines: readonly LayoutLine[],
+  totals: LayoutTotals,
   included: boolean | null,
-): ReceiptCheck[] {
+): LayoutCheck[] {
   const s = sumsOf(lines);
-  const checks: ReceiptCheck[] = [];
+  const checks: LayoutCheck[] = [];
   if (totals.itemsSold !== null) {
     checks.push({
       name: 'items_sold',
@@ -174,7 +174,7 @@ function evaluate(
 }
 
 /** Checks that depend on which lines there are and their amounts, not on the tax codes. */
-function lineScore(checks: readonly ReceiptCheck[]): number {
+function lineScore(checks: readonly LayoutCheck[]): number {
   let n = 0;
   for (const c of checks) {
     if (c.name === 'tax_group' || c.name === 'totals' || c.name === 'payment') continue;
@@ -183,12 +183,12 @@ function lineScore(checks: readonly ReceiptCheck[]): number {
   return n;
 }
 
-function okCount(checks: readonly ReceiptCheck[]): number {
+function okCount(checks: readonly LayoutCheck[]): number {
   return checks.filter((c) => c.ok).length;
 }
 
 /** Which tax mode the numbers say. Null when they do not tell. */
-function taxMode(lines: readonly ReceiptLine[], totals: ReceiptTotals): boolean | null {
+function taxMode(lines: readonly LayoutLine[], totals: LayoutTotals): boolean | null {
   const s = sumsOf(lines);
   const onTop = lineTarget(totals, false);
   const inside = lineTarget(totals, true);
@@ -224,7 +224,7 @@ type Choice =
   | { readonly kind: 'alt'; readonly index: number };
 
 /** The lines for a set of choices (bit k set: choice k taken). */
-function apply(lines: readonly ReceiptLine[], choices: readonly Choice[], mask: number): ReceiptLine[] {
+function apply(lines: readonly LayoutLine[], choices: readonly Choice[], mask: number): LayoutLine[] {
   const drop = new Set<number>();
   const alt = new Set<number>();
   choices.forEach((c, k) => {
@@ -232,7 +232,7 @@ function apply(lines: readonly ReceiptLine[], choices: readonly Choice[], mask: 
     if (c.kind === 'doubtful') drop.add(c.index);
     else alt.add(c.index);
   });
-  const out: ReceiptLine[] = [];
+  const out: LayoutLine[] = [];
   lines.forEach((line, index) => {
     if (drop.has(index)) return;
     if (alt.has(index) && line.altLineMinor !== null) {
@@ -248,7 +248,7 @@ function bits(mask: number): number {
   return n;
 }
 
-function label(line: ReceiptLine, exponent: number): string {
+function label(line: LayoutLine, exponent: number): string {
   const name = line.name === '' ? 'no name' : line.name;
   return `${name} ${formatMinor(line.lineMinor, exponent)}`;
 }
@@ -257,15 +257,15 @@ function label(line: ReceiptLine, exponent: number): string {
  * Checks the lines against the printed totals and repairs what the numbers settle. Every repair
  * is stated in a warning. Pure.
  */
-export function checkReceipt(
-  input: readonly ReceiptLine[],
-  totals: ReceiptTotals,
-  options: ReceiptCheckOptions,
-): ReceiptCheckResult {
+export function checkReceiptLayout(
+  input: readonly LayoutLine[],
+  totals: LayoutTotals,
+  options: LayoutCheckOptions,
+): LayoutCheckResult {
   const exponent = currencyExponent(options.currency);
   const money = (minor: number): string => formatMinor(minor, exponent);
   const warnings: ReceiptLayoutWarning[] = [];
-  let lines = linkCoupons(input);
+  let lines = linkLayoutCoupons(input);
 
   // 1. The line repair: doubtful lines and second readings, chosen by the count and the total.
   const choices: Choice[] = [];
@@ -313,7 +313,7 @@ export function checkReceipt(
   }
   used.forEach((c, k) => {
     const taken = (mask & (1 << k)) !== 0;
-    const line = lines[c.index] as ReceiptLine;
+    const line = lines[c.index] as LayoutLine;
     const at = moved[c.index];
     const where = at === undefined ? {} : { line: at };
     if (c.kind === 'doubtful') {
@@ -336,7 +336,7 @@ export function checkReceipt(
       });
     }
   });
-  lines = linkCoupons(repaired);
+  lines = linkLayoutCoupons(repaired);
 
   // 2. The tax codes: unknown codes get the only assignment that balances the table.
   const codes = [
@@ -393,7 +393,7 @@ export function checkReceipt(
         });
       } else {
         for (const index of unknown) {
-          const line = lines[index] as ReceiptLine;
+          const line = lines[index] as LayoutLine;
           warnings.push({
             code: 'tax_code_missing',
             message: `${label(line, exponent)}: no tax code was read${solutions.length > 1 ? ', and more than one code would balance the tax table' : ''}. Choose it.`,

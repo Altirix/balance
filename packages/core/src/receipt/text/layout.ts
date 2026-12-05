@@ -8,9 +8,9 @@ import type { ReceiptLayoutWords } from './locale';
 import { localeTable } from './locale';
 import type {
   ReceiptLayoutPage,
-  ReceiptLine,
-  ReceiptTotals,
-  TaxGroup,
+  LayoutLine,
+  LayoutTotals,
+  LayoutTaxGroup,
 } from './layout-types';
 import { buildRows, readSource, type Row } from './rows';
 import type { OcrPage, ReceiptTextOptions } from './types';
@@ -103,7 +103,7 @@ function foldSet(list: readonly string[]): Set<string> {
 
 const PREPARED = new WeakMap<ReceiptLayoutWords, PreparedLayout>();
 
-function prepareLayout(base: PreparedLocale): PreparedLayout {
+export function prepareLayout(base: PreparedLocale): PreparedLayout {
   const words = base.table.layout;
   const cached = PREPARED.get(words);
   if (cached !== undefined) return cached;
@@ -230,7 +230,9 @@ function quantityAt(words: readonly string[], at: number): { quantity: number; w
     const n = Number(digits);
     return n >= 1 && n <= 99 ? n : null;
   };
-  const isX = (text: string): boolean => text === 'x' || text === 'X' || text === '×';
+  // OCR reads the x of `1x` as `%` too.
+  const isX = (text: string): boolean =>
+    text === 'x' || text === 'X' || text === '×' || text === '%';
   if (w.length >= 2 && isX(w[w.length - 1] ?? '')) {
     const n = count(w.slice(0, -1));
     if (n !== null) return { quantity: n, width: 1 };
@@ -323,7 +325,7 @@ type LayoutRow =
   | { readonly t: 'taxhead' }
   /** A total or payment label whose amount is on the next row. */
   | { readonly t: 'kwhead'; readonly kw: 'total' | 'excl' | 'tax' | 'payment' }
-  | { readonly t: 'taxrow'; readonly group: TaxGroup }
+  | { readonly t: 'taxrow'; readonly group: LayoutTaxGroup }
   | { readonly t: 'total'; readonly minor: number }
   | { readonly t: 'excl'; readonly minor: number }
   | { readonly t: 'tax'; readonly minor: number }
@@ -362,7 +364,7 @@ function near(a: number, values: readonly number[], slack: number): boolean {
 }
 
 /** A tax table row: a code, a rate, and the amounts after it. */
-function taxRow(words: readonly string[], exponent: number, marks: readonly string[]): TaxGroup | null {
+function taxRow(words: readonly string[], exponent: number, marks: readonly string[]): LayoutTaxGroup | null {
   let pct = -1;
   let rate: number | null = null;
   for (let i = 0; i < words.length; i += 1) {
@@ -373,7 +375,8 @@ function taxRow(words: readonly string[], exponent: number, marks: readonly stri
       break;
     }
   }
-  if (pct < 0 || rate === null) return null;
+  // The rate is the second word (after the code), maybe after one junk word.
+  if (pct < 1 || pct > 2 || rate === null) return null;
   const amounts: number[] = [];
   for (const w of words.slice(pct + 1)) {
     const p = readPriceWord(w, exponent, marks);
@@ -389,8 +392,9 @@ function taxRow(words: readonly string[], exponent: number, marks: readonly stri
       break;
     }
   }
-  // "20% off 2.00" is no tax row: a tax row has a code letter or two amounts.
-  if (code === null && amounts.length < 2) return null;
+  // "20% off 2.00" is no tax row, nor "1% 16.49 16.49 A" (an OCR "1x"): a tax row starts with
+  // its code letter.
+  if (code === null) return null;
   let net: number | null = null;
   let tax: number | null = null;
   let gross: number | null = null;
@@ -432,7 +436,7 @@ function countIn(words: readonly string[]): number | null {
 }
 
 /** Reads one row. `inTable` is true after a tax table header. */
-function readRow(
+export function readLayoutRow(
   text: string,
   exponent: number,
   layout: PreparedLayout,
@@ -641,7 +645,7 @@ function starRun(text: string): boolean {
   return best >= 3;
 }
 
-const EMPTY_TOTALS: ReceiptTotals = {
+const EMPTY_TOTALS: LayoutTotals = {
   totalMinor: null,
   totalExclMinor: null,
   taxMinor: null,
@@ -668,11 +672,11 @@ export function readReceiptLayout(
   const exponent = currencyExponent(options.currency);
   const layout = prepareLayout(prepareLocale(localeTable(options.locale)));
   const rows: Row[] = buildRows(readSource(input).lines);
-  const lines: ReceiptLine[] = [];
+  const lines: LayoutLine[] = [];
   let totals: {
-    -readonly [K in keyof ReceiptTotals]: ReceiptTotals[K];
+    -readonly [K in keyof LayoutTotals]: LayoutTotals[K];
   } = { ...EMPTY_TOTALS, taxGroups: [] };
-  const groups: TaxGroup[] = [];
+  const groups: LayoutTaxGroup[] = [];
   let closed = false;
   let hasEnd = false;
   let codedRows = 0;
@@ -684,7 +688,7 @@ export function readReceiptLayout(
 
   for (let r = 0; r < rows.length; r += 1) {
     const row = rows[r] as Row;
-    let read = readRow(row.text, exponent, layout);
+    let read = readLayoutRow(row.text, exponent, layout);
     if (
       pendingKw !== null &&
       pendingKw.row === r - 1 &&

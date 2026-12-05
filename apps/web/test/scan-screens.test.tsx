@@ -441,10 +441,11 @@ describe('the review screen', () => {
       { name: 'Surf lessons', icon: '🏄' },
     );
     await openReview();
+    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
     expect(await screen.findByRole('radio', { name: 'Surf lessons' })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Food' })).toBeVisible();
     await userEvent.click(screen.getByRole('radio', { name: 'Surf lessons' }));
-    expect(screen.getByRole('radio', { name: 'Surf lessons' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Category: Surf lessons, change' })).toBeVisible();
   });
 
   it('edits a line and updates the total check live', async () => {
@@ -571,6 +572,7 @@ describe('the review screen', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(r.description), 'Cafe');
     await user.selectOptions(screen.getByLabelText(r.paidBy), world.ben);
+    await user.click(screen.getByRole('button', { name: /^Category: .*, change$/ }));
     await user.click(screen.getByRole('radio', { name: /Food/ }));
     await user.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() =>

@@ -256,7 +256,10 @@ export function receiptDraftFromScan(
   const taxMode = inferTaxMode({
     lines: linesSum,
     base: linesSum - discount + service + tip,
-    tax: Math.max(printedTax, printed.reduce((n, p) => n + (p.tax ?? 0), 0)),
+    tax: Math.max(
+      printedTax,
+      printed.reduce((n, p) => n + (p.tax ?? 0), 0),
+    ),
     total: stated,
     groupNets: nets,
     stated: scan.tax_included,

@@ -349,6 +349,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         <CategoryPicker
           legend={f.category}
           name="recurring-category"
+          memberId={ctx.memberId}
           state={state}
           value={draft.categoryId}
           onChange={(categoryId) => patch({ categoryId })}

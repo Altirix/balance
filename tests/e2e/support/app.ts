@@ -21,6 +21,13 @@ export async function openTab(
   await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible();
 }
 
+/** Chooses a category in the compact category picker: opens the chooser, taps the entry. */
+export async function pickCategory(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: /^Category: .*, change$/ }).click();
+  await page.getByRole('radio', { name, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Category: ${name}, change` })).toBeVisible();
+}
+
 /** The group link parts: the app URL, the token, and the group ID. */
 export interface GroupLink {
   url: string;

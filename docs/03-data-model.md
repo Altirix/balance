@@ -349,7 +349,8 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `expense.rate_confirmed` | Applies only when `rate_source` is `provisional` and `base_version` is the current version of the expense. Otherwise no change (a stale confirmation). It does not raise a conflict. Original amounts never change. The new `rate_date` replaces the old one (none in the event removes it). |
 | `expense.items_assigned` | Tap-to-assign rows for an item split. Each row sets the weight of one member on the line with that `item_id` (0 removes, a new member goes last). Last writer wins for each line and member, by seq, so taps from several phones merge. It never raises a conflict. Rows for a line that no longer exists, or on an expense without an item split, change nothing; the version still moves. The fold derives the shares and the display rows; amount, payers, rate, and base amount never change. On a deleted expense the lines change and `deleted` stays true. 1 to 400 rows (`MAX_ITEM_ASSIGNMENTS_PER_EVENT`), each pair once. Every member must be a group member (I06). See 04 Algorithms 3.8. |
 | Item split line | `price` may be negative (a discount line). `quantity` (1 to 9,999) is optional and for display. `assignees` may be empty: the expense is then an open receipt (I21). `service` on the item inputs is optional; absent means 0. Old events stay valid. |
-| Open receipt (I21) | An item split with a line that has no member, or a member whose item subtotal is below 0. Its shares equal its payer lines, so it adds 0 to every balance and summaries skip it. It counts as soon as every line has a member. |
+| Item split tax data | Optional, so old events stay valid and fold as before. A line may carry `tax_code` (1 to 4 upper-case letters or digits) and `coupon` (display only, already taken off `price`). The inputs may carry `tax_groups`: at most 8 (`MAX_RECEIPT_TAX_GROUPS`), each `{ code, rate?, amount }`, each code once. `amount` is the tax of the lines with that code, in minor units. `rate` is a percent text such as `20` or `8.875`, for display. `tax` stays the whole tax. See section 4c and 04 Algorithms 3.11. |
+| Open receipt (I21) | An item split with a line that has no member, or a member whose item subtotal or share is below 0. Its shares equal its payer lines, so it adds 0 to every balance and summaries skip it. It counts as soon as every line has a member. |
 | `settlement.rate_confirmed` | Same rule as `expense.rate_confirmed`, with the settled date. A settlement without `rate_source` (events from before rate dates existed) is never replaced. |
 | Confirmation rate date (RATE_DATE_IN_WINDOW) | A confirmation that applies and has a `rate_date` must name the entry date or a day up to 7 days before it (`MAX_RATE_LOOKBACK_DAYS`). Core rejects it otherwise. |
 | `rate_date` | Published date of the provider rate used: the expense or settled date, or the latest earlier published day (D12). Absent for a manual rate and in events from before rate dates existed. Optional, so old events stay valid. |
@@ -410,6 +411,27 @@ stateDiagram-v2
 | Counted (I18) | Item split shares (04 Algorithms 3) | Counted | Counted |
 
 The state is not stored. The fold derives it from the lines on every event, so it cannot disagree with them.
+
+### 4c. Receipt tax groups (F14)
+
+Example payload part of a receipt with prices before VAT:
+
+| Field | Value |
+|---|---|
+| `items[0]` | `{ item_id, price: 449, coupon: 450, tax_code: "Z", assignees }` |
+| `items[1]` | `{ item_id, price: 999, tax_code: "A", assignees }` |
+| `tax` | 200 |
+| `tax_included` | false |
+| `tax_groups` | `[{ code: "A", rate: "20", amount: 200 }, { code: "Z", rate: "0", amount: 0 }]` |
+
+| Rule | Value |
+|---|---|
+| Truth | The group `amount` as printed. The fold never computes tax from a rate. |
+| Line tax | The group amount over the lines with its code, by price (largest remainder). It follows the line assignees. |
+| Untyped tax | `tax` minus the group amounts. Spread over the subtotals of lines with no code (all lines when those have no value). |
+| No groups | Every line is untyped: the fold gives exactly the result of an old event. |
+| Errors | `ITEM_TAX_GROUP_DUPLICATE`, `ITEM_TAX_CODE_UNKNOWN`, `ITEM_TAX_GROUPS_EXCEED_TAX`, `ITEM_TAX_GROUP_EMPTY`. The fold refuses the event (`INVARIANT_VIOLATION`), open or not. |
+| Display rows | `items[]` keeps one `tax` row with the whole tax. Groups are read from the split. |
 
 ## 5. Log to projection
 
@@ -548,8 +570,9 @@ flowchart TB
 | I18 | The stored shares of an expense equal the shares that its split method and inputs produce. | core |
 | I19 | A batch becomes visible only through an `import.committed` whose `event_count` equals its stored events. A batch has one author and one device and takes no event after its commit or rollback. | core |
 | I20 | A rate stored as `provider` by a member event equals the final `lockRate` rate of the server table for its date and currency pair (M3 security review, S3). Worker posts lock from the same table. | API, core `checkProviderRate` |
-| I21 | An open receipt (an item split with a line that has no member, or a member below 0) keeps the receipt rules of I14, and its shares equal its payer lines, member by member, amounts and base amounts. A complete item split follows I18. | core (D21) |
+| I21 | An open receipt (an item split with a line that has no member, or a member whose subtotal or share is below 0) keeps the receipt rules of I14, and its shares equal its payer lines, member by member, amounts and base amounts. A complete item split follows I18. | core (D21) |
 | I22 | A group has at most one budget entity for each scope (the whole group, or one category). The scope of a budget never changes. A budget amount is above 0. | schema, core |
+| I23 | Item split tax groups: each code once, every line code names a group, the group amounts sum to at most the tax, and a group with tax has lines that sum above 0. | schema, core |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

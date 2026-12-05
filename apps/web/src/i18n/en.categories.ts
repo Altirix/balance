@@ -39,4 +39,14 @@ export const categories = {
   errorIcon: (max: number) => `Use at most ${max} characters for the icon.`,
   errorFailed: 'The change was not saved. Try again.',
   archivedOption: (name: string) => `${name} (archived)`,
+  /** Compact category picker (one row, then a chooser). */
+  picker: {
+    trigger: (legend: string, name: string) => `${legend}: ${name}, change`,
+    quick: 'Recent categories',
+    chooser: (legend: string) => `${legend}: choose one`,
+    close: 'Close',
+    search: 'Search categories',
+    noMatch: 'No category has this name.',
+    groupCustom: 'Your categories',
+  },
 } as const;
