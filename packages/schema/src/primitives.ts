@@ -8,6 +8,9 @@ import {
   MAX_NOTE_LENGTH,
   MAX_RATE_LENGTH,
   MAX_RECEIPT_ITEMS,
+  MAX_RECEIPT_TAX_GROUPS,
+  MAX_TAX_CODE_LENGTH,
+  MAX_TAX_RATE_LENGTH,
   MAX_TIMESTAMP_LENGTH,
   MAX_TIME_ZONE_LENGTH,
   MAX_YEAR,
@@ -249,31 +252,97 @@ export const ItemAssignee = z.strictObject({
 });
 
 /**
+ * Tax code of a receipt line, as printed after the price: `A`, `Z`, `T`, `TX`. 1 to 4 upper-case
+ * letters or digits. Readers turn the printed flag into this form.
+ */
+export const TaxCode = z
+  .string()
+  .max(MAX_TAX_CODE_LENGTH, { abort: true })
+  .regex(/^[A-Z0-9]{1,4}$/, 'Expected a tax code of 1 to 4 letters or digits');
+/** Tax code type. */
+export type TaxCode = z.infer<typeof TaxCode>;
+
+/** True when a plain decimal percent text is at most 100. */
+function percentAtMost100(text: string): boolean {
+  const dot = text.indexOf('.');
+  const whole = Number(dot === -1 ? text : text.slice(0, dot));
+  if (whole < 100) return true;
+  return whole === 100 && (dot === -1 || /^0*$/.test(text.slice(dot + 1)));
+}
+
+/**
+ * Tax rate as a plain decimal percent text, never a float: `20`, `5.5`, `8.875`, `0`. 0 to 100,
+ * at most 4 decimals. Core reads it with integer maths (`parseTaxRate`).
+ */
+export const TaxRatePercent = z
+  .string()
+  .max(MAX_TAX_RATE_LENGTH, { abort: true })
+  .regex(/^(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,4})?$/, {
+    message: 'Expected a percent such as 20 or 8.875',
+    abort: true,
+  })
+  .refine(percentAtMost100, 'Rate must be at most 100');
+/** Tax rate type. */
+export type TaxRatePercent = z.infer<typeof TaxRatePercent>;
+
+/**
+ * One tax group of a receipt (04 section 3.11): the lines with tax code `code` carry `amount` minor
+ * units of tax, as printed in the VAT summary. `amount` is the truth; `rate` is for display and
+ * checks only. With `tax_included` the amount is inside the line prices; otherwise it is added.
+ */
+export const ItemTaxGroup = z.strictObject({
+  code: TaxCode,
+  rate: TaxRatePercent.optional(),
+  amount: NonNegativeMinorAmount,
+});
+/** Tax group type. */
+export type ItemTaxGroup = z.infer<typeof ItemTaxGroup>;
+
+/**
  * One receipt line for the item split (04 section 3.2). `price` is the line total in minor units
  * (all units of the line, after any line discount). A negative price is a discount line.
  * `quantity` is for display only: weights carry who had how many. The assignee list may
  * be empty while members still assign items: such an expense is an open receipt
  * (I21) and does not count in balances. Sum rules and sign rules are checked in core.
+ * `tax_code` (optional) puts the line in the tax group with that code. `coupon` (optional,
+ * display only) is a coupon printed under the line and already taken off `price`: the list price
+ * is `price + coupon`. Old events have neither field.
  */
 export const ItemSplitLine = z.strictObject({
   item_id: ItemId,
   price: MinorAmount,
   quantity: z.int().min(1).max(MAX_ITEM_QUANTITY).optional(),
+  tax_code: TaxCode.optional(),
+  coupon: PositiveMinorAmount.optional(),
   assignees: z
     .array(ItemAssignee)
     .max(MAX_MEMBERS_PER_GROUP, { abort: true })
     .refine(uniqueMembers, 'Duplicate member'),
 });
 
+/** True when every tax group code appears once. */
+function uniqueCodes(groups: readonly { code: string }[]): boolean {
+  return new Set(groups.map((g) => g.code)).size === groups.length;
+}
+
 /**
  * Item split input: receipt lines plus receipt-level discount, tax, service charge, and tip
  * (04 section 3). `service` is optional, so events from before the service field existed stay valid; absent means 0.
+ * `tax` is the whole tax of the receipt. `tax_groups` (optional, at most
+ * `MAX_RECEIPT_TAX_GROUPS`, each code once) says which part of it belongs to the lines of each tax
+ * code. The rest is untyped tax, shared as before. Absent or empty: the receipt folds exactly as
+ * before tax groups existed. Cross-field rules are in core.
  */
 export const ItemSplitInputs = z.strictObject({
   items: z.array(ItemSplitLine).max(MAX_RECEIPT_ITEMS, { abort: true }).min(1),
   discount: NonNegativeMinorAmount,
   tax: NonNegativeMinorAmount,
   tax_included: z.boolean(),
+  tax_groups: z
+    .array(ItemTaxGroup)
+    .max(MAX_RECEIPT_TAX_GROUPS, { abort: true })
+    .refine(uniqueCodes, 'Duplicate tax code')
+    .optional(),
   service: NonNegativeMinorAmount.optional(),
   tip: NonNegativeMinorAmount,
 });

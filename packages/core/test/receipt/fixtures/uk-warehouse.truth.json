@@ -1,0 +1,565 @@
+{
+  "description": "Ground truth of one long UK warehouse receipt, transcribed by eye from 7 overlapping photos (the photos are not in the repository). Item data and the totals block only: no card, merchant, membership, trade, or phone numbers. lineMinor is signed (coupons are negative); discountOf is the index of the item a coupon belongs to. The line prices EXCLUDE VAT on this receipt: the lines sum to the TOTAL (EXCL VAT), and the amount paid is that plus the VAT amount.",
+  "currency": "GBP",
+  "lines": [
+    {
+      "name": "DELVERDE FSILI KG",
+      "itemNumber": "329540",
+      "quantity": 1,
+      "unitMinor": 479,
+      "lineMinor": 479,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "DELVERDE FSILI KG",
+      "itemNumber": "329540",
+      "quantity": 1,
+      "unitMinor": 479,
+      "lineMinor": 479,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "PORK/VEG D/LING",
+      "itemNumber": "597955",
+      "quantity": 1,
+      "unitMinor": 999,
+      "lineMinor": 999,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "BIBIGO DUMPLINGS",
+      "itemNumber": "696100",
+      "quantity": 1,
+      "unitMinor": 200,
+      "lineMinor": -200,
+      "sign": "-",
+      "taxCode": "Z",
+      "discountOf": 2
+    },
+    {
+      "name": "FLAMIN CHICK 1.5KG",
+      "itemNumber": "3857",
+      "quantity": 1,
+      "unitMinor": 999,
+      "lineMinor": 999,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "DAISHO SCE 1.25KG",
+      "itemNumber": "521656",
+      "quantity": 1,
+      "unitMinor": 349,
+      "lineMinor": 349,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "DAISHO SCE 1.25KG",
+      "itemNumber": "521656",
+      "quantity": 1,
+      "unitMinor": 349,
+      "lineMinor": 349,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "BIBI VEG MANDU 1KG",
+      "itemNumber": "647114",
+      "quantity": 1,
+      "unitMinor": 799,
+      "lineMinor": 799,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "KS AGAVE 2X736ML",
+      "itemNumber": "1189671",
+      "quantity": 1,
+      "unitMinor": 799,
+      "lineMinor": 799,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "FLAMIN CHICK 1.5KG",
+      "itemNumber": "3857",
+      "quantity": 1,
+      "unitMinor": 999,
+      "lineMinor": 999,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "FLAMIN CHICK 1.5KG",
+      "itemNumber": "3857",
+      "quantity": 1,
+      "unitMinor": 999,
+      "lineMinor": 999,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "JOE'S MOZZ 1.6KG",
+      "itemNumber": "592207",
+      "quantity": 1,
+      "unitMinor": 869,
+      "lineMinor": 869,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "MOZZARELLA STICKS",
+      "itemNumber": "696093",
+      "quantity": 1,
+      "unitMinor": 200,
+      "lineMinor": -200,
+      "sign": "-",
+      "taxCode": "Z",
+      "discountOf": 11
+    },
+    {
+      "name": "RAW CHICKEN FEET",
+      "itemNumber": "624894",
+      "quantity": 1,
+      "unitMinor": 799,
+      "lineMinor": 799,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "KS TRIP SATIN 10X4",
+      "itemNumber": "1128517",
+      "quantity": 1,
+      "unitMinor": 1649,
+      "lineMinor": 1649,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "PURINA ONE 7.5KG",
+      "itemNumber": "584694",
+      "quantity": 1,
+      "unitMinor": 2499,
+      "lineMinor": 2499,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "COMFORT PURE 160W",
+      "itemNumber": "443927",
+      "quantity": 1,
+      "unitMinor": 479,
+      "lineMinor": 479,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "RUBICON SPRK GUAVA",
+      "itemNumber": "576846",
+      "quantity": 1,
+      "unitMinor": 999,
+      "lineMinor": 999,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "OLD JAMAICA 24X330",
+      "itemNumber": "306262",
+      "quantity": 1,
+      "unitMinor": 799,
+      "lineMinor": 799,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "OLD JAMAICA G/BEER",
+      "itemNumber": "696085",
+      "quantity": 1,
+      "unitMinor": 200,
+      "lineMinor": -200,
+      "sign": "-",
+      "taxCode": "A",
+      "discountOf": 18
+    },
+    {
+      "name": "OLD JAMAICA 24X330",
+      "itemNumber": "306262",
+      "quantity": 1,
+      "unitMinor": 799,
+      "lineMinor": 799,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "OLD JAMAICA G/BEER",
+      "itemNumber": "696085",
+      "quantity": 1,
+      "unitMinor": 200,
+      "lineMinor": -200,
+      "sign": "-",
+      "taxCode": "A",
+      "discountOf": 20
+    },
+    {
+      "name": "KS JUICE 40/200ML",
+      "itemNumber": "1203025",
+      "quantity": 1,
+      "unitMinor": 1299,
+      "lineMinor": 1299,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "KS ROLL TOWEL 12PK",
+      "itemNumber": "160356",
+      "quantity": 1,
+      "unitMinor": 1789,
+      "lineMinor": 1789,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "KS LIQ NONBIO 178W",
+      "itemNumber": "1791970",
+      "quantity": 1,
+      "unitMinor": 899,
+      "lineMinor": 899,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "AA STEAK MINCE",
+      "itemNumber": "76635",
+      "quantity": 1,
+      "unitMinor": 3260,
+      "lineMinor": 3260,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "IRC AA MINCED BEEF",
+      "itemNumber": "700540",
+      "quantity": 1,
+      "unitMinor": 800,
+      "lineMinor": -800,
+      "sign": "-",
+      "taxCode": "Z",
+      "discountOf": 25
+    },
+    {
+      "name": "CHICKEN THIGHS",
+      "itemNumber": "1243",
+      "quantity": 1,
+      "unitMinor": 694,
+      "lineMinor": 694,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "CHICKEN THIGHS",
+      "itemNumber": "1243",
+      "quantity": 1,
+      "unitMinor": 648,
+      "lineMinor": 648,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "CHICKEN FILLETS",
+      "itemNumber": "1215",
+      "quantity": 1,
+      "unitMinor": 1318,
+      "lineMinor": 1318,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "CHICKEN THIGHS",
+      "itemNumber": "1243",
+      "quantity": 1,
+      "unitMinor": 656,
+      "lineMinor": 656,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "CHICKEN THIGHS",
+      "itemNumber": "1243",
+      "quantity": 1,
+      "unitMinor": 659,
+      "lineMinor": 659,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "B/LESS WINGS",
+      "itemNumber": "7601",
+      "quantity": 1,
+      "unitMinor": 653,
+      "lineMinor": 653,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "PITD MEDJOOL DATE",
+      "itemNumber": "539496",
+      "quantity": 1,
+      "unitMinor": 899,
+      "lineMinor": 899,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "IRC ORGANIC PITTED",
+      "itemNumber": "699135",
+      "quantity": 1,
+      "unitMinor": 450,
+      "lineMinor": -450,
+      "sign": "-",
+      "taxCode": "Z",
+      "discountOf": 33
+    },
+    {
+      "name": "PITD MEDJOOL DATE",
+      "itemNumber": "539496",
+      "quantity": 1,
+      "unitMinor": 899,
+      "lineMinor": 899,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "IRC ORGANIC PITTED",
+      "itemNumber": "699135",
+      "quantity": 1,
+      "unitMinor": 450,
+      "lineMinor": -450,
+      "sign": "-",
+      "taxCode": "Z",
+      "discountOf": 35
+    },
+    {
+      "name": "URBANEK SAUERKRAUT",
+      "itemNumber": "649322",
+      "quantity": 1,
+      "unitMinor": 449,
+      "lineMinor": 449,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "CAD DRINK CHOC 1KG",
+      "itemNumber": "12427",
+      "quantity": 1,
+      "unitMinor": 599,
+      "lineMinor": 599,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "KIKKO SOY/S 1.9L",
+      "itemNumber": "79786",
+      "quantity": 1,
+      "unitMinor": 669,
+      "lineMinor": 669,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "FUR BODY PILLOW",
+      "itemNumber": "1909175",
+      "quantity": 1,
+      "unitMinor": 1899,
+      "lineMinor": 1899,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "IRC BHF NATALIE BO",
+      "itemNumber": "696603",
+      "quantity": 1,
+      "unitMinor": 900,
+      "lineMinor": -900,
+      "sign": "-",
+      "taxCode": "A",
+      "discountOf": 40
+    },
+    {
+      "name": "CARMENCITA GARLIC",
+      "itemNumber": "656072",
+      "quantity": 1,
+      "unitMinor": 459,
+      "lineMinor": 459,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "SHIITAKE MSHRM 400",
+      "itemNumber": "8502021",
+      "quantity": 1,
+      "unitMinor": 689,
+      "lineMinor": 689,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "IRC BAIXING SHIITA",
+      "itemNumber": "695830",
+      "quantity": 1,
+      "unitMinor": 300,
+      "lineMinor": -300,
+      "sign": "-",
+      "taxCode": "Z",
+      "discountOf": 43
+    },
+    {
+      "name": "SKIN1004 CENTELLA",
+      "itemNumber": "578022",
+      "quantity": 1,
+      "unitMinor": 1999,
+      "lineMinor": 1999,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "IRC SKIN1004 CENTE",
+      "itemNumber": "699030",
+      "quantity": 1,
+      "unitMinor": 500,
+      "lineMinor": -500,
+      "sign": "-",
+      "taxCode": "A",
+      "discountOf": 45
+    },
+    {
+      "name": "MEDIUM EGGS 5 DZN",
+      "itemNumber": "248037",
+      "quantity": 1,
+      "unitMinor": 999,
+      "lineMinor": 999,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "PORK KNUCKLE",
+      "itemNumber": "7701",
+      "quantity": 1,
+      "unitMinor": 667,
+      "lineMinor": 667,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "GR.WHOLE MILK 2X2L",
+      "itemNumber": "548913",
+      "quantity": 1,
+      "unitMinor": 249,
+      "lineMinor": 249,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "KS MIXED NUTS&MACS",
+      "itemNumber": "1669730",
+      "quantity": 1,
+      "unitMinor": 1399,
+      "lineMinor": 1399,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "LE GRUYERE 450G",
+      "itemNumber": "470090",
+      "quantity": 1,
+      "unitMinor": 899,
+      "lineMinor": 899,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "ORAL B 3D 6 X 75ML",
+      "itemNumber": "539468",
+      "quantity": 1,
+      "unitMinor": 999,
+      "lineMinor": 999,
+      "sign": "+",
+      "taxCode": "A"
+    },
+    {
+      "name": "AA BEEF PICANHA",
+      "itemNumber": "6653",
+      "quantity": 1,
+      "unitMinor": 2159,
+      "lineMinor": 2159,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "AA STEAK MINCE",
+      "itemNumber": "76635",
+      "quantity": 1,
+      "unitMinor": 3252,
+      "lineMinor": 3252,
+      "sign": "+",
+      "taxCode": "Z"
+    },
+    {
+      "name": "IRC AA MINCED BEEF",
+      "itemNumber": "700540",
+      "quantity": 1,
+      "unitMinor": 800,
+      "lineMinor": -800,
+      "sign": "-",
+      "taxCode": "Z",
+      "discountOf": 54
+    }
+  ],
+  "markers": [
+    {
+      "afterLine": 13,
+      "text": "Bottom of Basket"
+    },
+    {
+      "afterLine": 20,
+      "text": "BOB Count 6"
+    }
+  ],
+  "unclearCodes": [
+    {
+      "line": 47,
+      "reason": "code letter cut off at the paper edge in both photos; Z is the only choice that balances the VAT table"
+    },
+    {
+      "line": 48,
+      "reason": "code letter half cut off; reads as A, and A balances the VAT table"
+    }
+  ],
+  "totals": {
+    "totalMinor": 45475,
+    "totalExclMinor": 42201,
+    "taxMinor": 3274,
+    "pricesIncludeTax": false,
+    "taxGroups": [
+      {
+        "code": "A",
+        "rateBasisPoints": 2000,
+        "netMinor": 16374,
+        "taxMinor": 3274
+      },
+      {
+        "code": "Z",
+        "rateBasisPoints": 0,
+        "netMinor": 25827,
+        "taxMinor": 0
+      }
+    ],
+    "itemsSold": 45,
+    "savingsMinor": 5000,
+    "couponCount": 11,
+    "paymentMinor": 45475
+  }
+}

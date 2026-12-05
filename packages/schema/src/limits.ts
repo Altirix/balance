@@ -60,6 +60,18 @@ export const MAX_ITEM_ASSIGNMENTS_PER_EVENT = 400;
  */
 export const MAX_RECEIPT_ASSIGNEE_ENTRIES = 2_000;
 
+/**
+ * Most tax groups (one for each tax code, such as VAT A 20% and Z 0%) on one receipt. Real
+ * receipts show 1 to 4 rates. A chosen guard.
+ */
+export const MAX_RECEIPT_TAX_GROUPS = 8;
+
+/** Longest tax code of a receipt line, such as `A`, `Z`, `T`, or `TX`. */
+export const MAX_TAX_CODE_LENGTH = 4;
+
+/** Longest tax rate text: a percent with up to 4 decimals, such as `8.875` or `100`. */
+export const MAX_TAX_RATE_LENGTH = 8;
+
 /** Largest number of active periods of one member (D14). A chosen guard. */
 export const MAX_MEMBER_PERIODS = 50;
 
@@ -418,6 +430,15 @@ export const SCAN_MAX_ITEMS = MAX_RECEIPT_ITEMS;
 
 /** Largest length of a text in the model output (item name, currency guess), before cleaning. */
 export const SCAN_MAX_MODEL_TEXT_LENGTH = 1_000;
+
+/** Most rows of the tax summary in the model output. Rows over `MAX_RECEIPT_TAX_GROUPS` are dropped. */
+export const SCAN_MAX_MODEL_TAX_ROWS = 16;
+
+/** Largest length of a tax code or a tax rate written as text in the model output. */
+export const SCAN_MAX_MODEL_CODE_LENGTH = 16;
+
+/** Largest printed item count that a draft keeps ("Total number of items sold"). */
+export const SCAN_MAX_ITEM_COUNT = 99_999;
 
 /** Largest length of an amount written as text in the model output. */
 export const SCAN_MAX_AMOUNT_TEXT_LENGTH = 32;

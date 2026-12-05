@@ -3,14 +3,25 @@ import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_SCAN_IMAGE_BYTES,
   SCAN_JOB_ID_LENGTH,
+  MAX_RECEIPT_TAX_GROUPS,
   SCAN_MAX_AMOUNT_TEXT_LENGTH,
+  SCAN_MAX_ITEM_COUNT,
   SCAN_MAX_ITEMS,
+  SCAN_MAX_MODEL_CODE_LENGTH,
   SCAN_MAX_MODEL_ITEMS,
+  SCAN_MAX_MODEL_TAX_ROWS,
   SCAN_MAX_MODEL_TEXT_LENGTH,
   SCAN_MAX_QUANTITY,
   SCAN_MAX_WARNINGS,
 } from './limits';
-import { CurrencyCode, MinorAmount, NonNegativeMinorAmount } from './primitives';
+import {
+  CurrencyCode,
+  MinorAmount,
+  NonNegativeMinorAmount,
+  PositiveMinorAmount,
+  TaxCode,
+  TaxRatePercent,
+} from './primitives';
 
 /*
  * Receipt scan (D20). Two shapes live here.
@@ -55,11 +66,30 @@ export const ScanModelItem = z.strictObject({
   quantity: z.union([z.string().max(16, { abort: true }), z.number()]).nullish(),
   /** Price of one unit, as text. */
   unit_price: Amount.nullish(),
-  /** Price of the whole line (quantity times unit), as text. */
+  /** Price of the whole line (quantity times unit), as text. A coupon line is negative. */
   line_price: Amount.nullish(),
+  /** The tax or VAT code letter printed on the line, such as `A` or `Z`. Null when none. */
+  tax_code: z.string().max(SCAN_MAX_MODEL_CODE_LENGTH, { abort: true }).nullish(),
 });
 /** Model output line type. */
 export type ScanModelItem = z.infer<typeof ScanModelItem>;
+
+/** One row of the tax or VAT summary printed at the end of a receipt, as the model returns it. */
+export const ScanModelTaxRow = z.strictObject({
+  code: z.string().max(SCAN_MAX_MODEL_CODE_LENGTH, { abort: true }).nullish(),
+  /** Percent, such as `20` or `20.00%`. */
+  rate: z
+    .union([z.string().max(SCAN_MAX_MODEL_CODE_LENGTH, { abort: true }), z.number()])
+    .nullish(),
+  /** Amount before tax of the lines with this code. */
+  net: Amount.nullish(),
+  /** Tax of the lines with this code. */
+  tax: Amount.nullish(),
+  /** Amount with tax of the lines with this code. */
+  gross: Amount.nullish(),
+});
+/** Model tax row type. */
+export type ScanModelTaxRow = z.infer<typeof ScanModelTaxRow>;
 
 /**
  * The whole answer of the model. Every amount is optional or null: the model must not guess.
@@ -77,6 +107,12 @@ export const ScanModelOutput = z.strictObject({
   total: Amount.nullish(),
   /** True when the item prices already contain the tax. Null or absent when the receipt does not say. */
   tax_included: z.boolean().nullish(),
+  /** The VAT or tax summary rows, one for each code. Null or absent when none is printed. */
+  tax_summary: z.array(ScanModelTaxRow).max(SCAN_MAX_MODEL_TAX_ROWS, { abort: true }).nullish(),
+  /** Printed number of items sold, such as "Total number of items sold = 45". */
+  item_count: z.union([z.string().max(16, { abort: true }), z.number()]).nullish(),
+  /** Printed total of savings or coupons, as a positive amount. */
+  savings: Amount.nullish(),
 });
 /** Model output type. */
 export type ScanModelOutput = z.infer<typeof ScanModelOutput>;
@@ -99,11 +135,34 @@ export const ScanDraftItem = z.strictObject({
   quantity: z.int().min(1).max(SCAN_MAX_QUANTITY),
   /** Price of one unit in minor units, or null when the receipt had none or it does not fit. */
   unit_minor: MinorAmount.nullable(),
-  /** Price of the whole line in minor units. Never negative. */
+  /**
+   * Price of the whole line in minor units, as printed (the list price). Never negative. The
+   * amount to split is `line_minor - (coupon_minor ?? 0)`.
+   */
   line_minor: NonNegativeMinorAmount,
+  /** Tax code printed on the line (`A`, `Z`, `T`). Absent when none could be read. */
+  tax_code: TaxCode.optional(),
+  /** Coupons printed right under this line (a negative line), as a positive amount. */
+  coupon_minor: PositiveMinorAmount.optional(),
 });
 /** Draft line type. */
 export type ScanDraftItem = z.infer<typeof ScanDraftItem>;
+
+/**
+ * One row of the printed tax summary: a code with its rate, and the net and tax amounts as
+ * printed. Each value may be missing, but a row has a rate or a tax amount. With `tax_included`,
+ * the lines of the code sum to `net_minor + tax_minor`; else they sum to `net_minor`.
+ */
+export const ScanDraftTaxGroup = z
+  .strictObject({
+    code: TaxCode,
+    rate: TaxRatePercent.optional(),
+    net_minor: NonNegativeMinorAmount.optional(),
+    tax_minor: NonNegativeMinorAmount.optional(),
+  })
+  .refine((g) => g.rate !== undefined || g.tax_minor !== undefined, 'Rate or tax needed');
+/** Draft tax group type. */
+export type ScanDraftTaxGroup = z.infer<typeof ScanDraftTaxGroup>;
 
 /**
  * The draft that the API returns. All amounts are integer minor units of `currency`. Tax, tip,
@@ -111,7 +170,8 @@ export type ScanDraftItem = z.infer<typeof ScanDraftItem>;
  * `service_minor` is a service charge and `tip_minor` a tip (absent service is 0). `tax_included`
  * is true when the item prices already contain the tax, false when the tax is added on top, and
  * absent when it could not be told (warning `tax_included_unknown`). `discount_minor` is positive
- * and is a reduction. The names match `ReceiptScanInput` of core.
+ * and is a reduction. The names match `ReceiptScanInput` of core. Optional tax data (04 section
+ * 3.11): `tax_code` and `coupon_minor` on items, `tax_groups`, `item_count`, `savings_minor`.
  */
 export const ScanDraft = z.strictObject({
   currency: CurrencyCode,
@@ -122,6 +182,16 @@ export const ScanDraft = z.strictObject({
   tip_minor: NonNegativeMinorAmount,
   discount_minor: NonNegativeMinorAmount,
   total_minor: NonNegativeMinorAmount.nullable(),
+  /** The printed tax summary, one row for each code. Absent when none was read. */
+  tax_groups: z
+    .array(ScanDraftTaxGroup)
+    .max(MAX_RECEIPT_TAX_GROUPS, { abort: true })
+    .refine((gs) => new Set(gs.map((g) => g.code)).size === gs.length, 'Duplicate tax code')
+    .optional(),
+  /** Printed number of items, for a check against the sum of quantities. */
+  item_count: z.int().min(0).max(SCAN_MAX_ITEM_COUNT).optional(),
+  /** Printed savings (coupons and discounts), positive, for a check. */
+  savings_minor: NonNegativeMinorAmount.optional(),
 });
 /** Draft type. */
 export type ScanDraft = z.infer<typeof ScanDraft>;
@@ -163,6 +233,24 @@ export const ScanWarningCode = z.enum([
    * matches it, so the sum check alone does not catch it. Only a hint: the review stays the control.
    */
   'item_amount_outlier',
+  /** The item at `index` has a tax code that no tax group names. It is split as untyped. */
+  'tax_code_unknown',
+  /** The tax group amounts do not sum to the tax. Has `difference_minor` (tax minus the sum). */
+  'tax_groups_mismatch',
+  /** The tax of group `tax_code` differs from rate times net by more than rounding. */
+  'tax_rate_mismatch',
+  /** The lines of group `tax_code` do not sum to its printed net (plus tax when included). */
+  'tax_group_net_mismatch',
+  /** Group `tax_code` has tax but no line with that code. Its tax is split as untyped. */
+  'tax_group_empty',
+  /** The item at `index` had no readable tax code. The code was told from the tax summary. */
+  'tax_code_inferred',
+  /** The total read was the total before tax. The draft uses that total plus the tax. */
+  'total_excludes_tax',
+  /** The sum of quantities differs from the printed item count. */
+  'item_count_mismatch',
+  /** Coupons plus discount differ from the printed savings. Has `difference_minor`. */
+  'savings_mismatch',
 ]);
 /** Warning code type. */
 export type ScanWarningCode = z.infer<typeof ScanWarningCode>;
@@ -178,6 +266,8 @@ export const ScanWarning = z.strictObject({
   difference_minor: MinorAmount.optional(),
   /** Which field for `amount_invalid`. */
   field: z.enum(['tax', 'service', 'tip', 'discount', 'total']).optional(),
+  /** The tax group for the tax warnings. */
+  tax_code: TaxCode.optional(),
 });
 /** Warning type. */
 export type ScanWarning = z.infer<typeof ScanWarning>;
