@@ -540,7 +540,7 @@ select.input {
 /* The text takes the room it has. When the money no longer fits beside it (large text), the
    money wraps under the title instead of pushing sideways. */
 .expense-row__main {
-  flex: 1 1 12rem;
+  flex: 1 1 14rem;
 }
 
 .expense-row__money {

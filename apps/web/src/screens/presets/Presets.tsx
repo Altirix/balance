@@ -52,6 +52,10 @@ export function Presets() {
     <section aria-labelledby="screen-title" className="stack presets">
       <PageHeader title={p.title} backTo="/more" />
 
+      <Link className="button" to="/more/presets/new">
+        {p.create}
+      </Link>
+
       {notice !== null ? (
         <p role="status" className="notice notice--success">
           {notice}
@@ -87,10 +91,6 @@ export function Presets() {
           ))}
         </ul>
       )}
-
-      <Link className="button" to="/more/presets/new">
-        {p.create}
-      </Link>
     </section>
   );
 }

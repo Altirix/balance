@@ -41,24 +41,6 @@
 }
 
 /* Members list: the whole row is one button that opens the member. */
-.members__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.members__top h1 {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: break-word;
-}
-
-.members__add {
-  flex: none;
-  white-space: nowrap;
-}
-
 .member-item {
   display: flex;
   align-items: stretch;

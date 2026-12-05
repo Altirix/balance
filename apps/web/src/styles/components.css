@@ -567,3 +567,31 @@
   gap: var(--space-3, 0.75rem);
   justify-items: start;
 }
+
+/* Disclosure: a summary row that is a flex row has no marker of its own, so a chevron at the end
+   shows that it opens. It turns up while the details are open. */
+details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::after {
+  content: '';
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  transform: rotate(45deg);
+}
+
+details[open] > summary::after {
+  transform: rotate(-135deg);
+}

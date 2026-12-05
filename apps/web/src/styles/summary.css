@@ -167,6 +167,11 @@
   cursor: pointer;
 }
 
+/* Space between the lines of an open disclosure and the button under them. */
+.summary-details[open] > .button {
+  margin-top: var(--space-3);
+}
+
 .budget__heading {
   display: inline;
   margin: 0;
