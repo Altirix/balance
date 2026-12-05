@@ -335,6 +335,21 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Rollback of a rollback | Allowed. It is an ordinary `entity.rolled_back`. |
 | Rollback to a `*.created` event | Allowed. The entity returns to its first version. To remove an entity, use delete. |
 
+### 4a. Payment handles (F11, D22)
+
+A handle is stored in `payment_handles` of `member.added` and `member.updated`. It is group data: every member can read it (see `07-privacy.md`). No event schema changed in M4.
+
+| Provider | Stored value | Pattern (whole value) | Currencies | Result |
+|---|---|---|---|---|
+| `monzo` | Monzo.me name | Letters, digits, `_`, `-`. 2 to 40 characters | GBP | Link with amount and note |
+| `revolut` | Revolut.me tag | Letters, digits, `.`, `_`, `-`. 2 to 40 characters | 16 listed codes | Link with amount (minor units) |
+| `paypal` | PayPal.me name | Letters and digits. 1 to 20 characters | 24 listed codes | Link with amount and code |
+| `venmo` | Venmo username | Letters, digits, `_`, `-`. 4 to 30 characters | USD | Link with amount and note |
+| `iban` | IBAN, compact, upper case | IBAN shape and check digits | Any | Copy text. EPC QR text for EUR |
+| `bank` | Free bank details, one line | Letters, digits, spaces, `. , : / # ( ) + -` | Any | Copy text |
+
+The tables are in `packages/core/src/payment/config.ts`. A member types a name only. A pasted link is refused.
+
 ## 5. Log to projection
 
 ```mermaid

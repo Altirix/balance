@@ -1,5 +1,6 @@
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
+import { ExportSection } from '../export';
 import { GroupLinkSection, GroupPinSection, LeaveGroupSection } from '../security';
 import { GroupCurrency } from './GroupCurrency';
 import { ThisDevice } from './ThisDevice';
@@ -17,6 +18,7 @@ export function Settings() {
           <GroupCurrency groupId={groupId} />
           <GroupPinSection groupId={groupId} />
           <GroupLinkSection groupId={groupId} />
+          <ExportSection />
           <LeaveGroupSection groupId={groupId} />
         </>
       )}

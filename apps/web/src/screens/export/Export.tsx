@@ -1,0 +1,209 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { getDb } from '../../db/schema';
+import { useExpenseScreenContext } from '../../features/expenses/state';
+import {
+  CSV_MIME,
+  IMPORT_PATH,
+  JSON_INDENT,
+  JSON_MIME,
+  PRINT_PATH,
+  PRINT_QUERY,
+  buildBalancesCsv,
+  buildExpensesCsv,
+  buildExportFile,
+  downloadText,
+  exportFileName,
+  loadExportInput,
+} from '../../features/export';
+import { todayOf } from '../../features/settlements/actions';
+import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { countWaiting } from '../../sync/outbox';
+import { t } from '../../i18n';
+import '../../styles/export.css';
+
+const PRINT_RANGE_KEYS: readonly RangeKey[] = [...RANGE_KEYS].reverse();
+
+/** Export screen (F13): CSV, summary for print, JSON full copy, and a link to restore a file. */
+export function Export() {
+  const ctx = useExpenseScreenContext();
+  const s = t.exportData.screen;
+  const [key, setKey] = useState<RangeKey>('all');
+  const [custom, setCustom] = useState({ from: '', to: '' });
+  const [error, setError] = useState<string | null>(null);
+  const groupId = ctx?.groupId;
+  const waiting = useLiveQuery(
+    async () => (groupId === undefined ? 0 : countWaiting(getDb(), groupId)),
+    [groupId],
+    0,
+  );
+
+  const today = ctx ? todayOf(ctx.state) : '';
+  const range = useMemo(() => rangeFor(key, today, custom), [key, today, custom]);
+  const backwards = isBackwards(range);
+
+  if (ctx === null) {
+    return (
+      <section aria-labelledby="screen-title" className="export stack">
+        <h1 id="screen-title">{s.title}</h1>
+        <p role="status" className="field__hint">
+          {s.loading}
+        </p>
+      </section>
+    );
+  }
+  const groupName = ctx.state.group?.data.name ?? '';
+
+  function run(make: () => string | Promise<string>, kind: string, ext: 'csv' | 'json') {
+    setError(null);
+    void (async () => {
+      try {
+        const text = await make();
+        downloadText(
+          text,
+          exportFileName(groupName, kind, today, ext),
+          ext === 'csv' ? CSV_MIME : JSON_MIME,
+        );
+      } catch {
+        setError(s.failed);
+      }
+    })();
+  }
+
+  const query = new URLSearchParams();
+  if (range.from !== null) query.set(PRINT_QUERY.from, range.from);
+  if (range.to !== null) query.set(PRINT_QUERY.to, range.to);
+  const printTo = query.size > 0 ? `${PRINT_PATH}?${query}` : PRINT_PATH;
+
+  return (
+    <section aria-labelledby="screen-title" className="export stack">
+      <h1 id="screen-title">{s.title}</h1>
+      <p className="field__hint">{s.intro}</p>
+      {error === null ? null : (
+        <p role="alert" className="field__error">
+          {error}
+        </p>
+      )}
+
+      <section aria-labelledby="export-csv-title" className="stack">
+        <h2 id="export-csv-title">{s.csvTitle}</h2>
+        <p className="field__hint">{s.csvAbout}</p>
+        <div className="button-row">
+          <button
+            type="button"
+            className="button"
+            onClick={() => run(() => buildExpensesCsv(ctx.state).text, 'expenses', 'csv')}
+          >
+            {s.csvExpenses}
+          </button>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => run(() => buildBalancesCsv(ctx.state).text, 'balances', 'csv')}
+          >
+            {s.csvBalances}
+          </button>
+        </div>
+      </section>
+
+      <section aria-labelledby="export-pdf-title" className="stack">
+        <h2 id="export-pdf-title">{s.pdfTitle}</h2>
+        <p className="field__hint">{s.pdfAbout}</p>
+        <div className="export__ranges" role="group" aria-label={s.rangeLabel}>
+          {PRINT_RANGE_KEYS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              className="export__range"
+              aria-pressed={key === k}
+              onClick={() => setKey(k)}
+            >
+              {t.summary.ranges[k]}
+            </button>
+          ))}
+        </div>
+        {key === 'custom' ? (
+          <div className="export__custom">
+            <label className="field">
+              <span className="field__label">{t.summary.customFrom}</span>
+              <input
+                className="input"
+                type="date"
+                value={custom.from}
+                aria-invalid={backwards}
+                onChange={(e) => setCustom({ ...custom, from: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">{t.summary.customTo}</span>
+              <input
+                className="input"
+                type="date"
+                value={custom.to}
+                aria-invalid={backwards}
+                onChange={(e) => setCustom({ ...custom, to: e.target.value })}
+              />
+            </label>
+          </div>
+        ) : null}
+        {backwards ? (
+          <p role="alert" className="field__error">
+            {t.summary.customBackwards}
+          </p>
+        ) : null}
+        <p>
+          {backwards ? (
+            <span className="button" aria-disabled="true">
+              {s.pdfOpen}
+            </span>
+          ) : (
+            <Link className="button" to={printTo}>
+              {s.pdfOpen}
+            </Link>
+          )}
+        </p>
+      </section>
+
+      <section aria-labelledby="export-json-title" className="stack">
+        <h2 id="export-json-title">{s.jsonTitle}</h2>
+        <p className="field__hint">{s.jsonAbout}</p>
+        <p className="notice">{s.jsonPhotos}</p>
+        {waiting > 0 ? <p className="field__hint">{s.jsonWaiting(waiting)}</p> : null}
+        <p>
+          <button
+            type="button"
+            className="button"
+            onClick={() =>
+              run(
+                async () =>
+                  JSON.stringify(
+                    buildExportFile(await loadExportInput(ctx.groupId)),
+                    null,
+                    JSON_INDENT,
+                  ),
+                'copy',
+                'json',
+              )
+            }
+          >
+            {s.jsonDownload}
+          </button>
+        </p>
+      </section>
+
+      <section aria-labelledby="export-import-title" className="stack">
+        <h2 id="export-import-title">{s.importTitle}</h2>
+        <p className="field__hint">{s.importAbout}</p>
+        <p>
+          <Link className="button button--secondary" to={IMPORT_PATH}>
+            {s.importOpen}
+          </Link>
+        </p>
+      </section>
+      <p>
+        <Link to="/more/settings">{s.back}</Link>
+      </p>
+    </section>
+  );
+}

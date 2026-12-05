@@ -1,0 +1,73 @@
+import {
+  addExpense,
+  expectBalances,
+  openTab,
+  pill,
+  startFlat,
+  syncByReload,
+} from '../support/app.ts';
+import { expect, test } from '../support/fixtures.ts';
+
+test('pay link with the amount, then a partial "Mark as paid?" shows on both phones', async ({
+  newDevice,
+  watch,
+}) => {
+  const { a, b } = await startFlat(newDevice, watch);
+
+  // Ana saves her payment details on phone A.
+  await openTab(a.page, 'More');
+  await a.page.getByRole('link', { name: 'Members' }).click();
+  await a.page.getByRole('button', { name: 'Manage Ana' }).click();
+  await a.page.getByLabel('PayPal.me name').fill('@AnnaLee');
+  await a.page.getByLabel('Monzo.me name').fill('anna-lee');
+  await a.page.getByLabel('IBAN', { exact: true }).fill('gb29 nwbk 6016 1331 9268 19');
+  await a.page.getByRole('button', { name: 'Save payment details' }).click();
+  await expect(a.page.getByText('Payment details saved.')).toBeVisible();
+
+  await openTab(a.page, 'Expenses');
+  await addExpense(a.page, { title: 'Groceries', amount: '48.00', paidBy: 'Ana' });
+  await expect(pill(a.page)).toHaveText('Synced');
+
+  // Ben sees the Pay button and opens the pay screen.
+  await syncByReload(b.page);
+  await openTab(b.page, 'Balances');
+  await expectBalances(b.page, { Ana: 3200, Ben: -1600, Chloe: -1600 });
+  await b.page.getByRole('link', { name: 'Pay Ana' }).click();
+  await expect(b.page.getByRole('heading', { level: 1, name: 'Pay' })).toBeVisible();
+  await expect(b.page.getByLabel('Amount to send')).toHaveValue('16.00');
+
+  // The links hold the amount. The test reads the href and never opens the outside site.
+  const paypal = b.page.getByRole('link', { name: 'Pay with PayPal' });
+  await expect(paypal).toHaveAttribute('href', 'https://www.paypal.me/AnnaLee/16.00GBP');
+  await expect(paypal).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(b.page.getByRole('link', { name: 'Pay with Monzo' })).toHaveAttribute(
+    'href',
+    'https://monzo.me/anna-lee/16.00?d=Settling%20up',
+  );
+  await expect(b.page.getByText('GB29 NWBK 6016 1331 9268 19')).toBeVisible();
+  const payUrl = b.page.url();
+
+  // A changed amount changes the link.
+  await b.page.getByLabel('Amount to send').fill('10.00');
+  await expect(paypal).toHaveAttribute('href', 'https://www.paypal.me/AnnaLee/10.00GBP');
+  expect(b.page.url()).toBe(payUrl);
+
+  // "Mark as paid?" with a partial amount.
+  await b.page.getByRole('button', { name: 'Mark as paid' }).click();
+  await expect(b.page.getByRole('heading', { name: 'Mark as paid?' })).toBeVisible();
+  await expect(b.page.getByLabel('Amount paid')).toHaveValue('10.00');
+  await b.page.getByLabel('Amount paid').fill('10.00');
+  await b.page.getByRole('button', { name: 'Yes, mark as paid' }).click();
+  await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(pill(b.page)).toHaveText('Synced');
+
+  const expected = { Ana: 2200, Ben: -600, Chloe: -1600 };
+  await expectBalances(b.page, expected);
+  await expect(b.page.getByText('Ben paid Ana £10.00')).toBeVisible();
+
+  // The other phone shows the same balances.
+  await syncByReload(a.page);
+  await openTab(a.page, 'Balances');
+  await expectBalances(a.page, expected);
+  await expect(a.page.getByText('Ben paid Ana £10.00')).toBeVisible();
+});

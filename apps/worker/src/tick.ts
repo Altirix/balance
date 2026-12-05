@@ -315,11 +315,12 @@ async function postChunk(
   const outcome = await db.transaction(async (tx): Promise<ChunkOutcome> => {
     if (!(await tryLockBill(tx, bill))) return { kind: 'busy' };
     const [group] = await tx
-      .select({ headSeq: groups.headSeq })
+      .select({ headSeq: groups.headSeq, deletedAt: groups.deletedAt })
       .from(groups)
       .where(eq(groups.id, bill.groupId))
       .for('update');
-    if (group === undefined) return { kind: 'idle' };
+    // A deleted group (D27, O3) gets no more posts; its purge removes the bill row.
+    if (group === undefined || group.deletedAt !== null) return { kind: 'idle' };
     const [row] = await tx.select().from(recurringBills).where(where);
     if (row === undefined || row.paused || row.deleted || row.nextDue === null) {
       return { kind: 'idle' };

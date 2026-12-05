@@ -1,0 +1,173 @@
+/* Export, restore, and print view (F13). Tokens only. No inline styles (CSP). */
+.export__ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.export__range {
+  flex: 1 1 auto;
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.export__range[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.export__custom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.export__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.export__facts dt {
+  color: var(--color-text-muted);
+}
+
+.export__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.export__balances {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.export__balances li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Print view on screen. */
+.print {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.print__toolbar {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.print__title {
+  margin: 0;
+  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+}
+
+.print__sub,
+.print__meta,
+.print__note {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.print__block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.print__block h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.print__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.print__table th,
+.print__table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.print__table .print__num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.print__list {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* Paper: black on white, no app frame, and rows that do not split across pages. */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  .app-shell > :not(.app-main),
+  .skip-link,
+  .print__toolbar {
+    display: none !important;
+  }
+
+  body,
+  .app-shell,
+  .app-main {
+    display: block;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    color: #000;
+  }
+
+  .print,
+  .print * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .print__table th,
+  .print__table td {
+    border-bottom: 1px solid #999;
+  }
+
+  .print__table thead {
+    display: table-header-group;
+  }
+
+  .print__table tr,
+  .print__block h2 {
+    break-inside: avoid;
+    break-after: avoid;
+  }
+
+  .print__block {
+    break-inside: auto;
+  }
+}

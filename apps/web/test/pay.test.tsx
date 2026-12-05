@@ -1,0 +1,282 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { PaymentHandle } from '@balance/schema';
+import { createMemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../src/app/App';
+import { routes } from '../src/app/routes';
+import { en } from '../src/i18n/en';
+import { seedBalancesGroup, type SeedOptions } from './balances-seed';
+import { outboxEvents } from './expenses-support';
+import { resetAll } from './helpers';
+
+const p = en.pay;
+const s = en.pay.screen;
+
+const HANDLES: PaymentHandle[] = [
+  { provider: 'monzo', value: 'anna-lee' },
+  { provider: 'revolut', value: 'annalee' },
+  { provider: 'paypal', value: 'AnnaLee' },
+  { provider: 'venmo', value: 'anna-lee' },
+  { provider: 'iban', value: 'GB29NWBK60161331926819' },
+  { provider: 'bank', value: 'Sort code 12-34-56, account 12345678' },
+];
+
+/** Ana paid 120.00 for the flat. Ben (this device) owes Ana 40.00. */
+function flat(handles: PaymentHandle[] | null = HANDLES): SeedOptions {
+  return {
+    names: ['Ana', 'Ben', 'Chloe'],
+    me: 'Ben',
+    expenses: [
+      {
+        title: 'Groceries',
+        payers: { Ana: 12000 },
+        shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+      },
+    ],
+    ...(handles === null ? {} : { handles: { Ana: handles } }),
+  };
+}
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(<App router={router} />);
+  return router;
+}
+
+async function payPath(): Promise<string> {
+  const seeded = await seedBalancesGroup(flat());
+  return `/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`;
+}
+
+beforeEach(resetAll);
+afterEach(resetAll);
+
+describe('payment details form (F11-A1)', () => {
+  async function openBen() {
+    await seedBalancesGroup(flat(null));
+    const router = renderAt('/more/members');
+    await userEvent.click(await screen.findByRole('button', { name: en.members.manage('Ben') }));
+    return router;
+  }
+
+  it('saves clean handles with member.updated and keeps the name', async () => {
+    const user = userEvent.setup();
+    await openBen();
+    await user.type(await screen.findByLabelText(p.handles.fields.paypal), '@BenB');
+    await user.type(screen.getByLabelText(p.handles.fields.iban), 'gb29 nwbk 6016 1331 9268 19');
+    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    expect(await screen.findByText(p.handles.saved)).toBeInTheDocument();
+    const events = await outboxEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'member.updated',
+      payload: {
+        name: 'Ben',
+        payment_handles: [
+          { provider: 'paypal', value: 'BenB' },
+          { provider: 'iban', value: 'GB29NWBK60161331926819' },
+        ],
+      },
+    });
+  });
+
+  it('refuses a pasted link and a bad IBAN, and saves nothing', async () => {
+    const user = userEvent.setup();
+    await openBen();
+    await user.type(await screen.findByLabelText(p.handles.fields.monzo), 'https://evil.example/x');
+    await user.type(screen.getByLabelText(p.handles.fields.iban), 'GB29NWBK60161331926818');
+    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    expect(await screen.findByText(p.handles.errors.invalid)).toBeInTheDocument();
+    expect(screen.getByText(p.handles.errors.iban)).toBeInTheDocument();
+    expect(screen.getByLabelText(p.handles.fields.monzo)).toHaveAttribute('aria-invalid', 'true');
+    expect(await outboxEvents()).toHaveLength(0);
+  });
+
+  it('removes a handle when its field is emptied', async () => {
+    await seedBalancesGroup(flat());
+    const user = userEvent.setup();
+    renderAt('/more/members');
+    await user.click(await screen.findByRole('button', { name: en.members.manage('Ana') }));
+    const field = await screen.findByLabelText(p.handles.fields.venmo);
+    expect(field).toHaveValue('anna-lee');
+    await user.clear(field);
+    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    await screen.findByText(p.handles.saved);
+    const [event] = await outboxEvents();
+    expect(event).toMatchObject({ type: 'member.updated' });
+    const list = (event?.payload as { payment_handles: PaymentHandle[] }).payment_handles;
+    expect(list.map((h) => h.provider)).toEqual(['monzo', 'revolut', 'paypal', 'iban', 'bank']);
+  });
+});
+
+describe('Pay button on a suggested transfer', () => {
+  it('shows for the payer when the payee has details', async () => {
+    await seedBalancesGroup(flat());
+    renderAt('/group');
+    const button = await screen.findByRole('link', { name: p.transferPay('Ana') });
+    expect(button).toHaveAttribute('href', expect.stringMatching(/^\/group\/pay\?from=.+&to=.+/));
+  });
+
+  it('is hidden when the payee has no details', async () => {
+    await seedBalancesGroup(flat(null));
+    renderAt('/group');
+    await screen.findByRole('heading', { name: en.balances.transfersTitle(2) });
+    expect(screen.queryByRole('link', { name: p.transferPay('Ana') })).not.toBeInTheDocument();
+  });
+
+  it('is hidden for a member who is not the payer', async () => {
+    await seedBalancesGroup({ ...flat(), me: 'Ana' });
+    renderAt('/group');
+    await screen.findByRole('heading', { name: en.balances.transfersTitle(2) });
+    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
+  });
+});
+
+describe('Pay screen', () => {
+  it('builds a safe link for every provider with the suggested amount', async () => {
+    renderAt(await payPath());
+    const monzo = await screen.findByRole('link', { name: s.open(p.providers.monzo) });
+    expect(monzo).toHaveAttribute('href', 'https://monzo.me/anna-lee/40.00?d=Settling%20up');
+    const revolut = screen.getByRole('link', { name: s.open(p.providers.revolut) });
+    // The group is in GBP, so Revolut takes minor units.
+    expect(revolut).toHaveAttribute('href', 'https://revolut.me/annalee?currency=GBP&amount=4000');
+    expect(screen.getByRole('link', { name: s.open(p.providers.paypal) })).toHaveAttribute(
+      'href',
+      'https://www.paypal.me/AnnaLee/40.00GBP',
+    );
+    for (const link of screen.getAllByRole('link', { name: /^Pay with / })) {
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link.getAttribute('href')).toMatch(/^https:\/\//);
+    }
+  });
+
+  it('says why Venmo is not available in pounds', async () => {
+    renderAt(await payPath());
+    await screen.findByRole('link', { name: s.open(p.providers.monzo) });
+    expect(screen.queryByRole('link', { name: s.open(p.providers.venmo) })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(s.refusal.currency_not_supported(p.providers.venmo, 'GBP')),
+    ).toBeInTheDocument();
+  });
+
+  it('follows an edited amount in the links', async () => {
+    const user = userEvent.setup();
+    renderAt(await payPath());
+    const field = await screen.findByLabelText(s.amountLabel);
+    expect(field).toHaveValue('40.00');
+    await user.clear(field);
+    await user.type(field, '12.50');
+    expect(screen.getByRole('link', { name: s.open(p.providers.paypal) })).toHaveAttribute(
+      'href',
+      'https://www.paypal.me/AnnaLee/12.50GBP',
+    );
+    await user.clear(field);
+    await user.type(field, '0');
+    expect(screen.queryByRole('link', { name: /^Pay with / })).not.toBeInTheDocument();
+  });
+
+  it('copies the IBAN and the bank details', async () => {
+    const user = userEvent.setup();
+    renderAt(await payPath());
+    await user.click(await screen.findByRole('button', { name: s.copyIban }));
+    expect(await navigator.clipboard.readText()).toBe('GB29 NWBK 6016 1331 9268 19');
+    expect(await screen.findByText(s.copied)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: s.copyDetails }));
+    expect(await navigator.clipboard.readText()).toBe('Sort code 12-34-56, account 12345678');
+    // The EPC text needs euros, so there is no button in pounds.
+    expect(screen.queryByRole('button', { name: s.copyEpc })).not.toBeInTheDocument();
+  });
+
+  it('shows a notice when the payee has no details, and still lets you mark as paid', async () => {
+    const seeded = await seedBalancesGroup(flat(null));
+    renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
+    expect(await screen.findByText(s.noHandles('Ana'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: s.markPaid })).toBeInTheDocument();
+  });
+
+  it('shows nothing to pay for an unknown pair', async () => {
+    await seedBalancesGroup(flat());
+    renderAt('/group/pay?from=x&to=y');
+    expect(await screen.findByText(s.noTransfer)).toBeInTheDocument();
+  });
+});
+
+describe('Mark as paid?', () => {
+  it('asks after the member opens a payment app and returns', async () => {
+    const user = userEvent.setup();
+    renderAt(await payPath());
+    const link = await screen.findByRole('link', { name: s.open(p.providers.monzo) });
+    expect(screen.queryByRole('heading', { name: s.promptTitle })).not.toBeInTheDocument();
+    await user.click(link);
+    expect(screen.getByText(s.afterOpen)).toBeInTheDocument();
+    fireEvent(document, new Event('visibilitychange'));
+    expect(await screen.findByRole('heading', { name: s.promptTitle })).toBeInTheDocument();
+    expect(screen.getByLabelText(s.paidLabel)).toHaveValue('40.00');
+  });
+
+  it('records a partial settlement with the edited amount', async () => {
+    const user = userEvent.setup();
+    const router = renderAt(await payPath());
+    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    const field = await screen.findByLabelText(s.paidLabel);
+    expect(field).toHaveValue('40.00');
+    await user.clear(field);
+    await user.type(field, '15.00');
+    expect(screen.getByText(en.balances.settle.remaining(2))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: s.yes }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
+    const events = await outboxEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'settlement.created',
+      payload: { amount: 1500, currency: 'GBP', base_amount: 1500 },
+    });
+  });
+
+  it('keeps the paid amount when the link amount changes after the prompt opens', async () => {
+    const user = userEvent.setup();
+    renderAt(await payPath());
+    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    const paid = await screen.findByLabelText(s.paidLabel);
+    await user.clear(paid);
+    await user.type(paid, '9.00');
+    expect(paid).toHaveValue('9.00');
+  });
+
+  it('refuses a bad amount and saves nothing', async () => {
+    const user = userEvent.setup();
+    renderAt(await payPath());
+    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    const field = await screen.findByLabelText(s.paidLabel);
+    await user.clear(field);
+    await user.click(screen.getByRole('button', { name: s.yes }));
+    expect(await screen.findByText(en.balances.settle.amountErrorEmpty)).toBeInTheDocument();
+    expect(await outboxEvents()).toHaveLength(0);
+  });
+
+  it('asks twice for a payment above the balance', async () => {
+    const user = userEvent.setup();
+    const router = renderAt(await payPath());
+    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    const field = await screen.findByLabelText(s.paidLabel);
+    await user.clear(field);
+    await user.type(field, '55.00');
+    await user.click(screen.getByRole('button', { name: s.yes }));
+    expect(await screen.findByText(s.overTitle)).toBeInTheDocument();
+    expect(await outboxEvents()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: s.overYes }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
+    expect(await outboxEvents()).toHaveLength(1);
+  });
+
+  it('closes the prompt with Not yet', async () => {
+    const user = userEvent.setup();
+    renderAt(await payPath());
+    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    await user.click(await screen.findByRole('button', { name: s.notYet }));
+    expect(screen.queryByRole('heading', { name: s.promptTitle })).not.toBeInTheDocument();
+    expect(within(document.body).getByRole('button', { name: s.markPaid })).toBeInTheDocument();
+  });
+});

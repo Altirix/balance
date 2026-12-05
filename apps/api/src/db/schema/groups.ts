@@ -3,6 +3,7 @@ import {
   bigint,
   char,
   check,
+  index,
   pgTable,
   text,
   timestamp,
@@ -15,6 +16,11 @@ import { bytea } from './bytea';
  * Groups (data model section 2). One row for each group link.
  * `token_hash` is SHA-256 of the 128-bit group token; the raw token is never stored (D01).
  * `head_seq` is the last assigned event `seq`; the append transaction locks this row (I02).
+ * `last_activity_at` moves only for member events and the "Keep group" call, never for a worker
+ * post or a read (O3). `retention_warned_at` is when the worker first saw the group inside the
+ * warning period; member activity clears it. `deleted_at` marks a group delete (D27, O3) that is
+ * in progress: every route treats the group as gone from that commit on, and the purge removes
+ * the row at the end (`apps/api/src/groups/delete.ts`).
  */
 export const groups = pgTable(
   'groups',
@@ -29,9 +35,19 @@ export const groups = pgTable(
     storageBytes: bigint('storage_bytes', { mode: 'number' }).notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
+    retentionWarnedAt: timestamp('retention_warned_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('groups_token_hash_key').on(t.tokenHash),
+    // The retention scan (O3) reads live groups by their last activity.
+    index('groups_retention_idx')
+      .on(t.lastActivityAt)
+      .where(sql`${t.deletedAt} is null`),
+    // Purges that a crash interrupted, for the worker to finish.
+    index('groups_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} is not null`),
     check('groups_token_hash_len', sql`octet_length(${t.tokenHash}) = 32`),
     check('groups_base_currency_format', sql`${t.baseCurrency} ~ '^[A-Z]{3}$'`),
     check('groups_time_zone_nonempty', sql`length(${t.timeZone}) between 1 and 64`),

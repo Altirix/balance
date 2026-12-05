@@ -10,13 +10,20 @@ import {
   UnlockRequest,
   type GroupSecurityResponse,
 } from '@balance/schema';
-import { groupAuth, pinRequired, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import {
+  groupAuth,
+  groupDeleted,
+  pinRequired,
+  unauthorized,
+  type GroupAuthEnv,
+} from '../auth/group-auth';
 import { hashPin, verifyPin } from '../auth/pin';
 import { hashGroupToken, tokenHashesEqual } from '../auth/token';
 import type { Database } from '../db/client';
 import {
   CredentialsChangedError,
   GrantRevokedError,
+  GroupDeletedError,
   PinChangedError,
   removePin,
   rotateToken,
@@ -76,6 +83,7 @@ function securityBody(pinSet: boolean): GroupSecurityResponse {
 /** Maps a store error to its response, or rethrows. */
 function storeErrorResponse(c: Context, err: unknown): Response {
   if (err instanceof CredentialsChangedError) return unauthorized(c);
+  if (err instanceof GroupDeletedError) return groupDeleted(c);
   if (err instanceof GrantRevokedError) return pinRequired(c);
   if (err instanceof PinChangedError) return pinChanged(c);
   if (err instanceof SecretInUseError) {

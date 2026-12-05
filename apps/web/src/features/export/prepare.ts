@@ -1,0 +1,244 @@
+import {
+  applyPending,
+  computeBalances,
+  emptyState,
+  type ProjectionState,
+} from '@balance/core';
+import {
+  ExportFile,
+  ExportHeader,
+  EXPORT_VERSION,
+  MAX_EXPORT_EVENTS,
+  MAX_EXPORT_FILE_BYTES,
+  type ClientEvent,
+  type ExportEvent,
+} from '@balance/schema';
+
+/** Why a file was refused. The screen turns each code into a sentence. */
+export type ImportErrorCode =
+  | 'too-large'
+  | 'not-json'
+  | 'not-export'
+  | 'newer-version'
+  | 'too-many-events'
+  | 'invalid'
+  | 'replay'
+  | 'balances'
+  | 'creator'
+  | 'author';
+
+/** A file that cannot be imported. Nothing was written. */
+export interface ImportRefusal {
+  readonly ok: false;
+  readonly code: ImportErrorCode;
+  /** Number for the message (the limit), when the code has one. */
+  readonly limit?: number;
+}
+
+/** What the preview shows, from the dry run of the log. */
+export interface ImportPreview {
+  readonly groupName: string;
+  readonly currency: string;
+  readonly memberCount: number;
+  readonly expenseCount: number;
+  readonly paymentCount: number;
+  readonly eventCount: number;
+  readonly firstDate: string | null;
+  readonly lastDate: string | null;
+  /** `attachment.added` events that are left out, because photo files are not in the file. */
+  readonly photoCount: number;
+  /** Events written by the recurring worker. They show the creator as author after the import. */
+  readonly systemCount: number;
+  readonly balances: readonly { readonly memberId: string; readonly name: string; readonly amount: number }[];
+}
+
+/**
+ * A file that passed every check, in the form the plan maps. IDs are still the ones of the file.
+ */
+export interface PreparedImport {
+  readonly ok: true;
+  readonly file: ExportFile;
+  /** Member who made the group. Authors `group.created` and the first `member.added`. */
+  readonly creatorId: string;
+  /** `group.created` and the creator's `member.added`: the events of the create request. */
+  readonly create: readonly [ClientEvent, ClientEvent];
+  /** All other events in log order, without photo events. */
+  readonly replay: readonly ClientEvent[];
+  readonly preview: ImportPreview;
+}
+
+/** Parses the text of a file and checks everything before anything is written. */
+export function prepareImport(
+  text: string,
+  byteLength: number,
+  deviceId: string,
+): PreparedImport | ImportRefusal {
+  if (byteLength > MAX_EXPORT_FILE_BYTES) {
+    return { ok: false, code: 'too-large', limit: MAX_EXPORT_FILE_BYTES };
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, code: 'not-json' };
+  }
+  const header = ExportHeader.safeParse(json);
+  if (!header.success) return { ok: false, code: 'not-export' };
+  if (header.data.version > EXPORT_VERSION) return { ok: false, code: 'newer-version' };
+
+  const events = (json as { events?: unknown }).events;
+  if (Array.isArray(events) && events.length > MAX_EXPORT_EVENTS) {
+    return { ok: false, code: 'too-many-events', limit: MAX_EXPORT_EVENTS };
+  }
+  const parsed = ExportFile.safeParse(json);
+  if (!parsed.success) return { ok: false, code: 'invalid' };
+  return prepareFile(parsed.data, deviceId);
+}
+
+/** Checks a parsed file against the rules of the log and the balances it states. */
+export function prepareFile(file: ExportFile, deviceId: string): PreparedImport | ImportRefusal {
+  const log = file.events;
+  const first = log[0];
+  if (
+    first === undefined ||
+    first.type !== 'group.created' ||
+    String(first.entity_id) !== String(file.group.id) ||
+    first.payload.name !== file.group.name ||
+    first.payload.base_currency !== file.group.base_currency ||
+    first.payload.time_zone !== file.group.time_zone
+  ) {
+    return { ok: false, code: 'invalid' };
+  }
+  const ids = new Set<string>();
+  for (const event of log) {
+    if (ids.has(event.id)) return { ok: false, code: 'invalid' };
+    ids.add(event.id);
+  }
+
+  const creatorId = first.author_member_id;
+  const creatorAdded =
+    creatorId === null
+      ? undefined
+      : log.find((e) => e.type === 'member.added' && String(e.entity_id) === String(creatorId));
+  if (creatorId === null || creatorAdded === undefined) return { ok: false, code: 'creator' };
+
+  // Photo files are not in the file, so the server would refuse the photo events.
+  const kept = log.filter((e) => e.entity_type !== 'attachment');
+  const photoCount = log.filter((e) => e.type === 'attachment.added').length;
+
+  // `import.committed` counts the events of its batch. Photo events leave a batch smaller.
+  const batchSize = new Map<string, number>();
+  for (const e of kept) {
+    if (e.batch_id !== null && e.type !== 'import.committed' && e.type !== 'batch.rolled_back') {
+      batchSize.set(e.batch_id, (batchSize.get(e.batch_id) ?? 0) + 1);
+    }
+  }
+
+  const toClient = (e: ExportEvent): ClientEvent =>
+    ({
+      ...e,
+      group_id: file.group.id,
+      device_id: deviceId,
+      ...(e.author_kind === 'system'
+        ? { author_kind: 'member', author_member_id: creatorId }
+        : {}),
+      ...(e.type === 'import.committed'
+        ? { payload: { ...e.payload, event_count: batchSize.get(e.entity_id) ?? 0 } }
+        : {}),
+    }) as ClientEvent;
+
+  let systemCount = 0;
+  const create: ClientEvent[] = [];
+  const replay: ClientEvent[] = [];
+  const members = new Set<string>();
+  for (const e of kept) {
+    if (e.author_kind === 'system') systemCount += 1;
+    const isCreate = e === first || e === creatorAdded;
+    const client = toClient(e);
+    if (isCreate) {
+      // The create request wants the creator as author of both events.
+      create.push({ ...client, author_kind: 'member', author_member_id: creatorId } as ClientEvent);
+      if (e === creatorAdded) members.add(e.entity_id);
+      continue;
+    }
+    if (client.author_member_id !== null && !members.has(client.author_member_id)) {
+      // The server refuses an author that is not yet a member (AUTHOR_NOT_MEMBER).
+      if (!(client.type === 'member.added' && String(client.author_member_id) === String(client.entity_id))) {
+        return { ok: false, code: 'author' };
+      }
+    }
+    if (client.type === 'import.committed' && client.payload.event_count < 1) {
+      return { ok: false, code: 'replay' };
+    }
+    if (client.type === 'member.added') members.add(client.entity_id);
+    replay.push(client);
+  }
+  const [createFirst, createSecond] = create;
+  if (createFirst === undefined || createSecond === undefined || create.length !== 2) {
+    return { ok: false, code: 'creator' };
+  }
+  // `kept` is in log order, so group.created comes first; the creator member comes second.
+  const ordered: [ClientEvent, ClientEvent] =
+    createFirst.type === 'group.created' ? [createFirst, createSecond] : [createSecond, createFirst];
+
+  // Dry run: the same fold that the server and the app use. No write happens here.
+  const view = applyPending(emptyState(file.group.id), [...ordered, ...replay]);
+  if (view.failed.length > 0) return { ok: false, code: 'replay' };
+  const state = view.state;
+  const balances = computeBalances(state);
+  if (!sameBalances(balances, file.balances)) return { ok: false, code: 'balances' };
+
+  return {
+    ok: true,
+    file,
+    creatorId,
+    create: ordered,
+    replay,
+    preview: buildPreview(file, state, balances, photoCount, systemCount),
+  };
+}
+
+function sameBalances(
+  balances: ReadonlyMap<string, number>,
+  listed: ExportFile['balances'],
+): boolean {
+  if (balances.size !== listed.length) return false;
+  const seen = new Set<string>();
+  for (const row of listed) {
+    if (seen.has(row.member_id) || balances.get(row.member_id) !== row.amount) return false;
+    seen.add(row.member_id);
+  }
+  return true;
+}
+
+function buildPreview(
+  file: ExportFile,
+  state: ProjectionState,
+  balances: ReadonlyMap<string, number>,
+  photoCount: number,
+  systemCount: number,
+): ImportPreview {
+  const expenses = Object.values(state.expenses).filter((e) => !e.deleted);
+  const payments = Object.values(state.settlements).filter((p) => !p.deleted);
+  const dates = [
+    ...expenses.map((e) => e.data.expense_date),
+    ...payments.map((p) => p.data.settled_date),
+  ].sort();
+  return {
+    groupName: file.group.name,
+    currency: file.group.base_currency,
+    memberCount: Object.keys(state.members).length,
+    expenseCount: expenses.length,
+    paymentCount: payments.length,
+    eventCount: file.events.length,
+    firstDate: dates[0] ?? null,
+    lastDate: dates[dates.length - 1] ?? null,
+    photoCount,
+    systemCount,
+    balances: [...balances].map(([memberId, amount]) => ({
+      memberId,
+      name: state.members[memberId]?.data.name ?? '?',
+      amount,
+    })),
+  };
+}

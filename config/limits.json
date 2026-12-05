@@ -28,7 +28,10 @@
     "uploadPerIp": { "max": 60, "windowSeconds": 60 },
     "_upload": "Optional. Attachment uploads, counted for each group and for each client IP, in buckets of their own. A burst of photos never uses the push budget, so it cannot lock out sync. Only requests with a valid token count. Attachment downloads use the pull budgets, in their own group bucket.",
     "ratesPerIp": { "max": 60, "windowSeconds": 60 },
-    "_ratesPerIp": "Optional. Reads of the public rate table (GET /v1/rates) for each client IP. The answer is cacheable (ETag and max-age), so a client needs about one request for each session."
+    "_ratesPerIp": "Optional. Reads of the public rate table (GET /v1/rates) for each client IP. The answer is cacheable (ETag and max-age), so a client needs about one request for each session.",
+    "groupDeletePerGroup": { "max": 5, "windowSeconds": 3600 },
+    "groupDeletePerIp": { "max": 10, "windowSeconds": 3600 },
+    "_groupDelete": "Optional. Group delete requests (POST /v1/groups/{id}/delete), counted for each group and for each client IP, in buckets of their own. A wrong confirmation name uses a token too. Only requests with a valid token count."
   },
   "quota": {
     "_doc": "Storage limits. The group limits are checked inside the push transaction. Counted bytes are an estimate of disk use (payload at 4/3 plus 400 bytes for each event).",
@@ -85,5 +88,18 @@
     "_bodyDeadlineSeconds": "Most seconds to receive one body after its slot was given. A slower body is cancelled and gets 408 attachment_timeout. Most 300.",
     "busyRetrySeconds": 3,
     "_busyRetrySeconds": "Retry-After of a 429 for a full upload slot. Most 3600."
+  },
+  "retention": {
+    "_doc": "Optional section. Inactive group retention (decision O3). The worker deletes a group with no accepted member event for inactiveMonths. Reads and recurring bill posts by the worker are not activity. In the last warningDays the API reports the planned date and the app shows a warning banner with a Keep group button. All times use the database clock.",
+    "enabled": true,
+    "_enabled": "false stops the worker from deleting inactive groups and the API from reporting a date. A member can still delete a group.",
+    "inactiveMonths": 24,
+    "_inactiveMonths": "Months with no member event before deletion. Least 3.",
+    "warningDays": 30,
+    "_warningDays": "Days of warning. The worker records the first tick that sees a group in the warning period, and deletes only this many days after that record, even when the worker was down or the clock jumped. From 7 to 365, and shorter than inactiveMonths.",
+    "maxDeletesPerTick": 20,
+    "_maxDeletesPerTick": "Most groups the worker deletes in one tick. The rest wait for the next tick. Most 1000.",
+    "maxClockSkewSeconds": 300,
+    "_maxClockSkewSeconds": "When the database clock and the worker clock differ by more than this, the retention job does nothing in that tick and logs clock_skew. Most 86400."
   }
 }

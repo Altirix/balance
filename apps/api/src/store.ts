@@ -37,6 +37,20 @@ export {
 } from './db/event-store';
 export { MIGRATIONS_FOLDER, runMigrations } from './db/migrate';
 export {
+  finishGroupPurge,
+  hashGroupId,
+  isDeletedGroupId,
+  markGroupDeleted,
+  pendingPurges,
+} from './db/group-delete';
+export { GroupDeletedError } from './db/group-security';
+export {
+  deletionPlannedOn,
+  dueForDeletion,
+  inWarningPeriod,
+  type RetentionSettings,
+} from './db/retention';
+export {
   claimKey,
   firstUnpostedRun,
   lastPostedDate,
@@ -44,7 +58,14 @@ export {
   takenOccurrences,
   type OccurrenceClaim,
 } from './db/recurring';
-export { groups, recurringBills, recurringOccurrences, events, fxRates } from './db/schema/index';
+export {
+  deletedGroups,
+  groups,
+  recurringBills,
+  recurringOccurrences,
+  events,
+  fxRates,
+} from './db/schema/index';
 export { createInstanceGuard, InstanceFullError, type InstanceGuard } from './security/instance';
 export { QuotaExceededError, type GroupQuota } from './security/quota';
 export { safeErrorLabel } from './security/safe-error';

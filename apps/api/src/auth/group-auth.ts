@@ -1,9 +1,10 @@
 import { and, eq } from 'drizzle-orm';
-import { PIN_GRANT_HEADER, PIN_REQUIRED_CODE } from '@balance/schema';
+import { GROUP_DELETED_CODE, PIN_GRANT_HEADER, PIN_REQUIRED_CODE } from '@balance/schema';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { AUTH_CHALLENGE_HEADER, AUTH_HEADER, AUTH_SCHEME } from '../constants';
 import type { Database } from '../db/client';
+import { isDeletedGroupToken } from '../db/group-delete';
 import { groups, pinGrants } from '../db/schema/index';
 import { errorBody } from '../http/errors';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
@@ -69,6 +70,15 @@ export function pinRequired(c: Context): Response {
 }
 
 /**
+ * The 410 for a request whose token was the last token of a deleted group (D27, O3), or whose
+ * group was deleted while it ran. The device removes the group and its data. Only a holder of
+ * that token learns that the group was deleted; any other token gets the uniform 401.
+ */
+export function groupDeleted(c: Context): Response {
+  return c.json(errorBody(GROUP_DELETED_CODE, 'This group was deleted.'), 410);
+}
+
+/**
  * Middleware that reads `Authorization: Bearer <token>`, finds the group by SHA-256 token hash
  * (D01), and sets `group` on the context. The token is read only from this header, never from the
  * query string or path, and is never logged or put in an error.
@@ -85,6 +95,10 @@ export function pinRequired(c: Context): Response {
  * PIN (D03, M2-14). When the group has a PIN, a valid token is not enough: the request must
  * also carry the PIN grant of the device in `X-Pin-Grant`, else it gets `pinRequired` (403).
  * Only the unlock route sets `requireGrant: false`.
+ *
+ * Deleted group (D27, O3). A group marked deleted, or a token found in the tombstones, gets 410
+ * `group_deleted` before any PIN check. It is not charged to the failed-auth budget: the request
+ * proved the 128-bit token.
  */
 export function groupAuth(
   db: Database,
@@ -111,11 +125,15 @@ export function groupAuth(
         timeZone: groups.timeZone,
         headSeq: groups.headSeq,
         pinHash: groups.pinHash,
+        deletedAt: groups.deletedAt,
       })
       .from(groups)
       .where(eq(groups.tokenHash, hash))
       .limit(1);
-    if (row === undefined || !tokenHashesEqual(row.tokenHash, hash)) return reject(c);
+    if (row === undefined || !tokenHashesEqual(row.tokenHash, hash)) {
+      return (await isDeletedGroupToken(db, hash)) ? groupDeleted(c) : reject(c);
+    }
+    if (row.deletedAt !== null) return groupDeleted(c);
     let grantHash: Uint8Array | null = null;
     if (row.pinHash !== null && requireGrant) {
       grantHash = await findGrant(db, row.id, c.req.header(PIN_GRANT_HEADER));

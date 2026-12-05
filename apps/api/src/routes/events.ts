@@ -7,10 +7,20 @@ import {
   PullQuery,
   PushRequest,
 } from '@balance/schema';
-import { groupAuth, pinRequired, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import {
+  groupAuth,
+  groupDeleted,
+  pinRequired,
+  unauthorized,
+  type GroupAuthEnv,
+} from '../auth/group-auth';
 import type { Database } from '../db/client';
 import { appendEvents, GroupNotFoundError, readEvents, toStoredEventJson } from '../db/event-store';
-import { CredentialsChangedError, GrantRevokedError } from '../db/group-security';
+import {
+  CredentialsChangedError,
+  GrantRevokedError,
+  GroupDeletedError,
+} from '../db/group-security';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
@@ -143,10 +153,12 @@ export function eventRoutes(
     } catch (err) {
       if (err instanceof QuotaExceededError) return quotaResponse(c, err);
       if (err instanceof InstanceFullError) return instanceFullResponse(c);
-      // The group was purged, or its link rotated, after auth: the token no longer opens it.
-      if (err instanceof GroupNotFoundError || err instanceof CredentialsChangedError) {
-        return unauthorized(c);
+      // The group was deleted after auth (D27, O3): only a purge removes a group row.
+      if (err instanceof GroupDeletedError || err instanceof GroupNotFoundError) {
+        return groupDeleted(c);
       }
+      // The link was rotated after auth: the token no longer opens the group.
+      if (err instanceof CredentialsChangedError) return unauthorized(c);
       // A PIN change after auth revoked the grant of the request.
       if (err instanceof GrantRevokedError) return pinRequired(c);
       throw err;
@@ -178,7 +190,7 @@ export function eventRoutes(
     try {
       page = await readEvents(db, group.id, query.data.after, query.data.limit);
     } catch (err) {
-      if (err instanceof GroupNotFoundError) return unauthorized(c);
+      if (err instanceof GroupNotFoundError) return groupDeleted(c);
       throw err;
     }
     return c.json({

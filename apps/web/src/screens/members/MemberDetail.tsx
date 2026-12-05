@@ -22,6 +22,7 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
+import { PaymentHandles } from './PaymentHandles';
 import { rosterMessage, statusText } from './messages';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -184,6 +185,10 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
           {d.saveName}
         </button>
       </form>
+
+      {archived ? null : (
+        <PaymentHandles groupId={ctx.groupId} authorId={ctx.memberId} member={member} />
+      )}
 
       <section aria-labelledby="periods-title" className="stack">
         <h2 id="periods-title">{d.periodsHeading}</h2>

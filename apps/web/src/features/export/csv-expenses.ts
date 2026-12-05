@@ -1,0 +1,169 @@
+import { computeBalances, type ProjectionState } from '@balance/core';
+import { categoryDisplay } from '../expenses/view';
+import { t } from '../../i18n';
+import { plainDecimal } from './amounts';
+import { buildCsv, csvNumber, type CsvCell } from './csv';
+import { PAYER_SEPARATOR } from './constants';
+import { columnMembers } from './members';
+
+const s = t.exportData.csv;
+
+/** One entry of the ledger before it becomes cells. Amounts are minor units. */
+interface LedgerEntry {
+  readonly id: string;
+  readonly date: string;
+  readonly type: string;
+  readonly description: string;
+  readonly category: string;
+  readonly original: string;
+  readonly base: number;
+  readonly paidBy: string;
+  readonly note: string;
+  /** Net effect on each member in base minor units: + is owed, - owes. Sums to 0. */
+  readonly net: ReadonlyMap<string, number>;
+}
+
+function addNet(net: Map<string, number>, id: string, delta: number): void {
+  net.set(id, (net.get(id) ?? 0) + delta);
+}
+
+function nameOf(state: ProjectionState, id: string): string {
+  return state.members[id]?.data.name ?? '?';
+}
+
+/** Entries of the log that count: not deleted. A rolled back entry is already in its old form. */
+function ledgerEntries(state: ProjectionState): LedgerEntry[] {
+  const base = state.group?.data.base_currency ?? '';
+  const entries: LedgerEntry[] = [];
+
+  for (const record of Object.values(state.expenses)) {
+    if (record.deleted) continue;
+    const e = record.data;
+    const net = new Map<string, number>();
+    for (const payer of e.payers) addNet(net, payer.member_id, payer.base_amount);
+    for (const share of e.shares) addNet(net, share.member_id, -share.base_amount);
+    entries.push({
+      id: record.id,
+      date: e.expense_date,
+      type: e.amount < 0 ? s.types.refund : s.types.expense,
+      description: e.title,
+      category: categoryDisplay(state, e.category_id).label,
+      original: `${e.currency} ${plainDecimal(e.amount, e.currency)}`,
+      base: e.base_amount,
+      paidBy: e.payers.map((p) => nameOf(state, p.member_id)).join(PAYER_SEPARATOR),
+      note: e.note ?? '',
+      net,
+    });
+  }
+
+  for (const record of Object.values(state.settlements)) {
+    if (record.deleted) continue;
+    const p = record.data;
+    const net = new Map<string, number>();
+    addNet(net, p.from_member_id, p.base_amount);
+    addNet(net, p.to_member_id, -p.base_amount);
+    entries.push({
+      id: record.id,
+      date: p.settled_date,
+      type: s.types.payment,
+      description: s.paymentDescription(nameOf(state, p.from_member_id), nameOf(state, p.to_member_id)),
+      category: s.paymentCategory,
+      original: `${p.currency} ${plainDecimal(p.amount, p.currency)}`,
+      base: p.base_amount,
+      paidBy: nameOf(state, p.from_member_id),
+      note: p.note ?? '',
+      net,
+    });
+  }
+
+  return entries.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+}
+
+/** Result of a CSV build. */
+export interface CsvResult {
+  readonly text: string;
+  /** Number of expense and payment rows, not counting the header and the balance row. */
+  readonly rowCount: number;
+}
+
+/**
+ * CSV of all expenses and settlements (F13-A1, M4-04). One row for each entry that is not
+ * deleted, oldest first. Columns: date, type, description, category, original amount with its
+ * currency, base amount, payers, note, then one column for each member with the net effect in
+ * base currency (+ is owed to the member, - means the member owes). The last row holds the
+ * balances, so the file ties out with the app. Amounts come from minor units with no float.
+ */
+export function buildExpensesCsv(state: ProjectionState): CsvResult {
+  const baseCurrency = state.group?.data.base_currency ?? '';
+  const entries = ledgerEntries(state);
+  const balances = computeBalances(state);
+
+  const involved = new Set<string>();
+  for (const entry of entries) for (const id of entry.net.keys()) involved.add(id);
+  for (const [id, amount] of balances) if (amount !== 0) involved.add(id);
+  const members = columnMembers(state, involved);
+
+  const header: CsvCell[] = [
+    s.columns.date,
+    s.columns.type,
+    s.columns.description,
+    s.columns.category,
+    s.columns.original,
+    s.columns.base(baseCurrency),
+    s.columns.paidBy,
+    s.columns.note,
+    ...members.map((m) => m.header),
+  ];
+  const rows: CsvCell[][] = [header];
+  for (const entry of entries) {
+    rows.push([
+      entry.date,
+      entry.type,
+      entry.description,
+      entry.category,
+      entry.original,
+      csvNumber(plainDecimal(entry.base, baseCurrency)),
+      entry.paidBy,
+      entry.note,
+      ...members.map((m) => csvNumber(plainDecimal(entry.net.get(m.id) ?? 0, baseCurrency))),
+    ]);
+  }
+  rows.push([
+    '',
+    s.types.balance,
+    s.totalBalance,
+    '',
+    '',
+    '',
+    '',
+    '',
+    ...members.map((m) => csvNumber(plainDecimal(balances.get(m.id) ?? 0, baseCurrency))),
+  ]);
+  return { text: buildCsv(rows), rowCount: entries.length };
+}
+
+/**
+ * CSV of the balances (F13). One row for each member: name, balance in base currency, the
+ * currency, and a status word. An archived member with no balance is left out.
+ */
+export function buildBalancesCsv(state: ProjectionState): CsvResult {
+  const baseCurrency = state.group?.data.base_currency ?? '';
+  const balances = computeBalances(state);
+  const involved = new Set<string>();
+  for (const [id, amount] of balances) if (amount !== 0) involved.add(id);
+  const members = columnMembers(state, involved);
+
+  const rows: CsvCell[][] = [
+    [s.balances.member, s.balances.balance(baseCurrency), s.balances.currency, s.balances.status],
+  ];
+  for (const m of members) {
+    const amount = balances.get(m.id) ?? 0;
+    rows.push([
+      m.header,
+      csvNumber(plainDecimal(amount, baseCurrency)),
+      baseCurrency,
+      amount > 0 ? s.balances.owed : amount < 0 ? s.balances.owes : s.balances.settled,
+    ]);
+  }
+  return { text: buildCsv(rows), rowCount: members.length };
+}

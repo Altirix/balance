@@ -17,7 +17,13 @@ import {
   UuidV7,
   type AttachmentUploadResponse,
 } from '@balance/schema';
-import { groupAuth, pinRequired, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import {
+  groupAuth,
+  groupDeleted,
+  pinRequired,
+  unauthorized,
+  type GroupAuthEnv,
+} from '../auth/group-auth';
 import {
   AttachmentConflictError,
   attachmentRowExists,
@@ -35,7 +41,11 @@ import {
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
-import { CredentialsChangedError, GrantRevokedError } from '../db/group-security';
+import {
+  CredentialsChangedError,
+  GrantRevokedError,
+  GroupDeletedError,
+} from '../db/group-security';
 import { errorBody } from '../http/errors';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
 import { clientIpKey, tooManyRequests, type RateLimits } from '../security/rate-limit';
@@ -353,6 +363,8 @@ export function attachmentRoutes(
           409,
         );
       }
+      // A group delete committed while the body arrived (D27, O3).
+      if (err instanceof GroupDeletedError) return groupDeleted(c);
       if (err instanceof GroupNotFoundError || err instanceof CredentialsChangedError) {
         return unauthorized(c);
       }

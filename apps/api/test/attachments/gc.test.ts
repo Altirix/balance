@@ -275,8 +275,15 @@ describe('purgeGroupAndObjects', () => {
     };
     await expect(purgeGroupAndObjects(t.db, flaky, g.id)).rejects.toBeInstanceOf(StorageError);
     expect(storage.keys()).toHaveLength(2);
+    // The objects go first, so the group stays marked until they are gone (M4-10).
+    const [marked] = await t.db
+      .select({ deletedAt: groups.deletedAt })
+      .from(groups)
+      .where(eq(groups.id, g.id));
+    expect(marked?.deletedAt).not.toBeNull();
     fail = false;
-    expect(await purgeGroupAndObjects(t.db, flaky, g.id)).toBe(false);
+    expect(await purgeGroupAndObjects(t.db, flaky, g.id)).toBe(true);
+    expect(await t.db.select().from(groups).where(eq(groups.id, g.id))).toEqual([]);
     expect(storage.keys()).toEqual([]);
     expect(groupPrefix(g.id)).toBe(`${g.id}/`);
   });

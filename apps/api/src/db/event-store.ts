@@ -29,7 +29,8 @@ import {
   takenOccurrences,
   type OccurrenceClaim,
 } from './recurring';
-import { assertCredentials, type RequestCredentials } from './group-security';
+import { isDeletedGroupId } from './group-delete';
+import { assertCredentials, GroupDeletedError, type RequestCredentials } from './group-security';
 import { notifyGroupChanged, notifyGroupHead } from './head-notify';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
@@ -299,11 +300,14 @@ export async function appendInTransaction(
       storageBytes: groups.storageBytes,
       tokenHash: groups.tokenHash,
       pinHash: groups.pinHash,
+      deletedAt: groups.deletedAt,
     })
     .from(groups)
     .where(eq(groups.id, groupId))
     .for('update');
   if (group === undefined) throw new GroupNotFoundError();
+  // A group delete in progress (D27, O3): nothing more is stored, also not by the worker.
+  if (group.deletedAt !== null) throw new GroupDeletedError();
   // A push whose headers passed auth before a rotation or a PIN change committed must not store
   // anything after it (M2-14 R2): the body can arrive long after `groupAuth` ran.
   if (options.caller.kind === 'client') {
@@ -490,14 +494,14 @@ export async function appendInTransaction(
     await recordOccurrences(tx, groupId, [...claims.values()]);
     await syncRecurringBills(tx, groupId, loaded.state, state);
     // Only member events count as activity for the inactive group rule (O3): recurring posts
-    // by the worker must not keep an abandoned group alive.
+    // by the worker must not keep an abandoned group alive. Activity also ends a warning.
     const memberActivity = toInsert.some((i) => i.event.author_kind === 'member');
     await tx
       .update(groups)
       .set({
         headSeq: head,
         storageBytes: group.storageBytes + newBytes,
-        ...(memberActivity ? { lastActivityAt: sql`now()` } : {}),
+        ...(memberActivity ? { lastActivityAt: sql`now()`, retentionWarnedAt: null } : {}),
       })
       .where(eq(groups.id, groupId));
     // Open streams hear of the new head after the commit (D08). Worker posts come here too.
@@ -585,6 +589,8 @@ export async function createGroupWithEvents(
     );
   }
   const out = await db.transaction(async (tx) => {
+    // The ID of a deleted group is never used again (D27): late devices get 410, not a new group.
+    if (await isDeletedGroupId(tx, event.group_id)) throw new GroupDeletedError();
     await options.instance?.assertCanCreateGroup(tx);
     const created = await tx
       .insert(groups)

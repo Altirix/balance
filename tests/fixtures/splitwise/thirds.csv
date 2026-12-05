@@ -1,0 +1,9 @@
+Date,Description,Category,Cost,Currency,Ana,Ben,Cleo
+
+2026-02-01,Pizza,Dining out,10.00,GBP,6.67,-3.34,-3.33
+2026-02-02,Electricity,Electricity,100.00,GBP,-33.33,66.66,-33.33
+2026-02-03,Chewing gum,General,0.01,GBP,-0.01,0.00,0.01
+2026-02-04,Stamp,General,0.02,GBP,0.02,-0.01,-0.01
+2026-02-05,Coffee,Dining out,7.00,GBP,-2.33,-2.33,4.66
+
+2026-02-06,Total balance, , ,GBP,-28.98,60.98,-32.00

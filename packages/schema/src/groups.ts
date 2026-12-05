@@ -10,6 +10,7 @@ import {
   MIN_PIN_LENGTH,
 } from './limits';
 import { CurrencyCode, TimeZone } from './primitives';
+import { DeletionPlannedOn } from './group-delete';
 import { PushResult } from './sync';
 
 /** Bytes of entropy in a group token (D01: 128 bits). */
@@ -122,6 +123,11 @@ export const GroupResponse = z.strictObject({
   head_seq: z.int().min(0),
   /** True when the group has a PIN (D03). Never the PIN or its hash. */
   pin_set: z.boolean(),
+  /**
+   * UTC date on which the worker deletes the inactive group (O3), when the group is in the
+   * warning period. Null otherwise. Optional, so an older server still parses.
+   */
+  deletion_planned_on: DeletionPlannedOn.optional(),
 });
 /** Group metadata response type. */
 export type GroupResponse = z.infer<typeof GroupResponse>;

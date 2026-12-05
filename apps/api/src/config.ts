@@ -1,11 +1,20 @@
 import { readFileSync } from 'node:fs';
 import {
+  DEFAULT_RETENTION_INACTIVE_MONTHS,
+  DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
+  DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
+  DEFAULT_RETENTION_WARNING_DAYS,
   DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
   DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
   MAX_UPLOAD_BODY_DEADLINE_SECONDS,
+  MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS,
+  MAX_RETENTION_MAX_DELETES_PER_TICK,
+  MAX_RETENTION_WARNING_DAYS,
   MAX_UPLOAD_BUSY_RETRY_SECONDS,
+  MIN_RETENTION_INACTIVE_MONTHS,
+  MIN_RETENTION_WARNING_DAYS,
 } from '@balance/schema';
 import { z } from 'zod';
 import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
@@ -307,6 +316,14 @@ export const DEFAULT_UPLOAD_PER_IP = { max: 60, windowSeconds: 60 } as const;
 export const DEFAULT_MAX_ATTACHMENTS_PER_GROUP = 500;
 /** Default of `quota.maxAttachmentBytesPerGroup`: 50 MiB of attachment files in one group. */
 export const DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP = 52_428_800;
+/**
+ * Defaults of the group delete budgets (M4-10). Optional in the file. A delete is rare and heavy
+ * (it removes every row and file of a group), so the budgets are small and have buckets of their
+ * own. A wrong confirmation name uses a token too.
+ */
+export const DEFAULT_GROUP_DELETE_PER_GROUP = { max: 5, windowSeconds: 3600 } as const;
+/** Default of `rate.groupDeletePerIp`. */
+export const DEFAULT_GROUP_DELETE_PER_IP = { max: 10, windowSeconds: 3600 } as const;
 /** Default of `sync.maxClientClockAheadSeconds`: one day. */
 export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
 
@@ -365,6 +382,39 @@ const UploadLimitsSchema = z.strictObject({
   busyRetrySeconds: positiveInt.max(MAX_UPLOAD_BUSY_RETRY_SECONDS).default(U.busyRetrySeconds),
 });
 
+/**
+ * Defaults of the optional `retention` section (decision O3, M4-10): the inactive group rule of
+ * the worker and the warning date of the API. They match config/limits.json, which a test keeps
+ * in step.
+ */
+export const DEFAULT_RETENTION_LIMITS = {
+  enabled: true,
+  inactiveMonths: DEFAULT_RETENTION_INACTIVE_MONTHS,
+  warningDays: DEFAULT_RETENTION_WARNING_DAYS,
+  maxDeletesPerTick: DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
+  maxClockSkewSeconds: DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
+} as const;
+const R = DEFAULT_RETENTION_LIMITS;
+/** The `retention` section. The warning period must be shorter than the inactive period. */
+const RetentionLimitsSchema = z
+  .strictObject({
+    enabled: z.boolean().default(R.enabled),
+    inactiveMonths: positiveInt.min(MIN_RETENTION_INACTIVE_MONTHS).default(R.inactiveMonths),
+    warningDays: positiveInt
+      .min(MIN_RETENTION_WARNING_DAYS)
+      .max(MAX_RETENTION_WARNING_DAYS)
+      .default(R.warningDays),
+    maxDeletesPerTick: positiveInt
+      .max(MAX_RETENTION_MAX_DELETES_PER_TICK)
+      .default(R.maxDeletesPerTick),
+    maxClockSkewSeconds: positiveInt
+      .max(MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS)
+      .default(R.maxClockSkewSeconds),
+  })
+  .refine((r) => r.warningDays < r.inactiveMonths * 28, {
+    message: 'warningDays must be shorter than inactiveMonths',
+  });
+
 /** Schema of config/limits.json. Keys that start with an underscore are comments. */
 const LimitsSchema = z.strictObject({
   rate: z.strictObject({
@@ -384,6 +434,8 @@ const LimitsSchema = z.strictObject({
     uploadPerGroup: Budget.default({ ...DEFAULT_UPLOAD_PER_GROUP }),
     uploadPerIp: Budget.default({ ...DEFAULT_UPLOAD_PER_IP }),
     ratesPerIp: Budget.default({ ...DEFAULT_RATES_PER_IP }),
+    groupDeletePerGroup: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_GROUP }),
+    groupDeletePerIp: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_IP }),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
@@ -403,6 +455,7 @@ const LimitsSchema = z.strictObject({
     .default({ maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS }),
   stream: StreamLimitsSchema.default({ ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } }),
   upload: UploadLimitsSchema.default({ ...DEFAULT_UPLOAD_LIMITS }),
+  retention: RetentionLimitsSchema.default({ ...DEFAULT_RETENTION_LIMITS }),
 });
 
 /** Validated rate limits and group quota (D25). */
@@ -431,6 +484,8 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     uploadPerGroup: { ...DEFAULT_UPLOAD_PER_GROUP },
     uploadPerIp: { ...DEFAULT_UPLOAD_PER_IP },
     ratesPerIp: { ...DEFAULT_RATES_PER_IP },
+    groupDeletePerGroup: { ...DEFAULT_GROUP_DELETE_PER_GROUP },
+    groupDeletePerIp: { ...DEFAULT_GROUP_DELETE_PER_IP },
   },
   quota: {
     maxEventsPerGroup: 100_000,
@@ -446,6 +501,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
   sync: { maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS },
   stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },
   upload: { ...DEFAULT_UPLOAD_LIMITS },
+  retention: { ...DEFAULT_RETENTION_LIMITS },
 };
 
 function stripComments(value: unknown): unknown {

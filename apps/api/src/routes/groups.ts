@@ -5,7 +5,7 @@ import {
   type CreateGroupResponse,
   type GroupResponse,
 } from '@balance/schema';
-import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import { groupAuth, groupDeleted, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import { hashGroupToken, readBearerToken } from '../auth/token';
 import { AUTH_HEADER } from '../constants';
 import type { Database } from '../db/client';
@@ -16,6 +16,8 @@ import {
   GroupExistsError,
   type AppendResult,
 } from '../db/event-store';
+import { GroupDeletedError } from '../db/group-security';
+import { deletionPlannedOn, type RetentionSettings } from '../db/retention';
 import { errorBody } from '../http/errors';
 import { parseJsonBody } from '../http/request';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
@@ -70,6 +72,8 @@ export interface GroupRoutesOptions {
   maxClockAheadMs: number;
   /** Instance-wide caps. */
   instance: InstanceGuard;
+  /** Inactive group retention (O3), for the planned deletion date. Left out: never reported. */
+  retention?: RetentionSettings;
 }
 
 /**
@@ -159,6 +163,9 @@ export function groupRoutes(
         return [c.json(body, 422), 'rejected'];
       } else if (err instanceof QuotaExceededError) {
         return [quotaResponse(c, err), 'refused'];
+      } else if (err instanceof GroupDeletedError) {
+        // The ID belongs to a deleted group (D27). It is never used again.
+        return [groupDeleted(c), 'rejected'];
       } else {
         throw err;
       }
@@ -172,10 +179,11 @@ export function groupRoutes(
     return [c.json(body, 201), outcome];
   }
 
-  routes.get('/groups/:id', groupAuth(db, limits), (c) => {
+  routes.get('/groups/:id', groupAuth(db, limits), async (c) => {
     const group = c.get('group');
     // A token for another group gets the same 401 as a bad token: no group existence leak.
     if (c.req.param('id') !== group.id) return unauthorized(c);
+    const retention = options.retention;
     const body: GroupResponseJson = {
       id: group.id,
       name: group.name,
@@ -183,6 +191,8 @@ export function groupRoutes(
       time_zone: group.timeZone,
       head_seq: group.headSeq,
       pin_set: group.pinSet,
+      deletion_planned_on:
+        retention === undefined ? null : await deletionPlannedOn(db, group.id, retention),
     };
     return c.json(body);
   });

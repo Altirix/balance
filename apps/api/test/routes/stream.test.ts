@@ -325,6 +325,27 @@ describe('stream revocation', () => {
     await b.r.ended(1_000);
   });
 
+  it('a group delete closes its streams at once, and a new open gets 410 (M4-10)', async () => {
+    setup({}, true);
+    await waitFor(() => hub.stats().listening);
+    const g = await createGroup(app);
+    const b = await open(g);
+    const res = await post(`/groups/${g.id}/delete`, g, { confirm_name: 'Flat 3' });
+    expect(res.status).toBe(200);
+    await b.r.ended(1_000);
+    const again = await openRaw(g);
+    expect(again.status).toBe(410);
+    expect(((await again.json()) as { error: { code: string } }).error.code).toBe('group_deleted');
+  });
+
+  it('without a listener, the periodic re-check closes the stream of a deleted group', async () => {
+    setup({ recheckMs: 50 });
+    const g = await createGroup(app);
+    const b = await open(g);
+    expect((await post(`/groups/${g.id}/delete`, g, { confirm_name: 'flat 3' })).status).toBe(200);
+    await b.r.ended(1_000);
+  });
+
   it('closes the stream after its maximum lifetime', async () => {
     setup({ maxLifetimeMs: 60, heartbeatMs: 20 });
     const g = await createGroup(app);

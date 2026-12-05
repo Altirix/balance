@@ -19,6 +19,8 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     uploadPerGroup: { max: 1_000_000, windowSeconds: 1 },
     uploadPerIp: { max: 1_000_000, windowSeconds: 1 },
     ratesPerIp: { max: 1_000_000, windowSeconds: 1 },
+    groupDeletePerGroup: { max: 1_000_000, windowSeconds: 1 },
+    groupDeletePerIp: { max: 1_000_000, windowSeconds: 1 },
   },
   quota: {
     ...DEFAULT_LIMITS.quota,
@@ -28,4 +30,5 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
   sync: DEFAULT_LIMITS.sync,
   stream: DEFAULT_LIMITS.stream,
   upload: { ...DEFAULT_LIMITS.upload, maxInFlight: 1000, maxInFlightPerIp: 1000 },
+  retention: DEFAULT_LIMITS.retention,
 };

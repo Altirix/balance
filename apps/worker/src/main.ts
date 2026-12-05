@@ -13,6 +13,7 @@ import { loadWorkerConfig } from './config';
 import { makeLog } from './log';
 import { createFrankfurterProvider } from './rates/frankfurter';
 import { createRateJob } from './rates/job';
+import { createRetentionJob } from './retention/job';
 import { createWorker, heartbeatFile } from './worker';
 
 /** Database connections of the worker: it posts one bill at a time. */
@@ -42,6 +43,7 @@ async function main(): Promise<void> {
   log('info', 'migrations applied');
 
   const gc = config.attachmentGc;
+  const retention = limits.retention.enabled ? config.retention : null;
   const worker = createWorker({
     db: dbClient.db,
     loader: createFoldingStateLoader(),
@@ -72,6 +74,16 @@ async function main(): Promise<void> {
             graceSeconds: gc.graceSeconds,
             batchSize: gc.batchSize,
             maxBatches: gc.maxBatches,
+            log,
+          }),
+        }),
+    ...(retention === null
+      ? {}
+      : {
+          retention: createRetentionJob({
+            db: dbClient.db,
+            storage: () => createObjectStorage(retention.objectStorage),
+            settings: limits.retention,
             log,
           }),
         }),

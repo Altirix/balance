@@ -22,6 +22,17 @@ export class CredentialsChangedError extends Error {
   }
 }
 
+/**
+ * The group is deleted (D27, O3): its row is marked or already gone and a tombstone holds the
+ * token hash of the request. Routes answer 410 `group_deleted`.
+ */
+export class GroupDeletedError extends Error {
+  constructor() {
+    super('Group deleted');
+    this.name = 'GroupDeletedError';
+  }
+}
+
 /** The PIN changed between the check and the write. */
 export class PinChangedError extends Error {
   constructor() {
@@ -61,13 +72,14 @@ async function lockGroup(
   tokenHash: Uint8Array,
 ): Promise<{ pinHash: string | null }> {
   const [row] = await tx
-    .select({ tokenHash: groups.tokenHash, pinHash: groups.pinHash })
+    .select({ tokenHash: groups.tokenHash, pinHash: groups.pinHash, deletedAt: groups.deletedAt })
     .from(groups)
     .where(eq(groups.id, groupId))
     .for('update');
   if (row === undefined || !tokenHashesEqual(row.tokenHash, tokenHash)) {
     throw new CredentialsChangedError();
   }
+  if (row.deletedAt !== null) throw new GroupDeletedError();
   return { pinHash: row.pinHash };
 }
 
@@ -83,17 +95,20 @@ export interface RequestCredentials {
  * Checks, with the group row already locked by the caller, that the credentials of a request
  * still open the group (M2-14 R2): the token hash is the stored one, and when the group has a
  * PIN, the grant is still stored. A rotation or a PIN change that committed after the request
- * passed `groupAuth` makes it fail like `lockGroup` does. `row` is the locked group row.
+ * passed `groupAuth` makes it fail like `lockGroup` does. `row` is the locked group row. A group
+ * delete that committed meanwhile (D27, O3) makes it throw `GroupDeletedError`, so nothing is
+ * stored in a group that is being purged. `deletedAt` is required so that no caller forgets it.
  */
 export async function assertCredentials(
   tx: Transaction,
   groupId: string,
-  row: { tokenHash: Uint8Array; pinHash: string | null },
+  row: { tokenHash: Uint8Array; pinHash: string | null; deletedAt: Date | null },
   credentials: RequestCredentials,
 ): Promise<void> {
   if (!tokenHashesEqual(row.tokenHash, credentials.tokenHash)) {
     throw new CredentialsChangedError();
   }
+  if (row.deletedAt !== null) throw new GroupDeletedError();
   if (row.pinHash === null) return;
   const shown = credentials.grantHash;
   if (shown === null || !(await grantExists(tx, groupId, shown))) throw new GrantRevokedError();
