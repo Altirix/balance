@@ -83,7 +83,7 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 
 ### Good to know
 
-- **Receipt scanning** reads the photo on your own device and works in English only for now. If the person who runs your server has a GPU, they can turn on an optional server scan. It runs on their own hardware. No outside service ever sees a receipt.
+- **Receipt scanning** reads the photo on your own device and works in English only for now. The person who runs your server can turn on an optional server scan. It reads long receipts better and takes several photos of one receipt. It runs on their own GPU, or on the hosted Claude API of Anthropic. With the hosted choice the photos go to Anthropic, and the app says so before you send. You always choose it for each scan. Reading on your device is the default and keeps the photos on your phone.
 - **The Docker deploy files** have not been run by the project yet. They are checked and documented, but expect to fix small things on the first build. See [deploy/README.md](deploy/README.md).
 - **Not end-to-end encrypted.** The server holds the group data so that phones can sync. Members of a group and the person who runs the server can read it. [Privacy](docs/06-privacy.md) lists exactly what is stored.
 

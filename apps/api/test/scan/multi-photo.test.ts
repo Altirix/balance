@@ -13,6 +13,7 @@ import {
 } from '@balance/schema';
 import type { LimitsConfig } from '../../src/config';
 import { createAnthropicRuntime } from '../../src/scan/anthropic';
+import { createOpenAiRuntime } from '../../src/scan/runtime';
 import type { ScanImage, ScanRuntime } from '../../src/scan/runtime';
 import { createScanService, type ScanService } from '../../src/scan/service';
 import { openTestDb, type TestDb } from '../db/helpers';
@@ -234,6 +235,57 @@ describe('multipart upload', () => {
     expect((await finished(app, g, id)).status).toBe('done');
     expect(calls).toHaveLength(1);
     expect(calls[0]).toHaveLength(1);
+  });
+
+  it('sends several photos to the local runtime in one chat request when the operator opts in', async () => {
+    const bodies: Array<{ messages: Array<{ content: unknown }> }> = [];
+    const fetchFn = (async (_url: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ choices: [{ message: { content: GOOD } }] }), {
+        status: 200,
+      });
+    }) as typeof fetch;
+    const local = (maxPhotos?: number) =>
+      createOpenAiRuntime({
+        config: {
+          baseUrl: 'http://scan-runtime:11434/v1',
+          model: 'm',
+          apiKey: null,
+          responseFormat: 'json_schema',
+          ...(maxPhotos === undefined ? {} : { maxPhotos }),
+        },
+        fetch: fetchFn,
+      });
+
+    const app = build(local(3));
+    const status = ScanStatusResponse.parse(await (await app.request('/v1/scan/status')).json());
+    expect(status).toMatchObject({ provider: 'ollama', max_photos: 3 });
+    const g = await createGroup(app);
+    const res = await postForm(app, g, form(three()));
+    expect(res.status).toBe(202);
+    const id = ScanJobCreatedResponse.parse(await res.json()).job_id;
+    expect((await finished(app, g, id)).status).toBe('done');
+    expect(bodies).toHaveLength(1);
+    const content = bodies[0]?.messages[1]?.content as Array<{ image_url: { url: string } }>;
+    expect(content.map((p) => p.image_url.url.slice(0, 22))).toEqual([
+      'data:image/jpeg;base64',
+      'data:image/png;base64,',
+      'data:image/webp;base64',
+    ]);
+
+    // Over the operator's number: refused before any job, nothing sent to the runtime.
+    const four = await postForm(app, g, form([...three(), ...three().slice(0, 1)]));
+    expect(four.status).toBe(422);
+    expect(await code(four)).toBe('scan_too_many_photos');
+    expect(bodies).toHaveLength(1);
+
+    // The shared limit still caps it, and the default stays one photo.
+    const capped = build(local(3), { scan: { maxPhotos: 2 } });
+    const st = ScanStatusResponse.parse(await (await capped.request('/v1/scan/status')).json());
+    expect(st.enabled && st.max_photos).toBe(2);
+    const dflt = build(local());
+    const sd = ScanStatusResponse.parse(await (await dflt.request('/v1/scan/status')).json());
+    expect(sd.enabled && sd.max_photos).toBe(1);
   });
 
   it('checks each photo by magic bytes, metadata, and size in pixels', async () => {

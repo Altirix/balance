@@ -12,7 +12,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. |
 | No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. |
 | Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files come from the app's own origin (about 7 MB, once). No third party is contacted. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved, the member starts over, the member leaves the group on this device, or the group is deleted. "Back" keeps it until the tab closes. |
-| Receipt images stay on operator hardware, by default | The server scan is off by default. With the local provider it uses a vision model on the operator's GPU (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code has a closed security review. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. The operator can choose the hosted provider instead. Then the photos of a server scan go to Anthropic (section 3). |
+| Receipt images stay on operator hardware, by default | The server scan is off by default. With the local provider it uses a vision model on the operator's GPU (D20). No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code has a closed security review. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. The operator can choose the hosted provider instead. Then the photos of a server scan go to Anthropic (section 3). |
 | No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. |
 | Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. |
 | Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. |
@@ -42,7 +42,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 
 The default scan (D33) reads the photo on the device and sends nothing. The server scan is off by default. The operator can turn it on with one of two providers:
 
-- The local provider uses a vision model on the operator's own GPU. The photo never leaves the operator's hardware (D20).
+- The local provider uses a vision model on the operator's own GPU. The photos never leave the operator's hardware (D20).
 - The hosted provider sends the photos to the Claude API of Anthropic. This is the one scan flow that leaves the server. It is in the table below.
 
 Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.

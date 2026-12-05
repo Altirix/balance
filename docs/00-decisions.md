@@ -82,7 +82,7 @@ This file is the source of truth. All other documents obey it.
 | D17 | Where logic runs | Split, balance, and simplification logic is one pure TypeScript package. Client and server share it. | Works offline. One implementation. |
 | D18 | Recurring bills | A server worker posts expenses as events from author "system". Frequencies: weekly, monthly, yearly. Day 31 clamps to month end. The worker catches up missed runs. Each run date derives from the start date. A bill posts one time for each period. | Bills post without a device online. |
 | D19 | Attachments | The client resizes images to 1600 px WebP and removes EXIF data. Object storage keeps the files. | Small uploads. No location leak. |
-| D20 | Receipt scan | The server sends the image to a local vision model on the operator's GPU. The image never leaves the operator's hardware. The model returns items, tax, tip, total. The user reviews before save. | Privacy. No cost for each scan. No external provider. |
+| D20 | Receipt scan | Reading on the device is the default (D33). The server scan is optional, off by default, and the member chooses it for each scan. The operator picks one of two runtimes. Own GPU: a local vision model, and the photos stay on the operator's network. Hosted: the Claude API of Anthropic, and the photos go to Anthropic to be read. Both runtimes take one or several photos of one receipt, as far as the operator allows. The app says plainly where the photos go before it sends them. The model returns items, tax, tip, total. The user reviews before save. | Privacy first, with a better reader for long receipts when the operator accepts it. On one long warehouse receipt of 56 lines, the device reader got 47 lines and the small hosted model got all 56. |
 | D21 | Item assignment | The user selects items from the receipt and assigns each item to one or more members. Any member can assign items for any member. Tax, tip, and discounts are distributed in proportion to assigned items. Each item needs a member before save. | Standard fair rule. One person can split a full receipt. |
 | D22 | Payment links | A member can store payment handles. The app builds a link with the amount. After the tap, the app asks "Mark as paid?". | One tap. Settlement amount stays editable. |
 | D23 | Summaries | Fixed category list plus custom categories. Charts compute on the client. | Works offline. No server analytics. |
@@ -118,12 +118,12 @@ This file is the source of truth. All other documents obey it.
 | # | Question | Status | Decision |
 |---|---|---|---|
 | O1 | Licence | Closed | AGPL-3.0, self-hostable |
-| O2 | Funding without ads or paywalls | Closed | Donations. The local scan has no cost for each scan. A quota protects GPU time. |
+| O2 | Funding without ads or paywalls | Closed | Donations. The local scan has no cost for each scan. A quota protects GPU time. The hosted scan costs the operator for each photo, and a photo budget limits it. |
 | O3 | Inactive group retention | Closed | Delete after 24 months with a warning banner |
 | O4 | End-to-end encryption | Closed | Not in v1. It blocks server recurring bills and scan. |
 | O5 | Second rate provider | Open | None chosen yet. Frankfurter is the only provider. |
 | O6 | Frontend framework | Closed | React |
 | O7 | Base currency change after group creation | Closed | Not in v1 |
-| O8 | Receipt images go to an external vision model provider | Closed | No. The scan uses a local GPU (D20). |
+| O8 | Receipt images go to an external vision model provider | Closed | Only when the operator chooses the hosted runtime and the member starts the scan. Off by default. The device reader stays the default (D20, D33). |
 | O10 | Local vision model and runtime | Open | Ollama with an OpenAI-compatible API. Model set in `config/scan.env`. Choose the model with a test on real receipts (`tests/eval`). |
 | O9 | Log snapshots for fast first load of large groups | Closed | Add when a group passes 5,000 events |

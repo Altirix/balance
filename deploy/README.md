@@ -640,7 +640,7 @@ flowchart LR
 | **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
 | Network | The runtime has no auth and an open management API (pull, create, delete a model). It sits on its own `scan` network, which only `api` and `scan-runtime` join. Postgres, MinIO, the worker, and `migrate` cannot reach it. The runtime has `mem_limit` (`SCAN_MEM_LIMIT`, default 16g) and `pids_limit` (`SCAN_PIDS_LIMIT`, default 512). Not tuned on a real GPU. |
 | **Pin the image digest** | The overlay uses the version tag `ollama/ollama:0.12.6`, not `latest`. The digest could not be resolved where the overlay was written, so **you must pin it**: `docker pull ollama/ollama:0.12.6`, then `docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.12.6`, then set `SCAN_RUNTIME_IMAGE=ollama/ollama:0.12.6@sha256:<digest>` for the compose command. |
-| Image size | The API takes at most 2 MiB a photo by default (`scan.maxImageBytes`). Do not set it above 3,000,000. This provider reads one photo a scan. |
+| Image size | The API takes at most 2 MiB a photo by default (`scan.maxImageBytes`). Do not set it above 3,000,000. By default this provider reads one photo a scan. See `SCAN_LOCAL_MAX_PHOTOS` below. |
 
 ### Start the scan
 
@@ -709,6 +709,7 @@ docker compose -f deploy/compose.yaml up -d --remove-orphans
 | `config/scan.env` | `SCAN_RUNTIME_URL` | none | Base URL of the OpenAI-compatible API, with `/v1`. The scan is on only when it is set. Only an operator can set it: no request can change it. |
 | `config/scan.env` | `SCAN_MODEL` | none | Model name. Required with the URL. |
 | `config/scan.env` | `SCAN_API_KEY` | none | Optional Bearer key for a runtime that checks one. Ollama needs none. |
+| `config/scan.env` | `SCAN_LOCAL_MAX_PHOTOS` | `1` | Photos of one receipt that the local runtime reads in one chat request (1 to 12, never more than `scan.maxPhotos`). **Untested on a real GPU.** Small local models often read one image best. Raise it only after you ran the evaluation below on your own long receipts with several photos and the result is better than with one. |
 | `config/scan.env` | `SCAN_TIMEOUT_SECONDS` | `90` | Most seconds for one scan. Then the job is `failed` with `timeout`. |
 | `config/scan.env` | `SCAN_CONCURRENCY` | `1` | Scans that run at once. One for one consumer GPU. |
 | `config/scan.env` | `SCAN_QUEUE_LENGTH` | `8` | Scans that may wait. A new scan over it gets `503 scan_busy`. |
@@ -718,7 +719,7 @@ docker compose -f deploy/compose.yaml up -d --remove-orphans
 | `config/limits.json` `scan` | `maxActiveJobsPerIp`, `maxActiveJobsPerGroup` | `1`, `2` | Jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56) and for each group: `429 rate_limited`. |
 | `config/limits.json` `scan` | `gpuSecondsPerIp` | `600` in `3600` s | Run time on the scan runtime for each client IP key: `429 rate_limited`. |
 | `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Limits of each photo. |
-| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan, and their bytes together. The local runtime reads one photo whatever `maxPhotos` says. More photos than the provider takes: `422 scan_too_many_photos`. |
+| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan, and their bytes together. The local runtime reads one photo unless `SCAN_LOCAL_MAX_PHOTOS` is raised. More photos than the provider takes: `422 scan_too_many_photos`. |
 | `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Hosted provider only: photos sent to the provider for each client IP key and for each group. One token a photo: `429 rate_limited`. |
 | `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
 | `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |

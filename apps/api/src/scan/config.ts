@@ -1,5 +1,6 @@
 import {
   SCAN_HOSTED_MAX_IMAGE_SIDE,
+  SCAN_MAX_PHOTOS,
   SCAN_MAX_OUTPUT_TOKENS,
   SCAN_PROVIDERS,
   type ScanProvider,
@@ -58,6 +59,12 @@ export interface ScanRuntimeConfig {
    * returned to a client.
    */
   apiKey: string | null;
+  /**
+   * Most photos of one receipt that the runtime reads in one request. `ollama`:
+   * `SCAN_LOCAL_MAX_PHOTOS`, 1 unless the operator opts in. `anthropic`: `SCAN_MAX_PHOTOS`. The
+   * service also applies `scan.maxPhotos` of the limits.
+   */
+  maxPhotos: number;
   /** Most tokens the model may write. `ollama`: `SCAN_MAX_OUTPUT_TOKENS`. */
   maxTokens: number;
   /**
@@ -84,7 +91,15 @@ export const DEFAULT_SCAN_QUEUE_LENGTH = 8;
 export const MAX_SCAN_QUEUE_LENGTH = 100;
 
 /** Keys of the local runtime only. */
-const OLLAMA_KEYS = ['SCAN_RUNTIME_URL', 'SCAN_MODEL', 'SCAN_API_KEY'] as const;
+const OLLAMA_KEYS = [
+  'SCAN_RUNTIME_URL',
+  'SCAN_MODEL',
+  'SCAN_API_KEY',
+  'SCAN_LOCAL_MAX_PHOTOS',
+] as const;
+
+/** Default of `SCAN_LOCAL_MAX_PHOTOS`: small local models often read one image best. */
+export const DEFAULT_SCAN_LOCAL_MAX_PHOTOS = 1;
 
 /** Keys of the hosted provider only. */
 const ANTHROPIC_KEYS = [
@@ -208,13 +223,30 @@ function parseOllama(
   else if (model.length > MAX_MODEL_LENGTH || hasControlChar(model)) {
     issues.push(`SCAN_MODEL must be a plain name of at most ${MAX_MODEL_LENGTH} characters`);
   }
+  const maxPhotos = integer(
+    get('SCAN_LOCAL_MAX_PHOTOS') ?? String(DEFAULT_SCAN_LOCAL_MAX_PHOTOS),
+    1,
+    SCAN_MAX_PHOTOS,
+  );
+  if (maxPhotos === undefined) {
+    issues.push(`SCAN_LOCAL_MAX_PHOTOS must be an integer from 1 to ${SCAN_MAX_PHOTOS}`);
+  }
   const shared = sharedSettings(get, issues);
-  if (baseUrl === null || model === undefined || shared === null || issues.length > 0) return null;
+  if (
+    baseUrl === null ||
+    model === undefined ||
+    maxPhotos === undefined ||
+    shared === null ||
+    issues.length > 0
+  ) {
+    return null;
+  }
   return {
     provider: 'ollama',
     baseUrl,
     model,
     apiKey: get('SCAN_API_KEY') ?? null,
+    maxPhotos,
     maxTokens: SCAN_MAX_OUTPUT_TOKENS,
     requestTimeoutMs: shared.timeoutMs,
     ...shared,
@@ -312,6 +344,7 @@ function parseAnthropic(
     baseUrl,
     model,
     apiKey,
+    maxPhotos: SCAN_MAX_PHOTOS,
     maxTokens,
     requestTimeoutMs: requestSeconds * 1000,
     ...shared,
