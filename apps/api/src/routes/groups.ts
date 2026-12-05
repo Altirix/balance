@@ -2,7 +2,10 @@ import { Hono, type Context } from 'hono';
 import {
   CreateGroupRequest,
   EVENTS_REJECTED_CODE,
+  GROUP_CREATION_CLOSED_CODE,
   type CreateGroupResponse,
+  type GroupCreationMode,
+  type InstanceResponse,
   type GroupResponse,
 } from '@balance/schema';
 import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
@@ -74,11 +77,19 @@ export interface GroupRoutesOptions {
   instance: InstanceGuard;
   /** Inactive group retention (O3), for the planned deletion date. Left out: never reported. */
   retention?: RetentionSettings;
+  /** Who may create a group. Left out: `open`. */
+  groupCreation?: GroupCreationMode;
 }
+
+/** Fixed text of the 403 of a closed create. */
+export const GROUP_CREATION_CLOSED_MESSAGE =
+  'New groups are created by the person who runs this server.';
 
 /**
  * Group routes under the API prefix:
- * `POST /groups` creates a group with a client-made token (D01), retry safe;
+ * `POST /groups` creates a group with a client-made token (D01), retry safe, unless the server
+ * is in `GROUP_CREATION=operator` mode (403 `group_creation_closed`);
+ * `GET /instance` tells the app that mode;
  * `GET /groups/:id` returns group metadata for the group of the bearer token.
  */
 export function groupRoutes(
@@ -91,7 +102,17 @@ export function groupRoutes(
   const routes = new Hono<GroupAuthEnv>();
   const wire = (r: AppendResult) => toPushResult(r, options.maxClockAheadMs);
 
+  // Public settings that the app reads at start. No auth, no database, nothing sensitive.
+  routes.get('/instance', (c) => {
+    const body: InstanceResponse = { group_creation: options.groupCreation ?? 'open' };
+    return c.json(body);
+  });
+
   routes.post('/groups', async (c) => {
+    // A closed server refuses first: no token is read, no budget is held, nothing is stored.
+    if (options.groupCreation === 'operator') {
+      return c.json(errorBody(GROUP_CREATION_CLOSED_CODE, GROUP_CREATION_CLOSED_MESSAGE), 403);
+    }
     // The client makes the 128-bit token and sends it like on every other call. Only its hash is
     // stored; the token is never echoed, logged, or put in an error.
     const token = readBearerToken(c.req.header(AUTH_HEADER));

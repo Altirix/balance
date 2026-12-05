@@ -118,6 +118,12 @@ export const QUOTA_EXCEEDED_CODE = 'quota_exceeded';
 /** Error code (413) of a push or create that a full server refuses. Try again later. */
 export const INSTANCE_FULL_CODE = 'instance_full';
 
+/**
+ * Error code (403) of a group create that this server does not allow: the operator made new
+ * groups terminal only (`GROUP_CREATION=operator`). Retrying does not help.
+ */
+export const GROUP_CREATION_CLOSED_CODE = 'group_creation_closed';
+
 /** Error code (422) of a request with a value the database cannot store. No event is stored. */
 export const DATA_REJECTED_CODE = 'data_rejected';
 
