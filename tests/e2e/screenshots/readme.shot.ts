@@ -426,7 +426,8 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '05-activity');
   await openTab(page, 'Summaries');
   await page.getByRole('button', { name: 'This month' }).click();
-  const budget = page.getByRole('region', { name: 'Budget' });
+  // The budgets sit in a disclosure. With none set it is open, and it stays open while they are set.
+  const budget = page.locator('details.budget');
   for (const [scope, amount] of [
     ['Whole group', '900.00'],
     ['🏄 Surf lessons', '100.00'],
@@ -444,8 +445,10 @@ test('README screenshots', async ({ browser }) => {
   await openTab(page, 'Activity');
   await openTab(page, 'Summaries');
   await page.getByRole('button', { name: 'This month' }).click();
+  // With budgets set the disclosure starts closed: open it for the picture.
+  await budget.getByText(/^Budgets \(2\)/).click();
   await expect(budget.getByRole('img', { name: /^Whole group: / })).toBeVisible();
-  await shot(page, '13-budget', { scrollTo: 'Budget', offset: 70 });
+  await shot(page, '13-budget', { scrollTo: 'Budgets (2)', offset: 70 });
 
   await openTab(page, 'More');
   await page.getByRole('link', { name: 'Settings and privacy' }).click();

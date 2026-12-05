@@ -16,6 +16,7 @@ import { dateInZone } from '../../group/events';
 import { nameProblem } from '../../group/name-check';
 import { shareGroupLink } from '../../group/share';
 import { ChevronRightIcon } from '../../components/icons';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { Avatar } from '../expenses/fields';
 import { filterByName, FILTER_FROM } from './filter';
@@ -136,18 +137,21 @@ export function MemberList({
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <div className="members__top">
-        <h1 id="screen-title">{m.title}</h1>
-        {adding ? null : (
-          <button
-            type="button"
-            className="button button--secondary members__add"
-            onClick={() => setAdding(true)}
-          >
-            {m.add.open}
-          </button>
-        )}
-      </div>
+      <PageHeader
+        title={m.title}
+        backTo="/more"
+        action={
+          adding ? undefined : (
+            <button
+              type="button"
+              className="button button--secondary page-header__button"
+              onClick={() => setAdding(true)}
+            >
+              {m.add.open}
+            </button>
+          )
+        }
+      />
 
       {notice !== null ? (
         <p role="status" className="notice notice--success">

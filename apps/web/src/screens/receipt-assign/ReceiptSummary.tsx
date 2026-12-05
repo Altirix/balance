@@ -49,7 +49,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
               : d.openProblem}
         </p>
       ) : null}
-      <ul className="card__rows card" aria-label={d.itemsHeading}>
+      <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
           <li key={line.id} className="card__row card__row--stack">
             <span className="card__who">{line.label}</span>
@@ -84,7 +84,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
       {open && view !== null ? (
         <>
           <h2>{d.totalsOpenHeading}</h2>
-          <ul className="card__rows card">
+          <ul className="card__rows card detail-shares">
             {view.members
               .filter((m) => m.total !== 0)
               .map((m) => (

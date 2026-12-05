@@ -809,10 +809,16 @@ export function ReviewView({
             role="status"
             id="scan-total-check"
             data-check={check === null ? 'none' : check.kind}
-            className={`notice totals-bar ${check?.kind === 'mismatch' ? 'notice--error totals-bar--bad' : 'notice--success totals-bar--ok'}`}
+            className={`notice totals-bar ${
+              check === null
+                ? 'notice--warning totals-bar--bad'
+                : check.kind === 'mismatch'
+                  ? 'notice--error totals-bar--bad'
+                  : 'notice--success totals-bar--ok'
+            }`}
           >
             <span className="totals-bar__icon" aria-hidden="true">
-              {check?.kind === 'mismatch' ? '!' : '✓'}
+              {check === null || check.kind === 'mismatch' ? '!' : '✓'}
             </span>
             <span>
               {check === null
