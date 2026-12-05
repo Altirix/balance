@@ -85,7 +85,7 @@ describe('restore before an older change', () => {
     // The older edit restores the version before it. The newest edit keeps "Undo this change".
     expect(buttons).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: u.actionLabel(sentence) })).toHaveLength(1);
-    expect(buttons[0]).toHaveTextContent(u.restoreBefore);
+    expect(buttons[0]).toHaveTextContent(u.restoreBeforeShort);
 
     await userEvent.click(buttons[0] as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
