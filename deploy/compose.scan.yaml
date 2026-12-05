@@ -6,22 +6,32 @@
 # This file was written on a machine with no GPU and no Docker daemon. It was never started. See
 # the section "Receipt scan" in deploy/README.md.
 #
-# - The runtime is on the "backend" network only. It publishes no port. Only the API reaches it
-#   (http://scan-runtime:11434/v1, config/scan.env).
+# - The runtime is on the "scan" network only, and only "api" and "scan-runtime" join it (review
+#   U9). The runtime has no auth and an open management API (pull, create, delete a model), so
+#   Postgres, MinIO, the worker, and migrate must not reach it. It publishes no port. Only the API
+#   reaches it (http://scan-runtime:11434/v1, config/scan.env).
 # - The models live in the named volume "scanmodels", so a rebuild does not download them again.
 # - The GPU reservation is for an NVIDIA GPU with the NVIDIA Container Toolkit on the host. For
 #   another GPU, change the "devices" block to what your Docker setup needs.
-# - The runtime needs a way out to the internet only to pull a model. The receipt image is never
-#   sent anywhere by the runtime. If you want no outbound route at all, pull the model, then see
-#   deploy/README.md.
-# - F9 open item: the image tag has no digest yet. Pin it after the first run.
+# - The runtime needs a way out to the internet only to pull a model, so "scan" has a route out
+#   until you set SCAN_NETWORK_INTERNAL=true in the environment of the compose command (after the
+#   pull). Then the network is internal and has no route out. See deploy/README.md.
+# - The runtime has a memory limit and a process limit. Change them with SCAN_MEM_LIMIT and
+#   SCAN_PIDS_LIMIT if the model needs more. The values were not tuned on a real GPU.
+# - IMAGE PIN: the tag is a version, not "latest". The digest could NOT be resolved where this file
+#   was written (no Docker, no registry access). The operator must pin the digest: run
+#   `docker pull ollama/ollama:0.12.6`, read it with
+#   `docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.12.6`, and set
+#   SCAN_RUNTIME_IMAGE=ollama/ollama:0.12.6@sha256:<digest> in the shell or in .env.
 
 services:
   scan-runtime:
-    image: ${SCAN_RUNTIME_IMAGE:-ollama/ollama:latest}
+    image: ${SCAN_RUNTIME_IMAGE:-ollama/ollama:0.12.6}
     restart: unless-stopped
     init: true
-    networks: [backend]
+    networks: [scan]
+    mem_limit: ${SCAN_MEM_LIMIT:-16g}
+    pids_limit: ${SCAN_PIDS_LIMIT:-512}
     volumes:
       - scanmodels:/root/.ollama
     environment:
@@ -53,8 +63,14 @@ services:
   # The API reads the scan settings. No depends_on: the API must start and work with the scan
   # down. A scan then fails with the reason "runtime_unavailable" until the runtime is up.
   api:
+    networks: [scan]
     env_file:
       - ../config/scan.env
+
+networks:
+  # Joined only by api and scan-runtime. internal: true after the model pull (see above).
+  scan:
+    internal: ${SCAN_NETWORK_INTERNAL:-false}
 
 volumes:
   scanmodels:

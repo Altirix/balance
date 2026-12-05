@@ -17,6 +17,16 @@ export interface BandResult {
   refused: RefusedRate[];
 }
 
+/** Refused days in a row that a band keeps to decide a re-anchor. */
+export const REANCHOR_AFTER_REFUSED_DAYS = 3;
+
+/**
+ * Refused quotes that no good day has followed yet, per base and quote, newest last. A job keeps one
+ * of these between runs, so refusals on separate days (one `latest` call a day) still add up. It is
+ * lost on a restart, which only delays a re-anchor.
+ */
+export type BandMemory = Map<string, { date: string; rate: number }[]>;
+
 interface Known {
   date: string;
   rate: number;
@@ -67,12 +77,18 @@ async function loadReferences(
  * reference and passes. Snapshots are read in date order, and a quote that passed becomes the
  * reference of the next day in the same batch, so one range request is checked day by day. A
  * refused quote is not a reference. The other quotes of the day are kept.
+ *
+ * Re-anchor (review U6): a wrong first day, or a real jump, would refuse every later quote for
+ * ever, because a refused quote never becomes a reference. After `REANCHOR_AFTER_REFUSED_DAYS`
+ * refused days in a row for one quote, all within the band of each other, the third is accepted
+ * as the new reference and `rate band re-anchored` is logged. A good day in between resets the count.
  */
 export async function applyBand(
   db: Database,
   snapshots: readonly RateSnapshot[],
   maxFactor: number,
   log: Log,
+  memory: BandMemory = new Map(),
 ): Promise<BandResult> {
   if (snapshots.length === 0) return { snapshots: [], refused: [] };
   const ordered = [...snapshots].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -95,6 +111,27 @@ export async function applyBand(
           const ratio = next / previous.rate;
           const factor = ratio >= 1 ? ratio : 1 / ratio;
           if (factor > maxFactor) {
+            const key = `${base}/${quote}`;
+            const pending = (memory.get(key) ?? []).filter((p) => p.date !== s.date);
+            pending.push({ date: s.date, rate: next });
+            while (pending.length > REANCHOR_AFTER_REFUSED_DAYS) pending.shift();
+            const rs = pending.map((p) => p.rate);
+            const spread = Math.max(...rs) / Math.min(...rs);
+            if (pending.length === REANCHOR_AFTER_REFUSED_DAYS && spread <= maxFactor) {
+              memory.delete(key);
+              log(
+                'warn',
+                `rate band re-anchored: quote ${quote} on ${s.date} accepted at ${text} after ` +
+                  `${REANCHOR_AFTER_REFUSED_DAYS} refused days in a row that agree within the band`,
+              );
+              rates[quote] = text;
+              references.set(quote, [
+                ...list.filter((k) => k.date !== s.date),
+                { date: s.date, rate: next },
+              ]);
+              continue;
+            }
+            memory.set(key, pending);
             const entry = { quote, date: s.date, factor };
             refused.push(entry);
             log(
@@ -106,6 +143,7 @@ export async function applyBand(
           }
         }
         rates[quote] = text;
+        memory.delete(`${base}/${quote}`);
         if (next !== null) {
           const known = [...list.filter((k) => k.date !== s.date), { date: s.date, rate: next }];
           known.sort((a, b) => (a.date < b.date ? -1 : 1));

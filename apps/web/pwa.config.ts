@@ -36,7 +36,11 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     globIgnores: ['ocr/**'],
     runtimeCaching: [
       {
-        urlPattern: new RegExp('/ocr/'),
+        // Same origin and the version folder only. Workbox copies this function into the worker
+        // as text, so it cannot use a name from this file: the literal is the same as
+        // `OCR_BASE_PATH` (`ocr-assets.test.ts` checks that).
+        urlPattern: ({ url, sameOrigin }: { url: URL; sameOrigin: boolean }) =>
+          sameOrigin && url.pathname.startsWith('/ocr/7.0.0/'),
         handler: 'CacheFirst',
         options: { cacheName: OCR_CACHE_NAME, cacheableResponse: { statuses: [200] } },
       },

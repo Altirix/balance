@@ -147,7 +147,7 @@ export function createApp(deps: AppDeps): Hono {
     }),
   );
   // Group PIN (D03) and link rotation (D26).
-  v1.route('/', groupSecurityRoutes(db, limits.quota, rate));
+  v1.route('/', groupSecurityRoutes(db, limits.quota, rate, { scan: deps.scan }));
   // Group delete (D27) and "Keep group" of the inactive group rule (O3).
   v1.route(
     '/',
@@ -155,6 +155,7 @@ export function createApp(deps: AppDeps): Hono {
       storage: deps.storage ?? null,
       retention: limits.retention,
       onPurgeError: deps.onUnhandledError,
+      scan: deps.scan,
     }),
   );
   // Public rate table filled by the worker (D12). Clients never call the provider.

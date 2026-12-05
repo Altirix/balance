@@ -1000,7 +1000,7 @@ flowchart LR
 | `config/minio.env.example` | Root user and password (only `minio` and `minio-init` read them), bucket name, and the bucket user and password for `api` and `worker`. |
 | `config/limits.json` | Rate limits, storage quota, body sizes, stream and upload limits, group retention periods, and the `scan` section (quota, IP budget, image limits, job time limit). |
 | `config/scan.env.example` | Optional. Scan runtime URL, model, timeout, concurrency, queue length. Copy to `config/scan.env`. Without it the scan is off. |
-| `deploy/compose.scan.yaml` | Optional overlay. The `scan-runtime` service (Ollama) on the `backend` network, a GPU reservation, volume `scanmodels`, no published port. Never started. |
+| `deploy/compose.scan.yaml` | Optional overlay. The `scan-runtime` service (Ollama) on its own `scan` network (only `api` and `scan-runtime` join; `internal` after the model pull), `mem_limit` and `pids_limit`, a version tag whose digest the operator pins, a GPU reservation, volume `scanmodels`, no published port. Never started. |
 
 The real files `config/*.env` are not committed. Copy each example and edit it.
 

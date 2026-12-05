@@ -1,8 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import type { ScanDraft, ScanFailureReason, ScanWarning } from '@balance/schema';
+import {
+  ScanJobResponse,
+  type ScanDraft,
+  type ScanFailureReason,
+  type ScanWarning,
+} from '@balance/schema';
 import type { LimitsConfig } from '../config';
 import { createRateLimiter } from '../security/rate-limit';
 import type { ScanRuntimeConfig } from './config';
+import { createGpuBudget } from './gpu-budget';
 import { buildDraft, parseModelOutput } from './output';
 import { ScanRuntimeError, type ScanImage, type ScanRuntime } from './runtime';
 
@@ -15,8 +21,12 @@ const MAX_SWEEP_MS = 30_000;
 /** Why a new scan is refused now. */
 export interface ScanRefusal {
   ok: false;
-  /** `busy`: the queue or the job table is full. `quota`: the group used its scans of the day. */
-  reason: 'busy' | 'quota';
+  /**
+   * `busy`: the queue or the job table is full (503 `scan_busy`). `quota`: the group used its
+   * scans of the day (429 `scan_quota_exceeded`). `rate`: the IP key or the group has as many
+   * jobs waiting or running as it may, or the IP key spent its GPU seconds (429 `rate_limited`).
+   */
+  reason: 'busy' | 'quota' | 'rate';
   retryAfterSeconds: number;
 }
 
@@ -72,16 +82,18 @@ export interface ScanService {
   /** True when the scan is on. Routes answer 404 when it is not. */
   enabled(): boolean;
   /**
-   * Would a new scan of this group be refused now? No side effect. For an early refusal before the
-   * image body is read. `submit` decides for real.
+   * Would a new scan of this group from this client IP key be refused now? No side effect. For an
+   * early refusal before the image body is read. `submit` decides for real. `ipKey` is the scan
+   * key of the client (`scanIpKey`).
    */
-  admission(groupId: string): ScanRefusal | null;
+  admission(groupId: string, ipKey: string): ScanRefusal | null;
   /**
    * Takes one scan of the group quota and queues the image, in one synchronous step. Returns the
    * job ID, or the refusal (and uses no quota).
    */
   submit(
     groupId: string,
+    ipKey: string,
     baseCurrency: string,
     image: ScanImage,
   ): { ok: true; jobId: string } | ScanRefusal;
@@ -90,6 +102,12 @@ export interface ScanService {
    * finished job (`done` or `failed`) is deleted by this read: the next read gets null.
    */
   read(groupId: string, jobId: string): ScanJobView | null;
+  /**
+   * Drops every job of the group, in all states: a queued job never reaches the runtime, a
+   * running one is aborted, and an unread result is gone. Called after a group delete and a link
+   * rotation (M5-13 U12). The quota and GPU seconds already used stay used.
+   */
+  dropGroup(groupId: string): void;
   /** Drops the jobs that are past their time limit. Also runs on a timer. */
   sweep(): void;
   stats(): ScanStats;
@@ -100,6 +118,8 @@ export interface ScanService {
 interface Job {
   readonly id: string;
   readonly groupId: string;
+  /** Scan key of the client IP. A map key only: never logged or returned. */
+  readonly ipKey: string;
   readonly baseCurrency: string;
   readonly expiresAt: number;
   state: 'queued' | 'running' | 'done' | 'failed';
@@ -118,19 +138,61 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     maxKeys: options.maxTrackedKeys,
     now,
   });
+  const gpu = createGpuBudget({
+    budget: limits.gpuSecondsPerIp,
+    maxKeys: options.maxTrackedKeys,
+    now,
+  });
   const jobs = new Map<string, Job>();
-  const queue: Job[] = [];
+  /**
+   * The fair queue (M5-13 U2): one list for each IP key, in the order the keys came. `pump` takes
+   * the first job of the first key and moves that key to the back, so a new client waits behind
+   * at most one job of each other client.
+   */
+  const queues = new Map<string, Job[]>();
+  let queued = 0;
   let running = 0;
   let closed = false;
 
   /** Removes a job and everything it holds. A running job is aborted. */
   function drop(job: Job): void {
     jobs.delete(job.id);
-    const at = queue.indexOf(job);
-    if (at >= 0) queue.splice(at, 1);
+    const list = queues.get(job.ipKey);
+    const at = list === undefined ? -1 : list.indexOf(job);
+    if (list !== undefined && at >= 0) {
+      list.splice(at, 1);
+      queued -= 1;
+      if (list.length === 0) queues.delete(job.ipKey);
+    }
     job.image = null;
     job.result = null;
     job.controller?.abort();
+  }
+
+  /** The next job of the fair queue, or undefined. */
+  function nextJob(): Job | undefined {
+    for (const [key, list] of queues) {
+      const job = list.shift();
+      queues.delete(key);
+      if (list.length > 0) queues.set(key, list);
+      if (job !== undefined) {
+        queued -= 1;
+        return job;
+      }
+    }
+    return undefined;
+  }
+
+  /** Jobs that wait or run for this IP key and for this group. */
+  function active(groupId: string, ipKey: string): { ip: number; group: number } {
+    let ip = 0;
+    let group = 0;
+    for (const job of jobs.values()) {
+      if (job.state !== 'queued' && job.state !== 'running') continue;
+      if (job.ipKey === ipKey) ip += 1;
+      if (job.groupId === groupId) group += 1;
+    }
+    return { ip, group };
   }
 
   function sweep(): void {
@@ -138,9 +200,18 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     for (const job of [...jobs.values()]) if (job.expiresAt <= t) drop(job);
   }
 
-  function refusal(): ScanRefusal | null {
+  function refusal(groupId: string, ipKey: string): ScanRefusal | null {
+    // One client may hold only a few places, whatever the number of its groups (M5-13 U2).
+    const counts = active(groupId, ipKey);
+    if (counts.ip >= limits.maxActiveJobsPerIp || counts.group >= limits.maxActiveJobsPerGroup) {
+      return { ok: false, reason: 'rate', retryAfterSeconds: limits.queueRetrySeconds };
+    }
+    const seconds = gpu.check(ipKey);
+    if (!seconds.allowed) {
+      return { ok: false, reason: 'rate', retryAfterSeconds: seconds.retryAfterSeconds };
+    }
     // The queue is full when every place runs and every waiting place is taken.
-    const full = running >= settings.concurrency && queue.length >= settings.queueLength;
+    const full = running >= settings.concurrency && queued >= settings.queueLength;
     if (full || jobs.size >= limits.maxRetainedJobs) {
       return { ok: false, reason: 'busy', retryAfterSeconds: limits.queueRetrySeconds };
     }
@@ -163,6 +234,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   async function run(job: Job): Promise<void> {
     job.state = 'running';
     running += 1;
+    const startedAt = now();
     const controller = new AbortController();
     job.controller = controller;
     let timedOut = false;
@@ -183,7 +255,17 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       const answer = await Promise.race([runtime.infer(image, controller.signal), aborted]);
       const output = parseModelOutput(answer);
       const built = output === null ? null : buildDraft(output, job.baseCurrency);
-      if (built === null) finish(job, null, 'bad_output');
+      // The whole answer of the job route must pass its schema, or the read-once job would be lost
+      // to a parse failure in the app (M5-13 U10). Checked here, before the result is stored.
+      const answerOk =
+        built !== null &&
+        ScanJobResponse.safeParse({
+          job_id: job.id,
+          status: 'done',
+          draft: built.draft,
+          warnings: built.warnings,
+        }).success;
+      if (built === null || !answerOk) finish(job, null, 'bad_output');
       else finish(job, built, null);
     } catch (err) {
       const reason: ScanFailureReason = timedOut
@@ -198,13 +280,15 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       job.image = null;
       job.controller = null;
       running -= 1;
+      // The IP key pays the seconds the job held the GPU, whatever the outcome (M5-13 U2).
+      gpu.charge(job.ipKey, (now() - startedAt) / 1000);
       pump();
     }
   }
 
   function pump(): void {
     while (!closed && running < settings.concurrency) {
-      const next = queue.shift();
+      const next = nextJob();
       if (next === undefined) return;
       void run(next);
     }
@@ -219,24 +303,25 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   return {
     enabled: () => !closed && (options.enabled?.() ?? true),
 
-    admission(groupId) {
+    admission(groupId, ipKey) {
       sweep();
-      const busy = refusal();
+      const busy = refusal(groupId, ipKey);
       if (busy !== null) return busy;
       const q = quota.check(groupId);
       if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
       return null;
     },
 
-    submit(groupId, baseCurrency, image) {
+    submit(groupId, ipKey, baseCurrency, image) {
       sweep();
-      const busy = refusal();
+      const busy = refusal(groupId, ipKey);
       if (busy !== null) return busy;
       const q = quota.take(groupId);
       if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
       const job: Job = {
         id: randomBytes(16).toString('base64url'),
         groupId,
+        ipKey,
         baseCurrency,
         expiresAt: now() + limits.jobTtlSeconds * 1000,
         state: 'queued',
@@ -246,7 +331,10 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         reason: null,
       };
       jobs.set(job.id, job);
-      queue.push(job);
+      const list = queues.get(ipKey);
+      if (list === undefined) queues.set(ipKey, [job]);
+      else list.push(job);
+      queued += 1;
       pump();
       return { ok: true, jobId: job.id };
     },
@@ -265,6 +353,10 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       return view;
     },
 
+    dropGroup(groupId) {
+      for (const job of [...jobs.values()]) if (job.groupId === groupId) drop(job);
+    },
+
     sweep,
 
     stats() {
@@ -275,7 +367,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         if (job.image !== null) images += 1;
         if (job.result !== null) results += 1;
       }
-      return { jobs: jobs.size, queued: queue.length, running, images, results };
+      return { jobs: jobs.size, queued, running, images, results };
     },
 
     close() {

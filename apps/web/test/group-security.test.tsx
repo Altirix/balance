@@ -10,6 +10,7 @@ import { routes } from '../src/app/routes';
 import { getActiveGroupId, setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
 import { LOCK_NAME_PREFIX } from '../src/sync/constants';
+import { SCAN_DRAFT_STORAGE_PREFIX } from '../src/features/scan/constants';
 import { buildGroupLink } from '../src/group/link';
 import { leaveGroupOnDevice, recoverCredentials, rotateLink, setPin } from '../src/group/security';
 import { en } from '../src/i18n/en';
@@ -407,6 +408,17 @@ describe('Settings', () => {
     expect(await db.blobs.toCollection().primaryKeys()).toEqual(['a2']);
     expect(await db.meta.get(lock)).toBeUndefined();
     expect(await db.meta.get(`${LOCK_NAME_PREFIX}${other}`)).toBeDefined();
+  });
+
+  it('leave clears the scan review draft of the group and keeps the draft of another group', async () => {
+    const db = await deviceB();
+    const other = newId();
+    window.sessionStorage.setItem(`${SCAN_DRAFT_STORAGE_PREFIX}${w.groupId}`, '{"v":1}');
+    window.sessionStorage.setItem(`${SCAN_DRAFT_STORAGE_PREFIX}${other}`, '{"v":1}');
+    await leaveGroupOnDevice(w.groupId, db);
+    expect(window.sessionStorage.getItem(`${SCAN_DRAFT_STORAGE_PREFIX}${w.groupId}`)).toBeNull();
+    expect(window.sessionStorage.getItem(`${SCAN_DRAFT_STORAGE_PREFIX}${other}`)).not.toBeNull();
+    window.sessionStorage.clear();
   });
 
   it('leave keeps other groups', async () => {

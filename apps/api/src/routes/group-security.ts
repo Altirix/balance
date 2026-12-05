@@ -33,6 +33,7 @@ import {
   utcDate,
 } from '../db/group-security';
 import { errorBody } from '../http/errors';
+import type { ScanService } from '../scan/service';
 import type { PinWorkKind, RateLimits } from '../security/rate-limit';
 import type { GroupQuota } from '../security/quota';
 
@@ -96,6 +97,8 @@ function storeErrorResponse(c: Context, err: unknown): Response {
 export interface GroupSecurityRoutesOptions {
   /** Clock for the stored grant date. Tests only. */
   now?: () => Date;
+  /** The scan service, when the scan is on. A link rotation drops the scan jobs of the group. */
+  scan?: Pick<ScanService, 'dropGroup'>;
 }
 
 /**
@@ -269,6 +272,8 @@ export function groupSecurityRoutes(
     }
     // The old link is cut off, so whoever spent the PIN budget with it is gone too.
     limits.resetPinAttempts(group.id);
+    // Scan jobs started with the old link are dropped too (M5-13 U12).
+    options.scan?.dropGroup(group.id);
     return c.json(securityBody(result.pinSet));
   });
 

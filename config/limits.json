@@ -142,7 +142,13 @@
     "jobTtlSeconds": 600,
     "_jobTtlSeconds": "A job and its result are deleted this many seconds after they were made, if the app has not read them. A job that is read when it is done or failed is deleted at once. From 30 to 3600.",
     "maxRetainedJobs": 200,
-    "_maxRetainedJobs": "Most jobs of all states that the process holds. A new scan over it gets 503 scan_busy. Most 10000."
+    "_maxRetainedJobs": "Most jobs of all states that the process holds. A new scan over it gets 503 scan_busy. Most 10000.",
+    "maxActiveJobsPerIp": 1,
+    "_maxActiveJobsPerIp": "Most jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56). Over it gives 429 rate_limited with Retry-After, before the image is read. Most 100.",
+    "maxActiveJobsPerGroup": 2,
+    "_maxActiveJobsPerGroup": "Most jobs that wait or run for each group. Over it gives 429 rate_limited with Retry-After, before the image is read. Most 100.",
+    "gpuSecondsPerIp": { "max": 600, "windowSeconds": 3600 },
+    "_gpuSecondsPerIp": "GPU seconds for each client IP key (IPv4 address, or IPv6 /56). Each job takes the seconds it ran when it ends. An empty bucket gives 429 rate_limited with Retry-After to new scans of that key. Queued jobs run in turn across IP keys, so one key never holds the whole queue."
   },
   "rateFetch": {
     "_doc": "Optional section. Settings of the worker rate job (security review M3-14, S12).",

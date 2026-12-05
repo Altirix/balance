@@ -114,6 +114,98 @@ describe('rate plausibility band (security review M3-14, S12)', () => {
   });
 });
 
+describe('rate band re-anchor (review U6)', () => {
+  it('accepts the third refused day in a row that agrees with the others, and logs it', async () => {
+    await seed('2026-12-01', { USD: '1.00' });
+    const { log, lines } = logs();
+    const out = await applyBand(
+      t.db,
+      [
+        snap('2026-12-02', { USD: '5.00' }),
+        snap('2026-12-03', { USD: '5.10' }),
+        snap('2026-12-04', { USD: '5.05' }),
+        snap('2026-12-05', { USD: '5.20' }), // checked against the new anchor 5.05
+      ],
+      1.5,
+      log,
+    );
+    expect(out.snapshots.map((s) => s.rates.USD)).toEqual([undefined, undefined, '5.05', '5.20']);
+    expect(out.refused).toHaveLength(2);
+    expect(lines.filter((l) => l.includes('rate band re-anchored'))).toHaveLength(1);
+  });
+
+  it('does not re-anchor when the refused days disagree with each other', async () => {
+    await seed('2026-12-01', { USD: '1.00' });
+    const out = await applyBand(
+      t.db,
+      [
+        snap('2026-12-02', { USD: '5.00' }),
+        snap('2026-12-03', { USD: '9.00' }),
+        snap('2026-12-04', { USD: '5.00' }),
+      ],
+      1.5,
+      logs().log,
+    );
+    expect(out.refused).toHaveLength(3);
+    expect(out.snapshots.map((s) => s.rates.USD)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('does not re-anchor when a good day breaks the run', async () => {
+    await seed('2026-12-01', { USD: '1.00' });
+    const out = await applyBand(
+      t.db,
+      [
+        snap('2026-12-02', { USD: '5.00' }),
+        snap('2026-12-03', { USD: '5.00' }),
+        snap('2026-12-04', { USD: '1.10' }),
+        snap('2026-12-05', { USD: '5.00' }),
+      ],
+      1.5,
+      logs().log,
+    );
+    expect(out.refused).toHaveLength(3);
+    expect(out.snapshots.map((s) => s.rates.USD)).toEqual([
+      undefined,
+      undefined,
+      '1.10',
+      undefined,
+    ]);
+  });
+
+  it('counts refused days across daily job runs', async () => {
+    await seed('2026-12-01', { USD: '1.00' });
+    const mk = (date: string, usd: string): RateProvider => ({
+      name: 'test',
+      base: 'EUR',
+      async fetchRates() {
+        return snap(date, { USD: usd });
+      },
+    });
+    let provider = mk('2026-12-02', '5.00');
+    const { log, lines } = logs();
+    const j = createRateJob({
+      db: t.db,
+      provider: {
+        name: 'test',
+        base: 'EUR',
+        fetchRates: (d) => provider.fetchRates(d),
+      },
+      log,
+      backfillDays: 0,
+      publishAt: PUBLISH,
+      maxDailyMoveFactor: 1.5,
+    });
+    await j.run(new Date('2026-12-02T17:00:00Z'));
+    provider = mk('2026-12-03', '5.10');
+    await j.run(new Date('2026-12-03T17:00:00Z'));
+    expect(await rateOf('2026-12-03', 'USD')).toBeUndefined();
+    provider = mk('2026-12-04', '5.05');
+    await j.run(new Date('2026-12-04T17:00:00Z'));
+    expect(await rateOf('2026-12-04', 'USD')).toBe('5.05');
+    expect(lines.filter((l) => l.includes('rate band re-anchored'))).toHaveLength(1);
+  });
+});
+
 describe('rate job with the band', () => {
   function scripted(days: Record<string, Record<string, string>>) {
     const provider: RateProvider = {

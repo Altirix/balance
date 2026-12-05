@@ -1,9 +1,12 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT, REPO_ROOT, loadConfig } from '../src/config.js';
 import {
   deniedDependencies,
+  deniedLockfilePackages,
+  lockfilePackageNames,
+  scanBuiltOutput,
   disallowedCspSources,
   fieldWords,
   matchesDeniedName,
@@ -12,6 +15,7 @@ import {
   scanOrigins,
   scanRepositoryOrigins,
   workspaceManifests,
+  type AllowedPrefix,
   type PrivacyConfig,
 } from '../src/privacy-guards.js';
 import { staticScan } from '../src/static-scan.js';
@@ -25,6 +29,54 @@ describe('privacy guard: no analytics, ads, tracking, or error reporting depende
   it('finds no denied package in any workspace package.json', async () => {
     const config = await privacyConfig();
     expect(await scanManifests(REPO_ROOT, config.denyDependencies)).toEqual([]);
+  });
+
+  it('finds no denied package anywhere in pnpm-lock.yaml, direct or not', async () => {
+    const config = await privacyConfig();
+    const lock = await readFile(resolve(REPO_ROOT, 'pnpm-lock.yaml'), 'utf8');
+    expect(lockfilePackageNames(lock).length).toBeGreaterThan(300);
+    expect(lockfilePackageNames(lock)).toContain('tesseract.js');
+    expect(deniedLockfilePackages(lock, config.denyDependencies)).toEqual([]);
+  });
+
+  it('reads package names from the packages, snapshots, and importers of a lockfile', async () => {
+    const { denyDependencies: deny } = await privacyConfig();
+    const lock = [
+      'lockfileVersion: 9.0',
+      'importers:',
+      '  .:',
+      '    dependencies:',
+      "      '@sentry/react':",
+      '        specifier: ^8',
+      '        version: 8.0.0',
+      '      harmless:',
+      '        specifier: npm:posthog-js@1',
+      '        version: posthog-js@1.0.0',
+      'packages:',
+      "  '@sentry/core@8.0.0':",
+      '    resolution: {integrity: x}',
+      '  mixpanel-browser@2.0.0:',
+      '    resolution: {integrity: x}',
+      '  react@19.0.0:',
+      '    resolution: {integrity: x}',
+      'snapshots:',
+      "  '@datadog/browser-rum@5.0.0(foo@1.0.0)':",
+      '    dependencies: {}',
+    ].join('\n');
+    expect(lockfilePackageNames(lock)).toEqual([
+      '@datadog/browser-rum',
+      '@sentry/core',
+      '@sentry/react',
+      'harmless',
+      'mixpanel-browser',
+      'react',
+    ]);
+    expect(deniedLockfilePackages(lock, deny).map((f) => f.name)).toEqual([
+      '@datadog/browser-rum',
+      '@sentry/core',
+      '@sentry/react',
+      'mixpanel-browser',
+    ]);
   });
 
   it('reads every workspace manifest, so a new package is covered', async () => {
@@ -82,6 +134,47 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
     expect(findings).toEqual([]);
     // The scan must read real files. A wrong path would make it pass with nothing read.
     expect(filesScanned).toBeGreaterThan(50);
+  });
+
+  it('scans the built web app, with the reader files, when apps/web/dist exists', async (ctx) => {
+    const { builtOutputScan } = await privacyConfig();
+    expect(builtOutputScan).toBeDefined();
+    if (builtOutputScan === undefined) return;
+    const exists = await stat(resolve(REPO_ROOT, builtOutputScan.path)).then(
+      () => true,
+      () => false,
+    );
+    if (!exists) ctx.skip();
+    const { findings, filesScanned, scanned } = await scanBuiltOutput(REPO_ROOT, builtOutputScan);
+    expect(scanned).toBe(true);
+    expect(findings).toEqual([]);
+    expect(filesScanned).toBeGreaterThan(5);
+  });
+
+  it('names the three dead jsdelivr defaults by file, and allows no jsdelivr host elsewhere', async () => {
+    const { builtOutputScan } = await privacyConfig();
+    const allowed = builtOutputScan?.allowedPrefixes ?? [];
+    const cdn = allowed.filter((a) => a.prefix.includes('jsdelivr'));
+    expect(cdn).toHaveLength(3);
+    for (const a of cdn) expect(a.onlyIn?.every((f) => f.includes('/ocr/'))).toBe(true);
+    const text = "x='https://cdn.jsdelivr.net/npm/tesseract.js@v7/dist/worker.min.js'";
+    expect(
+      scanOrigins(text, 'apps/web/dist/ocr/7.0.0/engine.js', allowed).map((f) => f.url),
+    ).toEqual([]);
+    expect(scanOrigins(text, 'apps/web/dist/assets/index.js', allowed)).toHaveLength(1);
+  });
+
+  it('flags ws and wss addresses, a protocol relative host, and a scheme joined to a host', () => {
+    const none: AllowedPrefix[] = [];
+    const found = (text: string) => scanOrigins(text, 'a.ts', none).map((f) => f.url);
+    expect(found("new WebSocket('wss://x.example/y')")).toEqual(['wss://x.example/y']);
+    expect(found("const s = 'ws://x.example'")).toEqual(['ws://x.example']);
+    expect(found('<script src="//cdn.example.com/a.js">')).toEqual(['//cdn.example.com/a.js']);
+    expect(found("fetch(`//tracker.example/p`)")).toEqual(['//tracker.example/p']);
+    expect(found("const u = 'https:' + host")).toEqual(["'https:' +"]);
+    // A comment, a regex, and a plain path are not addresses.
+    expect(found('// see the docs.\nconst a = x / y // z.w')).toEqual([]);
+    expect(found("const re = /^a\\/\\/b.c/; const p = '/ocr/7.0.0/x'")).toEqual([]);
   });
 
   it('flags a third-party address in a string, a comment, and a css url', async () => {

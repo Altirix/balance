@@ -228,12 +228,12 @@ State of every finding. To be filled in by the unit that fixes them. Test names 
 | U3  | Open  |        |                 |
 | U4  | Open  |        |                 |
 | U5  | Open  |        |                 |
-| U6  | Open  |        |                 |
+| U6  | Fixed | `applyBand` keeps refused quotes per quote (the job keeps this between runs); the third refused day in a row that agrees within the band becomes the reference and logs `rate band re-anchored`. | `rate band re-anchor (review U6)` in `apps/worker/test/rates-band.test.ts` |
 | U7  | Open  |        |                 |
 | U8  | Open  |        |                 |
-| U9  | Open  |        |                 |
+| U9  | Fixed | Overlay: `scan` network for `api` and `scan-runtime` only (`internal` after the pull via `SCAN_NETWORK_INTERNAL`), `mem_limit`, `pids_limit`, version tag `0.12.6` instead of `latest`. The digest could not be resolved here: the operator pins it (documented). | `tools/ci/test/deploy-scan.test.ts` |
 | U10 | Open  |        |                 |
 | U11 | Open  |        |                 |
 | U12 | Open  |        |                 |
-| U13 | Open  |        |                 |
-| U14 | Open  |        |                 |
+| U13 | Accepted | One policy for all pages is simpler, and `'wasm-unsafe-eval'` allows no `eval()`. | none |
+| U14 | Accepted | Inside the trust model, and visible in the home notice and the log. | none |

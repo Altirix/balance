@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { ocrSourceFiles } from '../ocr-assets';
@@ -28,6 +29,16 @@ describe('the reader files', () => {
       const source = sources[file];
       expect(source, file).toBeDefined();
       expect(statSync(source as string).size, file).toBe(bytes);
+    }
+  });
+
+  it('match the pinned SHA-256 of OCR_FILES', () => {
+    const sources = ocrSourceFiles();
+    for (const { file, sha256 } of Object.values(OCR_FILES)) {
+      const actual = createHash('sha256')
+        .update(readFileSync(sources[file] as string))
+        .digest('hex');
+      expect(actual, file).toBe(sha256);
     }
   });
 
@@ -81,17 +92,20 @@ function fakeCaches() {
   return { stores, storage: storage as unknown as CacheStorage };
 }
 
-/** A fetch that answers every reader file with its real size in zero bytes, in two chunks. */
-function fakeFetch() {
+/** A fetch that answers every reader file with its real bytes, in two chunks. */
+function fakeFetch(tamper?: string) {
+  const sources = ocrSourceFiles();
   return vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     const entry = Object.values(OCR_FILES).find((f) => url.endsWith(f.file));
     if (entry === undefined) return Promise.resolve(new Response('no', { status: 404 }));
-    const half = Math.floor(entry.bytes / 2);
+    const bytes = new Uint8Array(readFileSync(sources[entry.file] as string));
+    if (tamper !== undefined && entry.file === tamper) bytes[0] = (bytes[0] ?? 0) ^ 1;
+    const half = Math.floor(bytes.length / 2);
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(new Uint8Array(half));
-        controller.enqueue(new Uint8Array(entry.bytes - half));
+        controller.enqueue(bytes.slice(0, half));
+        controller.enqueue(bytes.slice(half));
         controller.close();
       },
     });
@@ -124,6 +138,22 @@ describe('the first download', () => {
     fetcher.mockClear();
     await downloadReader({}, deps);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('a file with another hash is refused and never put in the cache', async () => {
+    const { storage, stores } = fakeCaches();
+    const fetcher = fakeFetch(OCR_FILES.worker.file);
+    const deps = {
+      caches: storage,
+      fetch: fetcher as unknown as typeof fetch,
+      origin: ORIGIN,
+      simd: true,
+    };
+    await expect(downloadReader({}, deps)).rejects.toMatchObject({ reason: 'integrity' });
+    // The loader came first and is sound. The bad worker file is not in the cache.
+    const kept = [...(stores.get(OCR_CACHE_NAME)?.keys() ?? [])];
+    expect(kept.some((u) => u.endsWith(OCR_FILES.worker.file))).toBe(false);
+    expect(await isReaderCached(deps)).toBe(false);
   });
 
   it('a network failure and a bad status are download errors', async () => {
@@ -182,9 +212,14 @@ describe('the service worker settings', () => {
     const route = pwaOptions.workbox?.runtimeCaching?.[0];
     expect(route?.handler).toBe('CacheFirst');
     expect(route?.options?.cacheName).toBe(OCR_CACHE_NAME);
-    expect((route?.urlPattern as RegExp).test(`${ORIGIN}${OCR_BASE_PATH}/worker.min.js`)).toBe(
-      true,
-    );
-    expect((route?.urlPattern as RegExp).test(`${ORIGIN}/v1/scan/status`)).toBe(false);
+    const match = route?.urlPattern as (o: { url: URL; sameOrigin: boolean }) => boolean;
+    const at = (href: string, sameOrigin = true) => match({ url: new URL(href), sameOrigin });
+    expect(at(`${ORIGIN}${OCR_BASE_PATH}/worker.min.js`)).toBe(true);
+    expect(at(`${ORIGIN}/v1/scan/status`)).toBe(false);
+    // Another origin, another version folder, and a path that only contains the folder do not match.
+    expect(at(`https://other.example${OCR_BASE_PATH}/worker.min.js`, false)).toBe(false);
+    expect(at(`${ORIGIN}/ocr/6.0.0/worker.min.js`)).toBe(false);
+    expect(at(`${ORIGIN}/x${OCR_BASE_PATH}/worker.min.js`)).toBe(false);
+    expect(at(`${ORIGIN}/v1/ocr/${OCR_VERSION}/x`)).toBe(false);
   });
 });

@@ -1,15 +1,20 @@
 import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { buildActivity, type LooseEvent } from '../src/features/activity/build';
+import { buildActivity, isolateRtl, type LooseEvent } from '../src/features/activity/build';
 import type { OutboxRow } from '../src/db/schema';
 import { LogBuilder } from './activity-seed';
-import { receiptPayload } from './receipt-support';
+import { DINNER_SCAN, receiptPayload } from './receipt-support';
+import type { ReceiptScanInput } from '@balance/core';
 
 /** A group, and an open receipt "Dinner" made by Ana. */
-function dinner() {
+function dinner(scan?: ReceiptScanInput) {
   const log = new LogBuilder();
   log.createGroup();
-  const built = receiptPayload({ payer: log.ids.Ana as string, date: '2025-11-20' });
+  const built = receiptPayload({
+    payer: log.ids.Ana as string,
+    date: '2025-11-20',
+    ...(scan === undefined ? {} : { scan }),
+  });
   const expenseId = newId();
   log.add({
     type: 'expense.created',
@@ -54,6 +59,25 @@ function model(d: ReturnType<typeof dinner>, outbox: OutboxRow[] = []) {
 }
 
 const sentences = (d: ReturnType<typeof dinner>) => model(d).entries.map((e) => e.sentence);
+
+describe('activity: item names in sentences', () => {
+  it('puts right to left names between direction isolates, and leaves plain names alone', () => {
+    expect(isolateRtl('Pizza')).toBe('Pizza');
+    expect(isolateRtl('\u05e4\u05d9\u05e6\u05d4')).toBe('\u2068\u05e4\u05d9\u05e6\u05d4\u2069');
+    expect(isolateRtl('x\u202ey')).toBe('\u2068x\u202ey\u2069');
+  });
+
+  it('isolates a right to left item name in the change line', () => {
+    const hebrew = '\u05e4\u05d9\u05e6\u05d4';
+    const first = DINNER_SCAN.items[0];
+    const d = dinner({
+      ...DINNER_SCAN,
+      items: [{ ...(first as (typeof DINNER_SCAN.items)[number]), name: hebrew }, ...DINNER_SCAN.items.slice(1)],
+    });
+    tap(d, 'Ana', 1, [[hebrew, 'Ana']]);
+    expect(model(d).entries[0]?.lines).toEqual([`Ana chose \u2068${hebrew}\u2069`]);
+  });
+});
 
 describe('activity: tapping sessions', () => {
   it('many taps of one member are one row', () => {

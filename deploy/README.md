@@ -432,6 +432,8 @@ flowchart LR
 | Off by default | No `SCAN_RUNTIME_URL` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the button. |
 | Where jobs live | In the memory of the API process. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |
 | **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
+| Network | The runtime has no auth and an open management API (pull, create, delete a model). It sits on its own `scan` network, which only `api` and `scan-runtime` join. Postgres, MinIO, the worker, and `migrate` cannot reach it. The runtime has `mem_limit` (`SCAN_MEM_LIMIT`, default 16g) and `pids_limit` (`SCAN_PIDS_LIMIT`, default 512). Not tuned on a real GPU. |
+| **Pin the image digest** | The overlay uses the version tag `ollama/ollama:0.12.6`, not `latest`. The digest could not be resolved where the overlay was written, so **you must pin it**: `docker pull ollama/ollama:0.12.6`, then `docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.12.6`, then set `SCAN_RUNTIME_IMAGE=ollama/ollama:0.12.6@sha256:<digest>` for the compose command. |
 | Image size | The API takes at most 2 MiB by default (`scan.maxImageBytes`). Caddy refuses a `/v1` body over 3 MB, so do not set it above 3,000,000. |
 
 ### Start the scan
@@ -459,6 +461,14 @@ Pull the model into the volume `scanmodels`. Use the name from `SCAN_MODEL`. The
 ```bash
 docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
 ```
+
+Then cut the route out: restart with the `scan` network internal, so the runtime has no way to the internet. Use the same `SCAN_RUNTIME_IMAGE` as before:
+
+```bash
+SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+To pull another model later, start again without that variable, pull, and set it again. Changing `internal` may make Compose recreate the network. The models stay in the volume `scanmodels`. This was not tested.
 
 Check that the model is there and that it runs on the GPU:
 

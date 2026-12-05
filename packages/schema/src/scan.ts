@@ -128,7 +128,10 @@ export type ScanDraft = z.infer<typeof ScanDraft>;
 
 /** Codes of the warnings that come with a draft. The app shows a fixed text for each. */
 export const ScanWarningCode = z.enum([
-  /** Items plus tax and tip minus discount differ from the total. Has `difference_minor`. */
+  /**
+   * Items plus tax and tip minus discount differ from the total. Has `difference_minor` when the
+   * difference fits the money range.
+   */
   'total_mismatch',
   'total_missing',
   'no_items',
@@ -156,7 +159,10 @@ export type ScanWarningCode = z.infer<typeof ScanWarningCode>;
 export const ScanWarning = z.strictObject({
   code: ScanWarningCode,
   index: z.int().min(0).max(SCAN_MAX_MODEL_ITEMS).optional(),
-  /** `total_minor` minus the sum of the draft, for `total_mismatch`. */
+  /**
+   * `total_minor` minus the sum of the draft, for `total_mismatch`. Absent when it does not fit
+   * the money range.
+   */
   difference_minor: MinorAmount.optional(),
   /** Which field for `amount_invalid`. */
   field: z.enum(['tax', 'service', 'tip', 'discount', 'total']).optional(),

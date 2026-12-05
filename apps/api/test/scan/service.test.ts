@@ -9,6 +9,9 @@ const GOOD = JSON.stringify({
   total: '2.00',
 });
 
+const IP_A = '198.51.100.7';
+const IP_B = '203.0.113.9';
+
 const image = (n = 1): ScanImage => ({ bytes: new Uint8Array(100).fill(n), mime: 'image/png' });
 
 /** A runtime that waits for the test to answer each call. */
@@ -50,7 +53,13 @@ function make(o: Opts): ScanService {
       concurrency: o.concurrency ?? 1,
       queueLength: o.queueLength ?? 4,
     },
-    limits: { ...DEFAULT_LIMITS.scan, ...o.limits },
+    // Loose caps of active jobs unless a test sets them: most tests queue many jobs of one client.
+    limits: {
+      ...DEFAULT_LIMITS.scan,
+      maxActiveJobsPerIp: 100,
+      maxActiveJobsPerGroup: 100,
+      ...o.limits,
+    },
     maxTrackedKeys: 100,
     now: o.now,
     onFailure: o.onFailure,
@@ -63,8 +72,8 @@ afterEach(() => {
   for (const s of services.splice(0)) s.close();
 });
 
-function submit(s: ScanService, group = 'g1', n = 1) {
-  const r = s.submit(group, 'EUR', image(n));
+function submit(s: ScanService, group = 'g1', n = 1, ip = IP_A) {
+  const r = s.submit(group, ip, 'EUR', image(n));
   if (!r.ok) throw new Error(`refused: ${r.reason}`);
   return r.jobId;
 }
@@ -250,9 +259,9 @@ describe('scan service budget', () => {
     });
     submit(s);
     submit(s);
-    const refused = s.submit('g1', 'EUR', image());
+    const refused = s.submit('g1', IP_A, 'EUR', image());
     expect(refused).toEqual({ ok: false, reason: 'busy', retryAfterSeconds: 17 });
-    expect(s.admission('g1')).toEqual(refused);
+    expect(s.admission('g1', IP_A)).toEqual(refused);
     // Two scans used two of three. The refused one did not use the third.
     s.close();
   });
@@ -261,7 +270,7 @@ describe('scan service budget', () => {
     const { runtime } = manualRuntime();
     const s = make({ runtime, queueLength: 0 });
     submit(s);
-    expect(s.submit('g1', 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
   });
 
   it('refuses over the cap of retained jobs', async () => {
@@ -273,12 +282,12 @@ describe('scan service budget', () => {
     });
     submit(s);
     submit(s);
-    expect(s.submit('g1', 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
     // A finished job that nobody read still counts, until it is read.
     await flush();
     calls[0]?.resolve(GOOD);
     await flush();
-    expect(s.submit('g1', 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
   });
 
   it('gives each group its own quota for the day', async () => {
@@ -292,16 +301,16 @@ describe('scan service budget', () => {
     });
     submit(s, 'g1');
     submit(s, 'g1');
-    const over = s.submit('g1', 'EUR', image());
+    const over = s.submit('g1', IP_A, 'EUR', image());
     expect(over).toMatchObject({ ok: false, reason: 'quota' });
     expect(over.ok === false && over.retryAfterSeconds).toBeGreaterThan(0);
-    expect(s.admission('g1')).toMatchObject({ ok: false, reason: 'quota' });
+    expect(s.admission('g1', IP_A)).toMatchObject({ ok: false, reason: 'quota' });
     // Another group is not touched.
-    expect(s.submit('g2', 'EUR', image()).ok).toBe(true);
+    expect(s.submit('g2', IP_A, 'EUR', image()).ok).toBe(true);
     // Half a day gives one scan back (a bucket that refills over 24 hours).
     t += 12 * 3_600_000;
-    expect(s.submit('g1', 'EUR', image()).ok).toBe(true);
-    expect(s.submit('g1', 'EUR', image())).toMatchObject({ ok: false, reason: 'quota' });
+    expect(s.submit('g1', IP_A, 'EUR', image()).ok).toBe(true);
+    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'quota' });
   });
 
   it('gives a scan back when the runtime could not be reached, and only then', async () => {
@@ -309,17 +318,17 @@ describe('scan service budget', () => {
     const s = make({ runtime, queueLength: 20, limits: { perGroupPerDay: 1 } });
     const a = submit(s);
     await flush();
-    expect(s.admission('g1')).toMatchObject({ reason: 'quota' });
+    expect(s.admission('g1', IP_A)).toMatchObject({ reason: 'quota' });
     calls[0]?.reject(new ScanRuntimeError('runtime_unavailable'));
     await flush();
     expect(s.read('g1', a)?.status).toBe('failed');
-    expect(s.admission('g1')).toBeNull();
+    expect(s.admission('g1', IP_A)).toBeNull();
     const b = submit(s);
     await flush();
     calls[1]?.reject(new ScanRuntimeError('runtime_error'));
     await flush();
     expect(s.read('g1', b)?.status).toBe('failed');
-    expect(s.admission('g1')).toMatchObject({ reason: 'quota' });
+    expect(s.admission('g1', IP_A)).toMatchObject({ reason: 'quota' });
   });
 });
 

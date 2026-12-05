@@ -114,6 +114,94 @@
     "paymentHosts": ["monzo.me", "revolut.me", "www.paypal.me", "venmo.com"],
     "_paymentHosts": "Hosts that the payment link builders may open on the device (D22). Never contacted by the server. A host in the payment config that is not here fails the test."
   },
+  "builtOutputScan": {
+    "_doc": "The built web app (apps/web/dist, with the ocr/ reader files) read as text. Skipped when the folder does not exist. The allowed prefixes are the labels and dead defaults that the bundled libraries hold. Only the three jsdelivr defaults of the reader files are named by file.",
+    "path": "apps/web/dist",
+    "extensions": [
+      ".js",
+      ".mjs",
+      ".css",
+      ".html",
+      ".svg",
+      ".json",
+      ".webmanifest"
+    ],
+    "allowedPrefixes": [
+      {
+        "prefix": "https://cdn.jsdelivr.net/npm/tesseract.js@v",
+        "onlyIn": [
+          "apps/web/dist/ocr/7.0.0/engine.js"
+        ],
+        "reason": "Dead default of the reader loader. It is used only when the worker path option is empty, and the app always passes a same origin URL (D33). The CSP would refuse it."
+      },
+      {
+        "prefix": "https://cdn.jsdelivr.net/npm/tesseract.js-core@v",
+        "onlyIn": [
+          "apps/web/dist/ocr/7.0.0/worker.min.js"
+        ],
+        "reason": "Dead default of the reader worker for the core file. The app always passes a same origin core path (D33). The CSP would refuse it."
+      },
+      {
+        "prefix": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/",
+        "onlyIn": [
+          "apps/web/dist/ocr/7.0.0/worker.min.js"
+        ],
+        "reason": "Dead default of the reader worker for the language data. The app always passes a same origin language path (D33). The CSP would refuse it."
+      },
+      {
+        "prefix": "http://www.w3.org/",
+        "reason": "XML and SVG namespace names (svg, xlink, MathML, xml). Labels, not requests."
+      },
+      {
+        "prefix": "http://ns.adobe.com/xap",
+        "reason": "XMP namespace name that the photo cleaner looks for in a file. A label, not a request."
+      },
+      {
+        "prefix": "http://json-schema.org/",
+        "reason": "Schema dialect name inside the bundled schema library. A label, not a request."
+      },
+      {
+        "prefix": "https://json-schema.org/",
+        "reason": "Schema dialect name inside the bundled schema library. A label, not a request."
+      },
+      {
+        "prefix": "https://react.dev/errors/",
+        "reason": "Text of a React error message. Never fetched by the app."
+      },
+      {
+        "prefix": "https://reactrouter.com/",
+        "reason": "Text of a React Router warning. Never fetched by the app."
+      },
+      {
+        "prefix": "https://github.com/ungap/url-search-params",
+        "reason": "Comment text in the bundled router. Never fetched."
+      },
+      {
+        "prefix": "https://tinyurl.com/",
+        "reason": "Text of a library warning. Never fetched by the app."
+      },
+      {
+        "prefix": "http://bit.ly/",
+        "reason": "Text of a library warning. Never fetched by the app."
+      },
+      {
+        "prefix": "https://bit.ly/wb-precache",
+        "reason": "Text of a Workbox warning in the service worker helper. Never fetched."
+      },
+      {
+        "prefix": "http://localhost",
+        "reason": "Base of a URL parse in a bundled library. Never contacted."
+      },
+      {
+        "prefix": "http://[${",
+        "reason": "Template of an IPv6 host check in a bundled library. Not a request."
+      },
+      {
+        "prefix": "https://${",
+        "reason": "Payment link templates (D22): the host comes from the provider table that the origin scan checks in the source."
+      }
+    ]
+  },
   "cspFile": "config/security-headers.caddy",
   "cspAllowedSources": ["'self'", "'none'", "data:", "blob:", "'wasm-unsafe-eval'"],
   "_cspAllowedSources": "'wasm-unsafe-eval' is for the on-device receipt reader (D33): it compiles WebAssembly and allows no eval().",

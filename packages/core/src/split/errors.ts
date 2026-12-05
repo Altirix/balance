@@ -4,6 +4,8 @@
  * SIGN_MISMATCH), section 1.3 (MONEY_NOT_INTEGER, MONEY_OUT_OF_RANGE) and section 3
  * (NO_ASSIGNED_ITEMS, RECEIPT_TOTAL_MISMATCH).
  * The spec gives no code for the other rules of sections 2.2 and 3, so these units name them.
+ * RECEIPT_TOO_LARGE: an item split holds more assignee entries than
+ * `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5-13 U1).
  */
 export type SplitErrorCode =
   | 'EXPENSE_ZERO'
@@ -29,7 +31,8 @@ export type SplitErrorCode =
   | 'ITEM_AMOUNT_NEGATIVE'
   | 'ITEM_DISCOUNT_EXCEEDS_ITEMS'
   | 'ITEM_REFUND_UNSUPPORTED'
-  | 'ITEM_SUBTOTAL_NEGATIVE';
+  | 'ITEM_SUBTOTAL_NEGATIVE'
+  | 'RECEIPT_TOO_LARGE';
 
 /** Error thrown by split and payer functions. Read `code` for a stable machine-readable reason. */
 export class SplitError extends Error {
