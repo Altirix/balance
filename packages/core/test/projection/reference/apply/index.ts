@@ -5,6 +5,7 @@ import type { AppliedEvent, ProjectionState } from '../state';
 import { applyAttachmentEvent } from './attachment';
 import {
   CREATE_EVENT_TYPES,
+  closesOpenBatch,
   commitBatch,
   isBatchMemberEvent,
   rollbackBatch,
@@ -29,7 +30,7 @@ function checkGroup(state: ProjectionState, event: AppliedEvent): void {
 }
 
 function checkEntity(state: ProjectionState, event: AppliedEvent): void {
-  if (CREATE_EVENT_TYPES.has(event.type)) {
+  if (CREATE_EVENT_TYPES.has(event.type) || closesOpenBatch(state, event)) {
     const existing = findEntityType(state, event.entity_id);
     if (existing !== undefined) {
       throw new ProjectionError('ENTITY_EXISTS', `${existing} ${event.entity_id} exists`, event.id);

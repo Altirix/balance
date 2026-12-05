@@ -10,6 +10,7 @@ import {
 import { PENDING_GRANT_KEY, PENDING_GROUP_KEY, PENDING_TOKEN_KEY } from '../app/link-token';
 import { ACTIVE_GROUP_KEY, getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
+import { IMPORT_JOB_KEY_PREFIX } from '../features/import/constants';
 import { LOCK_NAME_PREFIX } from '../sync/constants';
 import { isWaiting, loadGroupOutbox } from '../sync/outbox';
 import { RATE_NOTICE_KEY_PREFIX } from '../sync/rate-notice';
@@ -391,6 +392,7 @@ export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb(
     await db.groups.delete(groupId);
     await db.meta.delete(`${LOCK_NAME_PREFIX}${groupId}`);
     await db.meta.delete(`${RATE_NOTICE_KEY_PREFIX}${groupId}`);
+    await db.meta.delete(`${IMPORT_JOB_KEY_PREFIX}${groupId}`);
     const active = await db.meta.get(ACTIVE_GROUP_KEY);
     if (active?.value === groupId) await db.meta.delete(ACTIVE_GROUP_KEY);
     const pending = await db.meta.get(PENDING_GROUP_KEY);

@@ -1,0 +1,31 @@
+import { Link } from 'react-router-dom';
+import { ACTIVITY_PATH, BALANCES_PATH } from '../../features/import';
+import { t } from '../../i18n';
+import { StepHeading } from './StepHeading';
+
+const s = t.splitwise.done;
+
+interface Props {
+  expenses: number;
+  settlements: number;
+  members: number;
+}
+
+/** Step 6: shown only after the server accepted the commit event. Points to the undo. */
+export function DoneStep({ expenses, settlements, members }: Props) {
+  return (
+    <section aria-labelledby="import-step-title" className="stack">
+      <StepHeading id="import-step-title">{s.title}</StepHeading>
+      <p role="status">{s.body(expenses, settlements, members)}</p>
+      <p>{s.undoHint}</p>
+      <div className="button-row">
+        <Link className="button" to={ACTIVITY_PATH}>
+          {s.openActivity}
+        </Link>
+        <Link className="button button--secondary" to={BALANCES_PATH}>
+          {s.openBalances}
+        </Link>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,73 @@
+import { Link } from 'react-router-dom';
+import { OPEN_LIMIT_CODE, SETTINGS_PATH, type RunOutcome } from '../../features/import';
+import { t } from '../../i18n';
+import { StepHeading } from './StepHeading';
+
+const s = t.splitwise.run;
+
+/** Where the sending stands. */
+export type RunView =
+  | { kind: 'running'; sent: number; total: number; resumed: boolean }
+  | {
+      kind: 'stopped';
+      outcome: Exclude<RunOutcome, 'done'>;
+      sent: number;
+      total: number;
+      refused: number;
+      code: string | null;
+    };
+
+interface Props {
+  view: RunView;
+  onRetry: () => void;
+  onDiscard: () => void;
+}
+
+/**
+ * Step 5: the import runs. The batch goes out in order and the commit event goes last. This
+ * screen never says "done": the done screen opens only after the commit event is accepted.
+ */
+export function RunStep({ view, onRetry, onDiscard }: Props) {
+  return (
+    <section aria-labelledby="import-step-title" className="stack">
+      <StepHeading id="import-step-title">{s.title}</StepHeading>
+      {view.kind === 'running' ? (
+        <>
+          {view.resumed ? <p className="field__hint">{s.resuming}</p> : null}
+          <p className="notice">{s.keepOpen}</p>
+          <progress
+            className="import__progress"
+            aria-label={s.progressLabel}
+            max={Math.max(view.total, 1)}
+            value={Math.min(view.sent, view.total)}
+          />
+          <p role="status">{s.sending(view.sent, view.total)}</p>
+        </>
+      ) : (
+        <>
+          <p role="alert" className="field__error">
+            {view.outcome === 'refused'
+              ? view.code === OPEN_LIMIT_CODE
+                ? s.refusedLimit
+                : s.refused(view.refused)
+              : s.stalled}
+          </p>
+          <div className="button-row">
+            {view.outcome === 'stalled' ? (
+              <button type="button" className="button" onClick={onRetry}>
+                {s.retry}
+              </button>
+            ) : (
+              <button type="button" className="button" onClick={onDiscard}>
+                {s.discard}
+              </button>
+            )}
+            <Link className="button button--secondary" to={SETTINGS_PATH}>
+              {t.splitwise.back}
+            </Link>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

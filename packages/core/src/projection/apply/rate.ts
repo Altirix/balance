@@ -14,7 +14,7 @@ import type { AppliedEvent, RecordMeta } from '../state';
  */
 export function confirmationApplies(
   prev: RecordMeta & { readonly data: { readonly rate_source?: string | undefined } },
-  event: AppliedEvent,
+  event: { readonly base_version: number },
 ): boolean {
   return prev.data.rate_source === REPLACEABLE_RATE_SOURCE && event.base_version === prev.version;
 }

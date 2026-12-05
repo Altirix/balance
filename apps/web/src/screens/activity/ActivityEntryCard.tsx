@@ -80,6 +80,15 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
               >
                 {entry.undo.newest ? a.undo.action : a.undo.restoreBefore}
               </button>
+            ) : entry.undo?.kind === 'batch' && onUndo !== undefined ? (
+              <button
+                type="button"
+                className="button button--secondary activity-undo"
+                aria-label={t.splitwise.undo.actionLabel(entry.sentence)}
+                onClick={() => onUndo(entry)}
+              >
+                {t.splitwise.undo.action}
+              </button>
             ) : entry.undo?.kind === 'done' ? (
               <span className="activity-undone">{a.undo.alreadyUndone}</span>
             ) : null}

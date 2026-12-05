@@ -43,11 +43,11 @@ export interface ImportDeps {
   readonly wait?: (ms: number) => Promise<void>;
 }
 
-function defaultWait(ms: number): Promise<void> {
+export function defaultWait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<RunResult> {
+export async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<RunResult> {
   const engine = createSyncEngine({ groupId, db, reportStatus: false, stream: null, target: null });
   try {
     return await engine.syncNow('manual');
@@ -56,8 +56,12 @@ async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<RunResu
   }
 }
 
-/** Writes the replay events to the outbox, a chunk at a time, after any rows that exist. */
-async function queueReplay(
+/**
+ * Writes events to the outbox as `pending` rows, a chunk at a time, after any rows that exist.
+ * Shared by the JSON restore and the Splitwise import (M4-09). The order of `events` is the
+ * order of the push.
+ */
+export async function queueOutbox(
   db: BalanceDb,
   groupId: string,
   events: readonly ClientEvent[],
@@ -83,6 +87,56 @@ async function queueReplay(
   }
 }
 
+/** Which outbox rows a sync loop counts as its own. Default: every row of the group. */
+export type RowScope = (row: OutboxRow) => boolean;
+
+/** Rows of the group that the loop counts, and what became of them. */
+export interface OutboxTally {
+  /** Rows in the scope that the server refused for good. */
+  readonly refused: number;
+  /** Rows in the scope that still wait for a push. */
+  readonly waiting: number;
+}
+
+/**
+ * Runs sync rounds until no outbox row of the group waits, and reports `onProgress(sent, total)`
+ * on a timer. One loop for the JSON restore and the Splitwise import. Throws `ImportError('send')`
+ * when a round fails or the engine stalls. Rows outside `scope` still go out (the engine pushes
+ * the whole outbox in order), but only rows in `scope` count in the progress and the tally.
+ */
+export async function syncOutbox(
+  groupId: string,
+  total: number,
+  onProgress: (sent: number, total: number) => void,
+  deps: Required<Pick<ImportDeps, 'db' | 'syncRound' | 'wait'>>,
+  scope: RowScope = () => true,
+): Promise<OutboxTally> {
+  const { db, syncRound, wait } = deps;
+  const count = async () => {
+    const rows = (await loadOutbox(groupId, db)).filter(scope);
+    return {
+      refused: rows.filter((r) => r.state === 'rejected').length,
+      waiting: rows.filter((r) => r.state !== 'rejected' && r.state !== 'confirmed').length,
+    };
+  };
+  const report = async () => onProgress(Math.max(0, total - (await count()).waiting), total);
+  const timer = setInterval(() => void report(), IMPORT_PROGRESS_MS);
+  try {
+    for (let round = 0; round < IMPORT_MAX_ROUNDS; round += 1) {
+      if ((await countWaiting(db, groupId)) === 0) break;
+      const result = await syncRound(groupId, db);
+      if (result === 'busy') await wait(IMPORT_BUSY_WAIT_MS);
+      else if (result !== 'done') throw new ImportError('send');
+    }
+  } finally {
+    clearInterval(timer);
+  }
+  const tally = await count();
+  await refreshPendingCount(db);
+  onProgress(Math.max(0, total - tally.waiting - tally.refused), total);
+  return tally;
+}
+
 /**
  * Makes the new group and replays the log into it (M4-06). First `POST /v1/groups` with the
  * create events and a token made on this device, then the group is saved here. Every other event
@@ -101,7 +155,6 @@ export async function runImport(
   const createGroup = deps.createGroup ?? ((tok, events) => createGroupCall(tok, events));
   const syncRound = deps.syncRound ?? defaultSyncRound;
   const wait = deps.wait ?? defaultWait;
-  const total = plan.replay.length;
 
   let created: CreateGroupResult;
   try {
@@ -129,27 +182,13 @@ export async function runImport(
     db,
   );
 
-  await queueReplay(db, plan.groupId, plan.replay);
+  await queueOutbox(db, plan.groupId, plan.replay);
   await refreshPendingCount(db);
 
-  const report = async () => onProgress(total - (await countWaiting(db, plan.groupId)), total);
-  const timer = setInterval(() => void report(), IMPORT_PROGRESS_MS);
-  try {
-    for (let round = 0; round < IMPORT_MAX_ROUNDS; round += 1) {
-      const waiting = await countWaiting(db, plan.groupId);
-      if (waiting === 0) break;
-      const result = await syncRound(plan.groupId, db);
-      if (result === 'busy') await wait(IMPORT_BUSY_WAIT_MS);
-      else if (result !== 'done') throw new ImportError('send');
-    }
-  } finally {
-    clearInterval(timer);
-  }
-
-  const rows = await loadOutbox(plan.groupId, db);
-  const refused = rows.filter((r) => r.state === 'rejected').length;
-  const waiting = rows.filter((r) => r.state !== 'rejected' && r.state !== 'confirmed').length;
-  await refreshPendingCount(db);
-  onProgress(total - waiting - refused, total);
-  return { groupId: plan.groupId, refused, waiting };
+  const tally = await syncOutbox(plan.groupId, plan.replay.length, onProgress, {
+    db,
+    syncRound,
+    wait,
+  });
+  return { groupId: plan.groupId, ...tally };
 }

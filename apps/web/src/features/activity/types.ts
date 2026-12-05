@@ -35,7 +35,9 @@ export type EntryUndo =
       /** False when later changes of the item exist: the restore also drops them. */
       newest: boolean;
     }
-  | { kind: 'done' };
+  | { kind: 'done' }
+  /** An import batch that can be undone as a whole with `batch.rolled_back` (D30). */
+  | { kind: 'batch'; batchId: string };
 
 /** One entry of the feed. One entry can stand for several events (a batch, a new group). */
 export interface ActivityEntry {

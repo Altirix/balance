@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
+  DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
   DEFAULT_RETENTION_INACTIVE_MONTHS,
   DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
@@ -8,6 +9,7 @@ import {
   DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
+  MAX_OPEN_BATCHES_PER_GROUP,
   MAX_UPLOAD_BODY_DEADLINE_SECONDS,
   MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   MAX_RETENTION_MAX_DELETES_PER_TICK,
@@ -447,6 +449,9 @@ const LimitsSchema = z.strictObject({
     maxPinGrantsPerGroup: positiveInt.default(DEFAULT_MAX_PIN_GRANTS_PER_GROUP),
     maxAttachmentsPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENTS_PER_GROUP),
     maxAttachmentBytesPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP),
+    maxOpenBatchesPerGroup: positiveInt
+      .max(MAX_OPEN_BATCHES_PER_GROUP)
+      .default(DEFAULT_MAX_OPEN_BATCHES_PER_GROUP),
   }),
   sync: z
     .strictObject({
@@ -497,6 +502,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     maxPinGrantsPerGroup: DEFAULT_MAX_PIN_GRANTS_PER_GROUP,
     maxAttachmentsPerGroup: DEFAULT_MAX_ATTACHMENTS_PER_GROUP,
     maxAttachmentBytesPerGroup: DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP,
+    maxOpenBatchesPerGroup: DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
   },
   sync: { maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS },
   stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },

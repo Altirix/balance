@@ -1,4 +1,4 @@
-import type { EntityType, EventType } from '@balance/schema';
+import { MAX_IMPORT_BATCH_EVENTS, type EntityType, type EventType } from '@balance/schema';
 import { IMPORT_ROLLBACK_REASON } from '../constants';
 import { ProjectionError } from '../errors';
 import { createdMeta, getRecord, putRecord, touchedMeta } from '../records';
@@ -40,26 +40,49 @@ export function isBatchMemberEvent(event: {
   );
 }
 
+/** Event types that a batch may hold: create events, except the group and the commit (D30). */
+const BATCH_EVENT_TYPES: ReadonlySet<EventType> = new Set<EventType>(
+  [...CREATE_EVENT_TYPES].filter((t) => t !== 'group.created' && t !== 'import.committed'),
+);
+
+function sameSender(a: AppliedEvent, b: AppliedEvent): boolean {
+  return (
+    a.device_id === b.device_id &&
+    a.author_kind === b.author_kind &&
+    a.author_member_id === b.author_member_id
+  );
+}
+
 /**
  * Stages a batch event. The projection ignores a batch without `import.committed`
- * (data model section 4), so the event applies only when the commit arrives. A batch cannot
- * create the group or hold an `entity.rolled_back`.
+ * (data model section 4). A closed batch takes no event; a batch holds create events only, from
+ * one author and device, and at most `MAX_IMPORT_BATCH_EVENTS` of them.
  */
 export function stageBatchEvent(state: ProjectionState, event: AppliedEvent): ProjectionState {
   const batchId = event.batch_id;
   if (batchId === null) return state;
   if (state.batches[batchId] !== undefined) {
-    throw new ProjectionError('BATCH_INVALID', `batch ${batchId} is already committed`, event.id);
+    throw new ProjectionError('BATCH_INVALID', `batch ${batchId} is closed`, event.id);
   }
-  if (event.type === 'group.created') {
-    throw new ProjectionError('BATCH_INVALID', 'a batch cannot create the group', event.id);
-  }
-  if (event.type === 'entity.rolled_back') {
-    // A batch only creates entities (D30). A rollback stands alone, so it can be undone alone.
-    throw new ProjectionError('BATCH_INVALID', 'a batch cannot hold a rollback', event.id);
+  if (!BATCH_EVENT_TYPES.has(event.type)) {
+    throw new ProjectionError('BATCH_INVALID', `a batch cannot hold ${event.type}`, event.id);
   }
   const staged = state.stagedBatches[batchId] ?? [];
+  const first = staged[0];
+  if (first !== undefined && !sameSender(first, event)) {
+    throw new ProjectionError('BATCH_INVALID', 'mixed author or device in a batch', event.id);
+  }
+  if (staged.length >= MAX_IMPORT_BATCH_EVENTS) {
+    throw new ProjectionError('BATCH_SIZE_LIMIT', 'batch too large', event.id);
+  }
   return { ...state, stagedBatches: { ...state.stagedBatches, [batchId]: [...staged, event] } };
+}
+
+function withoutStaged(state: ProjectionState, batchId: string): ProjectionState {
+  const stagedBatches = Object.fromEntries(
+    Object.entries(state.stagedBatches).filter(([id]) => id !== batchId),
+  );
+  return { ...state, stagedBatches };
 }
 
 /** Applies `import.committed`: applies the staged batch events in order, then adds the batch. */
@@ -80,10 +103,11 @@ export function commitBatch(
       event.id,
     );
   }
-  const stagedBatches = Object.fromEntries(
-    Object.entries(state.stagedBatches).filter(([id]) => id !== batchId),
-  );
-  let next: ProjectionState = { ...state, stagedBatches };
+  const first = staged[0];
+  if (first !== undefined && !sameSender(first, event)) {
+    throw new ProjectionError('BATCH_INVALID', 'commit from another author or device', event.id);
+  }
+  let next: ProjectionState = withoutStaged(state, batchId);
   const entities: EntityRef[] = [];
   for (const e of staged) {
     next = applyDirect(next, e);
@@ -98,6 +122,18 @@ export function commitBatch(
     rolledBack: false,
   };
   return putRecord(next, 'batch', record, event.type);
+}
+
+/** True for a `batch.rolled_back` of an open batch (staged events, no record). */
+export function closesOpenBatch(
+  state: ProjectionState,
+  event: { readonly type: EventType; readonly entity_id: string },
+): boolean {
+  return (
+    event.type === 'batch.rolled_back' &&
+    state.batches[event.entity_id] === undefined &&
+    state.stagedBatches[event.entity_id] !== undefined
+  );
 }
 
 function retire<K extends EntityType>(
@@ -147,6 +183,17 @@ export function rollbackBatch(
 ): ProjectionState {
   if (event.payload.target_batch_id !== event.entity_id) {
     throw new ProjectionError('BATCH_INVALID', 'target_batch_id differs from entity_id', event.id);
+  }
+  if (closesOpenBatch(state, event)) {
+    const closed: BatchRecord = {
+      ...createdMeta(event),
+      batchId: event.entity_id,
+      data: null,
+      committedSeq: null,
+      entities: [],
+      rolledBack: true,
+    };
+    return putRecord(withoutStaged(state, event.entity_id), 'batch', closed, event.type);
   }
   const batch = current(state, 'batch', event);
   let next = state;

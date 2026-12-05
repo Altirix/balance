@@ -159,6 +159,25 @@ export const MAX_IMPORT_CELL_LENGTH = 1_000;
 export const MAX_IMPORT_ROW_ERRORS = 100;
 
 /**
+ * Most events of one import batch, `import.committed` not counted (data model section 4, F13).
+ * A Splitwise file gives at most one event for each record and one `member.added` for each new
+ * member, so a legal import always fits. Core refuses a batch event past it with
+ * `BATCH_SIZE_LIMIT`, on the device and on the server. It bounds the hidden events of one open
+ * batch, which every device and the server keep in memory until the commit.
+ */
+export const MAX_IMPORT_BATCH_EVENTS = MAX_IMPORT_ROWS + MAX_MEMBERS_PER_GROUP;
+
+/**
+ * Default of `quota.maxOpenBatchesPerGroup` in config/limits.json: import batches of one group
+ * that may wait for `import.committed` at the same time. A batch event that would open one more
+ * gets `BATCH_OPEN_LIMIT`. A `batch.rolled_back` closes an open batch and frees its place.
+ */
+export const DEFAULT_MAX_OPEN_BATCHES_PER_GROUP = 2;
+
+/** Largest allowed `quota.maxOpenBatchesPerGroup`. A guard against a typing mistake. */
+export const MAX_OPEN_BATCHES_PER_GROUP = 20;
+
+/**
  * Default of `upload.maxInFlight` in config/limits.json (security review M3-14, S1): attachment
  * bodies that one API process reads and holds at once. Each holds up to `MAX_ATTACHMENT_BYTES`,
  * so the default caps upload memory at about 16 MiB. Over it the upload gets 429 before any body

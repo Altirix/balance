@@ -41,6 +41,7 @@ export type ProjectionErrorCode =
   | 'UNKNOWN_REFERENCE'
   | 'ROLLBACK_TARGET_INVALID'
   | 'BATCH_INVALID'
+  | 'BATCH_SIZE_LIMIT'
   | 'INVARIANT_VIOLATION';
 
 /** Error thrown when an event cannot apply. The input state is never changed. */

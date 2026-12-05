@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { forgetLastCurrency } from '../../features/currency/last';
 import { countUnsynced, leaveGroupOnDevice } from '../../group/security';
 import { t } from '../../i18n';
 
@@ -24,6 +25,7 @@ export function LeaveGroupSection({ groupId }: { groupId: string }) {
     setBusy(true);
     try {
       await leaveGroupOnDevice(groupId);
+      forgetLastCurrency(groupId);
       void navigate('/', { replace: true });
     } catch {
       setError(s.errorFailed);

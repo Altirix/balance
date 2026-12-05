@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useGroupSession } from '../../group/session';
+import { IMPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 
 /**
@@ -32,6 +33,9 @@ export function Landing() {
         </Link>
       </p>
       <p className="screen__lead">{t.screens.landing.openLinkHint}</p>
+      <p>
+        <Link to={IMPORT_PATH}>{t.splitwise.landing.restore}</Link>
+      </p>
     </section>
   );
 }

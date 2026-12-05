@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
 import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import {
+  isBatchMemberEvent,
   ProjectionBuilder,
   ProjectionError,
+  providerRateClaim,
   stampEvent,
   type ProjectionErrorCode,
   type ProjectionState,
 } from '@balance/core';
 import {
+  DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
   MAX_PULL_LIMIT,
   MAX_PUSH_EVENTS,
   MAX_PUSH_REASON_LENGTH,
@@ -18,6 +21,11 @@ import { ATTACHMENT_MISSING_REASON, missingAttachmentEvents } from '../attachmen
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
+import {
+  RATE_MISMATCH_REASON,
+  RATE_UNAVAILABLE_REASON,
+  ServerRateCheck,
+} from '../sync/rate-check';
 import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
 import {
@@ -210,6 +218,23 @@ function unstorable(id: string): AppendResult {
 
 const ABORTED_REASON = 'Not stored: another event in this push failed';
 
+/** Fixed reason of a batch event that would open one import batch too many. */
+export const BATCH_OPEN_LIMIT_REASON =
+  'This group has too many unfinished imports. Finish or roll back one first.';
+
+/**
+ * True when `e` opens a new import batch and the group already has `maxOpen` open batches
+ * (batches with staged events and no `import.committed` yet). Core refuses an event of a closed
+ * batch itself (`BATCH_INVALID`).
+ */
+function opensBatchOverLimit(state: ProjectionState, e: ClientEvent, maxOpen: number): boolean {
+  if (!isBatchMemberEvent(e)) return false;
+  if (state.stagedBatches[e.batch_id] !== undefined || state.batches[e.batch_id] !== undefined) {
+    return false;
+  }
+  return Object.keys(state.stagedBatches).length >= maxOpen;
+}
+
 function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
   if (row.groupId === groupId && sameBytes(row.payloadHash, hash)) {
     return {
@@ -336,6 +361,11 @@ export async function appendInTransaction(
     clientEvents.filter((e) => !known.has(e.id)),
   );
 
+  // Provider rate claims of members are checked against the server rate table (S3). The worker
+  // locks its rates from the same table, so its posts are not checked again.
+  const rateCheck = options.caller.kind === 'client' ? new ServerRateCheck(tx) : null;
+  const maxOpenBatches = options.quota?.maxOpenBatchesPerGroup ?? DEFAULT_MAX_OPEN_BATCHES_PER_GROUP;
+
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   // One working copy for the whole push (security review F2): `applyEvent` per event would copy
   // the state's maps once per event.
@@ -391,6 +421,21 @@ export async function appendInTransaction(
       failed = true;
       results.push(failure(e.id, 'invalid', 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON));
       continue;
+    }
+    if (opensBatchOverLimit(builder.state, e, maxOpenBatches)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'BATCH_OPEN_LIMIT', BATCH_OPEN_LIMIT_REASON));
+      continue;
+    }
+    const rateClaim = rateCheck === null ? null : providerRateClaim(builder.state, e);
+    if (rateCheck !== null && rateClaim !== null) {
+      const verdict = await rateCheck.verdict(rateClaim);
+      if (verdict !== 'ok') {
+        failed = true;
+        const reason = verdict === 'RATE_MISMATCH' ? RATE_MISMATCH_REASON : RATE_UNAVAILABLE_REASON;
+        results.push(failure(e.id, 'invalid', verdict, reason));
+        continue;
+      }
     }
     const claim = occurrenceClaim(e);
     const key = claim === null ? null : claimKey(claim.billId, claim.occurrenceDate);
