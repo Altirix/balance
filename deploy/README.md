@@ -419,12 +419,14 @@ One tick posts at most 400 missed runs of each bill. The rest post on the next t
 
 ### Exchange rates
 
-The worker also fills a cache of public exchange rates (D12, ECB reference rates from Frankfurter, no key). The API serves it at `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`, so browsers never call the provider. The worker needs outbound HTTPS to the provider host only. The request holds a date and the base currency (`EUR`), a fixed User-Agent, and nothing else. The provider sees the server's IP address.
+The worker also fills a cache of public exchange rates (D12, Frankfurter API version 2, ECB reference rates by default, no key). The API serves it at `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`, so browsers never call the provider. The worker needs outbound HTTPS to the provider host only (`api.frankfurter.dev`, unchanged by version 2). The request holds a date, the base currency (`EUR`), the provider key and, with `RATES_FALLBACK=blend`, a list of currency codes, a fixed User-Agent, and nothing else. The provider sees the server's IP address.
 
 | Setting in `config/worker.env` | Default | Meaning |
 |---|---|---|
 | `RATES_ENABLED` | `true` | `false`: the worker never contacts the provider. Clients then use manual rates only. |
-| `RATES_PROVIDER_URL` | `https://api.frankfurter.dev/v1` | Provider base URL with API version. Must be `https`. |
+| `RATES_PROVIDER_URL` | `https://api.frankfurter.dev/v2` | Provider base URL with API version. Must be `https` and must not end in `/v1`: version 1 is deprecated, and a `worker.env` that still has the old URL stops the worker at start with a clear message. |
+| `RATES_REFERENCE_PROVIDER` | `ECB` | The one provider whose rates are stored for the currencies it publishes. Frankfurter blends many providers when none is named, and a blend can change for a past day, so the default names the ECB. |
+| `RATES_FALLBACK` | `none` | `blend`: also store rates for currencies the reference provider does not publish, from the blended data, once for each day, with the source `frankfurter-blend`. `none`: those currencies have no server rate and clients use a manual rate. |
 | `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
 | `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
 

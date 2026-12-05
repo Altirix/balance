@@ -5,6 +5,7 @@ export {
   PAPER_WIDTH,
   cropGrey,
   findPaper,
+  flattenBackground,
   greyFromRgba,
   prepareReceiptImage,
   scaleGrey,

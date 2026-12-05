@@ -6,12 +6,21 @@ import {
   createFrankfurterProvider,
   createRateJob,
   RANGE_CHUNK_DAYS,
+  upsertSnapshots,
   silentLog,
   type RateProvider,
   type RateSnapshot,
 } from '../src';
 import { createWorker } from '../src/worker';
-import { FIXTURE_CODES, dayBody, fakeFetch, json, rangeBody } from './rates-fixtures';
+import {
+  BLEND_CODES,
+  FIXTURE_CODES,
+  dayBody,
+  fakeFetch,
+  json,
+  rangeBody,
+  record,
+} from './rates-fixtures';
 import { createBill, openTestDb, postedExpenses, seedGroup, type TestDb } from './helpers';
 
 let t: TestDb;
@@ -203,12 +212,12 @@ describe('rate job', () => {
 
   it('works end to end with the Frankfurter adapter on a fake fetch', async () => {
     const f = fakeFetch((url) =>
-      url.includes('..')
+      url.includes('from=')
         ? json(rangeBody(['2026-12-02', '2026-12-03']))
         : json(dayBody('2026-12-04', { USD: '1.10', JPY: '123456.7890' })),
     );
     const provider = createFrankfurterProvider({
-      url: 'https://rates.test/v1',
+      url: 'https://rates.test/v2',
       fetch: f.fetch,
       now: () => new Date('2026-12-04T17:00:00Z'),
       sleep: () => Promise.resolve(),
@@ -220,7 +229,130 @@ describe('rate job', () => {
     expect(rows.find((x) => x.date === '2026-12-04' && x.quote === 'JPY')?.rate).toBe(
       '123456.7890',
     );
-    expect(rows.every((x) => x.source === 'frankfurter')).toBe(true);
+    expect(rows.every((x) => x.source === 'frankfurter-ecb')).toBe(true);
+  });
+});
+
+describe('rate job with the blend fallback', () => {
+  const NOW = new Date('2026-12-04T17:00:00Z');
+  const blendCode = BLEND_CODES[0] as string;
+  const refCode = FIXTURE_CODES[0] as string;
+
+  /** A fake service: the reference route has the fixture codes, the blend route has `blend`. */
+  function service(state: { blend: string; ref: string }) {
+    return fakeFetch((url) => {
+      if (url.includes('/providers/')) {
+        return json(
+          url.includes('from=')
+            ? rangeBody(['2026-12-02', '2026-12-03'])
+            : dayBody('2026-12-04', { [refCode]: state.ref }),
+        );
+      }
+      const date = url.includes('from=') ? '2026-12-03' : '2026-12-04';
+      return json(`[${record(date, blendCode, state.blend)}]`);
+    });
+  }
+
+  function provider(f: ReturnType<typeof service>) {
+    return createFrankfurterProvider({
+      url: 'https://rates.test/v2',
+      fallback: 'blend',
+      fetch: f.fetch,
+      now: () => NOW,
+      sleep: () => Promise.resolve(),
+    });
+  }
+
+  it('stores each rate with its source and keeps the first blend value', async () => {
+    const state = { blend: '3.5', ref: '1.5' };
+    const j = job(provider(service(state)));
+    expect((await j.run(NOW)).failure).toBeNull();
+    let rows = await stored();
+    const of = (date: string, quote: string) =>
+      rows.find((x) => x.date === date && x.quote === quote);
+    expect(of('2026-12-04', blendCode)).toMatchObject({ rate: '3.5', source: 'frankfurter-blend' });
+    expect(of('2026-12-04', refCode)).toMatchObject({ rate: '1.5', source: 'frankfurter-ecb' });
+    // No blend rate on a day the reference did not publish: 2026-12-03 has one (a range day).
+    expect(of('2026-12-03', blendCode)?.source).toBe('frankfurter-blend');
+
+    // A later blend answer for the same day changes nothing; a reference correction does.
+    state.blend = '3.6';
+    state.ref = '1.6';
+    const again = createRateJob({
+      db: t.db,
+      provider: provider(service(state)),
+      log: silentLog,
+      backfillDays: 10,
+      publishAt: PUBLISH,
+    });
+    await again.run(NOW);
+    rows = await stored();
+    expect(of('2026-12-04', blendCode)).toMatchObject({ rate: '3.5', source: 'frankfurter-blend' });
+    expect(of('2026-12-04', refCode)).toMatchObject({ rate: '1.6', source: 'frankfurter-ecb' });
+  });
+
+  it('a reference rate replaces a stored blend rate of the same quote, never the reverse', async () => {
+    await upsertSnapshots(
+      t.db,
+      [{ base: 'EUR', date: '2026-12-04', rates: { [blendCode]: '3.5' } }],
+      'frankfurter-blend',
+      NOW,
+      ['frankfurter-blend'],
+    );
+    await upsertSnapshots(
+      t.db,
+      [{ base: 'EUR', date: '2026-12-04', rates: { [blendCode]: '3.7' } }],
+      'frankfurter-blend',
+      NOW,
+      ['frankfurter-blend'],
+    );
+    expect((await stored())[0]).toMatchObject({ rate: '3.5', source: 'frankfurter-blend' });
+    await upsertSnapshots(
+      t.db,
+      [{ base: 'EUR', date: '2026-12-04', rates: { [blendCode]: '3.6' } }],
+      'frankfurter-ecb',
+      NOW,
+      ['frankfurter-blend'],
+    );
+    expect((await stored())[0]).toMatchObject({ rate: '3.6', source: 'frankfurter-ecb' });
+    await upsertSnapshots(
+      t.db,
+      [{ base: 'EUR', date: '2026-12-04', rates: { [blendCode]: '3.8' } }],
+      'frankfurter-blend',
+      NOW,
+      ['frankfurter-blend'],
+    );
+    expect((await stored())[0]).toMatchObject({ rate: '3.6', source: 'frankfurter-ecb' });
+  });
+
+  it('the band works for each pair: a wild blend quote is refused, the reference quote is kept', async () => {
+    const state = { blend: '3.5', ref: '1.5' };
+    await job(provider(service(state))).run(NOW);
+    state.blend = '30'; // ten times the stored one, outside the band of 1.5
+    const next = new Date('2026-12-05T17:00:00Z');
+    const f = fakeFetch((url) =>
+      url.includes('/providers/')
+        ? json(dayBody('2026-12-05', { [refCode]: '1.55' }))
+        : json(`[${record('2026-12-05', blendCode, state.blend)}]`),
+    );
+    const j = createRateJob({
+      db: t.db,
+      provider: createFrankfurterProvider({
+        url: 'https://rates.test/v2',
+        fallback: 'blend',
+        fetch: f.fetch,
+        now: () => next,
+        sleep: () => Promise.resolve(),
+      }),
+      log: silentLog,
+      backfillDays: 1,
+      publishAt: PUBLISH,
+    });
+    const report = await j.run(next);
+    expect(report.refused).toBeGreaterThanOrEqual(1);
+    const rows = await stored();
+    expect(rows.find((x) => x.date === '2026-12-05' && x.quote === blendCode)).toBeUndefined();
+    expect(rows.find((x) => x.date === '2026-12-05' && x.quote === refCode)?.rate).toBe('1.55');
   });
 });
 

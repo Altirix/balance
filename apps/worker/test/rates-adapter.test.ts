@@ -1,14 +1,26 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Rate } from '@balance/schema';
 import {
   createFrankfurterProvider,
+  FRANKFURTER_BLEND_SOURCE,
   MAX_RESPONSE_BYTES,
   parseJsonKeepingNumbers,
+  plainDecimal,
   quoteNumbers,
   RATE_USER_AGENT,
   RateProviderError,
+  referenceSource,
 } from '../src/rates';
-import { dayBody, FIXTURE_CODES, fakeFetch, json, rangeBody } from './rates-fixtures';
+import {
+  BLEND_CODES,
+  dayBody,
+  FIXTURE_CODES,
+  fakeFetch,
+  json,
+  rangeBody,
+  record,
+} from './rates-fixtures';
 
 const NOW = () => new Date('2026-12-04T17:00:00Z');
 const noSleep = () => Promise.resolve();
@@ -16,7 +28,7 @@ const noSleep = () => Promise.resolve();
 function provider(respond: Parameters<typeof fakeFetch>[0], extra = {}) {
   const f = fakeFetch(respond);
   const p = createFrankfurterProvider({
-    url: 'https://rates.test/v1',
+    url: 'https://rates.test/v2',
     fetch: f.fetch,
     now: NOW,
     sleep: noSleep,
@@ -61,6 +73,19 @@ describe('number text preservation', () => {
     expect(() => parseJsonKeepingNumbers('{"a":')).toThrow();
   });
 
+  it('expands an exponent by moving digits, never by arithmetic', () => {
+    expect(plainDecimal('3.8749e-05')).toBe('0.000038749');
+    expect(plainDecimal('1E-7')).toBe('0.0000001');
+    expect(plainDecimal('1.50e2')).toBe('150');
+    expect(plainDecimal('2.5e+1')).toBe('25');
+    expect(plainDecimal('1.2345e1')).toBe('12.345');
+    expect(plainDecimal('0.5e1')).toBe('5');
+    expect(plainDecimal('-1.5e-1')).toBe('-0.15');
+    // Not an exponent form, or an exponent too large to expand: left as it is.
+    expect(plainDecimal('1.10')).toBe('1.10');
+    expect(plainDecimal('1e400')).toBe('1e400');
+  });
+
   it('reaches the snapshot as written: 0.1, 1.10, 123456.7890', async () => {
     const { p } = provider(() =>
       json(dayBody('2026-12-03', { USD: '1.10', GBP: '0.1', JPY: '123456.7890' })),
@@ -73,10 +98,21 @@ describe('number text preservation', () => {
   });
 });
 
-describe('Frankfurter adapter', () => {
-  it('asks for latest, a day, and a range with the base and nothing else', async () => {
+describe('Frankfurter v2 adapter', () => {
+  it('reads the example of the v2 OpenAPI document as it is written', async () => {
+    const text = readFileSync(
+      new URL('./fixtures/frankfurter-v2-openapi-example.json', import.meta.url),
+      'utf8',
+    );
+    const { p } = provider(() => json(text), { minCurrencies: 2 });
+    const s = await p.fetchRates('2024-01-15');
+    // The EUR to EUR identity record is skipped; "1.0" and "0.8623" keep their digits.
+    expect(s).toEqual({ base: 'EUR', date: '2024-01-15', rates: { GBP: '0.8623', USD: '1.089' } });
+  });
+
+  it('asks the reference provider route for latest, a day, and a range, nothing else', async () => {
     const { p, calls } = provider((url) =>
-      url.includes('..')
+      url.includes('from=')
         ? json(rangeBody(['2026-12-01', '2026-12-02']))
         : json(dayBody('2026-12-03')),
     );
@@ -85,9 +121,9 @@ describe('Frankfurter adapter', () => {
     const range = await p.fetchRange?.('2026-12-01', '2026-12-02');
     expect(range?.map((s) => s.date)).toEqual(['2026-12-01', '2026-12-02']);
     expect(calls.map((c) => c.url)).toEqual([
-      'https://rates.test/v1/latest?base=EUR',
-      'https://rates.test/v1/2026-12-03?base=EUR',
-      'https://rates.test/v1/2026-12-01..2026-12-02?base=EUR',
+      'https://rates.test/v2/providers/ECB/rates?base=EUR',
+      'https://rates.test/v2/providers/ECB/rates?base=EUR&date=2026-12-03',
+      'https://rates.test/v2/providers/ECB/rates?base=EUR&from=2026-12-01&to=2026-12-02',
     ]);
     for (const c of calls) {
       expect(c.init?.headers).toEqual({
@@ -102,6 +138,18 @@ describe('Frankfurter adapter', () => {
     expect(RATE_USER_AGENT).not.toMatch(/@|\bhttps?:\/\/(?!github\.com\/altirix\/balance)/);
   });
 
+  it('uses the configured reference provider and names its source', async () => {
+    const { p, calls } = provider(() => json(dayBody('2026-12-03')), {
+      referenceProvider: 'NBP.B',
+    });
+    await p.fetchRates('latest');
+    expect(calls[0]?.url).toBe('https://rates.test/v2/providers/NBP.B/rates?base=EUR');
+    expect(p.name).toBe('frankfurter-nbp.b');
+    expect(referenceSource('ECB')).toBe('frankfurter-ecb');
+    expect(() => createFrankfurterProvider({ referenceProvider: '../x' })).toThrow(TypeError);
+    expect(() => createFrankfurterProvider({ referenceProvider: 'EC B' })).toThrow(TypeError);
+  });
+
   it('every kept rate passes the Rate schema; unknown codes and the base are dropped', async () => {
     const { p } = provider(() => json(dayBody('2026-12-03', { XXX: '3.5', ZZZ: '2', EUR: '1' })));
     const s = await p.fetchRates('2026-12-03');
@@ -109,13 +157,18 @@ describe('Frankfurter adapter', () => {
     for (const v of Object.values(s.rates)) expect(Rate.safeParse(v).success).toBe(true);
   });
 
-  it('drops a rate the schema rejects (zero, negative, exponent, 11 digits), never repairs it', async () => {
-    for (const bad of ['0', '0.0', '-1.5', '1e-7', '123456.789012', '"abc"', 'null']) {
+  it('drops a rate the schema rejects (zero, negative, 11 digits), never repairs it', async () => {
+    for (const bad of ['0', '0.0', '-1.5', '123456.789012', '"abc"', 'null', 'true', '1e400']) {
       const { p } = provider(() => json(dayBody('2026-12-03', { USD: bad })));
       const s = await p.fetchRates('2026-12-03');
       expect(s.rates.USD, bad).toBeUndefined();
       expect(Object.keys(s.rates)).toHaveLength(FIXTURE_CODES.length);
     }
+  });
+
+  it('keeps a rate written with an exponent, as the exact plain decimal', async () => {
+    const { p } = provider(() => json(dayBody('2026-12-03', { USD: '3.8749e-05' })));
+    expect((await p.fetchRates('2026-12-03')).rates.USD).toBe('0.000038749');
   });
 
   it('refuses an answer where the schema leaves too few rates', async () => {
@@ -125,17 +178,19 @@ describe('Frankfurter adapter', () => {
   });
 
   it('refuses too few currencies, a wrong base, and a date in the future', async () => {
-    const few = `{"base":"EUR","date":"2026-12-03","rates":{"USD":1.1,"GBP":0.8}}`;
+    const few = `[${record('2026-12-03', 'USD', '1.1')},${record('2026-12-03', 'GBP', '0.8')}]`;
     expect(await codeOf(provider(() => json(few)).p.fetchRates('latest'))).toBe(
       'TOO_FEW_CURRENCIES',
     );
     // Unknown codes do not count towards the minimum.
-    const filler = Array.from(
-      { length: 40 },
-      (_, i) =>
-        `"Q${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}":1.5`,
+    const filler = Array.from({ length: 40 }, (_, i) =>
+      record(
+        '2026-12-03',
+        `Q${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`,
+        '1.5',
+      ),
     ).join(',');
-    const unknown = `{"base":"EUR","date":"2026-12-03","rates":{"USD":1.1,${filler}}}`;
+    const unknown = `[${record('2026-12-03', 'USD', '1.1')},${filler}]`;
     expect(await codeOf(provider(() => json(unknown)).p.fetchRates('latest'))).toBe(
       'TOO_FEW_CURRENCIES',
     );
@@ -159,10 +214,25 @@ describe('Frankfurter adapter', () => {
   });
 
   it('refuses a range answer with a day outside the range or in the future', async () => {
-    const out = provider(() => json(rangeBody(['2026-12-01', '2026-12-09'])));
-    expect(await codeOf(out.p.fetchRange!('2026-12-01', '2026-12-04'))).toBe('BAD_RESPONSE');
+    const out = provider(() => json(rangeBody(['2026-12-01', '2026-12-03'])));
+    expect(await codeOf(out.p.fetchRange!('2026-12-01', '2026-12-02'))).toBe('BAD_RESPONSE');
     const fut = provider(() => json(rangeBody(['2026-12-01', '2026-12-09'])));
     expect(await codeOf(fut.p.fetchRange!('2026-12-01', '2026-12-31'))).toBe('FUTURE_DATE');
+  });
+
+  it('a range with no days is an empty list; a dated answer with none is refused', async () => {
+    const { p } = provider(() => json('[]'));
+    expect(await p.fetchRange!('2026-12-05', '2026-12-06')).toEqual([]);
+    expect(await codeOf(p.fetchRates('2026-12-03'))).toBe('BAD_RESPONSE');
+  });
+
+  it('refuses a repeated quote on one day', async () => {
+    const twice = dayBody('2026-12-03').replace(
+      /\]$/,
+      `,${record('2026-12-03', FIXTURE_CODES[0] as string, '1.2')}]`,
+    );
+    const { p } = provider(() => json(twice));
+    expect(await codeOf(p.fetchRates('2026-12-03'))).toBe('BAD_RESPONSE');
   });
 
   it('retries 5xx, 429 and network errors with doubling waits, at most 3 attempts', async () => {
@@ -193,10 +263,12 @@ describe('Frankfurter adapter', () => {
     expect(net.calls).toHaveLength(3);
   });
 
-  it('does not retry a 4xx and reports a timeout as TIMEOUT', async () => {
-    const nf = provider(() => new Response('', { status: 404 }));
-    expect(await codeOf(nf.p.fetchRates('2026-12-03'))).toBe('HTTP_STATUS');
-    expect(nf.calls).toHaveLength(1);
+  it('does not retry a 4xx (404 and 422 of v2 included) and reports a timeout as TIMEOUT', async () => {
+    for (const status of [404, 422]) {
+      const nf = provider(() => new Response('{"message":"no"}', { status }));
+      expect(await codeOf(nf.p.fetchRates('2026-12-03'))).toBe('HTTP_STATUS');
+      expect(nf.calls).toHaveLength(1);
+    }
 
     const slow = provider(
       () => {
@@ -213,19 +285,129 @@ describe('Frankfurter adapter', () => {
       json(dayBody('2026-12-03'), 200, { 'content-length': String(MAX_RESPONSE_BYTES + 1) }),
     );
     expect(await codeOf(big.p.fetchRates('latest'))).toBe('TOO_LARGE');
-    const streamed = provider(() => json(`{"pad":"${'x'.repeat(2000)}"}`), { maxBytes: 1000 });
+    const streamed = provider(() => json(`["${'x'.repeat(2000)}"]`), { maxBytes: 1000 });
     expect(await codeOf(streamed.p.fetchRates('latest'))).toBe('TOO_LARGE');
   });
 
-  it('refuses a body that is not the expected JSON', async () => {
+  it('refuses a body that is not the expected JSON array of records', async () => {
     for (const body of [
       'not json',
-      '[]',
-      '{"base":"EUR"}',
-      '{"base":"EUR","date":"soon","rates":{}}',
+      '{}',
+      '{"base":"EUR","date":"2026-12-03","rates":{"USD":1.1}}',
+      '[1]',
+      '[{"date":"soon","base":"EUR","quote":"USD","rate":1.1}]',
+      '[{"date":"2026-12-03","base":"EUR","quote":null,"rate":1.1}]',
     ]) {
       const { p } = provider(() => json(body), { maxAttempts: 1 });
-      expect(await codeOf(p.fetchRates('latest'))).toBe('BAD_RESPONSE');
+      expect(await codeOf(p.fetchRates('latest')), body).toBe('BAD_RESPONSE');
     }
+  });
+});
+
+describe('Frankfurter v2 fallback for currencies the reference lacks', () => {
+  const isBlend = (url: string) => !url.includes('/providers/');
+  const blendDay = (date: string) =>
+    `[${[record(date, 'EUR', '1.0'), ...BLEND_CODES.map((c, i) => record(date, c, `${i + 2}.5`))].join(',')}]`;
+
+  it('does nothing by default: one call, no blend sources', async () => {
+    const { p, calls } = provider(() => json(dayBody('2026-12-03')));
+    const s = await p.fetchRates('latest');
+    expect(calls).toHaveLength(1);
+    expect(s.sources).toBeUndefined();
+    expect(p.pinnedSources).toEqual([]);
+  });
+
+  it('asks the blend for the known codes the reference lacks, with date and codes only', async () => {
+    const { p, calls } = provider(
+      (url) => json(isBlend(url) ? blendDay('2026-12-03') : dayBody('2026-12-03')),
+      { fallback: 'blend' },
+    );
+    const s = await p.fetchRates('2026-12-03');
+    expect(calls).toHaveLength(2);
+    const blendUrl = new URL(calls[1]?.url ?? '');
+    expect(blendUrl.pathname).toBe('/v2/rates');
+    expect([...blendUrl.searchParams.keys()].sort()).toEqual(['base', 'date', 'quotes']);
+    const asked = blendUrl.searchParams.get('quotes')?.split(',') ?? [];
+    expect(asked).toEqual(expect.arrayContaining(BLEND_CODES));
+    // Never a code the reference already gave, and never the base.
+    for (const code of [...FIXTURE_CODES, 'EUR']) expect(asked).not.toContain(code);
+    for (const code of BLEND_CODES) {
+      expect(s.sources?.[code]).toBe(FRANKFURTER_BLEND_SOURCE);
+      expect(s.rates[code]).toBeDefined();
+    }
+    for (const code of FIXTURE_CODES) expect(s.sources?.[code]).toBeUndefined();
+    expect(p.pinnedSources).toEqual([FRANKFURTER_BLEND_SOURCE]);
+    expect(p.name).toBe('frankfurter-ecb');
+  });
+
+  it('a reference rate is never replaced by the blend, and an older blend day is dropped', async () => {
+    const odd = `[${record('2026-12-03', FIXTURE_CODES[0] as string, '9.99')},${record('2026-12-02', BLEND_CODES[0] as string, '2.5')}]`;
+    const { p } = provider((url) => json(isBlend(url) ? odd : dayBody('2026-12-03')), {
+      fallback: 'blend',
+    });
+    const s = await p.fetchRates('latest');
+    expect(s.rates[FIXTURE_CODES[0] as string]).toBe('1.15');
+    // The blend call never asked for USD; if it sent it anyway it still loses.
+    expect(s.sources).toBeUndefined();
+    expect(BLEND_CODES[0] && s.rates[BLEND_CODES[0]]).toBeUndefined();
+  });
+
+  it('a range takes blend rates on the days the reference published only', async () => {
+    const blendRange = [
+      ...BLEND_CODES.slice(0, 2).flatMap((c) =>
+        ['2026-12-01', '2026-12-02', '2026-12-03'].map((d) => record(d, c, '3.25')),
+      ),
+    ];
+    const { p, calls } = provider(
+      (url) =>
+        isBlend(url)
+          ? json(`[${blendRange.join(',')}]`)
+          : json(rangeBody(['2026-12-01', '2026-12-02'])),
+      { fallback: 'blend' },
+    );
+    const days = await p.fetchRange!('2026-12-01', '2026-12-06');
+    expect(days.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02']);
+    const code = BLEND_CODES[0] as string;
+    for (const d of days) {
+      expect(d.rates[code]).toBe('3.25');
+      expect(d.sources?.[code]).toBe(FRANKFURTER_BLEND_SOURCE);
+    }
+    const url = new URL(calls[1]?.url ?? '');
+    expect(url.searchParams.get('from')).toBe('2026-12-01');
+    expect(url.searchParams.get('to')).toBe('2026-12-06');
+  });
+
+  it('a failed fallback call keeps the reference rates and reports the code', async () => {
+    const seen: string[] = [];
+    const { p } = provider(
+      (url) => (isBlend(url) ? new Response('', { status: 503 }) : json(dayBody('2026-12-03'))),
+      { fallback: 'blend', onFallbackError: (c: string) => seen.push(c), maxAttempts: 1 },
+    );
+    const s = await p.fetchRates('latest');
+    expect(Object.keys(s.rates)).toHaveLength(FIXTURE_CODES.length);
+    expect(s.sources).toBeUndefined();
+    expect(seen).toEqual(['HTTP_STATUS 503']);
+  });
+
+  it('a blend answer with a wrong base is a fallback failure, not stored', async () => {
+    const seen: string[] = [];
+    const { p } = provider(
+      (url) =>
+        json(
+          isBlend(url)
+            ? `[${record('2026-12-03', BLEND_CODES[0] as string, '4', 'USD')}]`
+            : dayBody('2026-12-03'),
+        ),
+      { fallback: 'blend', onFallbackError: (c: string) => seen.push(c) },
+    );
+    const s = await p.fetchRates('latest');
+    expect(s.rates[BLEND_CODES[0] as string]).toBeUndefined();
+    expect(seen).toEqual(['BAD_BASE']);
+  });
+
+  it('a failed reference call fails the fetch even with the fallback on', async () => {
+    const { p, calls } = provider(() => new Response('', { status: 404 }), { fallback: 'blend' });
+    expect(await codeOf(p.fetchRates('latest'))).toBe('HTTP_STATUS');
+    expect(calls).toHaveLength(1);
   });
 });

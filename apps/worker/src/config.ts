@@ -7,6 +7,7 @@ import {
   type LogLevel,
   type ObjectStorageConfig,
 } from '@balance/api/store';
+import { PROVIDER_KEY_PATTERN, type RatesFallback } from './rates/frankfurter';
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
 export const WORKER_ENVS = ['development', 'production'] as const;
@@ -29,8 +30,12 @@ export const DEFAULT_RATES_BACKFILL_DAYS = 90;
 export const MAX_RATES_BACKFILL_DAYS = 365;
 /** Default UTC time after which the daily rate fetch runs (ECB publishes about 16:00 CET). */
 export const DEFAULT_RATES_PUBLISH_UTC = '16:30';
-/** Default rate provider URL (Frankfurter, ECB reference rates, 12 Decisions D12). */
-export const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v1';
+/** Default rate provider URL (Frankfurter API version 2, D12). Version 1 is deprecated. */
+export const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v2';
+/** Default reference provider of the rates: the European Central Bank (key `ECB`). */
+export const DEFAULT_RATES_REFERENCE_PROVIDER = 'ECB';
+/** Default for currencies the reference provider does not publish: leave them out. */
+export const DEFAULT_RATES_FALLBACK: RatesFallback = 'none';
 
 /** Grace time before an attachment file without an event is an orphan: 24 hours (02 section 6b). */
 export const DEFAULT_ATTACHMENT_GRACE_SECONDS = ORPHAN_GRACE_SECONDS;
@@ -74,6 +79,10 @@ export interface WorkerConfig {
   ratesEnabled: boolean;
   /** Base URL of the rate provider, with its API version. */
   ratesProviderUrl: string;
+  /** Key of the reference provider whose rates are stored (`RATES_REFERENCE_PROVIDER`). */
+  ratesReferenceProvider: string;
+  /** What to store for currencies the reference provider lacks (`RATES_FALLBACK`). */
+  ratesFallback: RatesFallback;
   /** Days of rate history loaded at start. */
   ratesBackfillDays: number;
   /** UTC time of day after which the latest rates are fetched once a day. */
@@ -196,7 +205,20 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_RATES_PROVIDER_URL;
   if (!isProviderUrl(ratesProviderUrl, workerEnv === 'development')) {
     issues.push('RATES_PROVIDER_URL must be an https:// URL without credentials or query');
+  } else if (/\/v1\/*$/.test(new URL(ratesProviderUrl).pathname)) {
+    issues.push('RATES_PROVIDER_URL ends in /v1, which this worker no longer speaks: use /v2');
   }
+
+  const ratesReferenceProvider =
+    get('RATES_REFERENCE_PROVIDER') ?? DEFAULT_RATES_REFERENCE_PROVIDER;
+  if (!PROVIDER_KEY_PATTERN.test(ratesReferenceProvider)) {
+    issues.push('RATES_REFERENCE_PROVIDER must be a provider key such as ECB');
+  }
+  const ratesFallbackRaw = (get('RATES_FALLBACK') ?? DEFAULT_RATES_FALLBACK).toLowerCase();
+  if (ratesFallbackRaw !== 'none' && ratesFallbackRaw !== 'blend') {
+    issues.push('RATES_FALLBACK must be none or blend');
+  }
+  const ratesFallback: RatesFallback = ratesFallbackRaw === 'blend' ? 'blend' : 'none';
 
   const ratesBackfillDays = parseInteger(
     get('RATES_BACKFILL_DAYS') ?? String(DEFAULT_RATES_BACKFILL_DAYS),
@@ -287,6 +309,8 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     workerEnv,
     ratesEnabled,
     ratesProviderUrl,
+    ratesReferenceProvider,
+    ratesFallback,
     ratesBackfillDays,
     ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
     attachmentGc,

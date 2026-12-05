@@ -3,9 +3,10 @@
  * DOM, no I/O. The app decodes the photo on a canvas (upright, EXIF applied), gives the RGBA
  * pixels here, and gives the result to the OCR engine.
  *
- * Steps: grey; crop to the paper (a receipt is bright and has little colour, the table, the
- * hands, and the wall behind it have more); scale so the text has the height the engine reads
- * best; and stretch the contrast. Every step is linear in the pixels.
+ * Steps: grey; cut the sides to the paper (white paper is bright in all three channels, a table,
+ * hands, and cloth are dark in at least one); even out light and shade; stretch the contrast;
+ * scale so the text has the height the engine reads best. Every step is linear in the pixels
+ * (the small sorts are of 64 values).
  */
 
 /** A grey picture: one byte a pixel, rows top to bottom. */
@@ -55,6 +56,8 @@ const MIN_SCALE = 0.5;
 const MAP_CELL = 16;
 /** A cell is paper when this share of its pixels... */
 const CELL_PERCENTILE = 0.8;
+/** The side of a cell of the light and shade map, in pixels. */
+const FLAT_CELL = 32;
 /** Margin added around the paper, in cells. */
 const PAPER_MARGIN_CELLS = 1;
 /** The paper must be at least this share of the picture width and height. */
@@ -70,18 +73,6 @@ export function greyFromRgba(rgba: ArrayLike<number>, width: number, height: num
     );
   }
   return { width, height, data };
-}
-
-/** The paper found in a photo. */
-export interface PaperRegion {
-  /** Bounding box of the paper. */
-  readonly box: PixelBox;
-  /**
-   * For each band of `cell` rows from the top of the picture, the left and right edge of the
-   * paper in it (pixels), or null when the band has no paper. Outside it is the table.
-   */
-  readonly rows: readonly (readonly [number, number] | null)[];
-  readonly cell: number;
 }
 
 /** Otsu threshold of values 0 to 255. */
@@ -122,7 +113,7 @@ function otsu(values: ArrayLike<number>): number {
  * threshold splits paper from the rest, and the largest connected paper area is the receipt.
  * Returns null when no area is large enough.
  */
-export function findPaper(rgba: ArrayLike<number>, width: number, height: number): PaperRegion | null {
+export function findPaper(rgba: ArrayLike<number>, width: number, height: number): PixelBox | null {
   const cols = Math.floor(width / MAP_CELL);
   const rows = Math.floor(height / MAP_CELL);
   if (cols < 4 || rows < 4) return null;
@@ -179,68 +170,71 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
   let maxX = -1;
   let minY = rows;
   let maxY = -1;
-  const spans: ([number, number] | null)[] = [];
-  for (let cy = 0; cy < rows; cy += 1) {
-    let lo = cols;
-    let hi = -1;
-    for (let cx = 0; cx < cols; cx += 1) {
-      if (label[cy * cols + cx] !== bestLabel) continue;
-      if (cx < lo) lo = cx;
-      if (cx > hi) hi = cx;
-    }
-    if (hi < 0) {
-      spans.push(null);
-      continue;
-    }
-    spans.push([lo, hi]);
-    minX = Math.min(minX, lo);
-    maxX = Math.max(maxX, hi);
-    minY = Math.min(minY, cy);
-    maxY = Math.max(maxY, cy);
+  for (let k = 0; k < label.length; k += 1) {
+    if (label[k] !== bestLabel) continue;
+    const x = k % cols;
+    const y = (k - x) / cols;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
   }
-  if ((maxX - minX + 1) < cols * MIN_PAPER_SHARE || (maxY - minY + 1) < rows * MIN_PAPER_SHARE) {
+  if (maxX - minX + 1 < cols * MIN_PAPER_SHARE || maxY - minY + 1 < rows * MIN_PAPER_SHARE) {
     return null;
   }
   const m = PAPER_MARGIN_CELLS;
-  // Edges of each band, widened by the margin and by the bands above and below (a tilted
-  // receipt), in pixels.
-  const rowsPx = spans.map((span, cy) => {
-    let lo = span?.[0] ?? cols;
-    let hi = span?.[1] ?? -1;
-    for (const near of [spans[cy - 1], spans[cy + 1]]) {
-      if (near === null || near === undefined) continue;
-      lo = Math.min(lo, near[0]);
-      hi = Math.max(hi, near[1]);
-    }
-    if (hi < 0) return null;
-    return [Math.max(0, (lo - m) * MAP_CELL), Math.min(width, (hi + 1 + m) * MAP_CELL)] as const;
-  });
+  // Only the sides are cut: the paper in shade at the top or bottom of a photo is as dark as the
+  // table, and a receipt photo has the paper from top to bottom.
   return {
-    box: {
-      x0: Math.max(0, (minX - m) * MAP_CELL),
-      y0: Math.max(0, (minY - m) * MAP_CELL),
-      x1: Math.min(width, (maxX + 1 + m) * MAP_CELL),
-      y1: Math.min(height, (maxY + 1 + m) * MAP_CELL),
-    },
-    rows: rowsPx,
-    cell: MAP_CELL,
+    x0: Math.max(0, (minX - m) * MAP_CELL),
+    y0: 0,
+    x1: Math.min(width, (maxX + 1 + m) * MAP_CELL),
+    y1: height,
   };
 }
 
-/** Makes everything outside the paper white, so the table and hands give no words. */
-export function maskOutsidePaper(image: GreyImage, paper: PaperRegion): GreyImage {
-  const data = new Uint8Array(image.data);
-  for (let y = 0; y < image.height; y += 1) {
-    const span = paper.rows[Math.floor(y / paper.cell)] ?? null;
-    const lo = span === null ? image.width : span[0];
-    const hi = span === null ? image.width : span[1];
-    const row = y * image.width;
-    if (span === null) {
-      data.fill(255, row, row + image.width);
-      continue;
+/**
+ * Evens out light and shade: each pixel is divided by the brightness of the paper around it
+ * (the 90th percentile of a coarse grid of cells, read between the cells bilinearly). Thermal
+ * print in a photo lies in shade at one end and in light at the other; after this the paper is
+ * white everywhere and the print dark.
+ */
+export function flattenBackground(image: GreyImage, cell = FLAT_CELL): GreyImage {
+  const cols = Math.max(1, Math.ceil(image.width / cell));
+  const rows = Math.max(1, Math.ceil(image.height / cell));
+  const bg = new Float64Array(cols * rows);
+  const sample: number[] = [];
+  for (let cy = 0; cy < rows; cy += 1) {
+    for (let cx = 0; cx < cols; cx += 1) {
+      sample.length = 0;
+      const yEnd = Math.min(image.height, (cy + 1) * cell);
+      const xEnd = Math.min(image.width, (cx + 1) * cell);
+      for (let y = cy * cell; y < yEnd; y += 2) {
+        for (let x = cx * cell; x < xEnd; x += 2) sample.push(image.data[y * image.width + x] ?? 0);
+      }
+      sample.sort((a, b) => a - b);
+      bg[cy * cols + cx] = Math.max(1, sample[Math.floor(sample.length * 0.9)] ?? 255);
     }
-    data.fill(255, row, row + Math.min(lo, image.width));
-    if (hi < image.width) data.fill(255, row + hi, row + image.width);
+  }
+  const data = new Uint8Array(image.data.length);
+  for (let y = 0; y < image.height; y += 1) {
+    const fy = Math.max(0, Math.min(rows - 1, (y + 0.5) / cell - 0.5));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(rows - 1, y0 + 1);
+    const ty = fy - y0;
+    for (let x = 0; x < image.width; x += 1) {
+      const fx = Math.max(0, Math.min(cols - 1, (x + 0.5) / cell - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(cols - 1, x0 + 1);
+      const tx = fx - x0;
+      const level =
+        (bg[y0 * cols + x0] ?? 255) * (1 - tx) * (1 - ty) +
+        (bg[y0 * cols + x1] ?? 255) * tx * (1 - ty) +
+        (bg[y1 * cols + x0] ?? 255) * (1 - tx) * ty +
+        (bg[y1 * cols + x1] ?? 255) * tx * ty;
+      const v = image.data[y * image.width + x] ?? 0;
+      data[y * image.width + x] = Math.min(255, Math.round((v * 255) / level));
+    }
   }
   return { width: image.width, height: image.height, data };
 }
@@ -346,17 +340,13 @@ export function prepareReceiptImage(
 ): PreparedReceiptImage {
   let image = greyFromRgba(rgba, width, height);
   const paper = options.crop === false ? null : findPaper(rgba, width, height);
-  if (paper !== null) {
-    // Stretch first, on the paper only, so the table does not set the levels.
-    image = maskOutsidePaper(image, paper);
-    image = cropGrey(image, paper.box);
-  }
-  if (options.contrast !== false) image = stretchContrast(image);
+  if (paper !== null) image = cropGrey(image, paper);
+  if (options.contrast !== false) image = stretchContrast(flattenBackground(image));
   const target = options.paperWidth === undefined ? PAPER_WIDTH : options.paperWidth;
   let scale = 1;
   if (target !== null && image.width > 0) {
     scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, target / image.width));
     image = scaleGrey(image, scale);
   }
-  return { image, paper: paper?.box ?? null, scale };
+  return { image, paper, scale };
 }

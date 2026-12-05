@@ -81,10 +81,12 @@ describe('loadWorkerConfig', () => {
 });
 
 describe('rate settings', () => {
-  it('has defaults: on, Frankfurter, 90 days, 16:30 UTC', () => {
+  it('has defaults: on, Frankfurter v2, ECB only, 90 days, 16:30 UTC', () => {
     const c = loadWorkerConfig(good);
     expect(c.ratesEnabled).toBe(true);
-    expect(c.ratesProviderUrl).toBe('https://api.frankfurter.dev/v1');
+    expect(c.ratesProviderUrl).toBe('https://api.frankfurter.dev/v2');
+    expect(c.ratesReferenceProvider).toBe('ECB');
+    expect(c.ratesFallback).toBe('none');
     expect(c.ratesBackfillDays).toBe(90);
     expect(c.ratesPublishAt).toEqual({ hour: 16, minute: 30 });
   });
@@ -101,9 +103,15 @@ describe('rate settings', () => {
     expect(c.ratesPublishAt).toEqual({ hour: 9, minute: 5 });
     for (const bad of [
       { RATES_ENABLED: 'maybe' },
-      { RATES_PROVIDER_URL: 'http://rates.example/v1' },
-      { RATES_PROVIDER_URL: 'https://user:pw@rates.example/v1' },
-      { RATES_PROVIDER_URL: 'https://rates.example/v1?key=1' },
+      { RATES_PROVIDER_URL: 'http://rates.example/v2' },
+      { RATES_PROVIDER_URL: 'https://user:pw@rates.example/v2' },
+      { RATES_PROVIDER_URL: 'https://rates.example/v2?key=1' },
+      // The old API version: the adapter speaks v2 only.
+      { RATES_PROVIDER_URL: 'https://api.frankfurter.dev/v1' },
+      { RATES_PROVIDER_URL: 'https://api.frankfurter.dev/v1/' },
+      { RATES_REFERENCE_PROVIDER: 'EC B' },
+      { RATES_REFERENCE_PROVIDER: '../ecb' },
+      { RATES_FALLBACK: 'all' },
       { RATES_BACKFILL_DAYS: '0' },
       { RATES_BACKFILL_DAYS: '400' },
       { RATES_PUBLISH_UTC: '25:00' },
@@ -113,11 +121,21 @@ describe('rate settings', () => {
     }
   });
 
+  it('reads the reference provider and the fallback', () => {
+    const c = loadWorkerConfig({
+      ...good,
+      RATES_REFERENCE_PROVIDER: 'NBP.B',
+      RATES_FALLBACK: 'Blend',
+    });
+    expect(c.ratesReferenceProvider).toBe('NBP.B');
+    expect(c.ratesFallback).toBe('blend');
+  });
+
   it('http is accepted in development only', () => {
-    const env = { ...good, RATES_PROVIDER_URL: 'http://localhost:9000/v1' };
+    const env = { ...good, RATES_PROVIDER_URL: 'http://localhost:9000/v2' };
     expect(() => loadWorkerConfig(env)).toThrow(WorkerConfigError);
     expect(loadWorkerConfig({ ...env, WORKER_ENV: 'development' }).ratesProviderUrl).toBe(
-      'http://localhost:9000/v1',
+      'http://localhost:9000/v2',
     );
   });
 });

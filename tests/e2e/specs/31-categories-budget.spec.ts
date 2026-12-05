@@ -113,6 +113,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
+  await a.page.getByRole('button', { name: /^Category: .*, change$/ }).click();
   await expect(a.page.getByRole('radio', { name: 'Food' })).toBeVisible();
   await expect(a.page.getByRole('radio', { name: 'Pets' })).toHaveCount(0);
 

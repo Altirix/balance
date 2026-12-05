@@ -539,6 +539,7 @@ Many receipts print a tax code after each price and a tax table at the end. Cost
 
 | Rule | Value |
 |---|---|
+| Mode | A `tax_included` of true or false is kept, so the person's switch in the review wins. Only a missing or null flag goes to `inferTaxMode`. The reader runs `inferTaxMode` on the model's output first. |
 | Codes | Cleaned (`normalizeTaxCode`). A code that names no group is dropped: the line is untyped. |
 | Coupons | With `negativeLines: 'coupons'`, a negative line goes on the line just before it when the codes match or one is missing and the coupons stay at most the list price. The item takes the coupon code when it has none. Others go to the receipt discount. A scan draft already carries `coupon_minor`. |
 | Missing code | `inferTaxCodes`: when one group falls short and the lines with no code fill the gap exactly, they get its code. Else one such line gets the code of the one group whose gap equals its amount. |

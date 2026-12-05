@@ -158,36 +158,93 @@
   text-decoration: none;
 }
 
-/* Sync pill */
+/* Sync pill: part of the header. Quiet when synced, louder when something needs a look. */
 .sync-pill {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
-  border: 0;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--color-pill-bg);
-  color: var(--color-pill-text);
+  background: transparent;
+  color: var(--color-on-header);
   font: inherit;
   font-size: var(--text-sm);
+  line-height: 1;
 }
 
+/* Synced: a small check and the word, no frame. */
+.sync-pill--synced {
+  opacity: 0.85;
+}
+
+.sync-pill--syncing,
+.sync-pill--pending {
+  border-color: color-mix(in srgb, var(--color-on-header) 55%, transparent);
+}
+
+/* Offline: a dashed frame and a hollow ring, on a lighter fill. */
+.sync-pill--offline {
+  border: 1px dashed var(--color-on-header);
+  background: color-mix(in srgb, var(--color-on-header) 16%, transparent);
+  font-weight: 700;
+}
+
+/* Error: a solid light button with a mark; the hit area is 44px high. */
 .sync-pill--dark {
-  background: var(--color-pill-dark-bg);
-  color: var(--color-pill-dark-text);
+  min-height: var(--size-touch);
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
 }
 
+.sync-pill__body {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-on-header);
+  color: var(--color-header-bg);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sync-pill--dark:focus-visible {
+  outline: 3px solid var(--color-on-header);
+  outline-offset: -2px;
+}
+
 .sync-pill__dot {
-  width: 10px;
-  height: 10px;
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--color-dot);
-  border: 2px solid var(--color-dot);
+  background: currentColor;
+}
+
+.sync-pill--synced .sync-pill__dot {
+  width: 5px;
+  height: 9px;
+  margin: 0 2px 2px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(45deg);
 }
 
 .sync-pill--offline .sync-pill__dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
   background: transparent;
 }
 
@@ -197,9 +254,15 @@
 
 .sync-pill--pending .sync-pill__dot {
   width: auto;
-  height: auto;
-  min-width: 10px;
+  min-width: 8px;
   border-radius: var(--radius-pill);
+}
+
+.sync-pill__body .sync-pill__dot {
+  /* Error mark: an exclamation block. */
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
 }
 
 .sr-only {

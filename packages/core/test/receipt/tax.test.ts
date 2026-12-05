@@ -210,10 +210,7 @@ describe('Costco UK receipt: prices before VAT, codes A and Z, coupons (04 secti
     expect(
       scanTaxWarnings({
         ...fixed,
-        tax_groups: [
-          { code: 'A', rate: '20', net_minor: 16374, tax_minor: 3000 },
-          Z_ROW,
-        ],
+        tax_groups: [{ code: 'A', rate: '20', net_minor: 16374, tax_minor: 3000 }, Z_ROW],
         tax_minor: 3000,
       }).map((w) => w.code),
     ).toEqual(['tax_rate_mismatch']);
@@ -379,6 +376,22 @@ describe('tax helpers', () => {
       tax_code: 'Z',
       coupon_minor: 200,
     });
+  });
+
+  it('keeps a tax_included flag that is set; the sums decide only when it is missing', () => {
+    const scan = {
+      currency: 'GBP',
+      items: [{ name: 'Tea', line_minor: 700 }],
+      tax_minor: 140,
+      total_minor: 840,
+    };
+    const draftOf = (tax_included?: boolean | null) =>
+      receiptDraftFromScan({ ...scan, tax_included }, { newItemId: ids() });
+    expect(draftOf(undefined).tax_included).toBe(false);
+    expect(draftOf(null).tax_included).toBe(false);
+    expect(draftOf(true).tax_included).toBe(true);
+    expect(draftOf(true).statedTotal).toBe(840);
+    expect(draftOf(false).tax_included).toBe(false);
   });
 
   it('tells a missing code from the summary', () => {
