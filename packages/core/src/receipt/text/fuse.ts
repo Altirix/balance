@@ -179,6 +179,27 @@ export interface FuseOptions {
   readonly dropLonely?: boolean;
 }
 
+/** Most combinations of cell readings tried for one column of the tax table. */
+const MAX_COLUMN_TRIES = 64;
+
+/**
+ * One value for each cell of a column (each cell's readings, most voted first): the most voted,
+ * unless they do not add up to `sum` and exactly one combination of the readings does.
+ */
+function settleColumn(cells: readonly (readonly number[])[], sum: number | null): (number | null)[] {
+  const top = cells.map((c) => c[0] ?? null);
+  if (sum === null || top.some((v) => v === null)) return top;
+  if ((top as number[]).reduce((a, b) => a + b, 0) === sum) return top;
+  let combos: number[][] = [[]];
+  for (const c of cells) {
+    const next: number[][] = [];
+    for (const combo of combos) for (const v of c) if (next.length < MAX_COLUMN_TRIES) next.push([...combo, v]);
+    combos = next;
+  }
+  const fits = combos.filter((combo) => combo.reduce((a, b) => a + b, 0) === sum);
+  return fits.length === 1 ? (fits[0] as number[]) : top;
+}
+
 /** The field values most readings of the totals block gave. */
 function voteTotals(all: readonly LayoutTotals[]): LayoutTotals {
   const pick = (get: (t: LayoutTotals) => number | null): number | null =>
@@ -193,28 +214,48 @@ function voteTotals(all: readonly LayoutTotals[]): LayoutTotals {
   for (const t of all) {
     for (const g of t.taxGroups) if (g.code !== null && !codes.includes(g.code)) codes.push(g.code);
   }
-  const groups: LayoutTaxGroup[] = codes.map((code) => {
+  /** The values of a field of each table row, most voted first. */
+  const choices = codes.map((code) => {
     const rows = all.flatMap((t) => t.taxGroups.filter((g) => g.code === code));
-    const field = (get: (g: LayoutTaxGroup) => number | null): number | null =>
+    const field = (get: (g: LayoutTaxGroup) => number | null): number[] =>
       vote(
         rows.flatMap((g, k) => {
           const v = get(g);
           return v === null ? [] : [{ value: v, weight: -k }];
         }),
         (a, b) => a === b,
-      )[0]?.value ?? null;
+      ).map((t) => t.value);
     return {
       code,
-      rateBasisPoints: field((g) => g.rateBasisPoints),
-      netMinor: field((g) => g.netMinor),
-      taxMinor: field((g) => g.taxMinor),
-      grossMinor: field((g) => g.grossMinor),
+      rate: field((g) => g.rateBasisPoints),
+      net: field((g) => g.netMinor),
+      tax: field((g) => g.taxMinor),
+      gross: field((g) => g.grossMinor),
     };
   });
+  const excl = pick((t) => t.totalExclMinor);
+  const taxSum = pick((t) => t.taxMinor);
+  // Where the readings of a table cell differ, the values whose column adds up to the printed
+  // total before tax (or the tax) win, when exactly one way does.
+  const nets = settleColumn(
+    choices.map((c) => c.net),
+    excl,
+  );
+  const taxes = settleColumn(
+    choices.map((c) => c.tax),
+    taxSum,
+  );
+  const groups: LayoutTaxGroup[] = choices.map((c, i) => ({
+    code: c.code,
+    rateBasisPoints: c.rate[0] ?? null,
+    netMinor: nets[i] ?? null,
+    taxMinor: taxes[i] ?? null,
+    grossMinor: c.gross[0] ?? null,
+  }));
   return {
     totalMinor: pick((t) => t.totalMinor),
-    totalExclMinor: pick((t) => t.totalExclMinor),
-    taxMinor: pick((t) => t.taxMinor),
+    totalExclMinor: excl,
+    taxMinor: taxSum,
     paymentMinor: pick((t) => t.paymentMinor),
     itemsSold: pick((t) => t.itemsSold),
     savingsMinor: pick((t) => t.savingsMinor),
