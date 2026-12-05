@@ -102,11 +102,86 @@ describe('payment details form (F11-A1)', () => {
     expect(field).toHaveValue('anna-lee');
     await user.clear(field);
     await user.click(screen.getByRole('button', { name: p.handles.save }));
+    // Ben edits Ana: the confirm step comes first and nothing is queued yet.
+    expect(await screen.findByText(p.handles.otherQuestion('Ana'))).toBeInTheDocument();
+    expect(await outboxEvents()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: p.handles.otherConfirm }));
     await screen.findByText(p.handles.saved);
     const [event] = await outboxEvents();
     expect(event).toMatchObject({ type: 'member.updated' });
     const list = (event?.payload as { payment_handles: PaymentHandle[] }).payment_handles;
     expect(list.map((h) => h.provider)).toEqual(['monzo', 'revolut', 'paypal', 'iban', 'bank']);
+  });
+});
+
+describe('editing the details of another member (T2)', () => {
+  async function openAna() {
+    await seedBalancesGroup(flat());
+    renderAt('/more/members');
+    await userEvent.click(await screen.findByRole('button', { name: en.members.manage('Ana') }));
+  }
+
+  it('warns, asks to confirm, and saves only after the confirm', async () => {
+    const user = userEvent.setup();
+    await openAna();
+    expect(await screen.findByText(p.handles.otherWarning('Ana'))).toBeInTheDocument();
+    await user.type(screen.getByLabelText(p.handles.fields.paypal), 'x');
+    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(p.handles.otherQuestion('Ana'));
+    expect(screen.queryByRole('button', { name: p.handles.save })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: p.handles.otherCancel }));
+    expect(await outboxEvents()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    await user.click(await screen.findByRole('button', { name: p.handles.otherConfirm }));
+    await screen.findByText(p.handles.saved);
+    expect(await outboxEvents()).toHaveLength(1);
+  });
+
+  it('does not warn or ask when a member edits their own details', async () => {
+    const user = userEvent.setup();
+    await seedBalancesGroup(flat(null));
+    renderAt('/more/members');
+    await user.click(await screen.findByRole('button', { name: en.members.manage('Ben') }));
+    await user.type(await screen.findByLabelText(p.handles.fields.paypal), 'BenB');
+    expect(screen.queryByText(p.handles.otherWarning('Ben'))).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    expect(await screen.findByText(p.handles.saved)).toBeInTheDocument();
+  });
+});
+
+describe('payment details notice on the Pay screen (T2)', () => {
+  async function payPathWith(extra: Partial<SeedOptions>): Promise<string> {
+    const seeded = await seedBalancesGroup({ ...flat(), ...extra });
+    return `/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`;
+  }
+  const notice = (author: string, date: string) => s.handlesChanged(author, date, 'Ana');
+
+  it('shows a notice that a screen reader announces when another member set the handle', async () => {
+    renderAt(await payPathWith({ handlesBy: 'Chloe', handlesAt: '2025-09-02T10:00:00.000Z' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(notice('Chloe', '2 Sept 2025'));
+    expect(alert).toHaveTextContent(s.handlesChangedLabel);
+    expect(screen.getByRole('link', { name: s.open(p.providers.monzo) })).toBeInTheDocument();
+  });
+
+  it('shows a notice for a recent change by the payee', async () => {
+    const recent = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    renderAt(await payPathWith({ handlesBy: 'Ana', handlesAt: recent }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Payment details changed by Ana on');
+    expect(alert).toHaveTextContent('Check them with Ana before you pay.');
+  });
+
+  it('shows no notice for an old change by the payee', async () => {
+    renderAt(await payPath());
+    await screen.findByRole('link', { name: s.open(p.providers.monzo) });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows no notice when the payee has no details', async () => {
+    renderAt(await payPathWith({ handles: {}, handlesBy: 'Chloe' }));
+    await screen.findByText(s.noHandles('Ana'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

@@ -37,6 +37,11 @@ export interface GroupRow {
    * not prove the server never took it, so the pair is kept (security review M2-14 R8).
    */
   next_call_until?: number | null;
+  /**
+   * True when the server said the group was deleted while this device still had unsent changes.
+   * The data stays until the member removes it; sync is stopped (security review T7).
+   */
+  deleted_held?: boolean;
 }
 
 /** `meta`: key-value rows, for example the device ID and app settings. */

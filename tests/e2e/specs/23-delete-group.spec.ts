@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addExpense, joinAs, openTab, pill, startFlat } from '../support/app.ts';
+import { addExpense, downloadFile, joinAs, openTab, pill, startFlat } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /** Counts the rows of the device database that hold group data (one group per phone here). */
@@ -32,7 +32,7 @@ async function localGroupRows(page: Page): Promise<Record<string, number>> {
 
 const DELETED = 'This group was deleted';
 
-test('a member deletes the group: online and offline phones land on the deleted screen and lose the data', async ({
+test('a member deletes the group: online phones lose the data, an offline phone with unsent changes exports a copy first', async ({
   newDevice,
   watch,
   apiUrl,
@@ -86,9 +86,16 @@ test('a member deletes the group: online and offline phones land on the deleted 
       expenses: 0,
     });
 
-  // C comes back online: its push gets 410, the pending expense is dropped with the group.
+  // C comes back online: its push gets 410. C has an unsent change, so the data stays until C
+  // exports a copy and removes it (T7). Sync is stopped for the group.
   await c.context.setOffline(false);
   await expect(c.page.getByRole('heading', { name: DELETED })).toBeVisible();
+  await expect(c.page.getByText('1 change on this device was never sent.')).toBeVisible();
+  await expect(await localGroupRows(c.page)).toMatchObject({ groups: 1, outbox: 1 });
+  const copy = await downloadFile(c.page, 'Export my copy');
+  expect(copy.name).toMatch(/^flat-12-copy-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(copy.text).toContain('Taxi');
+  await c.page.getByRole('button', { name: 'Remove from this device' }).click();
   await expect
     .poll(() => localGroupRows(c.page))
     .toEqual({

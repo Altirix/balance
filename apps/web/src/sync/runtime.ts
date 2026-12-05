@@ -57,7 +57,8 @@ export function startSync(
   const sub = liveQuery(async () => {
     const groupId = await getActiveGroupId(db);
     const group = groupId === undefined ? undefined : await db.groups.get(groupId);
-    return group === undefined
+    // A group the server deleted stays on the device with unsent changes, but never syncs again.
+    return group === undefined || group.deleted_held === true
       ? null
       : { groupId: group.group_id, token: group.token, grant: group.grant ?? null };
   }).subscribe({

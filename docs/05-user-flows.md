@@ -232,6 +232,13 @@ The app has two screens for this flow. The table shows which does what.
 
 The "Pay" button shows when this member is the payer and the payee has saved payment details. Members save them under More, Members, the member, Payment details. On the Pay screen the amount to send is editable, and the links follow it. The prompt "Mark as paid?" opens when the member returns after tapping a link. It also opens when the member taps "Mark as paid". Its amount is editable. A partial payment keeps the rest as a smaller transfer. Foreign currency and the over-payment check use the same rules as Settle up.
 
+Payment details move real money, and any member can edit them. Two rules protect the payer (security review T2).
+
+| Where | Rule |
+|---|---|
+| Pay screen | A notice sits above the payment options when the last change of the payee's details was made by another member, or is less than 30 days old: "Payment details changed by NAME on DATE. Check them with PAYEE before you pay." It has a text label and a screen reader announces it (alert role). It is not shown when the payee made the change more than 30 days ago. |
+| Payment details form | A member who edits another member's details sees "You are changing the payment details of NAME". Save asks "Save these changes to the payment details of NAME?" with "Yes, change them" and "Cancel". Nothing is saved before the confirm. |
+
 ![Settle up wireframe](img/wf-settle-up.svg)
 
 | # | Element | Purpose |
@@ -429,6 +436,16 @@ Charts compute on the device (D23).
 | 3 | Legend | Category, colour, amount. Also readable as text. |
 | 4 | Monthly bars | Last four months. Current month is dark. |
 | 5 | Filters | Limit by member or category. |
+
+### n. The group was deleted while this device has unsent changes (D27, security review T7)
+
+| Case | What the device does |
+|---|---|
+| The server answers 410 `group_deleted` and nothing is unsent | The group and its data leave this device at once. The deleted screen shows "This group was deleted" once, with "OK". |
+| The server answers 410 and this device has unsent changes | The data stays. Sync is stopped for the group. The app shows the deleted screen with the count of unsent changes, "Export my copy", and "Remove from this device". Every group screen leads to this screen until the member removes the group. |
+| "Export my copy" | Saves the JSON copy built from the local data, with the unsent changes included. It can run again. |
+| "Remove from this device" | Wipes the group, the outbox, and the photos from this device. Then the usual deleted screen shows with "OK". |
+| This device deletes the group itself | The member already saw the warning about unsent changes. The data leaves the device at once. |
 
 ## 4. Wireframe index
 

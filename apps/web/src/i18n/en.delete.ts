@@ -36,6 +36,19 @@ export const groupDelete = {
       'A member deleted the group, or it was deleted after a long time with no new entries. ' +
       'Its data is gone from the server and from this device.',
     home: 'OK',
+    /** The server deleted the group, but this device has changes it never sent (T7). */
+    heldBody:
+      'A member deleted the group, or it was deleted after a long time with no new entries. ' +
+      'Its data is gone from the server. This device still has a copy. This device stopped syncing this group.',
+    heldUnsent: (n: number) =>
+      n === 1
+        ? '1 change on this device was never sent. It exists only here.'
+        : `${n} changes on this device were never sent. They exist only here.`,
+    heldAdvice: 'Export your copy before you remove the group from this device.',
+    exportCopy: 'Export my copy',
+    exported: 'Your copy was saved as a file.',
+    exportFailed: 'The copy could not be saved. Try again.',
+    remove: 'Remove from this device',
   },
   retention: {
     label: 'Group will be deleted',

@@ -9,9 +9,10 @@ import { setActiveGroupId } from '../src/db/identity';
 import { getDb, type BalanceDb } from '../src/db/schema';
 import { saveLastCurrency, loadLastCurrency } from '../src/features/currency/last';
 import { formatPlannedDate } from '../src/features/retention/planned-date';
-import { DELETED_NOTICE_KEY, deleteGroup } from '../src/group/deleted';
+import { DELETED_NOTICE_KEY, deleteGroup, forgetDeletedGroup } from '../src/group/deleted';
 import { en } from '../src/i18n/en';
 import { LOCK_NAME_PREFIX } from '../src/sync/constants';
+import { activeEngine, startSync } from '../src/sync';
 import { resetAll } from './helpers';
 import { FakeStream, until } from './sync/fake-stream';
 import {
@@ -107,7 +108,10 @@ describe('a 410 group_deleted removes the group from the device', () => {
     w.server.mode = GONE;
     const engine = engineFor(w, dev);
     expect(await engine.syncNow('online')).toBe('deleted');
-    await expectGone(dev.db, w.groupId);
+    // Unsent changes: the data stays until the member removes it (T7).
+    expect(await dev.db.groups.get(w.groupId)).toMatchObject({ deleted_held: true });
+    expect(await dev.db.outbox.count()).toBe(1);
+    expect(await dev.db.meta.get(DELETED_NOTICE_KEY)).toBeUndefined();
     expect(
       w.server.log.some((e) => e.type === 'expense.created' && e.payload.title === 'Taxi'),
     ).toBe(false);
@@ -147,6 +151,77 @@ describe('a 410 group_deleted removes the group from the device', () => {
     expect(await engineFor(w, dev).syncNow('manual')).toBe('deleted');
     expect(await db.groups.get(other)).toBeDefined();
     expect(loadLastCurrency(other)).toBe('USD');
+  });
+});
+
+describe('a deleted group with unsent changes (T7)', () => {
+  function renderAt(path: string) {
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    render(<App router={router} />);
+    return router;
+  }
+
+  /** The shared database with an active group, member Ben, one unsent expense, and a 410. */
+  async function held(unsent = 1): Promise<BalanceDb> {
+    const db = getDb();
+    const dev = await makeDevice(w, w.ben, 'device-b', db);
+    await setActiveGroupId(w.groupId, db);
+    await fill(db, w.groupId);
+    for (let i = 0; i < unsent; i += 1) await queue(db, pendingExpense(dev));
+    await forgetDeletedGroup(w.groupId, db);
+    return db;
+  }
+
+  it('keeps the data, shows the count, and stops sync for the group', async () => {
+    const db = await held(2);
+    expect(await db.groups.get(w.groupId)).toMatchObject({ deleted_held: true });
+    expect(await db.outbox.where('group_id').equals(w.groupId).count()).toBe(2);
+    expect(await db.attachments.where('group_id').equals(w.groupId).count()).toBe(1);
+    const stop = startSync(db, { stream: null, target: null });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(activeEngine.get()).toBeNull();
+    stop();
+    const router = renderAt('/group');
+    expect(await screen.findByRole('heading', { name: d.deleted.title })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/deleted');
+    expect(await screen.findByText(new RegExp(d.deleted.heldUnsent(2)))).toBeVisible();
+  });
+
+  it('exports a copy from the local data, and the remove button then wipes', async () => {
+    const files: { name: string; blob: Blob }[] = [];
+    let last: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      last = b as Blob;
+      return 'blob:test';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      files.push({ name: this.download, blob: last as Blob });
+    });
+    const db = await held(1);
+    const user = userEvent.setup();
+    renderAt('/deleted');
+    await user.click(await screen.findByRole('button', { name: d.deleted.exportCopy }));
+    expect(await screen.findByText(d.deleted.exported)).toBeVisible();
+    expect(files).toHaveLength(1);
+    expect(files[0]?.name).toMatch(/^flat-12-copy-\d{4}-\d{2}-\d{2}\.json$/);
+    const text = await files[0]?.blob.text();
+    expect(text).toContain('Taxi');
+    expect(await db.groups.get(w.groupId)).toBeDefined();
+    await user.click(screen.getByRole('button', { name: d.deleted.remove }));
+    expect(await screen.findByRole('button', { name: d.deleted.home })).toBeVisible();
+    await expectGone(db, w.groupId);
+    vi.restoreAllMocks();
+  });
+
+  it('wipes at once when nothing is unsent', async () => {
+    const db = getDb();
+    await makeDevice(w, w.ben, 'device-b', db);
+    await fill(db, w.groupId);
+    await forgetDeletedGroup(w.groupId, db);
+    await expectGone(db, w.groupId);
   });
 });
 
