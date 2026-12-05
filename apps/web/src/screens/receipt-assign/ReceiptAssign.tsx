@@ -197,7 +197,7 @@ function AssignScreen(props: {
       ) : null}
       {controller.failed ? (
         <Notice tone="error" role="alert">
-          {s.tapFailed}
+          {controller.tooLarge ? s.tooLarge : s.tapFailed}
         </Notice>
       ) : null}
 

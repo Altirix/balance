@@ -87,6 +87,8 @@ export const receipt = {
     clearNone: 'Nothing to clear.',
     clearDone: (name: string, n: number) => `${name} was removed from ${itemsPhrase(n)}.`,
     tapFailed: 'A tap could not be saved. Check the list and tap again.',
+    tooLarge:
+      'This receipt has too many shares already. Your tap was not saved. Remove a member from some items first.',
     deletedTitle: 'This expense was deleted',
     deletedBody: 'It was deleted on another device. Your taps are off for this receipt.',
     deletedLink: 'Back to expenses',
