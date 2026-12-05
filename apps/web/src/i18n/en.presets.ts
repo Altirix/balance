@@ -60,6 +60,9 @@ export const presets = {
     hint: 'A preset fills the split. You can still change it.',
     none: 'No preset',
     group: 'Presets',
+    /** Name of the button that opens the list: "Preset: Rent. Change". */
+    trigger: (name: string) => `Preset: ${name}. Change`,
+    close: 'Close',
     appliedNote: (name: string, date: string) => `Split from the preset ${name} for ${date}.`,
     editedNote: (name: string) =>
       `You changed the split from the preset ${name}. Choose the preset again to reset it.`,

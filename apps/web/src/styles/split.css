@@ -1,0 +1,126 @@
+/* Split editor, item editor, and several payers: member strips, filter, and the sticky bar.
+   Tokens from tokens.css. New names only, so the order of loading does not matter. */
+
+/* One row of chips that scrolls sideways. A long name is cut with an ellipsis. */
+.chip-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 0 var(--space-4);
+  scrollbar-width: thin;
+}
+
+.chip-strip > .chip {
+  flex: none;
+  max-width: 11rem;
+}
+
+.chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip--choice:has(.chip__input:checked) .avatar {
+  background: var(--color-on-primary);
+  color: var(--color-primary);
+}
+
+/* Filter and Everyone / No one above a long member list. */
+.member-tools {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.member-tools__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.member-tools__bulk .button {
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.member-tools__count {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.member-empty {
+  margin: var(--space-2) 0;
+}
+
+/* Sticky status and Apply bar. It sits after the last field, so it never covers one. It gives
+   way while a field has focus (the keyboard needs the room) and on a short screen, like the
+   Save bar of the add form. */
+.split-bar {
+  position: sticky;
+  bottom: calc(var(--size-nav) + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) calc(var(--space-4) * -1) 0;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.split-bar .totals-bar {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.split-editor:has(:is(input, select, textarea):focus) .split-bar {
+  position: static;
+}
+
+@media (max-height: 480px) {
+  .split-bar {
+    position: static;
+  }
+}
+
+html:has(.split-bar) {
+  scroll-padding-bottom: calc(var(--size-nav) + 9rem + env(safe-area-inset-bottom));
+}
+
+.totals-bar--idle {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* Several payers: a card with the chosen payers, and an amount line for each. */
+.payers__strip-label {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* Extra charges of a receipt: service charge and tip, grouped. */
+.item-extras__group {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.item-extras__group > legend {
+  padding: 0 var(--space-1);
+  font-weight: 700;
+}

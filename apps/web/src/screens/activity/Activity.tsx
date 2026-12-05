@@ -19,6 +19,7 @@ import {
 } from '../../features/activity/rollback';
 import { BatchRollbackDialog } from './BatchRollbackDialog';
 import { ActivityEntryCard } from './ActivityEntryCard';
+import { groupByDay } from './days';
 import { RollbackDialog } from './RollbackDialog';
 
 /** Activity tab: the log of changes, newest first, with filters, paging, and undo (F08). */
@@ -51,6 +52,10 @@ export function Activity() {
     [model, filter],
   );
   const shown = useMemo(() => pageOf(filtered, limit), [filtered, limit]);
+  const days = useMemo(
+    () => (model === undefined ? [] : groupByDay(shown, model.timeZone)),
+    [model, shown],
+  );
 
   /** Plans the undo on the state with pending changes, then shows the confirm step. */
   function startUndo(entry: ActivityEntry) {
@@ -106,14 +111,23 @@ export function Activity() {
       ) : (
         <>
           <ul className="activity-list" aria-label={a.listLabel}>
-            {shown.map((entry) => (
-              <ActivityEntryCard
-                key={entry.key}
-                entry={entry}
-                timeZone={model.timeZone}
-                ownDeviceId={ownDeviceId}
-                {...(memberId === undefined ? {} : { onUndo: startUndo })}
-              />
+            {days.map((day, i) => (
+              <li className="activity-day" key={`${day.day}-${i}`}>
+                <h2 className="activity-day__head" id={`activity-day-${i}`}>
+                  {day.label}
+                </h2>
+                <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>
+                  {day.entries.map((entry) => (
+                    <ActivityEntryCard
+                      key={entry.key}
+                      entry={entry}
+                      timeZone={model.timeZone}
+                      ownDeviceId={ownDeviceId}
+                      {...(memberId === undefined ? {} : { onUndo: startUndo })}
+                    />
+                  ))}
+                </ul>
+              </li>
             ))}
           </ul>
           {shown.length < filtered.length ? (

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
@@ -12,7 +13,9 @@ import {
   type PayersEvaluation,
 } from '../../features/expenses/payers-draft';
 import { Avatar, MoneyField } from './fields';
+import { MemberTools, filterMembers, needsMemberTools } from './MemberTools';
 import { payersProblem } from './messages';
+import '../../styles/split.css';
 
 interface PayersFieldProps {
   draft: PayersDraft;
@@ -29,8 +32,9 @@ interface PayersFieldProps {
 const ENTRIES: readonly PayerEntry[] = ['exact', 'equal'];
 
 /**
- * "Several people paid": an entry mode, a row for each member, a live "paid so far" line from
- * core, and "Share the rest equally". Amounts are positive here. The refund sign is added by core.
+ * "Several people paid": an entry mode, a strip to pick who paid, a row for each member picked
+ * (an amount field, or the equal share), a live "paid so far" line from core, and "Share the
+ * rest equally". Amounts are positive here. The refund sign is added by core.
  */
 export function PayersField(props: PayersFieldProps) {
   const { draft, evaluation, total, currency, members } = props;
@@ -41,6 +45,29 @@ export function PayersField(props: PayersFieldProps) {
   const balanced = evaluation.valid && problem === null;
   const money = (n: number) => formatAmount(n, currency);
   const fieldText = p.fieldInvalid;
+  const [query, setQuery] = useState('');
+  const tools = needsMemberTools(members.length);
+  const strip = tools ? filterMembers(members, query) : members;
+  // Picked payers: the ticked ones. In the exact mode, a member who has an amount is picked too.
+  const picked = members.filter(
+    (m) =>
+      draft.included.includes(m.id) ||
+      (draft.entry === 'exact' && (draft.amounts[m.id] ?? '').trim() !== ''),
+  );
+
+  const toggle = (id: string) => {
+    if (picked.some((m) => m.id === id)) {
+      const amounts = { ...draft.amounts };
+      delete amounts[id];
+      props.onChange({
+        ...draft,
+        included: draft.included.filter((x) => x !== id),
+        amounts,
+      });
+    } else {
+      props.onChange(togglePayer(draft, id, order));
+    }
+  };
 
   const statusText = (): string => {
     if (problem !== null && (total === null || evaluation.paid === null)) return problem;
@@ -73,37 +100,53 @@ export function PayersField(props: PayersFieldProps) {
       </div>
       {draft.entry === 'equal' ? <p className="field__hint">{p.equalNote}</p> : null}
 
-      <ul className="split-rows" aria-label={p.list}>
-        {members.map((m) => {
-          const shown = evaluation.amounts[m.id];
-          return (
-            <li key={m.id} className="split-row split-row--payer">
-              {draft.entry === 'equal' ? (
-                <>
-                  <label className="split-row__who">
-                    <input
-                      type="checkbox"
-                      className="split-row__check"
-                      checked={draft.included.includes(m.id)}
-                      aria-label={p.include(m.name)}
-                      onChange={() => props.onChange(togglePayer(draft, m.id, order))}
-                    />
-                    <Avatar letter={initialOf(m.name)} />
-                    <span className="split-row__name">{m.name}</span>
-                  </label>
+      <p className="payers__strip-label" id="expense-payers-pick">
+        {p.pick}
+      </p>
+      {tools ? (
+        <MemberTools query={query} onQuery={setQuery} total={members.length} />
+      ) : null}
+      <div role="group" aria-labelledby="expense-payers-pick" className="chip-strip">
+        {strip.map((m) => (
+          <label key={m.id} className="chip chip--choice" title={m.name}>
+            <input
+              type="checkbox"
+              className="chip__input"
+              checked={picked.some((x) => x.id === m.id)}
+              aria-label={p.include(m.name)}
+              onChange={() => toggle(m.id)}
+            />
+            <Avatar letter={initialOf(m.name)} />
+            <span className="chip__name">{m.name}</span>
+          </label>
+        ))}
+      </div>
+      {strip.length === 0 ? (
+        <p className="member-empty field__hint">{t.expenses.split.noMatch}</p>
+      ) : null}
+
+      {picked.length === 0 ? (
+        <p className="field__hint">{p.nobodyPicked}</p>
+      ) : (
+        <ul className="split-rows" aria-label={p.list}>
+          {picked.map((m) => {
+            const shown = evaluation.amounts[m.id];
+            return (
+              <li key={m.id} className="split-row split-row--payer">
+                <span className="split-row__who split-row__who--static">
+                  <Avatar letter={initialOf(m.name)} />
+                  <span className="split-row__name" title={m.name}>
+                    {m.name}
+                  </span>
+                </span>
+                {draft.entry === 'equal' ? (
                   <span
                     className="split-row__share"
                     aria-label={shown === undefined ? undefined : p.shareOf(m.name, money(shown))}
                   >
                     {shown === undefined ? '' : money(shown)}
                   </span>
-                </>
-              ) : (
-                <>
-                  <span className="split-row__who split-row__who--static">
-                    <Avatar letter={initialOf(m.name)} />
-                    <span className="split-row__name">{m.name}</span>
-                  </span>
+                ) : (
                   <div className="split-row__input">
                     <MoneyField
                       label={p.amountLabel(m.name)}
@@ -116,12 +159,12 @@ export function PayersField(props: PayersFieldProps) {
                       error={evaluation.fieldErrors[m.id] ? fieldText : null}
                     />
                   </div>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <div
         id="expense-payers-status"

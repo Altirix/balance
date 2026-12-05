@@ -15,6 +15,7 @@ import { billOfExpense } from '../../features/recurring';
 import { isOpenReceipt } from '@balance/core';
 import { Avatar, Notice } from './fields';
 import { NotFound } from './NotFound';
+import { RESTORE_LIST } from './list-model';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
 
@@ -67,6 +68,7 @@ export function ExpenseDetail() {
         <Link
           className="button button--secondary screen-top__back"
           to="/expenses"
+          state={RESTORE_LIST}
           aria-label={t.expenses.common.back}
         >
           {'‹'}
@@ -147,7 +149,7 @@ export function ExpenseDetail() {
       {severalPayers ? (
         <>
           <h2>{d.payers}</h2>
-          <ul className="card__rows card">
+          <ul className="card__rows card detail-shares">
             {data.payers.map((p) => (
               <li key={p.member_id} className="card__row">
                 <span className="card__who">
@@ -164,7 +166,7 @@ export function ExpenseDetail() {
       {itemInputs !== null && isOpenReceipt(data.split) ? null : (
         <>
           <h2>{d.shares}</h2>
-          <ul className="card__rows card">
+          <ul className="card__rows card detail-shares">
             {data.shares.map((s) => (
               <li key={s.member_id} className="card__row">
                 <span className="card__who">

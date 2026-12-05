@@ -11,9 +11,11 @@ import {
   type SplitDraft,
 } from '../../features/expenses/split-draft';
 import { Avatar, MoneyField } from './fields';
+import { MemberTools, filterMembers, needsMemberTools } from './MemberTools';
 import { ItemEditor } from './ItemEditor';
 import { SavePresetBox } from '../presets/SavePresetBox';
 import { itemNameMessage, splitProblem } from './messages';
+import '../../styles/split.css';
 
 interface SplitEditorProps {
   initial: SplitDraft;
@@ -48,11 +50,19 @@ export function SplitEditor(props: SplitEditorProps) {
   const { total, refund, currency, members } = props;
   const s = t.expenses.split;
   const [draft, setDraft] = useState<SplitDraft>(props.initial);
+  const [query, setQuery] = useState('');
+  // The Item tab shows its problems once the person has changed something in it.
+  const [itemTouched, setItemTouched] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const memberOrder = useMemo(() => members.map((m) => m.id), [members]);
   const isItem = draft.method === 'item';
   const methods = props.methods ?? SPLIT_METHODS;
+  const tools = needsMemberTools(members.length);
+  const shown = useMemo(
+    () => (tools ? filterMembers(members, query) : members),
+    [tools, members, query],
+  );
 
   useEffect(() => headingRef.current?.focus(), []);
 
@@ -75,6 +85,7 @@ export function SplitEditor(props: SplitEditorProps) {
     ? s.needAmount
     : (splitProblem(evaluation, currency) ?? (badName ? itemNameMessage(badName) : null));
   const canApply = evaluation.valid && problem === null;
+  const idle = isItem && !itemTouched && !canApply;
 
   const chooseMethod = (method: SplitMethod) => {
     setDraft(selectMethod(draft, method, { total, currency }));
@@ -104,16 +115,26 @@ export function SplitEditor(props: SplitEditorProps) {
     props.onApply(draft, isItem ? evaluation.receiptTotal : null);
   };
 
-  const context = isItem
-    ? s.receiptContext(
-        evaluation.receiptTotal === null ? '' : formatAmount(evaluation.receiptTotal, currency),
-      )
+  const everyone = () =>
+    setDraft(
+      memberOrder.reduce(
+        (d, id) => (d.included.includes(id) ? d : toggleIncluded(d, id, memberOrder)),
+        draft,
+      ),
+    );
+  const noOne = () => setDraft({ ...draft, included: [] });
+
+  // With no item yet the receipt total is 0: show the amount of the expense instead.
+  const hasReceipt = isItem && evaluation.receiptTotal !== null && evaluation.receiptTotal > 0;
+  const context = hasReceipt
+    ? s.receiptContext(formatAmount(evaluation.receiptTotal ?? 0, currency))
     : total === null
       ? props.payerName
       : s.context(formatAmount(total, currency), props.payerName);
 
-  const statusText =
-    problem ??
+  const statusText = idle
+    ? s.itemStart
+    : (problem ??
     (evaluation.balance.unit === 'percent'
       ? s.balancedPercent
       : evaluation.method === 'exact' && total !== null
@@ -122,8 +143,8 @@ export function SplitEditor(props: SplitEditorProps) {
           ? s.balancedEqual(draft.included.length)
           : evaluation.method === 'item' && evaluation.receiptTotal !== null
             ? t.expenses.items.receiptBalanced
-            : s.balancedWeight);
-  const balanced = problem === null;
+            : s.balancedWeight));
+  const balanced = problem === null && !idle;
 
   return (
     <section aria-labelledby="split-title" className="split-editor">
@@ -173,19 +194,34 @@ export function SplitEditor(props: SplitEditorProps) {
         {isItem ? (
           <ItemEditor
             items={draft.items}
-            onChange={(items) => setDraft({ ...draft, items })}
+            onChange={(items) => {
+              setItemTouched(true);
+              setDraft({ ...draft, items });
+            }}
             members={members}
             evaluation={evaluation}
             currency={currency}
             refund={refund}
+            expenseTotal={total}
           />
         ) : (
           <>
             <h2 className="split-editor__subheading">
               {props.membersHeading ?? s.membersHeading(props.dateLabel)}
             </h2>
+            {tools ? (
+              <MemberTools
+                query={query}
+                onQuery={setQuery}
+                onEveryone={everyone}
+                onNoOne={noOne}
+                selected={draft.included.length}
+                total={members.length}
+              />
+            ) : null}
+            {shown.length === 0 ? <p className="member-empty field__hint">{s.noMatch}</p> : null}
             <ul className="split-rows" aria-label={s.membersList}>
-              {members.map((m) => {
+              {shown.map((m) => {
                 const included = draft.included.includes(m.id);
                 const share = evaluation.shares?.find((x) => x.member_id === m.id);
                 const fieldError = evaluation.fieldErrors[m.id];
@@ -209,7 +245,9 @@ export function SplitEditor(props: SplitEditorProps) {
                         onChange={() => setDraft(toggleIncluded(draft, m.id, memberOrder))}
                       />
                       <Avatar letter={initialOf(m.name)} />
-                      <span className="split-row__name">{m.name}</span>
+                      <span className="split-row__name" title={m.name}>
+                        {m.name}
+                      </span>
                     </label>
                     {included && kind !== 'equal' && kind !== 'item' ? (
                       <div className="split-row__input">
@@ -247,21 +285,6 @@ export function SplitEditor(props: SplitEditorProps) {
         )}
       </div>
 
-      <div
-        id="split-status"
-        role="status"
-        aria-label={s.totalCheck}
-        className={`totals-bar${balanced ? ' totals-bar--ok' : ' totals-bar--bad'}`}
-      >
-        <span className="totals-bar__icon" aria-hidden="true">
-          {balanced ? '✓' : '!'}
-        </span>
-        <span>
-          {balanced ? `${s.balanced}. ` : ''}
-          {statusText}
-        </span>
-      </div>
-
       <p className="field__hint">{s.rounding}</p>
 
       <div className="split-actions">
@@ -278,6 +301,23 @@ export function SplitEditor(props: SplitEditorProps) {
             }}
           />
         ) : null}
+      </div>
+
+      <div className="split-bar">
+      <div
+        id="split-status"
+        role="status"
+        aria-label={s.totalCheck}
+        className={`totals-bar${idle ? ' totals-bar--idle' : balanced ? ' totals-bar--ok' : ' totals-bar--bad'}`}
+      >
+        <span className="totals-bar__icon" aria-hidden="true">
+          {idle ? 'i' : balanced ? '✓' : '!'}
+        </span>
+        <span>
+          {balanced ? `${s.balanced}. ` : ''}
+          {statusText}
+        </span>
+      </div>
 
         <div className="split-actions__main">
           <button type="button" className="button button--secondary" onClick={props.onCancel}>

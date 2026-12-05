@@ -1,216 +1,104 @@
-import { useRef, useState } from 'react';
-import type { SettlementRecord } from '@balance/core';
+import { Link } from 'react-router-dom';
 import { formatShortDate } from '../../group/format';
-import {
-  editSettlementAmount,
-  removeSettlement,
-  type ActionScope,
-} from '../../features/settlements/actions';
 import { formatWithBase } from '../../features/currency/format';
-import { amountFieldText, parseAmountField } from '../../features/settlements/money';
+import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
+import { ChevronRightIcon } from '../../components/icons';
 import type { PaymentItem } from '../../features/settlements/view';
 import { t } from '../../i18n';
-import { PhotoSection } from '../attachments/PhotoSection';
-import { AmountField } from './AmountField';
-import { amountError } from './amount-error';
+import { RECENT_PAYMENTS } from './collapse';
+import type { PaymentLinkState } from './PaymentDetail';
 
 interface PaymentsSectionProps {
   payments: readonly PaymentItem[];
   currency: string;
   today: string;
-  scope: ActionScope;
 }
 
-type Mode = 'view' | 'edit' | 'delete';
+/** "Ben paid Ana £25.00": the line of a payment, in its own currency with the group amount. */
+export function paymentLineOf(payment: PaymentItem, baseCurrency: string): string {
+  return t.balances.paymentLine(
+    payment.fromName,
+    payment.toName,
+    formatWithBase(payment.amount, payment.currency, payment.baseAmount, baseCurrency),
+  );
+}
 
-/** Settlements in history: who paid whom, amount, date. Edit the amount or delete (with confirm). */
-export function PaymentsSection({ payments, currency, today, scope }: PaymentsSectionProps) {
+/**
+ * Payments on the home screen: the latest three as compact rows, then a link to all of them.
+ * A row opens the payment (photos, edit, delete). With no payments the section is not shown.
+ */
+export function PaymentsSection({ payments, currency, today }: PaymentsSectionProps) {
   const s = t.balances;
+  if (payments.length === 0) return null;
   return (
     <section aria-labelledby="payments-title" className="balances__section">
       <h2 id="payments-title">{s.paymentsTitle}</h2>
+      <PaymentRows
+        payments={payments.slice(0, RECENT_PAYMENTS)}
+        currency={currency}
+        today={today}
+      />
+      {payments.length > RECENT_PAYMENTS ? (
+        <Link className="button button--secondary button--block" to="/group?payments=all">
+          {s.allPayments(payments.length)}
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
+interface PaymentsAllProps extends PaymentsSectionProps {
+  /** Back to the home screen. */
+  backTo: string;
+}
+
+/** Every payment, newest first, as compact rows. */
+export function PaymentsAll({ payments, currency, today, backTo }: PaymentsAllProps) {
+  const s = t.balances;
+  return (
+    <section aria-labelledby="screen-title" className="balances">
+      <PageHeader title={s.paymentsTitle} backTo={backTo} backLabel={s.settle.back} />
       {payments.length === 0 ? (
         <p className="field__hint">{s.noPayments}</p>
       ) : (
-        <ul className="payment-list">
-          {payments.map((payment) => (
-            <PaymentRow
-              key={payment.record.id}
-              payment={payment}
-              currency={currency}
-              today={today}
-              scope={scope}
-            />
-          ))}
-        </ul>
+        <PaymentRows payments={payments} currency={currency} today={today} from="all" />
       )}
     </section>
   );
 }
 
-interface PaymentRowProps {
-  payment: PaymentItem;
+interface PaymentRowsProps {
+  payments: readonly PaymentItem[];
   currency: string;
   today: string;
-  scope: ActionScope;
+  from?: PaymentLinkState['from'];
 }
 
-function PaymentRow({ payment, currency: baseCurrency, today, scope }: PaymentRowProps) {
-  const s = t.balances;
-  // The payment may be in another currency than the group currency (F04).
-  const currency = payment.currency;
-  const [mode, setMode] = useState<Mode>('view');
-  const [text, setText] = useState('');
-  const [showError, setShowError] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const record: SettlementRecord = payment.record;
-  const line = s.paymentLine(
-    payment.fromName,
-    payment.toName,
-    formatWithBase(payment.amount, currency, payment.baseAmount, baseCurrency),
-  );
-  const result = parseAmountField(text, currency);
-  const error = showError ? amountError(result, currency) : null;
-
-  function startEdit() {
-    setText(amountFieldText(payment.amount, currency));
-    setShowError(false);
-    setFailed(false);
-    setMode('edit');
-  }
-
-  async function save() {
-    if (!result.ok) {
-      setShowError(true);
-      inputRef.current?.focus();
-      return;
-    }
-    setBusy(true);
-    try {
-      await editSettlementAmount(scope, record, result.minor);
-      setMode('view');
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function confirmDelete() {
-    setBusy(true);
-    try {
-      await removeSettlement(scope, record);
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
-
+function PaymentRows({ payments, currency, today, from }: PaymentRowsProps) {
+  const state: PaymentLinkState = from === undefined ? {} : { from };
   return (
-    <li className="payment-row">
-      <div className="payment-row__main">
-        <span className="payment-row__line">{line}</span>
-        <span className="payment-row__date">
-          {formatShortDate(payment.date, today)}
-          {payment.provisional ? <ProvisionalMark /> : null}
-        </span>
-      </div>
-      <PhotoSection
-        groupId={scope.groupId}
-        memberId={scope.memberId}
-        state={scope.state}
-        ownerType="settlement"
-        ownerId={record.id}
-      />
-      {mode === 'view' ? (
-        <div className="button-row">
-          <button
-            type="button"
-            className="button button--secondary"
-            aria-label={s.editLabel(line)}
-            onClick={startEdit}
-          >
-            {s.edit}
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            aria-label={s.deleteLabel(line)}
-            onClick={() => {
-              setFailed(false);
-              setMode('delete');
-            }}
-          >
-            {s.delete}
-          </button>
-        </div>
-      ) : null}
-      {mode === 'edit' ? (
-        <form
-          className="stack"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <AmountField
-            id={`payment-amount-${record.id}`}
-            label={s.editAmount}
-            value={text}
-            currency={currency}
-            onChange={(value) => {
-              setText(value);
-              setShowError(true);
-            }}
-            error={error}
-            inputRef={inputRef}
-          />
-          <div className="button-row">
-            <button type="submit" className="button" disabled={busy}>
-              {s.save}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setMode('view')}
+    <ul className="payment-list">
+      {payments.map((payment) => {
+        const line = paymentLineOf(payment, currency);
+        return (
+          <li key={payment.record.id}>
+            <Link
+              className="payment-row"
+              to={`/group?payment=${encodeURIComponent(payment.record.id)}`}
+              state={state}
+              aria-label={t.balances.openPayment(line)}
             >
-              {s.cancel}
-            </button>
-          </div>
-        </form>
-      ) : null}
-      {mode === 'delete' ? (
-        <div className="confirm" role="group" aria-label={s.deleteTitle}>
-          <p className="confirm__title">{s.deleteTitle}</p>
-          <p className="field__hint">{s.deleteBody}</p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setMode('view')}
-            >
-              {s.deleteKeep}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={busy}
-              onClick={() => void confirmDelete()}
-            >
-              {s.deleteConfirm}
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {failed ? (
-        <p role="alert" className="field__error">
-          {s.saveFailed}
-        </p>
-      ) : null}
-    </li>
+              <span className="payment-row__line">{line}</span>
+              <span className="payment-row__date">
+                {formatShortDate(payment.date, today)}
+                {payment.provisional ? <ProvisionalMark /> : null}
+              </span>
+              <ChevronRightIcon className="payment-row__chevron" />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

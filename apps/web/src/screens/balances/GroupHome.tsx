@@ -1,18 +1,21 @@
 import { useMemo, useState } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf, type ActionScope } from '../../features/settlements/actions';
-import { formatAmount, formatSigned } from '../../features/settlements/money';
+import { formatAmount } from '../../features/settlements/money';
 import { shareGroupLink } from '../../group/share';
 import { buildBalanceView, type BalanceView } from '../../features/settlements/view';
 import { useGroupSession } from '../../group/session';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
+import { CheckCircleIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { BalanceList } from './BalanceList';
-import { PaymentsSection } from './PaymentsSection';
+import { SMALL_GROUP } from './collapse';
+import { PaymentDetail } from './PaymentDetail';
+import { PaymentsAll, PaymentsSection } from './PaymentsSection';
 import { TransferList } from './TransferList';
 import '../../styles/balances.css';
 
@@ -34,6 +37,8 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
   const state = useGroupState(group.group_id);
   const view = useMemo(() => (state ? buildBalanceView(state, memberId) : null), [state, memberId]);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  // Payment views live in the query: `?payment=<id>` is one payment, `?payments=all` the list.
+  const [params] = useSearchParams();
   const s = t.balances;
 
   async function share() {
@@ -59,6 +64,28 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
 
   const scope: ActionScope = { state, groupId: group.group_id, memberId };
   const openReceipts = openReceiptIds(state);
+
+  const paymentId = params.get('payment');
+  if (paymentId !== null) {
+    return (
+      <PaymentDetail
+        payment={view.payments.find((p) => p.record.id === paymentId)}
+        currency={view.currency}
+        today={todayOf(state)}
+        scope={scope}
+      />
+    );
+  }
+  if (params.get('payments') === 'all') {
+    return (
+      <PaymentsAll
+        payments={view.payments}
+        currency={view.currency}
+        today={todayOf(state)}
+        backTo="/group"
+      />
+    );
+  }
   return (
     <section aria-labelledby="screen-title" className="balances">
       <header className="balances__top">
@@ -69,7 +96,11 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
           </h1>
           {view.hasExpenses ? <MyBalance view={view} /> : null}
         </div>
-        <button type="button" className="button button--secondary" onClick={() => void share()}>
+        <button
+          type="button"
+          className="button button--secondary balances__share"
+          onClick={() => void share()}
+        >
           {s.shareLink}
         </button>
       </header>
@@ -116,7 +147,9 @@ function MyBalance({ view }: { view: BalanceView }) {
       <p className="my-balance__line">
         <span className="my-balance__status">{label}</span>{' '}
         {me.direction === 'settled' ? null : (
-          <strong className="my-balance__amount">{formatSigned(me.amount, view.currency)}</strong>
+          <strong className="my-balance__amount">
+            {formatAmount(Math.abs(me.amount), view.currency)}
+          </strong>
         )}
       </p>
     </div>
@@ -126,37 +159,54 @@ function MyBalance({ view }: { view: BalanceView }) {
 function Populated({ view, scope }: { view: BalanceView; scope: ActionScope }) {
   const s = t.balances;
   const today = todayOf(scope.state);
+  // A big group puts the member's own transfers before the balances of everyone.
+  const big = view.rows.length > SMALL_GROUP;
+  const mine = view.transfers.filter((x) => x.from === scope.memberId || x.to === scope.memberId);
+  const settled = view.transfers.length === 0;
+
+  const balances = (
+    <section aria-labelledby="balances-title" className="balances__section">
+      <h2 id="balances-title">{s.balancesIn(view.currency)}</h2>
+      <BalanceList rows={view.rows} currency={view.currency} />
+    </section>
+  );
+
+  const transfers = settled ? (
+    <section aria-label={s.settledTitle} className="balances__section">
+      <div className="settled-state" role="status">
+        <CheckCircleIcon className="settled-state__icon" />
+        <div>
+          <p className="settled-state__title">{s.settledTitle}</p>
+          <p className="field__hint">{s.settledBody}</p>
+        </div>
+      </div>
+    </section>
+  ) : (
+    <section aria-labelledby="transfers-title" className="balances__section">
+      <h2 id="transfers-title">{s.transfersTitle(view.transfers.length)}</h2>
+      <TransferList
+        transfers={view.transfers}
+        currency={view.currency}
+        nameOf={view.nameOf}
+        canPay={(x) =>
+          x.from === scope.memberId &&
+          (scope.state.members[x.to]?.data.payment_handles.length ?? 0) > 0
+        }
+        {...(big ? { visible: mine.length > 0 ? mine.length : 3 } : {})}
+      />
+      {view.method === 'greedy' ? (
+        <p className="field__hint">{s.greedyNote(EXACT_MEMBER_LIMIT)}</p>
+      ) : null}
+      <Link className="button button--secondary button--block" to="/group/settle">
+        {s.settleUp}
+      </Link>
+    </section>
+  );
+
   return (
     <>
-      <section aria-labelledby="balances-title" className="balances__section">
-        <h2 id="balances-title">{s.balancesIn(view.currency)}</h2>
-        <BalanceList rows={view.rows} currency={view.currency} />
-      </section>
-
-      <section aria-labelledby="transfers-title" className="balances__section">
-        <h2 id="transfers-title">{s.transfersTitle(view.transfers.length)}</h2>
-        {view.transfers.length === 0 ? (
-          <p className="notice">{s.settledTitle}</p>
-        ) : (
-          <>
-            <TransferList
-              transfers={view.transfers}
-              currency={view.currency}
-              nameOf={view.nameOf}
-              canPay={(x) =>
-                x.from === scope.memberId &&
-                (scope.state.members[x.to]?.data.payment_handles.length ?? 0) > 0
-              }
-            />
-            {view.method === 'greedy' ? (
-              <p className="field__hint">{s.greedyNote(EXACT_MEMBER_LIMIT)}</p>
-            ) : null}
-            <Link className="button button--secondary button--block" to="/group/settle">
-              {s.settleUp}
-            </Link>
-          </>
-        )}
-      </section>
+      {big ? transfers : balances}
+      {big ? balances : transfers}
 
       {view.latest ? (
         <p className="balances__latest">
@@ -170,12 +220,7 @@ function Populated({ view, scope }: { view: BalanceView; scope: ActionScope }) {
         </p>
       ) : null}
 
-      <PaymentsSection
-        payments={view.payments}
-        currency={view.currency}
-        today={today}
-        scope={scope}
-      />
+      <PaymentsSection payments={view.payments} currency={view.currency} today={today} />
     </>
   );
 }

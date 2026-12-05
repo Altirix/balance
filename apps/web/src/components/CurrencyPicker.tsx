@@ -164,7 +164,7 @@ export function CurrencyPicker({ id, value, onChange, label, disabled }: Currenc
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            placeholder={p.searchHint}
+            placeholder={p.searchPlaceholder}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

@@ -4,6 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { CheckCircleIcon } from '../../components/icons';
+import { PageHeader } from '../../components/PageHeader';
 import { formatAmount as formatMoneyText } from '../../features/currency/format';
 import { useForeignPayment } from '../../features/settlements/foreign';
 import { recordSettlement, todayOf } from '../../features/settlements/actions';
@@ -173,7 +175,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
   if (memberIds.length < 2) {
     return (
       <section aria-labelledby="screen-title" className="settle">
-        <h1 id="screen-title">{s.title}</h1>
+        <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
         <p className="notice">{s.noOthers}</p>
         <Link className="button button--secondary" to="/group">
           {s.back}
@@ -182,209 +184,237 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
     );
   }
 
+  // Nothing left to pay and no pair chosen from a transfer: there is no form to fill in.
+  if (view.transfers.length === 0 && !fixed) {
+    return (
+      <section aria-labelledby="screen-title" className="settle">
+        <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
+        <div className="settled-state" role="status">
+          <CheckCircleIcon className="settled-state__icon" />
+          <div>
+            <p className="settled-state__title">{s.settledTitle}</p>
+            <p className="field__hint">{s.settledBody}</p>
+          </div>
+        </div>
+        <div className="settle__empty">
+          <Link className="button" to="/group?payments=all">
+            {s.viewPayments}
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="screen-title" className="settle">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
       <form
-        className="card stack"
+        className="settle__form"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           markPaid();
         }}
       >
-        <div>
-          <h2 className="settle__pair">
-            {samePair ? s.chooseTitle : s.pays(nameOf(payer), nameOf(receiver))}
-          </h2>
-          <p className="field__hint">
-            {suggested ? s.suggested(formatAmount(suggested.amount, view.currency)) : s.noSuggested}
-          </p>
-        </div>
-
-        {fixed ? null : (
-          <div className="settle__choose">
-            <MemberSelect
-              id="settle-payer"
-              label={s.payer}
-              value={payer}
-              view={view}
-              onChange={(id) => {
-                setPayer(id);
-                setConfirming(false);
-              }}
-            />
-            <MemberSelect
-              id="settle-receiver"
-              label={s.receiver}
-              value={receiver}
-              view={view}
-              onChange={(id) => {
-                setReceiver(id);
-                setConfirming(false);
-              }}
-            />
+        <div className="card stack">
+          <div>
+            <h2 className="settle__pair">
+              {samePair ? s.chooseTitle : s.pays(nameOf(payer), nameOf(receiver))}
+            </h2>
+            <p className="field__hint">
+              {suggested
+                ? s.suggested(formatAmount(suggested.amount, view.currency))
+                : s.noSuggested}
+            </p>
           </div>
-        )}
-        {samePair && payer === receiver ? (
-          <p role="alert" className="field__error">
-            {s.sameMember}
-          </p>
-        ) : null}
 
-        <AmountField
-          id="settle-amount"
-          label={s.amountLabel}
-          value={text}
-          currency={currency}
-          onChange={(value) => {
-            setTyped(value);
-            setConfirming(false);
-          }}
-          error={error}
-          hint={s.partialHint}
-          inputRef={inputRef}
-        />
-        <div className="field">
-          <CurrencyPicker
-            id="settle-currency"
-            label={t.currency.settle.currency}
-            value={currency}
-            onChange={(code) => {
-              setCurrency(code);
-              setTyped(null);
-              setManual('');
-              setManualOpen(false);
+          {fixed ? null : (
+            <div className="settle__choose">
+              <MemberSelect
+                id="settle-payer"
+                label={s.payer}
+                value={payer}
+                view={view}
+                onChange={(id) => {
+                  setPayer(id);
+                  setConfirming(false);
+                }}
+              />
+              <MemberSelect
+                id="settle-receiver"
+                label={s.receiver}
+                value={receiver}
+                view={view}
+                onChange={(id) => {
+                  setReceiver(id);
+                  setConfirming(false);
+                }}
+              />
+            </div>
+          )}
+          {samePair && payer === receiver ? (
+            <p role="alert" className="field__error">
+              {s.sameMember}
+            </p>
+          ) : null}
+
+          <AmountField
+            id="settle-amount"
+            label={s.amountLabel}
+            value={text}
+            currency={currency}
+            onChange={(value) => {
+              setTyped(value);
               setConfirming(false);
             }}
+            error={error}
+            hint={s.partialHint}
+            inputRef={inputRef}
           />
-          <p className="field__hint">{t.currency.settle.hint}</p>
+          <div className="field">
+            <CurrencyPicker
+              id="settle-currency"
+              label={t.currency.settle.currency}
+              value={currency}
+              onChange={(code) => {
+                setCurrency(code);
+                setTyped(null);
+                setManual('');
+                setManualOpen(false);
+                setConfirming(false);
+              }}
+            />
+            <p className="field__hint">{t.currency.settle.hint}</p>
+          </div>
+          <RateSection
+            id="settle-rate"
+            currency={currency}
+            baseCurrency={view.currency}
+            rate={rate}
+            total={result.ok ? result.minor : null}
+            manual={manual}
+            onManual={(value) => {
+              setManual(value);
+              setConfirming(false);
+            }}
+            manualOpen={manualOpen}
+            onManualOpen={setManualOpen}
+            today={today}
+            attempted={attempted}
+          />
+          {attempted && rateBlocked && result.ok ? (
+            <p role="alert" className="field__error">
+              {t.currency.settle.needsRate}
+            </p>
+          ) : null}
+          <details className="settle__photos">
+            <summary>{s.photosToggle}</summary>
+            <PhotoSection
+              groupId={group.group_id}
+              memberId={memberId}
+              state={state}
+              ownerType="settlement"
+              ownerId={photoOwnerId}
+              draft
+            />
+          </details>
         </div>
-        <RateSection
-          id="settle-rate"
-          currency={currency}
-          baseCurrency={view.currency}
-          rate={rate}
-          total={result.ok ? result.minor : null}
-          manual={manual}
-          onManual={(value) => {
-            setManual(value);
-            setConfirming(false);
-          }}
-          manualOpen={manualOpen}
-          onManualOpen={setManualOpen}
-          today={today}
-          attempted={attempted}
-        />
-        {attempted && rateBlocked && result.ok ? (
+
+        <section aria-labelledby="preview-title" className="card stack">
+          <h2 id="preview-title">{s.previewTitle}</h2>
+          <div aria-live="polite" aria-atomic="true" className="stack" data-testid="preview">
+            {preview && result.ok ? (
+              <>
+                <ul className="preview-list">
+                  {[[payer, preview.fromAfter] as const, [receiver, preview.toAfter] as const].map(
+                    ([id, after]) => (
+                      <li key={id}>
+                        {s.previewLine(nameOf(id), formatSigned(after, view.currency))}{' '}
+                        <span className="field__hint">
+                          {s.previewBefore(formatSigned(view.balances.get(id) ?? 0, view.currency))}
+                        </span>
+                      </li>
+                    ),
+                  )}
+                </ul>
+                <p>{s.remaining(preview.remaining.length)}</p>
+                {preview.remaining.length > 0 ? (
+                  <ul className="preview-list">
+                    {preview.remaining.map((x) => (
+                      <li key={`${x.from}:${x.to}`}>
+                        {s.remainingLine(
+                          nameOf(x.from),
+                          nameOf(x.to),
+                          formatAmount(x.amount, view.currency),
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {preview.overpayment.fromOverpays ? (
+                  <p className="warning">
+                    <strong>{s.warning}:</strong>{' '}
+                    {preview.fromOwes > 0
+                      ? s.overFrom(nameOf(payer), formatAmount(preview.fromOwes, view.currency))
+                      : s.overFromZero(nameOf(payer))}
+                  </p>
+                ) : null}
+                {preview.overpayment.toOverpaid ? (
+                  <p className="warning">
+                    <strong>{s.warning}:</strong>{' '}
+                    {preview.toOwed > 0
+                      ? s.overTo(nameOf(receiver), formatAmount(preview.toOwed, view.currency))
+                      : s.overToZero(nameOf(receiver))}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        </section>
+
+        {confirming && result.ok && baseMinor !== null ? (
+          <div className="confirm" role="group" aria-labelledby="confirm-title">
+            <p id="confirm-title" className="confirm__title">
+              {s.confirmTitle}
+            </p>
+            <p>{s.confirmOver}</p>
+            <p className="field__hint">
+              {s.confirmQuestion(
+                nameOf(payer),
+                nameOf(receiver),
+                foreign
+                  ? `${formatMoneyText(result.minor, currency)} (${formatAmount(baseMinor, view.currency)})`
+                  : formatAmount(result.minor, view.currency),
+              )}
+            </p>
+            <div className="button-row">
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => setConfirming(false)}
+              >
+                {s.confirmNo}
+              </button>
+              <button type="button" className="button" disabled={busy} onClick={() => void save()}>
+                {s.confirmYes}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {failed ? (
           <p role="alert" className="field__error">
-            {t.currency.settle.needsRate}
+            {s.saveFailed}
           </p>
         ) : null}
-        <PhotoSection
-          groupId={group.group_id}
-          memberId={memberId}
-          state={state}
-          ownerType="settlement"
-          ownerId={photoOwnerId}
-          draft
-        />
-      </form>
 
-      <section aria-labelledby="preview-title" className="card stack">
-        <h2 id="preview-title">{s.previewTitle}</h2>
-        <div aria-live="polite" aria-atomic="true" className="stack" data-testid="preview">
-          {preview && result.ok ? (
-            <>
-              <ul className="preview-list">
-                {[[payer, preview.fromAfter] as const, [receiver, preview.toAfter] as const].map(
-                  ([id, after]) => (
-                    <li key={id}>
-                      {s.previewLine(nameOf(id), formatSigned(after, view.currency))}{' '}
-                      <span className="field__hint">
-                        {s.previewBefore(formatSigned(view.balances.get(id) ?? 0, view.currency))}
-                      </span>
-                    </li>
-                  ),
-                )}
-              </ul>
-              <p>{s.remaining(preview.remaining.length)}</p>
-              {preview.remaining.length > 0 ? (
-                <ul className="preview-list">
-                  {preview.remaining.map((x) => (
-                    <li key={`${x.from}:${x.to}`}>
-                      {s.remainingLine(
-                        nameOf(x.from),
-                        nameOf(x.to),
-                        formatAmount(x.amount, view.currency),
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {preview.overpayment.fromOverpays ? (
-                <p className="warning">
-                  <strong>{s.warning}:</strong>{' '}
-                  {preview.fromOwes > 0
-                    ? s.overFrom(nameOf(payer), formatAmount(preview.fromOwes, view.currency))
-                    : s.overFromZero(nameOf(payer))}
-                </p>
-              ) : null}
-              {preview.overpayment.toOverpaid ? (
-                <p className="warning">
-                  <strong>{s.warning}:</strong>{' '}
-                  {preview.toOwed > 0
-                    ? s.overTo(nameOf(receiver), formatAmount(preview.toOwed, view.currency))
-                    : s.overToZero(nameOf(receiver))}
-                </p>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-      </section>
-
-      <div className="settle__actions">
         {/* Payment links (PayPal, Monzo, ...) live on the Pay screen. This button records the payment. */}
-        <button type="button" className="button button--block" disabled={busy} onClick={markPaid}>
-          {s.markPaid}
-        </button>
-      </div>
-
-      {confirming && result.ok && baseMinor !== null ? (
-        <div className="confirm" role="group" aria-labelledby="confirm-title">
-          <p id="confirm-title" className="confirm__title">
-            {s.confirmTitle}
-          </p>
-          <p>{s.confirmOver}</p>
-          <p className="field__hint">
-            {s.confirmQuestion(
-              nameOf(payer),
-              nameOf(receiver),
-              foreign
-                ? `${formatMoneyText(result.minor, currency)} (${formatAmount(baseMinor, view.currency)})`
-                : formatAmount(result.minor, view.currency),
-            )}
-          </p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setConfirming(false)}
-            >
-              {s.confirmNo}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={() => void save()}>
-              {s.confirmYes}
-            </button>
-          </div>
+        <div className="form-actions">
+          <button type="submit" className="button button--block" disabled={busy}>
+            {s.markPaid}
+          </button>
         </div>
-      ) : null}
-
-      {failed ? (
-        <p role="alert" className="field__error">
-          {s.saveFailed}
-        </p>
-      ) : null}
+      </form>
 
       {others.length > 0 ? (
         <Link className="transfer-card transfer-card--quiet" to="/group">
