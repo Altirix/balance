@@ -256,7 +256,7 @@ erDiagram
 | `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
 | `groups (last_activity_at)` where `deleted_at` is null | Retention query of the worker (O3) |
 | `groups (deleted_at)` where `deleted_at` is not null | Purges a crash left, for the worker |
-| `deleted_groups (group_id_hash)` primary key, `(token_hash)` unique | 410 for the last token, no new group with a deleted ID |
+| `deleted_groups (group_id_hash)` primary key, `(token_hash)` unique | 410 for the last token. No new group with a deleted ID or with that last token, and no link rotation to it (409). The insert names `group_id_hash` as its conflict target. |
 | `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
 
 Server tables in M2. The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
@@ -268,9 +268,9 @@ Group delete and retention (M4-10). The columns and the table below serve D27 an
 | Column or table | Written by | Meaning |
 |---|---|---|
 | `groups.last_activity_at` | Append path, "Keep group" | Time of the last accepted event with `author_kind = member`, or of "Keep group". Worker posts, reads, and rejected pushes never move it. |
-| `groups.retention_warned_at` | Worker | The first tick that saw the group in the warning period. Cleared by member activity. The worker deletes only when it is at least `warningDays` old. |
+| `groups.retention_warned_at` | Worker | The first tick that saw the group in the warning period. Cleared by member activity, and by the worker when it lies in the future (a clock that ran ahead). The worker deletes only when it is at least `warningDays` old. |
 | `groups.deleted_at` | Member delete, worker | Delete mark. Every route answers 410 from this commit on. The row goes in the last purge step. |
-| `deleted_groups` | Same transaction as the mark | Tombstone. Two hashes only: no name, no date, no content. Kept for good, so the ID cannot come back and late requests get 410. |
+| `deleted_groups` | Same transaction as the mark | Tombstone. Two hashes only: no name, no date, no content. Kept for good, so the ID and the last token cannot come back and late requests get 410. A group made before M4-13 may hold the last token of an older deleted group; its tombstone then keeps a stand-in token hash, and the older tombstone still answers 410 for that token. |
 
 Every group table has a foreign key to `groups` with `on delete cascade`. The purge still deletes each table by `group_id` in one transaction first. The events trigger allows a delete only for the group named in `balance.purge_group_id`.
 
@@ -354,8 +354,9 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Batch content | Create events only: `member.added`, `expense.created`, `settlement.created`, and the other `*.created` and `attachment.added`. Never `group.created`, an update, a rate confirmation, or a rollback (`BATCH_INVALID`). |
 | Batch sender | Every batch event and the commit have the author and device of the first batch event (`BATCH_INVALID`). |
 | Batch closed | After its commit, or after a `batch.rolled_back`, a batch takes no event (`BATCH_INVALID`). A second `import.committed` with the same ID is `ENTITY_EXISTS`. A batch ID is never used again. |
-| Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). |
-| Open batches | At most `quota.maxOpenBatchesPerGroup` (default 2) batches of a group wait for a commit at once (`BATCH_OPEN_LIMIT`, API). |
+| Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). At most `quota.maxBatchBytes` (default 32 MiB) counted bytes (`BATCH_SIZE_LIMIT`, API). |
+| Open batches | At most `quota.maxOpenBatchesPerGroup` (default 2) batches of a group wait for a commit at once (`BATCH_OPEN_LIMIT`, API). A batch whose newest event is older than `quota.openBatchMaxAgeDays` (default 7) does not count. It can still commit or be closed. |
+| Who closes an open batch | Any member, on any device, with `batch.rolled_back`. Same trust as a rollback of a committed batch: any link holder can undo any change, and the log shows who did it. |
 | `entity.rolled_back` | Entity state becomes the state after `target_event_id`. Version increments. |
 | `batch.rolled_back` | Entities created in the batch become deleted. Members from the batch become archived (D14). |
 | `batch.rolled_back` of an open batch | Closes the batch (an abandoned import). Its stored events never apply. The batch record gets version 1, `data` null, no entities. Send it with `base_version` 0. |
@@ -412,20 +413,41 @@ sequenceDiagram
   W->>S: push 1: 200 batch events
   S->>C: stage each event (hidden)
   Note over C: checks: create only, same author and device, size, batch not closed
-  S->>S: open batches of the group at most maxOpenBatchesPerGroup
+  S->>S: open batches of the group at most maxOpenBatchesPerGroup, batch bytes at most maxBatchBytes
   Other->>S: other members push as usual
   W->>S: push 2: last batch events and import.committed
-  S->>C: commit: event_count equals staged events, same sender
+  S->>S: take event_count units from the commit budgets, before any database work
+  S->>C: commit checks: event_count equals staged events, same sender
+  S->>S: take the byte units on top, then apply
   C->>C: apply staged events in order. Batch is visible.
 ```
+
+Import commit work (security review M4-13, T1). Staged events are checked when they arrive only for type, sender, count, and bytes. The full checks run at the commit, for all staged events in one push. These bounds keep a commit that fails late from blocking the API.
+
+| Bound | Value | Over it |
+|---|---|---|
+| Commit work units | One for each staged event, or one for each 4096 counted bytes when that is more, at most 10,200 | |
+| `rate.batchCommitEventsPerGroup` | 20,400 units an hour (two of the largest imports) | 429 with `Retry-After`, nothing applied |
+| `rate.batchCommitEventsPerIp` | 40,800 units an hour | 429 with `Retry-After`, nothing applied |
+| Charge order | `event_count` of every commit in a push before the transaction, the byte part just before the commit applies | A stored repeat of a commit gets its units back |
+| Commits in one push | More units than the smaller budget holds | 413 `batch_too_large`: the client splits the push |
+| `quota.maxBatchBytes` | 32 MiB counted for each batch. Holds 10,000 rows with about 10 members in each row. | `BATCH_SIZE_LIMIT` on the batch event |
+| Refused commit memory | 1,000 entries for each API process. Key: group, batch, group head. Only a failure of a staged event is kept. | The same verdict at once, until the head moves |
+
+| Measured on the development machine | Time |
+| --- | --- |
+| Largest legal import: 10,200 events, 12 members in each row, 30.3 MiB counted, 10,199 units | About 0.6 s |
+| A commit that fails on its last event, at the byte cap | About 1 s |
+| A repeat of that commit at the same head | About 4 ms |
 
 | Push code | Status | Meaning | Client action |
 |---|---|---|---|
 | `BATCH_INVALID` | 422, `invalid` | Wrong count, wrong sender, a closed batch, or an event type a batch cannot hold | Client bug. Close the batch with `batch.rolled_back` and plan again with a new batch ID. |
-| `BATCH_SIZE_LIMIT` | 422, `invalid` | The batch has `MAX_IMPORT_BATCH_EVENTS` events already | Client bug: a plan never has more. |
-| `BATCH_OPEN_LIMIT` | 422, `invalid` | The group has `quota.maxOpenBatchesPerGroup` open batches | Tell the member. Finish or roll back an open import first. |
+| `BATCH_SIZE_LIMIT` | 422, `invalid` | The batch has `MAX_IMPORT_BATCH_EVENTS` events already, or this event would take it over `quota.maxBatchBytes` | Tell the member the file is too large for one import. Close the batch with `batch.rolled_back`. |
+| `BATCH_OPEN_LIMIT` | 422, `invalid` | The group has `quota.maxOpenBatchesPerGroup` open batches that are at most `quota.openBatchMaxAgeDays` old | Tell the member. Finish or roll back an open import first. Any member may roll it back. |
+| `rate_limited` | 429 | The commit budgets cannot pay for an `import.committed` now | Wait for `Retry-After`, then send the same commit again. |
 
-Abandoned batches are not removed. The events table is immutable by trigger (I01): only a group purge may delete rows. A clean up job would need a second delete path in the trigger. It would also make old logs differ between devices. So the bound is a cap, not a delete. A group has at most `maxOpenBatchesPerGroup` open batches of at most 10,200 events. A `batch.rolled_back` closes one. Closed events stay stored and count in the group quota (open item in 08 Handoff).
+Abandoned batches are not removed. The events table is immutable by trigger (I01): only a group purge may delete rows. A clean up job would need a second delete path in the trigger. It would also make old logs differ between devices. So the bound is a cap, not a delete. A group has at most `maxOpenBatchesPerGroup` fresh open batches of at most 10,200 events and `maxBatchBytes`. Batches older than `openBatchMaxAgeDays` stop counting, so they never block an import for good. A `batch.rolled_back` from any member closes one. Closed events stay stored and count in the group quota (open item in 08 Handoff).
 
 ### 5c. Rollback of an import batch
 

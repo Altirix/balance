@@ -2,6 +2,7 @@ import { MAX_IMPORT_BATCH_EVENTS, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   applyEvent,
+  checkBatchCommit,
   computeBalances,
   entitiesEditedAfterBatch,
   project,
@@ -298,6 +299,54 @@ describe('batch.rolled_back', () => {
     log.add(BATCH, body('batch.rolled_back', { target_batch_id: BATCH }));
     expect(log.state.batches[BATCH]?.version).toBe(2);
     expect(project(log.events)).toEqual(ref.project(log.events));
+  });
+
+  it('lets any member on any device close an open batch of another member (M4-13, T3)', () => {
+    const { log, ben } = flatGroup();
+    log.add(IMPORTED, body('member.added', memberPayload('Imported')), inBatch);
+    // Ben on another device closes the import of Ana: trust model, any member can roll back.
+    expect(
+      refusal(log, BATCH, body('batch.rolled_back', { target_batch_id: BATCH }), {
+        device: 'deviceBBBB',
+        author: ben,
+      }),
+    ).toBeNull();
+    log.add(BATCH, body('batch.rolled_back', { target_batch_id: BATCH }), {
+      device: 'deviceBBBB',
+      author: ben,
+    });
+    expect(log.state.stagedBatches).toEqual({});
+    expect(log.state.batches[BATCH]).toMatchObject({ data: null, rolledBack: true });
+    expect(project(log.events)).toEqual(ref.project(log.events));
+  });
+
+  it('runs the cheap commit checks alone, before any staged event applies (M4-13, T1)', () => {
+    const { log } = flatGroup();
+    // A staged event that names a member nobody added: staging takes it, the commit fails on it.
+    log.add(
+      X2,
+      body('settlement.created', settlementPayload(uid(KIND.member, 99), uid(KIND.member, 1), 1)),
+      inBatch,
+    );
+    const commit = (count: number, o: EnvelopeOptions = inBatch) =>
+      log.stamp(clientEvent(log.state, BATCH, commitBody(count), o)) as Parameters<
+        typeof checkBatchCommit
+      >[1];
+    expect(codeOf(() => checkBatchCommit(log.state, commit(2)))).toBe('BATCH_INVALID');
+    expect(
+      codeOf(() => checkBatchCommit(log.state, commit(1, { ...inBatch, device: 'deviceBBBB' }))),
+    ).toBe('BATCH_INVALID');
+    // The checks pass; the work of the commit then fails on the staged event, with its ID.
+    expect(codeOf(() => checkBatchCommit(log.state, commit(1)))).toBeNull();
+    const full = commit(1) as unknown as StoredEvent;
+    let failedOn: string | null = null;
+    try {
+      applyEvent(log.state, full);
+    } catch (error) {
+      failedOn = (error as { eventId?: string }).eventId ?? null;
+    }
+    expect(failedOn).not.toBeNull();
+    expect(failedOn).not.toBe(full.id);
   });
 
   it('refuses a rollback of a batch that has no event at all', () => {

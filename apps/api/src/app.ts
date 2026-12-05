@@ -18,6 +18,8 @@ import { createInstanceGuard } from './security/instance';
 import { createRateLimits } from './security/rate-limit';
 import { BATCH_TOO_LARGE_CODE } from './security/quota';
 import type { ObjectStorage } from './storage/types';
+import { RateQuoteDirectory } from './sync/rate-check';
+import { RefusedCommits } from './sync/refused-commits';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
 import { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
 
@@ -115,6 +117,9 @@ export function createApp(deps: AppDeps): Hono {
       maxClockAheadMs,
       instance,
       onAppended: (groupId, seq) => streams.appended(groupId, seq),
+      refusedCommits: new RefusedCommits(),
+      rateQuotes: new RateQuoteDirectory(deps.now),
+      maxRateLookups: limits.sync.maxRateLookupsPerPush,
     }),
   );
   // Live update stream (D08): head seq notices only. Its caps never refuse a pull (F3).

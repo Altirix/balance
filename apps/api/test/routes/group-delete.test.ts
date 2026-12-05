@@ -310,20 +310,82 @@ describe('POST /groups/:id/delete', () => {
     expect(await rowCounts(g.id)).toEqual(EMPTY);
   });
 
-  it('never lets a client make the same group ID again', async () => {
-    const g = await createGroup(app);
-    expect((await del(g)).status).toBe(200);
-    const res = await app.request(
+  /** Sends a group create with this ID and token. */
+  function create(groupId: string, token: string, a: Hono = app) {
+    return a.request(
       '/v1/groups',
       {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${newGroupToken()}` },
-        body: JSON.stringify({ events: [groupCreated(g.id), memberAdded(g.id, 'Ana', CREATOR)] }),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          events: [groupCreated(groupId), memberAdded(groupId, 'Ana', CREATOR)],
+        }),
       },
       socket(IP),
     );
-    await expectCode(res, 410, 'group_deleted');
+  }
+
+  it('never lets a client make the same group ID again, and answers like an ID in use (T10)', async () => {
+    const g = await createGroup(app);
+    expect((await del(g)).status).toBe(200);
+    // 409 as for a live group: a create does not tell that the group was deleted.
+    await expectCode(await create(g.id, newGroupToken()), 409, 'group_exists');
     expect((await rowCounts(g.id)).groups).toBe(0);
+  });
+
+  it('refuses a create with the last token of a deleted group (T6)', async () => {
+    const g = await createGroup(app);
+    expect((await del(g)).status).toBe(200);
+    const id = newId();
+    await expectCode(await create(id, g.token), 409, 'group_exists');
+    expect((await rowCounts(id)).groups).toBe(0);
+    // Late devices of the deleted group still get 410.
+    await expectCode(await pull(g), 410, 'group_deleted');
+  });
+
+  it('refuses a link rotation to the last token of a deleted group (T6)', async () => {
+    const g = await createGroup(app);
+    const other = await createGroup(app);
+    expect((await del(g)).status).toBe(200);
+    const rot = await post(app, `/groups/${other.id}/link`, other, {
+      token: g.token,
+      grant: newGroupToken(),
+      device_id: 'device-a-0001',
+    });
+    await expectCode(rot, 409, 'token_in_use');
+    expect((await pull(other)).status).toBe(200);
+    await expectCode(await pull(g), 410, 'group_deleted');
+  });
+
+  it('keeps the group ID hash of a group whose last token is already in a tombstone (T6)', async () => {
+    const first = await createGroup(app);
+    expect((await del(first)).status).toBe(200);
+    // A group made before the fix, with the last token of the deleted group.
+    const second = await createGroup(app);
+    await t.db
+      .update(groups)
+      .set({ tokenHash: hashGroupToken(first.token) })
+      .where(eq(groups.id, second.id));
+    expect((await del(second, { token: first.token })).status).toBe(200);
+    const tombs = await t.db.select().from(deletedGroups);
+    expect(tombs).toHaveLength(2);
+    const ids = tombs.map((r) => Buffer.from(r.groupIdHash).toString('hex'));
+    expect(ids).toContain(Buffer.from(hashGroupId(second.id)).toString('hex'));
+    await expectCode(await create(second.id, newGroupToken()), 409, 'group_exists');
+    await expectCode(await pull(first), 410, 'group_deleted');
+  });
+
+  it('answers 429 before the tombstone read when the failed-auth budget is spent (T9)', async () => {
+    const limited = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 900 } }), {
+      storage,
+    });
+    const g = await createGroup(limited);
+    expect((await del(g, g, NAME, limited)).status).toBe(200);
+    // The last token is proof: it gets 410 and uses no budget.
+    await expectCode(await get(g, g, limited), 410, 'group_deleted');
+    await expectCode(await get(g, { token: newGroupToken() }, limited), 401, 'unauthorized');
+    // The budget is spent: even the last token of a deleted group gets 429, with no read.
+    await expectRateLimited(await get(g, g, limited));
   });
 
   it('has its own rate budget', async () => {

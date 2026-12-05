@@ -15,7 +15,14 @@ import {
   type GroupAuthEnv,
 } from '../auth/group-auth';
 import type { Database } from '../db/client';
-import { appendEvents, GroupNotFoundError, readEvents, toStoredEventJson } from '../db/event-store';
+import {
+  appendEvents,
+  commitEventUnits,
+  CommitWorkRefusedError,
+  GroupNotFoundError,
+  readEvents,
+  toStoredEventJson,
+} from '../db/event-store';
 import {
   CredentialsChangedError,
   GrantRevokedError,
@@ -24,8 +31,10 @@ import {
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
-import type { RateLimits } from '../security/rate-limit';
+import { tooManyRequests, type RateLimits } from '../security/rate-limit';
 import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
+import type { RateQuoteDirectory } from '../sync/rate-check';
+import type { RefusedCommits } from '../sync/refused-commits';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { toPushResult, type PushResultJson } from '../sync/wire';
 
@@ -53,6 +62,12 @@ export interface EventRoutesOptions {
   instance: InstanceGuard;
   /** Called after a push stored new events, with the new head (live update streams, M3-06). */
   onAppended?: (groupId: string, headSeq: number) => void;
+  /** Refused import commits of this process (security review M4-13, T1). */
+  refusedCommits?: RefusedCommits;
+  /** Currencies the rate table ever held (M4-13, T5). */
+  rateQuotes?: RateQuoteDirectory;
+  /** Most rate table window reads for one push (`sync.maxRateLookupsPerPush`). */
+  maxRateLookups?: number;
 }
 
 /** Result of checking the events of a push one by one. */
@@ -106,7 +121,15 @@ export function eventRoutes(
   db: Database,
   loader: GroupStateLoader,
   quota: GroupQuota,
-  limits: Pick<RateLimits, 'push' | 'pull' | 'chargeAuthFailure'>,
+  limits: Pick<
+    RateLimits,
+    | 'push'
+    | 'pull'
+    | 'chargeAuthFailure'
+    | 'takeCommitWork'
+    | 'refundCommitWork'
+    | 'commitWorkCapacity'
+  >,
   options: EventRoutesOptions,
 ): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
@@ -139,6 +162,18 @@ export function eventRoutes(
       );
       return c.json(body, 400);
     }
+    // Import commits apply every staged event of their batch (M4-13, T1). Their work is charged
+    // to budgets of their own before any database work: the `event_count` of each commit. No
+    // state is loaded for a push that the budgets refuse.
+    const commitUnits = checked.events.reduce((sum, e) => sum + commitEventUnits(e), 0);
+    if (commitUnits > limits.commitWorkCapacity) {
+      // More than one push may ever pay for: the client splits the push.
+      return quotaResponse(c, new QuotaExceededError('batch_bytes'));
+    }
+    if (commitUnits > 0) {
+      const paid = limits.takeCommitWork(c, group.id, commitUnits);
+      if (!paid.allowed) return tooManyRequests(c, paid.retryAfterSeconds);
+    }
     const { tokenHash, grantHash } = c.get('credentials');
     let outcome;
     try {
@@ -148,9 +183,14 @@ export function eventRoutes(
         loader,
         quota,
         instance: options.instance,
+        refusedCommits: options.refusedCommits,
+        rateQuotes: options.rateQuotes,
+        maxRateLookups: options.maxRateLookups,
         caller: { kind: 'client', credentials: { tokenHash, grantHash } },
+        commitWork: (units) => limits.takeCommitWork(c, group.id, units),
       });
     } catch (err) {
+      if (err instanceof CommitWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
       if (err instanceof QuotaExceededError) return quotaResponse(c, err);
       if (err instanceof InstanceFullError) return instanceFullResponse(c);
       // The group was deleted after auth (D27, O3): only a purge removes a group row.
@@ -163,6 +203,12 @@ export function eventRoutes(
       if (err instanceof GrantRevokedError) return pinRequired(c);
       throw err;
     }
+    // A repeat of a stored commit did no work: give its units back.
+    const repeated = outcome.results.reduce((sum, r, i) => {
+      const e = checked.events[i];
+      return r.status === 'duplicate' && e !== undefined ? sum + commitEventUnits(e) : sum;
+    }, 0);
+    if (repeated > 0) limits.refundCommitWork(c, group.id, repeated);
     const results = outcome.results.map(wire);
     if (!outcome.accepted) {
       const body = {

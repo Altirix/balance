@@ -31,6 +31,7 @@ const SETTINGS: RetentionSettings = {
   warningDays: 30,
   maxDeletesPerTick: 20,
   maxClockSkewSeconds: 300,
+  maxDueSharePercent: 10,
 };
 
 let t: TestDb;
@@ -224,7 +225,8 @@ describe('retention job (O3)', () => {
       await state(g, '3 years', '31 days');
       list.push(g);
     }
-    const j = job({ maxDeletesPerTick: 2 });
+    // Five of five live groups are due: the due share check is off here.
+    const j = job({ maxDeletesPerTick: 2, maxDueSharePercent: 100 });
     expect((await j.run(new Date())).deleted).toBe(2);
     expect((await j.run(new Date())).deleted).toBe(2);
     expect((await j.run(new Date())).deleted).toBe(1);
@@ -258,6 +260,34 @@ describe('retention job (O3)', () => {
     ).rows;
     expect(r?.ok).toBe(true);
     expect(await exists(g)).toBe(true);
+  });
+
+  it('clears a future warning record of a group that is not in the warning period (T8)', async () => {
+    const g = await seedGroup(t.db);
+    await state(g, '1 month');
+    await t.db.execute(
+      sql`update groups set retention_warned_at = now() + interval '400 days' where id = ${g.groupId}`,
+    );
+    expect(await job().run(new Date())).toMatchObject({ warned: 0, deleted: 0 });
+    expect((await row(g))?.warned).toBeNull();
+  });
+
+  it('deletes none and logs due_share when too many groups are due at once (T8)', async () => {
+    const list: TestGroup[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const g = await seedGroup(t.db);
+      await state(g, '3 years', '31 days');
+      list.push(g);
+    }
+    const active = await seedGroup(t.db);
+    const lines: string[] = [];
+    const stopped = await job({}, lines).run(new Date());
+    expect(stopped).toMatchObject({ skipped: 'due_share', deleted: 0, failure: null });
+    expect(lines.join('\n')).toContain('due_share');
+    for (const g of list) expect(await exists(g)).toBe(true);
+    // Five of six live groups: 83 percent. A share of 90 lets the run delete them.
+    expect((await job({ maxDueSharePercent: 90 }).run(new Date())).deleted).toBe(5);
+    expect(await exists(active)).toBe(true);
   });
 
   it('finishes a purge that a crash or a store failure left', async () => {

@@ -1,6 +1,6 @@
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
-import { groups, pinGrants } from './schema/index';
+import { deletedGroups, groups, pinGrants } from './schema/index';
 import { notifyGroupChanged } from './head-notify';
 import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
@@ -270,6 +270,14 @@ export async function rotateToken(db: Database, input: RotateInput): Promise<{ p
         throw new GrantRevokedError();
       }
     }
+    // The last token of a deleted group is never used again (security review M4-13, T6): its
+    // late devices must keep getting 410. Same answer as a token of a live group.
+    const tombstoned = await tx
+      .select({ one: sql<number>`1` })
+      .from(deletedGroups)
+      .where(eq(deletedGroups.tokenHash, input.newTokenHash))
+      .limit(1);
+    if (tombstoned.length > 0) throw new SecretInUseError();
     await unique(() =>
       tx.update(groups).set({ tokenHash: input.newTokenHash }).where(eq(groups.id, input.groupId)),
     );

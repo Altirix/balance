@@ -670,7 +670,9 @@ The tombstone (`deleted_groups`) keeps two SHA-256 hashes: the group ID and the 
 |---|---|
 | Any group route with the last token | 410 `group_deleted`. Not counted as a failed auth. |
 | Any group route with an older token or a wrong token | 401, as before |
-| `POST /groups` with the deleted group ID | 410. No one can create the same group ID again. |
+| `POST /groups` with the deleted group ID, or with its last token | 409 `group_exists`, as for an ID in use. No one can create the same group ID again, and the answer does not tell that the group was deleted. |
+| `POST /groups/{id}/link` to the last token of a deleted group | 409 `token_in_use`. That token keeps answering 410 for late devices. |
+| A wrong token from an IP over its failed-auth budget | 429 before the tombstone is read. |
 | Open stream | Closes at the notice (section 5i). A reopen gets 410. |
 
 The device can get 410 `group_deleted` from a pull, a push, a stream open, or the delete itself. Then it runs "Leave group on this device" for that group and clears its last used currency. It shows "This group was deleted". Other groups on the device stay.
@@ -697,7 +699,8 @@ stateDiagram-v2
 | Clock | Database `now()` only |
 | Planned date | The later of `last_activity_at + inactiveMonths` and `retention_warned_at + warningDays`, in UTC. `GET /groups/{id}` returns it as `deletion_planned_on` in the warning period, else null. |
 | Never on one reading | A group is deleted only when its warning was recorded at least `warningDays` before. The first tick that sees a long idle group only warns. |
-| Clock check | When the database clock and the worker clock differ by more than `maxClockSkewSeconds`, the job skips the tick. A warning time in the future is reset to now. |
+| Clock check | When the database clock and the worker clock differ by more than `maxClockSkewSeconds`, the job skips the tick. A warning time in the future is cleared (null). The warn step of the same tick records it again only for a group in the warning period. |
+| Due share | When at least 5 groups and more than `maxDueSharePercent` percent (default 10) of the live groups are due at once, the tick deletes none and logs `due_share`. A clock that jumped ahead makes many groups due together. 100 turns the check off. |
 | Cap | `maxDeletesPerTick` groups for each tick, unfinished purges first |
 | Switch | `retention.enabled` in `config/limits.json` and `GROUP_RETENTION_ENABLED` in `config/worker.env` |
 
@@ -735,15 +738,17 @@ A conflict is not a rejection. The server accepts it and sets the conflict flag.
 
 | Server answer | Meaning | Client action |
 |---|---|---|
-| `413 batch_too_large` | The request holds too many events or bytes. | Send smaller batches. |
+| `413 batch_too_large` | The request holds too many events or bytes, more provider rate lookups than `sync.maxRateLookupsPerPush`, or import commits that no commit budget can pay in one push. | Send smaller batches. |
 | `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
 | `413 instance_full` | The server reached its total limit. | Keep events in the outbox. Try again later. |
-| `429` | Too many requests. | Wait for the time in `Retry-After`. |
+| `429` | Too many requests. Also when the import commit budgets (`batchCommitEventsPerGroup`, `batchCommitEventsPerIp`) cannot pay for an `import.committed`. Nothing was applied. | Wait for the time in `Retry-After`. |
 | `422 events_rejected`, result `invalid` with `ATTACHMENT_MISSING` | The server does not hold the file of an `attachment.added` (section 5g). | The upload queue puts the photo back to `queued`, uploads it again, and sends the same event again. |
 | `422 events_rejected`, result `invalid` with `RATE_MISMATCH` | A member event claims a `provider` rate that is not the final rate of the server table for its date (04 Algorithms 4.7, M3-14 S3). | For a `*.rate_confirmed`: drop it. The record stays provisional and the next plan sends a new one. For a create or edit: the member picks a manual rate. |
-| `422 events_rejected`, result `invalid` with `RATE_UNAVAILABLE` | The server table has no final rate for that date yet. | Same as `RATE_MISMATCH`. Plan again after the next rate refresh. |
-| `422 events_rejected`, result `invalid` with `BATCH_OPEN_LIMIT` | The group has `quota.maxOpenBatchesPerGroup` import batches without a commit (03 Data model 5b). | Tell the member. Finish or roll back an open import. |
-| `422 events_rejected`, result `invalid` with `BATCH_SIZE_LIMIT` or `BATCH_INVALID` | An import batch breaks a batch rule: size, count, sender, content, or closed. | Close the batch with `batch.rolled_back` and plan again. |
+| `422 events_rejected`, result `invalid` with `RATE_UNAVAILABLE` | The server table has no final rate for that date yet: no day that publishes both currencies within 14 days after it, or a currency the table never had. | Same as `RATE_MISMATCH`. Plan again after the next rate refresh. |
+| `422 events_rejected`, result `aborted` after another event failed | The push stores nothing, so the server reads no more rate claims for it. | Send the event again without the failed ones. |
+| `422 events_rejected`, result `invalid` with `BATCH_OPEN_LIMIT` | The group has `quota.maxOpenBatchesPerGroup` import batches without a commit whose newest event is at most `quota.openBatchMaxAgeDays` old (03 Data model 5b). | Tell the member. Finish or roll back an open import. Any member may roll back. |
+| `422 events_rejected`, result `invalid` with `BATCH_SIZE_LIMIT` or `BATCH_INVALID` | An import batch breaks a batch rule: count (10,200 events), bytes (`quota.maxBatchBytes`), sender, content, or closed. | Close the batch with `batch.rolled_back` and plan again. |
+| `422 events_rejected`, the same refused `import.committed` again | The server remembers a refused commit of a batch at a group head. The same verdict comes back at once until the head moves. | Do not send a refused commit again. |
 
 Answers of the attachment upload that are not in the check table of section 5g:
 
@@ -829,7 +834,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | GPU exhaustion by scan abuse | Planned, M5, not built. Scan quota for each group. One job at a time on the GPU. Queue length limit in `config/scan.env`. Job timeout. Full queue gives a clear refusal. Rate limit for each group and IP. |
 | Scan runtime exposed to the internet | Planned, M5, not built. Runtime listens on the internal network only. Caddy has no route to it. No API key, so no outside access. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
-| Quota exhaustion and DoS | Rate limits for events, uploads, and rates for each group and IP (scans are planned). Body size limits. Page limit 500. Stream caps for each group, IP, and process, and an open budget for each IP (section 5i). |
+| Quota exhaustion and DoS | Rate limits for events, uploads, and rates for each group and IP (scans are planned). Body size limits. Page limit 500. Stream caps for each group, IP, and process, and an open budget for each IP (section 5i). Import commits use work budgets of their own and a byte cap for each batch, and a refused commit is remembered (03 Data model 5b). Rate claims read at most `sync.maxRateLookupsPerPush` bounded windows for each push. |
 | Open stream after a new link or PIN | Each stream checks its token and grant on every notice and every `recheckSeconds`. Rotation and PIN changes send a notice, so the stream closes at once. |
 | Data leak through the stream | The stream sends the head seq only. Data comes by pull, behind the same auth. |
 | Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |

@@ -34,6 +34,7 @@ export type {
 } from './state';
 export { getRecord } from './records';
 export { checkBatchCommit, closesOpenBatch, isBatchMemberEvent } from './apply/batch';
+export { checkCommitBeforeWork } from './apply/index';
 export {
   expenseMemberIds,
   splitMemberIds,

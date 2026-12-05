@@ -76,6 +76,20 @@ describe('token bucket', () => {
     expect(l.take('k').allowed).toBe(false);
   });
 
+  it('takes and gives back a cost of many tokens, with the wait for that cost (M4-13, T1)', () => {
+    const l = createRateLimiter({ budget: { max: 100, windowSeconds: 100 }, maxKeys: 10 });
+    expect(l.take('k', 60).allowed).toBe(true);
+    const refused = l.take('k', 50);
+    expect(refused).toEqual({ allowed: false, retryAfterSeconds: 10 });
+    expect(l.check('k', 40).allowed).toBe(true);
+    l.refund('k', 60);
+    expect(l.take('k', 100).allowed).toBe(true);
+    // A cost above the capacity never fits; the wait is for a full bucket.
+    sec(100);
+    expect(l.take('k', 101)).toEqual({ allowed: false, retryAfterSeconds: 1 });
+    expect(l.take('k', 100).allowed).toBe(true);
+  });
+
   it('takeAll takes from every bucket or from none', () => {
     const a = createRateLimiter({ budget: { max: 1, windowSeconds: 60 }, maxKeys: 10 });
     const b = createRateLimiter({ budget: { max: 3, windowSeconds: 60 }, maxKeys: 10 });

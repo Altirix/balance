@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
+import * as l from '../src/limits';
 import {
   BaseAmountLine,
   CreateGroupResponse,
@@ -265,5 +266,17 @@ describe('every list has an item bound that aborts before items are parsed', () 
       },
       ['events'],
     );
+  });
+});
+
+describe('import and rate check bounds (security review M4-13)', () => {
+  it('keeps the byte cap of a batch below the largest batch in commit units', () => {
+    expect(l.DEFAULT_MAX_BATCH_BYTES / l.BATCH_COMMIT_UNIT_BYTES).toBeLessThan(
+      l.MAX_IMPORT_BATCH_EVENTS,
+    );
+    expect(l.DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH).toBeLessThanOrEqual(l.MAX_PUSH_EVENTS);
+    expect(l.DEFAULT_OPEN_BATCH_MAX_AGE_DAYS).toBeLessThanOrEqual(l.MAX_OPEN_BATCH_MAX_AGE_DAYS);
+    expect(l.RATE_FINAL_SEARCH_DAYS).toBeGreaterThan(l.MAX_RATE_LOOKBACK_DAYS);
+    expect(l.DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT).toBeLessThanOrEqual(100);
   });
 });
