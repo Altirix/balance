@@ -23,6 +23,11 @@ export type ScanFailure =
   | { kind: 'offline' }
   | { kind: 'unavailable' }
   | { kind: 'access' }
+  | { kind: 'reader_download' }
+  | { kind: 'reader_offline' }
+  | { kind: 'reader_memory' }
+  | { kind: 'reader_no_text' }
+  | { kind: 'reader_timeout' }
   | { kind: 'unknown' };
 
 export type ScanFailureKind = ScanFailure['kind'];
@@ -40,6 +45,11 @@ export const SCAN_FAILURE_KINDS: readonly ScanFailureKind[] = [
   'offline',
   'unavailable',
   'access',
+  'reader_download',
+  'reader_offline',
+  'reader_memory',
+  'reader_no_text',
+  'reader_timeout',
   'unknown',
 ];
 

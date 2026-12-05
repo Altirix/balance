@@ -1,6 +1,14 @@
 import { ScanWarning } from '@balance/schema';
 import { SCAN_DRAFT_STORAGE_PREFIX, SCAN_DRAFT_VERSION } from './constants';
-import type { LineKind, LineWarningCode, ReviewLine, ReviewState } from './review';
+import {
+  LINE_WARNINGS,
+  type LineKind,
+  type LineWarningCode,
+  type ReviewLine,
+  type ReviewNote,
+  type ReviewSource,
+  type ReviewState,
+} from './review';
 
 /*
  * The review of a scan waits in the session storage of the tab, so a reload or a step back does
@@ -36,6 +44,19 @@ export function clearReviewDraft(groupId: string): void {
   }
 }
 
+const NOTES: readonly ReviewNote[] = [
+  'low_confidence',
+  'line_unparsed',
+  'amount_corrected',
+  'subtotal_mismatch',
+  'input_truncated',
+];
+
+function sourceOf(value: unknown, scanned: unknown): ReviewSource {
+  if (value === 'device' || value === 'server' || value === 'hand') return value;
+  return scanned === true ? 'server' : 'hand';
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === 'string';
@@ -45,11 +66,7 @@ function lineOf(value: unknown): ReviewLine | null {
   const { key, kind, name, quantity, price, warnings } = value;
   if (!isText(key) || !isText(name) || !isText(quantity) || !isText(price)) return null;
   if (kind !== 'item' && kind !== 'discount') return null;
-  const known: LineWarningCode[] = [
-    'item_price_invalid',
-    'item_name_missing',
-    'quantity_not_whole',
-  ];
+  const known: readonly LineWarningCode[] = LINE_WARNINGS;
   const own = Array.isArray(warnings)
     ? warnings.filter((w): w is LineWarningCode => known.includes(w as LineWarningCode))
     : [];
@@ -114,6 +131,12 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
         return read.success ? [read.data] : [];
       }),
       scanned: s.scanned,
+      source: sourceOf(s.source, s.scanned),
+      checkLines: Array.isArray(s.checkLines) ? s.checkLines.filter(isText) : [],
+      notes: Array.isArray(s.notes)
+        ? s.notes.filter((n): n is ReviewNote => NOTES.includes(n as ReviewNote))
+        : [],
+      suggestServer: s.suggestServer === true,
       // The photo is not kept with the draft, so the choice is off after a reload.
       keepPhoto: false,
       title: s.title,
