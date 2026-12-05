@@ -306,6 +306,95 @@ export function deleteLine(state: ReviewState, key: string): ReviewState {
   return { ...state, lines: state.lines.filter((l) => l.key !== key) };
 }
 
+/** Cleans typed tax code text: upper-case letters and digits, at most 4. */
+export function cleanTaxCodeText(text: string): string {
+  return text
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 4);
+}
+
+/** The codes of the tax table, in table order, without blanks and copies. */
+export function taxCodesOf(state: ReviewState): string[] {
+  const out: string[] = [];
+  for (const g of state.taxGroups) {
+    if (g.code !== '' && !out.includes(g.code)) out.push(g.code);
+  }
+  return out;
+}
+
+/**
+ * The next code when a person taps the chip of a line: none, then each code of the table, then
+ * none again. A line with a code that the table lacks goes to the first code.
+ */
+export function nextTaxCode(state: ReviewState, current: string): string {
+  const codes = taxCodesOf(state);
+  if (codes.length === 0) return '';
+  if (current === '') return codes[0] as string;
+  const at = codes.indexOf(current);
+  if (at < 0) return codes[0] as string;
+  return at + 1 < codes.length ? (codes[at + 1] as string) : '';
+}
+
+/** True while one more tax row fits. */
+export function canAddTaxGroup(state: ReviewState): boolean {
+  return state.taxGroups.length < MAX_RECEIPT_TAX_GROUPS;
+}
+
+/** Adds an empty tax row. Its code is the first of A, B, C, and so on that is free. */
+export function addTaxGroup(state: ReviewState): ReviewState {
+  if (!canAddTaxGroup(state)) return state;
+  const used = new Set(state.taxGroups.map((g) => g.code));
+  const code = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((c) => !used.has(c)) ?? '';
+  const group: ReviewTaxGroup = {
+    key: `g${state.nextGroupKey}`,
+    code,
+    rate: '',
+    tax: '',
+    printedNet: null,
+  };
+  return { ...state, taxGroups: [...state.taxGroups, group], nextGroupKey: state.nextGroupKey + 1 };
+}
+
+/**
+ * Edits one tax row. A new code renames the code on the lines that had the old one, so the
+ * lines stay in their group.
+ */
+export function editTaxGroup(
+  state: ReviewState,
+  key: string,
+  change: Partial<Pick<ReviewTaxGroup, 'code' | 'rate' | 'tax'>>,
+): ReviewState {
+  const old = state.taxGroups.find((g) => g.key === key);
+  if (old === undefined) return state;
+  const code = change.code === undefined ? old.code : cleanTaxCodeText(change.code);
+  const taxGroups = state.taxGroups.map((g) => (g.key === key ? { ...g, ...change, code } : g));
+  const renamed = old.code !== '' && code !== old.code;
+  return {
+    ...state,
+    taxGroups,
+    lines: renamed
+      ? state.lines.map((l) => (l.taxCode === old.code ? { ...l, taxCode: code } : l))
+      : state.lines,
+  };
+}
+
+/** Removes a tax row. Lines with its code lose the code. */
+export function deleteTaxGroup(state: ReviewState, key: string): ReviewState {
+  const old = state.taxGroups.find((g) => g.key === key);
+  if (old === undefined) return state;
+  const taxGroups = state.taxGroups.filter((g) => g.key !== key);
+  const stays = old.code !== '' && taxGroups.some((g) => g.code === old.code);
+  return {
+    ...state,
+    taxGroups,
+    lines:
+      old.code === '' || stays
+        ? state.lines
+        : state.lines.map((l) => (l.taxCode === old.code ? { ...l, taxCode: '' } : l)),
+  };
+}
+
 /** True while one more line fits. */
 export function canAddLine(state: ReviewState): boolean {
   return state.lines.length < MAX_RECEIPT_ITEMS;
@@ -324,7 +413,12 @@ export interface ReviewContext {
 
 /** What the review says about itself now. Every value is derived, never stored. */
 export interface ReviewEvaluation {
-  lineIssues: Record<string, { name?: true; price?: FieldIssue; quantity?: true }>;
+  lineIssues: Record<
+    string,
+    { name?: true; price?: FieldIssue; quantity?: true; coupon?: FieldIssue | true }
+  >;
+  /** Problems of the tax rows, by row key. `code`: empty or used twice. `rate`: not a percent. */
+  groupIssues: Record<string, { code?: true; rate?: true; tax?: FieldIssue }>;
   fieldIssues: Partial<Record<'tax' | 'service' | 'tip' | 'total', FieldIssue>>;
   /** The scan input for core, or null while a field has a problem. */
   input: ReceiptScanInput | null;
@@ -334,6 +428,13 @@ export interface ReviewEvaluation {
   check: ReceiptTotalCheck | null;
   /** Lines plus tax, service, tip, minus discount. Null while the draft cannot be made. */
   computed: number | null;
+  /**
+   * Tax and count checks of the lines now (04 section 3.11), as scan warnings with the tax
+   * code. Empty when all agree or there is nothing to check.
+   */
+  taxWarnings: ScanWarning[];
+  /** The parts of the total, for the totals block. Null while the draft cannot be made. */
+  totals: ReviewTotals | null;
   titleError: 'title' | 'titleLong' | 'titleChars' | null;
   dateError: boolean;
   payerError: boolean;
@@ -342,17 +443,111 @@ export interface ReviewEvaluation {
   ready: boolean;
 }
 
+/** The parts of the receipt that the totals block states. All minor units. */
+export interface ReviewTotals {
+  /** Sum of the list prices of the items, before coupons. */
+  items: number;
+  /** Item count: the sum of the quantities. */
+  itemCount: number;
+  /** Coupons taken off the lines. */
+  coupons: number;
+  /** Receipt discount. */
+  discount: number;
+  /** The tax of the receipt, added or included. */
+  tax: number;
+  taxIncluded: boolean;
+  service: number;
+  tip: number;
+  /** What is paid: the printed total when the checks agree, else the sum of the lines. */
+  toPay: number;
+  /** Per tax group: code, rate, net of its lines, tax. */
+  groups: { code: string; rate: string | null; net: number; tax: number }[];
+}
+
 function parseOptional(text: string, currency: string) {
   return parseAmountText(text, currency, { allowZero: true, emptyIsZero: true });
+}
+
+/**
+ * The tax and count checks of core (`scanTaxWarnings`) on the lines as they are now. The line
+ * warning `tax_code_unknown` is left out: the chip of a line only offers codes of the table.
+ */
+function liveTaxWarnings(
+  input: ReceiptScanInput,
+  draft: ReceiptDraft,
+  groups: readonly { code: string; rate?: string; net_minor?: number; tax_minor?: number }[],
+  tax: number,
+): ScanWarning[] {
+  const scan: ScanDraft = {
+    currency: input.currency,
+    items: draft.lines.map((l) => ({
+      name: l.name,
+      quantity: l.quantity ?? 1,
+      unit_minor: null,
+      line_minor: l.price + (l.coupon ?? 0),
+      ...(l.tax_code === null || l.tax_code === undefined ? {} : { tax_code: l.tax_code }),
+      ...(l.coupon === undefined ? {} : { coupon_minor: l.coupon }),
+    })),
+    tax_minor: tax,
+    tax_included: draft.tax_included,
+    tip_minor: draft.tip,
+    discount_minor: draft.discount,
+    total_minor: draft.statedTotal,
+    ...(groups.length === 0 ? {} : { tax_groups: [...groups] }),
+    ...(draft.printedItemCount === undefined || draft.printedItemCount === null
+      ? {}
+      : { item_count: draft.printedItemCount }),
+    ...(draft.printedSavings === undefined || draft.printedSavings === null
+      ? {}
+      : { savings_minor: draft.printedSavings }),
+  };
+  return scanTaxWarnings(scan).filter((w) => w.code !== 'tax_code_unknown');
+}
+
+/** The parts of a draft for the totals block. */
+function totalsOf(draft: ReceiptDraft, toPay: number): ReviewTotals {
+  let items = 0;
+  let coupons = 0;
+  let itemCount = 0;
+  for (const l of draft.lines) {
+    items += l.price + (l.coupon ?? 0);
+    coupons += l.coupon ?? 0;
+    itemCount += l.quantity ?? 1;
+  }
+  const groups = (draft.tax_groups ?? []).map((g) => ({
+    code: g.code,
+    rate: g.rate,
+    net: draft.lines.reduce((n, l) => n + (l.tax_code === g.code ? l.price : 0), 0),
+    tax: g.amount,
+  }));
+  return {
+    items,
+    itemCount,
+    coupons,
+    discount: draft.discount,
+    tax: draft.tax,
+    taxIncluded: draft.tax_included,
+    service: draft.service,
+    tip: draft.tip,
+    toPay,
+    groups,
+  };
 }
 
 /** Checks every field of the review. Money maths is core's (`receiptDraftFromScan`). */
 export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEvaluation {
   const { currency } = state;
   const lineIssues: ReviewEvaluation['lineIssues'] = {};
-  const items: { name: string; quantity: number | null; line_minor: number }[] = [];
+  const items: {
+    name: string;
+    quantity: number | null;
+    line_minor: number;
+    coupon_minor?: number;
+    tax_code?: string;
+  }[] = [];
   let amountsOk = true;
 
+  const codes = new Set(taxCodesOf(state));
   for (const line of state.lines) {
     const issue: ReviewEvaluation['lineIssues'][string] = {};
     const price = parseAmountText(line.price, currency);
@@ -370,12 +565,57 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
       issue.quantity = true;
       amountsOk = false;
     }
-    if (issue.name || issue.price || issue.quantity) lineIssues[line.key] = issue;
+    let coupon = 0;
+    if (line.kind === 'item' && line.coupon.trim() !== '') {
+      const parsed = parseOptional(line.coupon, currency);
+      if (!parsed.ok) {
+        issue.coupon = { error: parsed.error, digits: parsed.digits };
+        amountsOk = false;
+      } else if (price.ok && parsed.amount > price.amount) {
+        issue.coupon = true;
+        amountsOk = false;
+      } else coupon = parsed.amount;
+    }
+    if (issue.name || issue.price || issue.quantity || issue.coupon) lineIssues[line.key] = issue;
     if (price.ok) {
+      const code = line.kind === 'item' && codes.has(line.taxCode) ? line.taxCode : null;
       items.push({
         name: line.name,
         quantity: q === '' || issue.quantity ? null : Number(q),
         line_minor: line.kind === 'discount' ? -price.amount : price.amount,
+        ...(coupon > 0 ? { coupon_minor: coupon } : {}),
+        ...(code === null ? {} : { tax_code: code }),
+      });
+    }
+  }
+
+  const groupIssues: ReviewEvaluation['groupIssues'] = {};
+  const groups: { code: string; rate?: string; net_minor?: number; tax_minor?: number }[] = [];
+  const seen = new Set<string>();
+  for (const g of state.taxGroups) {
+    const issue: ReviewEvaluation['groupIssues'][string] = {};
+    const code = normalizeTaxCode(g.code);
+    if (code === null || seen.has(code)) issue.code = true;
+    else seen.add(code);
+    const rate = g.rate.trim() === '' ? null : normalizeTaxRate(g.rate);
+    if (g.rate.trim() !== '' && rate === null) issue.rate = true;
+    let tax: number | null = null;
+    if (g.tax.trim() !== '') {
+      const parsed = parseOptional(g.tax, currency);
+      if (parsed.ok) tax = parsed.amount;
+      else issue.tax = { error: parsed.error, digits: parsed.digits };
+    } else if (rate === null && !issue.rate) {
+      issue.tax = { error: 'empty', digits: 0 };
+    }
+    if (issue.code || issue.rate || issue.tax) {
+      groupIssues[g.key] = issue;
+      amountsOk = false;
+    } else if (code !== null) {
+      groups.push({
+        code,
+        ...(rate === null ? {} : { rate }),
+        ...(g.printedNet === null ? {} : { net_minor: g.printedNet }),
+        ...(tax === null ? {} : { tax_minor: tax }),
       });
     }
   }
@@ -413,6 +653,15 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
         tip_minor: tip,
         discount_minor: 0,
         total_minor: total,
+        ...(groups.length === 0
+          ? {}
+          : {
+              // The printed net is only for the check below: with it core would tell codes
+              // again for lines that the person set to none.
+              tax_groups: groups.map(({ net_minor: _net, ...rest }) => rest),
+            }),
+        ...(state.printedItemCount === null ? {} : { item_count: state.printedItemCount }),
+        ...(state.printedSavings === null ? {} : { savings_minor: state.printedSavings }),
       }
     : null;
 
@@ -429,6 +678,9 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
     }
   }
   const computed = check === null ? null : check.computed;
+  const taxWarnings =
+    input === null || draft === null ? [] : liveTaxWarnings(input, draft, groups, tax);
+  const totals = draft === null || check === null ? null : totalsOf(draft, check.computed);
 
   const title = state.title.trim();
   let titleError: ReviewEvaluation['titleError'] = null;
@@ -457,7 +709,10 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
     (payers?.valid ?? true);
   return {
     lineIssues,
+    groupIssues,
     fieldIssues,
+    taxWarnings,
+    totals,
     input,
     draft,
     structure,
@@ -512,6 +767,19 @@ export function applyTotalFix(
 export type WarningPlace =
   'general' | 'currency' | 'tax' | 'service' | 'tip' | 'discount' | 'total';
 
+/**
+ * Codes of the tax checks that the review runs again on every edit (`ReviewEvaluation.taxWarnings`).
+ * The copy that came with the scan is out of date after an edit, so it is not shown.
+ */
+export const LIVE_TAX_WARNINGS: readonly ScanWarning['code'][] = [
+  'tax_groups_mismatch',
+  'tax_rate_mismatch',
+  'tax_group_net_mismatch',
+  'tax_group_empty',
+  'item_count_mismatch',
+  'savings_mismatch',
+];
+
 /** Which place shows a receipt level warning. */
 export function warningPlace(w: ScanWarning): WarningPlace {
   switch (w.code) {
@@ -519,9 +787,16 @@ export function warningPlace(w: ScanWarning): WarningPlace {
     case 'currency_unknown':
       return 'currency';
     case 'tax_included_unknown':
+    case 'tax_groups_mismatch':
+    case 'tax_rate_mismatch':
+    case 'tax_group_net_mismatch':
+    case 'tax_group_empty':
       return 'tax';
     case 'total_mismatch':
     case 'total_missing':
+    case 'total_excludes_tax':
+    case 'item_count_mismatch':
+    case 'savings_mismatch':
       return 'total';
     case 'amount_invalid':
       return w.field === undefined ? 'general' : w.field === 'tax' ? 'tax' : w.field;
