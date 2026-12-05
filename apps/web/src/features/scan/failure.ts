@@ -2,6 +2,7 @@ import {
   SCAN_BUSY_CODE,
   SCAN_IMAGE_DIMENSIONS_CODE,
   SCAN_QUOTA_CODE,
+  SCAN_TOO_MANY_PHOTOS_CODE,
   type ScanFailureReason,
 } from '@balance/schema';
 import { ApiError } from '../../api/client';
@@ -15,6 +16,10 @@ export type ScanFailure =
   | { kind: 'quota'; retryAfterSeconds: number | null; limit: number | null }
   | { kind: 'busy'; retryAfterSeconds: number | null }
   | { kind: 'too_large' }
+  /** Several photos that do not fit the limits of the server together, even made smaller. */
+  | { kind: 'photos_too_large' }
+  /** More photos than this server reads in one scan. */
+  | { kind: 'too_many_photos' }
   | { kind: 'not_image' }
   | { kind: 'timeout' }
   | { kind: 'runtime_unavailable' }
@@ -37,6 +42,8 @@ export const SCAN_FAILURE_KINDS: readonly ScanFailureKind[] = [
   'quota',
   'busy',
   'too_large',
+  'photos_too_large',
+  'too_many_photos',
   'not_image',
   'timeout',
   'runtime_unavailable',
@@ -109,6 +116,7 @@ export function failureFromApiError(error: unknown, limit: number | null = null)
     case 415:
       return { kind: 'not_image' };
     case 422:
+      if (error.code === SCAN_TOO_MANY_PHOTOS_CODE) return { kind: 'too_many_photos' };
       return error.code === SCAN_IMAGE_DIMENSIONS_CODE
         ? { kind: 'too_large' }
         : { kind: 'not_image' };

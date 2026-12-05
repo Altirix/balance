@@ -187,6 +187,7 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
         : [],
       suggestServer: s.suggestServer === true,
       merge: mergeOf(s.merge),
+      serverPhotos: wholeOrNull(s.serverPhotos) ?? 0,
       // The photo is not kept with the draft, so the choice is off after a reload.
       keepPhoto: false,
       title: s.title,

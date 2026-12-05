@@ -152,6 +152,8 @@ export interface ReviewState {
   suggestServer: boolean;
   /** Set when the lines came from several photos of one receipt. Null otherwise. */
   merge: ReviewMerge | null;
+  /** Photos the server read for this draft. 0 when the draft did not come from the server. */
+  serverPhotos: number;
   keepPhoto: boolean;
   title: string;
   date: string;
@@ -198,6 +200,7 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     notes: [],
     suggestServer: false,
     merge: null,
+    serverPhotos: 0,
     keepPhoto: false,
     title: '',
     date: defaults.date,

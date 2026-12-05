@@ -87,6 +87,8 @@ interface ReviewViewProps {
   onTryServer?: (() => void) | undefined;
   /** The photos of the receipt with their buttons (on-device scan). Null when none is in memory. */
   photos?: ReactNode;
+  /** True when the server sends photos on to the hosted provider. Changes the words only. */
+  hosted?: boolean;
 }
 
 /** Warnings of the scan for one place, as plain text with a fixed sentence for each code. */
@@ -144,6 +146,7 @@ export function ReviewView({
   onStartOver,
   onTryServer,
   photos = null,
+  hosted = false,
 }: ReviewViewProps) {
   const r = t.scan.review;
   const navigate = useNavigate();
@@ -293,8 +296,13 @@ export function ReviewView({
         </p>
         {state.scanned ? (
           <p className="field__hint" data-testid="scan-path">
-            {state.source === 'device' ? r.pathDevice : r.pathServer}
+            {state.source === 'device' ? r.pathDevice : hosted ? r.pathServerHosted : r.pathServer}
           </p>
+        ) : null}
+        {state.source === 'server' && state.serverPhotos > 1 ? (
+          <h2 className="card__title" data-testid="scan-server-photos">
+            {t.scan.stitch.serverPhotos(state.serverPhotos)}
+          </h2>
         ) : null}
         {state.merge !== null ? (
           <MergeSummary
@@ -303,7 +311,7 @@ export function ReviewView({
           />
         ) : null}
         {photos}
-        {state.merge !== null && photos === null ? (
+        {(state.merge !== null || state.serverPhotos > 1) && photos === null ? (
           <p className="field__hint" data-testid="scan-photos-gone">
             {t.scan.stitch.gone}
           </p>
@@ -347,7 +355,9 @@ export function ReviewView({
             >
               {r.tryServer}
             </button>
-            <p className="field__hint">{r.tryServerHint}</p>
+            <p className="field__hint" data-testid="scan-try-server-hint">
+              {hosted ? r.tryServerHintHosted : r.tryServerHint}
+            </p>
           </div>
         ) : null}
         {restored ? <Notice role="status">{r.restored}</Notice> : null}

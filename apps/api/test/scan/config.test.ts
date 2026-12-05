@@ -244,12 +244,7 @@ describe('parseScanConfig, provider choice', () => {
   });
 
   it('does not ignore a key of the other provider', () => {
-    for (const key of [
-      'SCAN_RUNTIME_URL',
-      'SCAN_MODEL',
-      'SCAN_API_KEY',
-      'SCAN_LOCAL_MAX_PHOTOS',
-    ]) {
+    for (const key of ['SCAN_RUNTIME_URL', 'SCAN_MODEL', 'SCAN_API_KEY', 'SCAN_LOCAL_MAX_PHOTOS']) {
       const r = read({ ...HOSTED, [key]: 'x' });
       expect(r.config).toBeNull();
       expect(r.issues.join()).toContain(`${key} is set but SCAN_PROVIDER is anthropic`);

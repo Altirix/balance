@@ -82,7 +82,11 @@ describe('createOpenAiRuntime request', () => {
     await runtime.infer(photos, signal());
     expect(calls).toHaveLength(1);
     const parts = calls[0]?.body.messages[1].content;
-    expect(parts.map((p: { type: string }) => p.type)).toEqual(['image_url', 'image_url', 'image_url']);
+    expect(parts.map((p: { type: string }) => p.type)).toEqual([
+      'image_url',
+      'image_url',
+      'image_url',
+    ]);
     expect(parts.map((p: { image_url: { url: string } }) => p.image_url.url)).toEqual(
       photos.map((p) => `data:${p.mime};base64,${Buffer.from(p.bytes).toString('base64')}`),
     );

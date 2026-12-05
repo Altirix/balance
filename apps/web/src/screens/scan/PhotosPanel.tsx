@@ -15,6 +15,8 @@ interface PhotosPanelProps {
   onAdd: (files: File[]) => void;
   onRetake: (id: string, file: File) => void;
   onRemove: (id: string) => void;
+  /** Set on a draft that the server read: a change sends all the photos again. */
+  server?: { hosted: boolean };
 }
 
 /**
@@ -31,6 +33,7 @@ export function PhotosPanel({
   onAdd,
   onRetake,
   onRemove,
+  server,
 }: PhotosPanelProps) {
   const s = t.scan.stitch;
   const camera = useRef<HTMLInputElement>(null);
@@ -104,6 +107,11 @@ export function PhotosPanel({
         })}
       </ol>
       <p className="field__hint">{s.tip}</p>
+      {server === undefined ? null : (
+        <p className="field__hint" data-testid="scan-photos-resend">
+          {s.serverResend(server.hosted)}
+        </p>
+      )}
       {notice !== null ? (
         <Notice tone="error" role="alert">
           {notice}

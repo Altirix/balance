@@ -36,6 +36,17 @@ describe('getScanStatus', () => {
     expect(init.headers).not.toHaveProperty('Authorization');
   });
 
+  it('reads the provider and the photo limits, and an older server without them', async () => {
+    const many = { ...ENABLED, provider: 'anthropic', max_photos: 12, max_total_image_bytes: 12e6 };
+    mockFetch(() => json(many));
+    expect(await getScanStatus()).toEqual(many);
+    const one = { ...ENABLED, provider: 'ollama', max_photos: 1, max_total_image_bytes: 2_097_152 };
+    mockFetch(() => json(one));
+    expect(await getScanStatus()).toEqual(one);
+    mockFetch(() => json({ ...ENABLED, max_photos: 99 }));
+    expect((await failure(() => getScanStatus())).code).toBe('invalid_response');
+  });
+
   it('reads the disabled answer', async () => {
     mockFetch(() => json({ enabled: false }));
     expect(await getScanStatus()).toEqual({ enabled: false });
@@ -71,6 +82,40 @@ describe('startScan', () => {
       [PIN_GRANT_HEADER]: 'grant-value',
       'Content-Type': 'image/webp',
     });
+  });
+
+  it('posts several photos as one multipart form, a part named photo each, in order', async () => {
+    const fetchMock = mockFetch(() => json({ job_id: JOB_ID, status: 'queued' }, 202));
+    const parts = [
+      { blob: new Blob(['top'], { type: 'image/webp' }), mime: 'image/webp' as const },
+      { blob: new Blob(['middle'], { type: 'image/jpeg' }), mime: 'image/jpeg' as const },
+      { blob: new Blob(['bottom'], { type: 'image/png' }), mime: 'image/png' as const },
+    ];
+    await startScan('group-1', AUTH, parts);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/v1/groups/group-1/scan');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeInstanceOf(FormData);
+    const form = init.body as FormData;
+    expect([...form.keys()]).toEqual(['photo', 'photo', 'photo']);
+    const files = form.getAll('photo') as File[];
+    expect(files.map((f) => f.type)).toEqual(['image/webp', 'image/jpeg', 'image/png']);
+    expect(await Promise.all(files.map((f) => f.text()))).toEqual(['top', 'middle', 'bottom']);
+    // The browser writes the multipart type with its boundary: it must not be set here.
+    const headers = init.headers as Record<string, string>;
+    expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('content-type');
+    expect(headers).toMatchObject({
+      Authorization: 'Bearer tok-secret-value',
+      [PIN_GRANT_HEADER]: 'grant-value',
+    });
+  });
+
+  it('keeps one photo in a list as the raw image', async () => {
+    const fetchMock = mockFetch(() => json({ job_id: JOB_ID, status: 'queued' }, 202));
+    await startScan('g', AUTH, [upload]);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.body).toBe(upload.blob);
+    expect(init.headers).toMatchObject({ 'Content-Type': 'image/webp' });
   });
 
   it('keeps the code and Retry-After of a quota refusal', async () => {

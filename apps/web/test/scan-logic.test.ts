@@ -20,7 +20,10 @@ import {
 } from '../src/features/scan/failure';
 import {
   prepareScanImage,
+  prepareScanImages,
   runScan,
+  scanMaxPhotos,
+  scanMaxTotalBytes,
   type ScanLimits,
   type ScanRunDeps,
 } from '../src/features/scan/run';
@@ -203,6 +206,74 @@ describe('prepareScanImage', () => {
   });
 });
 
+describe('prepareScanImages (several photos)', () => {
+  const MANY: ScanLimits = {
+    ...LIMITS,
+    provider: 'anthropic',
+    max_photos: 12,
+    max_total_image_bytes: 3_000_000,
+  };
+  const sized = (bytes: number): PreparedImage => ({
+    blob: new Blob(['x']),
+    width: 10,
+    height: 10,
+    bytes,
+    mime: 'image/webp',
+    sha256: 'a'.repeat(64),
+  });
+  const files = (n: number) => Array.from({ length: n }, (_, i) => new Blob([`p${i}`]));
+
+  it('reads the limits of the server, and treats a missing answer as one photo', () => {
+    expect(scanMaxPhotos(MANY)).toBe(12);
+    expect(scanMaxPhotos({ ...MANY, max_photos: 4 })).toBe(4);
+    expect(scanMaxPhotos(LIMITS)).toBe(1);
+    expect(scanMaxTotalBytes(MANY)).toBe(3_000_000);
+    expect(scanMaxTotalBytes(LIMITS)).toBe(2_000_000);
+  });
+
+  it('keeps the order and does not shrink when all photos fit', async () => {
+    const prepare = vi.fn((f: Blob) => Promise.resolve(sized(f.size * 100_000)));
+    const out = await prepareScanImages(files(3), MANY, prepare);
+    expect(out.shrunk).toBe(false);
+    expect(out.uploads).toHaveLength(3);
+    expect(prepare).toHaveBeenCalledTimes(3);
+    expect(prepare).toHaveBeenCalledWith(expect.anything(), { maxSide: 2048 });
+  });
+
+  it('shrinks all photos while they are too big together, and says it did', async () => {
+    const sides: number[] = [];
+    const prepare = vi.fn((_f: Blob, o: { maxSide: number }) => {
+      sides.push(o.maxSide);
+      // 4 photos: 900 kB each at 2048 (3.6 MB), 600 kB each at 1536 (2.4 MB).
+      return Promise.resolve(sized(o.maxSide > 1600 ? 900_000 : 600_000));
+    });
+    const out = await prepareScanImages(files(4), MANY, prepare);
+    expect(out.shrunk).toBe(true);
+    expect(sides).toEqual([2048, 2048, 2048, 2048, 1536, 1536, 1536, 1536]);
+  });
+
+  it('shrinks when one photo is over the size of one photo', async () => {
+    const prepare = vi.fn((_f: Blob, o: { maxSide: number }) =>
+      Promise.resolve(sized(o.maxSide > 1600 ? 2_500_000 : 500_000)),
+    );
+    const out = await prepareScanImages(files(2), MANY, prepare);
+    expect(out.shrunk).toBe(true);
+  });
+
+  it('gives up with too-large when no readable size fits', async () => {
+    const prepare = vi.fn(() => Promise.resolve(sized(1_900_000)));
+    await expect(prepareScanImages(files(3), MANY, prepare)).rejects.toMatchObject({
+      code: 'too-large',
+    });
+  });
+
+  it('passes other image errors on', async () => {
+    await expect(
+      prepareScanImages(files(2), MANY, () => Promise.reject(new ImageError('not-image'))),
+    ).rejects.toMatchObject({ code: 'not-image' });
+  });
+});
+
 describe('runScan', () => {
   const AUTH = { token: 't', grant: null };
   const image = new Blob(['x']);
@@ -242,7 +313,7 @@ describe('runScan', () => {
         {
           groupId: 'g',
           auth: AUTH,
-          file: image,
+          files: [image],
           limits: LIMITS,
           signal: controller.signal,
           onStage: (s) => stages.push(s),
@@ -313,6 +384,122 @@ describe('runScan', () => {
       start: () => Promise.reject(new ApiError('network', 0, 'network')),
     });
     expect(await offline.run()).toEqual({ kind: 'failed', failure: { kind: 'offline' } });
+  });
+
+  it('sends several photos as one list in order, and one photo as one upload', async () => {
+    const many = setup([doneJob(restaurantDraft()) as ScanJobResponse]);
+    const photos = [new Blob(['1']), new Blob(['2']), new Blob(['3'])];
+    const limits = { ...LIMITS, max_photos: 3, max_total_image_bytes: 6_000_000 };
+    const prepared: string[] = [];
+    const out = await runScan(
+      {
+        groupId: 'g',
+        auth: AUTH,
+        files: photos,
+        limits,
+        signal: many.controller.signal,
+        onStage: () => undefined,
+      },
+      {
+        ...many.deps,
+        prepare: (f) => {
+          prepared.push(String(f.size));
+          return Promise.resolve({
+            blob: f,
+            width: 1,
+            height: 1,
+            bytes: 10,
+            mime: 'image/webp',
+            sha256: 'a'.repeat(64),
+          });
+        },
+      },
+    );
+    expect(out).toMatchObject({ kind: 'done', shrunk: false });
+    expect(many.deps.start).toHaveBeenCalledTimes(1);
+    const sent = vi.mocked(many.deps.start as NonNullable<ScanRunDeps['start']>).mock.calls[0]?.[2];
+    expect(Array.isArray(sent) && sent.map((u) => u.blob)).toEqual(photos);
+
+    const one = setup([doneJob(restaurantDraft()) as ScanJobResponse]);
+    await one.run();
+    const single = vi.mocked(one.deps.start as NonNullable<ScanRunDeps['start']>).mock
+      .calls[0]?.[2];
+    expect(Array.isArray(single)).toBe(false);
+  });
+
+  it('refuses more photos than the server reads, before any request', async () => {
+    const { deps, controller } = setup([]);
+    const run = (files: Blob[], limits: ScanLimits) =>
+      runScan(
+        {
+          groupId: 'g',
+          auth: AUTH,
+          files,
+          limits,
+          signal: controller.signal,
+          onStage: () => undefined,
+        },
+        deps,
+      );
+    expect(await run([image, image], LIMITS)).toEqual({
+      kind: 'failed',
+      failure: { kind: 'too_many_photos' },
+    });
+    expect(await run([image, image, image], { ...LIMITS, max_photos: 2 })).toEqual({
+      kind: 'failed',
+      failure: { kind: 'too_many_photos' },
+    });
+    expect(await run([], LIMITS)).toMatchObject({ kind: 'failed' });
+    expect(deps.start).not.toHaveBeenCalled();
+  });
+
+  it('says the photos are too big together, for several photos only', async () => {
+    const limits = { ...LIMITS, max_photos: 3 };
+    const big = setup([], {
+      prepare: () =>
+        Promise.resolve({
+          blob: image,
+          width: 1,
+          height: 1,
+          bytes: 1_900_000,
+          mime: 'image/webp',
+          sha256: 'a'.repeat(64),
+        }),
+    });
+    const make = (files: Blob[]) =>
+      runScan(
+        {
+          groupId: 'g',
+          auth: AUTH,
+          files,
+          limits,
+          signal: big.controller.signal,
+          onStage: () => undefined,
+        },
+        big.deps,
+      );
+    expect(await make([image, image, image])).toEqual({
+      kind: 'failed',
+      failure: { kind: 'photos_too_large' },
+    });
+    // A server answer 413 for several photos gets the same words.
+    const refused = setup([], { start: () => Promise.reject(http(413, 'scan_image_too_large')) });
+    const out = await runScan(
+      {
+        groupId: 'g',
+        auth: AUTH,
+        files: [image, image],
+        limits,
+        signal: refused.controller.signal,
+        onStage: () => undefined,
+      },
+      refused.deps,
+    );
+    expect(out).toEqual({ kind: 'failed', failure: { kind: 'photos_too_large' } });
+    // And the server's own count refusal maps to its words.
+    expect(failureFromApiError(http(422, 'scan_too_many_photos'))).toEqual({
+      kind: 'too_many_photos',
+    });
   });
 
   it('maps an image the pipeline refuses', async () => {

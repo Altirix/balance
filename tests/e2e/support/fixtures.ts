@@ -1,5 +1,5 @@
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
-import type { ScanControl, TickResult } from '../harness/control-server.ts';
+import type { ScanCall, ScanControl, TickResult } from '../harness/control-server.ts';
 import { ENV_API_URL, ENV_BASE_URL, ENV_CONTROL_URL } from '../harness/paths.ts';
 
 /** Phone viewport of every device. */
@@ -54,6 +54,8 @@ interface Fixtures {
    * that turns the scan on should be the only one that reads the scan state.
    */
   setScan: (control: ScanControl) => Promise<void>;
+  /** The photos (types and byte sizes) of each scan that the fake runtime read since `setScan`. */
+  scanCalls: () => Promise<ScanCall[]>;
 }
 
 function required(name: string): string {
@@ -117,6 +119,17 @@ export const test = base.extend<Fixtures>({
     };
     await use(send);
     await send({ on: false });
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  scanCalls: async ({}, use) => {
+    const control = required(ENV_CONTROL_URL);
+    await use(async () => {
+      const response = await fetch(`${control}/scan`);
+      if (!response.ok)
+        throw new Error(`reading the fake scan failed with status ${response.status}`);
+      return ((await response.json()) as { calls: ScanCall[] }).calls;
+    });
   },
 
   watch: [

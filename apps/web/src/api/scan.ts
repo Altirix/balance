@@ -53,9 +53,10 @@ export interface ScanUpload {
  * own image type. The browser writes the multipart `Content-Type` with its boundary, so it is not
  * set here.
  */
-function uploadRequest(
-  uploads: readonly ScanUpload[],
-): { headers: Record<string, string>; body: BodyInit } {
+function uploadRequest(uploads: readonly ScanUpload[]): {
+  headers: Record<string, string>;
+  body: BodyInit;
+} {
   const [only] = uploads;
   if (uploads.length === 1 && only !== undefined) {
     return { headers: { 'Content-Type': only.mime }, body: only.blob };
