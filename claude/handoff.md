@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `docs/00-decisions.md` (source of truth) and `claude/build-plan.md` (all units). Humans read `docs/README.md`.
 
-Last update: 2026-12-05, open item round after M5 verified. No milestone and no agent is in flight.
+Last update: 2026-12-05, docs tidy, README, custom categories and budgets verified. No agent is in flight.
 
 ## 1. Where the work is
 
@@ -129,7 +129,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact                | Detail                                                                                                                            |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Last full green run | 2026-12-05, open item round: 3370 unit tests in 242 files; 41 of 41 end-to-end with `--workers=1`.                                |
+| Last full green run | 2026-12-05: 3402 unit tests in 245 files; 42 of 42 end-to-end with `--workers=1`.                                                 |
 | One package         | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`).                                                          |
 | Timing tests        | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load        | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`.          |

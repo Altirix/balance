@@ -1,13 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  DEFAULT_CATEGORIES,
   MAX_ITEM_LABEL_LENGTH,
   MAX_TITLE_LENGTH,
   MAX_YEAR,
   MIN_YEAR,
   type ScanWarning,
 } from '@balance/schema';
+import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { baseTotalOf } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
@@ -623,26 +623,13 @@ export function ReviewView({
               onChange={(payers: PayersDraft) => set({ payers })}
             />
           ) : null}
-          <fieldset className="fieldset">
-            <legend className="fieldset__legend">{r.category}</legend>
-            <div className="chip-row">
-              {DEFAULT_CATEGORIES.map((c) => (
-                <label key={c.id} className="chip chip--choice">
-                  <input
-                    type="radio"
-                    className="chip__input"
-                    name="scan-category"
-                    value={c.entityId}
-                    checked={state.categoryId === c.entityId}
-                    onChange={() => set({ categoryId: c.entityId })}
-                  />
-                  <span className="chip__label">
-                    <span aria-hidden="true">{c.icon}</span> {c.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <CategoryPicker
+            legend={r.category}
+            name="scan-category"
+            state={ctx.state}
+            value={state.categoryId}
+            onChange={(categoryId) => set({ categoryId })}
+          />
           {photo !== null ? (
             <Switch
               label={r.keepPhoto}
