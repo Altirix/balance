@@ -72,7 +72,10 @@ describe('activity: item names in sentences', () => {
     const first = DINNER_SCAN.items[0];
     const d = dinner({
       ...DINNER_SCAN,
-      items: [{ ...(first as (typeof DINNER_SCAN.items)[number]), name: hebrew }, ...DINNER_SCAN.items.slice(1)],
+      items: [
+        { ...(first as (typeof DINNER_SCAN.items)[number]), name: hebrew },
+        ...DINNER_SCAN.items.slice(1),
+      ],
     });
     tap(d, 'Ana', 1, [[hebrew, 'Ana']]);
     expect(model(d).entries[0]?.lines).toEqual([`Ana chose \u2068${hebrew}\u2069`]);

@@ -119,12 +119,7 @@ export function LineRow(props: LineRowProps) {
         {on ? s.tapRemove(chosen.name) : s.tapAdd(chosen.name)}
       </span>
       {open ? (
-        <div
-          id={panelId}
-          role="group"
-          aria-label={s.sharesGroup(item)}
-          className="assign-shares"
-        >
+        <div id={panelId} role="group" aria-label={s.sharesGroup(item)} className="assign-shares">
           <p className="field__hint">{s.sharesHint}</p>
           <ul className="assign-shares__list">
             {members.map((m) => {

@@ -1,5 +1,6 @@
 /** Right to left letters or direction controls in a name. */
-const RTL_OR_CONTROL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+const RTL_OR_CONTROL =
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
 
 /**
  * An item name is text that a member typed (or a reader found). Put between direction isolates

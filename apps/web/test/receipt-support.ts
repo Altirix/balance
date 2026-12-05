@@ -96,6 +96,7 @@ export async function seedReceipt(
     assigned?:
       Assignment | ((g: { ana: string; ben: string; chloe: string; dan: string }) => Assignment);
     date?: string;
+    scan?: ReceiptScanInput;
   } = {},
 ) {
   const g = await seedWithDan();
