@@ -103,9 +103,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     first === undefined ||
     first.type !== 'group.created' ||
     String(first.entity_id) !== String(file.group.id) ||
-    first.payload.name !== file.group.name ||
-    first.payload.base_currency !== file.group.base_currency ||
-    first.payload.time_zone !== file.group.time_zone
+    first.payload.base_currency !== file.group.base_currency
   ) {
     return { ok: false, code: 'invalid' };
   }
@@ -185,6 +183,13 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
   const view = applyPending(emptyState(file.group.id), [...ordered, ...replay]);
   if (view.failed.length > 0) return { ok: false, code: 'replay' };
   const state = view.state;
+  // The group data at the top of the file is the data at the end of the log (`group.updated`).
+  if (
+    state.group?.data.name !== file.group.name ||
+    state.group.data.time_zone !== file.group.time_zone
+  ) {
+    return { ok: false, code: 'invalid' };
+  }
   const balances = computeBalances(state);
   if (!sameBalances(balances, file.balances)) return { ok: false, code: 'balances' };
 

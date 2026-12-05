@@ -63,11 +63,17 @@ export const IMPORT_BUSY_WAIT_MS = 500;
 /** Interval at which the import screen reads the number of waiting events, in milliseconds. */
 export const IMPORT_PROGRESS_MS = 400;
 
-/** Bits of the hash that make the random part of a mapped ID: 60, the room a UUIDv7 leaves. */
-export const MAPPED_ID_RANDOM_HEX_DIGITS = 15;
+/** Hex digits of a mapped ID after the prefix that is kept: 3 after the variant, then 12. */
+export const MAPPED_ID_TAIL_HEX_DIGITS = 15;
+
+/** Length of the part of an ID that a mapped ID keeps: 48-bit time, version, and variant. */
+export const MAPPED_ID_KEPT_LENGTH = 20;
+
+/**
+ * Bits of the hashed start of each tail. The tail has 60 bits, so 50 bits of hash leave 10 bits
+ * of room for the ranks of the IDs that share one prefix.
+ */
+export const MAPPED_ID_BASE_BITS = 50;
 
 /** Prefix of the text that is hashed to map an ID, so no other hash use shares the input. */
 export const ID_MAP_DOMAIN = 'balance-import-v1';
-
-/** Seed words of the ID hash, so a rare clash can be solved by a second try. */
-export const ID_MAP_MAX_ATTEMPTS = 8;

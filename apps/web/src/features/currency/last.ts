@@ -22,3 +22,12 @@ export function saveLastCurrency(groupId: string, code: string): void {
     // Not worth an error: the choice is a convenience.
   }
 }
+
+/** Forget the last currency of a group: the group left this device or was deleted. */
+export function forgetLastCurrency(groupId: string): void {
+  try {
+    window.localStorage.removeItem(keyOf(groupId));
+  } catch {
+    // Storage may be blocked. Then nothing was stored either.
+  }
+}

@@ -17,6 +17,7 @@ import {
   STREAM_STABLE_MS,
 } from './constants';
 import { createGroupLock, LockLostError, type LockMode } from './lock';
+import { forgetDeletedGroup } from '../group/deleted';
 import { recoverCredentials } from '../group/security';
 import { isWaiting, loadGroupOutbox } from './outbox';
 import { GroupGoneError, LogMismatchError, pullToHead, SeqGapError, type PullFn } from './pull';
@@ -48,6 +49,11 @@ export interface EngineStatus {
   /** The server refused the group token (401 or 403). The engine stopped. */
   linkInvalid: boolean;
   /**
+   * The group was deleted (410 `group_deleted`, D27, O3). The engine stopped and removed the
+   * group and its data from this device.
+   */
+  deleted: boolean;
+  /**
    * The group has a PIN and this device holds no valid grant (403 `pin_required`), for example
    * after a member changed the PIN. The engine stopped; the outbox waits. Entering the PIN
    * stores a new grant, which restarts sync.
@@ -65,7 +71,8 @@ export interface EngineStatus {
 }
 
 /** How one run ended. */
-export type RunResult = 'done' | 'busy' | 'failed' | 'offline' | 'stopped' | 'link-invalid';
+export type RunResult =
+  'done' | 'busy' | 'failed' | 'offline' | 'stopped' | 'link-invalid' | 'deleted';
 
 /**
  * What starts a run. Every trigger but `periodic`, `backoff` and `notice` starts the retry count
@@ -121,6 +128,11 @@ export interface SyncEngineOptions {
    * sync/rates.ts). It must not throw. None by default; `startSync` passes `createRateHook()`.
    */
   afterPull?: AfterPullHook;
+  /**
+   * Called once when the server says the group was deleted (410 `group_deleted`). Default:
+   * `forgetDeletedGroup`, which removes the group and its data from this device.
+   */
+  onDeleted?: (groupId: string) => Promise<void>;
 }
 
 /** Sync engine of one group (02 Architecture section 3). Framework-free. */
@@ -140,10 +152,13 @@ export interface SyncEngine {
   dismissClockNotice(): Promise<void>;
 }
 
-function classify(err: unknown): SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | null {
+function classify(
+  err: unknown,
+): SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | 'deleted' | null {
   if (err instanceof ApiError) {
     if (err.kind === 'network') return 'network';
     if (err.kind === 'response') return 'response';
+    if (err.isGroupDeleted) return 'deleted';
     if (err.isPinRequired) return 'pin';
     if (err.status === 401 || err.status === 403) return 'link';
     return 'server';
@@ -191,6 +206,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const target = options.target === undefined ? globalThis.window : options.target;
   const report = options.reportStatus ?? true;
   const lock = createGroupLock(db, groupId, { mode: options.lockMode ?? 'auto', now });
+  const onDeleted = options.onDeleted ?? ((g: string) => forgetDeletedGroup(g, db));
   const openStream: StreamFn | null =
     options.stream === undefined ? (g, a, signal) => openGroupStream(g, a, signal) : options.stream;
 
@@ -202,6 +218,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     problem: null,
     error: false,
     linkInvalid: false,
+    deleted: false,
     pinRequired: false,
     nextRetryAt: null,
     clockAhead: false,
@@ -282,6 +299,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   async function runOnce(): Promise<RunResult> {
     if (stopped) return 'stopped';
+    if (status.get().deleted) return 'deleted';
     if (status.get().linkInvalid || status.get().pinRequired) {
       patch({ error: true });
       return 'link-invalid';
@@ -337,6 +355,14 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     } catch (err) {
       const kind = classify(err);
       if (kind === null) throw err;
+      if (kind === 'deleted') {
+        // The group is gone for good (D27, O3). Stop, then remove it from this device. Unsent
+        // changes go too: the server can never take them.
+        patch({ deleted: true, error: false, problem: null });
+        stop();
+        await onDeleted(groupId).catch(() => undefined);
+        return 'deleted';
+      }
       if (kind === 'link' || kind === 'pin') {
         // A rotation or PIN change of this device may have gone through with its answer lost.
         // Then the saved new pair works: use it and run again. Nothing in the outbox changes.
@@ -546,7 +572,12 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     const lived = openedAt === null ? 0 : now() - openedAt;
     streamFailures = lived >= STREAM_STABLE_MS ? 0 : streamFailures + 1;
     // Not after a plain network failure before the stream opened: the pull would fail as well.
-    if (openedAt !== null || refusal?.status === 401 || refusal?.status === 403) {
+    if (
+      openedAt !== null ||
+      refusal?.status === 401 ||
+      refusal?.status === 403 ||
+      refusal?.status === 410
+    ) {
       requestSync('notice');
     }
     const wait = Math.max(

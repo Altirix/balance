@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
+import { useDeletedNotice } from '../group/deleted';
 import { useGroupSession } from '../group/session';
 
 /**
@@ -8,11 +9,14 @@ import { useGroupSession } from '../group/session';
  */
 export function RequireMember() {
   const session = useGroupSession();
+  // A group deleted while open (D27, O3) vanishes from the device: say so instead of a blank start.
+  const deleted = useDeletedNotice();
   switch (session.status) {
     case 'loading':
       return null;
     case 'none':
-      return <Navigate to="/" replace />;
+      if (deleted === undefined) return null;
+      return <Navigate to={deleted ? '/deleted' : '/'} replace />;
     case 'no-member':
       return <Navigate to="/who" replace />;
     case 'ready':

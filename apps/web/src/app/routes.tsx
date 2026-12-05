@@ -8,6 +8,7 @@ import {
   CreateGroup,
   DeletedView,
   EditExpense,
+  GroupDeleted,
   ExpenseDetail,
   Expenses,
   GroupHome,
@@ -44,6 +45,8 @@ export const routes: RouteObject[] = [
       { path: '/who', element: <WhoAreYou /> },
       // Enter the group PIN again after a PIN change (D03).
       { path: '/unlock', element: <Unlock /> },
+      // The group was deleted (D27, O3). Its data is already gone from this device.
+      { path: '/deleted', element: <GroupDeleted /> },
       // Restore a group from a JSON export. It makes a new group, so it needs no group (F13).
       { path: '/import', element: <JsonImport /> },
     ],

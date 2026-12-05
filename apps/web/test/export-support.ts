@@ -1,12 +1,17 @@
 import {
   applyEvent,
   convertExpenseLines,
+  convertMinor,
   currentEntityVersion,
   emptyState,
+  parseRate,
   stampEvent,
   type ProjectionState,
 } from '@balance/core';
 import { ClientEvent, DEFAULT_CATEGORIES, newId, type StoredEvent } from '@balance/schema';
+import { setActiveGroupId } from '../src/db/identity';
+import { saveGroup } from '../src/group/local';
+import { TOKEN } from './helpers';
 
 /** Default category IDs the tests use. */
 export const FOOD = DEFAULT_CATEGORIES[0]?.entityId as string;
@@ -203,13 +208,15 @@ export class LogMaker {
     const id = newId();
     const baseCurrency = this.state.group?.data.base_currency ?? 'GBP';
     const currency = input.currency ?? baseCurrency;
+    const rate = input.rate ?? '1';
     this.add(id, 'settlement.created', 'settlement', {
       from_member_id: input.from,
       to_member_id: input.to,
       amount: input.amount,
       currency,
-      rate: input.rate ?? '1',
-      base_amount: input.baseAmount ?? input.amount,
+      rate,
+      base_amount:
+        input.baseAmount ?? convertMinor(input.amount, parseRate(rate), currency, baseCurrency),
       settled_date: input.date ?? '2026-01-20',
       method: 'manual',
       note: input.note ?? null,
@@ -453,4 +460,33 @@ export function richLog(): RichLog {
   log.add(batch2, 'batch.rolled_back', 'batch', { target_batch_id: batch2 });
 
   return { log, ana, ben, chloe, expenseIds, categoryId, attachmentId, batchId };
+}
+
+/** Puts a made log on this device as the active group, with `memberId` selected. */
+export async function seedLog(log: LogMaker, memberId: string, token = TOKEN): Promise<void> {
+  await saveGroup({
+    groupId: log.groupId,
+    token,
+    name: log.state.group?.data.name ?? '',
+    baseCurrency: log.state.group?.data.base_currency ?? 'GBP',
+    events: log.events,
+    cursorSeq: log.events.length,
+    selectedMemberId: memberId,
+  });
+  await setActiveGroupId(log.groupId);
+}
+
+/** Bytes of a Blob. jsdom has no `Blob.stream`, so this reads with a `FileReader`. */
+export function blobBytes(blob: Blob): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(new Error('read failed'));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+/** Text of a Blob with the byte order mark kept, as a spreadsheet would see the file. */
+export async function blobText(blob: Blob): Promise<string> {
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(await blobBytes(blob));
 }

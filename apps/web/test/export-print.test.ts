@@ -1,0 +1,125 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { buildPrintModel, downloadText, REVOKE_DELAY_MS } from '../src/features/export';
+import { LogMaker, blobBytes, richLog } from './export-support';
+
+describe('print model', () => {
+  it('holds the group name, balances, transfers, expenses, and category totals', () => {
+    const { log, ana, ben, chloe } = richLog();
+    const model = buildPrintModel(log.state, { from: null, to: null }, '2026-12-05');
+    expect(model.groupName).toBe('Rich flat 2026');
+    expect(model.currency).toBe('GBP');
+    expect(model.madeOn).toBe('Made on 2026-12-05');
+    expect(model.balances.map((b) => b.name)).toEqual(['Ana', 'Ben', 'Chloe']);
+    expect(model.balances.reduce((sum, b) => sum + b.amount, 0)).toBe(0);
+    // Transfers settle every balance.
+    const net = new Map<string, number>(
+      [ana, ben, chloe].map((id) => [log.state.members[id]?.data.name as string, 0]),
+    );
+    for (const t of model.transfers) {
+      net.set(t.from, (net.get(t.from) ?? 0) + t.amount);
+      net.set(t.to, (net.get(t.to) ?? 0) - t.amount);
+    }
+    for (const b of model.balances) expect((net.get(b.name) ?? 0) + b.amount).toBe(0);
+    expect(model.transfers.length).toBeGreaterThan(0);
+    expect(model.transfers[0]?.text).toMatch(/^\w+ pays \w+ £\d/);
+  });
+
+  it('lists live expenses by date, marks refunds and foreign amounts, and leaves out deleted ones', () => {
+    const { log } = richLog();
+    const model = buildPrintModel(log.state, { from: null, to: null }, '2026-12-05');
+    const titles = model.expenses.map((e) => e.title);
+    expect(titles).not.toContain('Deleted');
+    expect(titles).toContain('Restored');
+    expect(titles).not.toContain('Mistake');
+    const dates = model.expenses.map((e) => e.date);
+    expect(dates).toEqual([...dates].sort());
+    const sushi = model.expenses.find((e) => e.title === 'Sushi');
+    expect(sushi?.amountText).toBe('JPY 4,500');
+    expect(sushi?.baseText).toMatch(/^GBP /);
+    const taxi = model.expenses.find((e) => e.title === 'Taxi');
+    expect(taxi?.amountText).toBe('KWD 12.345');
+    expect(model.expenses.find((e) => e.title === 'Refund')?.refund).toBe(true);
+    const dinner = model.expenses.find((e) => e.title.startsWith('Dinner'));
+    expect(dinner?.paidBy).toBe('Ana; Ben');
+    expect(dinner?.baseText).toBe('');
+  });
+
+  it('follows the date range for expenses and categories, not for balances', () => {
+    const { log } = richLog();
+    const all = buildPrintModel(log.state, { from: null, to: null }, '2026-12-05');
+    const some = buildPrintModel(log.state, { from: '2026-01-05', to: '2026-01-05' }, '2026-12-05');
+    expect(some.expenses.length).toBeLessThan(all.expenses.length);
+    expect(some.expenses.every((e) => e.date === '2026-01-05')).toBe(true);
+    expect(some.balances).toEqual(all.balances);
+    expect(some.transfers).toEqual(all.transfers);
+    expect(some.periodText).toBe('2026-01-05 to 2026-01-05');
+    const count = some.categories.reduce((n, c) => n + c.count, 0);
+    expect(count).toBe(some.expenseCount);
+    expect(some.expenseCount).toBe(some.expenses.length);
+  });
+
+  it('describes open ranges and the period of all dates', () => {
+    const { log } = richLog();
+    expect(buildPrintModel(log.state, { from: '2026-01-02', to: null }, 'x').periodText).toBe(
+      'From 2026-01-02',
+    );
+    expect(buildPrintModel(log.state, { from: null, to: '2026-01-02' }, 'x').periodText).toBe(
+      'Until 2026-01-02',
+    );
+    const open = buildPrintModel(log.state, { from: null, to: null }, 'x').periodText;
+    expect(open).toMatch(/^\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d$/);
+    const empty = new LogMaker();
+    empty.group('Empty');
+    empty.member('Ana');
+    const none = buildPrintModel(empty.state, { from: null, to: null }, 'x');
+    expect(none.periodText).toBe('All dates');
+    expect(none.expenses).toEqual([]);
+    expect(none.transfers).toEqual([]);
+    expect(none.categories).toEqual([]);
+  });
+
+  it('keeps hostile names as plain text', () => {
+    const log = new LogMaker();
+    log.group('=Group');
+    const a = log.member('=Ana');
+    const b = log.member('<b>Ben</b>');
+    log.expense({ title: '<img src=x>', amount: 1000, payers: { [a]: 1000 }, shares: { [a]: 500, [b]: 500 } });
+    const model = buildPrintModel(log.state, { from: null, to: null }, 'x');
+    expect(model.groupName).toBe('=Group');
+    expect(model.expenses[0]?.title).toBe('<img src=x>');
+    expect(model.transfers[0]?.text).toContain('<b>Ben</b>');
+  });
+});
+
+describe('download', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('hands a Blob to a link with download, clicks it once, and revokes the URL', async () => {
+    vi.useFakeTimers();
+    let blob: Blob | undefined;
+    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      blob = b as Blob;
+      return 'blob:test';
+    });
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clicked: { href: string; download: string }[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push({ href: this.href, download: this.download });
+    });
+
+    downloadText('﻿a,b\r\n', 'file.csv', 'text/csv;charset=utf-8');
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(clicked).toEqual([{ href: 'blob:test', download: 'file.csv' }]);
+    expect(document.querySelector('a[download]')).toBeNull();
+    expect(revoke).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(REVOKE_DELAY_MS);
+    expect(revoke).toHaveBeenCalledWith('blob:test');
+    expect(blob?.type).toBe('text/csv;charset=utf-8');
+    vi.useRealTimers();
+    const bytes = await blobBytes(blob as Blob);
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  });
+});

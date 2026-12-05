@@ -1,5 +1,6 @@
 import {
   EVENTS_REJECTED_CODE,
+  GROUP_DELETED_CODE,
   GroupSecurityResponse,
   PIN_GRANT_HEADER,
   PIN_INCORRECT_CODE,
@@ -52,6 +53,11 @@ export class ApiError extends Error {
     return this.status === 403 && this.code === PIN_REQUIRED_CODE;
   }
 
+  /** The group was deleted (D27, O3): 410 `group_deleted` from any group call. */
+  get isGroupDeleted(): boolean {
+    return this.status === 410 && this.code === GROUP_DELETED_CODE;
+  }
+
   /** The PIN that was sent is not the group PIN. */
   get isPinIncorrect(): boolean {
     return this.status === 403 && this.code === PIN_INCORRECT_CODE;
@@ -101,7 +107,7 @@ async function request(path: string, options: RequestOptions = {}): Promise<unkn
 }
 
 /** One JSON request that returns the status with the body. Throws only for no answer. */
-async function send(
+export async function send(
   path: string,
   options: RequestOptions = {},
 ): Promise<{ status: number; ok: boolean; json: unknown }> {
@@ -141,6 +147,8 @@ export interface GroupInfo {
   head_seq: number;
   /** True when the group has a PIN. */
   pin_set: boolean;
+  /** UTC date `YYYY-MM-DD` when the inactive group will be deleted (O3), or null. */
+  deletion_planned_on: string | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -174,6 +182,11 @@ export async function getGroup(
     time_zone: json.time_zone,
     head_seq: json.head_seq,
     pin_set: json.pin_set === true,
+    deletion_planned_on:
+      typeof json.deletion_planned_on === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(json.deletion_planned_on)
+        ? json.deletion_planned_on
+        : null,
   };
 }
 

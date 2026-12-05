@@ -2,6 +2,7 @@ import { activity } from './en.activity';
 import { attachments } from './en.attachments';
 import { balances } from './en.balances';
 import { currency } from './en.currency';
+import { groupDelete } from './en.delete';
 import { exportData } from './en.export';
 import { expenses } from './en.expenses';
 import { members } from './en.members';
@@ -24,6 +25,7 @@ export const en = {
   currency,
   exportData,
   expenses,
+  groupDelete,
   members,
   pay,
   presets,

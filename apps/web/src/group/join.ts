@@ -1,6 +1,7 @@
 import { project, ProjectionError } from '@balance/core';
 import type { StoredEvent } from '@balance/schema';
 import { ApiError, getGroup, pullEvents, type GroupAuth } from '../api/client';
+import { forgetDeletedGroup } from './deleted';
 import {
   clearPendingLink,
   peekPendingGrant,
@@ -27,7 +28,9 @@ export type JoinResult =
   /** The link is wrong, revoked, or the server data is not usable. No detail is shown. */
   | { kind: 'invalid' }
   /** No answer from the server. A retry may work. */
-  | { kind: 'unreachable' };
+  | { kind: 'unreachable' }
+  /** The group was deleted (410 `group_deleted`). Its data left this device. */
+  | { kind: 'deleted' };
 
 /** Pull every event after `after`, page by page. */
 async function pullAll(groupId: string, token: GroupAuth, after: number): Promise<StoredEvent[]> {
@@ -102,6 +105,11 @@ async function run(db: BalanceDb): Promise<JoinResult> {
       return { kind: 'unreachable' };
     }
     if (error instanceof ApiError && error.isPinRequired) return { kind: 'pin', groupId };
+    if (error instanceof ApiError && error.isGroupDeleted) {
+      await clearPendingLink(db);
+      await forgetDeletedGroup(groupId, db);
+      return { kind: 'deleted' };
+    }
     if (error instanceof ApiError || error instanceof ProjectionError) {
       if (error instanceof ApiError && error.isAccessDenied) await clearPendingLink(db);
       return { kind: 'invalid' };

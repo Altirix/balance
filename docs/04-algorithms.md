@@ -17,6 +17,7 @@ All worked examples are machine-verified with a reference script.
 7. [Debt simplification](#7-debt-simplification)
 8. [Recurring schedule maths](#8-recurring-schedule-maths)
 9. [Property tests](#9-property-tests)
+10. [Splitwise import](#10-splitwise-import)
 
 ### Global rules
 
@@ -731,3 +732,244 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 | P23 | Schedule | Clamp | Every monthly run day is `min(anchor.day, daysInMonth)` |
 | P24 | Schedule | No drift | `run(k)` from the anchor equals the same date for any catch-up start |
 | P25 | Schedule | Idempotent | Running `postDueRuns` twice posts each key once |
+| P26 | Import | Rebuild | For any nets that sum to 0 and any cost: `paid(i) - owed(i) == net(i)`, both lists sum to the amount, no mixed signs |
+| P27 | Import | Balances | A random ledger written as a Splitwise file and imported gives, per currency, each member's total balance row exactly, after a fold with the real projection |
+| P28 | Import | Idempotent | The same file, options, and ID sequence give an equal plan, events included |
+| P29 | Import | Zero sum | After import, balances sum to 0 per currency and in the base currency |
+
+---
+
+## 10. Splitwise import
+
+F13, units M4-07, M4-08, M4-11, M4-14. Code: `packages/core/src/import`. Tests: `packages/core/test/import`. Sample files: `tests/fixtures/splitwise`.
+
+### 10.1 Pipeline
+
+```mermaid
+flowchart TD
+  A["File bytes or text"] --> B["parseCsv: strict RFC 4180, hard limits"]
+  B -->|"file error"| X["Stop: one issue with line and column"]
+  B --> C["parseSplitwiseCsv: header, rows, total rows"]
+  C -->|"bad row"| R["Row error with line. Row left out."]
+  C --> D["suggestMemberMapping"]
+  D --> E["Wizard: user maps members and gives rates"]
+  E --> F["planSplitwiseImport"]
+  R --> F
+  F --> G{"Any blocker?"}
+  G -->|"yes"| H["Plan for preview. No events."]
+  G -->|"no"| I["Plan with events: members, expenses, settlements, import.committed"]
+  I --> J["Push the batch. The projection applies it on import.committed."]
+```
+
+### 10.2 File shape
+
+| Part | Content |
+|---|---|
+| Header | `Date, Description, Category, Cost, Currency`, then one column for each member. Names compared without case and outer spaces. |
+| Row | One expense or payment. Each member cell is the member's net for the row: `+` means owed, `-` means owes. The nets of a row sum to 0. |
+| Payment row | Category `Payment`. Description like `Ana paid Ben`. |
+| Total row | Description `Total balance`. One row for each currency. Holds each member's balance in that currency. |
+| Blank rows | Ignored. Splitwise writes one after the header and one before the totals. |
+| Amounts | Plain decimals read digit by digit to minor units by the currency exponent (section 1.2). Extra fraction digits must be zeros (`1500.00` JPY is 1500). No `+`, no grouping, no exponent. |
+| Dates | `YYYY-MM-DD`, years 2000 to 2100. |
+| Text cells | Plain text. Never evaluated. `=`, `+`, `-`, `@` at the start stay as typed. |
+
+| Limit (`packages/schema/src/limits.ts`) | Value | When over |
+|---|---|---|
+| `MAX_IMPORT_FILE_BYTES` | 5 MiB (UTF-8) | File stops: `FILE_TOO_LARGE` |
+| `MAX_IMPORT_ROWS` | 10,000 records, header and blank lines included | File stops: `TOO_MANY_ROWS` |
+| `MAX_IMPORT_COLUMNS` | 5 + 200 members | File stops: `TOO_MANY_COLUMNS` |
+| `MAX_IMPORT_CELL_LENGTH` | 1,000 code units | File stops: `CELL_TOO_LONG` |
+| `MAX_IMPORT_ROW_ERRORS` | 100 | File stops: `TOO_MANY_ROW_ERRORS` |
+
+| CSV rule (RFC 4180, strict) | Detail |
+|---|---|
+| Line ends | CRLF or LF. A CR alone outside quotes is `BARE_CR`. |
+| Byte order mark | One leading BOM is removed. |
+| Quotes | `""` inside a quoted cell is one quote. Quoted cells may hold commas and line breaks. |
+| Errors | Unclosed quote, text after a closing quote, or a quote inside an unquoted cell stop the file. |
+| Encoding | Bytes must be valid UTF-8 (`FILE_NOT_UTF8`). |
+| Lines | Each record keeps the line where it starts, so errors name the line the user sees in an editor. |
+
+### 10.3 Rebuild rule: who paid and who owes
+
+Splitwise exports only each member's net for a row, not the payer and the shares. The importer picks the simplest lines that give every net exactly.
+
+```mermaid
+flowchart TD
+  A["Row: cost C, nets n(i)"] --> B["s = sign of C (C >= 0 gives 1). m(i) = s x n(i)"]
+  B --> C["P = members with m(i) > 0. S = sum of m(i) over P"]
+  C --> D{"S == 0?"}
+  D -->|"yes"| E["Skip: ZERO_NET, or ZERO_COST when C is 0"]
+  D -->|"no"| F{"abs(C) >= S?"}
+  F -->|"yes"| G["Members in P paid. Extra E = abs(C) - S is owed by P in proportion to m(i), with allocate()"]
+  F -->|"no"| H["Amount becomes S. paid(i) = m(i) for P. Warning AMOUNT_ADJUSTED"]
+  G --> I["Multiply every value by s"]
+  H --> I
+```
+
+| Case | paid(i) | owed(i) | Amount |
+|---|---|---|---|
+| i in P, `abs(C) >= S` | `m(i) + e(i)` | `e(i)` | `abs(C)` |
+| i not in P | 0 | `-m(i)` | |
+| i in P, `abs(C) < S` | `m(i)` | 0 | S |
+| Refund (C < 0) | same, times -1 | same, times -1 | negative (D31) |
+
+`e(i)` is `allocate(E, P, m)`: largest remainder, ties by column order (G4, G5).
+
+| Guarantee | Why |
+|---|---|
+| `paid(i) - owed(i) == n(i)` for every member | By construction. Checked by property P26. |
+| `sum(paid) == sum(owed) == amount` | `sum(m over P) + E == abs(C)`, and the nets sum to 0. |
+| No mixed signs | All values are 0 or have the sign of C. |
+| Split | Equal split when its shares (section 2.1) equal the owed amounts exactly. Otherwise an exact split with the owed amounts. |
+| Payers | Every member with `paid != 0`. Several payers use the multi-payer model (section 2.5). |
+
+| Worked example (GBP) | Nets | Cost | paid | owed | Split |
+|---|---|---|---|---|---|
+| One payer, equal | A +40.00, B -20.00, C -20.00 | 60.00 | A 60.00 | A 20.00, B 20.00, C 20.00 | equal |
+| Thirds, Splitwise put the extra cent on B | A +6.67, B -3.34, C -3.33 | 10.00 | A 10.00 | A 3.33, B 3.34, C 3.33 | exact (our equal split gives the cent to the lowest member ID) |
+| Two payers | A -50.00, B +40.00, C +10.00 | 150.00 | B 120.00, C 30.00 | A 50.00, B 80.00, C 20.00 | exact |
+| Refund | A -20.00, B +10.00, C +10.00 | -30.00 | A -30.00 | A -10.00, B -10.00, C -10.00 | equal |
+| Cost too small | A +5.00, B -5.00 | 1.00 | A 5.00 | B 5.00 | exact, amount 5.00, warning |
+
+| Limit of the rule | Effect |
+|---|---|
+| Real payers are not known for several payers | Paid and owed lines can differ from what was typed in Splitwise. Every balance is still exact. |
+| A row whose nets are all 0 (someone paid for only themselves) | Skipped with `ZERO_NET`. Spending summaries (F15) miss it. |
+| Splitwise rounding | Kept as an exact split. The split method shown is "exact", not "equal". |
+
+### 10.4 Payment rows
+
+| Payment row nets | Result |
+|---|---|
+| One `+x`, one `-x`, rest 0 | `settlement.created` from the `+x` member to the `-x` member, amount `x`, method `manual` (section 5.2: `from` goes up by x). |
+| Cost differs from `x` | Settlement of `x`. Warning `PAYMENT_AMOUNT_DIFFERS`. |
+| Any other shape | Imported as an expense with the rule in 10.3. Warning `PAYMENT_AS_EXPENSE`. |
+| Foreign payment worth less than 1 base minor unit at the given rate | Imported as an expense, because a settlement needs a base amount of 1 or more. Warning `PAYMENT_TOO_SMALL`. |
+
+### 10.5 Foreign currency rule
+
+An import has no provider rate for past dates, and the source file holds balances per currency, not converted ones.
+
+| Row currency | Rate fields | Base amounts |
+|---|---|---|
+| Group base currency | `rate: "1"`, `rate_source: provider`, no `rate_date` (same as a device) | Equal to the amounts (I12) |
+| Any other currency | One manual rate for each currency, typed by the user in the wizard. `rate_source: manual`, no `rate_date` (section 4.1) | `convertExpenseLines` (section 4.3): the total once, lines with `allocate()` |
+| Rate missing | Blocker `RATE_MISSING`. `requiredRates(file, base)` lists the codes. | |
+| Rate not usable (`parseRate` fails) | Blocker `RATE_INVALID` | |
+
+| Why this rule | Detail |
+|---|---|
+| Exact source balances | Balances in the original currency do not depend on the rate. They equal the total rows exactly (10.6). |
+| Same events as a device | A device that types a rate makes the same fields. The rate can be edited later like any manual rate. |
+| No fake precision | One rate for each currency is honest about what the file does not hold. A rate for each date would need data the file does not have. |
+| Base balances | Each row rounds once (section 4.3), so a base balance can differ from `total x rate` by up to 1 minor unit for each row. The plan shows the base balances it will create (`baseBalances`). |
+
+Worked example: EUR 200.00, A paid, equal A and B, rate 0.85 into GBP. Base amount 170.00. Payer A 170.00. Shares 85.00 and 85.00. Base balances A +85.00, B -85.00. EUR balances A +100.00, B -100.00, equal to the EUR total row.
+
+### 10.6 Balance check
+
+| Check | For each currency and member column | Blocker when it fails |
+|---|---|---|
+| File is consistent | Sum of the column over the rows that were read == the "Total balance" row | `TOTAL_MISMATCH` |
+| Import is exact | Balance change from the planned events (paid - owed, settlement +x and -x) == column sum | `BALANCE_MISMATCH` |
+| Total row missing | No check against the total. Warning `TOTAL_MISSING`. | |
+
+A row error leaves the row out, so its file has a `ROW_ERROR` blocker and usually also a `TOTAL_MISMATCH`. After the import, `balancesByCurrency(state)` gives the same numbers from the projection. It uses original amounts, not base amounts.
+
+### 10.7 Events and IDs
+
+```mermaid
+sequenceDiagram
+  participant W as Wizard
+  participant P as planSplitwiseImport
+  participant S as Server
+  W->>P: file, mapping, rates, context, nextId
+  P->>P: nextId: batch, new members, rows, then each event
+  P-->>W: plan (ready, tables, events)
+  W->>S: push all events of the batch
+  S-->>W: stored events
+  Note over S: The projection stages batch events and applies them on import.committed
+```
+
+| Event | Count | Notes |
+|---|---|---|
+| `member.added` | One for each column mapped "new" | Join date = earliest row date (D14). No payment handles. |
+| `expense.created` | One for each expense row | Title from the description (shortened to 200, or `Splitwise expense` when unusable). Category from 10.8. Note null. Items empty. |
+| `settlement.created` | One for each clean payment row | Note null. |
+| `import.committed` | One, last | `source: splitwise`, `file_sha256`, `event_count` = the other events. |
+
+Every event has `batch_id` = the batch ID, `base_version` 0, and the importing member as author (D29). Every event passes `ClientEvent` and the core invariants. A batch rollback archives the new members (D30).
+
+### 10.8 Categories
+
+| Splitwise category | Seed category |
+|---|---|
+| Dining out | eating-out |
+| Groceries, Liquor, Food and drink - Other | food |
+| Rent, Mortgage | rent |
+| Household supplies, Furniture, Maintenance, Cleaning, Pets, Services, Home - Other | household |
+| Electricity, Heat/gas, Water, Trash, Utilities - Other | utilities |
+| TV/Phone/Internet | internet |
+| Parking, Car, Bus/train, Taxi, Bicycle, Transportation - Other | transport |
+| Gas/fuel | fuel |
+| Plane | travel |
+| Hotel | accommodation |
+| Games, Movies, Music, Sports, Entertainment - Other | entertainment |
+| Medical expenses | health |
+| Gifts | gifts |
+| Clothing | clothing |
+| Anything else, empty, or another language | other |
+
+### 10.9 API for the wizard (M4-09)
+
+| Function | Input | Output |
+|---|---|---|
+| `parseSplitwiseCsv(input, limits?)` | File text or bytes | `{ ok: true, file: SplitwiseFile }` or `{ ok: false, error: ImportIssue }` |
+| `suggestMemberMapping(file, existingMembers)` | Parsed file, group members | `MemberMapping[]`, one for each column |
+| `requiredRates(file, baseCurrency)` | Parsed file | Currency codes that need a rate |
+| `planSplitwiseImport(file, options)` | `SplitwiseImportOptions` | `ImportPlan` |
+| `balancesByCurrency(state)` | Projection state | Balance per currency and member, for a check after the push |
+
+| `ImportPlan` field | Use in the preview |
+|---|---|
+| `ready`, `blockers` | Confirm is enabled only when `ready`. Each blocker has a code, line, column, and fixed message. |
+| `warnings` | Shown before Confirm. |
+| `members` | Column, Splitwise name, action (`create`, `map`, `skip`), member ID, name. |
+| `counts` | Rows, expenses, settlements, skipped, row errors, members, events. |
+| `dateRange` | Earliest and latest row date. |
+| `currencies` | One table for each currency: rate, total row, column sum, imported, match. |
+| `baseBalances` | Balance change in the base currency. Null while a rate is missing. |
+| `rows`, `skipped` | Line, kind, entity ID, date, amount, split; skipped lines with reasons. |
+| `events` | The batch to push on Confirm. Empty when not ready. |
+
+All issue messages are fixed texts. They never contain text from the file, so the wizard can show them as plain text.
+
+### 10.10 Security notes
+
+| Risk | Rule |
+|---|---|
+| Huge or deep input | Byte, record, column, cell, and error limits stop the file early. The reader is linear. |
+| CSV formula injection | Import keeps `=`, `+`, `-`, `@` as text and never evaluates. The CSV export (M4-04) must neutralise cells that start with these characters (or tab, CR) before it writes them, because imported titles and names reach spreadsheets through export. |
+| Invalid text | Titles and names pass the schema `label` rule. A title that fails is replaced; a name that fails is a blocker. |
+| Money | No floats. Amounts are read with `bigint` and checked against the money limit. |
+
+### 10.11 Sample files and tests
+
+| File in `tests/fixtures/splitwise` | Covers |
+|---|---|
+| `simple-3-members.csv` | Equal splits, one payer, a two member split |
+| `thirds.csv` | Rounding: 10.00 / 3, 0.01 and 0.02 among 3 |
+| `multi-currency.csv` | EUR, GBP, JPY (exponent 0), KWD (exponent 3), one total row each |
+| `payments.csv` | Settlements, partial payment, two payers, negative cost |
+| `names-and-formulas.csv` | BOM, CRLF, names with commas and quotes, formula text, line break in a cell |
+| `malformed-rows.csv` | Row errors: date, formula cost, nets not 0, too precise, column count, currency |
+| `broken-quote.csv` | Unclosed quote stops the file |
+| Very large file | Generated in `large.test.ts`, never stored |
+
+| Known gap | Detail |
+|---|---|
+| Push size | The data model puts a whole batch in one push, but a push holds at most `MAX_PUSH_EVENTS` (200). An import with more events needs a batch-aware push in the API (M4-09 or M4-13). |
+| Header language | Only the English export is read. Other languages give `HEADER_INVALID`. |
+| Real payers | See the limits in 10.3. |

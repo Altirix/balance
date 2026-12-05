@@ -29,6 +29,9 @@ export function JoinLink() {
         case 'joined':
           void navigate(result.needsMember ? '/who' : '/group', { replace: true });
           return;
+        case 'deleted':
+          void navigate('/deleted', { replace: true });
+          return;
         case 'no-link': {
           const session = await readSession();
           if (cancelled) return;

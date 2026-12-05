@@ -63,7 +63,6 @@ describe('Splitwise import properties (M4-11)', () => {
       fc.property(caseArb, (c) => {
         const file = parse(renderSplitwiseCsv(c.ledger, c.crlf ? '\r\n' : '\n'));
         const plan = planCase(c, file);
-        if (file.rows.length === 0 && c.mapAuthor && c.ledger.names.length === 1) return;
         expect(plan.blockers).toEqual([]);
         expect(plan.ready).toBe(true);
         expect(plan.currencies.every((x) => x.matches)).toBe(true);

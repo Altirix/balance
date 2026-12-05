@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { t } from '../i18n';
 import { BottomNav } from './BottomNav';
 import { SyncPill } from './SyncPill';
+import { RetentionBanner } from '../features/retention/RetentionBanner';
 import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
 
@@ -38,6 +39,7 @@ export function AppShell({ withNav }: AppShellProps) {
       {/* Banners sit in the page flow above the content, so they never cover an action. */}
       <SyncNotices />
       <UpdateBanner />
+      {withNav ? <RetentionBanner /> : null}
       <main id="main" className="app-main" ref={mainRef} tabIndex={-1}>
         <Outlet />
       </main>
