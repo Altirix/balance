@@ -531,10 +531,12 @@
   "unclearCodes": [
     {
       "line": 47,
-      "reason": "code letter cut off at the paper edge in both photos; Z is the only choice that balances the VAT table"
+      "printed": null,
+      "reason": "code letter cut off at the paper edge in both photos; Z is the only code that balances the VAT table"
     },
     {
       "line": 48,
+      "printed": "A",
       "reason": "code letter half cut off; reads as A, and A balances the VAT table"
     }
   ],
