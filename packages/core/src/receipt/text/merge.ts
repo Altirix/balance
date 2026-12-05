@@ -380,7 +380,8 @@ export function settleTotals(
     if (l.taxCode !== null) counts.set(l.taxCode, (counts.get(l.taxCode) ?? 0) + 1);
   }
   const tableCodes = out.taxGroups.flatMap((g) => (g.code === null ? [] : [g.code]));
-  const lonelyTable = tableCodes.filter((c) => !counts.has(c));
+  // A table code on fewer than two lines is no proof: one line may carry the same misread.
+  const lonelyTable = tableCodes.filter((c) => (counts.get(c) ?? 0) < TABLE_CODE_LINES);
   const lonelyLines = [...counts.entries()]
     // A digit is a letter read wrong (`7` for `Z`), never a code of its own here.
     .filter(([c, n]) => n >= TABLE_CODE_LINES && !tableCodes.includes(c) && c >= 'A' && c <= 'Z')
