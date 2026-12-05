@@ -76,7 +76,7 @@ describe('rebuildExpense', () => {
         minLength: 1,
         maxLength: 12,
       })
-      .map((values) => [...values, -sum(values)]);
+      .map((values) => [...values, 0 - sum(values)]);
     fc.assert(
       fc.property(nets, fc.integer({ min: -3_000_000_000, max: 3_000_000_000 }), (n, cost) => {
         const r = rebuildExpense(cost, n);

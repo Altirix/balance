@@ -1,0 +1,229 @@
+# M4-13 Security review: delete, retention, import, batches, rate check, export, payment links, deploy
+
+Date: 2026-12-05. Code reviewed: commit `978d587` ("Settle Up in the wizard, import and rate follow-ups"). The working tree was clean at the last read.
+The server, core, worker, deploy, and lint files did not change between `907f2c3` and `978d587`. The web folders that another agent edits (`features/import`, `screens/import`, `features/export`, `features/activity`, `sync/rates.ts`, `tests/e2e`) were read last, at `978d587`. Those folders are not final.
+Scope: group delete and retention (routes, store, migration 0007, worker job, web 410 path), import parsing (Splitwise and Settle Up), import batches over several pushes, the server rate check, export and restore, payment links and handles, Docker and Caddy files, and the ESLint layering rules.
+Method: code reading, plus proof scripts in a scratch folder. The scripts run the real modules (`@balance/core`, the ESLint config). No repository file was changed, apart from this report.
+
+## Result in one line
+
+One High finding: a commit of an import batch that fails re-applies every hidden batch event, and it can be sent again and again, so any stranger can block the API process. One Medium finding: any member can swap the payment handle of another member, and the pay screen gives no sign of it. No finding exposes group data, a token, a PIN, or a grant.
+
+## 1. Findings
+
+| ID  | Severity | Area                 | File and line                                                                                                                       | Finding                                                                                                                                                                                                   | Fix proposal                                                                                                                                                     |
+| --- | -------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | High     | Import batch, CPU    | `packages/core/src/projection/apply/batch.ts:68-142`, `apps/api/src/db/event-store.ts:446`                                          | Staged events are not checked when they arrive. `import.committed` applies all of them in one push. A commit that fails on the last event costs about 3.1 s of CPU (proved) and stores nothing. Repeat at the push budget. | A work budget charged by `event_count` before the apply, a byte cap per batch, and a memo of refused commits. Section 2.                                         |
+| T2  | Medium   | Payment handles      | `apps/web/src/screens/pay/Pay.tsx:128`, `apps/web/src/features/pay/handles.ts:44-49`                                                | Any member can replace the handle of another member with their own. The pay screen opens it with no notice. Real money goes to the wrong person, and a rollback cannot get it back.                       | Show "Payment details changed by X on DATE" on the pay screen when the last change was not made by the payee, or is recent. Section 3.                         |
+| T3  | Low      | Import batch, cap    | `apps/api/src/db/event-store.ts:226-232`, `apps/web/src/features/import/run.ts:262-299`                                             | Only the device that started an import can close its open batch. Two abandoned imports (lost device, cleared browser, or a member on purpose) block every import of the group for good.                   | List open batches on the import screen with "Close unfinished import" for any member (one `batch.rolled_back`). Or skip open batches older than 7 days in the cap. |
+| T4  | Low      | Import batch, commit | `packages/core/src/projection/apply/batch.ts:49-56`, `:111-126`                                                                     | The "same author and device" rule compares claims only. A member who reads the log can commit a batch of another member that is half uploaded, with `event_count` equal to what is staged.                | Inside the trust model (a member can add the same expenses directly). The log shows the commit and a batch rollback repairs it. No change, or show the event count in the log line. |
+| T5  | Low      | Rate check, cost     | `apps/api/src/sync/rate-check.ts:40-49`, `apps/api/src/db/event-store.ts:427-436`                                                   | Each distinct claim does two reads, also after the push has already failed. The "later day" read has no upper date. For a currency the provider never publishes it scans every later row.                 | Skip claim checks once the push failed. Cap distinct lookups per push. Bound the later day to `date + 14`. Refuse at once a currency that `fx_rates` never had. |
+| T6  | Low      | Tombstone            | `apps/api/src/db/event-store.ts:635-646`, `apps/api/src/db/group-delete.ts:102`                                                     | A new group may use the last token of a deleted group. Late devices of the old group then get 401, not 410. When the new group is deleted, `onConflictDoNothing()` skips its group ID hash.                | Refuse a create whose token hash is in `deleted_groups` (409 `group_exists`). Give the tombstone insert the target `group_id_hash`.                              |
+| T7  | Low      | Web 410 path         | `apps/web/src/sync/engine.ts:356-362`, `apps/web/src/group/deleted.ts:33-37`                                                        | A 410 removes the group and the outbox at once. Unsent changes of other devices are lost with no count and no export. Only a true server 410 with code `group_deleted` triggers it.                        | Accepted in 08. Cheap step: keep the data until the member taps "Remove" on the deleted screen, and offer the JSON export there when the outbox is not empty.      |
+| T8  | Low      | Retention clock      | `apps/worker/src/retention/job.ts:119-136`                                                                                          | The skew check compares two clocks that often share one host. A clock that jumps ahead and stays wrong for `warningDays` deletes quiet groups early. The "clock moved back" step sets a warning record on groups that are not in the warning period. | Set the record to null, not `now()`, when the group is not in the warning period. Stop a run that would delete more than a set share of groups, and log it.    |
+| T9  | Info     | Auth cost            | `apps/api/src/auth/group-auth.ts:133-135`                                                                                           | Every unknown token now costs a second read (`deleted_groups`), also for an IP that is over its failed-auth budget.                                                                                       | When the budget is spent, answer 429 before the tombstone read.                                                                                                  |
+| T10 | Info     | Create probe         | `apps/api/src/routes/groups.ts:166-168`                                                                                             | A create with the ID of a deleted group gets 410. Group IDs are in links, so a rotated-out holder learns that the group was deleted. A live ID already gives 409.                                         | Answer 409 `group_exists` for a tombstoned ID too.                                                                                                               |
+| T11 | Info     | CSV export guard     | `apps/web/src/features/export/constants.ts:20`                                                                                      | The guard covers `=`, `+`, `-`, `@`, tab, CR. Labels are trimmed and refuse controls, so leading space, tab, CR, and LF cannot occur. Full-width `＝＋－＠` are not guarded.                                 | Add U+FF1D, U+FF0B, U+FF0D, U+FF20 to `CSV_FORMULA_STARTS`, as defence in depth.                                                                                 |
+| T12 | Info     | Lint purity rules    | `eslint.config.js:126-171`                                                                                                          | Not caught in `packages/core/src` (proved): `import('node:fs')`, `globalThis.fetch`, `globalThis.crypto`, `Date['now']()`, `setTimeout`.                                                                   | Restrict `globalThis`, `self`, `global`, timers. Add `no-restricted-syntax` for `ImportExpression` and for a computed `Date` member.                            |
+| T13 | Info     | Docker context       | `.dockerignore:8-10`                                                                                                                | `.env` and `*.local` match only the context root. An `apps/web/.env*` file would reach the web build, and Vite puts `VITE_*` values into the bundle. An `apps/api/.env` would land in the image.           | Use `**/.env`, `**/.env.*`, `**/*.local`.                                                                                                                        |
+| T14 | Info     | Compose hardening    | `deploy/compose.yaml:81-105`, `:178-211`                                                                                            | `web` has no `no-new-privileges`, because Caddy needs file capabilities to bind 80 and 443 as a non-root user. The health check uses the Caddy admin API. `migrate` gets the object storage secret.        | Caddy on 8080 and 8443 inside, ports mapped, then `no-new-privileges`. `admin off` and a `/healthz` route. Give `migrate` only `DATABASE_URL`.                    |
+| T15 | Info     | Caddy limits         | `config/Caddyfile:22-30`                                                                                                            | No request body limit at the edge. The API limits stay in force (1 MiB JSON, 2 MiB upload with slots and a deadline).                                                                                     | `request_body { max_size 3MB }` inside `handle /v1/*`.                                                                                                           |
+| T16 | Info     | Import plan cost     | `packages/core/src/import/plan.ts:470-640`                                                                                          | A file of 200 members and 4,000 rows takes about 25 s to plan (proved, linear). It runs in the import worker of the importing device only.                                                                | Accept, or show a progress note for wide files.                                                                                                                  |
+| T17 | Info     | Names and handles    | `packages/core/src/import/common.ts:282`, `packages/core/src/payment/config.ts:108`                                                 | A hostile file can add a look-alike member ("Аlice" in Cyrillic) with no `DUPLICATE_NAME` warning. A bank handle can hold text such as `https://...`. It is shown as text to copy, never as a link.        | Accept. Optional: a confusable check (Unicode skeleton) for the duplicate name warning.                                                                          |
+
+Counts: Critical 0, High 1, Medium 1, Low 6, Info 9.
+
+## 2. T1 (High): a failing batch commit blocks the API
+
+### Attack
+
+```mermaid
+sequenceDiagram
+  participant X as Attacker, one IP
+  participant API as API process
+  participant DB as PostgreSQL
+  X->>API: POST /v1/groups (own group, free)
+  X->>API: Push 199 member.added
+  loop about 100 pushes of 1 MiB
+    X->>API: Push 28 wide expense.created with batch_id B
+    API->>DB: Stage and store, cheap, counted in quota
+  end
+  Note over X: The last staged event names a member that does not exist
+  loop at the push budget
+    X->>API: Push import.committed, event_count 2800
+    API->>API: Apply 2799 staged events, about 3 s of CPU
+    API-->>X: 422 UNKNOWN_REFERENCE, nothing stored
+  end
+  Note over API: The event loop is busy. Every group waits.
+```
+
+| Fact | Value |
+|---|---|
+| Who | Anyone. A group is free to create. No link of a victim is needed. |
+| Why it works | `stageBatchEvent` checks only the type, the sender, and the count. The full checks run in `commitBatch`, for all staged events in one push. A failed push rolls back, so the batch stays open and the same commit can be sent again. |
+| Setup | About 2,800 expense events with 199 participants (27,561 payload bytes each). That is the 100 MiB group quota. Each push stages 28 of them under the 1 MiB push limit. |
+| Cost of one try | Proof `commit-cost.mts`: "commit try 1: refused UNKNOWN_REFERENCE after 3112 ms", same for tries 2 and 3. 1,500 events: 1,650 ms. 10,199 narrow events: 120 to 220 ms. |
+| Rate | `pushPerGroup` 120 and `pushPerIp` 240 for each minute. One group can ask for far more CPU than one core has. Pushes of one group wait on the row lock, but the work is in the Node event loop, so all groups wait. |
+| Server path | `appendInTransaction` calls `builder.apply(stored)` (`event-store.ts:446`) for the commit after the cheap checks. No gate or budget is in front of it. The proof runs the same `ProjectionBuilder.apply`. |
+| Honest case | A real import of 10,000 wide rows also stalls the loop for some seconds at its commit. The fix below bounds that too. |
+
+### Fix
+
+| Step | Change |
+|---|---|
+| 1 | Add budgets of their own in `config/limits.json` and `packages/schema/src/limits.ts`: `rate.batchCommitEventsPerGroup` (for example 20,400 per hour) and `rate.batchCommitEventsPerIp` (for example 40,800 per hour). |
+| 2 | In the push route, before the transaction, sum `payload.event_count` of every `import.committed` in the request and take that many tokens from both buckets. Without tokens: 429 with `Retry-After`, no state load. Core already refuses a commit whose `event_count` differs from the staged count, so the charge is exact. |
+| 3 | Add `quota.maxBatchBytes` (for example 20 MiB counted). Refuse a batch event that would take its batch over it with code `BATCH_SIZE_LIMIT`. One commit is then a bounded stall. Keep the count of bytes per batch in `stagedBatches` or next to it. |
+| 4 | Remember refused commits in memory: key `group id, batch id, head seq`, bounded (for example 1,000 keys). A later commit of the same batch at the same head gets the stored results at once. A new head clears the key. |
+| 5 | Tests in `apps/api/test/db/import-batch-and-rates.test.ts`: a commit over the budget gets 429 and no event is applied (spy on the loader or count applies); a repeat of a refused commit at the same head is answered without the apply; a batch event over `maxBatchBytes` gets `BATCH_SIZE_LIMIT`. A limits test keeps the file and the defaults in step. |
+
+The web import already stops on a 429 and retries with `Retry-After` through the sync engine, so step 2 needs no web change.
+
+## 3. T2 (Medium): a member can swap the payment handle of another member
+
+### Attack
+
+```mermaid
+flowchart TD
+  A["Mallory edits Bob in Members, Payment details"] --> B["member.updated sets Bob's Revolut handle to mallory"]
+  B --> C["Alice opens Settle up, then Pay Bob"]
+  C --> D["Pay screen builds revolut.me/mallory"]
+  D --> E["Alice pays Mallory. Bob gets nothing."]
+  E --> F["The log line says Mallory updated Bob, nobody checks it"]
+```
+
+| Question | Answer |
+|---|---|
+| Can a handle open a hostile URL? | No. Each provider has a fixed `https` host, an allowlist pattern with fixed lengths, strict encoding, and `safeUrl`. `buildPayment` refuses a stored value that changes when cleaned again. No scheme, host, path, or query comes from the handle. |
+| Can a member redirect a payment? | Yes. `member.updated` carries the full handle list. Any link holder can write it for any member (07 Privacy, section 5). The pay screen shows the provider name and an open button only. |
+| Is it inside the trust model? | Yes, a member can edit anything. But this one moves real money outside the app, at once and for good. A rollback cannot undo it. Hence Medium. |
+| Anchor attributes | `target="_blank"` and `rel="noopener noreferrer"` on the pay link. Good. |
+
+### Fix
+
+| Step | Change |
+|---|---|
+| 1 | In `screens/pay/Pay.tsx`, find the last event of the payee that changed `payment_handles` (read the events of entity `member` with the payee ID from the log, newest first, and compare the handle list with the one before). |
+| 2 | When that event has an `author_member_id` other than the payee, or is less than 30 days old, show a notice above the ways to pay: "Payment details changed by NAME on DATE. Check them with PAYEE before you pay." Put the text in `en.pay.ts`. |
+| 3 | Optional: in `PaymentHandles.tsx`, when the author is not the member being edited, say "You are changing the payment details of NAME". |
+| 4 | Tests: the pay screen shows the notice for a handle set by another member, and for a recent change by the payee; it shows none for an old change by the payee. |
+
+## 4. Group delete and retention
+
+| Question | Answer |
+|---|---|
+| Delete or keep without valid credentials? | No. Both routes use `groupAuth` (token, then grant when a PIN is set). Under the group row lock, `assertCredentials` checks the token and the grant again (`deleteGroupByMember`, `keepGroup`). |
+| Rotated-out token, or no PIN grant? | An old token finds no live group and is not in the tombstone (only the last token is): 401. A device without a grant gets 403 `pin_required`. A rotation or PIN change after `groupAuth` makes the store call throw. |
+| Does 410 leak a deleted group to someone who never had the token? | Not through `groupAuth`: 410 needs the hash of the last token. Through the create route, yes, for anyone who knows the group ID (T10). |
+| `dueForDeletion` and NULLs, time zones, clocks | `last_activity_at` is NOT NULL. A NULL warning record is never due. All columns are `timestamptz` and all times come from `now()` of the database. The rule needs a warning record that is `warningDays` old. `markIfDue` checks the rule again under `FOR UPDATE`, and a member push takes the same lock and clears the record. A live group is never deleted on one reading. See T8 for clock jumps. |
+| Paths that refuse a deleted group | `groupAuth` (410 before the PIN check), `appendInTransaction` (also the worker), `reserveAttachment` through `assertCredentials`, `lockGroup` (PIN, rotation), stream hub recheck (closes), bill tick (`postChunk`), create with a tombstoned ID (`isDeletedGroupId`). |
+| Purge order and the upload race | Mark and tombstone, objects, rows, objects again, group row. Each step is safe to repeat. `finishGroupPurge` refuses an unmarked group. An upload reserved before the mark loses its object in the second pass, or deletes it itself when its row check finds no row. |
+| Keep route as an abuse vector | Push budget, row lock, one update, only in the warning period. A link holder can keep a group alive, as by adding an entry. A stranger cannot. |
+| Web 410 | Only `ApiError.isGroupDeleted` (status 410 and code `group_deleted`) from the group's own calls (pull, push, read, join, planned date, delete). The stream only asks for a pull. Unsent work is lost (T7). |
+
+## 5. Import parsing
+
+| Check | Result |
+|---|---|
+| CSV reader time | Linear. One `indexOf` per quote. Proof `csv-hostile.mts`: 5 MiB of doubled quotes 23 ms, unterminated quote 31 ms, 5 MiB of line feeds 37 ms, 5 MiB of commas 24 ms, 200 quoted cells times 8,700 rows 183 ms. |
+| Limits | 5 MiB, 10,000 rows, 205 columns, 1,000 characters for each cell, 100 row errors. Checked during the read, so nothing grows past them. |
+| Regular expressions | All anchored with no nested quantifier: decimal, Settle Up date, category prefix, handle patterns. |
+| Decimals and big numbers | Text over 64 characters refused before the pattern. At most 16 integer and 10 fraction digits. `bigint`, then a check against `MAX_MINOR_AMOUNT`. Row sums in `bigint`. A plan that would overflow on conversion gets `EVENT_INVALID`, no throw (proved). |
+| Member count | Splitwise: 200 by the column limit. Settle Up: stops once the union of names passes 200. |
+| Prototype keys | Names and headers go into `Map` and arrays only. Rates are read with `hasOwn`. Proof: members `__proto__`, `constructor`, `toString` parse and pollute nothing. |
+| Unicode | New names pass the schema `label` rule: NFC, no controls, no bidi or other format characters. Look-alikes stay possible (T17). |
+| Formula cells | Kept as plain text, never evaluated. The CSV export guards them again. |
+| Events the server accepts | The server runs the same core fold on every event. A plan cannot store more than a hand-made push can. |
+
+## 6. Import batches and the rate check
+
+| Question | Answer |
+|---|---|
+| Unbounded hidden data, or quota bypass? | No. Staged events are inserted and counted like any event (`checkQuota`, instance cap). A batch holds at most 10,200 events. The open batch cap is 2 (most 20). The cost is CPU at the commit (T1). |
+| Staging a change that a forged commit reveals | Possible, inside the trust model (T4). |
+| Open batch cap abuse | T3. |
+| Close by rollback | Any member can close any open batch. That frees the cap. The UI offers it only to the device that owns the import (T3). |
+| `event_count`, closed batch, later edits | The commit must match the staged count. A closed or committed batch takes no more events. A second commit hits the existing batch record. A rollback retires the entities, also after edits, and keeps members as archived. |
+| Rate check bypasses | None found. Batch events are create events and are checked at staging. An update that keeps currency, date, and every rate field claims nothing, and so cannot add a new provider rate. A manual record is not provisional, so a confirmation never applies to it. A named published day must equal the day of the lock. Comparison is exact on mantissa and scale. |
+| Cost per push | At most two reads per distinct date and currency pair, cached for the push (T5). |
+
+## 7. Export and restore
+
+| Check | Result |
+|---|---|
+| CSV injection | Guard on every text cell; numbers are built from minor units. See T11. |
+| Print view | React text only. No `innerHTML`, no `dangerouslySetInnerHTML`, no style attribute, no URL from data. |
+| Restore size | `file.size` is checked against 64 MiB before `file.text()`. The event count is checked before the full Zod parse. Unknown keys are stripped, so deep nesting under them is not walked. |
+| Restore target | Always a new group with a new random ID and token. All IDs are mapped. A file cannot reach an existing group. |
+| Secrets in the export | Allowlist `toExportEvent` and a strict top level. No token, PIN, grant, or device ID. |
+
+## 8. Residual risk, accepted
+
+| Item | Why it is accepted |
+|---|---|
+| Any link holder can delete the group | D27. The PIN guards a leaked link. The typed name stops mistakes, not attacks. |
+| Tombstones never expire | Two hashes, no content (08 open item "Tombstone"). |
+| A JSON restore on another server stops with `RATE_UNAVAILABLE` | Known S3 trade off. |
+| A restore or an import keeps handles from the file | The restorer sees the members in the preview. Same as T2 once restored. |
+
+## 9. Checked and found sound
+
+| Item | Evidence |
+|---|---|
+| Delete needs token, grant, and the typed name | `groupAuth`, then `deleteGroupByMember` with `assertCredentials` and `groupNameConfirms` under the row lock. Own budgets `groupDeletePerGroup` 5 and `groupDeletePerIp` 10 for each hour. |
+| 410 before the PIN check is no leak | It needs the last token, which is 128 bits. |
+| Failed-auth budget is not charged for 410 | The request proved the token. Other failures still charge it. |
+| Tombstone content | `group_id_hash` and `token_hash` only, length checks of 32 bytes. |
+| Mark is atomic | `deleted_at` and the tombstone in one transaction with `notifyGroupChanged`. |
+| Purge cannot touch a live group | `finishGroupPurge` and `lockMarked` select only rows with `deleted_at` set. The event trigger allows DELETE only with `balance.purge_group_id` for this group in this transaction. |
+| Worker isolation | The retention job catches its own errors, logs codes and counts, never a group ID. Purges per run are capped. |
+| Worker posts do not keep a group alive | `last_activity_at` moves only when a member event is stored. |
+| Batch sender rule and size | `sameSender` on every staged event and on the commit. `BATCH_SIZE_LIMIT` at 10,200. |
+| Batch types | Only create events, never `group.created`, a rollback, an update, or a confirmation. |
+| Rate claims | `providerRateClaim` covers created, updated, and confirmed events of both entity types. `checkProviderRate` uses `lockRate`, `rateIsFinal`, `ratesEqual`, and the rate date. |
+| Payment URLs | Fixed host per provider, allowlist patterns (ASCII, bounded), `encodeStrict`, `safeUrl` prefix and character check, re-clean check. Revolut `.` cannot form a `..` segment (first character is a letter or digit, no `/`). |
+| EPC text | Name and remittance lose controls, format characters, and line breaks; lengths cut. IBAN must pass mod 97. |
+| Copy details | Bank and IBAN values are shown in `<code>` and copied, never linked. |
+| Base images | Node, Caddy, and Postgres pinned by digest. |
+| Secrets in images | Env files are not copied. `config/*.env` is ignored. Code is root-owned, apps run as `node` or `balance`. |
+| Published ports | Only `web` (80, 443, 443/udp). Postgres, MinIO, API have none. |
+| Container hardening | API and worker: read-only root, `tmpfs` `/tmp`, `cap_drop: ALL`, `no-new-privileges`, `init`. |
+| Placeholder passwords | `preflight` stops the stack. API and worker refuse `change-me` secrets outside development. |
+| Caddy proxy | `X-Forwarded-For` replaced with the peer address (one hop). No access log. Stream not compressed, `flush_interval -1`. CSP, `nosniff`, `no-referrer`, HSTS, COOP, Permissions-Policy on every answer. |
+| Workspace imports | `no-restricted-imports` with `regex` patterns works in ESLint 10. Static Node built-in imports in core are refused (proved). |
+
+## 10. Proof scripts
+
+| Script | Shows |
+|---|---|
+| `commit-cost.mts` | T1: a commit of 2,800 wide staged events that fails on the last one takes about 3.1 s, three times in a row. Also 1,500 wide and 10,199 narrow events. |
+| `fold-cost.mts` | 200 wide expenses applied one by one cost about 0.5 s; a normal push holds about 28 of them under the 1 MiB limit. |
+| `csv-hostile.mts` | Parser times for hostile inputs, prototype names, source detection. |
+| `plan-hostile.mts`, `plan-scale.mts` | Overflowing conversions give `EVENT_INVALID`. Plan time is linear: 500 rows 2.3 s, 1,000 rows 4.9 s, 2,000 rows 9.8 s, 4,000 rows 24.6 s at 200 members (T16). |
+| `lint-bypass.mjs` | T12: which purity breaks the core lint rules catch and which they miss. |
+
+The scripts are not in the repository. They ran with `tsx` from `packages/core`, and with Node for the lint probe.
+
+## 11. Fix round
+
+State of every finding. To be filled in by the unit that fixes them. Test names are the `it` names.
+
+| ID  | State | Change | Regression test |
+| --- | ----- | ------ | --------------- |
+| T1  | Open  | None   | None            |
+| T2  | Open  | None   | None            |
+| T3  | Open  | None   | None            |
+| T4  | Open  | None   | None            |
+| T5  | Open  | None   | None            |
+| T6  | Open  | None   | None            |
+| T7  | Open  | None   | None            |
+| T8  | Open  | None   | None            |
+| T9  | Open  | None   | None            |
+| T10 | Open  | None   | None            |
+| T11 | Open  | None   | None            |
+| T12 | Open  | None   | None            |
+| T13 | Open  | None   | None            |
+| T14 | Open  | None   | None            |
+| T15 | Open  | None   | None            |
+| T16 | Open  | None   | None            |
+| T17 | Open  | None   | None            |
