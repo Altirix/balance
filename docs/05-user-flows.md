@@ -345,7 +345,18 @@ flowchart TD
   E -->|"Back"| D
   B -->|"Export"| G["Choose CSV, PDF, or JSON"]
   G --> H["File downloads"]
+  B -->|"Restore"| J["Pick a Balance JSON file"]
+  J --> K["Preview. Nothing saved yet."]
+  K -->|"Make a new group"| L["New group with a new link. History is sent in batches."]
 ```
+
+| Output | Where | What it holds |
+|---|---|---|
+| CSV | Settings, Export and import | One file for expenses and payments, one for balances. One column for each member. |
+| PDF | Settings, Export and import, Open the summary | A print page. The browser prints it. Choose "Save as PDF". |
+| JSON | Settings, Export and import | Full history, no link, no PIN, no device data. Photos are not in it, only their details. |
+
+Restore always makes a new group. The old group does not change. Photos are not restored. Every file is made on the device and nothing is sent.
 
 The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Confirm. The rate step appears only when the file has rows in other currencies (04 Algorithms section 10.5).
 

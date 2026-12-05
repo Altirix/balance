@@ -133,7 +133,8 @@ export const exportData = {
       tooLarge: (mb: number) => `The file is too large. The limit is ${mb} MB.`,
       notJson: 'This is not a JSON file.',
       notExport: 'This is not a Balance export file.',
-      newerVersion: 'This file comes from a newer version of Balance. Update the app and try again.',
+      newerVersion:
+        'This file comes from a newer version of Balance. Update the app and try again.',
       invalid: 'The file is damaged or was changed. Nothing was saved.',
       tooManyEvents: (n: number) => `The file has more than ${n} events.`,
       replay: 'The history in the file does not add up. Nothing was saved.',

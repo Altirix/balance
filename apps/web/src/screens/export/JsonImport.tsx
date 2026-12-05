@@ -125,7 +125,11 @@ export function JsonImport() {
 
   if (phase.name === 'done') {
     return (
-      <ShareStep groupName={phase.groupName} link={phase.link} onContinue={() => void navigate('/who')} />
+      <ShareStep
+        groupName={phase.groupName}
+        link={phase.link}
+        onContinue={() => void navigate('/who')}
+      />
     );
   }
 

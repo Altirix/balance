@@ -11,7 +11,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 | Money | `bigint` minor units plus `char(3)` ISO 4217 code. | D09 |
 | Rates | Decimal string everywhere: `text` on the server and in events. Up to 10 significant digits, so a fixed scale column would round small rates. Never a float. | D09, D11 |
 | IDs | UUIDv7 for events and entities. Clients make them. | D06 |
-| Deletion | Entities get `deleted = true`. Rows are not removed. Members are never deleted. | D05, D14 |
+| Deletion | Entities get `deleted = true`. Rows are not removed. Members are never deleted. Only a whole group is removed: by a member (D27) or after 24 months with no member activity (O3). Then every row and file of the group goes, and a tombstone stays. | D05, D14, D27, O3 |
 | Time | Dates for expenses are local calendar dates of the group time zone. Timestamps are UTC. | D15, D18 |
 
 ## 2. Server tables
@@ -50,7 +50,13 @@ erDiagram
     bigint head_seq
     bigint storage_bytes
     timestamptz created_at
-    timestamptz last_activity_at
+    timestamptz last_activity_at "last member event or Keep group"
+    timestamptz retention_warned_at "nullable, start of the warning on record"
+    timestamptz deleted_at "nullable, delete mark (step 1)"
+  }
+  deleted_groups {
+    bytea group_id_hash PK "SHA-256 of the group ID"
+    bytea token_hash UK "SHA-256 of the last token"
   }
   members {
     uuid id PK
@@ -248,11 +254,25 @@ erDiagram
 | `attachment_objects (group_id, attachment_id)` primary key | One file for each attachment ID in a group. The upload is idempotent by this key. Quota sums the rows of a group. |
 | `attachment_objects (created_at)` | Garbage collection of orphan files |
 | `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
+| `groups (last_activity_at)` where `deleted_at` is null | Retention query of the worker (O3) |
+| `groups (deleted_at)` where `deleted_at` is not null | Purges a crash left, for the worker |
+| `deleted_groups (group_id_hash)` primary key, `(token_hash)` unique | 410 for the last token, no new group with a deleted ID |
 | `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
 
 Server tables in M2. The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
 
 `devices` stores dates only, not times or user agents. See [07 Privacy](07-privacy.md).
+
+Group delete and retention (M4-10). The columns and the table below serve D27 and O3. See section 5j of [02 Architecture](02-architecture.md) for the order of the purge.
+
+| Column or table | Written by | Meaning |
+|---|---|---|
+| `groups.last_activity_at` | Append path, "Keep group" | Time of the last accepted event with `author_kind = member`, or of "Keep group". Worker posts, reads, and rejected pushes never move it. |
+| `groups.retention_warned_at` | Worker | The first tick that saw the group in the warning period. Cleared by member activity. The worker deletes only when it is at least `warningDays` old. |
+| `groups.deleted_at` | Member delete, worker | Delete mark. Every route answers 410 from this commit on. The row goes in the last purge step. |
+| `deleted_groups` | Same transaction as the mark | Tombstone. Two hashes only: no name, no date, no content. Kept for good, so the ID cannot come back and late requests get 410. |
+
+Every group table has a foreign key to `groups` with `on delete cascade`. The purge still deletes each table by `group_id` in one transaction first. The events trigger allows a delete only for the group named in `balance.purge_group_id`.
 
 `attachment_objects` (M3-09) is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The `attachments` table above is the client view of the same files. The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
 
@@ -391,8 +411,8 @@ flowchart TB
 
 | Store | Key | Indexes | Content |
 |---|---|---|---|
-| `groups` | group_id | none | Token, name, base currency, selected member ID, cursor seq |
-| `meta` | key | none | Device ID, app settings |
+| `groups` | group_id | none | Token, name, base currency, selected member ID, cursor seq. On a 410 `group_deleted` the device removes the group from every store, as "Leave group" does. |
+| `meta` | key | none | Device ID, app settings, `group_deleted_notice` (shows "This group was deleted" once) |
 | `events` | id | [group_id+seq], [group_id+entity_id] | Confirmed log |
 | `outbox` | id | [group_id+local_order], state | Pending events with state and error |
 | `members` | id | group_id | Projection |

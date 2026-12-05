@@ -108,6 +108,45 @@ An object store that is down is logged as a code (`attachment clean up failed: S
 
 Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
 
+## Group delete and retention
+
+A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 5j).
+
+```mermaid
+flowchart LR
+  m["Member types the group name"] --> mark["Mark deleted and write tombstone"]
+  w["Worker: idle 24 months and warned 30 days"] --> mark
+  mark --> files["Delete objects"]
+  files --> rows["Delete rows"]
+  rows --> again["Delete objects again"]
+  again --> row["Delete group row"]
+  mark -.->|"from now on"| gone["Every request gets 410 group_deleted"]
+```
+
+| Setting in the `retention` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | `false`: no inactive group is deleted and the API reports no date. Members can still delete a group. |
+| `inactiveMonths` | `24` | Months with no member activity before deletion. At least 3. |
+| `warningDays` | `30` | Days of warning. The worker deletes only when the warning was recorded at least this long ago. 7 to 365, shorter than `inactiveMonths`. |
+| `maxDeletesPerTick` | `20` | Most groups deleted in one tick (unfinished purges first). Most 1000. |
+| `maxClockSkewSeconds` | `300` | When the database clock and the worker clock differ by more, the job skips the tick and logs `clock_skew`. Most 86400. |
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `GROUP_RETENTION_ENABLED` | `true` | `false`: the worker runs no retention job. The job needs the `OBJECT_STORAGE_*` settings, also when `ATTACHMENT_GC_ENABLED=false`. |
+
+What to know:
+
+| Topic | Detail |
+|---|---|
+| Activity | An accepted event by a member, or "Keep group" in the app. Recurring posts by the worker and reads do not count. |
+| Warning | In the last `warningDays` the app shows "This group will be deleted on DATE unless someone adds an entry" with a "Keep group" button. |
+| Clock | All times are read from the database clock. A warning time in the future (the clock moved back) is reset to now. |
+| Crash or store failure | The group stays marked and answers `410`. The retention job finishes the purge on a later tick. With retention off, the rows and files stay until it runs. |
+| Tombstone | The table `deleted_groups` keeps the SHA-256 of the group ID and of the last token, for good. No name, no date. |
+| Logs | Codes and counts only, never group IDs or names. |
+| Backups | A deleted group stays in old backups until they expire. |
+
 ## The client IP and the proxy
 
 The API limits requests for each client IP. Behind Caddy, every request reaches the API from Caddy's address. So the API must read the real client address from the `X-Forwarded-For` header that Caddy sets. If it does not, all users share one limit, and one stranger can use it up for everyone.
@@ -153,6 +192,17 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `maxPinGrantsPerGroup` | Rows of PIN grants in one group. | At the cap, a new unlock drops the oldest grant. That device enters the PIN again. |
 | `stream` section | Open live update streams and stream opens (see "Live updates" below). | Over a cap a device gets `429` and pulls every 60 s instead. Pulls never feel it. |
 | `maxTrackedKeys` | Memory of every budget. | Most budgets forget the least recently used key. The four PIN budgets never forget a key in use: when full, a new key gets `429` until one refills. |
+
+| `groupDeletePerGroup`, `groupDeletePerIp` | Group delete requests (5 an hour for each group, 10 an hour for each IP). Buckets of their own. A wrong group name uses a token too. | Only a holder of a valid link who tries to delete many times. |
+| `upload` section | Attachment bodies held in memory at once (see the table below). | Over a slot cap an upload gets `429` before any byte is read. The app tries again later. |
+| `retention` section | Inactive groups (O3, see "Group delete and retention" below). | Groups with no member activity for 24 months. |
+
+| Setting in the `upload` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `maxInFlight` | `8` | Attachment bodies in flight in one API process. With 2 MiB each, about 16 MiB of memory. |
+| `maxInFlightPerIp` | `2` | Bodies in flight for each client IP (an IPv4 address or an IPv6 /64). The web app uploads one file at a time. |
+| `bodyDeadlineSeconds` | `20` | Most seconds to receive one body after it got a slot. A slower body gets `408 attachment_timeout`. Most 300. |
+| `busyRetrySeconds` | `3` | `Retry-After` of a `429` for a full slot. Most 3600. |
 
 Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an estimate of disk use, not an exact count.
 
@@ -218,3 +268,4 @@ The web app and the API must share one origin. The Caddyfile does this: it serve
 | `413 instance_full` | The whole server is full. Try later or tell the operator. |
 | `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
 | `503 storage_unavailable` | The object store did not answer. The upload can be sent again. |
+| `410 group_deleted` | The group was deleted. The app removes it from the device. |

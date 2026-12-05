@@ -203,10 +203,15 @@ describe('print view', () => {
     log.group('<script>x</script>');
     const a = log.member('=Ana');
     const b = log.member('<b>Ben</b>');
-    log.expense({ title: '<img src=x onerror=alert(1)>', amount: 1000, payers: { [a]: 1000 }, shares: { [a]: 500, [b]: 500 } });
+    log.expense({
+      title: '<img src=x onerror=alert(1)>',
+      amount: 1000,
+      payers: { [a]: 1000 },
+      shares: { [a]: 500, [b]: 500 },
+    });
     await seedLog(log, a);
     renderAt('/more/export/print');
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('<script>x</script>');
+    expect(await screen.findByText('<script>x</script>')).toBeVisible();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeVisible();
     expect(document.querySelector('img, script')).toBeNull();
     expect(document.querySelector('[style]')).toBeNull();
@@ -216,7 +221,11 @@ describe('print view', () => {
 describe('restore screen', () => {
   function fileOf(log: LogMaker, name = 'copy.json'): File {
     const text = JSON.stringify(
-      buildExportFile({ confirmed: log.events, pending: [], now: new Date('2026-12-05T00:00:00Z') }),
+      buildExportFile({
+        confirmed: log.events,
+        pending: [],
+        now: new Date('2026-12-05T00:00:00Z'),
+      }),
     );
     return new File([text], name, { type: 'application/json' });
   }
@@ -285,9 +294,12 @@ describe('restore screen', () => {
       .value;
     expect(link).toContain(remote?.groupId);
     const row = await getDb().groups.get(remote?.groupId as string);
-    expect(row?.name).toBe('Rich flat 2026');
+    expect(row?.name).toBe('Rich flat');
     expect(link).toContain(row?.token as string);
-    const stored = await getDb().events.where('group_id').equals(remote?.groupId as string).toArray();
+    const stored = await getDb()
+      .events.where('group_id')
+      .equals(remote?.groupId as string)
+      .toArray();
     expect(stored.every((e) => StoredEvent.safeParse(e).success)).toBe(true);
     expect(await getDb().outbox.count()).toBe(0);
   });

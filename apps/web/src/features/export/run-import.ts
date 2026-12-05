@@ -5,11 +5,7 @@ import { confirmedEvent } from '../../group/confirmed-event';
 import { loadOutbox, refreshPendingCount, saveGroup } from '../../group/local';
 import { createSyncEngine, type RunResult } from '../../sync';
 import { countWaiting } from '../../sync/outbox';
-import {
-  IMPORT_BUSY_WAIT_MS,
-  IMPORT_MAX_ROUNDS,
-  IMPORT_PROGRESS_MS,
-} from './constants';
+import { IMPORT_BUSY_WAIT_MS, IMPORT_MAX_ROUNDS, IMPORT_PROGRESS_MS } from './constants';
 import type { ImportPlan } from './plan';
 import type { ClientEvent } from '@balance/schema';
 
@@ -114,7 +110,11 @@ export async function runImport(
     throw new ImportError('create');
   }
   const stored = plan.create.map((event, index) =>
-    confirmedEvent(event, created.seqById.get(event.id) ?? index + 1, created.serverById.get(event.id)),
+    confirmedEvent(
+      event,
+      created.seqById.get(event.id) ?? index + 1,
+      created.serverById.get(event.id),
+    ),
   );
   await saveGroup(
     {

@@ -33,7 +33,6 @@ function nameOf(state: ProjectionState, id: string): string {
 
 /** Entries of the log that count: not deleted. A rolled back entry is already in its old form. */
 function ledgerEntries(state: ProjectionState): LedgerEntry[] {
-  const base = state.group?.data.base_currency ?? '';
   const entries: LedgerEntry[] = [];
 
   for (const record of Object.values(state.expenses)) {
@@ -66,7 +65,10 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
       id: record.id,
       date: p.settled_date,
       type: s.types.payment,
-      description: s.paymentDescription(nameOf(state, p.from_member_id), nameOf(state, p.to_member_id)),
+      description: s.paymentDescription(
+        nameOf(state, p.from_member_id),
+        nameOf(state, p.to_member_id),
+      ),
       category: s.paymentCategory,
       original: `${p.currency} ${plainDecimal(p.amount, p.currency)}`,
       base: p.base_amount,

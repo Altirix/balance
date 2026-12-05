@@ -171,7 +171,10 @@ export class LogMaker {
   }
 
   /** `expense.updated` with the stored state and a patch of text fields. Returns the event. */
-  editExpense(id: string, patch: { title?: string; note?: string | null; date?: string }): StoredEvent {
+  editExpense(
+    id: string,
+    patch: { title?: string; note?: string | null; date?: string },
+  ): StoredEvent {
     const record = this.state.expenses[id];
     if (record === undefined) throw new Error('unknown expense');
     return this.add(id, 'expense.updated', 'expense', {
@@ -423,11 +426,17 @@ export function richLog(): RichLog {
   log.add(removedPhoto, 'attachment.removed', 'attachment', {});
 
   // Roster and group edits.
-  log.add(ben, 'member.updated', 'member', { name: 'Ben', payment_handles: [{ provider: 'paypal', value: 'ben@example.com' }] });
+  log.add(ben, 'member.updated', 'member', {
+    name: 'Ben',
+    payment_handles: [{ provider: 'paypal', value: 'ben@example.com' }],
+  });
   log.add(chloe, 'member.period_changed', 'member', {
     periods: [{ join_date: '2025-12-01', leave_date: '2026-03-01' }],
   });
-  log.add(log.groupId, 'group.updated', 'group', { name: 'Rich flat 2026', time_zone: 'Europe/London' });
+  log.add(log.groupId, 'group.updated', 'group', {
+    name: 'Rich flat 2026',
+    time_zone: 'Europe/London',
+  });
 
   // Import batches: one stays, one is rolled back.
   const batchId = newId();
@@ -439,11 +448,17 @@ export function richLog(): RichLog {
     batchId,
   });
   expenseIds.imported = imported;
-  log.add(batchId, 'import.committed', 'batch', {
-    source: 'splitwise',
-    file_sha256: 'c'.repeat(64),
-    event_count: 1,
-  }, { batchId });
+  log.add(
+    batchId,
+    'import.committed',
+    'batch',
+    {
+      source: 'splitwise',
+      file_sha256: 'c'.repeat(64),
+      event_count: 1,
+    },
+    { batchId },
+  );
   const batch2 = newId();
   log.expense({
     title: 'Mistake',
@@ -452,11 +467,17 @@ export function richLog(): RichLog {
     shares: { [ana]: 500, [ben]: 500 },
     batchId: batch2,
   });
-  log.add(batch2, 'import.committed', 'batch', {
-    source: 'splitwise',
-    file_sha256: 'd'.repeat(64),
-    event_count: 1,
-  }, { batchId: batch2 });
+  log.add(
+    batch2,
+    'import.committed',
+    'batch',
+    {
+      source: 'splitwise',
+      file_sha256: 'd'.repeat(64),
+      event_count: 1,
+    },
+    { batchId: batch2 },
+  );
   log.add(batch2, 'batch.rolled_back', 'batch', { target_batch_id: batch2 });
 
   return { log, ana, ben, chloe, expenseIds, categoryId, attachmentId, batchId };

@@ -37,7 +37,16 @@ describe('JSON export', () => {
     const file = buildExportFile({ confirmed: log.events, pending: [], now: NOW });
     expect(file.events.map((e) => e.id)).toEqual(log.events.map((e) => e.id));
     const text = JSON.stringify(file);
-    for (const word of ['device', 'token', 'grant', 'pin', 'seq', 'server_ts', 'entity_version', 'conflict']) {
+    for (const word of [
+      'device',
+      'token',
+      'grant',
+      'pin',
+      'seq',
+      'server_ts',
+      'entity_version',
+      'conflict',
+    ]) {
       expect(text.toLowerCase()).not.toContain(`"${word}`);
     }
     expect(text).not.toContain('device-of-ana');
@@ -134,7 +143,12 @@ describe('JSON export', () => {
   it('maps an event with the allow list only', () => {
     const { log } = richLog();
     const first = log.events[0] as (typeof log.events)[number];
-    const leaky = { ...first, token: 'secret', pin: '123456', grant: 'g' } as typeof first;
+    const leaky = {
+      ...first,
+      token: 'secret',
+      pin: '123456',
+      grant: 'g',
+    } as unknown as typeof first;
     expect(JSON.stringify(toExportEvent(leaky))).not.toMatch(/secret|123456|"grant"/);
   });
 });
@@ -163,14 +177,20 @@ describe('export schema', () => {
     const file = valid();
     const first = file.events[1] as Record<string, unknown>;
     expect(
-      ExportFile.safeParse({ ...file, events: [file.events[0], { ...first, author_member_id: null }] })
-        .success,
+      ExportFile.safeParse({
+        ...file,
+        events: [file.events[0], { ...first, author_member_id: null }],
+      }).success,
     ).toBe(false);
     const system = file.events.find((e) => e.author_kind === 'system') as Record<string, unknown>;
     expect(
       ExportFile.safeParse({
         ...file,
-        events: [file.events[0], file.events[1], { ...system, author_member_id: file.events[1]?.entity_id }],
+        events: [
+          file.events[0],
+          file.events[1],
+          { ...system, author_member_id: file.events[1]?.entity_id },
+        ],
       }).success,
     ).toBe(false);
   });
@@ -184,7 +204,9 @@ describe('export schema', () => {
   it('refuses unknown event types, bad payloads, and bad text', () => {
     const file = valid();
     const [a, b] = file.events as [Record<string, unknown>, Record<string, unknown>];
-    expect(ExportFile.safeParse({ ...file, events: [a, { ...b, type: 'x.y' }] }).success).toBe(false);
+    expect(ExportFile.safeParse({ ...file, events: [a, { ...b, type: 'x.y' }] }).success).toBe(
+      false,
+    );
     expect(
       ExportFile.safeParse({
         ...file,

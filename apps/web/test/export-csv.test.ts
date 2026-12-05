@@ -75,7 +75,10 @@ describe('csv cells', () => {
   });
 
   it('writes a BOM, CRLF line ends, and a CRLF after the last row', () => {
-    const text = buildCsv([['a', 'b'], ['c', csvNumber('1.00')]]);
+    const text = buildCsv([
+      ['a', 'b'],
+      ['c', csvNumber('1.00')],
+    ]);
     expect(text).toBe('﻿a,b\r\nc,1.00\r\n');
     expect(text.startsWith('﻿')).toBe(true);
     expect(text.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
@@ -184,7 +187,7 @@ describe('expenses and settlements CSV', () => {
     const { log } = scenario();
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     const header = rows[0] as string[];
-    expect(header.slice(8)).toEqual(["Ana", "'=SUM(1+1)", "'+Chloe, \"Jr\"", "'@Dan"]);
+    expect(header.slice(8)).toEqual(['Ana', "'=SUM(1+1)", '\'+Chloe, "Jr"', "'@Dan"]);
     const dinner = rows.find((r) => r[2]?.includes('HYPERLINK')) as string[];
     expect(dinner[2]).toBe('\'=HYPERLINK("http://evil","x")');
     expect(dinner[7]).toBe("'-1+1\nsecond line");
@@ -253,9 +256,7 @@ describe('expenses and settlements CSV', () => {
     );
     // Column sums over all entries equal the balance row.
     const sums = order.map((_, i) =>
-      rows
-        .slice(1, -1)
-        .reduce((total, row) => total + Math.round(Number(row[8 + i]) * 100), 0),
+      rows.slice(1, -1).reduce((total, row) => total + Math.round(Number(row[8 + i]) * 100), 0),
     );
     expect(sums).toEqual(order.map((id) => balances.get(id)));
   });
@@ -283,7 +284,12 @@ describe('expenses and settlements CSV', () => {
     log.group('Kuwait', 'KWD');
     const a = log.member('Ana');
     const b = log.member('Ben');
-    log.expense({ title: 'Tea', amount: 1001, payers: { [a]: 1001 }, shares: { [a]: 501, [b]: 500 } });
+    log.expense({
+      title: 'Tea',
+      amount: 1001,
+      payers: { [a]: 1001 },
+      shares: { [a]: 501, [b]: 500 },
+    });
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     expect(rows[1]?.slice(4, 6)).toEqual(['KWD 1.001', '1.001']);
     expect(rows[1]?.slice(8)).toEqual(['0.500', '-0.500']);
@@ -294,7 +300,12 @@ describe('expenses and settlements CSV', () => {
     log.group('Tokyo', 'JPY');
     const a = log.member('Ana');
     const b = log.member('Ben');
-    log.expense({ title: 'Sushi', amount: 3001, payers: { [a]: 3001 }, shares: { [a]: 1500, [b]: 1501 } });
+    log.expense({
+      title: 'Sushi',
+      amount: 3001,
+      payers: { [a]: 3001 },
+      shares: { [a]: 1500, [b]: 1501 },
+    });
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     expect(rows[1]?.slice(4, 6)).toEqual(['JPY 3001', '3001']);
     expect(rows[1]?.slice(8)).toEqual(['1501', '-1501']);

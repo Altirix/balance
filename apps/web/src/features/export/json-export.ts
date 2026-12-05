@@ -1,9 +1,4 @@
-import {
-  applyPending,
-  computeBalances,
-  project,
-  type ProjectionState,
-} from '@balance/core';
+import { applyPending, computeBalances, project, type ProjectionState } from '@balance/core';
 import {
   EXPORT_FORMAT,
   EXPORT_VERSION,

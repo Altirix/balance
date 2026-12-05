@@ -13,7 +13,16 @@ import { FakeServer } from './sync/fake-server';
 import { LogMaker, prng } from './export-support';
 
 /** Names with characters that spreadsheets and parsers dislike. */
-const NAMES = ['Ana', '=Ben', '+Chloe, "Jr"', '@Dan', "O'Neil", '-Eve', 'Fay\nx'.replace('\n', ' '), 'Gus'];
+const NAMES = [
+  'Ana',
+  '=Ben',
+  '+Chloe, "Jr"',
+  '@Dan',
+  "O'Neil",
+  '-Eve',
+  'Fay\nx'.replace('\n', ' '),
+  'Gus',
+];
 const CURRENCIES = ['GBP', 'GBP', 'EUR', 'JPY', 'KWD', 'USD'] as const;
 const RATES: Record<string, string> = {
   GBP: '1',
@@ -33,12 +42,13 @@ function randomLog(seed: number): LogMaker {
   log.group(`Group ${seed}`);
   const count = int(2, 6);
   const members: string[] = [];
-  for (let i = 0; i < count; i += 1) members.push(log.member(NAMES[(seed + i) % NAMES.length] as string));
+  for (let i = 0; i < count; i += 1)
+    members.push(log.member(NAMES[(seed + i) % NAMES.length] as string));
 
   /** Random lines that sum to `total`, over a random subset of members. */
   const lines = (total: number, subset: readonly string[]): Record<string, number> => {
-    const weights = subset.map(() => int(0, 5) + (rnd() < 0.3 ? 0 : 1));
-    if (weights.every((w) => w === 0)) weights[0] = 1;
+    const weights: number[] = subset.map(() => int(0, 5) + (rnd() < 0.3 ? 0 : 1));
+    if (weights.reduce((a, b) => a + b, 0) === 0) weights[0] = 1;
     const parts = allocate(Math.abs(total), subset, weights);
     return Object.fromEntries(subset.map((id, i) => [id, Math.sign(total) * (parts[i] as number)]));
   };
@@ -131,7 +141,11 @@ describe('JSON export then import', () => {
       const log = randomLog(seed);
       stats.push(log.events.length);
       const text = JSON.stringify(
-        buildExportFile({ confirmed: log.events, pending: [], now: new Date('2026-12-05T00:00:00Z') }),
+        buildExportFile({
+          confirmed: log.events,
+          pending: [],
+          now: new Date('2026-12-05T00:00:00Z'),
+        }),
       );
       const prepared = prepareImport(text, text.length, 'device-of-importer');
       if (!prepared.ok) throw new Error(`seed ${seed}: ${prepared.code}`);
@@ -172,19 +186,29 @@ describe('JSON export then import', () => {
   it('survives a second round trip: the new group exports and imports again', () => {
     const log = randomLog(7);
     const text = JSON.stringify(
-      buildExportFile({ confirmed: log.events, pending: [], now: new Date('2026-12-05T00:00:00Z') }),
+      buildExportFile({
+        confirmed: log.events,
+        pending: [],
+        now: new Date('2026-12-05T00:00:00Z'),
+      }),
     );
     const first = prepareImport(text, text.length, 'device-of-importer');
     if (!first.ok) throw new Error(first.code);
     const server = judge(planImport(first, newId()));
     const again = JSON.stringify(
-      buildExportFile({ confirmed: server.log, pending: [], now: new Date('2026-12-06T00:00:00Z') }),
+      buildExportFile({
+        confirmed: server.log,
+        pending: [],
+        now: new Date('2026-12-06T00:00:00Z'),
+      }),
     );
     const second = prepareImport(again, again.length, 'device-of-importer');
     if (!second.ok) throw new Error(second.code);
     const plan = planImport(second, newId());
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
     expect(view.failed).toEqual([]);
-    expect([...computeBalances(view.state).values()]).toEqual([...computeBalances(log.state).values()]);
+    expect([...computeBalances(view.state).values()]).toEqual([
+      ...computeBalances(log.state).values(),
+    ]);
   });
 });

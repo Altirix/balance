@@ -116,7 +116,9 @@ export function buildPrintModel(
     (range.from === null || date >= range.from) && (range.to === null || date <= range.to);
   const records = Object.values(state.expenses)
     .filter((e) => !e.deleted && inRange(e.data.expense_date))
-    .sort((a, b) => a.data.expense_date.localeCompare(b.data.expense_date) || a.id.localeCompare(b.id));
+    .sort(
+      (a, b) => a.data.expense_date.localeCompare(b.data.expense_date) || a.id.localeCompare(b.id),
+    );
 
   const expenses: PrintExpense[] = records.map((r) => {
     const e = r.data;

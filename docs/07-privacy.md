@@ -14,13 +14,16 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The CI request audit fails on any scan call to another origin. | M5 |
 | No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. | M1 |
 | Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. | M4 |
-| Delete any time | A group delete removes events and files. An e2e test checks that the link then returns "not found". | M4 |
+| Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. | M4 |
+| Abandoned groups do not stay forever | A group with no member activity for 24 months is deleted, after a 30 day warning in the app (O3). | M4 |
 
 ## 2. Data inventory
 
 | Data item | Where stored | Why | Retention | Who can see it |
 |---|---|---|---|---|
 | Group name, member names | Server database and device | Show the group | Until group delete, or inactive limit (O3) | Link holders, server operator |
+| Last member activity, retention warning time, delete mark | Server database, group row | Inactive group retention (O3), and 410 while a delete finishes | Same as group | Server operator. The app shows only the planned deletion date. |
+| Tombstone: SHA-256 of the group ID and of the last token | Server database | Answer 410 to late requests. Stop the same group ID from coming back. | Kept for good. No name, no date, no content. | Server operator (hashes only) |
 | Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
 | Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
 | Group PIN (when set) | Server stores a salted scrypt hash. Devices never store it. | Guard a leaked link | Until changed or group delete | Nobody (hash only) |
@@ -54,6 +57,20 @@ flowchart LR
 |---|---|---|---|---|
 | Rate fetch | Worker | Base currency code, date, a fixed User-Agent. The provider also sees the server's own IP address. | Group data, IP of users, cookies | Worker only. Browsers never call the provider; they read the server's `GET /v1/rates`. `RATES_ENABLED=false` turns it off. |
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
+
+## 3a. Group delete and inactive groups
+
+| Question | Answer |
+|---|---|
+| Who can delete a group? | Any link holder, with the PIN grant when a PIN is set. They type the group name to confirm. |
+| What goes? | Every event, member, expense, file, PIN grant, device date, and recurring bill row of the group. Files go from object storage too. |
+| What stays? | Two hashes in the tombstone, and copies in backups until the backup cycle ends (section 7). |
+| What do other devices do? | On the next pull, push, or stream they get 410 and remove the group and its data, also changes not sent yet. They show "This group was deleted". |
+| What counts as activity for O3? | An accepted event by a member, or a tap on "Keep group". Reads and recurring posts by the worker do not count, so a recurring bill cannot keep an abandoned group alive. |
+| When is an inactive group deleted? | After 24 months with no activity, and at least 30 days after the warning was first recorded. The app shows "This group will be deleted on DATE unless someone adds an entry" with "Keep group". |
+| Are read times stored? | No. The server never stores when a group was read. |
+
+The operator sets the periods in the `retention` section of `config/limits.json`, or turns retention off.
 
 ## 4. What we never collect
 
@@ -116,6 +133,8 @@ flowchart TD
 | Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). |
 | Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime has no outside route. |
 | Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
+| Delete is for everyone | Any link holder can delete the group for all members. A leaked link with no PIN can do it too. | Set a PIN. Export often. The typed name stops mistakes, not attacks. |
+| Unsent changes are lost on delete | A device that was offline loses its pending changes when it learns of the delete. | The delete dialog counts the unsent changes of the deleting device and offers the export. |
 | Rollback keeps history | A rollback hides a change. It does not erase the event (D05). Only group delete erases. | Say this in the UI. |
 | Device ID links events | One device ID ties together the events from one browser. | The ID is random. It holds no personal data. |
 | No proof of identity | Member selection and device IDs are claims from the device. A link holder can record an event in the name of any member. | Share the link with members only. The activity log shows each change. Rollback repairs it (D05). |
