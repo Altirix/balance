@@ -67,7 +67,6 @@ function setup(settings: Partial<StreamSettings> = {}, listen = false, l = limit
   hub = createStreamHub({
     db: t.db,
     settings: { ...QUIET, ...settings },
-    onError: (l) => console.log("HUBERR", l),
     ...(listen ? { listener: createSourceHeadListener(t.client) } : {}),
   });
   app = makeApp(t, l, { streamHub: hub });
