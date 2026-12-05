@@ -21,6 +21,7 @@ export { SPLIT_HANDLERS } from './registry';
 export { computeShares, itemShareOutcome, type ItemShareOutcome } from './compute';
 export { splitAmongPayers, validatePayerLines } from './payers';
 export {
+  allocateByPrice,
   assertReceiptSize,
   itemAssignmentIssue,
   itemShares,
@@ -29,7 +30,11 @@ export {
   receiptAssigneeEntries,
   type ItemAmounts,
   type ItemAssignmentIssue,
+  type ItemLineTax,
   type ItemMemberBreakdown,
+  type ItemMemberTax,
   type ItemSplitInputs,
   type ItemSplitPreview,
+  type ItemTaxGroupSummary,
+  type ItemTaxTotals,
 } from './item';
