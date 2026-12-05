@@ -74,8 +74,8 @@ describe('stitching photos of one receipt', () => {
     expect(out.merge.photos).toBe(7);
     expect(out.merge.unreadable).toEqual([]);
     expect(out.info.suggestServer).toBe(false);
-    // One photo at a time, in the order of the list.
-    expect(reader.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    // One photo at a time, in the order of the list, each read twice.
+    expect(reader.recognized).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
   });
 
   it('gives the same receipt when the photos come in any order', async () => {
@@ -98,7 +98,8 @@ describe('stitching photos of one receipt', () => {
   it('reports a photo that cannot be read and goes on with the others', async () => {
     const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 3: 'memory' } });
     const { out } = await stitch(listOf([0, 1, 2, 3, 4, 5, 6]), reader);
-    expect(reader.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    // A photo whose first reading fails is not read a second time.
+    expect(reader.recognized).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]);
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
     expect(out.merge.unreadable).toEqual([{ photo: 4, reason: 'reader_memory' }]);
@@ -129,7 +130,7 @@ describe('stitching photos of one receipt', () => {
     const second = fakeReader(WAREHOUSE_PAGES);
     list = addPhotos(list, [fakePhoto(3)], SCAN_MAX_PHOTOS).list;
     await stitch(list, second);
-    expect(second.recognized).toEqual([3]);
+    expect(second.recognized).toEqual([3, 3]);
   });
 
   it('stops on cancel, keeps the photos read so far, and reads no more', async () => {
@@ -147,6 +148,7 @@ describe('stitching photos of one receipt', () => {
   it('lets the pixels of every photo go, also when the photo fails or is cancelled', async () => {
     const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 1: 'failed' } });
     await stitch(listOf([0, 1, 2]), reader);
+    // The pixels are let go once for each photo, not once for each reading.
     expect(reader.release.mock.calls.map((c) => c[0])).toEqual(['0', '1', '2']);
 
     const controller = new AbortController();
@@ -161,6 +163,49 @@ describe('stitching photos of one receipt', () => {
     expect(out.kind).toBe('cancelled');
     expect(cancelled.release).toHaveBeenCalledTimes(1);
     expect(cancelled.recognized).toEqual([]);
+  });
+
+  it('reads each photo once on a device with few cores, and the draft is the same', async () => {
+    const one = fakeReader(WAREHOUSE_PAGES, { readings: 1 });
+    const { out } = await stitch(listOf([0, 1, 2, 3, 4, 5, 6]), one);
+    expect(one.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(out.kind).toBe('done');
+    if (out.kind !== 'done') return;
+    expect(out.draft.items).toHaveLength(PRINTED_ITEMS);
+    expect(out.draft.total_minor).toBe(PRINTED_TOTAL);
+  });
+
+  it('keeps the first reading when a later reading of the photo fails', async () => {
+    const reader = fakeReader(WAREHOUSE_PAGES, { failLater: { 2: 'memory' } });
+    const { out } = await stitch(listOf([0, 1, 2, 3, 4, 5, 6]), reader);
+    expect(out.kind).toBe('done');
+    if (out.kind !== 'done') return;
+    expect(out.merge.unreadable).toEqual([]);
+    expect(out.draft.items).toHaveLength(PRINTED_ITEMS);
+    expect(out.draft.total_minor).toBe(PRINTED_TOTAL);
+  });
+
+  it('shows the share of the whole photo while it is read', async () => {
+    const shares: (number | null)[] = [];
+    const reader = fakeReader(WAREHOUSE_PAGES);
+    const engine = reader.deps.engine as NonNullable<typeof reader.deps.engine>;
+    const recognize = engine.recognize.bind(engine);
+    engine.recognize = async (image, options) => {
+      options.onReading?.(0.5);
+      return recognize(image, options);
+    };
+    await runStitch(
+      {
+        photos: listOf([0]).photos,
+        currency: GBP,
+        signal: new AbortController().signal,
+        onStage: (stage, share) => {
+          if (stage === 'reading') shares.push(share);
+        },
+      },
+      reader.deps,
+    );
+    expect(shares).toEqual([0.25, 0.75]);
   });
 
   it('does not touch the network when the reader is not on the device and the device is offline', async () => {

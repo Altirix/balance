@@ -1,0 +1,32 @@
+import {
+  layoutScanDraft,
+  mergeReceiptPages,
+  outlierItemIndexes,
+  type LayoutScanDraft,
+  type ReceiptLayoutPage,
+} from '@balance/core';
+import type { ScanWarning } from '@balance/schema';
+
+/** The draft of coded pages (one photo or several), with the outlier rule of the server scan. */
+export interface LayoutDraft {
+  built: LayoutScanDraft;
+  warnings: ScanWarning[];
+}
+
+/**
+ * Merges the layout pages, checks them against the printed totals, and makes the draft. Null when
+ * the pages hold no item. Pure.
+ */
+export function draftFromLayout(
+  pages: readonly ReceiptLayoutPage[],
+  currency: string,
+): LayoutDraft | null {
+  const merged = mergeReceiptPages(pages, { currency });
+  const built = layoutScanDraft(merged, { currency });
+  if (built.draft.items.length === 0) return null;
+  const warnings = [...built.warnings];
+  for (const index of outlierItemIndexes(built.draft.items.map((i) => i.line_minor))) {
+    warnings.push({ code: 'item_amount_outlier', index });
+  }
+  return { built, warnings };
+}
