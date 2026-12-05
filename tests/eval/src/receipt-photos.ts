@@ -201,7 +201,10 @@ async function main(): Promise<void> {
       join(ROOT, 'packages/core/test/receipt/fixtures/uk-warehouse.truth.json'),
   );
   const mode = option(args, '--mode') ?? 'straight';
-  const readings = Math.max(1, Math.min(RECEIPT_READINGS.length, Number(option(args, '--readings') ?? 1)));
+  const readings = Math.max(
+    1,
+    Math.min(RECEIPT_READINGS.length, Number(option(args, '--readings') ?? 1)),
+  );
   const psm = option(args, '--psm') ?? '6';
   const dump = option(args, '--dump');
   const width = option(args, '--width');
@@ -262,7 +265,8 @@ async function main(): Promise<void> {
         for (const para of block.paragraphs) {
           for (const line of para.lines) {
             const text = line.text.replace(/\s+$/, '');
-            if (text !== '') lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
+            if (text !== '')
+              lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
           }
         }
       }

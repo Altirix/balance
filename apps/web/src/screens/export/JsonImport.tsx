@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import {
@@ -18,6 +18,7 @@ import { buildGroupLink } from '../../group/link';
 import { newGroupToken } from '../../group/token';
 import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
 
@@ -148,12 +149,12 @@ export function JsonImport() {
 
   return (
     <section aria-labelledby="screen-title" className="export stack">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} backTo={EXPORT_PATH} backLabel={s.back} />
 
       {phase.name === 'pick' || phase.name === 'checking' ? (
         <>
           <p>{s.intro}</p>
-          <p className="notice">{s.photosNote}</p>
+          <p className="notice notice--info">{s.photosNote}</p>
           <div className="field">
             <label className="field__label" htmlFor="import-file">
               {s.fileLabel}
@@ -247,10 +248,6 @@ export function JsonImport() {
           </div>
         </div>
       ) : null}
-
-      <p>
-        <Link to={EXPORT_PATH}>{s.back}</Link>
-      </p>
     </section>
   );
 }
@@ -293,7 +290,9 @@ function Preview({ prepared }: { prepared: PreparedImport }) {
           </li>
         ))}
       </ul>
-      {p.photoCount > 0 ? <p className="notice">{s.previewPhotos(p.photoCount)}</p> : null}
+      {p.photoCount > 0 ? (
+        <p className="notice notice--info">{s.previewPhotos(p.photoCount)}</p>
+      ) : null}
       {p.systemCount > 0 ? <p className="field__hint">{s.previewSystem(p.systemCount)}</p> : null}
     </section>
   );

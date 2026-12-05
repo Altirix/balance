@@ -22,7 +22,7 @@ import {
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { nameProblem } from '../../group/name-check';
-import { ChevronLeftIcon } from '../../components/icons';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { PaymentHandles } from './PaymentHandles';
 import { rosterMessage, statusText } from './messages';
@@ -156,20 +156,7 @@ export function MemberDetail({
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      {/* Same markup as PageHeader; Back is a button here because the list is a view, not a route. */}
-      <div className="page-header">
-        <button
-          type="button"
-          className="icon-button icon-button--framed"
-          aria-label={d.back}
-          onClick={onBack}
-        >
-          <ChevronLeftIcon />
-        </button>
-        <h1 id="screen-title" className="page-header__title">
-          {member.data.name}
-        </h1>
-      </div>
+      <PageHeader title={member.data.name} onBack={onBack} backLabel={d.back} />
       <p className="member-row__status">{status}</p>
 
       <form
@@ -204,7 +191,7 @@ export function MemberDetail({
           </p>
         ) : null}
         {nameDone ? (
-          <p role="status" className="notice">
+          <p role="status" className="notice notice--success">
             {nameDone}
           </p>
         ) : null}
@@ -234,7 +221,7 @@ export function MemberDetail({
       {archived ? (
         <section aria-labelledby="restore-title" className="member-card">
           <h2 id="restore-title">{t.members.archive.restoreHeading}</h2>
-          <p className="notice">{d.archivedNote}</p>
+          <p className="notice notice--info">{d.archivedNote}</p>
           <p className="field__hint">{t.members.archive.restoreIntro}</p>
           {restoreFailed ? (
             <p role="alert" className="notice notice--error">

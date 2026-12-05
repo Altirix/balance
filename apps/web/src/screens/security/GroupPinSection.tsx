@@ -79,7 +79,11 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
       <h2 id="group-pin-title">{s.title}</h2>
       <p className="field__hint">{s.about}</p>
       <p>{state}</p>
-      {done === null ? null : <p role="status">{done}</p>}
+      {done === null ? null : (
+        <p role="status" className="notice notice--success">
+          {done}
+        </p>
+      )}
       {mode === 'view' ? (
         <div className="button-row">
           {pinSet === true ? (

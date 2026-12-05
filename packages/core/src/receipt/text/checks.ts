@@ -293,7 +293,8 @@ function partsOf(totals: LayoutTotals, included: boolean | null): Part[] {
   if (included !== null) {
     const target = lineTarget(totals, included);
     if (target !== null) out.push({ kind: 'total', target });
-    for (const [code, t] of groupTargets(totals, included)) out.push({ kind: 'group', code, target: t });
+    for (const [code, t] of groupTargets(totals, included))
+      out.push({ kind: 'group', code, target: t });
   }
   if (totals.itemsSold !== null) out.push({ kind: 'items', target: totals.itemsSold });
   if (totals.couponCount !== null) out.push({ kind: 'coupons', target: totals.couponCount });
@@ -318,7 +319,11 @@ function partOf(part: Part, line: LayoutLine, amount: number): number {
 }
 
 /** What a choice changes in each printed sum. */
-function choiceDelta(lines: readonly LayoutLine[], choice: Choice, parts: readonly Part[]): number[] {
+function choiceDelta(
+  lines: readonly LayoutLine[],
+  choice: Choice,
+  parts: readonly Part[],
+): number[] {
   const line = lines[choice.index] as LayoutLine;
   return parts.map((part) => {
     const now = partOf(part, line, line.lineMinor);
@@ -391,7 +396,11 @@ function settleChoices(
   }
   const free = partsOf(totals, null);
   for (const kinds of [['coupons', 'savings'], ['items']]) {
-    const run = forcedFor(lines, choices, free.filter((p) => kinds.includes(p.kind)));
+    const run = forcedFor(
+      lines,
+      choices,
+      free.filter((p) => kinds.includes(p.kind)),
+    );
     if (run !== null && !run.open && run.solutions > 0) for (const k of run.forced) out.add(k);
   }
   return out;
@@ -463,7 +472,8 @@ export function checkReceiptLayout(
   }
   for (const w of lookalikes) {
     const at = w.line === undefined ? undefined : moved[w.line];
-    const { line: _old, ...rest } = w;
+    const rest: ReceiptLayoutWarning = { ...w };
+    delete (rest as { line?: number }).line;
     warnings.push(at === undefined ? rest : { ...rest, line: at });
   }
   choices.forEach((c, k) => {

@@ -11,6 +11,7 @@ import {
   type PresetSplit,
 } from '@balance/schema';
 import { getDb } from '../../db/schema';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -445,31 +446,27 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   return (
     <section aria-labelledby="screen-title">
-      <div className={expense ? 'screen-top' : 'screen-top screen-top--action'}>
-        <button
-          type="button"
-          className="button button--secondary screen-top__back"
-          aria-label={t.expenses.common.back}
-          onClick={() => void navigate(-1)}
-        >
-          {'‹'}
-        </button>
-        <h1 id="screen-title">{expense ? f.titleEdit : f.titleAdd}</h1>
-        {expense ? null : (
-          <>
-            <Link
-              className="button button--secondary screen-top__action"
-              to={SCAN_ROUTE}
-              aria-describedby="scan-entry-hint"
-            >
-              {t.scan.entry.button}
-            </Link>
-            <span id="scan-entry-hint" className="sr-only">
-              {t.scan.entry.hint}
-            </span>
-          </>
-        )}
-      </div>
+      <PageHeader
+        title={expense ? f.titleEdit : f.titleAdd}
+        backLabel={t.expenses.common.back}
+        onBack={() => void navigate(-1)}
+        action={
+          expense ? undefined : (
+            <>
+              <Link
+                className="button button--secondary page-header__button"
+                to={SCAN_ROUTE}
+                aria-describedby="scan-entry-hint"
+              >
+                {t.scan.entry.button}
+              </Link>
+              <span id="scan-entry-hint" className="sr-only">
+                {t.scan.entry.hint}
+              </span>
+            </>
+          )
+        }
+      />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <div className="amount-row">

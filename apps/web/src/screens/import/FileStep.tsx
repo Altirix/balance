@@ -90,7 +90,7 @@ export function FileStep({ runner, onLoaded }: Props) {
     <section aria-labelledby="import-step-title" className="stack">
       <StepHeading id="import-step-title">{s.title}</StepHeading>
       <p>{s.how}</p>
-      <p className="notice">{s.settleUpNote}</p>
+      <p className="notice notice--info">{s.settleUpNote}</p>
       <div className="field">
         <label className="field__label" htmlFor="splitwise-file">
           {s.label}

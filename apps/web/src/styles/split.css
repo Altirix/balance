@@ -96,8 +96,6 @@ html:has(.split-bar) {
 }
 
 .totals-bar--idle {
-  border-color: var(--color-border);
-  color: var(--color-text-muted);
   font-weight: 400;
 }
 

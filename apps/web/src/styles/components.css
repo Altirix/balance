@@ -232,6 +232,13 @@
   margin-inline-start: auto;
 }
 
+/* A compact button in the header row (Scan receipt). */
+.page-header__button {
+  min-height: var(--size-touch);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
 /* More screen */
 .more__group {
   margin: 0 0 var(--space-2);

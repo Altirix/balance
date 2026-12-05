@@ -5,6 +5,7 @@ import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { changeMemberPeriods, impactOf, joinNames, type PeriodChange } from '../../features/roster';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { rosterMessage } from './messages';
 
@@ -65,9 +66,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
   if (impact instanceof Error) {
     return (
       <section aria-labelledby="screen-title" className="stack members">
-        <h1 id="screen-title" tabIndex={-1} ref={headingRef}>
-          {i.title}
-        </h1>
+        <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} />
         <p role="alert" className="notice notice--error">
           {rosterMessage(impact)}
         </p>
@@ -101,13 +100,11 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <h1 id="screen-title" tabIndex={-1} ref={headingRef}>
-        {i.title}
-      </h1>
+      <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} />
       <p>{summary}</p>
 
       {impact.leavesWithBalance ? (
-        <p role="status" className="notice notice--warn">
+        <p role="status" className="notice notice--warning">
           {owes ? i.owes(name, amount) : i.owed(name, amount)}
         </p>
       ) : null}

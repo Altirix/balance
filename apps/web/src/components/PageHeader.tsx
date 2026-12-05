@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '../i18n';
 import { ChevronLeftIcon } from './icons';
@@ -10,10 +10,17 @@ interface PageHeaderProps {
   titleId?: string;
   /** Route of the screen this one came from. Omit it on a top-level screen: no back button. */
   backTo?: string;
+  /** Router state passed with the back link. */
+  backState?: unknown;
+  /** For a view that is not a route: a back button that calls this instead of a link. */
+  onBack?: () => void;
   /** Accessible name of the back button. Default "Back". */
   backLabel?: string;
   /** Optional trailing control (a button or link). Wraps under the title at large text sizes. */
   action?: ReactNode;
+  /** Makes the h1 focusable by script (tabIndex -1) so a screen can move focus to it. */
+  titleFocusable?: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
 }
 
 /**
@@ -25,16 +32,39 @@ export function PageHeader({
   titleId = 'screen-title',
   backTo,
   backLabel = t.header.back,
+  backState,
+  onBack,
   action,
+  titleFocusable = false,
+  titleRef,
 }: PageHeaderProps) {
   return (
     <div className="page-header">
-      {backTo === undefined ? null : (
-        <Link to={backTo} className="icon-button icon-button--framed" aria-label={backLabel}>
+      {backTo !== undefined ? (
+        <Link
+          to={backTo}
+          state={backState}
+          className="icon-button icon-button--framed"
+          aria-label={backLabel}
+        >
           <ChevronLeftIcon />
         </Link>
-      )}
-      <h1 id={titleId} className="page-header__title">
+      ) : onBack !== undefined ? (
+        <button
+          type="button"
+          className="icon-button icon-button--framed"
+          aria-label={backLabel}
+          onClick={onBack}
+        >
+          <ChevronLeftIcon />
+        </button>
+      ) : null}
+      <h1
+        id={titleId}
+        className="page-header__title"
+        ref={titleRef}
+        tabIndex={titleFocusable || titleRef !== undefined ? -1 : undefined}
+      >
         {title}
       </h1>
       {action === undefined || action === null ? null : (

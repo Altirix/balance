@@ -44,9 +44,7 @@ export function Summary() {
 
   return (
     <section aria-labelledby="screen-title" className="summary">
-      <h1 id="screen-title" className="summary__title">
-        {t.screens.summaries.title}
-      </h1>
+      <h1 id="screen-title">{t.screens.summaries.title}</h1>
       <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} />
       {key === 'custom' ? (
         <div className="summary__custom">

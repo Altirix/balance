@@ -55,7 +55,6 @@ export function otsu(values: ArrayLike<number>): number {
   return threshold;
 }
 
-
 /** A straight edge in a picture: `x = a + b * y`. */
 export interface EdgeLine {
   readonly a: number;
@@ -334,7 +333,8 @@ export function balancedGrey(
       const g = Math.min(1, (rgba[i + 1] ?? 0) / (rowG[x] ?? 255));
       const b = Math.min(1, (rgba[i + 2] ?? 0) / (rowB[x] ?? 255));
       data[y * width + x] = Math.round((0.299 * r + 0.587 * g + 0.114 * b) * 255);
-      if (blue !== null) blue[y * width + x] = Math.max(-100, Math.min(100, Math.round((b - r) * 100)));
+      if (blue !== null)
+        blue[y * width + x] = Math.max(-100, Math.min(100, Math.round((b - r) * 100)));
     }
   }
   if (blue !== null) removePen(data, blue, width, height, inkBlue);
@@ -554,7 +554,10 @@ export function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128
     }
     let score = 0;
     for (const v of sums) score += v * v;
-    if (score > bestScore + 1e-9 || (Math.abs(score - bestScore) <= 1e-9 && Math.abs(slope) < Math.abs(best))) {
+    if (
+      score > bestScore + 1e-9 ||
+      (Math.abs(score - bestScore) <= 1e-9 && Math.abs(slope) < Math.abs(best))
+    ) {
       bestScore = score;
       best = slope;
     }

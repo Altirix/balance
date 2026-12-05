@@ -150,7 +150,7 @@ export function MemberList({
       </div>
 
       {notice !== null ? (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice--success">
           {notice}
         </p>
       ) : null}

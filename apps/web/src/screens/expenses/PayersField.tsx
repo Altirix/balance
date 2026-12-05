@@ -167,7 +167,7 @@ export function PayersField(props: PayersFieldProps) {
       <div
         id="expense-payers-status"
         role="status"
-        className={`totals-bar${balanced ? ' totals-bar--ok' : ' totals-bar--bad'}`}
+        className={`notice totals-bar ${balanced ? 'notice--success totals-bar--ok' : 'notice--error totals-bar--bad'}`}
       >
         <span className="totals-bar__icon" aria-hidden="true">
           {balanced ? '✓' : '!'}

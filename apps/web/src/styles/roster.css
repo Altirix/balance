@@ -130,12 +130,6 @@
   flex: 1 1 100%;
 }
 
-.notice--warn {
-  border-width: 2px;
-  border-color: var(--color-primary);
-  font-weight: 700;
-}
-
 .preset-notes {
   display: grid;
   gap: var(--space-1);

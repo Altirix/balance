@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { ReceiptAssignView } from '@balance/core';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
@@ -38,7 +39,7 @@ export function ReceiptAssign(props: { tapWindowMs?: number }) {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.receipt.assign.title}</h1>
+        <PageHeader title={t.receipt.assign.title} backTo="/expenses" />
         <p role="status" className="field__hint">
           {t.receipt.assign.loading}
         </p>
@@ -51,11 +52,8 @@ export function ReceiptAssign(props: { tapWindowMs?: number }) {
 function Gone(props: { title: string; body: string; link: string; to: string; alert?: boolean }) {
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">{props.title}</h1>
+      <PageHeader title={props.title} backTo={props.to} backLabel={props.link} />
       <p role={props.alert ? 'alert' : undefined}>{props.body}</p>
-      <Link className="button" to={props.to}>
-        {props.link}
-      </Link>
     </section>
   );
 }
@@ -149,11 +147,10 @@ function AssignScreen(props: {
   if (record === undefined || inputs === null || view === null || chosen === undefined) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{s.title}</h1>
-        <p role="alert">{s.openProblem}</p>
-        <Link className="button" to={`/expenses/${expenseId}`}>
-          {s.notItemLink}
-        </Link>
+        <PageHeader title={s.title} backTo={`/expenses/${expenseId}`} backLabel={s.back} />
+        <p role="alert" className="notice notice--error">
+          {s.openProblem}
+        </p>
       </section>
     );
   }
@@ -176,26 +173,17 @@ function AssignScreen(props: {
 
   return (
     <section aria-labelledby="screen-title" className="assign">
-      <div className="screen-top">
-        <Link
-          className="button button--secondary screen-top__back"
-          to={`/expenses/${expenseId}`}
-          aria-label={s.back}
-        >
-          {'‹'}
-        </Link>
-        <h1 id="screen-title">{s.title}</h1>
-      </div>
+      <PageHeader title={s.title} backTo={`/expenses/${expenseId}`} backLabel={s.back} />
       <p className="assign__subtitle">{record.data.title}</p>
 
       <p
         role="status"
-        className={`assign-status assign-status--${status.kind === 'counted' ? 'counted' : 'open'}`}
+        className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
       >
         {statusText(status)}
       </p>
       {edited ? (
-        <div className="notice assign-edited" role="status">
+        <div className="notice notice--info assign-edited" role="status">
           <span>{s.editedNotice}</span>
           <button
             type="button"

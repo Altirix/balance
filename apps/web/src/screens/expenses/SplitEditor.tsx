@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { SPLIT_METHODS, type PresetSplit, type SplitMethod } from '@balance/schema';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
@@ -148,19 +149,13 @@ export function SplitEditor(props: SplitEditorProps) {
 
   return (
     <section aria-labelledby="split-title" className="split-editor">
-      <div className="screen-top">
-        <button
-          type="button"
-          className="button button--secondary screen-top__back"
-          aria-label={t.expenses.common.back}
-          onClick={props.onCancel}
-        >
-          {'‹'}
-        </button>
-        <h1 id="split-title" tabIndex={-1} ref={headingRef}>
-          {s.title}
-        </h1>
-      </div>
+      <PageHeader
+        title={s.title}
+        titleId="split-title"
+        titleRef={headingRef}
+        backLabel={t.expenses.common.back}
+        onBack={props.onCancel}
+      />
       <p className="screen__lead">{context}</p>
 
       <div role="tablist" aria-label={s.methodTabs} className="tabs">
@@ -308,7 +303,7 @@ export function SplitEditor(props: SplitEditorProps) {
           id="split-status"
           role="status"
           aria-label={s.totalCheck}
-          className={`totals-bar${idle ? ' totals-bar--idle' : balanced ? ' totals-bar--ok' : ' totals-bar--bad'}`}
+          className={`notice totals-bar ${idle ? 'notice--info totals-bar--idle' : balanced ? 'notice--success totals-bar--ok' : 'notice--error totals-bar--bad'}`}
         >
           <span className="totals-bar__icon" aria-hidden="true">
             {idle ? 'i' : balanced ? '✓' : '!'}

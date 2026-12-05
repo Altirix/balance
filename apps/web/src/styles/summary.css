@@ -4,11 +4,6 @@
   gap: var(--space-4);
 }
 
-.summary__title {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
 .summary__custom {
   display: grid;
   grid-template-columns: 1fr 1fr;
