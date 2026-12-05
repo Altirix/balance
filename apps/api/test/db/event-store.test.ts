@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { project } from '@balance/core';
+import { budgetEntityId, project } from '@balance/core';
 import { ClientEvent, newId, StoredEvent } from '@balance/schema';
 import {
   appendEvents,
@@ -209,6 +209,41 @@ describe('appendEvents', () => {
     expect(page.events.map((e) => e.payload.name)).toEqual(['From A', 'From B']);
     const rc = await append(g, [groupUpdated(g, 3, 'Fresh')]);
     expect(rc.results[0]).toMatchObject({ seq: 5, conflict: false });
+  });
+
+  it('stores budget events: two first sets of one scope, then a clear (F15-A4, D07)', async () => {
+    const g = await seedGroup(t.db, loader);
+    const id = budgetEntityId(g, null);
+    const budget = (baseVersion: number, type: 'budget.set' | 'budget.cleared', amount = 0) =>
+      ClientEvent.parse({
+        id: newId(),
+        group_id: g,
+        entity_id: id,
+        base_version: baseVersion,
+        author_kind: 'member',
+        author_member_id: CREATOR,
+        device_id: 'device-test-1',
+        batch_id: null,
+        client_ts: '2026-01-01T10:00:00.000Z',
+        schema_version: 1,
+        type,
+        entity_type: 'budget',
+        payload: type === 'budget.set' ? { category_id: null, amount } : {},
+      });
+    const first = await append(g, [budget(0, 'budget.set', 50_000)]);
+    const second = await append(g, [budget(0, 'budget.set', 60_000)]);
+    expect(first.results[0]).toMatchObject({ seq: 3, conflict: false });
+    expect(second.results[0]).toMatchObject({ seq: 4, conflict: true });
+    expect(second.results[0]?.event?.entityVersion).toBe(2);
+    const cleared = await append(g, [budget(2, 'budget.cleared')]);
+    expect(cleared.accepted).toBe(true);
+    const page = await readEvents(t.db, g, 0, 10);
+    const state = project(page.events.map((e) => StoredEvent.parse(toStoredEventJson(e))));
+    expect(state.budgets[id]).toMatchObject({
+      version: 3,
+      cleared: true,
+      data: { amount: 60_000 },
+    });
   });
 
   it('rejects the whole push when one event fails, with a code for each event', async () => {

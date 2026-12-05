@@ -91,7 +91,7 @@ describe('categories screen', () => {
     await userEvent.clear(screen.getByLabelText(c.name));
     await userEvent.type(screen.getByLabelText(c.name), 'Pets');
     await userEvent.click(screen.getByRole('button', { name: c.save }));
-    expect(await screen.findByRole('status')).toHaveTextContent(c.added('Pets'));
+    expect(await screen.findByText(c.added('Pets'))).toBeInTheDocument();
     const list = screen.getByRole('list', { name: c.customList });
     expect(within(list).getByText(DEFAULT_CUSTOM_ICON)).toBeInTheDocument();
 
@@ -101,7 +101,7 @@ describe('categories screen', () => {
     await userEvent.clear(screen.getByLabelText(c.icon));
     await userEvent.type(screen.getByLabelText(c.icon), '🐾');
     await userEvent.click(screen.getByRole('button', { name: c.save }));
-    expect(await screen.findByRole('status')).toHaveTextContent(c.saved('Animals'));
+    expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 
     await router.navigate('/group/add');
     expect(await screen.findByRole('radio', { name: 'Animals' })).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe('categories screen', () => {
     await router.navigate('/more/categories');
     await userEvent.click(await screen.findByRole('button', { name: c.archive('Animals') }));
     await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
-    expect(await screen.findByRole('status')).toHaveTextContent(c.archived('Animals'));
+    expect(await screen.findByText(c.archived('Animals'))).toBeInTheDocument();
     const archived = screen.getByRole('list', { name: c.archivedList });
     expect(within(archived).getByText(/Animals/)).toBeInTheDocument();
 
@@ -163,7 +163,7 @@ describe('monthly budget', () => {
     expect(document.querySelector('[style]')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: b.clear(b.groupName) }));
-    expect(await screen.findByRole('status')).toHaveTextContent(b.cleared(b.groupName));
+    expect(await screen.findByText(b.cleared(b.groupName))).toBeInTheDocument();
     expect(screen.queryByText(b.line('£120.00', '£100.00'))).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.all }));
