@@ -14,12 +14,15 @@
 | `config/minio.env.example` | Template for object storage settings. |
 | `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch, attachment clean up. |
 | `config/web.env.example` | Template for Caddy: the site address (your domain) and the API upstream. |
+| `deploy/compose.scan.yaml` | Optional overlay: a vision runtime (Ollama) on your GPU for the receipt scan. Never started. |
+| `config/scan.env.example` | Template for the scan: runtime URL, model, timeout, queue. Without it the scan is off. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
 | `config/worker.env` | Real worker settings. Not committed. |
 | `config/api.env` | Real API settings. Not committed. |
 | `config/migrate.env` | Real migration job settings. Not committed. |
 | `config/web.env` | Real Caddy settings. Not committed. |
+| `config/scan.env` | Real scan settings. Not committed. Only for the scan overlay. |
 
 ## Not tested
 
@@ -28,6 +31,7 @@
 | Images | Never built. The machine that wrote `deploy/Dockerfile` has no Docker daemon. |
 | Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. The stack was never built or run, also after the port change below. |
 | Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary on the machine). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
+| Scan overlay | `deploy/compose.scan.yaml` was never started. The machine has no GPU. `docker compose config` parses it. The GPU reservation, the Ollama health check, the model pull, and the scan itself are untested. See the section "Receipt scan". |
 | What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
 | What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
 
@@ -387,6 +391,153 @@ What to know:
 | Shutdown or reload | The API closes every stream. Devices reconnect after `retrySeconds`, with backoff if it keeps failing. |
 | Many people behind one IP | Raise `maxPerIp`. Each open app with a visible tab holds one stream. |
 
+## Receipt scan (optional, your own GPU)
+
+The scan reads a receipt photo with a vision model that runs on your own GPU (decision D20). The photo goes to the runtime and nowhere else. There is no hosted service, no third party key, and no default address.
+
+```mermaid
+flowchart LR
+  app["App"] -->|"photo, HTTPS"| caddy["Caddy"]
+  caddy --> api["API (one process)"]
+  api -->|"photo, internal network"| rt["scan-runtime<br/>Ollama on your GPU"]
+  rt -->|"items, tax, tip, total"| api
+  api -->|"draft after the poll"| app
+```
+
+| Fact | Detail |
+|---|---|
+| Status | **Never run.** The machine that wrote the overlay has no GPU and no Docker daemon. `docker compose config` parses it. The scan code ran only against fake runtimes. |
+| Model | `config/scan.env.example` names `qwen2.5vl:7b` as a starting point for a consumer GPU. It was not chosen by a test. Run the evaluation below on your own receipts and change `SCAN_MODEL`. |
+| Off by default | No `SCAN_RUNTIME_URL` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the button. |
+| Where jobs live | In the memory of the API process. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |
+| **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
+| Image size | The API takes at most 2 MiB by default (`scan.maxImageBytes`). Caddy refuses a `/v1` body over 3 MB, so do not set it above 3,000,000. |
+
+### Start the scan
+
+You need an NVIDIA GPU, the NVIDIA driver, and the NVIDIA Container Toolkit on the host. Check the driver:
+
+```bash
+nvidia-smi
+```
+
+Copy the template. It is already set to the overlay service and to the starting model:
+
+```bash
+cp config/scan.env.example config/scan.env
+```
+
+Start the stack with the overlay:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+Pull the model into the volume `scanmodels`. Use the name from `SCAN_MODEL`. The runtime needs outbound internet for this step only:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
+```
+
+Check that the model is there and that it runs on the GPU:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime nvidia-smi
+```
+
+Check that the API has the scan on. The log shows `receipt scan is on`, and the status route answers `enabled: true`:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
+```
+
+```bash
+curl -s https://your.domain.example/v1/scan/status
+```
+
+Turn the scan off again by starting the stack without the overlay:
+
+```bash
+docker compose -f deploy/compose.yaml up -d --remove-orphans
+```
+
+### Settings
+
+| Where | Key | Default | Meaning |
+|---|---|---|---|
+| `config/scan.env` | `SCAN_RUNTIME_URL` | none | Base URL of the OpenAI-compatible API, with `/v1`. The scan is on only when it is set. Only an operator can set it: no request can change it. |
+| `config/scan.env` | `SCAN_MODEL` | none | Model name. Required with the URL. |
+| `config/scan.env` | `SCAN_API_KEY` | none | Optional Bearer key for a runtime that checks one. Ollama needs none. |
+| `config/scan.env` | `SCAN_TIMEOUT_SECONDS` | `90` | Most seconds for one scan. Then the job is `failed` with `timeout`. |
+| `config/scan.env` | `SCAN_CONCURRENCY` | `1` | Scans that run at once. One for one consumer GPU. |
+| `config/scan.env` | `SCAN_QUEUE_LENGTH` | `8` | Scans that may wait. A new scan over it gets `503 scan_busy`. |
+| `config/scan.env` | `SCAN_RESPONSE_FORMAT` | `json_schema` | `none` never asks the runtime for structured output. |
+| `config/limits.json` `scan` | `perGroupPerDay` | `20` | Scans for each group in a day. Over it: `429 scan_quota_exceeded`. In memory, resets on restart. |
+| `config/limits.json` `scan` | `perIp` | `20` in `3600` s | Scan requests for each client IP: `429 rate_limited`. |
+| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Image limits. |
+| `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
+| `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |
+
+The API refuses to start if `SCAN_MODEL` or another scan key is set with no `SCAN_RUNTIME_URL`. Restart `api` after you edit either file.
+
+### Reasons that a scan fails
+
+The app polls the job and shows a fixed text for the reason. No text of the model or the runtime reaches the app.
+
+| Reason | Meaning | What to check |
+|---|---|---|
+| `runtime_unavailable` | The API could not reach the runtime. The scan is not counted for the group. | Is `scan-runtime` running? Is the URL right? |
+| `runtime_error` | The runtime answered with an error. | `docker compose logs scan-runtime`. Is the model pulled? Does the GPU have memory? |
+| `timeout` | The scan ran past `SCAN_TIMEOUT_SECONDS`. | The first scan loads the model and is slow. Raise the timeout or use a smaller model. |
+| `bad_output` | The answer was not the expected JSON. | Try another model, or run the evaluation. |
+| `response_too_large` | The runtime sent more than 256 KiB. | A model that does not stop. Try another model. |
+| `internal` | The API failed on its own. | The API log. |
+
+The API log has one line for each failed job with the reason only: `scan job failed: timeout`. It never holds an image, an answer, or a key.
+
+### Choose a model: the evaluation
+
+`tests/eval` sends a folder of receipt images to the runtime and prints a table of how many items, taxes, tips, and totals each model got right. **It was never run against a model.** Its scoring has unit tests only.
+
+The runtime has no published port. For the run, publish it on the loopback of the host only. Save this as `deploy/compose.scan-eval.yaml` (do not commit it) and remove it afterwards:
+
+```yaml
+services:
+  scan-runtime:
+    ports:
+      - '127.0.0.1:11434:11434'
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml -f deploy/compose.scan-eval.yaml up -d scan-runtime
+```
+
+Pull each model that you want to compare:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull gemma3:12b
+```
+
+Put your receipt images in a folder. Each `name.jpg`, `name.png`, or `name.webp` needs a `name.expected.json` next to it. The format is in `tests/fixtures/receipts/images`. Then run, from the repository root on a machine with `pnpm install` done:
+
+```bash
+SCAN_RUNTIME_URL=http://127.0.0.1:11434/v1 pnpm --filter @balance/eval eval -- --dir tests/fixtures/receipts/images --models qwen2.5vl:7b,gemma3:12b
+```
+
+The three images in the fixtures are synthetic and tiny. They only show the format. Use your own receipts for a real choice, and never commit them. When you are done, set `SCAN_MODEL` in `config/scan.env`, then remove the temporary file:
+
+```bash
+rm deploy/compose.scan-eval.yaml
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
 ## Same origin only
 
 The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
@@ -400,4 +551,6 @@ The web app and the API must share one origin. The Caddyfile does this: it serve
 | `413 instance_full` | The whole server is full. Try later or tell the operator. |
 | `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
 | `503 storage_unavailable` | The object store did not answer. The upload can be sent again. |
+| `503 scan_busy` | The scan queue is full. Wait for `Retry-After` seconds. |
+| `429 scan_quota_exceeded` | This group used its scans for the day. Wait for `Retry-After` seconds. |
 | `410 group_deleted` | The group was deleted. The app removes it from the device. |

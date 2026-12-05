@@ -181,6 +181,8 @@ function describe(
       return out(s.expenseEdited(who, labelOf()), diff());
     case 'expense.rate_confirmed':
       return out(s.expenseRate(who, labelOf()), diff());
+    case 'expense.items_assigned':
+      return out(s.expenseItemsAssigned(who, labelOf()), diff());
     case 'expense.deleted':
       return out(s.expenseDeleted(who, labelOf()), removed(entityType, after, ctx));
     case 'expense.restored':

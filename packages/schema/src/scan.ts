@@ -1,0 +1,224 @@
+import { z } from 'zod';
+import {
+  MAX_ITEM_LABEL_LENGTH,
+  MAX_SCAN_IMAGE_BYTES,
+  SCAN_JOB_ID_LENGTH,
+  SCAN_MAX_AMOUNT_TEXT_LENGTH,
+  SCAN_MAX_ITEMS,
+  SCAN_MAX_MODEL_ITEMS,
+  SCAN_MAX_MODEL_TEXT_LENGTH,
+  SCAN_MAX_QUANTITY,
+  SCAN_MAX_WARNINGS,
+} from './limits';
+import { CurrencyCode, MinorAmount, NonNegativeMinorAmount } from './primitives';
+
+/*
+ * Receipt scan (D20, M5). Two shapes live here.
+ *
+ * 1. `ScanModelOutput`: what the local vision model must return. It is hostile text: the receipt
+ *    can carry prompt injection. It is validated strictly and only ever becomes a draft.
+ * 2. `ScanDraft` and the job responses: what the API returns to the app. Amounts are integer
+ *    minor units. The draft is not an event. The user reviews and edits it before any save.
+ */
+
+/** Image types that the scan accepts, checked by magic bytes (the header is not trusted). */
+export const SCAN_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+/** Accepted image type. */
+export type ScanImageMime = (typeof SCAN_IMAGE_MIME_TYPES)[number];
+
+/** Error code (413): the image is over `scan.maxImageBytes`. */
+export const SCAN_IMAGE_TOO_LARGE_CODE = 'scan_image_too_large';
+/** Error code (422): the file is not a well formed image of the declared type, or has metadata. */
+export const SCAN_IMAGE_INVALID_CODE = 'scan_image_invalid';
+/** Error code (422): a side or the pixel count of the image is over the limit, or zero. */
+export const SCAN_IMAGE_DIMENSIONS_CODE = 'scan_image_dimensions';
+/** Error code (408): the image did not arrive before the body deadline. */
+export const SCAN_IMAGE_TIMEOUT_CODE = 'scan_image_timeout';
+/** Error code (429, with `Retry-After`): the group used its scans of the day. */
+export const SCAN_QUOTA_CODE = 'scan_quota_exceeded';
+/** Error code (503, with `Retry-After`): the scan queue is full. Try again later. */
+export const SCAN_BUSY_CODE = 'scan_busy';
+
+/** Header text of the amount and quantity fields of the model output. */
+const amountText = z.string().max(SCAN_MAX_AMOUNT_TEXT_LENGTH, { abort: true });
+
+/**
+ * An amount in the model output: decimal text such as `12.50` (the prompt asks for text), or a
+ * JSON number from a model that ignored the prompt. A number is turned back into its text before
+ * it is read, so no money maths ever runs on a float.
+ */
+const Amount = z.union([amountText, z.number()]);
+
+/** One receipt line as the model returns it. Strict: an extra key is a bad output. */
+export const ScanModelItem = z.strictObject({
+  name: z.string().max(SCAN_MAX_MODEL_TEXT_LENGTH, { abort: true }),
+  quantity: z.union([z.string().max(16, { abort: true }), z.number()]).nullish(),
+  /** Price of one unit, as text. */
+  unit_price: Amount.nullish(),
+  /** Price of the whole line (quantity times unit), as text. */
+  line_price: Amount.nullish(),
+});
+/** Model output line type. */
+export type ScanModelItem = z.infer<typeof ScanModelItem>;
+
+/**
+ * The whole answer of the model. Every amount is optional or null: the model must not guess.
+ * `discount` is the sum of all discounts, as a positive amount. `tip` holds a tip or a service
+ * charge.
+ */
+export const ScanModelOutput = z.strictObject({
+  currency: z.string().max(SCAN_MAX_MODEL_TEXT_LENGTH, { abort: true }).nullish(),
+  items: z.array(ScanModelItem).max(SCAN_MAX_MODEL_ITEMS, { abort: true }),
+  tax: Amount.nullish(),
+  tip: Amount.nullish(),
+  discount: Amount.nullish(),
+  total: Amount.nullish(),
+});
+/** Model output type. */
+export type ScanModelOutput = z.infer<typeof ScanModelOutput>;
+
+/**
+ * JSON Schema of `ScanModelOutput`, for `response_format` of a runtime that supports it. Built
+ * from the Zod schema, so the two cannot drift.
+ */
+export function scanModelJsonSchema(): Record<string, unknown> {
+  const schema: Record<string, unknown> = { ...z.toJSONSchema(ScanModelOutput, { io: 'input' }) };
+  delete schema.$schema;
+  return schema;
+}
+
+/** One line of the draft. `line_minor` is the amount to split. */
+export const ScanDraftItem = z.strictObject({
+  /** Cleaned name. Empty when the model gave none (warning `item_name_missing`). */
+  name: z.string().max(MAX_ITEM_LABEL_LENGTH, { abort: true }),
+  /** Whole number from 1. */
+  quantity: z.int().min(1).max(SCAN_MAX_QUANTITY),
+  /** Price of one unit in minor units, or null when the receipt had none or it does not fit. */
+  unit_minor: MinorAmount.nullable(),
+  /** Price of the whole line in minor units. Never negative. */
+  line_minor: NonNegativeMinorAmount,
+});
+/** Draft line type. */
+export type ScanDraftItem = z.infer<typeof ScanDraftItem>;
+
+/**
+ * The draft that the API returns. All amounts are integer minor units of `currency`. Tax, tip,
+ * and discount are 0 when the receipt has none. `total_minor` is null when it could not be read.
+ * A tip here may be a service charge. `discount_minor` is positive and is a reduction.
+ */
+export const ScanDraft = z.strictObject({
+  currency: CurrencyCode,
+  items: z.array(ScanDraftItem).max(SCAN_MAX_ITEMS, { abort: true }),
+  tax_minor: NonNegativeMinorAmount,
+  tip_minor: NonNegativeMinorAmount,
+  discount_minor: NonNegativeMinorAmount,
+  total_minor: NonNegativeMinorAmount.nullable(),
+});
+/** Draft type. */
+export type ScanDraft = z.infer<typeof ScanDraft>;
+
+/** Codes of the warnings that come with a draft. The app shows a fixed text for each. */
+export const ScanWarningCode = z.enum([
+  /** Items plus tax and tip minus discount differ from the total. Has `difference_minor`. */
+  'total_mismatch',
+  'total_missing',
+  'no_items',
+  /** More items than `SCAN_MAX_ITEMS`: the rest were dropped. */
+  'items_truncated',
+  /** The item at `index` has no usable price and was dropped. */
+  'item_price_invalid',
+  'item_name_missing',
+  /** The item at `index` had a negative price and became part of the discount. */
+  'item_negative_as_discount',
+  'quantity_not_whole',
+  /** Tax, tip, discount, or total could not be read as an amount. Has `field`. */
+  'amount_invalid',
+  /** The receipt currency differs from the group currency. */
+  'currency_differs',
+  /** The model gave no usable currency, so the group currency is used. */
+  'currency_unknown',
+]);
+/** Warning code type. */
+export type ScanWarningCode = z.infer<typeof ScanWarningCode>;
+
+/** One warning. `index` is the item index when the warning is about one item. */
+export const ScanWarning = z.strictObject({
+  code: ScanWarningCode,
+  index: z.int().min(0).max(SCAN_MAX_MODEL_ITEMS).optional(),
+  /** `total_minor` minus the sum of the draft, for `total_mismatch`. */
+  difference_minor: MinorAmount.optional(),
+  /** Which field for `amount_invalid`. */
+  field: z.enum(['tax', 'tip', 'discount', 'total']).optional(),
+});
+/** Warning type. */
+export type ScanWarning = z.infer<typeof ScanWarning>;
+
+/** Job IDs are 16 random bytes in base64url. */
+export const ScanJobId = z
+  .string()
+  .length(SCAN_JOB_ID_LENGTH, { abort: true })
+  .regex(/^[A-Za-z0-9_-]+$/, 'Expected a scan job ID');
+
+/** Why a job failed. A code only: no detail from the runtime or the model reaches the client. */
+export const ScanFailureReason = z.enum([
+  /** The runtime could not be reached. */
+  'runtime_unavailable',
+  /** The runtime answered with an error status. */
+  'runtime_error',
+  /** The job ran past `SCAN_TIMEOUT_SECONDS`. */
+  'timeout',
+  /** The answer was not JSON, or not the expected shape. */
+  'bad_output',
+  /** The answer was longer than the response cap. */
+  'response_too_large',
+  /** The API failed on its own. */
+  'internal',
+]);
+/** Failure reason type. */
+export type ScanFailureReason = z.infer<typeof ScanFailureReason>;
+
+/** Response (202) of `POST /v1/groups/{id}/scan`. */
+export const ScanJobCreatedResponse = z.strictObject({
+  job_id: ScanJobId,
+  status: z.literal('queued'),
+});
+/** Job created response type. */
+export type ScanJobCreatedResponse = z.infer<typeof ScanJobCreatedResponse>;
+
+/**
+ * Response of `GET /v1/groups/{id}/scan/{jobId}`. A `done` or `failed` job answers once: the job
+ * is deleted by the first read, so the next read gets 404.
+ */
+export const ScanJobResponse = z.discriminatedUnion('status', [
+  z.strictObject({ job_id: ScanJobId, status: z.literal('queued') }),
+  z.strictObject({ job_id: ScanJobId, status: z.literal('running') }),
+  z.strictObject({
+    job_id: ScanJobId,
+    status: z.literal('done'),
+    draft: ScanDraft,
+    warnings: z.array(ScanWarning).max(SCAN_MAX_WARNINGS, { abort: true }),
+  }),
+  z.strictObject({
+    job_id: ScanJobId,
+    status: z.literal('failed'),
+    reason: ScanFailureReason,
+  }),
+]);
+/** Job response type. */
+export type ScanJobResponse = z.infer<typeof ScanJobResponse>;
+
+/**
+ * Response of `GET /v1/scan/status`: whether this server scans, so the app can hide the button.
+ * No auth. It holds no secret: only the on or off state and the public limits.
+ */
+export const ScanStatusResponse = z.discriminatedUnion('enabled', [
+  z.strictObject({ enabled: z.literal(false) }),
+  z.strictObject({
+    enabled: z.literal(true),
+    max_image_bytes: z.int().min(1).max(MAX_SCAN_IMAGE_BYTES),
+    max_image_side: z.int().min(1),
+    scans_per_group_per_day: z.int().min(1),
+  }),
+]);
+/** Scan status response type. */
+export type ScanStatusResponse = z.infer<typeof ScanStatusResponse>;

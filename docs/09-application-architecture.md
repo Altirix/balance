@@ -129,7 +129,8 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | Module | Purpose | Main functions |
 |---|---|---|
 | `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
-| `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `splitAmongPayers` |
+| `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
+| `receipt` | Receipt scan draft to item split expense, tap-to-assign rows and their fold rule, assign screen totals, activity helpers (M5-04, M5-05) | `receiptDraftFromScan`, `checkReceiptTotal`, `resolveReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `splitUnassignedAmong`, `itemsAssignedBodies`, `applyItemAssignments`, `diffItemAssignments`, `assignmentSessions` |
 | `projection` | Fold of events into state, rollback plan, rate claim and confirm helpers | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
 | `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
 | `simplify` | Fewest transfers | `simplifyDebts`, `greedyTransfers`, `exactTransfers` |

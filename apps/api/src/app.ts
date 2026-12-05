@@ -13,10 +13,12 @@ import { groupSecurityRoutes } from './routes/group-security';
 import { groupRoutes } from './routes/groups';
 import { streamRoutes } from './routes/stream';
 import { rateRoutes } from './routes/rates';
+import { scanRoutes, SCAN_PATH } from './routes/scan';
 import { cors } from './security/cors';
 import { createInstanceGuard } from './security/instance';
 import { createRateLimits } from './security/rate-limit';
 import { BATCH_TOO_LARGE_CODE } from './security/quota';
+import type { ScanService } from './scan/service';
 import type { ObjectStorage } from './storage/types';
 import { RateQuoteDirectory } from './sync/rate-check';
 import { RefusedCommits } from './sync/refused-commits';
@@ -54,6 +56,12 @@ export interface AppDeps {
    * and closes it on shutdown. Left out, the app makes a hub that polls the heads.
    */
   streamHub?: StreamHub;
+  /**
+   * Receipt scan (M5, D20). Left out: the scan is off, the scan routes answer 404, and
+   * `GET /v1/scan/status` says `enabled: false`. `main.ts` sets it only when `SCAN_RUNTIME_URL`
+   * is set. The caller closes it on shutdown.
+   */
+  scan?: ScanService;
 }
 
 /** Path prefix of every API route. */
@@ -95,8 +103,14 @@ export function createApp(deps: AppDeps): Hono {
   const uploadPath = new RegExp(
     `^${API_PREFIX}${ATTACHMENT_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`,
   );
+  // The scan image is a raw file too. Its route reads the body in chunks and stops at its own
+  // limit (`scan.maxImageBytes`).
+  const scanUploadPath = new RegExp(`^${API_PREFIX}${SCAN_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`);
   app.use('*', (c, next) =>
-    c.req.method === 'PUT' && uploadPath.test(c.req.path) ? next() : jsonBodyLimit(c, next),
+    (c.req.method === 'PUT' && uploadPath.test(c.req.path)) ||
+    (c.req.method === 'POST' && scanUploadPath.test(c.req.path))
+      ? next()
+      : jsonBodyLimit(c, next),
   );
 
   const v1 = new Hono();
@@ -146,6 +160,16 @@ export function createApp(deps: AppDeps): Hono {
   );
   // Public rate table filled by the worker (D12). Clients never call the provider.
   v1.route('/', rateRoutes(db, rate));
+  // Receipt scan (D20): the status read always exists. The job routes need a scan service.
+  v1.route(
+    '/',
+    scanRoutes(db, deps.scan, rate, {
+      trustedProxyHops: hops,
+      limits: limits.scan,
+      maxTrackedKeys: limits.rate.maxTrackedKeys,
+      now: deps.now,
+    }),
+  );
   if (deps.storage !== undefined) {
     v1.route(
       '/',

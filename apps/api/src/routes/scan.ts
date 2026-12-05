@@ -1,0 +1,247 @@
+import { Hono, type Context } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import {
+  SCAN_BUSY_CODE,
+  SCAN_IMAGE_DIMENSIONS_CODE,
+  SCAN_IMAGE_INVALID_CODE,
+  SCAN_IMAGE_TIMEOUT_CODE,
+  SCAN_IMAGE_TOO_LARGE_CODE,
+  SCAN_JOB_ID_LENGTH,
+  SCAN_QUOTA_CODE,
+  UNSUPPORTED_MEDIA_TYPE_CODE,
+  type ScanJobCreatedResponse,
+  type ScanStatusResponse,
+} from '@balance/schema';
+import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import type { LimitsConfig } from '../config';
+import type { Database } from '../db/client';
+import { readCapped } from '../http/capped-body';
+import { errorBody } from '../http/errors';
+import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
+import type { ScanJobView, ScanRefusal, ScanService } from '../scan/service';
+import {
+  clientIpKey,
+  createRateLimiter,
+  tooManyRequests,
+  type RateLimits,
+} from '../security/rate-limit';
+import { createUploadSlots } from '../security/upload-slots';
+
+/** Path of the scan job collection of one group, under the API prefix. */
+export const SCAN_PATH = '/groups/:id/scan';
+
+/** Path of one scan job. */
+export const SCAN_JOB_PATH = '/groups/:id/scan/:jobId';
+
+/** Path of the public capability read. */
+export const SCAN_STATUS_PATH = '/scan/status';
+
+/** Options of `scanRoutes`. */
+export interface ScanRoutesOptions {
+  /** Proxy hops in front of the API, for the client IP key. */
+  trustedProxyHops: number;
+  /** The `scan` section of the limits. */
+  limits: LimitsConfig['scan'];
+  /** Cap of keys in the per IP limiter (`rate.maxTrackedKeys`). */
+  maxTrackedKeys: number;
+  /** Clock in milliseconds. For tests. */
+  now?: () => number;
+}
+
+const notFound = (c: Context): Response => c.json(errorBody('not_found', 'Route not found.'), 404);
+
+/** Safe wire shape of a job view. Holds the job ID, the status, and the draft or reason. */
+function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
+  if (view.status === 'done') {
+    return { job_id: jobId, status: 'done', draft: view.draft, warnings: view.warnings };
+  }
+  if (view.status === 'failed') return { job_id: jobId, status: 'failed', reason: view.reason };
+  return { job_id: jobId, status: view.status };
+}
+
+/**
+ * Receipt scan routes under the API prefix (M5, D20):
+ * - `GET /scan/status`: no auth. Says whether this server scans, so the app can hide the button.
+ * - `POST /groups/:id/scan`: the image as the raw body. Answers 202 with a job ID.
+ * - `GET /groups/:id/scan/:jobId`: the job state. A finished job answers once.
+ *
+ * With no service (the scan is off) only the status route exists, and it says `enabled: false`.
+ * The other two routes then answer 404, with or without a token, so a server with no scan shows
+ * nothing about it. With a service whose `enabled()` is false (the e2e switch) they answer 404 too.
+ *
+ * Upload rules, in order: group (token, PIN grant, path ID), the IP budget, `Content-Type` (one of
+ * the three image types), `Content-Length` hint, an early refusal for a full queue or a spent
+ * group quota (no body read), a body slot of the process and of the client IP (else 429 with no
+ * body read), size and the body deadline while the body streams (never trusting `Content-Length`;
+ * late gives 408), magic bytes equal to the declared type, only picture data in the file, the
+ * declared size within the side and pixel limits. Only then the job is queued. This is the order
+ * of the attachment upload, plus the queue and the quota. The image is held in memory only.
+ */
+export function scanRoutes(
+  db: Database,
+  service: ScanService | undefined,
+  rate: Pick<RateLimits, 'chargeAuthFailure' | 'checkAuthFailure' | 'pull' | 'rates'>,
+  options: ScanRoutesOptions,
+): Hono<GroupAuthEnv> {
+  const routes = new Hono<GroupAuthEnv>();
+  const { limits } = options;
+
+  routes.get(SCAN_STATUS_PATH, rate.rates, (c) => {
+    const on = service?.enabled() === true;
+    const body: ScanStatusResponse = on
+      ? {
+          enabled: true,
+          max_image_bytes: limits.maxImageBytes,
+          max_image_side: limits.maxImageSide,
+          scans_per_group_per_day: limits.perGroupPerDay,
+        }
+      : { enabled: false };
+    return c.json(body);
+  });
+
+  if (service === undefined) return routes;
+  const scan = service;
+
+  const slots = createUploadSlots(limits);
+  const byIp = createRateLimiter({
+    budget: limits.perIp,
+    maxKeys: options.maxTrackedKeys,
+    now: options.now,
+  });
+
+  // Scan off: a plain 404 before any auth, so the route does not exist for a stranger.
+  const guard = createMiddleware(async (c, next) => {
+    if (!scan.enabled()) return notFound(c);
+    await next();
+  });
+  routes.use(SCAN_PATH, guard);
+  routes.use(SCAN_JOB_PATH, guard);
+  routes.use(SCAN_PATH, groupAuth(db, rate));
+  routes.use(SCAN_JOB_PATH, groupAuth(db, rate));
+
+  const reject = (
+    c: Context,
+    code: string,
+    text: string,
+    status: 408 | 413 | 415 | 422,
+  ): Response => c.json(errorBody(code, text), status);
+
+  function refuse(c: Context, r: ScanRefusal): Response {
+    c.header('Retry-After', String(Math.max(1, Math.ceil(r.retryAfterSeconds))));
+    return r.reason === 'quota'
+      ? c.json(
+          errorBody(SCAN_QUOTA_CODE, 'This group used its scans for now. Try again later.'),
+          429,
+        )
+      : c.json(errorBody(SCAN_BUSY_CODE, 'The scan is busy. Try again later.'), 503);
+  }
+
+  routes.post(SCAN_PATH, async (c) => {
+    const group = c.get('group');
+    if (c.req.param('id') !== group.id) return unauthorized(c);
+
+    // The IP budget is first and is used even when the request fails a later check, so a client
+    // cannot probe the checks for free.
+    const ip = clientIpKey(c, options.trustedProxyHops);
+    const budget = byIp.take(ip);
+    if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
+
+    // The type from the header. It is checked again against the magic bytes below.
+    const declared = scanMimeOfHeader(c.req.header('content-type'));
+    if (declared === null) {
+      return reject(
+        c,
+        UNSUPPORTED_MEDIA_TYPE_CODE,
+        'Only image/jpeg, image/png, and image/webp are accepted.',
+        415,
+      );
+    }
+
+    // A cheap early refusal. It is not the control: the stream below enforces the size.
+    const raw = c.req.header('content-length');
+    const announced = raw === undefined || !/^\d{1,16}$/.test(raw) ? null : Number(raw);
+    if (announced !== null && announced > limits.maxImageBytes) {
+      return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
+    }
+
+    // A full queue or a spent quota refuses before any body byte is read.
+    const early = scan.admission(group.id);
+    if (early !== null) return refuse(c, early);
+
+    // A slot for the body, before any body byte is read. With no slot the body stays unread, so
+    // a burst of stalled uploads cannot fill the memory of the process.
+    const leave = slots.enter(ip);
+    if (leave === null) return tooManyRequests(c, limits.busyRetrySeconds);
+    let bytes: Uint8Array;
+    try {
+      const read = await readCapped(
+        c.req.raw.body,
+        limits.maxImageBytes,
+        limits.bodyDeadlineSeconds * 1000,
+        announced,
+      );
+      if (read.kind === 'too_large') {
+        return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
+      }
+      if (read.kind === 'timeout') {
+        return reject(c, SCAN_IMAGE_TIMEOUT_CODE, 'The image did not arrive in time.', 408);
+      }
+      bytes = read.bytes;
+    } finally {
+      leave();
+    }
+
+    const sniffed = sniffScanImage(bytes);
+    if (sniffed === null || sniffed !== declared) {
+      return reject(
+        c,
+        SCAN_IMAGE_INVALID_CODE,
+        'The file is not a valid image of the declared type.',
+        422,
+      );
+    }
+    const report = inspectScanImage(bytes);
+    if (report === null || report.malformed || report.metadata.length > 0) {
+      return reject(
+        c,
+        SCAN_IMAGE_INVALID_CODE,
+        'The file is not a valid image of the declared type, or it holds more than picture data.',
+        422,
+      );
+    }
+    if (
+      report.width < 1 ||
+      report.height < 1 ||
+      report.width > limits.maxImageSide ||
+      report.height > limits.maxImageSide ||
+      report.width * report.height > limits.maxImagePixels
+    ) {
+      return reject(
+        c,
+        SCAN_IMAGE_DIMENSIONS_CODE,
+        'The image is too large in pixels, or has no size.',
+        422,
+      );
+    }
+
+    const queued = scan.submit(group.id, group.baseCurrency, { bytes, mime: sniffed });
+    if (!queued.ok) return refuse(c, queued);
+    const body: Omit<ScanJobCreatedResponse, 'job_id'> & { job_id: string } = {
+      job_id: queued.jobId,
+      status: 'queued',
+    };
+    return c.json(body, 202);
+  });
+
+  routes.get(SCAN_JOB_PATH, rate.pull, (c) => {
+    const group = c.get('group');
+    if (c.req.param('id') !== group.id) return unauthorized(c);
+    const jobId = c.req.param('jobId');
+    if (jobId.length !== SCAN_JOB_ID_LENGTH) return notFound(c);
+    const view = scan.read(group.id, jobId);
+    if (view === null) return notFound(c);
+    return c.json(wire(jobId, view));
+  });
+
+  return routes;
+}

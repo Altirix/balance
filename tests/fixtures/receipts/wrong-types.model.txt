@@ -1,0 +1,1 @@
+{"currency": "EUR", "items": "Tea 2.00", "total": "2.00"}

@@ -12,3 +12,4 @@ export * from './summary/index';
 export * from './fx/index';
 export * from './import/index';
 export * from './payment/index';
+export * from './receipt/index';

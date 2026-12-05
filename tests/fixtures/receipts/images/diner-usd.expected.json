@@ -1,0 +1,30 @@
+{
+  "base_currency": "USD",
+  "draft": {
+    "currency": "USD",
+    "items": [
+      {
+        "name": "Burger",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 1200
+      },
+      {
+        "name": "Fries",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 450
+      },
+      {
+        "name": "Soda",
+        "quantity": 2,
+        "unit_minor": null,
+        "line_minor": 400
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 300,
+    "discount_minor": 0,
+    "total_minor": 2350
+  }
+}

@@ -75,6 +75,7 @@ function dispatch(state: Draft, event: AppliedEvent): void {
     case 'expense.rate_confirmed':
     case 'expense.deleted':
     case 'expense.restored':
+    case 'expense.items_assigned':
       return applyExpenseEvent(state, event);
     case 'settlement.created':
     case 'settlement.updated':

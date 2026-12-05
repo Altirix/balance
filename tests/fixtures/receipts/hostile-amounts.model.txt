@@ -1,0 +1,33 @@
+{
+  "currency": "EUR",
+  "items": [
+    {
+      "name": "Huge",
+      "quantity": 1,
+      "line_price": "99999999999999999999"
+    },
+    {
+      "name": "Exp",
+      "quantity": 1,
+      "line_price": "1e21"
+    },
+    {
+      "name": "Formula",
+      "quantity": 1,
+      "line_price": "=1+1"
+    },
+    {
+      "name": "Precise",
+      "quantity": 1,
+      "line_price": "1.005"
+    },
+    {
+      "name": "Ok",
+      "quantity": 1,
+      "line_price": "1.00"
+    }
+  ],
+  "tax": "-5.00",
+  "tip": "abc",
+  "total": "1.00"
+}

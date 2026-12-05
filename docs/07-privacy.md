@@ -11,7 +11,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. | M1 |
 | No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. | M0 |
 | No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. | M1 |
-| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The CI request audit fails on any scan call to another origin. | M5 |
+| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code is built. It was never run on a real GPU. | M5 |
 | No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. | M1 |
 | Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. | M4 |
 | Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. | M4 |
@@ -33,12 +33,12 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
 | Attachments | Object storage, and a row for each file in the database (size, hash, type, pixel size, upload time) | Keep receipts, count the quota | Same as group. A file that never got its event is deleted after 24 hours. | Link holders, server operator |
 | Exchange rates | Server database and device cache | Convert currencies | Kept with the expenses that use them | Everyone (public data) |
-| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. | Read items (D20) | Deleted when the job ends or after 10 minutes | Server process, scan runtime. Nobody outside the operator hardware. |
+| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. Never the database, object storage, or a log. | Read items (D20) | The image is dropped when the inference ends. The draft is deleted at its first read, or 10 minutes after the job was made. A restart drops all of it. | Server process, scan runtime. Nobody outside the operator hardware. |
 | IP address | Rate-limit memory only | Stop abuse (D25) | Short window. Never written to disk. | Server process |
 
 ## 3. Data flows that leave the server
 
-The receipt scan is not in this list. The local vision model runs on the operator's own GPU. The image never leaves the operator's hardware (D20).
+The receipt scan is not in this list. The local vision model runs on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process, so run one API process or route a client to one process.
 
 ```mermaid
 flowchart LR
@@ -131,7 +131,7 @@ flowchart TD
 | Grant device ID is a claim | The server keeps the device ID of a grant as information only. Grants are keyed by their hash, so a claimed device ID cannot replace another device's grant. At the grant cap a PIN holder can push out the oldest grants, slowly, under the PIN check budget. | A member changes the PIN or rotates the link. |
 | Link exposure outside our control | Chat apps, browser history, and screenshots can expose a link. | `Referrer-Policy: no-referrer`. User advice in the app. |
 | Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). |
-| Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime has no outside route. |
+| Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime port is not published. The runtime needs outbound access only to pull the model. |
 | Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
 | Delete is for everyone | Any link holder can delete the group for all members. A leaked link with no PIN can do it too. | Set a PIN. Export often. The typed name stops mistakes, not attacks. |
 | Unsent changes are lost on delete | A device that was offline loses its pending changes when it learns of the delete. | The delete dialog counts the unsent changes of the deleting device and offers the export. |

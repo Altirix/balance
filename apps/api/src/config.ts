@@ -9,6 +9,19 @@ import {
   DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
   DEFAULT_RETENTION_WARNING_DAYS,
+  DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
+  DEFAULT_SCAN_BUSY_RETRY_SECONDS,
+  DEFAULT_SCAN_JOB_TTL_SECONDS,
+  DEFAULT_SCAN_MAX_IMAGE_BYTES,
+  DEFAULT_SCAN_MAX_IMAGE_PIXELS,
+  DEFAULT_SCAN_MAX_IMAGE_SIDE,
+  DEFAULT_SCAN_MAX_IN_FLIGHT,
+  DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP,
+  DEFAULT_SCAN_MAX_RETAINED_JOBS,
+  DEFAULT_SCAN_PER_GROUP_PER_DAY,
+  DEFAULT_SCAN_PER_IP_MAX,
+  DEFAULT_SCAN_PER_IP_WINDOW_SECONDS,
+  DEFAULT_SCAN_QUEUE_RETRY_SECONDS,
   DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
   DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT,
@@ -21,11 +34,20 @@ import {
   MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   MAX_RETENTION_MAX_DELETES_PER_TICK,
   MAX_RETENTION_WARNING_DAYS,
+  MAX_SCAN_IMAGE_BYTES,
+  MAX_SCAN_IMAGE_PIXELS,
+  MAX_SCAN_IMAGE_SIDE,
+  MAX_SCAN_JOB_TTL_SECONDS,
+  MAX_SCAN_PER_GROUP_PER_DAY,
+  MAX_SCAN_RETAINED_JOBS,
+  MAX_SCAN_RETRY_SECONDS,
   MAX_UPLOAD_BUSY_RETRY_SECONDS,
   MIN_RETENTION_INACTIVE_MONTHS,
   MIN_RETENTION_WARNING_DAYS,
+  MIN_SCAN_JOB_TTL_SECONDS,
 } from '@balance/schema';
 import { z } from 'zod';
+import { parseScanConfig, type ScanRuntimeConfig } from './scan/config';
 import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
@@ -79,6 +101,11 @@ export interface ApiConfig {
   requestTimeoutMs: number;
   /** Most milliseconds to receive the request headers (Node `headersTimeout`). */
   headersTimeoutMs: number;
+  /**
+   * Receipt scan runtime (M5, D20), or null when the scan is off. Off is the default: with no
+   * `SCAN_RUNTIME_URL` the scan routes answer 404. Holds the optional runtime key: never log it.
+   */
+  scan: ScanRuntimeConfig | null;
 }
 
 export class ConfigError extends Error {
@@ -222,6 +249,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   }
 
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
+  const scan = parseScanConfig(get, issues);
 
   // Request timeouts (M2-14 R2). Headers may not take longer than the whole request.
   const timeout = (key: string): number | undefined => {
@@ -270,6 +298,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     limitsFile,
     requestTimeoutMs: requestTimeoutSeconds * 1000,
     headersTimeoutMs: headersTimeoutSeconds * 1000,
+    scan,
   };
 }
 
@@ -448,6 +477,47 @@ const RetentionLimitsSchema = z
     message: 'warningDays must be shorter than inactiveMonths',
   });
 
+/**
+ * Defaults of the optional `scan` section (M5-03): the GPU budget of the receipt scan. They match
+ * config/limits.json, which a test keeps in step. The runtime settings (URL, model, timeout,
+ * queue, concurrency) are not here: they are in config/scan.env.
+ */
+export const DEFAULT_SCAN_LIMITS = {
+  perGroupPerDay: DEFAULT_SCAN_PER_GROUP_PER_DAY,
+  perIp: { max: DEFAULT_SCAN_PER_IP_MAX, windowSeconds: DEFAULT_SCAN_PER_IP_WINDOW_SECONDS },
+  maxImageBytes: DEFAULT_SCAN_MAX_IMAGE_BYTES,
+  maxImageSide: DEFAULT_SCAN_MAX_IMAGE_SIDE,
+  maxImagePixels: DEFAULT_SCAN_MAX_IMAGE_PIXELS,
+  maxInFlight: DEFAULT_SCAN_MAX_IN_FLIGHT,
+  maxInFlightPerIp: DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP,
+  bodyDeadlineSeconds: DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
+  busyRetrySeconds: DEFAULT_SCAN_BUSY_RETRY_SECONDS,
+  queueRetrySeconds: DEFAULT_SCAN_QUEUE_RETRY_SECONDS,
+  jobTtlSeconds: DEFAULT_SCAN_JOB_TTL_SECONDS,
+  maxRetainedJobs: DEFAULT_SCAN_MAX_RETAINED_JOBS,
+} as const;
+const SC = DEFAULT_SCAN_LIMITS;
+/** The `scan` section. */
+const ScanLimitsSchema = z.strictObject({
+  perGroupPerDay: positiveInt.max(MAX_SCAN_PER_GROUP_PER_DAY).default(SC.perGroupPerDay),
+  perIp: Budget.default({ ...SC.perIp }),
+  maxImageBytes: positiveInt.max(MAX_SCAN_IMAGE_BYTES).default(SC.maxImageBytes),
+  maxImageSide: positiveInt.max(MAX_SCAN_IMAGE_SIDE).default(SC.maxImageSide),
+  maxImagePixels: positiveInt.max(MAX_SCAN_IMAGE_PIXELS).default(SC.maxImagePixels),
+  maxInFlight: positiveInt.default(SC.maxInFlight),
+  maxInFlightPerIp: positiveInt.default(SC.maxInFlightPerIp),
+  bodyDeadlineSeconds: positiveInt
+    .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
+    .default(SC.bodyDeadlineSeconds),
+  busyRetrySeconds: positiveInt.max(MAX_SCAN_RETRY_SECONDS).default(SC.busyRetrySeconds),
+  queueRetrySeconds: positiveInt.max(MAX_SCAN_RETRY_SECONDS).default(SC.queueRetrySeconds),
+  jobTtlSeconds: positiveInt
+    .min(MIN_SCAN_JOB_TTL_SECONDS)
+    .max(MAX_SCAN_JOB_TTL_SECONDS)
+    .default(SC.jobTtlSeconds),
+  maxRetainedJobs: positiveInt.max(MAX_SCAN_RETAINED_JOBS).default(SC.maxRetainedJobs),
+});
+
 /** Schema of config/limits.json. Keys that start with an underscore are comments. */
 const LimitsSchema = z.strictObject({
   rate: z.strictObject({
@@ -504,6 +574,7 @@ const LimitsSchema = z.strictObject({
   stream: StreamLimitsSchema.default({ ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } }),
   upload: UploadLimitsSchema.default({ ...DEFAULT_UPLOAD_LIMITS }),
   retention: RetentionLimitsSchema.default({ ...DEFAULT_RETENTION_LIMITS }),
+  scan: ScanLimitsSchema.default({ ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } }),
 });
 
 /** Validated rate limits and group quota (D25). */
@@ -558,6 +629,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
   stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },
   upload: { ...DEFAULT_UPLOAD_LIMITS },
   retention: { ...DEFAULT_RETENTION_LIMITS },
+  scan: { ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } },
 };
 
 function stripComments(value: unknown): unknown {

@@ -32,6 +32,7 @@ export const activity = {
     expensePosted: (who: string, title: string) => `${who} posted ${title}`,
     expenseEdited: (who: string, title: string) => `${who} edited ${title}`,
     expenseRate: (who: string, title: string) => `${who} confirmed the rate of ${title}`,
+    expenseItemsAssigned: (who: string, title: string) => `${who} assigned items on ${title}`,
     expenseDeleted: (who: string, title: string) => `${who} deleted ${title}`,
     expenseRestored: (who: string, title: string) => `${who} restored ${title}`,
     paymentRecorded: (who: string) => `${who} recorded a payment`,

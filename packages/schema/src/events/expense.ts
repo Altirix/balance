@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { MAX_TITLE_LENGTH } from '../limits';
-import { CategoryId, MemberId, PresetId, RecurringBillId } from '../ids';
+import { MAX_ITEM_ASSIGNMENTS_PER_EVENT, MAX_TITLE_LENGTH } from '../limits';
+import { CategoryId, ItemId, MemberId, PresetId, RecurringBillId } from '../ids';
 import {
   CurrencyCode,
   IsoDate,
   ExpenseItems,
+  MAX_WEIGHT_THOUSANDTHS,
   MinorAmount,
   Note,
   Payer,
@@ -94,6 +95,39 @@ export const ExpenseRateConfirmedPayload = z.strictObject({
 /** `expense.rate_confirmed` payload type. */
 export type ExpenseRateConfirmedPayload = z.infer<typeof ExpenseRateConfirmedPayload>;
 
+/**
+ * One row of `expense.items_assigned` (M5-05): the new weight of one member on one receipt line.
+ * Weight 0 removes the member from the line. Any other weight adds the member or changes the
+ * weight (weights are integers, default 1, as on `ItemAssignee`).
+ */
+export const ItemAssignmentChange = z.strictObject({
+  item_id: ItemId,
+  member_id: MemberId,
+  weight: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
+});
+/** Item assignment row type. */
+export type ItemAssignmentChange = z.infer<typeof ItemAssignmentChange>;
+
+/** Check (trivial cross-field): each (item, member) pair appears at most once in one event. */
+function uniquePairs(rows: readonly { item_id: string; member_id: string }[]): boolean {
+  return new Set(rows.map((r) => `${r.item_id}/${r.member_id}`)).size === rows.length;
+}
+
+/**
+ * Payload of `expense.items_assigned` (M5-05, D21): tap-to-assign rows for an item split. The fold
+ * applies each row to the line with that `item_id` (last writer wins for each item and member, by
+ * seq) and derives the shares. Rows for a line that no longer exists change nothing.
+ */
+export const ExpenseItemsAssignedPayload = z.strictObject({
+  assignments: z
+    .array(ItemAssignmentChange)
+    .max(MAX_ITEM_ASSIGNMENTS_PER_EVENT, { abort: true })
+    .min(1)
+    .refine(uniquePairs, 'Duplicate item and member pair'),
+});
+/** `expense.items_assigned` payload type. */
+export type ExpenseItemsAssignedPayload = z.infer<typeof ExpenseItemsAssignedPayload>;
+
 const entity = z.literal('expense');
 
 /** Event bodies for the expense entity. */
@@ -103,4 +137,5 @@ export const expenseEventBodies = [
   eventBody('expense.rate_confirmed', entity, ExpenseRateConfirmedPayload),
   eventBody('expense.deleted', entity, EmptyPayload),
   eventBody('expense.restored', entity, EmptyPayload),
+  eventBody('expense.items_assigned', entity, ExpenseItemsAssignedPayload),
 ] as const;

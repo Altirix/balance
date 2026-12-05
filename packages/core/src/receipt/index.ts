@@ -1,0 +1,42 @@
+export { ReceiptError, type ReceiptErrorCode } from './errors';
+export {
+  applyItemAssignments,
+  deriveReceiptShares,
+  itemsAssignedBodies,
+  setItemMembers,
+  splitUnassignedAmong,
+  toggleItemMember,
+  type AppliedItemAssignments,
+  type ItemsAssignedBody,
+} from './assign';
+export {
+  buildReceiptExpense,
+  checkReceiptTotal,
+  receiptComputedTotal,
+  receiptDraftFromScan,
+  receiptSplitInputs,
+  resolveReceiptTotal,
+  type ReceiptDraft,
+  type ReceiptDraftOptions,
+  type ReceiptExpenseOptions,
+  type ReceiptLine,
+  type ReceiptMismatchResolution,
+  type ReceiptRowLabels,
+  type ReceiptScanInput,
+  type ReceiptScanItem,
+  type ReceiptTotalCheck,
+} from './draft';
+export {
+  expenseReceiptInputs,
+  receiptAssignView,
+  unassignedReceiptLines,
+  type ReceiptAssignView,
+  type UnassignedReceiptLine,
+} from './view';
+export {
+  ASSIGNMENT_SESSION_GAP_MS,
+  assignmentSessions,
+  diffItemAssignments,
+  type AssignmentEventLike,
+  type MemberAssignmentChange,
+} from './activity';

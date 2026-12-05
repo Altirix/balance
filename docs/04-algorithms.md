@@ -183,46 +183,54 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 ## 3. Item split with tax, tip, discount
 
+Units M1-04 (item split), M5-04 (tax and tip in proportion, receipt rules), M5-05 (tap-to-assign events), M5-08 (property tests). Decisions D20, D21. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
+
 ### 3.1 Flow
 
 ```mermaid
 flowchart TD
-  A["Receipt: items, tax, tip, discount"] --> B{"Every item has at least 1 assignee?"}
-  B -- "No" --> C["Block save. Offer: split unassigned items equally among all participants"]
-  C --> B
-  B -- "Yes" --> D["For each item: allocate(price, assignees, assignment weights)"]
-  D --> E["Subtotal s(m) for each member = sum of item portions"]
-  E --> F["discount(m) = allocate(-discount, members, s)"]
-  E --> G["tax(m) = allocate(tax, members, s)"]
-  E --> H["tip(m) = allocate(tip, members, s)"]
-  F --> I["share(m) = s(m) + discount(m) + tax(m) + tip(m)"]
-  G --> I
-  H --> I
-  I --> J{"sum(share) == receipt total?"}
-  J -- "Yes" --> K["Save expense"]
-  J -- "No" --> L["Error RECEIPT_TOTAL_MISMATCH"]
+  S["Scan draft or typed lines"] --> R{"Lines sum to the printed total?"}
+  R -- "No" --> X["Typed difference: add an adjustment line, or use the line sum"]
+  X --> R
+  R -- "Yes" --> E["Expense with item split. Stored as an open receipt while a line has no member"]
+  E --> T["Members tap: expense.items_assigned"]
+  T --> B{"Every line has a member, no member below 0?"}
+  B -- "No" --> O["Open receipt: shares = payer lines, counts 0 in balances (I21)"]
+  O --> T
+  B -- "Yes" --> D["For each line: allocate(price, assignees, weights)"]
+  D --> F["Subtotal s(m) for each member = sum of line parts"]
+  F --> G["discount, tax, service, tip: each allocate(amount, members, s)"]
+  G --> H["share(m) = s(m) + discount(m) + tax(m) + service(m) + tip(m)"]
+  H --> K["Shares sum to the receipt total. The expense counts."]
 ```
 
 ### 3.2 Inputs and rules
 
 | Input | Type | Rule |
 |---|---|---|
-| Item price | Integer minor units | Price after any line discount. Must be >= 0. |
-| Assignees | Member list | At least 1 for each item. |
-| Assignment weight | Integer, default 1 | A member who ate 2 of 3 slices gets weight 2. |
-| Discount | Integer >= 0 | Receipt-level discount. Distributed in proportion to `s(m)`. |
-| Tax | Integer >= 0 | Distributed in proportion to `s(m)` (D21). |
-| Tax included | Boolean | If true, prices already contain tax. The tax line is shown, not added, not distributed. |
-| Tip | Integer >= 0 | Distributed in proportion to `s(m)` (D21). |
-| Total | Integer | `sum(prices) - discount + tax + tip` (tax term is 0 if tax included). |
+| Line price | Integer minor units | Price of the whole line (all units), after any line discount. A negative price is a discount line (M5-04). |
+| Quantity | Integer 1 to 9,999, optional | Display only. Weights carry who had how many. |
+| Assignees | Member list, may be empty | Empty while members still assign: the expense is an open receipt (section 3.5). |
+| Assignment weight | Integer, default 1 | A member who had 2 of 3 beers gets weight 2. |
+| Discount | Integer >= 0 | Receipt-level discount. Spread in proportion to `s(m)`. |
+| Tax | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
+| Tax included | Boolean | If true, prices already contain tax. The tax line is shown, not added, not spread. |
+| Service | Integer >= 0, optional | Service charge. Spread in proportion to `s(m)`. Absent in events from before M5-04 means 0. |
+| Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
+| Total | Integer > 0 | `sum(prices) - discount + tax + service + tip` (tax term is 0 if tax included) (I14). |
 
 | Rule | Value |
 |---|---|
-| Proportional base | Discount, tax, and tip all use `s(m)`, the assigned item subtotal. |
-| Separate allocation | Each adjustment line has its own `allocate()` call. The UI can show each part for each member. |
-| Unassigned items | Save is blocked. The user must assign them or tap "split unassigned equally". No silent assignment. Any member can assign items for any member (D21). |
-| All subtotals 0 | Error `NO_ASSIGNED_ITEMS`. |
-| AI scan (F14) | The scan fills items. The same rules apply after the user review (D20). |
+| Proportional base | Discount, tax, service, and tip all use `s(m)`, the item subtotal of each member. |
+| Separate allocation | Each adjustment line has its own `allocate()` call. The UI shows each part for each member. |
+| Tie-break | Equal remainders: lower member ID first (G5), as in every `allocate()` call. |
+| Fairness bound | Each member part of each adjustment differs from `amount x s(m) / sum(s)` by less than 1 minor unit (P2). |
+| Exact sum | The member shares sum to the receipt total, always. |
+| Signs | Every share is 0 or more. A refund cannot use the item split (`ITEM_REFUND_UNSUPPORTED`, D31). |
+| Discount line | A negative line lowers the subtotal of its members. A member whose subtotal is below 0 (only discount lines) blocks counting (`ITEM_SUBTOTAL_NEGATIVE`). |
+| Receipt rules | At least 1 line, total above 0, item sum above 0 (`NO_ASSIGNED_ITEMS`), discount at most the item sum (`ITEM_DISCOUNT_EXCEEDS_ITEMS`), I14 (`RECEIPT_TOTAL_MISMATCH`). They hold for open receipts too. |
+| Currencies | Zero-decimal (JPY) and three-decimal (KWD) currencies use the same integer rules. |
+| AI scan (F14) | The scan fills lines. The same rules apply after the member review (D20). |
 
 ### 3.3 Worked receipt (EUR, members A, B, C)
 
@@ -246,6 +254,126 @@ Adjustments (weights 2050, 2775, 1800):
 | **Share** | **7815** | **2418** | **3274** | **2123** | **7815** |
 
 Check: 6625 - 500 + 490 + 1200 = 7815.
+
+### 3.4 Worked receipt with weights, a discount line, and a service charge (EUR, M5-04)
+
+Items:
+
+| Item | Price | Assignees (weight) | A | B | C |
+|---|---|---|---|---|---|
+| Pizza | 1800 | A, B, C | 600 | 600 | 600 |
+| Pasta | 1450 | A | 1450 | 0 | 0 |
+| Beer, quantity 3 | 1500 | A (2), C (1) | 1000 | 0 | 500 |
+| Wine | 2400 | B, C | 0 | 1200 | 1200 |
+| Coupon | -300 | A | -300 | 0 | 0 |
+| Subtotal s(m) | 6850 | | 2750 | 1800 | 2300 |
+
+Adjustments (weights 2750, 1800, 2300; sum 6850):
+
+| Line | Amount | Exact A | Exact B | Exact C | A | B | C | Sum |
+|---|---|---|---|---|---|---|---|---|
+| Tax | 490 | 196.72 | 128.76 | 164.53 | 197 | 129 | 164 | 490 |
+| Service | 685 | 275 | 180 | 230 | 275 | 180 | 230 | 685 |
+| Tip | 500 | 200.73 | 131.39 | 167.88 | 201 | 131 | 168 | 500 |
+| **Share** | **8525** | | | | **3423** | **2240** | **2862** | **8525** |
+
+Notes:
+
+- Tax: the floors 196, 128, 164 leave 2 units. The largest remainders are B (0.76) and A (0.72).
+- Tip: the floors 200, 131, 167 leave 2 units. The largest remainders are C (0.88) and A (0.73).
+- Check: 6850 + 490 + 685 + 500 = 8525.
+
+### 3.5 Unassigned lines: the open receipt (I21)
+
+Several members assign lines on their own phones at the same time (05 User flows g). So the expense must be in the log before every line has a member. D21 says each item needs a member before save. Here "save" means "counts in balances".
+
+| Rule | Value |
+|---|---|
+| Open receipt | An item split with a line that has no member, or a member whose subtotal is below 0. |
+| Stored | Yes. It is a normal expense event, so every phone sees it and can tap. |
+| Shares | Exactly the payer lines: same members, amounts, and base amounts. Each member gets `paid - share = 0`. |
+| Balances | An open receipt adds 0 to every balance. It does not count until every line has a member. |
+| Summaries | Left out (`summarize` skips it). |
+| Why not "unassigned lines on the payer" | That would charge nobody and still move balances while people tap. 0 is safer: nobody owes for a line that nobody has. |
+| Becomes counted | The fold derives it: when the last line gets a member, the shares become the item split shares. No extra event. |
+| Becomes open again | When a tap removes the last member of a line. |
+| Fast action | "Split the rest among everyone": one member on each open line for each participant, weight 1 (`splitUnassignedAmong`). No silent assignment. |
+| Hostile client | Shares are checked: an open receipt must have shares equal to its payers (I21). A complete one must have the item split shares (I18). Taps carry no shares at all. |
+
+### 3.6 Total mismatch
+
+The printed total and the line sum can differ (a missed line, a misread price).
+
+| Result of `checkReceiptTotal` | Meaning | UI |
+|---|---|---|
+| `no_stated_total` | The scan could not read a total | Show the line sum |
+| `match` | Line sum equals the printed total | Nothing |
+| `mismatch` with `difference = stated - computed` | Above 0: lines missing or too low. Below 0: lines too high. | Show the difference and two fixes |
+
+| Fix (`resolveReceiptTotal`) | Effect |
+|---|---|
+| `adjustment_line` | Adds one line with price `difference` (negative when the lines are too high). It has no member, so it is assigned like any line. |
+| `use_computed_total` | Trusts the lines: the printed total becomes the line sum. |
+
+`buildReceiptExpense` refuses a draft with a mismatch (`RECEIPT_TOTAL_MISMATCH`). The expense amount is always the line sum, so the shares sum to it exactly.
+
+### 3.7 Foreign currency receipt
+
+| Step | Rule |
+|---|---|
+| Total | Converted once: `base_amount = convertMinor(amount, rate)` (section 4.3). |
+| Payer and share base amounts | `allocate(base_amount)` in proportion to the original lines. Lines are never converted one by one. |
+| After a tap | The fold allocates the share base amounts again from the stored `base_amount`. The rate and the base amount never change. |
+
+### 3.8 Tap-to-assign events (M5-05)
+
+```mermaid
+sequenceDiagram
+  participant A as Ana's phone
+  participant S as Server fold
+  participant B as Ben's phone
+  A->>S: expense.created (open receipt, version 1)
+  S-->>B: live update
+  A->>S: items_assigned: Pizza + Ana (base 1)
+  B->>S: items_assigned: Pizza + Ben, Wine + Ben (base 1)
+  Note over S: Rows merge per line and member. No conflict.
+  S-->>A: version 3: Pizza = Ana, Ben. Wine = Ben.
+  S-->>B: version 3
+```
+
+| Question | Answer |
+|---|---|
+| Model | Each receipt line has a stable `item_id` inside the expense. `expense.items_assigned` carries rows `(item_id, member_id, weight)`. Weight 0 removes the member. |
+| Why not a full-state update | A whole-expense update is last writer wins: two members who tap different lines at once would lose a tap. |
+| Why rows per line and member | Two members who tap the same shared line at once both stay on it. Only two rows for the same line and member compete. |
+| Merge rule | Last writer wins for each line and member, by server seq. The final state depends only on the last row for each pair, so any order of taps on different pairs gives the same state. |
+| Conflict flag | Never set: taps merge. Two taps on the same pair keep the later one, with no notice. |
+| Shares | Derived by the fold from the lines (section 3.5). Never taken from the client. Amount, payers, rate, and base amount never change. |
+| Expense edited | `expense.updated` replaces the whole state (last writer wins, D07). A tap before it by seq is replaced; the edit gets the conflict flag when it was based on an older version. A tap after it applies to the new lines. |
+| Line removed by an edit | A later row for that line changes nothing (stale). The version still moves. |
+| Method changed | Rows on an expense that no longer uses the item split change nothing. |
+| Deleted expense | Rows change the lines. The expense stays deleted, as with `expense.updated`. A restore shows them. |
+| Rollback | `entity.rolled_back` restores a whole earlier version. Later taps apply to it. |
+| Rate confirmation | A tap moves the version, so a confirmation planned before it is stale and is planned again (D13). |
+| Limits | At most 400 rows in one event (`MAX_ITEM_ASSIGNMENTS_PER_EVENT`), each pair once. At most 200 lines (`MAX_RECEIPT_ITEMS`). |
+| Activity log | `assignmentSessions` groups taps of one author on one expense within 10 minutes into one entry. `diffItemAssignments(before, after)` lists, for each member, the lines added, removed, and reweighted. |
+| Reference fold | `test/projection/reference` has its own plain version of the rule. `fold-equivalence.test.ts` runs random programs with receipts and taps on both folds. |
+
+### 3.9 Pure API for the screens
+
+| Function | Use |
+|---|---|
+| `receiptDraftFromScan(scan, { newItemId, negativeLines })` | Scan draft to receipt draft. Each line gets a new item ID and no member. Negative lines go to the receipt discount by default, or stay as lines with `negativeLines: 'lines'`. |
+| `checkReceiptTotal(draft)`, `resolveReceiptTotal(draft, fix, opts)` | Total mismatch (section 3.6). |
+| `buildReceiptExpense(draft, options)` | Full `expense.created` payload, open or counted, in any currency. |
+| `receiptAssignView(inputs, memberIds)` | Live totals for each member, open lines, the open part, `counts`, `saveError`. |
+| `unassignedReceiptLines(inputs)` | Lines with no member. |
+| `toggleItemMember`, `setItemMembers`, `splitUnassignedAmong` | Rows for a tap, for a full member set, for "split the rest". |
+| `itemsAssignedBodies(expense, rows)` | Event bodies, cut at 400 rows. The caller adds the envelope. |
+| `applyItemAssignments(data, rows)` | The fold rule, for previews. |
+| `diffItemAssignments`, `assignmentSessions` | Activity log lines. |
+
+The scan draft input type `ReceiptScanInput` is plain data in core. It matches the API scan draft (`ScanDraft` in `packages/schema/src/scan.ts`): items with `name`, `quantity`, `line_minor`, and `tax_minor`, `tip_minor`, `discount_minor`, `total_minor`, `currency`.
 
 ---
 
@@ -762,8 +890,8 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 | P5 | Allocate | Order independence | Shuffled input order gives the same share for each member ID |
 | P6 | Allocate | Monotone | `w(i) > w(j)` implies `share(i) >= share(j)` for `T >= 0` |
 | P7 | Split | Equal fairness | Equal shares differ by at most 1 minor unit |
-| P8 | Item | Sum | Item split shares sum to the receipt total |
-| P9 | Item | Unassigned | Any unassigned item makes validation fail |
+| P8 | Item | Sum | Item split shares sum to the receipt total and are never negative, with discount lines, service, tax included or not, in 0, 2, and 3 decimal currencies |
+| P9 | Item | Unassigned | Any unassigned line makes the receipt open: it cannot count, and member totals plus the open part still equal the receipt total |
 | P10 | Currency | Base sum | Base shares and base payer lines each sum to `baseAmount` |
 | P11 | Currency | Rate 1 | Same currency gives base values equal to original values |
 | P12 | Balance | Zero sum | `sum(balances) == 0` after any event sequence |
@@ -784,6 +912,10 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 | P27 | Import | Balances | A random ledger written as a Splitwise file and imported gives, per currency, each member's total balance row exactly, after a fold with the real projection |
 | P28 | Import | Idempotent | The same file, options, and ID sequence give an equal plan, events included |
 | P29 | Import | Zero sum | After import, balances sum to 0 per currency and in the base currency |
+| P30 | Item | Fairness | Each member part of discount, tax, service, and tip differs from its exact proportion of `s(m)` by less than 1 minor unit |
+| P31 | Item | Receipt payload | A built receipt expense (open or counted, any rate) passes every invariant; shares and base shares sum exactly; an open receipt has shares equal to its payers |
+| P32 | Assign | Convergence | Concurrent `expense.items_assigned` events in any seq order give, for each line and member, the last row by seq; the real fold equals the reference fold; balances sum to 0 |
+| P33 | Assign | Commute | Two seq orders that keep the order of rows on the same line and member give the same lines and shares |
 
 ---
 

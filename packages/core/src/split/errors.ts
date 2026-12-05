@@ -28,7 +28,8 @@ export type SplitErrorCode =
   | 'ITEM_WEIGHT_SUM_ZERO'
   | 'ITEM_AMOUNT_NEGATIVE'
   | 'ITEM_DISCOUNT_EXCEEDS_ITEMS'
-  | 'ITEM_REFUND_UNSUPPORTED';
+  | 'ITEM_REFUND_UNSUPPORTED'
+  | 'ITEM_SUBTOTAL_NEGATIVE';
 
 /** Error thrown by split and payer functions. Read `code` for a stable machine-readable reason. */
 export class SplitError extends Error {

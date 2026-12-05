@@ -1,0 +1,60 @@
+# Optional overlay for the receipt scan (M5, D20): a vision runtime (Ollama) on your own GPU.
+# Use it together with compose.yaml:
+#
+#   docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+#
+# This file was written on a machine with no GPU and no Docker daemon. It was never started. See
+# the section "Receipt scan" in deploy/README.md.
+#
+# - The runtime is on the "backend" network only. It publishes no port. Only the API reaches it
+#   (http://scan-runtime:11434/v1, config/scan.env).
+# - The models live in the named volume "scanmodels", so a rebuild does not download them again.
+# - The GPU reservation is for an NVIDIA GPU with the NVIDIA Container Toolkit on the host. For
+#   another GPU, change the "devices" block to what your Docker setup needs.
+# - The runtime needs a way out to the internet only to pull a model. The receipt image is never
+#   sent anywhere by the runtime. If you want no outbound route at all, pull the model, then see
+#   deploy/README.md.
+# - F9 open item: the image tag has no digest yet. Pin it after the first run.
+
+services:
+  scan-runtime:
+    image: ${SCAN_RUNTIME_IMAGE:-ollama/ollama:latest}
+    restart: unless-stopped
+    init: true
+    networks: [backend]
+    volumes:
+      - scanmodels:/root/.ollama
+    environment:
+      # Keep a model on the GPU for 10 minutes after a scan, so the next scan starts fast.
+      OLLAMA_KEEP_ALIVE: 10m
+      # One scan at a time on the GPU. The API queue is in front of it.
+      OLLAMA_NUM_PARALLEL: '1'
+      OLLAMA_MAX_LOADED_MODELS: '1'
+    # No capability, and no new privileges. The root file system is not read only here, because the
+    # runtime writes under /root/.ollama and temp paths. That was not tested.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ['CMD', 'ollama', 'list']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # The API reads the scan settings. No depends_on: the API must start and work with the scan
+  # down. A scan then fails with the reason "runtime_unavailable" until the runtime is up.
+  api:
+    env_file:
+      - ../config/scan.env
+
+volumes:
+  scanmodels:

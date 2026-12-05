@@ -1,0 +1,17 @@
+{
+  "name": "@balance/eval",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "eval": "tsx src/run.ts"
+  },
+  "dependencies": {
+    "@balance/api": "workspace:*",
+    "@balance/schema": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.0.0"
+  }
+}

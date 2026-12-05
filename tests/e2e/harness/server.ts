@@ -15,22 +15,64 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import {
   createApp,
+  createScanService,
   createSourceHeadListener,
   createStreamHub,
   dbSchema,
   MIGRATIONS_FOLDER,
   parseLimits,
+  ScanRuntimeError,
   streamSettings,
   type Database,
+  type ScanRuntime,
 } from '@balance/api';
 import { createFoldingStateLoader, createObjectStorage } from '@balance/api/store';
 import { runTick, silentLog } from '../../../apps/worker/src/index.ts';
 import { upsertSnapshots } from '../../../apps/worker/src/rates/index.ts';
-import { startControlServer } from './control-server.ts';
+import { startControlServer, type ScanControl } from './control-server.ts';
 import { listenFetchApp } from './node-adapter.ts';
 import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
 import { readCaddyHeaders } from './security-headers.ts';
 import { startStaticServer } from './static-server.ts';
+
+/** A model answer with no receipt in it: what the fake runtime says until a test sets another. */
+const EMPTY_SCAN_ANSWER =
+  '{"currency":null,"items":[],"tax":null,"tip":null,"discount":null,"total":null}';
+
+/**
+ * The fake scan runtime of the harness (M5). No model and no network. The scan is OFF until a
+ * test turns it on through the control server (`POST /scan`), so the routes answer 404 and
+ * `GET /v1/scan/status` says `enabled: false` in every other test.
+ */
+function createFakeScan() {
+  const state: Required<ScanControl> = { on: false, answer: null, failure: null, delayMs: 0 };
+  const runtime: ScanRuntime = {
+    async infer(_image, signal) {
+      if (state.delayMs > 0) {
+        await new Promise<void>((ok, fail) => {
+          const timer = setTimeout(ok, state.delayMs);
+          signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            fail(new DOMException('aborted', 'AbortError'));
+          });
+        });
+      }
+      if (state.failure !== null) {
+        throw new ScanRuntimeError(
+          state.failure as ConstructorParameters<typeof ScanRuntimeError>[0],
+        );
+      }
+      return state.answer ?? EMPTY_SCAN_ANSWER;
+    },
+  };
+  const set = (control: ScanControl): void => {
+    if (control.on === false) Object.assign(state, { answer: null, failure: null, delayMs: 0 });
+    for (const [key, value] of Object.entries(control)) {
+      if (value !== undefined) (state as Record<string, unknown>)[key] = value;
+    }
+  };
+  return { runtime, enabled: () => state.on, set };
+}
 
 async function main(): Promise<void> {
   const client = new PGlite();
@@ -45,9 +87,18 @@ async function main(): Promise<void> {
     settings: streamSettings(limits.stream),
     listener: createSourceHeadListener(client),
   });
+  const fakeScan = createFakeScan();
+  const scan = createScanService({
+    runtime: fakeScan.runtime,
+    settings: { timeoutMs: 15_000, concurrency: 1, queueLength: 4 },
+    limits: limits.scan,
+    maxTrackedKeys: limits.rate.maxTrackedKeys,
+    enabled: fakeScan.enabled,
+  });
   const app = createApp({
     config: { maxBodyBytes: 1_048_576, version: 'e2e' },
     limits,
+    scan,
     streamHub,
     // Attachment files live in memory for the run (the routes exist only with a storage).
     storage: await createObjectStorage({ driver: 'memory' }),
@@ -69,6 +120,7 @@ async function main(): Promise<void> {
         'e2e',
         new Date(),
       ),
+    fakeScan.set,
   );
 
   const headers = readCaddyHeaders(SECURITY_HEADERS_FILE);

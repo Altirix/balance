@@ -34,8 +34,23 @@ export const MAX_MEMBERS_PER_GROUP = 200;
 /** Largest number of receipt lines in an item split (04 Algorithms section 3). A chosen guard. */
 export const MAX_RECEIPT_ITEMS = 200;
 
-/** Largest number of item rows on an expense: the receipt lines plus discount, tax, and tip. */
-export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 3;
+/**
+ * Largest number of item rows on an expense: the receipt lines plus discount, tax, service, and
+ * tip.
+ */
+export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 4;
+
+/**
+ * Largest quantity of one receipt line (M5-04). Display only; above `SCAN_MAX_QUANTITY`, so every
+ * scan draft fits. A chosen guard.
+ */
+export const MAX_ITEM_QUANTITY = 9_999;
+
+/**
+ * Most (item, member) rows in one `expense.items_assigned` event (M5-05). A tap sends 1 row. A
+ * "split the rest among everyone" action on a large receipt sends several events. A chosen guard.
+ */
+export const MAX_ITEM_ASSIGNMENTS_PER_EVENT = 400;
 
 /** Largest number of active periods of one member (D14). A chosen guard. */
 export const MAX_MEMBER_PERIODS = 50;
@@ -325,3 +340,76 @@ export const MAX_EXPORT_EVENTS = 100_000;
  * (M4-06). The sync engine then sends them in pushes of at most `MAX_PUSH_EVENTS`.
  */
 export const IMPORT_QUEUE_CHUNK = 2_000;
+
+/*
+ * Receipt scan (M5, D20). Shape limits are fixed here. The defaults of the operator limits are
+ * the values of the optional `scan` section of config/limits.json, which a test keeps in step.
+ */
+
+/**
+ * Most items that the model output may hold and still be read. A guard on the size of the parse,
+ * above `SCAN_MAX_ITEMS`. A longer list is a bad output, not a long receipt.
+ */
+export const SCAN_MAX_MODEL_ITEMS = 500;
+
+/** Most items in a scan draft. Same as `MAX_RECEIPT_ITEMS`. The rest are dropped with a warning. */
+export const SCAN_MAX_ITEMS = MAX_RECEIPT_ITEMS;
+
+/** Largest length of a text in the model output (item name, currency guess), before cleaning. */
+export const SCAN_MAX_MODEL_TEXT_LENGTH = 1_000;
+
+/** Largest length of an amount written as text in the model output. */
+export const SCAN_MAX_AMOUNT_TEXT_LENGTH = 32;
+
+/**
+ * Largest quantity of one item in a draft. With an amount of at most `MAX_MINOR_AMOUNT`, a unit
+ * price times this quantity stays an exact integer in a double.
+ */
+export const SCAN_MAX_QUANTITY = 99;
+
+/** Most warnings in a scan draft. The API cuts a longer list. */
+export const SCAN_MAX_WARNINGS = 1_000;
+
+/** Length of a scan job ID: 16 random bytes in base64url. */
+export const SCAN_JOB_ID_LENGTH = 22;
+
+/**
+ * Most bytes that the API reads from the response of the scan runtime. A receipt answer is a few
+ * kilobytes. A longer body is cancelled and the job fails.
+ */
+export const SCAN_MAX_RESPONSE_BYTES = 262_144;
+
+/** Largest allowed `scan.maxImageBytes`: below the 3 MB body limit of the Caddyfile. */
+export const MAX_SCAN_IMAGE_BYTES = 3_000_000;
+
+/** Largest allowed `scan.maxImageSide`. */
+export const MAX_SCAN_IMAGE_SIDE = 16_384;
+
+/** Largest allowed `scan.maxImagePixels` (50 megapixels). */
+export const MAX_SCAN_IMAGE_PIXELS = 50_000_000;
+
+/** Defaults of the `scan` section of config/limits.json. */
+export const DEFAULT_SCAN_PER_GROUP_PER_DAY = 20;
+export const DEFAULT_SCAN_PER_IP_MAX = 20;
+export const DEFAULT_SCAN_PER_IP_WINDOW_SECONDS = 3_600;
+/** Same as `MAX_ATTACHMENT_BYTES`: the web app resizes a photo to this size before it uploads. */
+export const DEFAULT_SCAN_MAX_IMAGE_BYTES = 2_097_152;
+export const DEFAULT_SCAN_MAX_IMAGE_SIDE = 4_096;
+export const DEFAULT_SCAN_MAX_IMAGE_PIXELS = 8_000_000;
+export const DEFAULT_SCAN_MAX_IN_FLIGHT = 4;
+export const DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP = 1;
+export const DEFAULT_SCAN_BODY_DEADLINE_SECONDS = 20;
+export const DEFAULT_SCAN_BUSY_RETRY_SECONDS = 5;
+export const DEFAULT_SCAN_QUEUE_RETRY_SECONDS = 15;
+export const DEFAULT_SCAN_JOB_TTL_SECONDS = 600;
+export const DEFAULT_SCAN_MAX_RETAINED_JOBS = 200;
+
+/** Largest allowed values of the `scan` section, against a typing mistake. */
+export const MAX_SCAN_PER_GROUP_PER_DAY = 10_000;
+export const MAX_SCAN_RETRY_SECONDS = 3_600;
+export const MIN_SCAN_JOB_TTL_SECONDS = 30;
+export const MAX_SCAN_JOB_TTL_SECONDS = 3_600;
+export const MAX_SCAN_RETAINED_JOBS = 10_000;
+
+/** Most tokens that the scan asks the model to write. A receipt answer is far shorter. */
+export const SCAN_MAX_OUTPUT_TOKENS = 4_096;
