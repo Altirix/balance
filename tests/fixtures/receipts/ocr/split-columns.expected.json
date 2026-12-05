@@ -1,0 +1,62 @@
+{
+  "currency": "EUR",
+  "locale": "en",
+  "draft": {
+    "currency": "EUR",
+    "items": [
+      {
+        "name": "Margherita",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 950
+      },
+      {
+        "name": "Diavola",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 1100
+      },
+      {
+        "name": "Tiramisu",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 650
+      },
+      {
+        "name": "Sparkling water",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 300
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 3000
+  },
+  "warnings": [],
+  "item_lines": [
+    [
+      2,
+      7
+    ],
+    [
+      3,
+      8
+    ],
+    [
+      4,
+      9
+    ],
+    [
+      5,
+      10
+    ]
+  ],
+  "confidence": {
+    "mean": 91,
+    "low_lines": [],
+    "check_items": [],
+    "check_lines": []
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "_doc": "Privacy guards (F12, M5-14). Read by tools/ci/test/privacy-guards.test.ts and, for the field words, by packages/schema/test/privacy-fields.test.ts. Keys that start with an underscore are comments.",
+  "denyDependencies": {
+    "_doc": "Package names that no workspace package.json may list in dependencies, devDependencies, optionalDependencies, or peerDependencies. A name that ends in a slash is a scope or prefix (every package under it). To allow one, remove it here in a reviewed change and say why in the pull request.",
+    "analytics": [
+      "@amplitude/",
+      "@datadog/browser-",
+      "@segment/",
+      "@vercel/analytics",
+      "@vercel/speed-insights",
+      "analytics",
+      "firebase",
+      "ga-4-react",
+      "gtag",
+      "heap-api",
+      "hotjar",
+      "mixpanel",
+      "mixpanel-browser",
+      "plausible-tracker",
+      "posthog-js",
+      "posthog-node",
+      "react-ga",
+      "react-ga4",
+      "react-gtm-module",
+      "rudder-sdk-js",
+      "universal-analytics",
+      "vue-gtag"
+    ],
+    "ads": [
+      "@react-native-firebase/admob",
+      "adsbygoogle",
+      "google-adsense",
+      "react-adsense",
+      "react-google-publisher-tag"
+    ],
+    "tracking": [
+      "@fullstory/",
+      "@logrocket/",
+      "clarity-js",
+      "fullstory",
+      "hotjar-react",
+      "logrocket",
+      "mouseflow",
+      "openreplay",
+      "smartlook-client"
+    ],
+    "errorReporting": [
+      "@bugsnag/",
+      "@rollbar/",
+      "@sentry/",
+      "@sentry-internal/",
+      "airbrake-js",
+      "bugsnag-js",
+      "newrelic",
+      "raven",
+      "raven-js",
+      "rollbar",
+      "sentry-expo",
+      "trackjs"
+    ]
+  },
+  "originScan": {
+    "_doc": "Any http:// or https:// text in these files and folders (relative to the repository root) must start with one of the allowed prefixes. The scan reads every line, also comments and strings, so a stray third-party address cannot hide.",
+    "paths": [
+      "apps/web/src",
+      "apps/web/index.html",
+      "apps/web/public",
+      "packages/core/src/payment",
+      "config/Caddyfile",
+      "config/security-headers.caddy"
+    ],
+    "extensions": [
+      ".ts",
+      ".tsx",
+      ".js",
+      ".mjs",
+      ".css",
+      ".html",
+      ".svg",
+      ".json",
+      ".webmanifest",
+      ".caddy",
+      ""
+    ],
+    "allowedPrefixes": [
+      {
+        "prefix": "http://www.w3.org/2000/svg",
+        "reason": "SVG namespace name. It is a label, not a request."
+      },
+      {
+        "prefix": "http://ns.adobe.com/xap",
+        "reason": "XMP namespace name that the photo cleaner looks for in a file. It is a label, not a request."
+      },
+      {
+        "prefix": "https://host/",
+        "reason": "Placeholder host in a comment that shows the link shape."
+      },
+      {
+        "prefix": "https://{host}",
+        "reason": "Caddy placeholder: the redirect goes to the host the client asked for."
+      },
+      {
+        "prefix": "https://${host}",
+        "onlyIn": ["packages/core/src/payment/links.ts"],
+        "reason": "Payment link builder: the host comes from the provider table (paymentHosts below), never from user input."
+      },
+      {
+        "prefix": "http://",
+        "onlyIn": ["config/Caddyfile"],
+        "reason": "Caddy site address of the plain HTTP port (health check and redirect)."
+      }
+    ],
+    "paymentConfigFile": "packages/core/src/payment/config.ts",
+    "paymentHosts": ["monzo.me", "revolut.me", "www.paypal.me", "venmo.com"],
+    "_paymentHosts": "Hosts that the payment link builders may open on the device (D22). Never contacted by the server. A host in the payment config that is not here fails the test."
+  },
+  "cspFile": "config/security-headers.caddy",
+  "cspAllowedSources": ["'self'", "'none'", "data:", "blob:"],
+  "forbiddenFieldWords": {
+    "_doc": "Words that no event or API schema field name may contain, after the name is split at underscores, hyphens, and capital letters (D01: no email, no phone, no address). A field named handle is allowed: a payment handle is chosen by the member.",
+    "words": [
+      "email",
+      "mail",
+      "phone",
+      "telephone",
+      "tel",
+      "mobile",
+      "msisdn",
+      "address",
+      "street",
+      "postcode",
+      "postal",
+      "zip"
+    ]
+  }
+}

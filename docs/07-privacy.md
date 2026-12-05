@@ -38,7 +38,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 
 ## 3. Data flows that leave the server
 
-The receipt scan is not in this list. The local vision model runs on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process, so run one API process or route a client to one process.
+The receipt scan is not in this list. The local vision model runs on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.
 
 ```mermaid
 flowchart LR

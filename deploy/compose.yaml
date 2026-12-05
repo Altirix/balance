@@ -37,7 +37,7 @@ services:
     command:
       - |
         [ "$$BALANCE_ENV" = development ] && exit 0
-        case "$$POSTGRES_PASSWORD$$MINIO_ROOT_PASSWORD" in
+        case "$$POSTGRES_PASSWORD$$MINIO_ROOT_PASSWORD$$MINIO_APP_PASSWORD" in
           *[Cc]hange-[Mm]e*) echo 'An env file still has a placeholder password. Set real ones.' >&2; exit 1 ;;
         esac
 
@@ -102,8 +102,62 @@ services:
       postgres:
         condition: service_healthy
 
+  # Runs once and exits (security review M3-14, S13). With the MinIO root login it makes the
+  # attachment bucket, a policy that allows only that bucket, and the user MINIO_APP_USER with the
+  # policy. The API and the worker use that user, never the root user. It is safe to run again:
+  # the bucket is kept, the policy is replaced, and the user gets the password of the file.
+  # It uses the MinIO image, which holds the `mc` client (the health check of minio needs it too).
+  # NEVER RUN: written on a machine with no Docker daemon and no MinIO. Check the `mc` commands
+  # against the image you use (`mc admin policy create` and `attach` are the names of 2023 and later).
+  minio-init:
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    env_file: ../config/minio.env
+    environment:
+      MC_CONFIG_DIR: /tmp/mc
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        set -eu
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$$MINIO_BUCKET"
+        cat > /tmp/balance-bucket-policy.json <<EOF
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+              "Resource": ["arn:aws:s3:::$$MINIO_BUCKET/*"]
+            },
+            {
+              "Effect": "Allow",
+              "Action": ["s3:ListBucket", "s3:GetBucketLocation", "s3:CreateBucket"],
+              "Resource": ["arn:aws:s3:::$$MINIO_BUCKET"]
+            }
+          ]
+        }
+        EOF
+        mc admin policy create local balance-bucket /tmp/balance-bucket-policy.json
+        mc admin user add local "$$MINIO_APP_USER" "$$MINIO_APP_PASSWORD"
+        # The policy may be attached from an earlier run. That is not an error.
+        mc admin policy attach local balance-bucket --user "$$MINIO_APP_USER" || true
+    restart: 'no'
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks: [backend]
+    depends_on:
+      minio:
+        condition: service_healthy
+
   # The HTTP API. No published port: Caddy reaches it as api:8787 (config/api.env, API_PORT).
-  # The API makes the private attachment bucket at start when it is missing (no extra step).
+  # The bucket and the bucket user come from minio-init. The API still asks for the bucket at
+  # start: the policy allows that one request, and an existing bucket answers 409.
   api:
     <<: *hardened
     image: balance-api:${BALANCE_VERSION:-local}
@@ -123,6 +177,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     volumes:
       - ../config/limits.json:/etc/balance/limits.json:ro
     healthcheck:
@@ -162,6 +218,8 @@ services:
       # and tries again at the next tick.
       minio:
         condition: service_started
+      minio-init:
+        condition: service_completed_successfully
     volumes:
       - ../config/limits.json:/etc/balance/limits.json:ro
     healthcheck:

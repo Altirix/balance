@@ -57,7 +57,7 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
     [groupId, authorId, expenseId, windowMs, clock],
   );
 
-  useSyncExternalStore(queue.subscribe, queue.getVersion, queue.getVersion);
+  const version = useSyncExternalStore(queue.subscribe, queue.getVersion, queue.getVersion);
   // The stored taps are written when the screen goes away or the expense changes.
   useEffect(() => () => void queue.dispose(), [queue]);
   // A tab that goes to the background writes what waits.
@@ -71,25 +71,19 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
     };
   }, [queue]);
 
-  const pendingKey = options.pendingEventIds.join(',');
+  const { pendingEventIds } = options;
   useEffect(() => {
-    queue.prune(new Set(options.pendingEventIds));
-    // `pendingKey` is the content of the list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queue, pendingKey]);
+    queue.prune(new Set(pendingEventIds));
+  }, [queue, pendingEventIds]);
   useEffect(() => {
     if (!enabled) queue.discard();
   }, [queue, enabled]);
 
-  const rows = queue.rows();
   const inputs = useMemo(
-    () => (options.inputs === null ? null : applyRowsToInputs(options.inputs, rows)),
-    // `rows` is a new array each render; its content changes with the queue version.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [options.inputs, queue.getVersion()],
+    () => (options.inputs === null ? null : applyRowsToInputs(options.inputs, queue.rows())),
+    // `version` changes each time the rows of the queue change.
+    [options.inputs, queue, version],
   );
-  const latest = useRef(inputs);
-  latest.current = inputs;
 
   /** The lines right now, including taps made in this same moment. */
   const current = useCallback((): ItemInputs | null => {

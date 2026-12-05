@@ -61,8 +61,8 @@ The API and the worker never call each other. They share the database and one ap
 | `apps/api` | HTTP API and event store | `.` (test harness), `./store` | `core`, `schema` |
 | `apps/worker` | Tick loop and jobs | `.` (`src/index.ts`) | `api/store`, `core`, `schema` |
 | `apps/web` | PWA (no `exports`, built by Vite) | none | `core`, `schema` |
-| `tools/docs` | Docs linter (`lint:docs`) | none | none |
-| `tools/ci` | Request audit of the built web app | none | none |
+| `tools/docs` | Docs linter (`lint:docs`): Mermaid, em dashes, long sentences, release wording | none | none |
+| `tools/ci` | Request audit of the built web app, privacy guards (dependency deny-list, third-party origin scan), layering and purity checks | none | none |
 | `tests/e2e` | Playwright harness and specs | none | `api`, `core`, `schema`, PGlite (dev) |
 | `tests/fixtures` | Splitwise sample files | none | none |
 
@@ -217,7 +217,7 @@ sequenceDiagram
   E->>DB: read known ids, run dates, files
   E->>F: load state at head seq
   loop each new event
-    E->>E: hash, duplicate, storable, envelope, file, batch limit
+    E->>E: hash, duplicate, storable, envelope, file, photo limit of the owner, batch limit
     E->>DB: rate claim check (client callers only, per claim)
     E->>E: run date
     E->>F: stampEvent then apply
@@ -236,6 +236,8 @@ sequenceDiagram
 | Caller kinds | `client` re-checks token and grant under the lock. `server` (worker) skips that and may write `system` events. |
 | Immutability | A database trigger rejects `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. Only a group purge may delete. |
 | State cache | The loader keeps folded states in memory, bounded by groups and bytes. A cold fold reads pages. |
+| Photo limit | An `attachment.added` for an expense or settlement that already holds `MAX_ATTACHMENTS_PER_OWNER` (5) photos that are not removed gets `ATTACHMENT_LIMIT` (`attachments/presence.ts`). It is an API rule, not a projection rule, so a fold still reads old logs. |
+| Instance caps | `security/instance.ts` keeps two totals: event bytes (`quota.maxInstanceStorageBytes`, checked by a push) and attachment file bytes (`quota.maxInstanceAttachmentBytes`, checked by an upload). A full file store refuses uploads only. |
 
 ### 5.3 Database tables
 
@@ -279,6 +281,7 @@ flowchart LR
 | `config/api.env` as process env | `loadConfig` | At start. Refuses placeholder passwords unless `API_ENV=development`. |
 | `config/limits.json` (path in `LIMITS_FILE`) | `loadLimits` | At start. Zod strict schema. Keys with `_` are comments. |
 | `DEFAULT_LIMITS` in `config.ts` | Tests, missing optional keys | A test keeps it equal to `limits.json`. |
+| `DATABASE_URL` and `API_ENV` of `config/migrate.env` | `loadMigrateConfig` | By the migration job only (`db/migrate.ts`). It reads nothing else, so the `migrate` service holds no filler values. |
 | `packages/schema/src/limits.ts` | API, core, web, worker | Compiled in. Shape limits and fixed caps. |
 
 ## 6. apps/worker
@@ -301,7 +304,7 @@ flowchart TB
 | Job | Does | Switch | Needs object storage |
 |---|---|---|---|
 | Recurring bills | Posts due runs through the append path with catch up | Always on | No |
-| Rate fetch | Backfills and fetches daily rates into `fx_rates` | `RATES_ENABLED` | No |
+| Rate fetch | Backfills and fetches daily rates into `fx_rates`. A quote that moves by more than `rateFetch.maxDailyMoveFactor` against the last stored day is logged and not stored (`rates/band.ts`). | `RATES_ENABLED` | No |
 | Attachment clean up | Deletes files with no `attachment.added` after the grace time | `ATTACHMENT_GC_ENABLED` | Yes |
 | Retention and interrupted purges | Warns, marks, and purges inactive groups. Finishes crashed purges. | `GROUP_RETENTION_ENABLED` and `retention.enabled` in `limits.json` | Yes |
 
@@ -324,7 +327,7 @@ Other worker settings: `WORKER_TICK_SECONDS`, `WORKER_BATCH_SIZE`, `WORKER_HEALT
 |---|---|
 | `app` | Shell, route table, guards, link token reader, service worker registration |
 | `screens` | One folder per screen group, wired in `screens/index.tsx` |
-| `features` | Logic per area: expenses, export, import, attachments, currency, pay, presets, recurring, roster, settlements, summary, retention, activity |
+| `features` | Logic per area: expenses, export, import, attachments, currency, pay, presets, recurring, roster, settlements, summary, retention, activity, receipt-assign |
 | `components` | Shared parts: shell, bottom nav, sync pill, update banner |
 | `sync` | Engine, push, pull, outbox, lock, backoff, notices, rate hook |
 | `group` | Group on this device: session, local store access, security, join, delete |
@@ -428,7 +431,7 @@ Status codes and push statuses are in [02 section 7](02-architecture.md#7-api-su
 | File | Holds | Read at |
 |---|---|---|
 | `packages/schema/src/limits.ts` | Shape limits: string lengths, push 200, pull 500, PIN 6 to 12, import caps | Compile time, every package |
-| `config/limits.json` | Operator limits: rate budgets, quota, streams, uploads, retention | API and worker start |
+| `config/limits.json` | Operator limits: rate budgets, quota, streams, uploads, retention, scan, rate band | API and worker start |
 | `config/*.env` | Ports, URLs, secrets, job switches | Process start |
 
 Which file wins: both apply. A request must pass the schema limit and the quota. The stricter one refuses it. The JSON file cannot raise a schema limit. For example, members per group is 200 in both files.
@@ -455,6 +458,7 @@ Which file wins: both apply. A request must pass the schema limit and the quota.
 | Web with fake server | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip |
 | End to end | `tests/e2e/specs` | Playwright | Real API on PGlite, memory object storage, built web app |
 | Docs and requests | `tools/docs`, `tools/ci` | Vitest | Linter and request audit have own tests |
+| Privacy guards (F12, M5-14) | `tools/ci/test/privacy-guards.test.ts`, `packages/schema/test/privacy-fields.test.ts`, `tools/docs/test/release-wording.test.ts` | Vitest | No analytics, ads, tracking, or error reporting package. No third-party origin in the web source or the shipped config. No email, phone, or address field in a schema. Release wording of the docs. Lists: `tools/ci/privacy-guards.config.json`, `tools/docs/docs-lint.config.json`. |
 
 The e2e harness is `tests/e2e/harness`. It starts three servers.
 
@@ -484,6 +488,9 @@ flowchart LR
   pg --> mig["migrate<br/>one-shot"]
   mig -->|"migrations"| pg
   mig --> api["api"]
+  minio --> init["minio-init<br/>one-shot, bucket user"]
+  init --> api
+  init --> wk
   mig --> wk["worker"]
   minio --> api
   build["vite build<br/>in the web image"] --> dist["apps/web/dist"]
@@ -494,11 +501,12 @@ flowchart LR
 
 | File | Role |
 |---|---|
-| `deploy/compose.yaml` | Services `preflight`, `postgres`, `minio`, `migrate`, `api`, `worker`, `web`, two networks, four volumes. Only `web` publishes ports. |
+| `deploy/compose.yaml` | Services `preflight`, `postgres`, `minio`, `minio-init`, `migrate`, `api`, `worker`, `web`, two networks, four volumes. Only `web` publishes ports. `minio-init` makes the bucket and a user that may use only that bucket (never run). |
 | `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Never built (no Docker daemon where it was written). |
 | `config/*.env.example` | Templates, also `web.env.example`. Real `config/*.env` files are ignored by git. |
 | `config/Caddyfile`, `config/security-headers.caddy` | Proxy, cache rules, CSP |
 | `config/limits.json` | Limits for API and worker |
+| `.github/dependabot.yml` | Weekly update pull requests: `github-actions`, `npm`, `docker`, `docker-compose` |
 
 Read [deploy/README.md](../deploy/README.md) for the operator steps.
 
@@ -554,13 +562,29 @@ These were differences between the design (02) or the handoff (08) and the code.
 
 ## 14. Unused or dead code found
 
-For the orchestrator. Nothing was deleted. Each item was checked with a search of `apps` and `packages`.
+For the orchestrator. Each item was checked with a search of `apps` and `packages`. Items marked Done were removed on 2026-12-05.
 
 | Where | What | Evidence | Suggested action |
 |---|---|---|---|
 | `apps/web/src/db/schema.ts` | Dexie stores `members`, `expenses`, `settlements`, `presets`, `recurring`, `categories` and their row types | Declared in version 1. Nothing writes them. Only the group delete and leave code (`group/security.ts`) clears them. | Either build the persisted projection (02 section 3, planned) or drop the stores in a version 5 upgrade. |
 | `apps/web/src/db/schema.ts` | `RateRow` interface | The `rates` store was dropped in version 4. No code uses the type. | Delete the type. |
 | `apps/web/src/db/schema.ts` | `OutboxState` value `error` | Legacy from version 1. The version 2 upgrade maps it to `pending`. | Keep until old devices are gone. |
-| `apps/api/src/config.ts`, `apps/api/src/app.ts` | `trustProxy` option | Old name for one proxy hop. `trustedProxyHops` replaces it. Config still fills it. | Remove when no caller needs it. |
-| `apps/worker/src/index.ts` | Re-export of `activeDaysIn` from `@balance/core` | Only `src/roster.ts` uses it, and it imports from core. | Delete the re-export. |
-| `index.ts` of `schema`, `core`, `api`, `worker` | `PACKAGE` constant | Used only by the smoke tests of `schema`, `core`, and `api`. The worker one has no user. | Keep or drop with the smoke tests. |
+| `apps/api/src/config.ts`, `apps/api/src/app.ts` | `trustProxy` option | Old name for one proxy hop. `trustedProxyHops` replaces it. Config still filled it. Only tests of the old name used it. | Done. Removed from `ApiConfig`, `AppDeps`, and the app. The env name `TRUST_PROXY=true` still works as one hop. The test "prefers TRUSTED_PROXY_HOPS over the old boolean" was removed. |
+| `apps/worker/src/index.ts` | Re-export of `activeDaysIn` from `@balance/core` | Only `src/roster.ts` uses it, and it imports from core. No importer of the worker index used it (the e2e harness imports `runTick`, `silentLog`, `upsertSnapshots`). | Done. Deleted. |
+| `index.ts` of `schema`, `core`, `api`, `worker` | `PACKAGE` constant | Used only by the smoke tests of `schema`, `core`, and `api`. The worker one had no user. | Worker constant deleted. The other three stay with their smoke tests. |
+
+Still open, all in `apps/web` (not touched in this round):
+
+| Where | What | State |
+|---|---|---|
+| `apps/web/src/db/schema.ts` | Dexie stores `members`, `expenses`, `settlements`, `presets`, `recurring`, `categories` and their row types | Open. Build the persisted projection, or drop the stores in a version 5 upgrade. |
+| `apps/web/src/db/schema.ts` | `RateRow` interface | Open. Delete the type. |
+| `apps/web/src/db/schema.ts` | `OutboxState` value `error` | Open on purpose. Keep until old devices are gone. |
+| `apps/web/src/features/attachments/constants.ts` | `MAX_PHOTOS_PER_OWNER` is a copy of the server limit | Open. Import `MAX_ATTACHMENTS_PER_OWNER` from `@balance/schema` instead. |
+
+Closed in the same round (copied values and the migration config):
+
+| Where | What | State |
+|---|---|---|
+| `apps/web/src/features/import/constants.ts` | Copy of the byte ratio and the row overhead of the API | Done. `PAYLOAD_STORAGE_RATIO` and `EVENT_ROW_OVERHEAD_BYTES` live in `packages/schema/src/limits.ts`. The API and the web constants file import them. |
+| `apps/api/src/db/migrate.ts` | Loaded the whole API config | Done. It reads `DATABASE_URL` and `API_ENV` only (`loadMigrateConfig`). |

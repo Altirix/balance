@@ -70,7 +70,7 @@ cp config/worker.env.example config/worker.env
 cp config/web.env.example config/web.env
 ```
 
-Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env`, and the same MinIO password in both `OBJECT_STORAGE_SECRET_KEY` lines. Then build the images:
+Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env`, and the bucket user from `minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`) in the `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY` lines of `api.env` and `worker.env`. Never put the MinIO root user there. Then build the images:
 
 ```bash
 docker compose -f deploy/compose.yaml build
@@ -103,8 +103,9 @@ docker compose -f deploy/compose.yaml down
 | 1 | `preflight` | nothing. Fails when an env file has a placeholder password. |
 | 2 | `postgres`, `minio` | `preflight` finished |
 | 3 | `migrate` | `postgres` healthy. Runs once, then exits. |
-| 4 | `api` | `migrate` finished, `postgres` and `minio` healthy |
-| 4 | `worker` | `migrate` finished, `postgres` healthy, `minio` started |
+| 3 | `minio-init` | `minio` healthy. Runs once, then exits. |
+| 4 | `api` | `migrate` and `minio-init` finished, `postgres` and `minio` healthy |
+| 4 | `worker` | `migrate` and `minio-init` finished, `postgres` healthy, `minio` started |
 | 5 | `web` | `api` healthy |
 
 | Port | Service | Published |
@@ -131,9 +132,24 @@ For a local run without a domain, leave `SITE_ADDRESS=localhost` (Caddy makes a 
 | Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. A race is only possible on a start that has a pending migration, and `migrate` has applied it by then. |
 | After an upgrade | `docker compose build`, then `up -d`. Compose runs `migrate` again before the new `api`. |
 
-### The attachment bucket
+### The attachment bucket and its user
 
-The API makes the bucket named by `OBJECT_STORAGE_BUCKET` when it is missing, at its start. MinIO buckets are private until a policy is set, and nothing here sets one. So the stack needs no extra bucket step.
+The API and the worker must not hold the MinIO root login (security review M3-14, S13). The one-shot `minio-init` service makes a user for them.
+
+| Step | What `minio-init` does, with the root login of `config/minio.env` |
+|---|---|
+| 1 | Makes the bucket `MINIO_BUCKET`, when it is missing. MinIO buckets are private until a policy is set, and nothing here sets a public one. |
+| 2 | Makes the policy `balance-bucket`. It allows get, put, and delete of objects in that bucket, and list, location, and create for that bucket. Nothing else. |
+| 3 | Makes the user `MINIO_APP_USER` with the password `MINIO_APP_PASSWORD`, and attaches the policy. |
+
+| Who | Login |
+|---|---|
+| `minio`, `minio-init` | Root user and password (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`). |
+| `api`, `worker` | `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY`. |
+
+The API still asks for the bucket at its start. The policy allows that request, and an existing bucket answers with a conflict, which the API accepts. To change the app password, edit `minio.env`, `api.env`, and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d minio-init api worker`. The init service sets the new password.
+
+**Never run.** The work container has no Docker daemon and no MinIO, so `minio-init` was never started. `docker compose config -q` passes. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
 
 ## Update the pinned images
 
@@ -144,14 +160,16 @@ F9 asks for images pinned by digest. This is the state:
 | `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
 | `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
 | `postgres:17-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:f9cf3e1f...` read on 2026-12-05 |
-| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`) | exact release tag only | Open. Could not be read. |
+| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read. |
+| GitHub Actions | `.github/workflows/ci.yml` | tag only (`actions/checkout@v4` and others) | Open. The commit SHAs could not be read here: GitHub access to those repositories was refused. |
 
 Notes:
 
 - The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
 - The tags `22-alpine`, `2-alpine`, `17-alpine` move to new minor versions. The digest does not. Docker uses the digest.
 - The MinIO tag and the registry `quay.io` come from memory of the last public release. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
-- Dependabot or Renovate can update the digests. Neither is set up yet.
+- Dependabot is set up (`.github/dependabot.yml`): each week it proposes updates for GitHub Actions, npm, Docker, and the compose images. It keeps a digest or a SHA current once one is there.
+- To pin an action, read the commit of its tag, for example `gh api repos/actions/checkout/git/ref/tags/v4`, and write `uses: actions/checkout@<full commit SHA> # v4`. If the tag is an annotated tag, read the commit behind it.
 
 To read a digest and pin it:
 
@@ -175,8 +193,8 @@ openssl rand -base64 24
 
 Two checks stop a start with a placeholder:
 
-- The API refuses to start when `DATABASE_URL` (or `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `OBJECT_STORAGE_SECRET_KEY`) still holds one. The error names the setting, never the value.
-- Compose runs a small `preflight` service first. If an env file still holds a placeholder, it fails and Postgres and MinIO do not start.
+- The API refuses to start when `DATABASE_URL` (or `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `OBJECT_STORAGE_SECRET_KEY`) still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
+- Compose runs a small `preflight` service first. If an env file still holds a placeholder (also `MINIO_APP_PASSWORD`), it fails and Postgres and MinIO do not start.
 
 For local work only, set `API_ENV=development` for the API and `BALANCE_ENV=development` for compose. Never do that on a server.
 
@@ -207,6 +225,8 @@ The worker also fills a cache of public exchange rates (D12, ECB reference rates
 | `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
 | `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
 
+A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused on every run until you raise the factor. Raise it, wait for one run, then set it back. Restart the worker after you edit the file.
+
 ### Bills in a foreign currency
 
 When a recurring bill is in another currency than the group base currency, the worker reads the stored rates and locks the rate of each run date (D11, D12) before it posts the run. The expense gets that rate with source `provider`, and its base amounts follow section 4.3 of `docs/04-algorithms.md`: the total converts once, then the payer and share lines split the result.
@@ -225,7 +245,7 @@ Attachment files (receipt photos, at most 2 MiB each) live in object storage. Th
 | `filesystem` | One box with no MinIO. Files go in a folder. Back up this folder with the database. | `OBJECT_STORAGE_PATH` |
 | `memory` | Development only. Every file is lost at restart. The API refuses it unless `API_ENV=development`. | none |
 
-For `s3`: set the access key and secret to the MinIO root user and password of `config/minio.env`, or make a MinIO service account that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
+For `s3`: set the access key and secret to the bucket user of `config/minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`, made by `minio-init`), never to the MinIO root user. With another S3 store, make a user that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
 
 Rules the API applies on every upload (details in `docs/02-architecture.md`, section 5g): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
 
@@ -319,7 +339,8 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `pushPerIp`, `pullPerIp` | A flood from one IP. | People behind one shared IP, and only holders of a valid link. |
 | `pushPerGroup`, `pullPerGroup` | A flood on one group. | Members of that group. Any holder of the link can use it up. This is by design. |
 | `maxInstanceGroups` | Number of groups on the server. Exact. | New groups get `413 instance_full`. |
-| `maxInstanceStorageBytes` | Total stored bytes, events and attachment files together. Approximate (read every 30 seconds). | New groups, pushes that add events, and new attachment files get `413 instance_full`. Reads and downloads keep working. |
+| `maxInstanceStorageBytes` | Counted event bytes on the server. Approximate (read every 30 seconds). | New groups and pushes that add events get `413 instance_full`. Uploads, reads, and downloads keep working. |
+| `maxInstanceAttachmentBytes` | Attachment file bytes on the server. Approximate (read every 30 seconds). | A new attachment file gets `413 instance_full`. Pushes, reads, and downloads keep working. |
 | `pinAttemptPerIp`, `pinAttemptPerGroup` | Wrong group PIN entries. A right PIN gives its token back. | Holders of the link who try PINs. A device that holds a PIN grant never needs it to sync. |
 | `pinCheckPerIp`, `pinCheckPerGroup` | Slow PIN hash work. Every unlock, PIN set, change, or removal uses one token, right PIN or wrong. Nothing gives it back. | Devices that enter a PIN. Sync of a device that holds a grant never uses it. A link rotation refills the group budget. |
 | `pinHashSlots` | Memory and CPU: PIN hashes that run at once (`running`, 32 MiB each) and PIN requests that may wait (`queued`). | Over both, a PIN request gets `429` at once, before any hash runs. |
@@ -340,7 +361,7 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `bodyDeadlineSeconds` | `20` | Most seconds to receive one body after it got a slot. A slower body gets `408 attachment_timeout`. Most 300. |
 | `busyRetrySeconds` | `3` | `Retry-After` of a `429` for a full slot. Most 3600. |
 
-Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an estimate of disk use, not an exact count.
+Set `maxInstanceStorageBytes` and `maxInstanceAttachmentBytes` so that the two together stay below the size of your disk. Counted bytes are an estimate of disk use, not an exact count. A full file store refuses uploads only, so people can still add and sync expenses.
 
 ### Request timeouts
 

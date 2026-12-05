@@ -10,7 +10,7 @@ import type { GroupQuota } from './quota';
 export { INSTANCE_FULL_CODE };
 
 /** Which instance cap a refused request hit. */
-export type InstanceFullKind = 'groups' | 'storage_bytes';
+export type InstanceFullKind = 'groups' | 'storage_bytes' | 'attachment_bytes';
 
 /** One fixed text for both caps, so a client and an observer learn only that the server is full. */
 export const INSTANCE_FULL_MESSAGE = 'This server is full and accepts no new data right now.';
@@ -39,10 +39,11 @@ export const INSTANCE_USAGE_TTL_SECONDS = 30;
  */
 export const GROUP_CREATE_LOCK_KEY = 7_340_011;
 
-/** Totals of the instance. */
+/** Totals of the instance. `storageBytes` counts events, `attachmentBytes` counts files. */
 export interface InstanceUsage {
   groups: number;
   storageBytes: number;
+  attachmentBytes: number;
 }
 
 /**
@@ -52,7 +53,8 @@ export interface InstanceUsage {
  * - Group count is EXACT. Creating a group takes a Postgres advisory lock for the whole
  *   transaction and counts the groups under it, so two creates cannot both take the last place.
  *   Creation is rare and has its own instance-wide budget, so the lock costs nothing in practice.
- * - Stored bytes (events and attachment files) are APPROXIMATE. An exact cap needs one shared counter that every push locks,
+ * - Stored bytes are APPROXIMATE, with one cap for event bytes and one for attachment file bytes.
+ *   An exact cap needs one shared counter that every push locks,
  *   which would make all groups wait for each other. Instead the total is read from the groups
  *   table at most every `INSTANCE_USAGE_TTL_SECONDS` seconds and this process adds its own
  *   commits to it. The overshoot is what other API processes store inside one interval, plus what
@@ -71,13 +73,25 @@ export interface InstanceGuard {
    * stored push still succeeds on a full instance.
    */
   assertCanStore(tx: Transaction, newBytes: number): Promise<void>;
-  /** After a commit: adds the new groups and bytes to the cached totals. */
-  recordCommitted(delta: { groups: number; bytes: number }): void;
+  /**
+   * Inside the upload reservation: throws `InstanceFullError('attachment_bytes')` when `newBytes`
+   * of file would pass `quota.maxInstanceAttachmentBytes`. Event bytes are not part of this cap
+   * (security review M3-14, S2), so a full file store refuses uploads only, never a push.
+   */
+  assertCanStoreAttachment(tx: Transaction, newBytes: number): Promise<void>;
+  /**
+   * After a commit: adds the new groups, event bytes, and attachment file bytes to the cached
+   * totals. `attachmentBytes` may be left out.
+   */
+  recordCommitted(delta: { groups: number; bytes: number; attachmentBytes?: number }): void;
 }
 
 /** Settings of `createInstanceGuard`. `now` is for tests and returns milliseconds. */
 export interface InstanceGuardOptions {
-  quota: Pick<GroupQuota, 'maxInstanceGroups' | 'maxInstanceStorageBytes'>;
+  quota: Pick<
+    GroupQuota,
+    'maxInstanceGroups' | 'maxInstanceStorageBytes' | 'maxInstanceAttachmentBytes'
+  >;
   now?: () => number;
 }
 
@@ -96,13 +110,14 @@ export function createInstanceGuard(options: InstanceGuardOptions): InstanceGuar
         bytes: sql<string>`coalesce(sum(${groups.storageBytes}), 0)::text`,
       })
       .from(groups);
-    // Attachment files count too (M3-09): their bytes are in their own table, not in the group.
+    // Attachment files have a cap of their own (S2): their bytes are in their own table.
     const [files] = await tx
       .select({ bytes: sql<string>`coalesce(sum(${attachmentObjects.bytes}), 0)::text` })
       .from(attachmentObjects);
     cached = {
       groups: row?.groups ?? 0,
-      storageBytes: Number(row?.bytes ?? 0) + Number(files?.bytes ?? 0),
+      storageBytes: Number(row?.bytes ?? 0),
+      attachmentBytes: Number(files?.bytes ?? 0),
       at: t,
     };
     return cached;
@@ -121,12 +136,20 @@ export function createInstanceGuard(options: InstanceGuardOptions): InstanceGuar
         throw new InstanceFullError('storage_bytes');
       }
     },
+    async assertCanStoreAttachment(tx, newBytes) {
+      if (newBytes <= 0) return;
+      const usage = await read(tx);
+      if (usage.attachmentBytes + newBytes > quota.maxInstanceAttachmentBytes) {
+        throw new InstanceFullError('attachment_bytes');
+      }
+    },
     recordCommitted(delta) {
       if (cached === null) return;
       cached = {
         ...cached,
         groups: cached.groups + delta.groups,
         storageBytes: cached.storageBytes + delta.bytes,
+        attachmentBytes: cached.attachmentBytes + (delta.attachmentBytes ?? 0),
       };
     },
   };

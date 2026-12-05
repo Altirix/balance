@@ -22,6 +22,8 @@ describe('limits file', () => {
     delete base.rate.ratesPerIp;
     delete base.quota.maxInstanceGroups;
     delete base.quota.maxInstanceStorageBytes;
+    delete base.quota.maxInstanceAttachmentBytes;
+    delete (base as { rateFetch?: unknown }).rateFetch;
     delete base.rate.batchCommitEventsPerGroup;
     delete base.rate.batchCommitEventsPerIp;
     delete base.quota.maxBatchBytes;
@@ -44,6 +46,27 @@ describe('limits file', () => {
     expect(() => parseLimits('{')).toThrow(ConfigError);
     const zero = { ...base, quota: { ...(base.quota as object), maxEventsPerGroup: 0 } };
     expect(() => parseLimits(JSON.stringify(zero))).toThrow(ConfigError);
+  });
+
+  it('reads the attachment cap and the rate band, and refuses a band of 1 or less (S2, S12)', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as {
+      quota: Record<string, unknown>;
+    };
+    const parsed = parseLimits(
+      JSON.stringify({
+        ...base,
+        quota: { ...base.quota, maxInstanceAttachmentBytes: 5_000_000 },
+        rateFetch: { maxDailyMoveFactor: 2.5 },
+      }),
+    );
+    expect(parsed.quota.maxInstanceAttachmentBytes).toBe(5_000_000);
+    expect(parsed.rateFetch.maxDailyMoveFactor).toBe(2.5);
+    const bad = (factor: number) =>
+      parseLimits(JSON.stringify({ ...base, rateFetch: { maxDailyMoveFactor: factor } }));
+    expect(() => bad(1)).toThrow(ConfigError);
+    expect(() => bad(0.5)).toThrow(ConfigError);
+    expect(() => bad(1_000_001)).toThrow(ConfigError);
+    expect(() => bad(1.01)).not.toThrow();
   });
 
   it('refuses a batch commit budget below the largest batch (M4-13, T1)', () => {

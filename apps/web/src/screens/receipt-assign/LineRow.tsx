@@ -3,7 +3,11 @@ import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf } from '../../features/expenses/members';
 import { LONG_PRESS_MS, WEIGHT_UI_MAX } from '../../features/receipt-assign/constants';
-import { whoText, type AssignMember, type ReceiptLineView } from '../../features/receipt-assign/model';
+import {
+  whoText,
+  type AssignMember,
+  type ReceiptLineView,
+} from '../../features/receipt-assign/model';
 import { Avatar } from '../expenses/fields';
 
 interface LineRowProps {
@@ -112,7 +116,12 @@ export function LineRow(props: LineRowProps) {
         {on ? s.tapRemove(chosen.name) : s.tapAdd(chosen.name)}
       </span>
       {open ? (
-        <div id={panelId} role="group" aria-label={s.sharesGroup(line.label)} className="assign-shares">
+        <div
+          id={panelId}
+          role="group"
+          aria-label={s.sharesGroup(line.label)}
+          className="assign-shares"
+        >
           <p className="field__hint">{s.sharesHint}</p>
           <ul className="assign-shares__list">
             {members.map((m) => {

@@ -196,7 +196,7 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
   };
 }
 
-/** Item rows of an item split: lines, then tax and tip rows when they are above 0. */
+/** Item rows of an item split: lines, then tax, service, and tip rows when they are above 0. */
 function itemRows(draft: SplitDraft, evaluation: SplitEvaluation): Item[] {
   if (draft.method !== 'item' || evaluation.split?.method !== 'item') return [];
   const { inputs } = evaluation.split;
@@ -207,11 +207,12 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation): Item[] {
     amount: inputs.items[i]?.price ?? 0,
     assignee_ids: inputs.items[i]?.assignees.map((a) => a.member_id) ?? [],
   }));
-  const extra = (kind: 'tax' | 'tip', label: string, amount: number): Item[] =>
+  const extra = (kind: 'tax' | 'service' | 'tip', label: string, amount: number): Item[] =>
     amount > 0 ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }] : [];
   return [
     ...rows,
     ...extra('tax', t.expenses.detail.taxLine, inputs.tax),
+    ...extra('service', t.receipt.detail.service, inputs.service ?? 0),
     ...extra('tip', t.expenses.detail.tipLine, inputs.tip),
   ];
 }

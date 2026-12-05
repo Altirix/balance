@@ -64,6 +64,7 @@ import { PresetPicker } from '../presets/PresetPicker';
 import { releaseDrafts } from '../../features/attachments/local';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
+import { ScanEntry } from '../scan';
 import { presetIssueMessage } from '../presets/messages';
 
 /** Route "/group/add". */
@@ -450,6 +451,8 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         </button>
         <h1 id="screen-title">{expense ? f.titleEdit : f.titleAdd}</h1>
       </div>
+
+      {expense ? null : <ScanEntry />}
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <div className="amount-row">

@@ -9,8 +9,7 @@ export const receipt = {
   detail: {
     assignButton: 'Assign items',
     itemsHeading: 'Receipt items',
-    memberWeight: (name: string, weight: number, total: number) =>
-      `${name} ${weight} of ${total}`,
+    memberWeight: (name: string, weight: number, total: number) => `${name} ${weight} of ${total}`,
     extrasHeading: 'Extras',
     discount: 'Discount',
     tax: 'Tax',
@@ -50,7 +49,8 @@ export const receipt = {
     more: (name: string, item: string) => `More shares for ${name} on ${item}`,
     shareValue: (name: string, weight: number, total: number) =>
       weight === 0 ? `${name} is not on this item` : `${name} has ${weight} of ${total}`,
-    shareShort: (weight: number, total: number) => (weight === 0 ? 'none' : `${weight} of ${total}`),
+    shareShort: (weight: number, total: number) =>
+      weight === 0 ? 'none' : `${weight} of ${total}`,
     extrasHeading: 'Extras, shared in proportion to the items',
     totalsHeading: 'Each member total',
     notAssigned: 'Not assigned yet',

@@ -1,0 +1,19 @@
+FRESHWAY MARKET
+Store 0231  Reg 04
+--------------------------------
+Organic Eggs 12ct          5.49
+Greek Yogurt               4.99
+   Member Savings         -1.00
+Coffee Beans 12oz         11.99
+   Coupon                 -2.00
+Paper Towels 6 Roll        8.49
+Sale discount 10%         -0.85
+Ground Beef 1lb            6.99
+--------------------------------
+Subtotal                  34.10
+Store Coupon               3.00-
+Tax                        0.65
+Total                     31.75
+Total Savings              6.85
+Items Sold 5
+MASTERCARD                31.75

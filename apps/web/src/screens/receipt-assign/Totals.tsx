@@ -71,10 +71,11 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
         ) : null}
         <li className="assign-totals__row assign-totals__row--total">
           <span className="assign-totals__name">{s.receiptTotal}</span>
-          <span className="assign-totals__amount">{formatAmount(view.receipt.total, currency)}</span>
+          <span className="assign-totals__amount">
+            {formatAmount(view.receipt.total, currency)}
+          </span>
         </li>
       </ul>
     </section>
   );
 }
-

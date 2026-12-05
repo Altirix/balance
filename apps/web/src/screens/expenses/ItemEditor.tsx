@@ -29,7 +29,7 @@ function optionalError(text: string, currency: string): string | null {
 }
 
 function priceMessage(error: AmountError, digits: number, currency: string): string {
-  return error === 'empty' || error === 'zero' || error === 'invalid'
+  return error === 'empty' || error === 'zero' || error === 'invalid' || error === 'negative'
     ? t.expenses.items.errorPrice
     : amountMessage(error, digits, currency);
 }
@@ -59,10 +59,14 @@ export function ItemEditor(props: ItemEditorProps) {
   const toggleAssign = (line: ItemLineDraft) => {
     if (selected === undefined) return;
     const has = line.assignees.includes(selected);
+    // Weights of a saved receipt stay with their members. A member who leaves the line loses theirs.
+    const weights = { ...line.weights };
+    if (has) delete weights[selected];
     patchLine(line.id, {
       assignees: has
         ? line.assignees.filter((a) => a !== selected)
         : members.map((m) => m.id).filter((id) => id === selected || line.assignees.includes(id)),
+      weights,
     });
   };
 
@@ -103,7 +107,7 @@ export function ItemEditor(props: ItemEditorProps) {
           const open = editing.has(line.id);
           const errs = lineError(line.id);
           const label = line.name.trim() === '' ? s.nameDefault(index + 1) : line.name.trim();
-          const priceParsed = parseAmountText(line.price, currency);
+          const priceParsed = parseAmountText(line.price, currency, { allowNegative: true });
           const priceText = priceParsed.ok ? formatAmount(priceParsed.amount, currency) : '';
           const names = line.assignees.map(nameOf).join(', ');
           const assigned = line.assignees.length > 0;
@@ -238,6 +242,13 @@ export function ItemEditor(props: ItemEditorProps) {
           label={s.taxIncluded}
           checked={items.taxIncluded}
           onChange={(taxIncluded) => onChange({ ...items, taxIncluded })}
+        />
+        <MoneyField
+          label={s.service}
+          unit={currency}
+          value={items.service ?? ''}
+          onChange={(service) => onChange({ ...items, service })}
+          error={optionalError(items.service ?? '', currency)}
         />
         <MoneyField
           label={s.tip}

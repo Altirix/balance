@@ -1,0 +1,60 @@
+{
+  "lines": [
+    {
+      "text": "BURGER SHACK",
+      "confidence": 91
+    },
+    {
+      "text": "0rder 118",
+      "confidence": 70
+    },
+    {
+      "text": "Cheeseburger      9.5O",
+      "confidence": 82
+    },
+    {
+      "text": "Fries Lg          4.l9",
+      "confidence": 55
+    },
+    {
+      "text": "Choc Shake        5 .25",
+      "confidence": 77
+    },
+    {
+      "text": "Onion Rings       S3.99",
+      "confidence": 88
+    },
+    {
+      "text": "~~ ;; ,,, ''",
+      "confidence": 12
+    },
+    {
+      "text": "Soda              2,49",
+      "confidence": 90
+    },
+    {
+      "text": "SUBT0TAL          25.42",
+      "confidence": 85
+    },
+    {
+      "text": "TAX               2.O3",
+      "confidence": 58
+    },
+    {
+      "text": "T0TAL             27.45",
+      "confidence": 86
+    },
+    {
+      "text": "CASH              30.00",
+      "confidence": 92
+    },
+    {
+      "text": "CHANGE             2.55",
+      "confidence": 90
+    },
+    {
+      "text": "Thank y0u!!",
+      "confidence": 64
+    }
+  ]
+}

@@ -33,6 +33,13 @@ export const activity = {
     expenseEdited: (who: string, title: string) => `${who} edited ${title}`,
     expenseRate: (who: string, title: string) => `${who} confirmed the rate of ${title}`,
     expenseItemsAssigned: (who: string, title: string) => `${who} assigned items on ${title}`,
+    itemsChose: (who: string, n: number, title: string) =>
+      `${who} chose ${n === 1 ? '1 item' : `${n} items`} on ${title}`,
+    itemsAssignedTo: (who: string, n: number, title: string) =>
+      `${who} assigned ${n === 1 ? '1 item' : `${n} items`} on ${title}`,
+    itemsRemoved: (who: string, n: number, title: string) =>
+      `${who} removed ${n === 1 ? '1 item' : `${n} items`} on ${title}`,
+    itemsChanged: (who: string, title: string) => `${who} changed items on ${title}`,
     expenseDeleted: (who: string, title: string) => `${who} deleted ${title}`,
     expenseRestored: (who: string, title: string) => `${who} restored ${title}`,
     paymentRecorded: (who: string) => `${who} recorded a payment`,
@@ -83,6 +90,9 @@ export const activity = {
     open: 'open',
     periodsRange: (from: string, to: string) => `${from} to ${to}`,
     unknownType: (type: string) => `Event type ${type}`,
+    itemsChose: (name: string, items: string) => `${name} chose ${items}`,
+    itemsRemoved: (name: string, items: string) => `${name} removed from ${items}`,
+    itemsReweighted: (name: string, items: string) => `${name} changed shares of ${items}`,
   },
   diff: {
     change: (label: string, from: string, to: string) => `${label} ${from} to ${to}`,

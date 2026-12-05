@@ -30,7 +30,6 @@ import {
   type PayersDraft,
   type PayersEvaluation,
 } from '../expenses/payers-draft';
-import { SCAN_QUANTITY_TEXT_LENGTH } from './constants';
 
 /** A line is an item, or a discount line (a coupon). A discount is typed as a positive amount. */
 export type LineKind = 'item' | 'discount';
@@ -389,7 +388,10 @@ export function applyTotalFix(
     name: t.scan.review.adjustmentName,
   });
   if (fix === 'use_computed_total') {
-    return { ...state, total: amountToInputText(resolved.statedTotal ?? check.computed, state.currency) };
+    return {
+      ...state,
+      total: amountToInputText(resolved.statedTotal ?? check.computed, state.currency),
+    };
   }
   const added = resolved.lines[resolved.lines.length - 1];
   if (added === undefined || resolved.lines.length === draft.lines.length) return state;
@@ -401,7 +403,8 @@ export function applyTotalFix(
 }
 
 /** Warnings of the scan for one place on the screen, in a fixed text each. */
-export type WarningPlace = 'general' | 'currency' | 'tax' | 'service' | 'tip' | 'discount' | 'total';
+export type WarningPlace =
+  'general' | 'currency' | 'tax' | 'service' | 'tip' | 'discount' | 'total';
 
 /** Which place shows a receipt level warning. */
 export function warningPlace(w: ScanWarning): WarningPlace {

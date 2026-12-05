@@ -59,13 +59,19 @@ export function applyRowsToInputs(
   return { ...inputs, items };
 }
 
-/** Rows that change nothing against the lines are dropped (a tap and its undo cancel out). */
+/**
+ * The rows that are worth an event. Of several rows for one line and member only the last counts
+ * (the order of first appearance stays). A row that sets what the line already has, and a row for
+ * a line that is gone, are dropped: a tap and its undo cancel out.
+ */
 export function effectiveRows(
   inputs: ItemInputs,
   rows: readonly ItemAssignmentChange[],
 ): ItemAssignmentChange[] {
   const lines = new Map(inputs.items.map((l) => [l.item_id as string, l]));
-  return rows.filter((row) => {
+  const last = new Map<string, ItemAssignmentChange>();
+  for (const row of rows) last.set(`${row.item_id}/${row.member_id}`, row);
+  return [...last.values()].filter((row) => {
     const line = lines.get(row.item_id);
     if (line === undefined) return false;
     const have = line.assignees.find((a) => a.member_id === row.member_id)?.weight ?? 0;
@@ -101,8 +107,10 @@ export function receiptLines(
     record.data.items.filter((i) => i.kind === 'item').map((i) => [i.id as string, i.label]),
   );
   return inputs.items.map((line, index) => {
+    // Member ID order (G5), so every phone reads a line the same way whoever tapped first.
     const assignees = line.assignees
       .filter((a) => a.weight > 0)
+      .sort((a, b) => compareMemberIds(a.member_id, b.member_id))
       .map((a) => ({
         memberId: a.member_id as string,
         name: memberName(state, a.member_id),

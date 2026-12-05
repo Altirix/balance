@@ -1,0 +1,209 @@
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { join, relative, resolve } from 'node:path';
+
+/** One allowed start of an http:// or https:// text. */
+export interface AllowedPrefix {
+  prefix: string;
+  /** When set, the prefix is allowed only in these files (relative to the repository root). */
+  onlyIn?: string[];
+  reason: string;
+}
+
+/** The parts of tools/ci/privacy-guards.config.json that the checks use. */
+export interface PrivacyConfig {
+  denyDependencies: Record<string, string[]>;
+  originScan: {
+    paths: string[];
+    extensions: string[];
+    allowedPrefixes: AllowedPrefix[];
+    paymentConfigFile: string;
+    paymentHosts: string[];
+  };
+  cspFile: string;
+  cspAllowedSources: string[];
+  forbiddenFieldWords: { words: string[] };
+}
+
+/** One dependency that is on the deny-list. */
+export interface DeniedDependency {
+  /** Path of the package.json, relative to the scan root. */
+  file: string;
+  name: string;
+  /** The deny-list group: analytics, ads, tracking, or errorReporting. */
+  group: string;
+}
+
+/** One http:// or https:// text that is not allowed. */
+export interface OriginFinding {
+  file: string;
+  line: number;
+  url: string;
+}
+
+const DEPENDENCY_FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'optionalDependencies',
+  'peerDependencies',
+];
+
+/** True when `name` is the denied name, or lies under a denied scope or prefix (ends in "/"). */
+export function matchesDeniedName(name: string, denied: string): boolean {
+  if (denied.endsWith('/')) return name.startsWith(denied);
+  if (denied.endsWith('-')) return name.startsWith(denied);
+  return name === denied;
+}
+
+/** Dependencies of one manifest that the deny-list names. */
+export function deniedDependencies(
+  manifest: unknown,
+  file: string,
+  deny: Record<string, string[]>,
+): DeniedDependency[] {
+  const found: DeniedDependency[] = [];
+  if (typeof manifest !== 'object' || manifest === null) return found;
+  const record = manifest as Record<string, unknown>;
+  for (const field of DEPENDENCY_FIELDS) {
+    const deps = record[field];
+    if (typeof deps !== 'object' || deps === null) continue;
+    for (const name of Object.keys(deps)) {
+      // pnpm aliases such as "npm:@sentry/browser@8" hide the real name in the value.
+      const value = (deps as Record<string, unknown>)[name];
+      const real = typeof value === 'string' && value.startsWith('npm:') ? aliasName(value) : name;
+      for (const [group, names] of Object.entries(deny)) {
+        if (group.startsWith('_') || !Array.isArray(names)) continue;
+        if (names.some((d) => matchesDeniedName(name, d) || matchesDeniedName(real, d))) {
+          found.push({ file, name, group });
+        }
+      }
+    }
+  }
+  return found;
+}
+
+function aliasName(value: string): string {
+  const spec = value.slice('npm:'.length);
+  const at = spec.lastIndexOf('@');
+  return at > 0 ? spec.slice(0, at) : spec;
+}
+
+/** Paths of every workspace package.json (root, packages, apps, tools, tests). */
+export async function workspaceManifests(root: string): Promise<string[]> {
+  const files = [join(root, 'package.json')];
+  for (const group of ['packages', 'apps', 'tools', 'tests']) {
+    let entries;
+    try {
+      entries = await readdir(join(root, group), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const file = join(root, group, entry.name, 'package.json');
+      try {
+        await stat(file);
+        files.push(file);
+      } catch {
+        // no manifest in this folder
+      }
+    }
+  }
+  return files;
+}
+
+/** Denied dependencies in every workspace manifest under `root`. */
+export async function scanManifests(
+  root: string,
+  deny: Record<string, string[]>,
+): Promise<DeniedDependency[]> {
+  const found: DeniedDependency[] = [];
+  for (const file of await workspaceManifests(root)) {
+    const json: unknown = JSON.parse(await readFile(file, 'utf8'));
+    found.push(...deniedDependencies(json, relative(root, file), deny));
+  }
+  return found;
+}
+
+const ANY_URL = /https?:\/\/[^\s'"`)<>\\]*/g;
+
+/** Every http:// or https:// text in `text` that no allowed prefix covers. */
+export function scanOrigins(text: string, file: string, allowed: AllowedPrefix[]): OriginFinding[] {
+  const findings: OriginFinding[] = [];
+  const prefixes = allowed.filter((a) => a.onlyIn === undefined || a.onlyIn.includes(file));
+  text.split(/\r?\n/).forEach((lineText, i) => {
+    for (const m of lineText.matchAll(ANY_URL)) {
+      const url = m[0];
+      if (!prefixes.some((a) => url.startsWith(a.prefix))) {
+        findings.push({ file, line: i + 1, url });
+      }
+    }
+  });
+  return findings;
+}
+
+async function collectFiles(path: string, extensions: string[], out: string[]): Promise<void> {
+  let s;
+  try {
+    s = await stat(path);
+  } catch {
+    return;
+  }
+  const ext = (name: string): string => {
+    const dot = name.lastIndexOf('.');
+    return dot <= 0 ? '' : name.slice(dot).toLowerCase();
+  };
+  if (s.isFile()) {
+    out.push(path);
+    return;
+  }
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue;
+    const full = join(path, entry.name);
+    if (entry.isDirectory()) await collectFiles(full, extensions, out);
+    else if (extensions.includes(ext(entry.name))) out.push(full);
+  }
+}
+
+/** Scans the configured paths of the repository for origins that are not allowed. */
+export async function scanRepositoryOrigins(
+  root: string,
+  config: PrivacyConfig['originScan'],
+): Promise<{ findings: OriginFinding[]; filesScanned: number }> {
+  const files: string[] = [];
+  for (const p of config.paths) await collectFiles(resolve(root, p), config.extensions, files);
+  const findings: OriginFinding[] = [];
+  for (const file of files.sort()) {
+    const text = await readFile(file, 'utf8');
+    findings.push(...scanOrigins(text, relative(root, file), config.allowedPrefixes));
+  }
+  return { findings, filesScanned: files.length };
+}
+
+/** Hosts written as `host: 'name'` in the payment provider table. */
+export function paymentHostsIn(configText: string): string[] {
+  return [...configText.matchAll(/\bhost:\s*'([^']+)'/g)].map((m) => m[1] ?? '');
+}
+
+/** Sources in the Content-Security-Policy value that are not in the allowed list. */
+export function disallowedCspSources(cspFileText: string, allowed: string[]): string[] {
+  const m = /Content-Security-Policy\s+"([^"]*)"/.exec(cspFileText);
+  if (m === null) return ['(no Content-Security-Policy found)'];
+  const bad: string[] = [];
+  for (const directive of (m[1] ?? '').split(';')) {
+    const [name, ...sources] = directive.trim().split(/\s+/);
+    if (name === undefined || name === '') continue;
+    for (const source of sources) {
+      if (!allowed.includes(source)) bad.push(`${name} ${source}`);
+    }
+  }
+  return bad;
+}
+
+/** Words of a field name, split at underscores, hyphens, dots, and capital letters. */
+export function fieldWords(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[\s_.-]+/)
+    .map((w) => w.toLowerCase())
+    .filter((w) => w !== '');
+}

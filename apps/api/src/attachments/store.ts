@@ -93,7 +93,7 @@ export async function reserveAttachment(
       { files: usage?.files ?? 0, bytes: Number(usage?.bytes ?? 0) },
       file.bytes,
     );
-    await deps.instance.assertCanStore(tx, file.bytes);
+    await deps.instance.assertCanStoreAttachment(tx, file.bytes);
 
     await tx.insert(attachmentObjects).values({
       groupId: file.groupId,
@@ -106,7 +106,8 @@ export async function reserveAttachment(
     });
     return 'created';
   });
-  if (outcome === 'created') deps.instance.recordCommitted({ groups: 0, bytes: file.bytes });
+  if (outcome === 'created')
+    deps.instance.recordCommitted({ groups: 0, bytes: 0, attachmentBytes: file.bytes });
   return outcome;
 }
 
