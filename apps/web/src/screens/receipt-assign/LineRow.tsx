@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { t } from '../../i18n';
+import { isolateRtl } from '../../i18n/rtl';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf } from '../../features/expenses/members';
 import { LONG_PRESS_MS, WEIGHT_UI_MAX } from '../../features/receipt-assign/constants';
@@ -33,6 +34,8 @@ export function LineRow(props: LineRowProps) {
   const s = t.receipt.assign;
   const timer = useRef<number | null>(null);
   const longPressed = useRef(false);
+  // The name is typed text: isolate it so right to left letters cannot reorder the sentence.
+  const item = isolateRtl(line.label);
   const price = formatAmount(line.price, currency);
   const on = line.assignees.some((a) => a.memberId === chosen.id);
   const assigned = line.assignees.length > 0;
@@ -51,7 +54,7 @@ export function LineRow(props: LineRowProps) {
           type="button"
           className="assign-line__toggle"
           aria-pressed={on}
-          aria-label={s.lineLabel(line.label, price, whoText(line))}
+          aria-label={s.lineLabel(item, price, whoText(line))}
           aria-describedby={hintId}
           disabled={disabled}
           onPointerDown={() => {
@@ -105,7 +108,7 @@ export function LineRow(props: LineRowProps) {
           className="button button--secondary assign-line__shares"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
-          aria-label={s.sharesButton(line.label)}
+          aria-label={s.sharesButton(item)}
           disabled={disabled}
           onClick={() => props.onOpenChange(!open)}
         >
@@ -119,7 +122,7 @@ export function LineRow(props: LineRowProps) {
         <div
           id={panelId}
           role="group"
-          aria-label={s.sharesGroup(line.label)}
+          aria-label={s.sharesGroup(item)}
           className="assign-shares"
         >
           <p className="field__hint">{s.sharesHint}</p>
@@ -136,7 +139,7 @@ export function LineRow(props: LineRowProps) {
                     <button
                       type="button"
                       className="button button--secondary assign-shares__step"
-                      aria-label={s.fewer(m.name, line.label)}
+                      aria-label={s.fewer(m.name, item)}
                       disabled={disabled || weight === 0}
                       onClick={() => props.onWeight(m.id, weight - 1)}
                     >
@@ -152,7 +155,7 @@ export function LineRow(props: LineRowProps) {
                     <button
                       type="button"
                       className="button button--secondary assign-shares__step"
-                      aria-label={s.more(m.name, line.label)}
+                      aria-label={s.more(m.name, item)}
                       disabled={disabled || weight >= WEIGHT_UI_MAX}
                       onClick={() => props.onWeight(m.id, weight + 1)}
                     >
