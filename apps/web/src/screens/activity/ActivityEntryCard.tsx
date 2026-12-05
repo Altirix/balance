@@ -41,7 +41,8 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
   const path = targetPath(entry);
   const preview = entry.lines[0] ?? null;
   const showUndo = entry.undo !== null && (entry.undo.kind === 'done' || onUndo !== undefined);
-  const canOpen = entry.lines.length > 0 || device !== null || path !== null;
+  const more = entry.lines.slice(1);
+  const canOpen = more.length > 0 || device !== null || path !== null;
   const detailsId = `activity-lines-${entry.key}`;
   const versionsId = `activity-versions-${entry.key}`;
 
@@ -109,9 +110,9 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
       )}
 
       <div className="activity-entry__details" id={detailsId} hidden={!open}>
-        {entry.lines.length > 0 ? (
+        {more.length > 0 ? (
           <ul className="activity-entry__lines">
-            {entry.lines.map((line, i) => (
+            {more.map((line, i) => (
               <li key={i}>{line}</li>
             ))}
           </ul>

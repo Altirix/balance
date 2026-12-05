@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { t } from '../i18n';
 import '../styles/table-scroll.css';
 
 interface TableScrollProps {
@@ -14,7 +15,12 @@ interface TableScrollProps {
  */
 export function TableScroll({ label, children }: TableScrollProps) {
   return (
-    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
+    <div
+      className="table-scroll"
+      role="region"
+      aria-label={t.summary.tableScroll(label)}
+      tabIndex={0}
+    >
       {children}
     </div>
   );

@@ -208,9 +208,7 @@ describe('summary donut', () => {
     expect(new Set(slices.map((s) => s.fill)).size).toBe(8);
     const joined = rows.slice(7).reduce((n, r) => n + r.percent, 0);
     expect(slices.at(-1)?.percent).toBe(joined);
-    expect(slices.reduce((n, s) => n + s.percent, 0)).toBe(
-      rows.reduce((n, r) => n + r.percent, 0),
-    );
+    expect(slices.reduce((n, s) => n + s.percent, 0)).toBe(rows.reduce((n, r) => n + r.percent, 0));
   });
 
   it('shows every category when there are 8 or fewer', () => {

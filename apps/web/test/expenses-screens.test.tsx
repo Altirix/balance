@@ -391,7 +391,9 @@ describe('expenses list', () => {
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
     expect(row).toHaveTextContent(e.list.paidBy('Ben'));
     expect(row).toHaveTextContent(e.list.yourShare('£16.00'));
-    expect(row).toHaveTextContent(e.common.pendingBadge);
+    // A waiting row has a mark and a name; one banner says it in words.
+    expect(row).toHaveAccessibleName(new RegExp(e.common.pendingBadge));
+    expect(screen.getByText(e.list.waiting(1))).toBeVisible();
     expect(screen.getByRole('link', { name: new RegExp(e.list.add) })).toBeVisible();
   });
 });

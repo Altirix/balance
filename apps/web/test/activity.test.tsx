@@ -484,9 +484,19 @@ describe('activity feed', () => {
       within(within(list).getByText(`Ana added ${title}`).closest('li') as HTMLElement).getByText(
         /\d\d:\d\d/,
       );
-    expect(when('Today bill')).toHaveTextContent('Today 10:42');
-    expect(when('Yesterday bill')).toHaveTextContent('Yesterday 18:20');
-    expect(when('Old bill')).toHaveTextContent('30 Nov 18:20');
+    // The day is in a header, the entry shows the clock time.
+    expect(when('Today bill')).toHaveTextContent('10:42');
+    expect(when('Yesterday bill')).toHaveTextContent('18:20');
+    expect(when('Old bill')).toHaveTextContent('18:20');
+    for (const [title, day] of [
+      ['Today bill', 'Today'],
+      ['Yesterday bill', 'Yesterday'],
+      ['Old bill', '30 Nov'],
+    ] as const) {
+      const entry = within(list).getByText(`Ana added ${title}`).closest('li') as HTMLElement;
+      const group = entry.closest('.activity-day') as HTMLElement;
+      expect(within(group).getByRole('heading', { name: day })).toBeInTheDocument();
+    }
     expect(when('Today bill').tagName).toBe('TIME');
     expect(when('Today bill')).toHaveAttribute('datetime', '2025-12-02T10:42:00.000Z');
   });
@@ -557,12 +567,12 @@ describe('field diff', () => {
       .getAllByText('Ben edited Dinner')
       .map((n) => n.closest('li') as HTMLElement) as [HTMLElement, HTMLElement];
     expect(first).toHaveTextContent('Amount £60.00 to £64.00');
-    await userEvent.click(within(first).getByRole('button', { name: /^Show \d+ more$/ }));
+    await userEvent.click(within(first).getByRole('button', { expanded: false }));
     expect(first).toHaveTextContent("Ana's share £30.00 to £32.00");
     expect(first).toHaveTextContent("Ben's share £30.00 to £32.00");
 
     expect(second).toHaveTextContent('Split Equal to Percent');
-    await userEvent.click(within(second).getByRole('button', { name: /^Show \d+ more$/ }));
+    await userEvent.click(within(second).getByRole('button', { expanded: false }));
     expect(second).toHaveTextContent("Ana's share £32.00 to £48.00");
     expect(second).toHaveTextContent("Ben's share £32.00 to £16.00");
     expect(second).not.toHaveTextContent('Amount');
@@ -576,6 +586,7 @@ describe('open an entry', () => {
     const router = renderActivity();
     const list = await feed();
     const item = within(list).getByText('Ana added Groceries').closest('li') as HTMLElement;
+    await userEvent.click(within(item).getByRole('button', { expanded: false }));
     await userEvent.click(
       within(item).getByRole('link', { name: a.links.openExpense('Groceries') }),
     );
@@ -600,6 +611,7 @@ describe('open an entry', () => {
     renderActivity();
     const list = await feed();
     const item = within(list).getByText('Ana deleted Taxi').closest('li') as HTMLElement;
+    await userEvent.click(within(item).getByRole('button', { expanded: false }));
     await userEvent.click(within(item).getByRole('link', { name: a.links.viewDeleted('Taxi') }));
     expect(
       await screen.findByRole('heading', { name: a.deleted.title('Taxi') }),
@@ -679,7 +691,7 @@ describe('pending and conflict', () => {
     const items = entryTexts(await feed());
     expect(items[0]).toHaveTextContent('Ben added Offline bill');
     expect(items[0]).toHaveTextContent(a.pending);
-    expect(items[0]).toHaveTextContent('Today 11:00');
+    expect(items[0]).toHaveTextContent('11:00');
     expect(items[1]).not.toHaveTextContent(a.pending);
   });
 

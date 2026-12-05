@@ -1,6 +1,8 @@
 /** Strings of the Summaries screen (F15). Merged into `en` as `summary`. */
 export const summary = {
   loading: 'Loading summary.',
+  /** Name of a box around a wide table that scrolls sideways. */
+  tableScroll: (name: string) => `${name}, scrolls sideways`,
   rangeLabel: 'Date range',
   ranges: {
     thisMonth: 'This month',
