@@ -211,19 +211,19 @@ State of every finding. To be filled in by the unit that fixes them. Test names 
 | ID  | State | Change | Regression test |
 | --- | ----- | ------ | --------------- |
 | T1  | Open  | None   | None            |
-| T2  | Open  | None   | None            |
+| T2  | Fixed | Pay screen shows a notice (alert role, text label) when the last change of the payee's handles was made by another member or is under 30 days old (`HANDLE_CHANGE_RECENT_DAYS`). The details form warns and asks to confirm when a member edits another member. | `apps/web/test/pay.test.tsx`: "shows a notice that a screen reader announces when another member set the handle", "shows a notice for a recent change by the payee", "shows no notice for an old change by the payee", "warns, asks to confirm, and saves only after the confirm". E2E spec 21. |
 | T3  | Open  | None   | None            |
 | T4  | Open  | None   | None            |
 | T5  | Open  | None   | None            |
 | T6  | Open  | None   | None            |
-| T7  | Open  | None   | None            |
+| T7  | Fixed | A 410 with unsent changes keeps the data (`deleted_held`), stops sync for the group, and shows the deleted screen with the count, "Export my copy", and "Remove from this device". No unsent change wipes at once, as before. | `apps/web/test/group-delete.test.tsx`: "keeps the data, shows the count, and stops sync for the group", "exports a copy from the local data, and the remove button then wipes", "wipes at once when nothing is unsent". E2E spec 23. |
 | T8  | Open  | None   | None            |
 | T9  | Open  | None   | None            |
 | T10 | Open  | None   | None            |
-| T11 | Open  | None   | None            |
-| T12 | Open  | None   | None            |
-| T13 | Open  | None   | None            |
-| T14 | Open  | None   | None            |
-| T15 | Open  | None   | None            |
+| T11 | Fixed | U+FF1D, U+FF0B, U+FF0D, U+FF20 added to `CSV_FORMULA_STARTS`. | `apps/web/test/export-csv.test.ts`: "guards the full-width formula starts (security review T11)". |
+| T12 | Fixed | Core rules refuse `globalThis`, `self`, `global`, timers, `queueMicrotask`, `ImportExpression`, and computed `Date` and `Math` members. | `tools/ci/test/lint-purity.test.ts`: "refuses %s in packages/core" (14 snippets), "allows pure code", "does not apply the core rules to other packages". |
+| T13 | Fixed | `.dockerignore` uses `**/.env`, `**/.env.*`, `**/*.local`. No `*.env.example` file matches them, so none the build needs is lost. | None. Config only. Checked by reading the patterns against the files in the repository. |
+| T14 | Fixed, not run | Caddy listens on 8080 and 8443, host ports 80 and 443 map to them, `web` gets `no-new-privileges` and no capability. `admin off`, `/healthz` on the plain HTTP port for the health check, own redirect to https. `migrate` reads `config/migrate.env` (only `DATABASE_URL`). The migrate script loads the whole API config, so compose sets harmless `API_PORT` and filesystem storage values. | None possible: `docker compose config -q` passes with temporary env copies. No Caddy binary on the machine, so `caddy validate` was not run. The stack was never built or run. |
+| T15 | Fixed, not run | `request_body { max_size 3MB }` in `handle /v1/*`. The largest API bodies are a 2 MiB attachment and a 1 MiB push. | None possible (no Caddy binary). |
 | T16 | Open  | None   | None            |
 | T17 | Open  | None   | None            |

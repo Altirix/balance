@@ -58,7 +58,10 @@ export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb(
 /** The group on this device that the server deleted and that still holds unsent changes. */
 export function useHeldGroup(): GroupRow | null | undefined {
   return useLiveQuery(
-    async () => (await getDb().groups.filter((g) => g.deleted_held === true).first()) ?? null,
+    async () =>
+      (await getDb()
+        .groups.filter((g) => g.deleted_held === true)
+        .first()) ?? null,
     [],
     undefined,
   );

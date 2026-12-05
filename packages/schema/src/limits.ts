@@ -178,6 +178,56 @@ export const DEFAULT_MAX_OPEN_BATCHES_PER_GROUP = 2;
 export const MAX_OPEN_BATCHES_PER_GROUP = 20;
 
 /**
+ * Default of `quota.openBatchMaxAgeDays` (security review M4-13, T3): an open import batch whose
+ * newest event is older than this many days no longer counts toward
+ * `quota.maxOpenBatchesPerGroup`. Abandoned imports then never block new ones for good.
+ */
+export const DEFAULT_OPEN_BATCH_MAX_AGE_DAYS = 7;
+
+/** Largest allowed `quota.openBatchMaxAgeDays`. */
+export const MAX_OPEN_BATCH_MAX_AGE_DAYS = 365;
+
+/**
+ * Default of `quota.maxBatchBytes` (T1): most counted bytes (payload at 4/3 plus 400 for each
+ * event) of the events of one import batch. A batch event that would pass it gets
+ * `BATCH_SIZE_LIMIT`. It bounds the work of one `import.committed`. 32 MiB holds 10,000 rows with
+ * about 10 members in each row.
+ */
+export const DEFAULT_MAX_BATCH_BYTES = 32 * 1024 * 1024;
+
+/**
+ * Counted bytes of staged batch events that cost one unit of the batch commit budgets (T1). A
+ * commit costs `max(event_count, staged bytes / this)` units, at most `MAX_IMPORT_BATCH_EVENTS`.
+ * So a batch of a few very wide events costs as much as its work, not as its count.
+ */
+export const BATCH_COMMIT_UNIT_BYTES = 4096;
+
+/**
+ * Most refused `import.committed` results that one API process remembers (T1). A commit of the
+ * same batch at the same group head gets the stored result at once, without the work.
+ */
+export const REFUSED_COMMIT_MEMO_SIZE = 1_000;
+
+/**
+ * Default of `sync.maxRateLookupsPerPush` (T5): distinct date and currency pairs of provider rate
+ * claims that the server reads for one push. A push with more gets 413 `batch_too_large`, and the
+ * client sends fewer events at a time.
+ */
+export const DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH = 50;
+
+/**
+ * Most days after a claimed rate date that the server looks for the day that makes the rate final
+ * (T5). Without such a day in this range the claim gets `RATE_UNAVAILABLE`.
+ */
+export const RATE_FINAL_SEARCH_DAYS = 14;
+
+/**
+ * Seconds that the API keeps its list of currencies that the rate table has ever held (T5). A
+ * claim in a currency outside the list gets `RATE_UNAVAILABLE` with no further read.
+ */
+export const RATE_QUOTES_REFRESH_SECONDS = 600;
+
+/**
  * Default of `upload.maxInFlight` in config/limits.json (security review M3-14, S1): attachment
  * bodies that one API process reads and holds at once. Each holds up to `MAX_ATTACHMENT_BYTES`,
  * so the default caps upload memory at about 16 MiB. Over it the upload gets 429 before any body
@@ -242,6 +292,20 @@ export const DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS = 300;
 
 /** Largest `retention.maxClockSkewSeconds`. */
 export const MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS = 86_400;
+
+/**
+ * Default of `retention.maxDueSharePercent` (security review M4-13, T8): when more than this
+ * percent of the live groups are due for deletion at once, the worker deletes none in that tick
+ * and logs `due_share`. A clock that jumped ahead makes many groups due together. 100 turns the
+ * check off.
+ */
+export const DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT = 10;
+
+/**
+ * The due share check of `retention.maxDueSharePercent` applies only when at least this many
+ * groups are due. A small instance can still delete its few inactive groups.
+ */
+export const RETENTION_DUE_SHARE_MIN_GROUPS = 5;
 
 /**
  * Largest JSON export file that the client reads for a re-import (F13, M4-06): 64 MiB. A group at

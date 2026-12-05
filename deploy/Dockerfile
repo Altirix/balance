@@ -91,5 +91,5 @@ RUN addgroup -S -g 10001 balance \
 COPY --from=build-web /app/apps/web/dist /srv/web
 COPY config/Caddyfile config/security-headers.caddy /etc/caddy/
 USER balance
-EXPOSE 80 443 443/udp
+EXPOSE 8080 8443 8443/udp
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

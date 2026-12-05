@@ -68,11 +68,7 @@ export function lastHandleChange(
 }
 
 /** True when a change must show the notice: another author, or newer than the limit. */
-export function handleChangeNeedsNotice(
-  change: HandleChange,
-  payeeId: string,
-  now: Date,
-): boolean {
+export function handleChangeNeedsNotice(change: HandleChange, payeeId: string, now: Date): boolean {
   if (change.authorMemberId !== payeeId) return true;
   const age = now.getTime() - Date.parse(change.at);
   return !(age >= HANDLE_CHANGE_RECENT_DAYS * HANDLE_CHANGE_DAY_MS);

@@ -5,8 +5,9 @@
 **/dist
 **/coverage
 **/.DS_Store
-.env
-*.local
+**/.env
+**/.env.*
+**/*.local
 config/*.env
 docs
 README.md
