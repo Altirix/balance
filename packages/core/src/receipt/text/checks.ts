@@ -22,6 +22,37 @@ import type {
 /** Most yes or no choices (doubtful lines, second readings) tried together: 2^12 cases. */
 const MAX_CHOICES = 12;
 
+/**
+ * Characters that OCR gives for a tax code letter of a receipt, by the letter. A code read as one
+ * of them is that letter when the tax table names it and no other letter of the table shares the
+ * character.
+ */
+const CODE_LOOKALIKES: Readonly<Record<string, string>> = {
+  A: '4RHMN',
+  B: '83ERP',
+  C: '(GO0',
+  D: '0O',
+  E: 'FB3',
+  F: 'EP',
+  I: '1L|T',
+  L: '1I|',
+  O: '0DQ',
+  P: 'RF',
+  R: 'AKP',
+  S: '58$',
+  T: '17I',
+  V: 'Y',
+  Z: '271L',
+};
+
+/** The one code of `codes` that `read` looks like, or null. */
+export function lookalikeCode(read: string, codes: readonly string[]): string | null {
+  const up = read.toUpperCase();
+  if (codes.includes(up)) return up;
+  const fits = codes.filter((c) => (CODE_LOOKALIKES[c] ?? '').includes(up));
+  return fits.length === 1 ? (fits[0] as string) : null;
+}
+
 /** Options of the checks. */
 export interface LayoutCheckOptions {
   /** Currency of the receipt: sets the decimal places of the amounts in the messages. */
@@ -359,6 +390,20 @@ export function checkReceiptLayout(
   // the table settles, by the shared rule of the scan (`inferTaxCodes`, 04 section 3.11).
   const groups = taxGroupsOf(totals);
   if (groups.length > 0) {
+    // First a code read as a character that looks like exactly one code of the table.
+    const codes = groups.map((g) => g.code);
+    lines = lines.map((line, index) => {
+      if (line.taxCode === null || codes.includes(line.taxCode)) return line;
+      const code = lookalikeCode(line.taxCode, codes);
+      if (code === null) return line;
+      warnings.push({
+        code: 'tax_code_repaired',
+        message: `${label(line, exponent)}: the tax code was read as ${line.taxCode}; the tax table has ${code}, which looks like it.`,
+        line: index,
+        taxCode: code,
+      });
+      return { ...line, taxCode: code, taxCodeInferred: true };
+    });
     // A code the table does not name stays as read (the table row may be the misread part),
     // unless the table settles the line exactly.
     const known = new Set(groups.map((g) => g.code));

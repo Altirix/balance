@@ -13,6 +13,8 @@ export const activity = {
   emptyFiltered: 'No activity for this filter.',
   loadMore: (shown: number, total: number) => `Show older activity (${shown} of ${total})`,
   pending: 'Not synced yet',
+  todayHeading: 'Today',
+  yesterdayHeading: 'Yesterday',
   system: 'System',
   someone: 'Someone',
   unknownEntity: 'an item',
@@ -159,8 +161,11 @@ export const activity = {
   undo: {
     hint: 'Undo adds a new entry to the log. It never erases history.',
     action: 'Undo this change',
+    /** Visible text of the quiet button on an entry. The accessible name stays the long one. */
+    actionShort: 'Undo',
     actionLabel: (sentence: string) => `Undo this change: ${sentence}`,
     restoreBefore: 'Restore the version before this change',
+    restoreBeforeShort: 'Restore before',
     restoreBeforeLabel: (sentence: string) => `Restore the version before this change: ${sentence}`,
     dropsLater: 'This also removes later changes to this item.',
     alreadyUndone: 'Already undone',
@@ -209,6 +214,8 @@ export const activity = {
   details: {
     show: (n: number) => `Show ${n} more`,
     hide: 'Show less',
+    /** Name of the row button that opens one entry. */
+    open: 'Details',
   },
   links: {
     openExpense: (title: string) => `Open ${title}`,

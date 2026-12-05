@@ -10,10 +10,23 @@
     <meta name="description" content="Split bills with friends. Works offline. No accounts." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/src/styles/boot.css" />
     <title>Balance</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" aria-hidden="true">
+        <div class="boot__bar">
+          <div class="boot__bar-inner"><p class="boot__name">Balance</p></div>
+        </div>
+        <div class="boot__body">
+          <div class="boot__row boot__row--title"></div>
+          <div class="boot__row boot__row--card"></div>
+          <div class="boot__row boot__row--card"></div>
+          <div class="boot__row boot__row--card"></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -18,6 +18,10 @@ export interface ExpenseRow {
   refund: boolean;
   /** Names of the payers, the one who paid most first. */
   payerNames: string[];
+  /** IDs of the payers, in the same order as `payerNames`. */
+  payerIds: string[];
+  /** The stored category ID. */
+  categoryId: string;
   /** The share of the given member, or null when that member is not in the split. */
   yourShare: number | null;
   /** Icon and name of the category. */
@@ -67,6 +71,11 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
       data.rate_source === 'provisional',
     refund: data.amount < 0,
     payerNames: payerNamesOf(state, data.payers),
+    payerIds: data.payers
+      .map((p, index) => ({ p, index }))
+      .sort((a, b) => Math.abs(b.p.amount) - Math.abs(a.p.amount) || a.index - b.index)
+      .map(({ p }) => p.member_id),
+    categoryId: data.category_id,
     category: categoryDisplay(state, data.category_id),
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,

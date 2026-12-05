@@ -3,13 +3,69 @@
  * item data and the totals block, see packages/core/test/receipt/fixtures). Pure: the script in
  * receipt-photos.ts does the OCR.
  */
-import {
-  LINE_MATCH_MIN,
-  lineSimilarity,
-  type LayoutCheck,
-  type LayoutLine,
-  type LayoutTotals,
-} from '@balance/core';
+import type { LayoutCheck, LayoutLine, LayoutTotals } from '@balance/core';
+
+/** Similarity of a read line and a truth line needed for a match. */
+export const TRUTH_MATCH_MIN = 2.5;
+
+/** Letters and digits, upper case. */
+function key(text: string): string {
+  return text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** Edit distance of two short strings. */
+function distance(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_v, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diag = prev[0] ?? 0;
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const up = prev[j] ?? 0;
+      prev[j] = Math.min(diag + (a[i - 1] === b[j - 1] ? 0 : 1), up + 1, (prev[j - 1] ?? 0) + 1);
+      diag = up;
+    }
+  }
+  return prev[b.length] ?? 0;
+}
+
+function oneDigitOff(a: number, b: number): boolean {
+  const sa = String(Math.abs(a));
+  const sb = String(Math.abs(b));
+  if (sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i += 1) if (sa[i] !== sb[i]) diff += 1;
+  return diff === 1;
+}
+
+/**
+ * How alike a read line and a truth line are. A fixed copy of the first line similarity of the
+ * page merge, so that a change of the merge does not change the score: a match needs
+ * `TRUTH_MATCH_MIN`.
+ */
+export function truthSimilarity(a: LayoutLine, b: LayoutLine): number {
+  if (a.lineMinor < 0 !== b.lineMinor < 0) return -4;
+  let s = 0;
+  const amounts = [a.lineMinor, ...(a.altLineMinor === null ? [] : [a.altLineMinor])];
+  const others = [b.lineMinor, ...(b.altLineMinor === null ? [] : [b.altLineMinor])];
+  if (amounts.some((x) => others.includes(x))) s += 2;
+  else if (oneDigitOff(a.lineMinor, b.lineMinor)) s += 0.5;
+  else s -= 3;
+  if (a.itemNumber !== null && b.itemNumber !== null) {
+    if (a.itemNumber === b.itemNumber) s += 2;
+    else if (distance(a.itemNumber, b.itemNumber) <= 1) s += 1;
+    else s -= 2;
+  }
+  const ka = key(a.name);
+  const kb = key(b.name);
+  if (ka.length >= 3 && kb.length >= 3) {
+    const r = 1 - distance(ka, kb) / Math.max(ka.length, kb.length);
+    if (r >= 0.8) s += 1.5;
+    else if (r >= 0.6) s += 0.75;
+    else if (r < 0.4) s -= 1.5;
+  }
+  if (a.taxCode !== null && b.taxCode !== null) s += a.taxCode === b.taxCode ? 0.25 : -0.25;
+  return s;
+}
 
 /** One line of a truth file. */
 export interface TruthLine {
@@ -91,11 +147,11 @@ export function alignToTruth(read: readonly LayoutLine[], truth: readonly TruthL
   const score: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
   for (let i = 1; i <= n; i += 1) {
     for (let j = 1; j <= m; j += 1) {
-      const s = lineSimilarity(read[i - 1] as LayoutLine, t[j - 1] as LayoutLine);
+      const s = truthSimilarity(read[i - 1] as LayoutLine, t[j - 1] as LayoutLine);
       const row = score[i] as number[];
       const up = score[i - 1] as number[];
       let best = Math.max(up[j] ?? 0, row[j - 1] ?? 0);
-      if (s >= LINE_MATCH_MIN) best = Math.max(best, (up[j - 1] ?? 0) + s);
+      if (s >= TRUTH_MATCH_MIN) best = Math.max(best, (up[j - 1] ?? 0) + s);
       row[j] = best;
     }
   }

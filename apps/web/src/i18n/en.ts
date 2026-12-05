@@ -69,6 +69,18 @@ export const en = {
     error: 'Cannot sync. Retry',
     errorHint: 'Tap to retry. Your data stays safe on this device.',
     offlineHint: 'Keep working. All changes save on this device.',
+    /** Why the last sync failed, shown under "Cannot sync. Retry" when the engine knows. */
+    reason: {
+      network: 'No connection to the server.',
+      server: 'The server had a problem.',
+      response: 'The server sent an answer this app could not read.',
+      gap: 'Some changes are missing here.',
+      mismatch: 'This device and the server disagree.',
+      quota: 'The group has reached its storage limit.',
+      instance_full: 'The server is full.',
+      link: 'The group link is no longer valid.',
+      pin: 'The group PIN is needed.',
+    },
   },
   update: {
     ready: 'A new version is ready.',
@@ -163,6 +175,11 @@ export const en = {
       title: 'More',
       members: 'Members',
       settings: 'Settings and privacy',
+      groupHeading: 'Group',
+      dataHeading: 'Data',
+      settingsHeading: 'Settings',
+      exportImport: 'Export and import',
+      importOther: 'Import from another app',
     },
     members: { title: 'Members' },
     settings: {

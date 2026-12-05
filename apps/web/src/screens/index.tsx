@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { Placeholder } from './Placeholder';
 import { t } from '../i18n';
 
 /*
@@ -16,27 +15,7 @@ export { WhoAreYou } from './who-are-you';
 export { GroupHome, SettleUp } from './balances';
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
 
-export const More = () => (
-  <Placeholder title={t.screens.more.title}>
-    <ul className="link-list">
-      <li>
-        <Link to="/more/members">{t.screens.more.members}</Link>
-      </li>
-      <li>
-        <Link to="/more/presets">{t.presets.title}</Link>
-      </li>
-      <li>
-        <Link to="/more/recurring">{t.recurring.title}</Link>
-      </li>
-      <li>
-        <Link to="/more/categories">{t.categories.moreLink}</Link>
-      </li>
-      <li>
-        <Link to="/more/settings">{t.screens.more.settings}</Link>
-      </li>
-    </ul>
-  </Placeholder>
-);
+export { More } from './More';
 
 export { JoinLink } from './join';
 

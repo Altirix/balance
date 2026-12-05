@@ -1,0 +1,89 @@
+/* Cold start: a static app bar and grey rows, drawn from index.html before any script runs.
+   React replaces them. Plain values with token fallbacks, because the token file may load later. */
+.boot {
+  min-height: 100dvh;
+  background: var(--color-bg, #f6f7f9);
+  color: var(--color-text, #1b1f24);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}
+
+.boot__bar {
+  min-height: 56px;
+  padding: env(safe-area-inset-top) 16px 0;
+  background: var(--color-header-bg, #1f3a5f);
+  color: var(--color-on-header, #ffffff);
+}
+
+.boot__bar-inner {
+  display: flex;
+  align-items: center;
+  max-width: 640px;
+  min-height: 56px;
+  margin: 0 auto;
+}
+
+.boot__name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.boot__body {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.boot__row {
+  height: 1.25rem;
+  border-radius: 6px;
+  background: var(--color-skeleton, #e3e7ec);
+  animation: boot-pulse 1.4s ease-in-out infinite;
+}
+
+.boot__row--title {
+  width: 55%;
+  height: 1.75rem;
+}
+
+.boot__row--card {
+  height: 4.5rem;
+  border-radius: 10px;
+}
+
+@keyframes boot-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .boot {
+    background: var(--color-bg, #111418);
+    color: var(--color-text, #eef1f5);
+  }
+
+  .boot__bar {
+    background: var(--color-header-bg, #1a1f25);
+    color: var(--color-on-header, #eef1f5);
+  }
+
+  .boot__row {
+    background: var(--color-skeleton, #262d35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot__row {
+    animation: none;
+  }
+}

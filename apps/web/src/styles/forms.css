@@ -61,11 +61,6 @@
   width: 100%;
 }
 
-.button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .button-row {
   display: flex;
   flex-wrap: wrap;
@@ -80,8 +75,76 @@
   background: var(--color-surface);
 }
 
+/* Variants: a tinted card, no frame. Text keeps the normal colour, so contrast does not depend on
+   the tint; the icon carries the variant colour. Add `notice--icon` for an icon slot at the start:
+   <div class="notice notice--info notice--icon"><svg class="notice__icon"/><div class="notice__body"/></div> */
+.notice--info,
+.notice--success,
+.notice--warning,
 .notice--error {
-  border-color: var(--color-error);
+  border-color: transparent;
+}
+
+.notice--icon {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.notice--info {
+  background: var(--color-info-bg);
+  --notice-color: var(--color-info);
+}
+
+.notice--success {
+  background: var(--color-success-bg);
+  --notice-color: var(--color-success);
+}
+
+.notice--warning {
+  background: var(--color-warning-bg);
+  --notice-color: var(--color-warning);
+}
+
+.notice--error {
+  background: var(--color-error-bg);
+  --notice-color: var(--color-error);
+}
+
+.notice__icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--notice-color, currentColor);
+}
+
+.notice__body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.notice__body > :last-child {
+  margin-bottom: 0;
+}
+
+.notice__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Buttons in a notice share one row and one width when they fit, and stack when they do not. */
+.notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.notice__actions > .button {
+  flex: 1 1 10rem;
 }
 
 .privacy-note {

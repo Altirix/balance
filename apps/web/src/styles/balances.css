@@ -20,7 +20,15 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  /* A long group name is cut with an ellipsis; the Share link button never wraps. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.balances__share {
+  flex: none;
+  white-space: nowrap;
 }
 
 .balances__title {
@@ -71,6 +79,11 @@
 }
 
 /* Balance rows: avatar, name and state, bar, signed amount. */
+/* The list is a container: below 28rem the bar goes and the name keeps the room. */
+.balance-list {
+  container-type: inline-size;
+}
+
 .balance-list,
 .transfer-list,
 .payment-list,
@@ -84,7 +97,7 @@
 
 .balance-row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) minmax(48px, 30%) auto;
+  grid-template-columns: 28px minmax(7rem, 1fr) minmax(0, 22%) auto;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--size-touch);
@@ -112,18 +125,30 @@
 }
 
 .balance-row__name {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .balance-row__state {
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs, 0.75rem);
+  white-space: nowrap;
 }
 
 .balance-row__amount {
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+}
+
+@container (max-width: 28rem) {
+  .balance-row {
+    grid-template-columns: 28px minmax(7rem, 1fr) auto;
+  }
+
+  .balance-row__bar {
+    display: none;
+  }
 }
 
 /* The track has a centre line. A positive bar grows right, a negative bar grows left. */
@@ -144,11 +169,11 @@
   background: var(--color-primary);
 }
 
+/* The bar to the left uses the dot colour: 3:1 or more against the surface in both themes. */
 .balance-row[data-direction='owes'] .balance-row__fill {
   left: auto;
   right: 50%;
-  background: var(--color-pill-bg);
-  border: 1px solid var(--color-dot);
+  background: var(--color-dot);
 }
 
 .balance-row[data-direction='settled'] .balance-row__fill {
@@ -186,12 +211,39 @@
 .transfer-card__text {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .transfer-card--quiet {
   border-width: 1px;
   border-color: var(--color-border);
+}
+
+/* Everyone is settled: one positive line with a check. */
+.settled-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-success-bg, var(--color-note-bg));
+}
+
+.settled-state__icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--color-success, var(--color-primary));
+}
+
+.settled-state__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.settled-state .field__hint {
+  margin: 0;
 }
 
 /* Empty state */
@@ -208,29 +260,76 @@
   font-weight: 700;
 }
 
-/* Payments */
+/* Payments: compact rows that open the payment. */
 .payment-row {
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
 }
 
-.payment-row__main {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
+.payment-row__line {
+  overflow-wrap: break-word;
 }
 
 .payment-row__date {
+  grid-column: 1;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
+.payment-row__chevron {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 20px;
+  height: 20px;
+  color: var(--color-text-muted);
+}
+
+.payment-detail__summary {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.payment-detail__line {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
 /* Settle up */
+.settle__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Photos are optional: a disclosure keeps them out of the way of the amount and the button. */
+.settle__photos > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settle__photos[open] > summary {
+  margin-bottom: var(--space-2);
+}
+
+.settle__empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
 .settle__pair {
   margin: 0;
   font-size: var(--text-lg);

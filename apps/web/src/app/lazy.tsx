@@ -26,7 +26,17 @@ export function LoadingFallback() {
   }, []);
   return (
     <div role="status" className="lazy-status">
-      {visible ? t.lazy.loading : null}
+      {visible ? (
+        <>
+          <span className="sr-only">{t.lazy.loading}</span>
+          <div className="skeleton" aria-hidden="true">
+            <div className="skeleton__row skeleton__row--title" />
+            <div className="skeleton__row skeleton__row--card" />
+            <div className="skeleton__row skeleton__row--card" />
+            <div className="skeleton__row skeleton__row--card" />
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }

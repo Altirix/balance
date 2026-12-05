@@ -169,10 +169,11 @@ export function readPriceWord(
   }
   const plain = readSigned(s, exponent, marks);
   if (plain !== null) return { ...plain, code };
-  // A code read as a digit and glued on: `4.50-7`, `5.99.7`, `6.897`.
+  // A code read as a digit and glued on: `4.50-7`, `5.99.7`, `6.897`, `6.941`. The amount has
+  // exactly `exponent` decimals, so one more digit after them is no part of it.
   if (code === null && s.length >= 4) {
     const tail = s[s.length - 1] ?? '';
-    const letter = CODE_CONFUSABLE[tail];
+    const letter = CODE_CONFUSABLE[tail] ?? (isDigit(tail) && exponent > 0 ? tail : undefined);
     if (letter !== undefined) {
       let t = s.slice(0, -1);
       if (t.endsWith('.') || t.endsWith(',')) t = t.slice(0, -1);
@@ -214,7 +215,8 @@ function codeWord(word: string): string | null {
   if (word.length !== 1) return null;
   if (isUpper(word)) return word;
   if (word >= 'a' && word <= 'z') return word.toUpperCase();
-  return CODE_CONFUSABLE[word] ?? null;
+  // A digit stays as read: the checks map it to a code of the tax table that looks like it.
+  return CODE_CONFUSABLE[word] ?? (isDigit(word) ? word : null);
 }
 
 /** True when the word holds no letter and no digit. */

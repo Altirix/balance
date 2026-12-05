@@ -1,0 +1,107 @@
+import type { ExpenseRow } from '../../features/expenses/view';
+
+/** The filters need more rows than this before they show. */
+export const FILTER_MIN_ROWS = 30;
+/** Rows drawn first, and added by each "Show more". */
+export const PAGE_SIZE = 50;
+
+export interface ListFilters {
+  query: string;
+  /** Only expenses the member paid or shares in. */
+  mine: boolean;
+  /** Category ID, or '' for all. */
+  category: string;
+  /** Payer member ID, or '' for any. */
+  payer: string;
+}
+
+export const NO_FILTERS: ListFilters = { query: '', mine: false, category: '', payer: '' };
+
+export function filtersActive(f: ListFilters): boolean {
+  return f.query.trim() !== '' || f.mine || f.category !== '' || f.payer !== '';
+}
+
+/** Rows that pass every active filter. Text search looks at title, category and payer names. */
+export function filterRows(
+  rows: readonly ExpenseRow[],
+  f: ListFilters,
+  memberId: string,
+): ExpenseRow[] {
+  const q = f.query.trim().toLowerCase();
+  return rows.filter((r) => {
+    if (f.mine && r.yourShare === null && !r.payerIds.includes(memberId)) return false;
+    if (f.category !== '' && r.categoryId !== f.category) return false;
+    if (f.payer !== '' && !r.payerIds.includes(f.payer)) return false;
+    if (q === '') return true;
+    return [r.title, r.category.label, ...r.payerNames].some((x) => x.toLowerCase().includes(q));
+  });
+}
+
+export interface MonthGroup {
+  /** "2026-12". */
+  key: string;
+  rows: ExpenseRow[];
+  /** Sum of the group-currency amounts of every row of the month in the source list. */
+  total: number;
+  /** Count of every row of the month in the source list. */
+  count: number;
+}
+
+/**
+ * Splits `shown` (already newest first) into month groups. Totals and counts cover every row of
+ * that month in `all`, so a month cut by "Show more" still shows its full total. Integer sums.
+ */
+export function groupByMonth(shown: readonly ExpenseRow[], all: readonly ExpenseRow[]): MonthGroup[] {
+  const totals = new Map<string, { total: number; count: number }>();
+  for (const r of all) {
+    const key = r.date.slice(0, 7);
+    const t = totals.get(key) ?? { total: 0, count: 0 };
+    t.total += r.baseAmount;
+    t.count += 1;
+    totals.set(key, t);
+  }
+  const groups: MonthGroup[] = [];
+  for (const r of shown) {
+    const key = r.date.slice(0, 7);
+    let g = groups[groups.length - 1];
+    if (g?.key !== key) {
+      const t = totals.get(key) ?? { total: 0, count: 0 };
+      g = { key, rows: [], total: t.total, count: t.count };
+      groups.push(g);
+    }
+    g.rows.push(r);
+  }
+  return groups;
+}
+
+/** "December 2026" for "2026-12". The month has no zone, so it is formatted as UTC. */
+export function monthLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  if (y === undefined || m === undefined) return key;
+  return new Intl.DateTimeFormat('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+/** What the list remembers while another screen is open, so Back finds it as it was. */
+export interface ListMemory {
+  groupId: string;
+  y: number;
+  limit: number;
+  filters: ListFilters;
+}
+
+let memory: ListMemory | null = null;
+
+export function rememberList(m: ListMemory | null): void {
+  memory = m;
+}
+
+export function recalledList(groupId: string): ListMemory | null {
+  return memory !== null && memory.groupId === groupId ? memory : null;
+}
+
+/** Router state that a screen sets on its link back to the list, so the list restores its place. */
+export const RESTORE_LIST = { restoreList: true } as const;

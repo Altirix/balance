@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '../../i18n';
-import { formatWhen, type ActivityEntry } from '../../features/activity';
-
-/** Lines that an entry shows before the member opens the rest. */
-const COLLAPSED_LINES = 2;
+import type { ActivityEntry } from '../../features/activity';
+import { clockOf } from './days';
 
 interface Props {
   entry: ActivityEntry;
@@ -30,85 +28,104 @@ function targetPath(entry: ActivityEntry): string | null {
     : `/activity/deleted/${target.entityId}`;
 }
 
-/** One entry of the feed: sentence, time and device, change summary, conflict notice. */
+/**
+ * One entry of the feed. Closed it is two quiet lines: who and what with the time, then the
+ * first fact (usually the amount) and the undo button. The row opens to the full detail.
+ */
 export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Props) {
   const a = t.activity;
   const [open, setOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
-  const when = formatWhen(entry.at, timeZone);
+  const clock = clockOf(entry.at, timeZone);
   const device = deviceLabel(entry, ownDeviceId);
-  const hidden = Math.max(0, entry.lines.length - COLLAPSED_LINES);
-  const lines = open ? entry.lines : entry.lines.slice(0, COLLAPSED_LINES);
   const path = targetPath(entry);
+  const preview = entry.lines[0] ?? null;
   const showUndo = entry.undo !== null && (entry.undo.kind === 'done' || onUndo !== undefined);
+  const canOpen = entry.lines.length > 0 || device !== null || path !== null;
   const detailsId = `activity-lines-${entry.key}`;
   const versionsId = `activity-versions-${entry.key}`;
 
+  const headline = (
+    <>
+      <span className="activity-entry__sentence">{entry.sentence}</span>
+      {entry.pending ? <span className="activity-badge">{a.pending}</span> : null}
+    </>
+  );
+
   return (
     <li className="activity-entry">
-      <p className="activity-entry__sentence">{entry.sentence}</p>
-      <p className="activity-entry__meta">
-        <time dateTime={entry.at}>{when}</time>
-        {device === null ? null : <span>{` · ${device}`}</span>}
-        {entry.pending ? <span className="activity-badge">{a.pending}</span> : null}
-      </p>
+      <div className="activity-entry__row">
+        {canOpen ? (
+          <button
+            type="button"
+            className="activity-entry__toggle"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen(!open)}
+          >
+            {headline}
+          </button>
+        ) : (
+          <span className="activity-entry__toggle">{headline}</span>
+        )}
+        <time className="activity-entry__time" dateTime={entry.at}>
+          {clock}
+        </time>
+      </div>
+
+      {preview !== null || showUndo ? (
+        <div className="activity-entry__row">
+          <span className="activity-entry__preview">{preview}</span>
+          {entry.undo?.kind === 'available' && onUndo !== undefined ? (
+            <button
+              type="button"
+              className="activity-link-button activity-undo"
+              aria-label={
+                entry.undo.newest
+                  ? a.undo.actionLabel(entry.sentence)
+                  : a.undo.restoreBeforeLabel(entry.sentence)
+              }
+              onClick={() => onUndo(entry)}
+            >
+              {entry.undo.newest ? a.undo.actionShort : a.undo.restoreBeforeShort}
+            </button>
+          ) : entry.undo?.kind === 'batch' && onUndo !== undefined ? (
+            <button
+              type="button"
+              className="activity-link-button activity-undo"
+              aria-label={t.splitwise.undo.actionLabel(entry.sentence)}
+              onClick={() => onUndo(entry)}
+            >
+              {t.splitwise.undo.action}
+            </button>
+          ) : entry.undo?.kind === 'done' ? (
+            <span className="activity-undone">{a.undo.alreadyUndone}</span>
+          ) : null}
+        </div>
+      ) : null}
 
       {entry.conflict === null ? null : (
         <p className="activity-entry__conflict">{a.conflict.notice}</p>
       )}
 
-      {lines.length > 0 || showUndo ? (
-        <div className="activity-entry__body">
-          {lines.length > 0 ? (
-            <ul className="activity-entry__lines" id={detailsId}>
-              {lines.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="activity-entry__action">
-            {entry.undo?.kind === 'available' && onUndo !== undefined ? (
-              <button
-                type="button"
-                className="button button--secondary activity-undo"
-                aria-label={
-                  entry.undo.newest
-                    ? a.undo.actionLabel(entry.sentence)
-                    : a.undo.restoreBeforeLabel(entry.sentence)
-                }
-                onClick={() => onUndo(entry)}
-              >
-                {entry.undo.newest ? a.undo.action : a.undo.restoreBefore}
-              </button>
-            ) : entry.undo?.kind === 'batch' && onUndo !== undefined ? (
-              <button
-                type="button"
-                className="button button--secondary activity-undo"
-                aria-label={t.splitwise.undo.actionLabel(entry.sentence)}
-                onClick={() => onUndo(entry)}
-              >
-                {t.splitwise.undo.action}
-              </button>
-            ) : entry.undo?.kind === 'done' ? (
-              <span className="activity-undone">{a.undo.alreadyUndone}</span>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="activity-entry__actions">
-        {hidden > 0 ? (
-          <button
-            type="button"
-            className="activity-link-button"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? a.details.hide : a.details.show(hidden)}
-          </button>
+      <div className="activity-entry__details" id={detailsId} hidden={!open}>
+        {entry.lines.length > 0 ? (
+          <ul className="activity-entry__lines">
+            {entry.lines.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
         ) : null}
-        {entry.conflict !== null && entry.conflict.length > 0 ? (
+        {device === null ? null : <p className="activity-entry__device">{device}</p>}
+        {path !== null && entry.target !== null ? (
+          <Link className="activity-link-button" to={path}>
+            {entry.target.label}
+          </Link>
+        ) : null}
+      </div>
+
+      {entry.conflict !== null && entry.conflict.length > 0 ? (
+        <div className="activity-entry__actions">
           <button
             type="button"
             className="activity-link-button"
@@ -118,13 +135,8 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
           >
             {versionsOpen ? a.conflict.hide : a.conflict.show}
           </button>
-        ) : null}
-        {path !== null && entry.target !== null ? (
-          <Link className="activity-link-button" to={path}>
-            {entry.target.label}
-          </Link>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {versionsOpen && entry.conflict !== null ? (
         <div

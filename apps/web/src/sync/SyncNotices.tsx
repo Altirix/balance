@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { loadState } from '../group/local';
 import { prepareRollback, type PreparedRollback } from '../features/activity/rollback';
@@ -14,11 +14,30 @@ import { activeEngine } from './runtime';
 import { getDb } from '../db/schema';
 import { useGroupSession } from '../group/session';
 import { t } from '../i18n';
+import { AlertCircleIcon, InfoIcon, WarningIcon } from '../components/icons';
 
 const s = t.syncNotices;
 /** Reject code of a change to an entry that another device deleted first. */
 const ENTITY_DELETED_CODE = 'ENTITY_DELETED';
 const a = t.activity.undo;
+
+/** A notice card with an icon slot. `role` stays on the text inside, as before. */
+function NoticeBox({
+  variant,
+  children,
+}: {
+  variant: 'info' | 'warning' | 'error';
+  children: ReactNode;
+}) {
+  const Icon =
+    variant === 'error' ? AlertCircleIcon : variant === 'warning' ? WarningIcon : InfoIcon;
+  return (
+    <div className={`notice notice--${variant} notice--icon`}>
+      <Icon className="notice__icon" />
+      <div className="notice__body">{children}</div>
+    </div>
+  );
+}
 
 function titleText(c: Pick<ConflictItem, 'title' | 'entityType'>): string {
   return c.title ?? (c.entityType === 'settlement' ? s.aPayment : s.anEntry);
@@ -81,7 +100,7 @@ function ConflictNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticePro
     memberId !== undefined &&
     (c.kind === 'hidden' || (c.kind === 'lost' && c.restoreTarget !== null));
   return (
-    <li className="update-banner__text stack">
+    <li className="stack">
       <p>{conflictText(c)}</p>
       {c.kind === 'won' ? (
         <button
@@ -94,7 +113,7 @@ function ConflictNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticePro
         </button>
       ) : null}
       {(c.kind !== 'won' || open) && c.rows.length > 0 ? <VersionsTable c={c} /> : null}
-      <div className="button-row">
+      <div className="notice__actions">
         {canRestore ? (
           <button
             type="button"
@@ -183,116 +202,130 @@ export function SyncNotices() {
   const more = conflicts.length - visible.length;
 
   return (
-    <section className="update-banner" aria-label={s.label}>
+    <section className="sync-notices" aria-label={s.label}>
       {linkInvalid ? (
-        <div className="stack">
-          <p className="update-banner__text" role="alert">
-            {s.linkInvalid}
-          </p>
-          {/* Held state recovery: paste the new link; the outbox stays and syncs after. */}
-          {groupId === undefined ? null : <NewLinkForm groupId={groupId} />}
-        </div>
+        <NoticeBox variant="error">
+          <div className="stack">
+            <p role="alert">{s.linkInvalid}</p>
+            {/* Held state recovery: paste the new link; the outbox stays and syncs after. */}
+            {groupId === undefined ? null : <NewLinkForm groupId={groupId} />}
+          </div>
+        </NoticeBox>
       ) : null}
       {pinRequired ? (
-        <div>
-          <p className="update-banner__text" role="alert">
-            {t.security.unlock.banner}
-          </p>
-          <Link className="button button--secondary" to="/unlock">
-            {t.security.unlock.bannerAction}
-          </Link>
-        </div>
+        <NoticeBox variant="warning">
+          <p role="alert">{t.security.unlock.banner}</p>
+          <div className="notice__actions">
+            <Link className="button button--secondary" to="/unlock">
+              {t.security.unlock.bannerAction}
+            </Link>
+          </div>
+        </NoticeBox>
       ) : null}
       {quotaFull ? (
-        <p className="update-banner__text" role="status">
-          {s.quotaFull}
-        </p>
+        <NoticeBox variant="warning">
+          <p role="status">{s.quotaFull}</p>
+        </NoticeBox>
       ) : null}
       {instanceFull ? (
-        <p className="update-banner__text" role="status">
-          {s.instanceFull}
-        </p>
+        <NoticeBox variant="warning">
+          <p role="status">{s.instanceFull}</p>
+        </NoticeBox>
       ) : null}
       {clockAhead ? (
-        <div role="status">
-          <p className="update-banner__text">{s.clockAhead}</p>
-          <p className="update-banner__text">{s.clockAheadHint}</p>
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={() => void engineHandle?.dismissClockNotice()}
-          >
-            {s.ok}
-          </button>
-        </div>
+        <NoticeBox variant="warning">
+          <div role="status">
+            <p>{s.clockAhead}</p>
+            <p>{s.clockAheadHint}</p>
+          </div>
+          <div className="notice__actions">
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => void engineHandle?.dismissClockNotice()}
+            >
+              {s.ok}
+            </button>
+          </div>
+        </NoticeBox>
       ) : null}
       {rateChanges > 0 && groupId !== undefined ? (
-        <div role="status">
-          <p className="update-banner__text">{t.rates.confirmed(rateChanges)}</p>
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={() => void dismissRateNotice(db, groupId)}
-          >
-            {t.rates.ok}
-          </button>
-        </div>
+        <NoticeBox variant="info">
+          <p role="status">{t.rates.confirmed(rateChanges)}</p>
+          <div className="notice__actions">
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => void dismissRateNotice(db, groupId)}
+            >
+              {t.rates.ok}
+            </button>
+          </div>
+        </NoticeBox>
       ) : null}
       {conflicts.length > 0 ? (
-        <div role="status">
-          <ul>
-            {visible.map((c) => (
-              <ConflictNotice
-                key={c.eventId}
-                c={c}
-                memberId={memberId}
-                onRestore={(item) => void startRestore(item)}
-                onDismiss={(item) => void dismissConflicts(db, [item.eventId])}
-              />
-            ))}
-          </ul>
-          {more > 0 ? (
-            <div className="button-row">
-              <p className="update-banner__text">{s.moreConflicts(more)}</p>
-              <Link className="button button--secondary" to="/activity">
-                {s.openActivity}
-              </Link>
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() =>
-                  void dismissConflicts(
-                    db,
-                    conflicts.map((c) => c.eventId),
-                  )
-                }
-              >
-                {s.dismissAll}
-              </button>
-            </div>
-          ) : null}
-          <p className="update-banner__text">{s.conflictHint}</p>
-        </div>
+        <NoticeBox variant="info">
+          <div role="status">
+            <ul className="notice__list">
+              {visible.map((c) => (
+                <ConflictNotice
+                  key={c.eventId}
+                  c={c}
+                  memberId={memberId}
+                  onRestore={(item) => void startRestore(item)}
+                  onDismiss={(item) => void dismissConflicts(db, [item.eventId])}
+                />
+              ))}
+            </ul>
+            {more > 0 ? (
+              <>
+                <p>{s.moreConflicts(more)}</p>
+                <div className="notice__actions">
+                  <Link className="button button--secondary" to="/activity">
+                    {s.openActivity}
+                  </Link>
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() =>
+                      void dismissConflicts(
+                        db,
+                        conflicts.map((c) => c.eventId),
+                      )
+                    }
+                  >
+                    {s.dismissAll}
+                  </button>
+                </div>
+              </>
+            ) : null}
+            <p>{s.conflictHint}</p>
+          </div>
+        </NoticeBox>
       ) : null}
       {rejected.length > 0 ? (
-        <ul>
-          {rejected.map((r) => {
-            const title = r.title ?? (r.entityType === 'settlement' ? s.aPayment : s.anEntry);
-            return (
-              <li key={r.id} className="update-banner__text">
-                {rejectedText(r.code, title)}{' '}
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  aria-label={s.discardLabel(title)}
-                  onClick={() => void Promise.all(r.ids.map((id) => discardRejected(db, id)))}
-                >
-                  {s.discard}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <NoticeBox variant="error">
+          <ul className="notice__list">
+            {rejected.map((r) => {
+              const title = r.title ?? (r.entityType === 'settlement' ? s.aPayment : s.anEntry);
+              return (
+                <li key={r.id} className="stack">
+                  <p>{rejectedText(r.code, title)}</p>
+                  <div className="notice__actions">
+                    <button
+                      type="button"
+                      className="button button--secondary"
+                      aria-label={s.discardLabel(title)}
+                      onClick={() => void Promise.all(r.ids.map((id) => discardRejected(db, id)))}
+                    >
+                      {s.discard}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </NoticeBox>
       ) : null}
       {restoring !== null && groupId !== undefined && memberId !== undefined ? (
         <RollbackDialog

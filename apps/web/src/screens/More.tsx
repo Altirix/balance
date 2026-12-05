@@ -1,0 +1,80 @@
+import type { ComponentType } from 'react';
+import { Link } from 'react-router-dom';
+import { useGroupSession } from '../group/session';
+import { t } from '../i18n';
+import {
+  BookmarkIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  RepeatIcon,
+  ShieldIcon,
+  TagIcon,
+  UploadIcon,
+  UsersIcon,
+} from '../components/icons';
+
+interface Row {
+  to: string;
+  label: string;
+  Icon: ComponentType<{ className?: string }>;
+}
+
+const m = t.screens.more;
+
+const SECTIONS: { id: string; heading: string; rows: Row[] }[] = [
+  {
+    id: 'group',
+    heading: m.groupHeading,
+    rows: [
+      { to: '/more/members', label: m.members, Icon: UsersIcon },
+      { to: '/more/categories', label: t.categories.moreLink, Icon: TagIcon },
+      { to: '/more/presets', label: t.presets.title, Icon: BookmarkIcon },
+      { to: '/more/recurring', label: t.recurring.title, Icon: RepeatIcon },
+    ],
+  },
+  {
+    id: 'data',
+    heading: m.dataHeading,
+    rows: [
+      { to: '/more/export', label: m.exportImport, Icon: DownloadIcon },
+      { to: '/more/import', label: m.importOther, Icon: UploadIcon },
+    ],
+  },
+  {
+    id: 'settings',
+    heading: m.settingsHeading,
+    rows: [{ to: '/more/settings', label: m.settings, Icon: ShieldIcon }],
+  },
+];
+
+/** The More tab: the group name, then grouped rows. The whole row is the link. */
+export function More() {
+  const session = useGroupSession();
+  const groupName =
+    session.status === 'ready' || session.status === 'no-member' ? session.group.name : null;
+
+  return (
+    <section aria-labelledby="screen-title">
+      <h1 id="screen-title">{m.title}</h1>
+      {groupName === null ? null : <p className="more__group-name">{groupName}</p>}
+      {SECTIONS.map((section) => (
+        <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>
+          <h2 id={`more-${section.id}`} className="more__heading">
+            {section.heading}
+          </h2>
+          <ul className="more__list">
+            {section.rows.map(({ to, label, Icon }) => (
+              <li key={to}>
+                <Link to={to} className="more__row">
+                  <Icon className="icon more__row-icon" />
+                  <span className="more__row-label">{label}</span>
+                  <ChevronRightIcon className="icon more__row-chevron" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </section>
+  );
+}
