@@ -196,7 +196,8 @@ export async function createReader(
       const steps = out.dims[1] as number;
       const classes = out.dims[2] as number;
       if (charset === null) {
-        charset = dictPath === null ? EN_CHARSET : charsetOf(readFileSync(dictPath, 'utf8'), classes);
+        charset =
+          dictPath === null ? EN_CHARSET : charsetOf(readFileSync(dictPath, 'utf8'), classes);
       }
       batch.forEach((b, k) => {
         const used = Math.max(1, Math.round((steps * (widths[k] as number)) / planeWidth));

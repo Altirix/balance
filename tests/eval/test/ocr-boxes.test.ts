@@ -76,7 +76,8 @@ describe('dbBoxes', () => {
     prob[0] = 0.9; // a one pixel speck: too small
     const boxes = dbBoxes(prob, w, h);
     expect(boxes).toHaveLength(2);
-    const [upper, lower] = boxes as [RotatedBox, RotatedBox];
+    const upper = boxes[0] as RotatedBox;
+    const lower = boxes[1] as RotatedBox;
     expect(upper.cx).toBeCloseTo(15);
     expect(upper.cy).toBeCloseTo(7);
     // 20 by 4 grown by 20 * 4 * 1.5 / 48 = 2.5 on each side.
@@ -107,7 +108,12 @@ describe('box helpers', () => {
   });
 
   it('cuts a strip of a uniform grey picture to one value', () => {
-    const pic = { width: 20, height: 10, channels: 1 as const, data: new Uint8Array(200).fill(255) };
+    const pic = {
+      width: 20,
+      height: 10,
+      channels: 1 as const,
+      data: new Uint8Array(200).fill(255),
+    };
     const out = new Float32Array(3 * 4 * 16);
     const w = cutStrip(pic, flat(2, 2, 16, 4), 4, 16, out, 0, 16);
     expect(w).toBe(16);
@@ -197,12 +203,34 @@ describe('the adapter to the layout reader', () => {
 
 describe('bake-off scores', () => {
   const truth: TruthLine[] = [
-    { name: 'KS BUTTER', itemNumber: '1111', quantity: 1, unitMinor: 500, lineMinor: 500, taxCode: 'Z' },
-    { name: '', itemNumber: '2222', quantity: 1, unitMinor: 100, lineMinor: -100, taxCode: 'Z', discountOf: 0 },
+    {
+      name: 'KS BUTTER',
+      itemNumber: '1111',
+      quantity: 1,
+      unitMinor: 500,
+      lineMinor: 500,
+      taxCode: 'Z',
+    },
+    {
+      name: '',
+      itemNumber: '2222',
+      quantity: 1,
+      unitMinor: 100,
+      lineMinor: -100,
+      taxCode: 'Z',
+      discountOf: 0,
+    },
   ];
 
   it('finds truth amounts, numbers, and names in the engine text', () => {
-    const q = rawQuality([{ lines: [{ text: 'KS BUTTER' }, { text: '1111 1x 5.00 5.00 Z' }, { text: '2222 1.00-Z' }] }], truth);
+    const q = rawQuality(
+      [
+        {
+          lines: [{ text: 'KS BUTTER' }, { text: '1111 1x 5.00 5.00 Z' }, { text: '2222 1.00-Z' }],
+        },
+      ],
+      truth,
+    );
     expect(q).toMatchObject({ amounts: 2, numbers: 2, names: 1, namesExpected: 1, rows: 3 });
     expect(rawQuality([{ lines: [{ text: '15.00 11111' }] }], truth).amounts).toBe(0);
   });
@@ -222,7 +250,11 @@ describe('bake-off scores', () => {
       page: 0,
       doubtful: false,
     });
-    const fixes = moneyFixes([line(510, null), line(-100, null), line(300, null)], truth, [0, 1, -1]);
+    const fixes = moneyFixes(
+      [line(510, null), line(-100, null), line(300, null)],
+      truth,
+      [0, 1, -1],
+    );
     expect(fixes).toEqual({
       missing: 0,
       wrongAmount: 1,

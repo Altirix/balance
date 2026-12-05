@@ -36,7 +36,13 @@ import {
   type ReceiptLayoutPage,
 } from '@balance/core';
 import { toOcrPage, rgbFromRgba, type Grouping, type Picture, type ReadBox } from './ocr-boxes';
-import { MODELS, createReader, loadRuntime, type PaddleReader, type Runtime } from './paddle-engine';
+import {
+  MODELS,
+  createReader,
+  loadRuntime,
+  type PaddleReader,
+  type Runtime,
+} from './paddle-engine';
 import {
   ROOT,
   decode,
@@ -245,7 +251,8 @@ async function main(): Promise<void> {
       const spec = MODELS.find((m) => m.id === r.engine);
       if (spec === undefined) throw new Error(`unknown engine ${r.engine}`);
       if (!readers.has(spec.id)) {
-        const reader = ort === null ? null : await createReader(ort, spec, EVAL_ROOT, sessionOptions);
+        const reader =
+          ort === null ? null : await createReader(ort, spec, EVAL_ROOT, sessionOptions);
         readers.set(spec.id, reader);
         if (reader === null) console.log(`skipped engine ${spec.id}: model package not installed`);
         else
@@ -322,9 +329,7 @@ async function main(): Promise<void> {
       }
       const pages: ReceiptLayoutPage[] = [];
       for (let i = 0; i < files.length; i += 1) {
-        const read = results.map((res) =>
-          readReceiptLayout(res.pages[i] as OcrPage, options, i),
-        );
+        const read = results.map((res) => readReceiptLayout(res.pages[i] as OcrPage, options, i));
         pages.push(fuseReadings(read));
       }
       const merged = mergeReceiptPages(pages, { currency: truth.currency });
@@ -341,9 +346,13 @@ async function main(): Promise<void> {
       const map = alignToTruth(merged.lines, truth.lines);
       const missed = truth.lines.map((_t, k) => k).filter((k) => !map.includes(k));
       details.push(
-        `${run.label}: missed truth lines ${missed.map((k) => k + 1).join(' ') || 'none'}; order ${merged.order.map((k) => k + 1).join(' ')}; seams ${merged.seams.map((x) => x.matched).join(' ')}; fixes ${JSON.stringify(fixes)}; totals ${Object.entries(totals)
+        `${run.label}: missed truth lines ${missed.map((k) => k + 1).join(' ') || 'none'}; order ${merged.order.map((k) => k + 1).join(' ')}; seams ${merged.seams.map((x) => x.matched).join(' ')}; fixes ${JSON.stringify(fixes)}; totals ${Object.entries(
+          totals,
+        )
           .map(([k, v]) => `${k} ${v ? 'ok' : 'wrong'}`)
-          .join(', ')}; checks ${formatChecks(merged.checks)}; draft ${scan.draft.items.length} items, total ${String(scan.draft.total_minor)}`,
+          .join(
+            ', ',
+          )}; checks ${formatChecks(merged.checks)}; draft ${scan.draft.items.length} items, total ${String(scan.draft.total_minor)}`,
       );
       if (run.readings.length === 1) {
         const q: RawQuality = rawQuality(results[0]?.rowPages ?? [], truth.lines);
@@ -361,7 +370,9 @@ async function main(): Promise<void> {
   for (const r of raws) console.log(r);
   console.log('');
   for (const d of details) console.log(d);
-  console.log(`\npeak memory (max RSS of this process): ${Math.round(process.resourceUsage().maxRSS / 1024)} MB`);
+  console.log(
+    `\npeak memory (max RSS of this process): ${Math.round(process.resourceUsage().maxRSS / 1024)} MB`,
+  );
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
