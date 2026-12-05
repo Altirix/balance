@@ -16,6 +16,7 @@ import {
   MemberId,
   Split,
   newId,
+  type ItemTaxGroup,
   type SplitMethod,
 } from '@balance/schema';
 import { nameProblem, type NameProblem } from '../../group/name-check';
@@ -36,6 +37,10 @@ export interface ItemLineDraft {
   weights?: Record<string, number>;
   /** Display quantity of a saved receipt line. The form has no field for it and keeps it. */
   quantity?: number;
+  /** Tax code of a saved receipt line. The form has no field for it and keeps it (04 3.11). */
+  taxCode?: string;
+  /** Coupon of a saved receipt line, display only. Kept as saved. */
+  coupon?: number;
 }
 
 export interface ItemsDraft {
@@ -46,6 +51,8 @@ export interface ItemsDraft {
   tip: string;
   /** Service charge. Empty is 0. Optional so older drafts stay valid. */
   service?: string;
+  /** Tax groups of a saved receipt. The form has no field for them and keeps them as saved. */
+  taxGroups?: ItemTaxGroup[];
 }
 
 /** Everything the split editor edits. Each method keeps its own inputs when the tab changes. */
@@ -306,6 +313,8 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
       item_id: ItemId.parse(line.id),
       price: prices[line.id] ?? 0,
       ...(line.quantity === undefined ? {} : { quantity: line.quantity }),
+      ...(line.taxCode === undefined ? {} : { tax_code: line.taxCode }),
+      ...(line.coupon === undefined ? {} : { coupon: line.coupon }),
       assignees: line.assignees.map((id) => ({
         member_id: MemberId.parse(id),
         weight: line.weights?.[id] ?? 1,
@@ -314,6 +323,9 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
     discount: discount ?? 0,
     tax: tax ?? 0,
     tax_included: taxIncluded,
+    ...(draft.items.taxGroups === undefined || draft.items.taxGroups.length === 0
+      ? {}
+      : { tax_groups: draft.items.taxGroups }),
     ...((service ?? 0) > 0 ? { service: service ?? 0 } : {}),
     tip: tip ?? 0,
   };
@@ -453,7 +465,15 @@ export function draftFromSplit(
         ),
       };
     case 'item': {
-      const { items, discount, tax, tax_included: taxIncluded, tip, service } = split.inputs;
+      const {
+        items,
+        discount,
+        tax,
+        tax_included: taxIncluded,
+        tip,
+        service,
+        tax_groups: taxGroups,
+      } = split.inputs;
       const optional = (n: number) => (n === 0 ? '' : amountToInputText(n, currency));
       return {
         ...base,
@@ -467,12 +487,17 @@ export function draftFromSplit(
             assignees: i.assignees.map((a) => a.member_id),
             weights: Object.fromEntries(i.assignees.map((a) => [a.member_id, a.weight])),
             ...(i.quantity === undefined ? {} : { quantity: i.quantity }),
+            ...(i.tax_code === undefined ? {} : { taxCode: i.tax_code }),
+            ...(i.coupon === undefined ? {} : { coupon: i.coupon }),
           })),
           discount: optional(discount),
           tax: optional(tax),
           taxIncluded,
           tip: optional(tip),
           service: optional(service ?? 0),
+          ...(taxGroups === undefined || taxGroups.length === 0
+            ? {}
+            : { taxGroups: taxGroups.map((g) => ({ ...g })) }),
         },
       };
     }

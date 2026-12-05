@@ -102,6 +102,45 @@ describe('add expense form', () => {
     expect(screen.queryByText(en.currency.rate.title)).not.toBeInTheDocument();
   });
 
+  it('keeps the form dense: hints on focus, a placeholder, options closed, scan as a description', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    const amount = await amountField();
+    const description = screen.getByLabelText(e.form.description);
+    // The example is a placeholder, not the label.
+    expect(description).toHaveAttribute('placeholder', e.form.descriptionHint);
+    expect(screen.queryByText(e.form.descriptionHint)).toBeNull();
+    // The amount hint stays linked, and shows only while the field has focus.
+    const hintId = amount.getAttribute('aria-describedby') ?? '';
+    const hint = document.getElementById(hintId) as HTMLElement;
+    expect(hint).toHaveTextContent(e.form.amountHint);
+    expect(hint).toHaveClass('sr-only');
+    await userEvent.click(amount);
+    expect(hint).toHaveClass('field__hint');
+    await userEvent.click(description);
+    expect(hint).toHaveClass('sr-only');
+    // Scan receipt is a link whose description is the hint.
+    expect(screen.getByRole('link', { name: en.scan.entry.button })).toHaveAccessibleDescription(
+      en.scan.entry.hint,
+    );
+    // Options are closed and name nothing while nothing is on.
+    const more = screen.getByRole('button', { name: e.form.moreOptions });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
+    await userEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more).toHaveAccessibleName(new RegExp(`${e.form.moreOptions}.*Refund`));
+  });
+
+  it('shows an amount error without focus', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), '1.234');
+    await userEvent.tab();
+    expect(await screen.findByText(e.form.amountPrecision(2, 'GBP'))).toBeVisible();
+  });
+
   it('saves an equal split among members active today and opens the list', async () => {
     const g = await seedWithDan();
     const router = renderAt('/group/add');
@@ -132,6 +171,7 @@ describe('add expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), '10');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Returned shoes');
+    await userEvent.click(screen.getByRole('button', { name: /More options/ }));
     await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));

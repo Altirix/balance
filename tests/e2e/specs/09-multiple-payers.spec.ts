@@ -18,6 +18,7 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   await a.page.getByRole('link', { name: 'Add the first expense' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('60.00');
   await a.page.getByLabel('Description').fill('Dinner');
+  await a.page.getByRole('button', { name: /More options/ }).click();
   await a.page.getByText('Several people paid', { exact: true }).click();
   await expect(a.page.getByRole('switch', { name: 'Several people paid' })).toBeChecked();
   await a.page.getByLabel('Ana: amount paid').fill('40.00');

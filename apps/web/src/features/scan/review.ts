@@ -1,8 +1,11 @@
 import {
   ReceiptError,
   checkReceiptTotal,
+  normalizeTaxCode,
+  normalizeTaxRate,
   receiptDraftFromScan,
   resolveReceiptTotal,
+  scanTaxWarnings,
   type ReceiptDraft,
   type ReceiptErrorCode,
   type ReceiptMismatchResolution,
@@ -12,6 +15,7 @@ import {
 import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_RECEIPT_ITEMS,
+  MAX_RECEIPT_TAX_GROUPS,
   MAX_TITLE_LENGTH,
   categoryById,
   IsoDate,
@@ -41,6 +45,9 @@ export type LineWarningCode =
   | 'quantity_not_whole'
   /** The price is far above the other lines (M5 review, U11). Check it against the receipt. */
   | 'item_amount_outlier'
+  /** The tax code of this line is not in the tax table, or the reader told it from the table. */
+  | 'tax_code_unknown'
+  | 'tax_code_inferred'
   /** On-device reader: this line was read with low confidence. Check it against the receipt. */
   | 'item_check';
 
@@ -67,9 +74,27 @@ export interface ReviewLine {
   name: string;
   /** Whole number text, or empty for none. Display only. */
   quantity: string;
-  /** Price of the whole line, positive, as text. */
+  /** Price of the whole line, positive, as text. For an item it is the price before its coupon. */
   price: string;
+  /** Coupon taken off the line, positive, as text. Empty for none. Items only. */
+  coupon: string;
+  /** Tax code of the line (a code of the tax table), or empty for none. Items only. */
+  taxCode: string;
   warnings: LineWarningCode[];
+}
+
+/** One row of the tax table of the review (04 section 3.11): text fields. */
+export interface ReviewTaxGroup {
+  /** Stable key for the list. */
+  key: string;
+  /** Tax code, 1 to 4 upper-case letters or digits. */
+  code: string;
+  /** Percent text such as `20` or `8.875`, or empty. */
+  rate: string;
+  /** Tax of the group as text, or empty when only the rate is known. */
+  tax: string;
+  /** Net printed in the tax table, for the check. Not edited. */
+  printedNet: number | null;
 }
 
 /** The review of a receipt: a scan draft or typed lines, and the fields of the expense. */
@@ -80,6 +105,14 @@ export interface ReviewState {
   currency: string;
   tax: string;
   taxIncluded: boolean;
+  /** The tax table: tax of each code (04 section 3.11). Empty for a receipt with one tax line. */
+  taxGroups: ReviewTaxGroup[];
+  /** Counter for the next tax row key. */
+  nextGroupKey: number;
+  /** Printed number of items, for a check. Null when none was read. */
+  printedItemCount: number | null;
+  /** Printed savings (coupons and discounts), positive, for a check. Null when none was read. */
+  printedSavings: number | null;
   service: string;
   tip: string;
   /** Total printed on the receipt, or empty when unknown. */
@@ -117,6 +150,8 @@ export const LINE_WARNINGS: readonly LineWarningCode[] = [
   'quantity_not_whole',
   'item_amount_outlier',
   'item_check',
+  'tax_code_unknown',
+  'tax_code_inferred',
 ];
 
 function baseState(defaults: ReviewDefaults): ReviewState {
@@ -126,6 +161,10 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     currency: defaults.currency,
     tax: '',
     taxIncluded: false,
+    taxGroups: [],
+    nextGroupKey: 1,
+    printedItemCount: null,
+    printedSavings: null,
     service: '',
     tip: '',
     total: '',
@@ -152,6 +191,8 @@ export function newLine(state: ReviewState, kind: LineKind = 'item'): ReviewStat
     name: '',
     quantity: '',
     price: '',
+    coupon: '',
+    taxCode: '',
     warnings: [],
   };
   return { ...state, lines: [...state.lines, line], nextKey: state.nextKey + 1 };
@@ -198,6 +239,8 @@ export function reviewFromScan(
     line.name = item.name;
     line.quantity = item.quantity > 1 ? String(item.quantity) : '';
     line.price = item.line_minor === 0 ? '' : amountToInputText(item.line_minor, currency);
+    line.coupon = amountText(item.coupon_minor, currency);
+    line.taxCode = item.tax_code ?? '';
     line.warnings = device?.checkItems.includes(i) ? [...own, 'item_check'] : own;
   }
   if (draft.discount_minor > 0) {
@@ -210,6 +253,16 @@ export function reviewFromScan(
     ...state,
     tax: amountText(draft.tax_minor, currency),
     taxIncluded: draft.tax_included === true,
+    taxGroups: (draft.tax_groups ?? []).map((g, i) => ({
+      key: `g${i + 1}`,
+      code: g.code,
+      rate: g.rate ?? '',
+      tax: g.tax_minor === undefined ? '' : amountToInputText(g.tax_minor, currency),
+      printedNet: g.net_minor ?? null,
+    })),
+    nextGroupKey: (draft.tax_groups ?? []).length + 1,
+    printedItemCount: draft.item_count ?? null,
+    printedSavings: draft.savings_minor ?? null,
     service: amountText(draft.service_minor, currency),
     tip: amountText(draft.tip_minor, currency),
     total: amountText(draft.total_minor ?? undefined, currency),
@@ -225,7 +278,7 @@ function isLineWarning(w: ScanWarning): boolean {
 export function editLine(
   state: ReviewState,
   key: string,
-  change: Partial<Pick<ReviewLine, 'name' | 'quantity' | 'price'>>,
+  change: Partial<Pick<ReviewLine, 'name' | 'quantity' | 'price' | 'coupon' | 'taxCode'>>,
 ): ReviewState {
   return {
     ...state,
@@ -237,6 +290,10 @@ export function editLine(
       if (change.price !== undefined) {
         cleared.add('item_price_invalid');
         cleared.add('item_amount_outlier');
+      }
+      if (change.taxCode !== undefined) {
+        cleared.add('tax_code_unknown');
+        cleared.add('tax_code_inferred');
       }
       if (change.name !== undefined || change.price !== undefined) cleared.add('item_check');
       return { ...l, ...change, warnings: l.warnings.filter((w) => !cleared.has(w)) };

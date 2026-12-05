@@ -107,7 +107,17 @@ export const expenses = {
     refund: 'Refund',
     refundHint: 'Money back. The amount counts as negative.',
     description: 'Description',
+    /** Placeholder of the description field (the visible label stays). */
     descriptionHint: 'For example: Groceries',
+    moreOptions: 'More options',
+    /** What is on, shown on the closed "More options" row. */
+    optionsOn: (refund: boolean, several: boolean, payerCount: number) =>
+      [
+        refund ? 'Refund' : null,
+        several ? (payerCount > 1 ? `${payerCount} people paid` : 'Several people paid') : null,
+      ]
+        .filter((x) => x !== null)
+        .join(', '),
     paidBy: 'Paid by',
     payers: {
       several: 'Several people paid',

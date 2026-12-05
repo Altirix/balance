@@ -289,6 +289,7 @@ describe('expense form in another currency', () => {
     const router = renderAt('/group/add');
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Villa');
+    await user.click(screen.getByRole('button', { name: /More options/ }));
     await user.click(screen.getByRole('switch', { name: e.form.payers.several }));
     // Ana paid 30.00 and Ben paid 10.00, both in euros.
     const ana = screen.getByLabelText(e.form.payers.amountLabel('Ana'));
