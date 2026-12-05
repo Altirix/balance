@@ -2,7 +2,9 @@ import { z } from 'zod';
 import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_SCAN_IMAGE_BYTES,
+  MAX_SCAN_TOTAL_IMAGE_BYTES,
   SCAN_JOB_ID_LENGTH,
+  SCAN_MAX_PHOTOS,
   MAX_RECEIPT_TAX_GROUPS,
   SCAN_MAX_AMOUNT_TEXT_LENGTH,
   SCAN_MAX_ITEM_COUNT,
@@ -49,6 +51,29 @@ export const SCAN_IMAGE_TIMEOUT_CODE = 'scan_image_timeout';
 export const SCAN_QUOTA_CODE = 'scan_quota_exceeded';
 /** Error code (503, with `Retry-After`): the scan queue is full. Try again later. */
 export const SCAN_BUSY_CODE = 'scan_busy';
+/**
+ * Error code (422): the upload holds more photos than the active scan provider takes in one job
+ * (`max_photos` of `GET /v1/scan/status`; the local runtime takes one), or no photo.
+ */
+export const SCAN_TOO_MANY_PHOTOS_CODE = 'scan_too_many_photos';
+
+/**
+ * Who reads the photo on the server. `ollama`: an OpenAI-compatible vision runtime on the
+ * operator's own GPU. `anthropic`: the hosted Claude API, chosen by the operator.
+ */
+export const SCAN_PROVIDERS = ['ollama', 'anthropic'] as const;
+/** Scan provider type. */
+export type ScanProvider = (typeof SCAN_PROVIDERS)[number];
+
+/**
+ * Body type of a scan upload with several photos of one receipt: `multipart/form-data` with one
+ * file part named `SCAN_PHOTO_FIELD` for each photo, in order from the top of the receipt. Each
+ * part has its own `Content-Type` (one of `SCAN_IMAGE_MIME_TYPES`). A single photo may still be
+ * sent as the raw body with its image type, as before.
+ */
+export const SCAN_MULTIPART_TYPE = 'multipart/form-data';
+/** Name of each photo part of a multipart scan upload. */
+export const SCAN_PHOTO_FIELD = 'photo';
 
 /** Header text of the amount and quantity fields of the model output. */
 const amountText = z.string().max(SCAN_MAX_AMOUNT_TEXT_LENGTH, { abort: true });
@@ -337,6 +362,12 @@ export const ScanStatusResponse = z.discriminatedUnion('enabled', [
     max_image_bytes: z.int().min(1).max(MAX_SCAN_IMAGE_BYTES),
     max_image_side: z.int().min(1),
     scans_per_group_per_day: z.int().min(1),
+    /** Who reads the photo. Absent from an older server: treat as `ollama`. */
+    provider: z.enum(SCAN_PROVIDERS).optional(),
+    /** Most photos in one job. Absent from an older server: 1. */
+    max_photos: z.int().min(1).max(SCAN_MAX_PHOTOS).optional(),
+    /** Most bytes of all photos of one job. Absent from an older server: `max_image_bytes`. */
+    max_total_image_bytes: z.int().min(1).max(MAX_SCAN_TOTAL_IMAGE_BYTES).optional(),
   }),
 ]);
 /** Scan status response type. */
