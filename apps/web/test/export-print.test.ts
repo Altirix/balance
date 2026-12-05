@@ -83,7 +83,12 @@ describe('print model', () => {
     log.group('=Group');
     const a = log.member('=Ana');
     const b = log.member('<b>Ben</b>');
-    log.expense({ title: '<img src=x>', amount: 1000, payers: { [a]: 1000 }, shares: { [a]: 500, [b]: 500 } });
+    log.expense({
+      title: '<img src=x>',
+      amount: 1000,
+      payers: { [a]: 1000 },
+      shares: { [a]: 500, [b]: 500 },
+    });
     const model = buildPrintModel(log.state, { from: null, to: null }, 'x');
     expect(model.groupName).toBe('=Group');
     expect(model.expenses[0]?.title).toBe('<img src=x>');
@@ -106,7 +111,9 @@ describe('download', () => {
     });
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const clicked: { href: string; download: string }[] = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
       clicked.push({ href: this.href, download: this.download });
     });
 

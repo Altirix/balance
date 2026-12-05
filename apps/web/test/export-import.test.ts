@@ -159,7 +159,9 @@ describe('prepareImport', () => {
     wrongGroup.group.name = 'Other';
     check(wrongGroup, 'invalid');
 
-    const wrongCurrency = structuredClone(base) as typeof base & { group: { base_currency: string } };
+    const wrongCurrency = structuredClone(base) as typeof base & {
+      group: { base_currency: string };
+    };
     wrongCurrency.group.base_currency = 'EUR';
     check(wrongCurrency, 'invalid');
   });
@@ -168,7 +170,9 @@ describe('prepareImport', () => {
     const { log } = richLog();
     const file = JSON.parse(exported(log)) as { events: { type: string; entity_id: string }[] };
     const creator = (file.events[1] as { entity_id: string }).entity_id;
-    file.events = file.events.filter((e) => !(e.type === 'member.added' && e.entity_id === creator));
+    file.events = file.events.filter(
+      (e) => !(e.type === 'member.added' && e.entity_id === creator),
+    );
     const text = JSON.stringify(file);
     expect(prepareImport(text, text.length, DEVICE)).toMatchObject({ ok: false });
   });
@@ -186,20 +190,32 @@ describe('prepareImport', () => {
       shares: { [ana]: 500, [ben]: 500 },
       batchId: batch,
     });
-    log.add(newId(), 'attachment.added', 'attachment', {
-      owner_type: 'expense',
-      owner_id: expense,
-      mime: 'image/webp',
-      bytes: 100,
-      width: 10,
-      height: 10,
-      sha256: 'e'.repeat(64),
-    }, { batchId: batch });
-    log.add(batch, 'import.committed', 'batch', {
-      source: 'splitwise',
-      file_sha256: 'f'.repeat(64),
-      event_count: 2,
-    }, { batchId: batch });
+    log.add(
+      newId(),
+      'attachment.added',
+      'attachment',
+      {
+        owner_type: 'expense',
+        owner_id: expense,
+        mime: 'image/webp',
+        bytes: 100,
+        width: 10,
+        height: 10,
+        sha256: 'e'.repeat(64),
+      },
+      { batchId: batch },
+    );
+    log.add(
+      batch,
+      'import.committed',
+      'batch',
+      {
+        source: 'splitwise',
+        file_sha256: 'f'.repeat(64),
+        event_count: 2,
+      },
+      { batchId: batch },
+    );
     const p = prepared(log);
     const committed = p.replay.find((e) => e.type === 'import.committed');
     expect(committed?.payload).toMatchObject({ event_count: 1 });
@@ -223,7 +239,9 @@ describe('id mapping', () => {
     const [oldGroup, group] = [newId(), newId()];
     expect(buildIdMap(olds, oldGroup, group)).toEqual(buildIdMap(olds, oldGroup, group));
     const other = buildIdMap(olds, oldGroup, newId());
-    expect(other.get(olds[0] as string)).not.toBe(buildIdMap(olds, oldGroup, group).get(olds[0] as string));
+    expect(other.get(olds[0] as string)).not.toBe(
+      buildIdMap(olds, oldGroup, group).get(olds[0] as string),
+    );
   });
 
   it('keeps the order of the IDs, also for IDs that share one millisecond', () => {
@@ -232,11 +250,16 @@ describe('id mapping', () => {
     const olds = ['fff', 'a00', '001', '5aa', '5ab'].map(
       (head, i) => `${prefix}${head}-${String(i).padStart(12, '0')}`,
     );
-    const same = Array.from({ length: 50 }, (_, i) => `${prefix}123-${String(i * 7).padStart(12, '0')}`);
+    const same = Array.from(
+      { length: 50 },
+      (_, i) => `${prefix}123-${String(i * 7).padStart(12, '0')}`,
+    );
     const all = [...olds, ...same, ...Array.from({ length: 200 }, () => newId())];
     const map = buildIdMap(all, newId(), newId());
     const byOld = sorted(all);
-    expect(byOld.map((id) => map.get(id))).toEqual(sorted(byOld.map((id) => map.get(id) as string)));
+    expect(byOld.map((id) => map.get(id))).toEqual(
+      sorted(byOld.map((id) => map.get(id) as string)),
+    );
     expect(new Set(map.values()).size).toBe(map.size);
   });
 
@@ -270,8 +293,9 @@ describe('planImport', () => {
     olds.add(log.groupId);
     const seeds = new Set(DEFAULT_CATEGORIES.map((c) => c.entityId));
     const text = JSON.stringify([...plan.create, ...plan.replay]);
+    const seedIds = new Set<string>(seeds);
     for (const old of olds) {
-      if (seeds.has(old)) continue;
+      if (seedIds.has(old)) continue;
       if (text.includes(old)) {
         // Only free text may hold an old ID: the dinner title and note name two members.
         expect([ana, ben]).toContain(old);
@@ -311,8 +335,14 @@ describe('planImport', () => {
     }
     // The rolled back batch stays rolled back, and deleted entries stay deleted.
     const live = (s: typeof log.state) => Object.values(s.expenses).filter((e) => !e.deleted);
-    expect(live(view.state).map((e) => e.data.title).sort()).toEqual(
-      live(log.state).map((e) => e.data.title).sort(),
+    expect(
+      live(view.state)
+        .map((e) => e.data.title)
+        .sort(),
+    ).toEqual(
+      live(log.state)
+        .map((e) => e.data.title)
+        .sort(),
     );
   });
 });

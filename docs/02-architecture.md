@@ -561,7 +561,7 @@ Revocation. A stream holds the hashes of its token and grant. Each check reads t
 | A notice for the group | Includes link rotation, PIN set, change or removal, unlock, and purge. Each sends a notice. |
 | Every `recheckSeconds` | All open groups, one at a time |
 | A new stream | Its own group, once, to close the gap after auth |
-| Token no longer matches, grant gone, or group gone | The stream closes |
+| Token no longer matches, grant gone, group gone, or group marked deleted | The stream closes |
 | The check fails with a database error | The streams of that group close (fail closed) |
 | `maxLifetimeSeconds` passed | The stream closes. The device opens a new one with full auth. |
 
@@ -596,6 +596,93 @@ Request timeout. Node applies `requestTimeout` only to receiving the request. A 
 | 429 on open | Wait for `Retry-After`. No pull. |
 | No block for two heartbeats and 10 s | The engine drops the stream and opens a new one |
 | Service worker | It has no runtime cache and never answers `/v1`. The fetch also uses `cache: no-store`. |
+
+### 5j. Group delete and inactive group retention (D27, O3)
+
+A member deletes a group for everyone. The worker deletes a group with no member activity for 24 months, after a warning. Both use one purge order. A crash at any step leaves nothing readable. The next run finishes the job.
+
+```mermaid
+sequenceDiagram
+  participant A as Device A (deletes)
+  participant API as API
+  participant DB as PostgreSQL
+  participant OS as Object storage
+  participant B as Device B (online)
+  participant C as Device C (offline)
+  A->>API: POST /v1/groups/{id}/delete {confirm_name}
+  API->>DB: lock group row, check token and grant, compare name
+  API->>DB: set deleted_at, write tombstone, notify (one transaction)
+  DB-->>B: notice, stream re-checks and closes
+  API->>OS: delete prefix {groupId}/
+  API->>DB: delete all rows of the group (one transaction)
+  API->>OS: delete prefix again
+  API->>DB: delete group row
+  API-->>A: 200 {deleted: true}
+  A->>A: clear local data, show "This group was deleted"
+  B->>API: stream reopen or pull
+  API-->>B: 410 group_deleted
+  B->>B: clear local data, show "This group was deleted"
+  C->>API: push pending expense (back online)
+  API-->>C: 410 group_deleted
+  C->>C: drop outbox and data, show "This group was deleted"
+```
+
+| Step | What happens | After a crash here |
+|---|---|---|
+| 1 | Under the group row lock: `deleted_at = now()`, tombstone row written, notice sent | Every route answers 410. The worker finishes steps 2 to 5. |
+| 2 | Delete every object under `<groupId>/` | Same |
+| 3 | Delete every row of the group in every table in one transaction. The group row stays marked. | Same |
+| 4 | Delete the object prefix again, for an upload that was reserved before step 1 | Same |
+| 5 | Delete the group row. Only the tombstone is left. | Done |
+
+Rules of the member delete.
+
+| Rule | Value |
+|---|---|
+| Auth | Group token, and the grant when the group has a PIN. Checked again under the row lock. |
+| Confirmation | `confirm_name` must match the current group name. The compare folds spaces and case (`groupNameConfirms`). Wrong name: 422 `confirmation_mismatch`, nothing changed. |
+| Rate limit | `groupDeletePerGroup` 5 an hour, `groupDeletePerIp` 10 an hour |
+| Store failure in steps 2 to 5 | The answer is still 200. The group is marked, so it is gone for every client. The worker finishes the purge. |
+| Export | The dialog links to the export first. Changes of this device that are not sent are lost; the dialog counts them. |
+
+The tombstone (`deleted_groups`) keeps two SHA-256 hashes: the group ID and the last token. It has no date and no content.
+
+| Request after the delete | Answer |
+|---|---|
+| Any group route with the last token | 410 `group_deleted`. Not counted as a failed auth. |
+| Any group route with an older token or a wrong token | 401, as before |
+| `POST /groups` with the deleted group ID | 410. No one can create the same group ID again. |
+| Open stream | Closes at the notice (section 5i). A reopen gets 410. |
+
+The device can get 410 `group_deleted` from a pull, a push, a stream open, or the delete itself. Then it runs "Leave group on this device" for that group and clears its last used currency. It shows "This group was deleted". Other groups on the device stay.
+
+Retention (O3). Values are in the `retention` section of `config/limits.json`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Active
+  Active --> Warning: no member activity for inactiveMonths minus warningDays
+  Warning --> Active: member event or "Keep group"
+  Warning --> Deleted: warning on record for warningDays and inactiveMonths passed
+  Deleted --> [*]
+```
+
+| Counts as activity | Does not count |
+|---|---|
+| An accepted event with `author_kind = member` | Reads: pull, stream, GET group, downloads |
+| "Keep group" (`POST /groups/{id}/keep`) in the warning period | Recurring posts by the worker (`author_kind = worker`) |
+| | A rejected or duplicate push |
+
+| Retention rule | Value |
+|---|---|
+| Clock | Database `now()` only |
+| Planned date | The later of `last_activity_at + inactiveMonths` and `retention_warned_at + warningDays`, in UTC. `GET /groups/{id}` returns it as `deletion_planned_on` in the warning period, else null. |
+| Never on one reading | A group is deleted only when its warning was recorded at least `warningDays` before. The first tick that sees a long idle group only warns. |
+| Clock check | When the database clock and the worker clock differ by more than `maxClockSkewSeconds`, the job skips the tick. A warning time in the future is reset to now. |
+| Cap | `maxDeletesPerTick` groups for each tick, unfinished purges first |
+| Switch | `retention.enabled` in `config/limits.json` and `GROUP_RETENTION_ENABLED` in `config/worker.env` |
+
+When `deletion_planned_on` is set, the app shows a banner with a "Keep group" button. The text is "This group will be deleted on DATE unless someone adds an entry".
 
 ## 6. State diagrams
 
@@ -683,11 +770,14 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | GET | `/rates?from=&to=` | Cached public rates against the provider base, as decimal strings by date. Reads the table the worker fills; the API never calls the provider. Range up to 120 days, `ETag` and `max-age`. | None. Budget for each IP |
 | POST | `/scan` | Receipt image to scan job. Returns 202 and a job ID. Image not stored. | Group token, scan quota |
 | GET | `/scan/{job}` | Job status. Returns the draft when done. Draft is deleted after the first read. | Group token |
-| GET | `/export?format=json\|csv` | Full log as JSON or projection as CSV. PDF is built on the client. | Group token |
+| GET | `/export?format=json\|csv` | Not built. CSV, print summary, and JSON are all made on the device. | Group token |
 | POST | `/groups/{id}/unlock` | Body: PIN, new grant, device ID. A right PIN stores the grant. | Group token, PIN budget |
 | POST | `/groups/{id}/pin` | Set or change the PIN. Body: current PIN (when set), new PIN, new grant, device ID. Revokes all grants. | Group token and grant, PIN budget |
 | POST | `/groups/{id}/pin/remove` | Remove the PIN. Body: current PIN. Revokes all grants. | Group token and grant, PIN budget |
 | POST | `/groups/{id}/link` | Rotate the link (D26). Body: new token, new grant, device ID. Revokes all grants. | Group token and grant |
+| GET | `/groups/{id}` | Group name, base currency, time zone, head seq, PIN set, and `deletion_planned_on` (O3, section 5j). | Group token |
+| POST | `/groups/{id}/delete` | Delete the group for everyone (D27). Body: `confirm_name`. 200, 422 on a wrong name. See section 5j. | Group token and grant, delete budget |
+| POST | `/groups/{id}/keep` | "Keep group" in the retention warning period (O3). Counts as activity. | Group token and grant, push budget |
 | GET | `/healthz` | Liveness. | None |
 
 | Push result status | Meaning | Client action |
@@ -711,7 +801,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | PIN brute force and hash load | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP. Every PIN check also uses a budget that is never given back, and a few hashes run at once (`config/limits.json`, section 4a). The PIN budgets fail closed. A device with a grant never needs them, so a stranger cannot lock it out. Rotation refills the group budgets. PIN hash with scrypt and a salt, off the main thread. Constant-time compares. |
 | Upload abuse | Max 2 MiB for each file, counted while the body streams (not from `Content-Length`). Magic byte check for WebP and JPEG, SHA-256 check, allowlist scan that refuses EXIF, XMP, and ICC, size at most 1600 px. Group quota for files and bytes, and an instance cap (D25). Own rate buckets. Body slots for each process and each IP before any body byte is read, and a body deadline, so stalled uploads cannot fill the memory. Credentials checked again after the body is read. Object key built from two UUIDs only. Download: `nosniff`, `Content-Disposition: inline` with a fixed name, CSP `default-src 'none'; sandbox`, `Cache-Control: no-store`. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
-| CSV formula injection in export | Cells that start with `=`, `+`, `-`, `@` get a leading quote. |
+| CSV formula injection in export | Text cells that start with `=`, `+`, `-`, `@`, tab, or carriage return get a leading apostrophe. Amount cells that the app formats itself are plain decimals and are left as they are. |
 | Prompt injection from receipt text | Model has no tools. Output must match a strict schema. Numbers checked. Text shown as plain text. Member reviews before save. |
 | GPU exhaustion by scan abuse | Scan quota for each group. One job at a time on the GPU. Queue length limit in `config/scan.env`. Job timeout. Full queue gives a clear refusal. Rate limit for each group and IP. |
 | Scan runtime exposed to the internet | Runtime listens on the internal network only. Caddy has no route to it. No API key, so no outside access. |
@@ -720,6 +810,8 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Open stream after a new link or PIN | Each stream checks its token and grant on every notice and every `recheckSeconds`. Rotation and PIN changes send a notice, so the stream closes at once. |
 | Data leak through the stream | The stream sends the head seq only. Data comes by pull, behind the same auth. |
 | Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |
+| Group delete by a stranger or by mistake | Only a token holder, with the grant when a PIN is set, checked under the row lock. Typed group name. Own rate budget. Export offered first. |
+| Deleted data that stays readable | Every route checks the delete mark from step 1 and answers 410. Rows and objects go in a fixed order that the worker finishes after a crash (section 5j). |
 | Lost or stolen device | "Leave group on this device" clears the token, grant, and data of that group in IndexedDB. Another member can rotate the link. |
 | Server data exposure | Only token hashes stored. TLS everywhere. Data is not end-to-end encrypted (O4). |
 | Third-party tracking | No third-party scripts. CSP `default-src 'self'` (D24). |
@@ -765,10 +857,10 @@ flowchart LR
 | `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush. |
 | `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff. Imported by Caddyfile. |
 | `config/api.env` | Port, database URL, object storage endpoint, log level. |
-| `config/worker.env` | Tick interval, batch size, health file, rate fetch (on or off, provider URL, backfill days, publish time). The catch-up limit is fixed in `packages/schema`. |
+| `config/worker.env` | Tick interval, batch size, health file, rate fetch (on or off, provider URL, backfill days, publish time), attachment clean up, group retention (on or off), object storage. The catch-up limit is fixed in `packages/schema`. |
 | `config/postgres.env` | Database name, user, password. |
 | `config/minio.env` | Root user, password, bucket name. |
-| `config/limits.json` | Rate limits, storage quota, scan quota, body sizes. |
+| `config/limits.json` | Rate limits, storage quota, scan quota, body sizes, group retention periods. |
 | `config/rates.yaml` | Later, with a second provider (O5): provider order and base URLs. Until then the rate settings are in `config/worker.env`. |
 | `config/scan.env` | Scan on or off, runtime URL (OpenAI-compatible API), model name, timeout, queue length. No API key. |
 | `compose.scan.yaml` | Optional. The `scan-runtime` service (Ollama) with GPU access. Not needed when scan is off. |

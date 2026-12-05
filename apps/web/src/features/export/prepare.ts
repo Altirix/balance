@@ -1,9 +1,4 @@
-import {
-  applyPending,
-  computeBalances,
-  emptyState,
-  type ProjectionState,
-} from '@balance/core';
+import { applyPending, computeBalances, emptyState, type ProjectionState } from '@balance/core';
 import {
   ExportFile,
   ExportHeader,
@@ -49,7 +44,11 @@ export interface ImportPreview {
   readonly photoCount: number;
   /** Events written by the recurring worker. They show the creator as author after the import. */
   readonly systemCount: number;
-  readonly balances: readonly { readonly memberId: string; readonly name: string; readonly amount: number }[];
+  readonly balances: readonly {
+    readonly memberId: string;
+    readonly name: string;
+    readonly amount: number;
+  }[];
 }
 
 /**
@@ -137,9 +136,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
       ...e,
       group_id: file.group.id,
       device_id: deviceId,
-      ...(e.author_kind === 'system'
-        ? { author_kind: 'member', author_member_id: creatorId }
-        : {}),
+      ...(e.author_kind === 'system' ? { author_kind: 'member', author_member_id: creatorId } : {}),
       ...(e.type === 'import.committed'
         ? { payload: { ...e.payload, event_count: batchSize.get(e.entity_id) ?? 0 } }
         : {}),
@@ -161,7 +158,10 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     }
     if (client.author_member_id !== null && !members.has(client.author_member_id)) {
       // The server refuses an author that is not yet a member (AUTHOR_NOT_MEMBER).
-      if (!(client.type === 'member.added' && String(client.author_member_id) === String(client.entity_id))) {
+      if (!(
+        client.type === 'member.added' &&
+        String(client.author_member_id) === String(client.entity_id)
+      )) {
         return { ok: false, code: 'author' };
       }
     }
@@ -177,7 +177,9 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
   }
   // `kept` is in log order, so group.created comes first; the creator member comes second.
   const ordered: [ClientEvent, ClientEvent] =
-    createFirst.type === 'group.created' ? [createFirst, createSecond] : [createSecond, createFirst];
+    createFirst.type === 'group.created'
+      ? [createFirst, createSecond]
+      : [createSecond, createFirst];
 
   // Dry run: the same fold that the server and the app use. No write happens here.
   const view = applyPending(emptyState(file.group.id), [...ordered, ...replay]);

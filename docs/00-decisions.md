@@ -105,6 +105,7 @@ This file is the source of truth. All other documents obey it.
 | D30 | Import rollback | A rollback of an import archives the imported members. It does not delete them. | D14 stays true. |
 | D31 | Refunds | A refund is an expense with a negative amount. One expense has no mixed signs. | A refund cancels the original expense exactly. |
 | D27 | Group delete | A member can delete the group and all its data. The app asks for confirmation. | The user controls the data. |
+| D32 | Export | CSV, the print summary, and the JSON copy are made on the device. The PDF is a print page (`/more/export/print`) that the browser prints with "Save as PDF". No PDF library is added. A JSON restore always makes a new group and sends the history through the normal push path. Photos are not in the file, only their details. | No new dependency, no request to a server, and the server stays the judge of every event. |
 
 ## 6. Recommended stack
 
