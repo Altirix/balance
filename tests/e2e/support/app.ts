@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Device, Watch } from './fixtures.ts';
 
@@ -246,4 +247,56 @@ export async function syncByReload(page: Page): Promise<void> {
 /** Opens the Balances tab from anywhere in the group. */
 export async function showBalances(page: Page): Promise<void> {
   await openTab(page, 'Balances');
+}
+
+/** Today in Europe/London as `YYYY-MM-DD` (the zone of the test phones and of the group). */
+export function londonToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+}
+
+/** A date `k` days after `date` (`YYYY-MM-DD`), in UTC. */
+export function addDays(date: string, k: number): string {
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + k)).toISOString().slice(0, 10);
+}
+
+/** Opens Add expense, picks a currency, and fills the form. The caller saves. */
+export async function fillForeignExpense(
+  page: Page,
+  input: { title: string; amount: string; currency: string },
+): Promise<void> {
+  await clickAddExpense(page);
+  await page.getByRole('button', { name: /^Currency: / }).click();
+  await page.getByRole('combobox', { name: 'Search currencies' }).fill(input.currency);
+  await page.getByRole('option', { name: new RegExp(`${input.currency},`) }).click();
+  await page.getByLabel('Amount', { exact: true }).fill(input.amount);
+  await page.getByLabel('Description').fill(input.title);
+}
+
+/** Saves the open expense form and waits for the Expenses list to show `title`. */
+export async function saveExpense(page: Page, title: string): Promise<void> {
+  await page.getByRole('button', { name: 'Save expense' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
+  await expect(expenseRow(page, title)).toBeVisible();
+}
+
+/** Opens Settings, then the export screen. */
+export async function openExport(page: Page): Promise<void> {
+  await openTab(page, 'More');
+  await page.getByRole('link', { name: 'Settings and privacy' }).click();
+  await page.getByRole('link', { name: 'Export and import' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Export and import' })).toBeVisible();
+}
+
+/** Clicks a download button and returns the file name and text. */
+export async function downloadFile(
+  page: Page,
+  button: string,
+): Promise<{ name: string; text: string }> {
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: button }).click(),
+  ]);
+  const path = await file.path();
+  return { name: file.suggestedFilename(), text: await readFile(path, 'utf8') };
 }

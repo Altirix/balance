@@ -4,9 +4,9 @@
  * it in as a plain text child.
  */
 export const splitwise = {
-  title: 'Import from Splitwise',
+  title: 'Import from another app',
   intro:
-    'Bring the history of a Splitwise group into this group. Everything is read on this device. Nothing is sent until you confirm.',
+    'Bring the history of a Splitwise or Settle Up group into this group. Everything is read on this device. Nothing is sent until you confirm.',
   back: 'Back to settings',
   steps: {
     label: 'Steps',
@@ -17,23 +17,33 @@ export const splitwise = {
     preview: 'Check',
   },
   entry: {
-    title: 'Import from Splitwise',
-    about: 'Add the expenses and payments of a Splitwise export (CSV file) to this group.',
-    open: 'Import from Splitwise',
+    title: 'Import from another app',
+    about:
+      'Add the expenses and payments of a Splitwise or Settle Up export (CSV file) to this group.',
+    open: 'Import from another app',
     unfinished: 'An import is not finished.',
     continue: 'Continue the import',
   },
   link: {
-    fromExport: 'Import from Splitwise',
-    fromExportAbout: 'Have a Splitwise export? Add it to this group.',
+    fromExport: 'Import from another app',
+    fromExportAbout: 'Have a Splitwise or Settle Up export? Add it to this group.',
   },
   landing: {
     restore: 'Restore from a file',
   },
   file: {
     title: 'Choose the file',
-    how: 'In Splitwise, open the group on the web, choose "Export as spreadsheet", and save the CSV file. Only the English export is read.',
-    label: 'Splitwise file (CSV)',
+    how: 'In Splitwise, open the group on the web, choose "Export as spreadsheet", and save the CSV file. Only the English export is read. For Settle Up, use its CSV export.',
+    settleUpNote:
+      'The Settle Up format has not been checked against a real export yet. Look at the check step carefully before you import.',
+    label: 'File (CSV)',
+    sourceLabel: 'App the file comes from',
+    sourceAuto: 'Detect from the file',
+    sourceSplitwise: 'Splitwise',
+    sourceSettleUp: 'Settle Up',
+    detected: (app: string) => `Detected: ${app}`,
+    unknownSource:
+      'Cannot tell which app this file comes from. Choose Splitwise or Settle Up in the list above.',
     limit: (megabytes: number) => `The file can be up to ${megabytes} MB.`,
     reading: 'Reading the file',
     tooLarge: (megabytes: number) =>
@@ -76,6 +86,12 @@ export const splitwise = {
     tableLabel: 'Rates',
     label: (from: string, to: string) => `1 ${from} = how many ${to}`,
     hint: 'For example 0.85',
+    aboutFile: (base: string) =>
+      `The file has amounts in other currencies. By default the exchange rates written in the file are used, and the rows are converted into ${base}. Currencies with no usable rate in the file need a rate from you.`,
+    ownRates: 'Enter my own rates',
+    fileCoversAll: (codes: string) => `The file has a rate for every currency: ${codes}.`,
+    fileCoversSome: (codes: string) => `The file has rates for: ${codes}.`,
+    fileIgnored: 'The rates in the file are ignored. Enter a rate for each currency.',
     rowsIn: (n: number, code: string) => `${n} ${n === 1 ? 'row' : 'rows'} in ${code}`,
   },
   preview: {
@@ -109,6 +125,7 @@ export const splitwise = {
     balanceLabel: (currency: string) => `Balances in ${currency}`,
     colMember: 'Member',
     colTotalRow: 'Total row in file',
+    colRowsBalance: "Balance from the file's rows",
     colImported: 'After import',
     colMatch: 'Match',
     matchYes: 'Matches',
@@ -125,6 +142,20 @@ export const splitwise = {
     baseNote: 'Each row is rounded once, so a balance can differ from the total by a few cents.',
     warningsTitle: 'Warnings',
     warningsAbout: 'You can still import. Read these first.',
+    receiptsNotImported: (n: number) =>
+      `${n} ${n === 1 ? 'row has' : 'rows have'} a receipt link. Links are not opened and not imported.`,
+    warningText: {
+      SPLIT_ADJUSTED:
+        'In some rows the split amounts did not add up to the amount paid. The split was scaled to the amount paid.',
+      FILE_RATES_IGNORED:
+        'The file does not use the group currency as its main currency, so its exchange rates are ignored. Enter your own rates.',
+      FILE_RATE_INVALID:
+        'An exchange rate in the file is not usable. Enter a rate for that currency.',
+      RATE_CONVERTED_DIFFERS:
+        'In some rows the converted amount in the file differs from the amount at the file rate. The rate is used.',
+      RATES_VARY_BY_ROW:
+        'Rows in one currency have different rates in the file. Each row keeps its own rate.',
+    } as Readonly<Record<string, string>>,
     skippedTitle: 'Rows left out',
     skippedLabel: 'Rows left out',
     skippedReason: {

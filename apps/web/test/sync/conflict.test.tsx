@@ -331,6 +331,7 @@ describe('rejected changes', () => {
       const created = expenseEvent(w, {
         type: 'expense.created',
         id: newId(),
+        base: 0,
         author: w.ana,
         device: a.deviceId,
         payer: w.ana,

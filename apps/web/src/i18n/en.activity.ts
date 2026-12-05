@@ -52,7 +52,8 @@ export const activity = {
     categoryArchived: (who: string, name: string) => `${who} archived the category ${name}`,
     attachmentAdded: (who: string, owner: string) => `${who} added a file to ${owner}`,
     attachmentRemoved: (who: string, owner: string) => `${who} removed a file from ${owner}`,
-    importCommitted: (who: string) => `${who} imported from Splitwise`,
+    importCommitted: (who: string, source = 'splitwise') =>
+      `${who} imported from ${source === 'settleup' ? 'Settle Up' : 'Splitwise'}`,
     rolledBack: (who: string, name: string) => `${who} restored an earlier version of ${name}`,
     rolledBackTo: (who: string, name: string, date: string) =>
       `${who} restored ${name} to the version from ${date}`,

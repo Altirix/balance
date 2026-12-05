@@ -6,6 +6,7 @@ import {
   readFileBytes,
   type ImportRunner,
   type LoadedFile,
+  type SourceId,
 } from '../../features/import';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
@@ -26,7 +27,40 @@ interface Props {
 export function FileStep({ runner, onLoaded }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [choice, setChoice] = useState<SourceId | 'auto'>('auto');
+  const [bytes, setBytes] = useState<{ name: string; size: number; data: Uint8Array } | null>(null);
   const megabytes = Math.floor(MAX_IMPORT_FILE_BYTES / BYTES_PER_MEGABYTE);
+
+  async function load(
+    picked: { name: string; size: number; data: Uint8Array },
+    source: SourceId | 'auto',
+  ) {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await runner.parse(picked.data, source === 'auto' ? undefined : source);
+      if (!result.ok) {
+        if (result.unknownSource === true) {
+          setError(s.unknownSource);
+          return;
+        }
+        const where = s.where(result.error.line, result.error.column);
+        setError(where === '' ? result.error.message : `${result.error.message}. ${where}`);
+        return;
+      }
+      onLoaded({
+        name: picked.name,
+        size: picked.size,
+        sha256: result.sha256,
+        file: result.file,
+        source: result.source,
+      });
+    } catch {
+      setError(s.readFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -38,25 +72,25 @@ export function FileStep({ runner, onLoaded }: Props) {
     }
     setBusy(true);
     try {
-      const bytes = await readFileBytes(file);
-      const result = await runner.parse(bytes);
-      if (!result.ok) {
-        const where = s.where(result.error.line, result.error.column);
-        setError(where === '' ? result.error.message : `${result.error.message}. ${where}`);
-        return;
-      }
-      onLoaded({ name: file.name, size: file.size, sha256: result.sha256, file: result.file });
+      const picked = { name: file.name, size: file.size, data: await readFileBytes(file) };
+      setBytes(picked);
+      await load(picked, choice);
     } catch {
       setError(s.readFailed);
-    } finally {
       setBusy(false);
     }
+  }
+
+  function onChoice(next: SourceId | 'auto') {
+    setChoice(next);
+    if (bytes !== null) void load(bytes, next);
   }
 
   return (
     <section aria-labelledby="import-step-title" className="stack">
       <StepHeading id="import-step-title">{s.title}</StepHeading>
       <p>{s.how}</p>
+      <p className="notice">{s.settleUpNote}</p>
       <div className="field">
         <label className="field__label" htmlFor="splitwise-file">
           {s.label}
@@ -70,6 +104,22 @@ export function FileStep({ runner, onLoaded }: Props) {
           onChange={(e) => void onFile(e)}
         />
         <p className="field__hint">{s.limit(megabytes)}</p>
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="import-source">
+          {s.sourceLabel}
+        </label>
+        <select
+          id="import-source"
+          className="input"
+          value={choice}
+          disabled={busy}
+          onChange={(e) => onChoice(e.target.value as SourceId | 'auto')}
+        >
+          <option value="auto">{s.sourceAuto}</option>
+          <option value="splitwise">{s.sourceSplitwise}</option>
+          <option value="settleup">{s.sourceSettleUp}</option>
+        </select>
       </div>
       {busy ? (
         <p role="status" className="field__hint">

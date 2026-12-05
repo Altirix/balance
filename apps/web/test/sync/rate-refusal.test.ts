@@ -11,7 +11,6 @@ import {
   makeDevice,
   makeWorld,
   outbox,
-  queue,
   stopEngines,
   useServer,
   type Device,

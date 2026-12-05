@@ -23,11 +23,11 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   // Step 1: the entry is in Settings. Choose the file.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await a.page.getByRole('link', { name: 'Import from Splitwise' }).click();
+  await a.page.getByRole('link', { name: 'Import from another app' }).click();
   await expect(
-    a.page.getByRole('heading', { level: 1, name: 'Import from Splitwise' }),
+    a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
   ).toBeVisible();
-  await a.page.getByLabel('Splitwise file (CSV)').setInputFiles({
+  await a.page.getByLabel('File (CSV)').setInputFiles({
     name: 'payments.csv',
     mimeType: 'text/csv',
     buffer,
