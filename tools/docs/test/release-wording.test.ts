@@ -48,7 +48,7 @@ describe('release wording: banned claims', () => {
 
 describe('release wording: required statements', () => {
   it('reports each statement that the privacy file lost', () => {
-    const issues = findMissingStatements('We do not ask for your email.', 'docs/07-privacy.md', config.required);
+    const issues = findMissingStatements('We do not ask for your email.', 'docs/06-privacy.md', config.required);
     expect(issues.map((i) => i.id).sort()).toEqual([
       'statement-export-delete',
       'statement-no-ads',
@@ -64,7 +64,7 @@ describe('release wording: required statements', () => {
 
 describe('release wording: the shipped docs', () => {
   it('has no banned wording and keeps the privacy statement', () => {
-    const files = ['README.md', 'docs/00-decisions.md', 'docs/01-features.md', 'docs/02-architecture.md', 'docs/07-privacy.md', 'docs/09-application-architecture.md'];
+    const files = ['README.md', 'docs/00-decisions.md', 'docs/01-features.md', 'docs/02-architecture.md', 'docs/06-privacy.md'];
     for (const file of files) {
       const text = readFileSync(resolve(root, file), 'utf8');
       expect(checkReleaseWording(text, file, config), file).toEqual([]);

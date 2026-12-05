@@ -9,7 +9,7 @@ import { getRecord } from './records';
 import type { ProjectionState } from './state';
 
 /**
- * A claim that a rate is the provider rate (security review M3-14, S3): what the server checks
+ * A claim that a rate is the provider rate (M3 security review, S3): what the server checks
  * against its own rate table before it stores the event.
  */
 export interface ProviderRateClaim {
@@ -21,7 +21,7 @@ export interface ProviderRateClaim {
   readonly to: string;
   /** The rate the event stores. */
   readonly rate: string;
-  /** The published day the event names, or null when it names none (events before M3-04). */
+  /** The published day the event names, or null when it names none (events before rate dates existed). */
   readonly rateDate: string | null;
 }
 

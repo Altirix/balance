@@ -34,7 +34,7 @@ function matches(header: string | undefined, etag: string): boolean {
 
 /**
  * `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`: the cached public rates of the worker, so that
- * clients never call a provider themselves (07 Privacy section 3). Public data: no group token.
+ * clients never call a provider themselves (06 Privacy section 3). Public data: no group token.
  * It has an IP budget, a bounded range (`MAX_RATES_RANGE_DAYS`), and it is cacheable: a strong
  * `ETag` of the body, `Cache-Control: public, max-age`, and `304` for a matching `If-None-Match`.
  * The request carries no group or device information, and nothing is logged.

@@ -20,12 +20,12 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
    */
   rates?: RateJob;
   /**
-   * Orphan attachment clean up (M3-09). Runs beside the bill tick like the rate job: it never
+   * Orphan attachment clean up. Runs beside the bill tick like the rate job: it never
    * throws, never delays or fails the bill tick, and the heartbeat does not depend on it.
    */
   attachments?: AttachmentGc;
   /**
-   * Inactive group retention (O3, M4-10). Runs beside the bill tick like the clean up: it never
+   * Inactive group retention (O3). Runs beside the bill tick like the clean up: it never
    * throws, never delays or fails the bill tick, and the heartbeat does not depend on it.
    */
   retention?: RetentionJob;

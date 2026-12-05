@@ -47,7 +47,7 @@ interface Fixtures {
    */
   seedRates: (days: Record<string, Record<string, string>>) => Promise<void>;
   /**
-   * Sets the fake scan runtime of the harness (M5). The scan is OFF unless a test turns it on:
+   * Sets the fake scan runtime of the harness. The scan is OFF unless a test turns it on:
    * `setScan({ on: true, answer: '{"items":[...]}' })`. The fake model returns `answer` for every
    * image. `failure` (a reason code) fails jobs, and `delayMs` keeps them running. The scan goes
    * back to off when the test ends. The API of the harness is shared by parallel tests, so a spec

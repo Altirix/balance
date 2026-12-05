@@ -35,7 +35,7 @@ function toCanonical(text: string): string {
 /**
  * Parse a money field with core `parseMoney` (never a float). Result is positive minor units, or negative with `allowNegative`.
  * `allowZero` is for split fields, where 0 is a valid share. `allowNegative` is for a receipt line,
- * where a negative price is a discount line (M5-04). Empty text is `empty` unless
+ * where a negative price is a discount line. Empty text is `empty` unless
  * `emptyIsZero` is set.
  */
 export function parseAmountText(

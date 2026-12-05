@@ -165,7 +165,7 @@ export function groupRoutes(
         return [quotaResponse(c, err), 'refused'];
       } else if (err instanceof GroupDeletedError) {
         // Backstop: the store refuses a tombstoned ID or token with `GroupExistsError`. Same 409,
-        // so a create never tells that a group was deleted (security review M4-13, T10).
+        // so a create never tells that a group was deleted (M4 security review, T10).
         return [c.json(errorBody(GROUP_EXISTS_CODE, GROUP_CONFLICT_MESSAGE), 409), 'rejected'];
       } else {
         throw err;

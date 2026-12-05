@@ -110,7 +110,7 @@ export interface ApiConfig {
   /** Most milliseconds to receive the request headers (Node `headersTimeout`). */
   headersTimeoutMs: number;
   /**
-   * Receipt scan runtime (M5, D20), or null when the scan is off. Off is the default: with no
+   * Receipt scan runtime (D20), or null when the scan is off. Off is the default: with no
    * `SCAN_RUNTIME_URL` the scan routes answer 404. Holds the optional runtime key: never log it.
    */
   scan: ScanRuntimeConfig | null;
@@ -296,7 +296,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const scan = parseScanConfig(get, issues);
 
-  // Request timeouts (M2-14 R2). Headers may not take longer than the whole request.
+  // Request timeouts (PIN review, R2). Headers may not take longer than the whole request.
   const timeout = (key: string): number | undefined => {
     const n = parseInteger(
       get(key) ?? String(DEFAULT_REQUEST_TIMEOUT_SECONDS),
@@ -356,14 +356,14 @@ const Slots = z.strictObject({ running: positiveInt, queued: z.number().int().mi
  */
 export const DEFAULT_GROUP_CREATE_GLOBAL = { max: 600, windowSeconds: 3600 } as const;
 /**
- * Defaults of the PIN attempt budgets (M2-14). Optional in the file. Only wrong PINs use them:
+ * Defaults of the PIN attempt budgets. Optional in the file. Only wrong PINs use them:
  * a right PIN gives its token back. They match config/limits.json, which a test keeps in step.
  */
 export const DEFAULT_PIN_ATTEMPT_PER_GROUP = { max: 10, windowSeconds: 900 } as const;
 /** Default of `rate.pinAttemptPerIp`. */
 export const DEFAULT_PIN_ATTEMPT_PER_IP = { max: 20, windowSeconds: 900 } as const;
 /**
- * Defaults of the PIN check budgets (M2-14 R1). Optional in the file. Every request that runs
+ * Defaults of the PIN check budgets (PIN review, R1). Optional in the file. Every request that runs
  * scrypt uses one token, right PIN or wrong, and nothing gives it back. They bound the slow hash
  * work that one IP or one group can cause.
  */
@@ -376,7 +376,7 @@ export const DEFAULT_PIN_CHECK_PER_IP = { max: 30, windowSeconds: 900 } as const
  */
 export const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
 /**
- * Default of `rate.ratesPerIp` (M3-01): reads of the public rate table for each client IP. A
+ * Default of `rate.ratesPerIp`: reads of the public rate table for each client IP. A
  * client reads it about once a session, and the answer is cacheable, so the budget is small.
  */
 export const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
@@ -387,7 +387,7 @@ export const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
 /** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted event bytes. */
 export const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
 /**
- * Defaults of the attachment upload budgets (M3-09). Optional in the file. Uploads have their own
+ * Defaults of the attachment upload budgets. Optional in the file. Uploads have their own
  * buckets, so a burst of photos cannot use the push budget and lock out sync (F3). They match
  * config/limits.json, which a test keeps in step.
  */
@@ -399,7 +399,7 @@ export const DEFAULT_MAX_ATTACHMENTS_PER_GROUP = 500;
 /** Default of `quota.maxAttachmentBytesPerGroup`: 50 MiB of attachment files in one group. */
 export const DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP = 52_428_800;
 /**
- * Defaults of the group delete budgets (M4-10). Optional in the file. A delete is rare and heavy
+ * Defaults of the group delete budgets. Optional in the file. A delete is rare and heavy
  * (it removes every row and file of a group), so the budgets are small and have buckets of their
  * own. A wrong confirmation name uses a token too.
  */
@@ -407,7 +407,7 @@ export const DEFAULT_GROUP_DELETE_PER_GROUP = { max: 5, windowSeconds: 3600 } as
 /** Default of `rate.groupDeletePerIp`. */
 export const DEFAULT_GROUP_DELETE_PER_IP = { max: 10, windowSeconds: 3600 } as const;
 /**
- * Defaults of the batch commit budgets (security review M4-13, T1), in work units: one staged
+ * Defaults of the batch commit budgets (M4 security review, T1), in work units: one staged
  * event, or `BATCH_COMMIT_UNIT_BYTES` counted bytes of staged events, whichever is more. Optional
  * in the file. Two of the largest imports fit in one hour for each group. They have buckets of
  * their own, so imports never use the push budget.
@@ -429,7 +429,7 @@ const CommitBudget = Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
   message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
 });
 /**
- * Defaults of the receipt work budgets (security review M5-13, U1), in work units: an
+ * Defaults of the receipt work budgets (M5 security review, U1), in work units: an
  * `expense.items_assigned` costs the assignee entries of its target receipt (at least 1), taken
  * just before it applies. Optional in the file. A tap on a receipt of 20 lines shared by two
  * members costs about 40 units. Buckets of their own, never the push buckets.
@@ -447,10 +447,10 @@ const ReceiptWorkBudget = Budget.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENT
 /** Default of `sync.maxClientClockAheadSeconds`: one day. */
 export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
 
-/** Default of `stream.openPerIp`: stream opens for each client IP (M3-06). */
+/** Default of `stream.openPerIp`: stream opens for each client IP. */
 const STREAM_OPEN = { max: 60, windowSeconds: 60 } as const;
 /**
- * Defaults of the optional `stream` section (M3-06, D08): caps of open event streams and their
+ * Defaults of the optional `stream` section (D08): caps of open event streams and their
  * intervals. They match config/limits.json, which a test keeps in step.
  */
 export const DEFAULT_STREAM_LIMITS = {
@@ -483,7 +483,7 @@ const StreamLimitsSchema = z.strictObject({
 });
 
 /**
- * Defaults of the optional `upload` section (security review M3-14, S1): slots for attachment
+ * Defaults of the optional `upload` section (M3 security review, S1): slots for attachment
  * bodies in flight and the body deadline. They match config/limits.json, which a test keeps in
  * step.
  */
@@ -505,7 +505,7 @@ const UploadLimitsSchema = z.strictObject({
 });
 
 /**
- * Defaults of the optional `retention` section (decision O3, M4-10): the inactive group rule of
+ * Defaults of the optional `retention` section (decision O3): the inactive group rule of
  * the worker and the warning date of the API. They match config/limits.json, which a test keeps
  * in step.
  */
@@ -540,7 +540,7 @@ const RetentionLimitsSchema = z
   });
 
 /**
- * Defaults of the optional `rateFetch` section (security review M3-14, S12): settings of the
+ * Defaults of the optional `rateFetch` section (M3 security review, S12): settings of the
  * worker rate job. They match config/limits.json, which a test keeps in step.
  */
 export const DEFAULT_RATE_FETCH_LIMITS = {
@@ -556,7 +556,7 @@ const RateFetchLimitsSchema = z.strictObject({
 });
 
 /**
- * Defaults of the optional `scan` section (M5-03): the GPU budget of the receipt scan. They match
+ * Defaults of the optional `scan` section: the GPU budget of the receipt scan. They match
  * config/limits.json, which a test keeps in step. The runtime settings (URL, model, timeout,
  * queue, concurrency) are not here: they are in config/scan.env.
  */

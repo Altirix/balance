@@ -1,4 +1,4 @@
-/* Photos of an expense (M3-10). No inline styles: sizes come from these rules. */
+/* Photos of an expense. No inline styles: sizes come from these rules. */
 .photos {
   margin-block: var(--space-4);
 }

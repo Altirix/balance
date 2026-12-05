@@ -1,7 +1,7 @@
-# M2-14 Security review: group PIN, link rotation, PIN grants
+# M2 PIN review: group PIN, link rotation, PIN grants
 
 Date: 2026-12-04. Scope: `apps/api` routes, auth, rate limits, and store code of the group PIN (D03) and link rotation (D26), the PIN grant table, the recurring worker append path, and `apps/web/src/group/security.ts` with the client database schema.
-Method: an independent review with proof-of-concept tests, then a fix round. Each proof became a regression test that asserts the fixed behaviour.
+Method: an independent review with proof-of-concept tests, then fixes. Each proof became a regression test that asserts the fixed behaviour.
 
 ## Result in one line
 

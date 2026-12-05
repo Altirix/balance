@@ -5,7 +5,7 @@
  * (NO_ASSIGNED_ITEMS, RECEIPT_TOTAL_MISMATCH).
  * The spec gives no code for the other rules of sections 2.2 and 3, so these units name them.
  * RECEIPT_TOO_LARGE: an item split holds more assignee entries than
- * `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5-13 U1).
+ * `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1).
  */
 export type SplitErrorCode =
   | 'EXPENSE_ZERO'

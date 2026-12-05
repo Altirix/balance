@@ -103,7 +103,7 @@ export interface AttachmentUsage {
 }
 
 /**
- * Checks one new attachment file against the group attachment limits (M3-09). Run inside the
+ * Checks one new attachment file against the group attachment limits. Run inside the
  * upload transaction after the group row is locked, so two uploads cannot both pass on stale
  * counts. A repeat of a stored file never gets here: it adds nothing.
  */

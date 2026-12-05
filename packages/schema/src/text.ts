@@ -1,5 +1,5 @@
 /**
- * Text checks for user-written display text (security review M1-15, F6 and F8).
+ * Text checks for user-written display text (M1 security review, F6 and F8).
  * Every function here is linear in the input length and uses no backtracking pattern.
  * Callers bound the length before they call these.
  */

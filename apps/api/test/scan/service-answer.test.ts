@@ -4,7 +4,7 @@ import type { ScanRuntime } from '../../src/scan/runtime';
 import { createScanService, type ScanService } from '../../src/scan/service';
 
 // `buildDraft` is replaced so that it gives an answer that breaks `ScanJobResponse`. No real model
-// answer does that any more (M5-13 U10), so the check of the service is tested on its own here.
+// answer does that any more (M5 review, U10), so the check of the service is tested on its own here.
 vi.mock('../../src/scan/output', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/scan/output')>();
   return {
@@ -28,7 +28,7 @@ afterEach(() => {
   for (const s of services.splice(0)) s.close();
 });
 
-describe('scan service answer check (M5-13 U10)', () => {
+describe('scan service answer check (M5 review, U10)', () => {
   it('parses the job answer with ScanJobResponse before storing it, and fails it as bad_output', async () => {
     const runtime: ScanRuntime = { infer: async () => '{"items":[]}' };
     const failures: string[] = [];

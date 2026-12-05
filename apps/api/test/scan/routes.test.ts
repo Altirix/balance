@@ -693,7 +693,7 @@ describe('budget', () => {
   });
 });
 
-describe('fair share (M5-13 U2)', () => {
+describe('fair share (M5 review, U2)', () => {
   it('refuses a second active job of the same IP key with 429 before reading the body', async () => {
     const { runtime, open } = gatedRuntime();
     const { app } = build(runtime, {
@@ -793,7 +793,7 @@ describe('fair share (M5-13 U2)', () => {
   });
 });
 
-describe('dropGroup (M5-13 U12)', () => {
+describe('dropGroup (M5 review, U12)', () => {
   it('drops the scan jobs of a group when the group is deleted', async () => {
     const { runtime, open } = gatedRuntime();
     const { app, service } = build(runtime, { queueLength: 10 });
@@ -836,7 +836,7 @@ describe('dropGroup (M5-13 U12)', () => {
   });
 });
 
-describe('scan drop race (M5-13 U12)', () => {
+describe('scan drop race (M5 review, U12)', () => {
   /** An upload whose body arrives in two parts: the test sends the rest when it wants. */
   function streamingUpload(app: Hono, g: Group) {
     const bytes = png();

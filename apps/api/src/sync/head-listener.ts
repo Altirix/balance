@@ -14,7 +14,7 @@ export interface HeadListenerHandlers {
 }
 
 /**
- * Source of "new head" notices for the stream hub (M3-06). Production uses one shared Postgres
+ * Source of "new head" notices for the stream hub. Production uses one shared Postgres
  * connection with LISTEN for each API process (`createPgHeadListener`), never one for each
  * stream. Tests may use the LISTEN of PGlite, or no listener: then the hub polls.
  */

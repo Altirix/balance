@@ -135,13 +135,13 @@ function confirmRate(
 }
 
 /**
- * Applies `expense.items_assigned` (M5-05). Every member named must be a group member (I06).
+ * Applies `expense.items_assigned`. Every member named must be a group member (I06).
  * Rows change single lines (`applyItemAssignments`), so taps on different lines or by different
  * members merge, and the last row by seq wins for one line and member. Shares are derived, never
  * read from the client, and the result passes the same checks as a full state. Rows for a line
  * that no longer exists, or on an expense that no longer uses the item split, change nothing.
  * On a deleted expense the lines change and the expense stays deleted, like `expense.updated`.
- * A split over `MAX_RECEIPT_ASSIGNEE_ENTRIES` is refused (RECEIPT_TOO_LARGE, M5-13 U1). The
+ * A split over `MAX_RECEIPT_ASSIGNEE_ENTRIES` is refused (RECEIPT_TOO_LARGE, M5 review, U1). The
  * receipt is broken down once for each event: the check reuses the outcome of the derive.
  */
 function assignItems(
@@ -164,7 +164,7 @@ function assignItems(
     return prev.data;
   }
   if (result.data !== prev.data) {
-    // The shares came from one breakdown of the new split; the check reuses it (M5-13 U1).
+    // The shares came from one breakdown of the new split; the check reuses it (M5 review, U1).
     const { split, amount } = result.data;
     const known = result.outcome === null ? undefined : { split, amount, outcome: result.outcome };
     checkExpense(state, result.data, event, known);

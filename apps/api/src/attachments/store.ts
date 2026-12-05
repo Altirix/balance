@@ -11,10 +11,10 @@ import { objectKey } from '../storage/keys';
 import type { ObjectStorage } from '../storage/types';
 
 /**
- * Store functions of attachment files (D19, M3-09). The order of an upload, in one place:
+ * Store functions of attachment files (D19). The order of an upload, in one place:
  *
  * 1. `reserveAttachment`: one short transaction. It locks the group row, checks again that the
- *    credentials of the request still open the group (the body may have taken long, M2-14 R2),
+ *    credentials of the request still open the group (the body may have taken long, PIN review, R2),
  *    answers a repeat, checks the group and instance limits, and inserts the ledger row.
  * 2. The caller puts the object. If that fails, `releaseAttachment` deletes the row again.
  *

@@ -32,7 +32,7 @@ export const ATTACHMENT_CONFLICT_CODE = 'attachment_conflict';
 export const STORAGE_UNAVAILABLE_CODE = 'storage_unavailable';
 /**
  * Error code (408): the body did not arrive within `upload.bodyDeadlineSeconds` (security review
- * M3-14, S1). Nothing was stored. Try again.
+ * M3 review, S1). Nothing was stored. Try again.
  */
 export const ATTACHMENT_TIMEOUT_CODE = 'attachment_timeout';
 /**

@@ -39,7 +39,7 @@ export type LineWarningCode =
   | 'item_price_invalid'
   | 'item_name_missing'
   | 'quantity_not_whole'
-  /** The price is far above the other lines (M5-13 U11). Check it against the receipt. */
+  /** The price is far above the other lines (M5 review, U11). Check it against the receipt. */
   | 'item_amount_outlier'
   /** On-device reader: this line was read with low confidence. Check it against the receipt. */
   | 'item_check';

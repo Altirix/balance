@@ -170,7 +170,7 @@ describe('photo limit of one expense (server side)', () => {
     expect((await push(app, g, [first])).status).toBe(200);
   });
 
-  it('refuses an attachment.added inside an import batch (security review M5-13, U5)', async () => {
+  it('refuses an attachment.added inside an import batch (M5 security review, U5)', async () => {
     const g = await createGroup(app);
     const owner = await expense(g);
     const batchId = newId();
@@ -187,7 +187,7 @@ describe('photo limit of one expense (server side)', () => {
     expect(await eventCount(g)).toBe(before);
   });
 
-  it('refuses a rollback of a removal that would pass the photo limit (M5-13, U5)', async () => {
+  it('refuses a rollback of a removal that would pass the photo limit (M5 review, U5)', async () => {
     const g = await createGroup(app);
     const owner = await expense(g);
     const first = await photo(g, owner);

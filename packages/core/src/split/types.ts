@@ -1,9 +1,9 @@
 import type { Payer, Share, Split, SplitMethod } from '@balance/schema';
 
-/** One computed share in original minor units. The base amount is added by the currency step (M3). */
+/** One computed share in original minor units. The base amount is added by the currency step. */
 export type ShareLine = Pick<Share, 'member_id' | 'amount'>;
 
-/** One payer line in original minor units. The base amount is added by the currency step (M3). */
+/** One payer line in original minor units. The base amount is added by the currency step. */
 export type PayerLine = Pick<Payer, 'member_id' | 'amount'>;
 
 /** Group facts that split validation needs. */

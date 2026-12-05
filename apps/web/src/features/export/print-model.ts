@@ -79,7 +79,7 @@ function periodText(range: SummaryRange, dates: readonly string[]): string {
 }
 
 /**
- * The summary document (F13-A2, M4-05): group name, period, balances, suggested transfers, the
+ * The summary document (F13-A2): group name, period, balances, suggested transfers, the
  * expense table, and totals by category. Balances and transfers always count every entry, so the
  * page agrees with the Balances tab. The expense table and the category totals follow `range`.
  * Deleted expenses are left out.

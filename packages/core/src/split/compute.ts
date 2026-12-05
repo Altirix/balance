@@ -73,7 +73,7 @@ export function computeShares(
 }
 
 /**
- * What the fold learns of an item split at one total, from one breakdown (security review M5-13,
+ * What the fold learns of an item split at one total, from one breakdown (M5 security review,
  * U1):
  * - `open`: an open receipt (I21), with the code of the broken receipt rule
  *   (`openReceiptError`), or null.
@@ -92,7 +92,7 @@ export type ItemShareOutcome =
 
 /**
  * `isOpenReceipt`, `openReceiptError`, and `computeShares` of one item split at one total, with
- * one breakdown in place of three (M5-13 U1). The result matches what those give one by one.
+ * one breakdown in place of three (M5 review, U1). The result matches what those give one by one.
  */
 export function itemShareOutcome(
   total: number,

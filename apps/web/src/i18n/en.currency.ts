@@ -1,4 +1,4 @@
-/** Strings for currencies and exchange rates in screens (unit M3-05). Merged into `en` as `currency`. */
+/** Strings for currencies and exchange rates in screens. Merged into `en` as `currency`. */
 export const currency = {
   picker: {
     label: 'Currency',

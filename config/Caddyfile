@@ -38,7 +38,7 @@ http:// {
 	}
 	encode @compressible zstd gzip
 
-	# No access log. Client IPs stay out of files (07 Privacy).
+	# No access log. Client IPs stay out of files (06 Privacy).
 	log {
 		output discard
 	}
@@ -52,7 +52,7 @@ http:// {
 	handle /v1/* {
 		# The largest body the API takes is a 2 MiB attachment (MAX_ATTACHMENT_BYTES). A push is
 		# at most 1 MiB (maxPushBatchBytes). 3 MB (3,000,000 bytes) is above both. The API still
-		# applies its own, smaller limits (security review T15).
+		# applies its own, smaller limits (M4 security review, T15).
 		request_body {
 			max_size 3MB
 		}

@@ -12,7 +12,7 @@ export type SettlementMethod = z.infer<typeof SettlementMethod>;
 /**
  * Full settlement state. Amount is greater than 0 and the members differ (I08). A settlement in
  * another currency converts like an expense (04 Algorithms section 5.1). `rate_source` and
- * `rate_date` are optional, so events from before M3-04 stay valid: no `rate_source` means the
+ * `rate_date` are optional, so events from before rate dates existed stay valid: no `rate_source` means the
  * rate is final (never replaced by `settlement.rate_confirmed`).
  */
 export const SettlementStatePayload = z

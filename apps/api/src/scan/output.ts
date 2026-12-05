@@ -19,7 +19,7 @@ import {
 } from '@balance/schema';
 
 /*
- * From the text that the model returned to a draft (M5-02). Everything here treats the text as
+ * From the text that the model returned to a draft. Everything here treats the text as
  * hostile. It is parsed as data, checked by a strict schema, cleaned, and read with integer maths.
  * Nothing in it is ever run, fetched, or sent anywhere. The draft only goes back to the user.
  */
@@ -221,7 +221,7 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
     items.push({ name, quantity, unit_minor: unitMinor, line_minor: lineMinor ?? 0 });
   }
   if (truncated) warnings.push({ code: 'items_truncated' });
-  // One line far above the others is a hint to check it, even when the total matches (M5-13 U11).
+  // One line far above the others is a hint to check it, even when the total matches (M5 review, U11).
   for (const index of outlierItemIndexes(items.map((item) => item.line_minor))) {
     warnings.push({ code: 'item_amount_outlier', index });
   }
@@ -266,7 +266,7 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
     }
     const sum = taxIncluded === true ? base : base + tax;
     if (sum !== total) {
-      // A hostile receipt can push the difference past the money range (M5-13 U10). The warning
+      // A hostile receipt can push the difference past the money range (M5 review, U10). The warning
       // stays, without the number, so the job answer still passes `ScanJobResponse`.
       const difference = total - sum;
       warnings.push(

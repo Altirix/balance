@@ -1,7 +1,7 @@
 # 03 Data model
 
 This document defines tables, events, and invariants. [00 Decisions](00-decisions.md) is the source of truth.
-Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md), [07 Privacy](07-privacy.md).
+Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md), [06 Privacy](06-privacy.md).
 
 ## 1. Rules
 
@@ -259,22 +259,22 @@ erDiagram
 | `deleted_groups (group_id_hash)` primary key, `(token_hash)` unique | 410 for the last token. No new group with a deleted ID or with that last token, and no link rotation to it (409). The insert names `group_id_hash` as its conflict target. |
 | `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
 
-Server tables in M2. The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
+The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
 
-`devices` stores dates only, not times or user agents. See [07 Privacy](07-privacy.md).
+`devices` stores dates only, not times or user agents. See [06 Privacy](06-privacy.md).
 
-Group delete and retention (M4-10). The columns and the table below serve D27 and O3. See section 5j of [02 Architecture](02-architecture.md) for the order of the purge.
+Group delete and retention. The columns and the table below serve D27 and O3. See section 5j of [02 Architecture](02-architecture.md) for the order of the purge.
 
 | Column or table | Written by | Meaning |
 |---|---|---|
 | `groups.last_activity_at` | Append path, "Keep group" | Time of the last accepted event with `author_kind = member`, or of "Keep group". Worker posts, reads, and rejected pushes never move it. |
 | `groups.retention_warned_at` | Worker | The first tick that saw the group in the warning period. Cleared by member activity, and by the worker when it lies in the future (a clock that ran ahead). The worker deletes only when it is at least `warningDays` old. |
 | `groups.deleted_at` | Member delete, worker | Delete mark. Every route answers 410 from this commit on. The row goes in the last purge step. |
-| `deleted_groups` | Same transaction as the mark | Tombstone. Two hashes only: no name, no date, no content. Kept for good, so the ID and the last token cannot come back and late requests get 410. A group made before M4-13 may hold the last token of an older deleted group; its tombstone then keeps a stand-in token hash, and the older tombstone still answers 410 for that token. |
+| `deleted_groups` | Same transaction as the mark | Tombstone. Two hashes only: no name, no date, no content. Kept for good, so the ID and the last token cannot come back and late requests get 410. A group made before the M4 security review fixes may hold the last token of an older deleted group; its tombstone then keeps a stand-in token hash, and the older tombstone still answers 410 for that token. |
 
 Every group table has a foreign key to `groups` with `on delete cascade`. The purge still deletes each table by `group_id` in one transaction first. The events trigger allows a delete only for the group named in `balance.purge_group_id`.
 
-`attachment_objects` (M3-09) is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The `attachments` table above is the client view of the same files. The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
+`attachment_objects` is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The `attachments` table above is the client view of the same files. The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
 
 ## 3. Event envelope
 
@@ -318,7 +318,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `expense.rate_confirmed` | rate, rate_date (optional), base_amount, payer and share base amounts | F04 (D13) |
 | `expense.deleted` | none | F08 |
 | `expense.restored` | none | F08 |
-| `expense.items_assigned` | assignments[] (item_id, member_id, weight; weight 0 removes) | F14 (D21, M5-05) |
+| `expense.items_assigned` | assignments[] (item_id, member_id, weight; weight 0 removes) | F14 (D21) |
 | `settlement.created` | from_member_id, to_member_id, amount, currency, rate, rate_source (optional), rate_date (optional), base_amount, settled_date, method, note | F11, F12 |
 | `settlement.updated` | Same fields as `settlement.created` | F12 |
 | `settlement.rate_confirmed` | rate, rate_date (optional), base_amount | F04, F12 (D13) |
@@ -346,11 +346,11 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `expense.updated` on a deleted expense | Fields change. `deleted` stays true. Conflict flag is set. |
 | `expense.rate_confirmed` | Applies only when `rate_source` is `provisional` and `base_version` is the current version of the expense. Otherwise no change (a stale confirmation). It does not raise a conflict. Original amounts never change. The new `rate_date` replaces the old one (none in the event removes it). |
 | `expense.items_assigned` | Tap-to-assign rows for an item split. Each row sets the weight of one member on the line with that `item_id` (0 removes, a new member goes last). Last writer wins for each line and member, by seq, so taps from several phones merge. It never raises a conflict. Rows for a line that no longer exists, or on an expense without an item split, change nothing; the version still moves. The fold derives the shares and the display rows; amount, payers, rate, and base amount never change. On a deleted expense the lines change and `deleted` stays true. 1 to 400 rows (`MAX_ITEM_ASSIGNMENTS_PER_EVENT`), each pair once. Every member must be a group member (I06). See 04 Algorithms 3.8. |
-| Item split line (M5-04) | `price` may be negative (a discount line). `quantity` (1 to 9,999) is optional and for display. `assignees` may be empty: the expense is then an open receipt (I21). `service` on the item inputs is optional; absent means 0. Old events stay valid. |
+| Item split line | `price` may be negative (a discount line). `quantity` (1 to 9,999) is optional and for display. `assignees` may be empty: the expense is then an open receipt (I21). `service` on the item inputs is optional; absent means 0. Old events stay valid. |
 | Open receipt (I21) | An item split with a line that has no member, or a member whose item subtotal is below 0. Its shares equal its payer lines, so it adds 0 to every balance and summaries skip it. It counts as soon as every line has a member. |
-| `settlement.rate_confirmed` | Same rule as `expense.rate_confirmed`, with the settled date. A settlement without `rate_source` (events from before M3-04) is never replaced. |
+| `settlement.rate_confirmed` | Same rule as `expense.rate_confirmed`, with the settled date. A settlement without `rate_source` (events from before rate dates existed) is never replaced. |
 | Confirmation rate date (RATE_DATE_IN_WINDOW) | A confirmation that applies and has a `rate_date` must name the entry date or a day up to 7 days before it (`MAX_RATE_LOOKBACK_DAYS`). Core rejects it otherwise. |
-| `rate_date` | Published date of the provider rate used: the expense or settled date, or the latest earlier published day (D12). Absent for a manual rate and in events from before M3-04. Optional, so old events stay valid. |
+| `rate_date` | Published date of the provider rate used: the expense or settled date, or the latest earlier published day (D12). Absent for a manual rate and in events from before rate dates existed. Optional, so old events stay valid. |
 | Settlement rate | A settlement in another currency follows the expense rule (BASE_MATCHES_RATE): `base_amount = convertMinor(amount, rate)`. In the base currency the rate is 1. |
 | `recurring` posts | Worker writes `expense.created` with `author_kind = system`. |
 | Import batch | Batch events may come in several pushes, mixed with other events. `import.committed` comes last. Rules below and in section 5b. |
@@ -370,7 +370,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 
 ### 4a. Payment handles (F11, D22)
 
-A handle is stored in `payment_handles` of `member.added` and `member.updated`. It is group data: every member can read it (see `07-privacy.md`). No event schema changed in M4.
+A handle is stored in `payment_handles` of `member.added` and `member.updated`. It is group data: every member can read it (see [06 Privacy](06-privacy.md)).
 
 | Provider | Stored value | Pattern (whole value) | Currencies | Result |
 |---|---|---|---|---|
@@ -383,7 +383,7 @@ A handle is stored in `payment_handles` of `member.added` and `member.updated`. 
 
 The tables are in `packages/core/src/payment/config.ts`. A member types a name only. A pasted link is refused.
 
-### 4b. Receipt assignment (F14, D21, M5-05)
+### 4b. Receipt assignment (F14, D21)
 
 ```mermaid
 stateDiagram-v2
@@ -448,7 +448,7 @@ sequenceDiagram
   C->>C: apply staged events in order. Batch is visible.
 ```
 
-Import commit work (security review M4-13, T1). Staged events are checked when they arrive only for type, sender, count, and bytes. The full checks run at the commit, for all staged events in one push. These bounds keep a commit that fails late from blocking the API.
+Import commit work (M4 security review, T1). Staged events are checked when they arrive only for type, sender, count, and bytes. The full checks run at the commit, for all staged events in one push. These bounds keep a commit that fails late from blocking the API.
 
 | Bound | Value | Over it |
 |---|---|---|
@@ -458,7 +458,7 @@ Import commit work (security review M4-13, T1). Staged events are checked when t
 | Charge order | `event_count` of every commit in a push before the transaction, the byte part just before the commit applies | A stored repeat of a commit gets its units back |
 | Commits in one push | More units than the smaller budget holds | 413 `batch_too_large`: the client splits the push |
 
-Receipt work (security review M5-13, U1). The fold derives the whole receipt for each `expense.items_assigned`, so the cost follows the receipt, not the event.
+Receipt work (M5 security review, U1). The fold derives the whole receipt for each `expense.items_assigned`, so the cost follows the receipt, not the event.
 
 | Bound | Value | Over it |
 |---|---|---|
@@ -483,7 +483,7 @@ Receipt work (security review M5-13, U1). The fold derives the whole receipt for
 | `BATCH_OPEN_LIMIT` | 422, `invalid` | The group has `quota.maxOpenBatchesPerGroup` open batches that are at most `quota.openBatchMaxAgeDays` old | Tell the member. Finish or roll back an open import first. Any member may roll it back. |
 | `rate_limited` | 429 | The commit budgets cannot pay for an `import.committed` now | Wait for `Retry-After`, then send the same commit again. |
 
-Abandoned batches are not removed. The events table is immutable by trigger (I01): only a group purge may delete rows. A clean up job would need a second delete path in the trigger. It would also make old logs differ between devices. So the bound is a cap, not a delete. A group has at most `maxOpenBatchesPerGroup` fresh open batches of at most 10,200 events and `maxBatchBytes`. Batches older than `openBatchMaxAgeDays` stop counting, so they never block an import for good. A `batch.rolled_back` from any member closes one. Closed events stay stored and count in the group quota (open item in 08 Handoff).
+Abandoned batches are not removed. The events table is immutable by trigger (I01): only a group purge may delete rows. A clean up job would need a second delete path in the trigger. It would also make old logs differ between devices. So the bound is a cap, not a delete. A group has at most `maxOpenBatchesPerGroup` fresh open batches of at most 10,200 events and `maxBatchBytes`. Batches older than `openBatchMaxAgeDays` stop counting, so they never block an import for good. A `batch.rolled_back` from any member closes one. Closed events stay stored and count in the group quota.
 
 ### 5c. Rollback of an import batch
 
@@ -540,8 +540,8 @@ flowchart TB
 | I17 | The sum of all balances in a group is 0. | core property test |
 | I18 | The stored shares of an expense equal the shares that its split method and inputs produce. | core |
 | I19 | A batch becomes visible only through an `import.committed` whose `event_count` equals its stored events. A batch has one author and one device and takes no event after its commit or rollback. | core |
-| I20 | A rate stored as `provider` by a member event equals the final `lockRate` rate of the server table for its date and currency pair (M3-14 S3). Worker posts lock from the same table. | API, core `checkProviderRate` |
-| I21 | An open receipt (an item split with a line that has no member, or a member below 0) keeps the receipt rules of I14, and its shares equal its payer lines, member by member, amounts and base amounts. A complete item split follows I18. | core (D21, M5-05) |
+| I20 | A rate stored as `provider` by a member event equals the final `lockRate` rate of the server table for its date and currency pair (M3 security review, S3). Worker posts lock from the same table. | API, core `checkProviderRate` |
+| I21 | An open receipt (an item split with a line that has no member, or a member below 0) keeps the receipt rules of I14, and its shares equal its payer lines, member by member, amounts and base amounts. A complete item split follows I18. | core (D21) |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

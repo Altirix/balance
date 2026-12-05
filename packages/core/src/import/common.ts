@@ -164,7 +164,7 @@ export function planMembers(
           issue('DUPLICATE_NAME', 'Two members will have the same name', null, m.column),
         );
       } else if (takenSkeletons.has(skeleton)) {
-        // Another script or a digit for a letter (security review M4-13, T17).
+        // Another script or a digit for a letter (M4 security review, T17).
         warnings.push(
           issue('LOOKALIKE_NAME', 'Two members will have names that look alike', null, m.column),
         );

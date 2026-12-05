@@ -1,6 +1,6 @@
 import type { RosterErrorCode } from '@balance/core';
 
-/** Strings of the Members screen (F06, unit M2-06). Merged into `en` as `members`. */
+/** Strings of the Members screen (F06). Merged into `en` as `members`. */
 export const members = {
   title: 'Members',
   loading: 'Loading members.',

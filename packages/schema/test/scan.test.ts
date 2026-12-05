@@ -142,7 +142,7 @@ describe('scan responses', () => {
     ).toBe(true);
   });
 
-  it('takes a total_mismatch with no difference, and refuses a difference out of range (M5-13 U10)', () => {
+  it('takes a total_mismatch with no difference, and refuses a difference out of range (M5 review, U10)', () => {
     const job = (warning: object) =>
       ScanJobResponse.safeParse({
         job_id: ID,

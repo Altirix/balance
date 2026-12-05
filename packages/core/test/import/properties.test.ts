@@ -57,7 +57,7 @@ function planCase(c: Case, file: SplitwiseFile, nextId = idSource()): ImportPlan
   );
 }
 
-describe('Splitwise import properties (M4-11)', () => {
+describe('Splitwise import properties', () => {
   it('after import each member balance per currency equals the total row and the column sum', () => {
     fc.assert(
       fc.property(caseArb, (c) => {

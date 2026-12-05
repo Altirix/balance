@@ -40,7 +40,7 @@ export async function recordSettlement(
   scope: ActionScope,
   payment: { from: string; to: string; amount: number; foreign?: ForeignPayment },
   now: Date = new Date(),
-  /** A fixed payment ID, for a form that already holds photos of the new payment (M3-10). */
+  /** A fixed payment ID, for a form that already holds photos of the new payment. */
   settlementId?: string,
 ): Promise<void> {
   const ctx = await contextOf(scope, now);

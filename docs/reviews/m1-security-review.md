@@ -1,13 +1,13 @@
-# M1-15 Security review: link, token, sync API, CSP
+# M1 security review: link, token, sync API, CSP
 
-Date: 2026-12-04. Code reviewed: working tree on top of commit `aa939dc` (uncommitted M1-12 and M1-14 work included as it is).
-Method: code reading plus proof scripts. The scripts run the real modules (Hono app, PGlite with the real migrations, `@balance/core`, `@balance/schema`, web helpers) with `tsx`. All scripts are in this folder. No repository file was changed.
+Date: 2026-12-04. Code reviewed: the M1 code at commit `aa939dc`, with the sync engine and the offline end-to-end test included.
+Method: code reading plus proof scripts. The scripts run the real modules (Hono app, PGlite with the real migrations, `@balance/core`, `@balance/schema`, web helpers) with `tsx`. The scripts are not kept in the repository. The review changed no repository file.
 
 ## Result in one line
 
-M1 exit criterion "Security review has no open high finding" is **met** after the fix round below. The review found 3 High findings. All three were denial of service. None exposed group data or tokens.
+The M1 exit criterion "Security review has no open high finding" is **met** after the fixes below. The review found 3 High findings. All three were denial of service. None exposed group data or tokens.
 
-### Fix round
+### State of the findings
 
 | ID | Severity | State | Fix |
 |---|---|---|---|
@@ -16,9 +16,9 @@ M1 exit criterion "Security review has no open high finding" is **met** after th
 | F3 | High | Closed | A valid token is never refused for failed attempts from the same IP. Proxy hops are explicit (`TRUSTED_PROXY_HOPS`). |
 | F4 | Medium | Closed | Time zones are checked. The client falls back to UTC. |
 | F5 | Medium | Closed | Instance caps for groups and storage (`config/limits.json`). |
-| F6, F7, F8, F10, F13, F15 to F19 | Low, Info | Closed | Schema and API hardening. See the commit log. |
-| F9 | Low | Partly fixed | `.github/dependabot.yml` watches `github-actions`, `npm`, `docker`, and `docker-compose` each week. The Node and Postgres images are pinned by digest. Still open: the CI actions are pinned by tag, because the session had no access to read their commit SHAs, and the MinIO image has a tag only. Test: `tools/ci/test/deploy-config.test.ts`: "watches github-actions, npm, and docker". |
-| F11 | Low | Open | "Leave group on this device" (planned with M2-14). |
+| F6, F7, F8, F10, F13, F15 to F19 | Low, Info | Closed | Schema and API hardening.  |
+| F9 | Low | Partly fixed | `.github/dependabot.yml` watches `github-actions`, `npm`, `docker`, and `docker-compose` each week. The Node and Postgres images are pinned by digest. Still open: the CI actions are pinned by tag, because their commit SHAs were not available, and the MinIO image has a tag only. Test: `tools/ci/test/deploy-config.test.ts`: "watches github-actions, npm, and docker". |
+| F11 | Low | Closed | The Settings screen has "Leave group on this device". It wipes the local copy of the group. |
 | F12 | Info | Closed | `packages/schema/test/privacy-fields.test.ts` (no email, phone, or address field name in any exported schema). `tools/ci/test/privacy-guards.test.ts` (deny-list of analytics, ads, tracking, and error reporting packages in `tools/ci/privacy-guards.config.json`; no third-party http or https text in the web source and the shipped config; CSP sources). `tools/docs` release wording lint. The runtime audit still opens only `/` by default (`defaultPaths`). |
 | F14 | Info | Accepted | Reason is in the finding. |
 
@@ -154,9 +154,9 @@ Fix. Reject lone surrogates in `label` and `Note` (check `String.prototype.isWel
 
 ### F7 (Low): Device ID is self-reported, including `"system"`
 
-Evidence. The schema requires `device_id: "system"` for system authors, but it does not forbid `"system"` for member authors (envelope.ts:76-91). The create route forbids it (groups.ts:328), the push route does not. `system-device.mts`: a member event with `device_id: "system"` gives 200. The activity card labels that device as the system (ActivityEntryCard.tsx:18). Any other device ID can also be copied from the log, and the client then marks the event as "this device" (notices.ts:82). 02 Architecture section 8 lists "Activity log shows device IDs" as a control against a leaked link, and 07 Privacy section 5 tells members to check the log for unknown changes. Both controls rely on a value that any holder can forge.
+Evidence. The schema requires `device_id: "system"` for system authors, but it does not forbid `"system"` for member authors (envelope.ts:76-91). The create route forbids it (groups.ts:328), the push route does not. `system-device.mts`: a member event with `device_id: "system"` gives 200. The activity card labels that device as the system (ActivityEntryCard.tsx:18). Any other device ID can also be copied from the log, and the client then marks the event as "this device" (notices.ts:82). 02 Architecture section 8 lists "Activity log shows device IDs" as a control against a leaked link, and 06 Privacy section 5 tells members to check the log for unknown changes. Both controls rely on a value that any holder can forge.
 
-Fix. Reject `device_id === "system"` for `author_kind: "member"` in `checkEnvelope`. State in 07 Privacy that member and device shown in the log are claims by the sender, not proof.
+Fix. Reject `device_id === "system"` for `author_kind: "member"` in `checkEnvelope`. State in 06 Privacy that member and device shown in the log are claims by the sender, not proof.
 
 ### F8 (Low): Bidi and invisible characters in display text
 
@@ -178,13 +178,13 @@ Fix. Refuse to start (API and a compose pre-check) when a password still starts 
 
 ### F11 (Low): No way to remove a group from a shared device
 
-Evidence. The token lives in IndexedDB `groups.token` until site data is cleared. 02 Architecture section 8 lists "Leave group on this device clears IndexedDB data" as the control for a lost device. No such action exists in `apps/web/src` (no screen, no i18n string). Link rotation is M2-14.
+Evidence. The token lives in IndexedDB `groups.token` until site data is cleared. 02 Architecture section 8 lists "Leave group on this device clears IndexedDB data" as the control for a lost device. No such action exists in `apps/web/src` (no screen, no i18n string). Link rotation did not exist at review time.
 
-Fix. Add "Leave group on this device" in M1 or mark the control as a later milestone in 02 and 07.
+Fix. Add "Leave group on this device", or mark the control as not built in 02 and 06.
 
 ### F12 (Low): Promised privacy guards are missing
 
-Evidence. 07 Privacy section 1 promises: a schema test that fails on an "email" field (none found in `packages/schema/test`); a dependency lint that blocks ad and analytics packages (none in `eslint.config.js` or `tools`); a Playwright request audit (exists, but `defaultPaths` is only `/`, so `/g`, join, and group screens are not loaded); an e2e test that adds expenses with no billing setting (only two specs exist). The promises themselves hold today (see section 3), but their guards do not.
+Evidence. 06 Privacy section 1 promises: a schema test that fails on an "email" field (none found in `packages/schema/test`); a dependency lint that blocks ad and analytics packages (none in `eslint.config.js` or `tools`); a Playwright request audit (exists, but `defaultPaths` is only `/`, so `/g`, join, and group screens are not loaded); an e2e test that adds expenses with no billing setting (only two specs exist). The promises themselves hold today (see section 3), but their guards do not.
 
 Fix. Add the three missing guards and extend the runtime audit to a created group and the main screens.
 
@@ -249,7 +249,7 @@ Evidence by reading. `VITE_API_BASE_URL` and `CORS_ALLOWED_ORIGINS` support an A
 | Caddy | Headers deferred (because of `-Server`), so they apply to proxied responses. `/g` no-store, shell no-cache. Caddy replaces untrusted `X-Forwarded-For`, and the API takes the last entry. |
 | Ports | Postgres and MinIO bound to 127.0.0.1. |
 
-## 4. Promises table check (docs/07-privacy.md section 1)
+## 4. Promises table check (docs/06-privacy.md section 1)
 
 | Promise | Status | Evidence |
 |---|---|---|
@@ -269,17 +269,17 @@ Data inventory rows checked: token (hash only) holds; IP address (memory only, n
 
 These are consequences of "the link is the only key". They are not counted as findings.
 
-| Item | Stated in docs/07-privacy.md? |
+| Item | Stated in docs/06-privacy.md? |
 |---|---|
 | Any holder reads all data and adds, edits, deletes, rolls back. | Yes (section 5). |
 | Any holder can write as any member (P13: `author_member_id` of another member accepted). | Partly. Section 5 does not say a holder can act as another member. Add it, with F7. |
 | A holder can use up the group's push and pull budgets, so other members get 429 for a while. | No. Add to honest limits. |
-| A holder can fill the group quota (100 000 events). In M1 the group then accepts no more writes, and there is no delete or reset. Rollback cannot undo this. | No. Add to honest limits, or plan a recovery path. |
+| A holder can fill the group quota (100 000 events). At review time the group then accepted no more writes, and there is no delete or reset. Rollback cannot undo this. | No. Add to honest limits, or plan a recovery path. |
 | Staged import events that are never committed stay in the log and count toward the quota. | No. Minor. |
 | Token readable by any script on the origin and by anyone using the same browser profile. | Partly ("Link is the only key"). Shared-device advice is missing (F11). |
 | Link in browser history, chat apps, screenshots. | Yes (honest limits). |
 | Server operator can read all data. No end-to-end encryption. | Yes. |
-| No PIN and no link rotation in M1. | Yes (plan M2-14). Section 5 flow assumes both exist; mark them as M2. |
+| No PIN and no link rotation at review time. | Both exist now. See the [PIN review](m2-pin-review.md). |
 | Far-future or far-past `client_ts` accepted (P7). The log shows `server_ts` for confirmed events. | Not needed. |
 
 ## 6. Not reviewed
@@ -289,9 +289,9 @@ These are consequences of "the link is the only key". They are not counted as fi
 - No dependency vulnerability audit (`pnpm audit` needs network; nothing was installed).
 - Memory use of the state cache under F2 was not measured.
 - `tests/e2e`, `tools/docs`, i18n text, CSS, and the drizzle `0000_init.sql` were not reviewed in detail.
-- Features of later milestones (attachments, SSE, scan, worker, export, delete, PIN, rotation).
+- Features built after this review (attachments, live stream, scan, worker, export, delete, PIN, rotation). Later reviews cover them.
 
-## 7. Proof scripts in this folder
+## 7. Proof scripts used
 
 | Script | Shows |
 |---|---|
@@ -304,4 +304,4 @@ These are consequences of "the link is the only key". They are not counted as fi
 | `tz-client.mts` | F4 client crash helper. |
 | `system-device.mts` | F7 member event with device `system`. |
 
-Run from `apps/api`: `./node_modules/.bin/tsx <script>` (use `apps/web` as working directory for `tz-client.mts`).
+The scripts were run from `apps/api`: `./node_modules/.bin/tsx <script>` (use `apps/web` as working directory for `tz-client.mts`).

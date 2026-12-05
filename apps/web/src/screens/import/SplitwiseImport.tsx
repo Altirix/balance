@@ -44,7 +44,7 @@ type Phase =
   | { name: 'done'; job: ImportJob };
 
 /**
- * Splitwise import wizard (F13, M4-09, docs/05 flow k): choose file, match members, rates (only
+ * Splitwise import wizard (F13, docs/05 flow k): choose file, match members, rates (only
  * when the file has other currencies), preview, import, done. It works inside the current group.
  * Parse and plan run in a worker. The batch goes through the outbox, and the done screen opens
  * only after the commit event is accepted.

@@ -46,7 +46,7 @@ async function rateOf(date: string, quote: string): Promise<string | undefined> 
   return row?.rate;
 }
 
-describe('rate plausibility band (security review M3-14, S12)', () => {
+describe('rate plausibility band (M3 security review, S12)', () => {
   it('keeps a quote that moves less than the factor, in both directions', async () => {
     await seed('2026-12-01', { USD: '1.10', GBP: '0.85' });
     const { log, lines } = logs();

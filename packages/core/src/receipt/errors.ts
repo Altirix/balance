@@ -1,5 +1,5 @@
 /**
- * Error codes of the receipt helpers (M5-04, M5-05). Split rule failures keep their SplitError
+ * Error codes of the receipt helpers. Split rule failures keep their SplitError
  * codes; these are the steps around them.
  * - `RECEIPT_CURRENCY_UNKNOWN`: the scan currency is not in the core currency table.
  * - `RECEIPT_AMOUNT_INVALID`: an amount is not an integer in the money range, or has the wrong sign.

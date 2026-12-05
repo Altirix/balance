@@ -40,37 +40,26 @@ This file is the source of truth. All other documents obey it.
 
 ## 3. Feature IDs
 
-| ID | Feature | Phase |
+| ID | Feature | Status |
 |---|---|---|
-| F01 | Group link, no accounts | M1 |
-| F02 | Debt simplification | M1 |
-| F03 | Flexible splits (equal, exact, percent, weight, item) | M1 |
-| F04 | Multi-currency with automatic rates | M3 |
-| F05 | Recurring bills | M2 |
-| F06 | Dynamic roster (join and leave dates) | M2 |
-| F07 | Presets (default splits) | M2 |
-| F08 | Activity log and rollback | M1 log, M2 rollback |
-| F09 | Receipt and photo attachments | M3 |
-| F10 | Offline and PWA | M1 shell, M3 full sync |
-| F11 | Payment deep links | M4 |
-| F12 | Partial settlements | M1 |
-| F13 | Export (CSV, PDF, JSON) and Splitwise import | M4 |
-| F14 | AI receipt scan | M5 |
-| F15 | Category and spending summaries | M2 |
-| F16 | Privacy and ad-free guarantee | M1, then always |
+| F01 | Group link, no accounts | Built |
+| F02 | Debt simplification | Built |
+| F03 | Flexible splits (equal, exact, percent, weight, item) | Built |
+| F04 | Multi-currency with automatic rates | Built |
+| F05 | Recurring bills | Built |
+| F06 | Dynamic roster (join and leave dates) | Built |
+| F07 | Presets (default splits) | Built |
+| F08 | Activity log and rollback | Built |
+| F09 | Receipt and photo attachments | Built |
+| F10 | Offline and PWA | Built |
+| F11 | Payment deep links | Built |
+| F12 | Partial settlements | Built |
+| F13 | Export (CSV, PDF, JSON) and Splitwise import | Built |
+| F14 | AI receipt scan | Built |
+| F15 | Category and spending summaries | Built |
+| F16 | Privacy and ad-free guarantee | Built |
 
-## 4. Phases
-
-| Phase | Name | Result |
-|---|---|---|
-| M0 | Foundation | Repository, core package, event log, CI |
-| M1 | Core | Share a link, add expenses, see transfers, settle |
-| M2 | Household | Roster, presets, recurring bills, rollback, summaries |
-| M3 | Travel | Currencies, full offline sync, attachments |
-| M4 | Switch and settle | Payment links, export, Splitwise import |
-| M5 | Smart | Receipt scan on a local GPU with item assignment |
-
-## 5. Architecture decisions
+## 4. Architecture decisions
 
 | # | Topic | Decision | Reason |
 |---|---|---|---|
@@ -108,7 +97,7 @@ This file is the source of truth. All other documents obey it.
 | D32 | Export | CSV, the print summary, and the JSON copy are made on the device. The PDF is a print page (`/more/export/print`) that the browser prints with "Save as PDF". No PDF library is added. A JSON restore always makes a new group and sends the history through the normal push path. Photos are not in the file, only their details. | No new dependency, no request to a server, and the server stays the judge of every event. |
 | D33 | On-device receipt scan | The default scan reads the receipt on the device. An OCR engine in the browser (Tesseract compiled to WebAssembly) finds the text lines. The pure text parser in core (`parseReceiptText`) turns them into the same draft as the server scan, so the review screen is the same. English only at first; a new language is one keyword table and its tests. The server GPU scan (D20) stays optional: the app uses it when the operator enabled it. On the on-device path the image never leaves the device. One new dependency, the OCR engine, with its files served from the app's own origin. The content security policy gains `wasm-unsafe-eval`. | Every instance can scan, also without a GPU. Better privacy. No cost for each scan. |
 
-## 6. Recommended stack
+## 5. Recommended stack
 
 | Layer | Choice |
 |---|---|
@@ -124,7 +113,7 @@ This file is the source of truth. All other documents obey it.
 | Deploy | Docker Compose. Each config in its own file. |
 | Test | Vitest, fast-check (property tests for money), Playwright |
 
-## 7. Closed and open decisions
+## 6. Closed and open decisions
 
 | # | Question | Status | Decision |
 |---|---|---|---|
@@ -132,18 +121,9 @@ This file is the source of truth. All other documents obey it.
 | O2 | Funding without ads or paywalls | Closed | Donations. The local scan has no cost for each scan. A quota protects GPU time. |
 | O3 | Inactive group retention | Closed | Delete after 24 months with a warning banner |
 | O4 | End-to-end encryption | Closed | Not in v1. It blocks server recurring bills and scan. |
-| O5 | Second rate provider | Open | Select in M3 |
+| O5 | Second rate provider | Open | None chosen yet. Frankfurter is the only provider. |
 | O6 | Frontend framework | Closed | React |
 | O7 | Base currency change after group creation | Closed | Not in v1 |
 | O8 | Receipt images go to an external vision model provider | Closed | No. The scan uses a local GPU (D20). |
-| O10 | Local vision model and runtime | Open | Ollama with an OpenAI-compatible API. Model set in `config/scan.env`. Select the model in M5 by a test on real receipts. |
+| O10 | Local vision model and runtime | Open | Ollama with an OpenAI-compatible API. Model set in `config/scan.env`. Choose the model with a test on real receipts (`tests/eval`). |
 | O9 | Log snapshots for fast first load of large groups | Closed | Add when a group passes 5,000 events |
-
-## 8. Agent model rule for work units
-
-| Model | Use for | Examples |
-|---|---|---|
-| Fable | Orchestration, decisions, final review | Plans, merges, conflict resolution between units |
-| Opus | Work where an error costs money or data | `packages/core` algorithms, sync and conflict logic, security review, data migrations |
-| Sonnet | Standard feature work | UI screens, API endpoints, importers, exporters, tests |
-| Haiku | Mechanical work | Scaffolding, config files, fixtures, category lists, diagram lint, text checks |

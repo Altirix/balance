@@ -34,7 +34,7 @@ export function addExpense(
   who: Who,
   payload: ExpenseCreatedPayload,
   db: BalanceDb = getDb(),
-  /** A fixed expense ID, for a form that already holds photos of the new expense (M3-10). */
+  /** A fixed expense ID, for a form that already holds photos of the new expense. */
   expenseId?: string,
 ): Promise<ClientEvent> {
   return queue(

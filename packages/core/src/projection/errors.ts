@@ -4,7 +4,7 @@
  * BASE_MATCHES_RATE: the base amounts follow from the stored rate (04 Algorithms section 4.3),
  * and RATE_DATE_IN_WINDOW: the rate date of a rate confirmation is the entity date or an earlier
  * day within the look-back window (04 Algorithms section 4.5). I21 is the open receipt rule:
- * an item split whose assignment is not complete has shares equal to its payer lines (M5-05).
+ * an item split whose assignment is not complete has shares equal to its payer lines.
  */
 export type InvariantId =
   | 'I04'

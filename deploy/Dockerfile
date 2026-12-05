@@ -2,7 +2,7 @@
 #   docker compose -f deploy/compose.yaml build
 # Targets: api, worker, web. See deploy/README.md.
 #
-# This file was written without a Docker daemon. It was never built. See "Not tested" in
+# No Docker daemon was available when this file was written. It was never built. See "Not tested" in
 # deploy/README.md.
 #
 # The base images are pinned by digest (F9). The tag after the name is for people to read, the
@@ -55,7 +55,7 @@ COPY packages/core packages/core
 COPY apps/web apps/web
 RUN pnpm --filter @balance/web build
 
-# ---- api: no build step, the API runs TypeScript through tsx (see docs/09, section 10) ----
+# ---- api: no build step, the API runs TypeScript through tsx (see docs/02-architecture.md) ----
 FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production
 COPY --from=deps-api /app /app

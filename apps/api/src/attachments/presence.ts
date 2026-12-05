@@ -12,11 +12,11 @@ export const ATTACHMENT_MISSING_REASON =
 /** Fixed reason of a push result for an `attachment.added` over the photo limit of its owner. */
 export const ATTACHMENT_LIMIT_REASON = `An expense or settlement holds at most ${MAX_ATTACHMENTS_PER_OWNER} photos.`;
 
-/** Fixed reason of a push result for an `attachment.added` inside an import batch (M5-13 U5). */
+/** Fixed reason of a push result for an `attachment.added` inside an import batch (M5 review, U5). */
 export const ATTACHMENT_IN_BATCH_REASON = 'An import batch holds no photos.';
 
 /**
- * True when `e` is an `attachment.added` inside an import batch (security review M5-13, U5). An
+ * True when `e` is an `attachment.added` inside an import batch (M5 security review, U5). An
  * import holds no photos, and staged events are not counted by the photo limit, so the server
  * refuses them (push code `BATCH_INVALID`). An API rule, like the photo limit.
  */
@@ -42,7 +42,7 @@ function ownerPhotos(state: ProjectionState, ownerType: string, ownerId: string)
  * photos that are not removed:
  * - an `attachment.added`;
  * - an `entity.rolled_back` of a removed attachment to a version where it was not removed, which
- *   brings the photo back (security review M5-13, U5).
+ *   brings the photo back (M5 security review, U5).
  * `state` is the working state of the push, so photos added earlier in the same push count. This
  * is an API rule, not a projection rule: a fold must still read a log that an older server
  * accepted. Staged batch events are not counted: the server refuses a photo in a batch
@@ -75,7 +75,7 @@ function fileOf(e: ClientEvent): { id: string; sha256: string } | null {
 /**
  * IDs of the `attachment.added` events in `clientEvents` whose file the group does not hold: no
  * ledger row of the group has the attachment ID (the entity ID of the event) with the same
- * SHA-256 (security review M3-14, S5). Run it inside the append transaction, after the group row
+ * SHA-256 (M3 security review, S5). Run it inside the append transaction, after the group row
  * lock: the orphan clean up takes the same lock before it deletes a row, so a file that is found
  * here stays until the event is committed, and the clean up then keeps it.
  */

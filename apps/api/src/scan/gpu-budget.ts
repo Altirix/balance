@@ -7,7 +7,7 @@ export interface GpuBudgetVerdict {
 }
 
 /**
- * GPU seconds for each client IP key (M5-13 U2). A bucket of `budget.max` seconds that refills
+ * GPU seconds for each client IP key (M5 review, U2). A bucket of `budget.max` seconds that refills
  * evenly over `budget.windowSeconds`. Unlike a rate limiter, the cost is known only after the
  * work: `charge` takes the seconds a job ran and may leave the bucket below zero. A key may start
  * a job while its bucket holds more than zero, so the debt of a long job delays the next one.

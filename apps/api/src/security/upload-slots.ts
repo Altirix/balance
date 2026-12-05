@@ -5,7 +5,7 @@ import { createWorkGate } from './work-gate';
 export type UploadSlotLimits = Pick<LimitsConfig['upload'], 'maxInFlight' | 'maxInFlightPerIp'>;
 
 /**
- * Caps attachment bodies that are read and held at once (security review M3-14, S1). In memory,
+ * Caps attachment bodies that are read and held at once (M3 security review, S1). In memory,
  * for each process. Each body is held up to `MAX_ATTACHMENT_BYTES` until the upload ends, so the
  * slots bound upload memory for the whole process and for one client IP key.
  */

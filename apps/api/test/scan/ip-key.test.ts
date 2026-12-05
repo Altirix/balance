@@ -4,7 +4,7 @@ import { normalizeIp } from '../../src/security/rate-limit';
 
 const key = (ip: string): string => scanIpKey(normalizeIp(ip) ?? 'none');
 
-describe('scanIpKey (M5-13 U2)', () => {
+describe('scanIpKey (M5 review, U2)', () => {
   it('keys IPv6 by /56 for the scan', () => {
     // 256 /64 networks of one /56 are one key.
     expect(key('2001:db8:1:200::1')).toBe('2001:db8:1:200::/56');

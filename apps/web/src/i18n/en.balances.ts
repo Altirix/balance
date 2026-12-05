@@ -1,4 +1,4 @@
-/** Strings for the balances and settle up screens (unit M1-10). Merged into `en` as `balances`. */
+/** Strings for the balances and settle up screens. Merged into `en` as `balances`. */
 
 const home = {
   yourBalance: 'Your balance',

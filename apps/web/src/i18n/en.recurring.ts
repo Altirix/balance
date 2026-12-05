@@ -1,4 +1,4 @@
-/** Strings of the recurring bill screens (F05, unit M2-08). */
+/** Strings of the recurring bill screens (F05). */
 export const recurring = {
   title: 'Recurring bills',
   loading: 'Loading recurring bills.',

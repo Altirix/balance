@@ -1,9 +1,9 @@
-/** Constants of the receipt scan (M5-06, F14). One place, so no number is repeated in code. */
+/** Constants of the receipt scan (F14). One place, so no number is repeated in code. */
 
 /** Route of the scan screen. It starts at the capture view and ends at the review view. */
 export const SCAN_ROUTE = '/group/scan';
 
-/** Route of the assign screen of a receipt (02 Architecture 5h, built by M5-07). */
+/** Route of the assign screen of a receipt (02 Architecture 5h). */
 export function receiptAssignPath(expenseId: string): string {
   return `/group/expenses/${encodeURIComponent(expenseId)}/assign`;
 }

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "playwright test"
+    "test": "playwright test",
+    "screenshots": "playwright test -c screenshots/playwright.config.ts"
   },
   "devDependencies": {
     "@balance/api": "workspace:*",

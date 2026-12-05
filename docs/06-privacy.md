@@ -1,22 +1,22 @@
-# 07 Privacy
+# 06 Privacy
 
 This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8, O10).
 
 ## 1. The guarantee
 
-| Promise | How we enforce it | Ships in |
-|---|---|---|
-| No accounts | No user table in the schema. Access uses a 128-bit group link. The server stores only its hash (D01). | M1 |
-| No email | No email field in any Zod schema. A schema test fails if a field name contains "email". | M1 |
-| No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. | M1 |
-| No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. | M0 |
-| No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. | M1 |
-| Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files come from the app's own origin (about 7 MB, once). No third party is contacted. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved, the member starts over, the member leaves the group on this device, or the group is deleted. "Back" keeps it until the tab closes. | M5 |
-| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code is built and the M5 security review is closed. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. | M5 |
-| No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. | M1 |
-| Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. | M4 |
-| Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. | M4 |
-| Abandoned groups do not stay forever | A group with no member activity for 24 months is deleted, after a 30 day warning in the app (O3). | M4 |
+| Promise | How we enforce it |
+|---|---|
+| No accounts | No user table in the schema. Access uses a 128-bit group link. The server stores only its hash (D01). |
+| No email | No email field in any Zod schema. A schema test fails if a field name contains "email". |
+| No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. |
+| No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. |
+| No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. |
+| Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files come from the app's own origin (about 7 MB, once). No third party is contacted. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved, the member starts over, the member leaves the group on this device, or the group is deleted. "Back" keeps it until the tab closes. |
+| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code has a closed security review. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. |
+| No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. |
+| Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. |
+| Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. |
+| Abandoned groups do not stay forever | A group with no member activity for 24 months is deleted, after a 30 day warning in the app (O3). |
 
 ## 2. Data inventory
 
@@ -126,7 +126,7 @@ flowchart TD
 | No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Review after v1. |
 | Server operator access | A self-hoster or host admin with database access can read events. | Self-host is possible. Licence per O1. |
 | IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | Compose files disable reverse proxy access logs by default. |
-| Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation (M2-14) exist. |
+| Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation exist. |
 | A link holder can set a PIN | A holder of a leaked link with no PIN set can set a PIN and lock out members who have no grant. | Same trust as today: a holder can already change all data. The operator can clear `pin_hash`. |
 | Wrong PINs can block new devices for a while | A holder of a leaked link can use up the group PIN budgets (wrong PINs and PIN checks). Devices that already entered the PIN are not affected. | A member with a grant rotates the link. That refills the group budgets. |
 | Grant device ID is a claim | The server keeps the device ID of a grant as information only. Grants are keyed by their hash, so a claimed device ID cannot replace another device's grant. At the grant cap a PIN holder can push out the oldest grants, slowly, under the PIN check budget. | A member changes the PIN or rotates the link. |

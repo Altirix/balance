@@ -52,7 +52,7 @@
     "maxInstanceStorageBytes": 10737418240,
     "_maxInstanceStorageBytes": "Optional. Most counted event bytes on the instance, 10 GiB. Attachment files are not part of it (see maxInstanceAttachmentBytes). Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create or a push that adds events. Reads and uploads keep working. Set it, together with maxInstanceAttachmentBytes, below your disk size.",
     "maxInstanceAttachmentBytes": 10737418240,
-    "_maxInstanceAttachmentBytes": "Optional. Most attachment file bytes on the instance, 10 GiB, counted from the stored file sizes. Approximate in the same way as maxInstanceStorageBytes. Over it gives 413 instance_full for a new attachment upload only: pushes of events, reads, downloads, and a repeat of a stored upload keep working (security review M3-14, S2).",
+    "_maxInstanceAttachmentBytes": "Optional. Most attachment file bytes on the instance, 10 GiB, counted from the stored file sizes. Approximate in the same way as maxInstanceStorageBytes. Over it gives 413 instance_full for a new attachment upload only: pushes of events, reads, downloads, and a repeat of a stored upload keep working (M3 security review, S2).",
     "maxAttachmentsPerGroup": 500,
     "_maxAttachmentsPerGroup": "Optional. Most attachment files in one group. Over it gives 413 quota_exceeded. A repeat of a stored upload still gives 200.",
     "maxAttachmentBytesPerGroup": 52428800,
@@ -80,7 +80,7 @@
     "maxPerInstance": 2000,
     "_max": "Most open streams for each group, for each client IP, and for this API process. The stream caps key an IPv6 address by its /56.",
     "maxPerIpPerGroup": 4,
-    "_maxPerIpPerGroup": "Optional. Most open streams of one group from one client IP (an IPv4 address or an IPv6 /56), so one link holder alone cannot fill the group cap (security review M3-14, S7). Devices behind one shared address beyond this pull on a timer instead.",
+    "_maxPerIpPerGroup": "Optional. Most open streams of one group from one client IP (an IPv4 address or an IPv6 /56), so one link holder alone cannot fill the group cap (M3 security review, S7). Devices behind one shared address beyond this pull on a timer instead.",
     "openPerIp": { "max": 60, "windowSeconds": 60 },
     "_openPerIp": "Stream opens for each client IP (token bucket). It has its own bucket, so it never uses the pull budget.",
     "heartbeatSeconds": 25,
@@ -123,7 +123,7 @@
     "_maxDueSharePercent": "Optional. When at least 5 groups and more than this percent of the live groups are due for deletion at once, the worker deletes none in that tick and logs due_share. A clock that jumped ahead makes many groups due together. Check the clocks, then raise the value for one run if the groups are truly inactive. 100 turns the check off."
   },
   "scan": {
-    "_doc": "Optional section. The GPU budget of the receipt scan (M5, D20). It applies only when the scan is on (config/scan.env). Jobs and images live in memory of one API process and are lost on restart. Run one API process, or use sticky routing (deploy/README.md). The runtime settings (URL, model, timeout, queue length, concurrency) are in config/scan.env, not here.",
+    "_doc": "Optional section. The GPU budget of the receipt scan (D20). It applies only when the scan is on (config/scan.env). Jobs and images live in memory of one API process and are lost on restart. Run one API process, or use sticky routing (deploy/README.md). The runtime settings (URL, model, timeout, queue length, concurrency) are in config/scan.env, not here.",
     "perGroupPerDay": 20,
     "_perGroupPerDay": "Scans for each group in one day (a token bucket that refills evenly over 24 hours, so a group can use all of it at once). Over it gives 429 scan_quota_exceeded with Retry-After. The count is in memory and resets on restart. A scan that failed because the runtime was not reachable gives its place back. Most 10000.",
     "perIp": { "max": 20, "windowSeconds": 3600 },
@@ -156,7 +156,7 @@
     "_gpuSecondsPerIp": "GPU seconds for each client IP key (IPv4 address, or IPv6 /56). Each job takes the seconds it ran when it ends. An empty bucket gives 429 rate_limited with Retry-After to new scans of that key. Queued jobs run in turn across IP keys, so one key never holds the whole queue."
   },
   "rateFetch": {
-    "_doc": "Optional section. Settings of the worker rate job (security review M3-14, S12).",
+    "_doc": "Optional section. Settings of the worker rate job (M3 security review, S12).",
     "maxDailyMoveFactor": 1.5,
     "_maxDailyMoveFactor": "Plausibility band. A published rate whose ratio to the last stored day of the same currency is above this factor, or below its inverse, is not stored. The worker logs rate refused with the currency code and the date, and the previous day stays. The first day of a currency has no band. A real jump (a devaluation) is refused for two daily runs. On the third refused day in a row that agrees with the other two, the worker accepts it as the new reference and logs rate band re-anchored. Raise this value for one run to accept it sooner. Above 1, at most 1000000 (which turns the band off)."
   }

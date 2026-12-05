@@ -189,7 +189,7 @@ export function SyncNotices() {
           <p className="update-banner__text" role="alert">
             {s.linkInvalid}
           </p>
-          {/* Held state recovery (M2-14): paste the new link; the outbox stays and syncs after. */}
+          {/* Held state recovery: paste the new link; the outbox stays and syncs after. */}
           {groupId === undefined ? null : <NewLinkForm groupId={groupId} />}
         </div>
       ) : null}

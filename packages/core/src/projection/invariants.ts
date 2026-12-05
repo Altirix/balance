@@ -17,7 +17,7 @@ import { itemAssignmentIssue, openReceiptError } from '../split/item';
 import { PERCENT_SPLIT_TOTAL } from './constants';
 import type { InvariantViolation } from './errors';
 
-/** What `itemShareOutcome` gave for one item split at one amount (security review M5-13, U1). */
+/** What `itemShareOutcome` gave for one item split at one amount (M5 security review, U1). */
 export interface KnownItemShareOutcome {
   /** The split object the outcome is for. Used only when it is the very split of the expense. */
   readonly split: Split;
@@ -31,7 +31,7 @@ export interface ExpenseInvariantOptions {
   /** Group base currency. When it equals the expense currency, base amounts equal amounts (I12). */
   readonly baseCurrency?: string;
   /**
-   * The outcome of the item split of this expense, when the caller just derived it (M5-13 U1:
+   * The outcome of the item split of this expense, when the caller just derived it (M5 review, U1:
    * one breakdown for each event). Ignored unless its split is the same object and its amount
    * the same number as the expense's.
    */
@@ -178,7 +178,7 @@ export function validateExpenseInvariants(
 }
 
 /**
- * I21 or SHARES_MATCH_SPLIT for an item split, from one breakdown (M5-13 U1): the same verdicts
+ * I21 or SHARES_MATCH_SPLIT for an item split, from one breakdown (M5 review, U1): the same verdicts
  * as `isOpenReceipt`, then `validateOpenReceipt` or `validateSharesMatchSplit`.
  */
 function validateItemSplit(
@@ -206,7 +206,7 @@ function validateItemSplit(
 }
 
 /**
- * True for an open receipt (I21, M5-05): an item split with an assignment issue (a line with no
+ * True for an open receipt (I21): an item split with an assignment issue (a line with no
  * member, or a member whose item subtotal is below 0). Malformed item inputs are not open: they
  * fail SHARES_MATCH_SPLIT.
  */
@@ -252,7 +252,7 @@ function openReceiptViolations(
 
 /**
  * Checks SHARES_MATCH_SPLIT: the stored shares equal `computeShares` of the amount and split,
- * member by member, in any order. Only original amounts; base amounts come with M3.
+ * member by member, in any order. Only original amounts; base amounts come with the currency step.
  * Group membership (I06) is checked by the caller, and active periods never are (D14).
  */
 export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): InvariantViolation[] {

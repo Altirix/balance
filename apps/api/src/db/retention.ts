@@ -73,7 +73,7 @@ export async function deletionPlannedOn(
 
 /**
  * "Keep group" (O3): counts as activity, so the group leaves the warning period. Runs under the
- * group row lock with the credential check of every write (M2-14 R2). Changes nothing when the
+ * group row lock with the credential check of every write (PIN review, R2). Changes nothing when the
  * group is not in the warning period: the app offers the action only then, and the server stores
  * no other access time. Returns the planned date afterwards (null). Throws like a push for
  * changed credentials or a deleted group.

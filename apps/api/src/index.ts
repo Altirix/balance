@@ -7,7 +7,7 @@ export { parseLimits } from './config';
 export type { LimitsConfig } from './config';
 export { dbSchema, type Database } from './db/client';
 export { MIGRATIONS_FOLDER } from './db/migrate';
-// Live update streams (M3-06): the harness passes a hub with a PGlite LISTEN source.
+// Live update streams: the harness passes a hub with a PGlite LISTEN source.
 export { HEAD_NOTIFY_CHANNEL, parseHeadNotice } from './db/head-notify';
 export {
   createSourceHeadListener,
@@ -16,7 +16,7 @@ export {
   type ListenSource,
 } from './sync/head-listener';
 export { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
-// Receipt scan (M5): the harness injects a fake runtime. The evaluation script (tests/eval) uses
+// Receipt scan: the harness injects a fake runtime. The evaluation script (tests/eval) uses
 // the adapter, the prompt, and the output reader that the API uses.
 export { createOpenAiRuntime, ScanRuntimeError } from './scan/runtime';
 export type { ScanImage, ScanRuntime } from './scan/runtime';

@@ -73,7 +73,7 @@ export interface ScanServiceOptions {
 }
 
 /**
- * The scan queue and job table (M5-01, M5-03). Memory only, in this process: nothing here is
+ * The scan queue and job table. Memory only, in this process: nothing here is
  * written to the database, to object storage, or to a log. A job holds its image while it is
  * queued or running, and the draft after that. The image is dropped as soon as the inference
  * ends. A finished job is dropped at its first read, and every job is dropped `jobTtlSeconds`
@@ -99,7 +99,7 @@ export interface ScanService {
    * job ID, or the refusal (and uses no quota). `since` is the `dropMark` the request took before
    * its auth. When `dropGroup` ran for the group after that mark, the request is refused with
    * `dropped`: an upload that was still streaming when a group delete or a link rotation landed
-   * must not queue a job after `dropGroup` (scan drop race, M5-13 U12).
+   * must not queue a job after `dropGroup` (scan drop race, M5 review, U12).
    */
   submit(
     groupId: string,
@@ -116,7 +116,7 @@ export interface ScanService {
   /**
    * Drops every job of the group, in all states: a queued job never reaches the runtime, a
    * running one is aborted, and an unread result is gone. Called after a group delete and a link
-   * rotation (M5-13 U12). The quota and GPU seconds already used stay used. It also leaves a short
+   * rotation (M5 review, U12). The quota and GPU seconds already used stay used. It also leaves a short
    * marker, kept for `jobTtlSeconds`, so a request that began before the drop cannot queue a job
    * after it (see `submit`).
    */
@@ -158,7 +158,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   });
   const jobs = new Map<string, Job>();
   /**
-   * The fair queue (M5-13 U2): one list for each IP key, in the order the keys came. `pump` takes
+   * The fair queue (M5 review, U2): one list for each IP key, in the order the keys came. `pump` takes
    * the first job of the first key and moves that key to the back, so a new client waits behind
    * at most one job of each other client.
    */
@@ -225,7 +225,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   }
 
   function refusal(groupId: string, ipKey: string): ScanRefusal | null {
-    // One client may hold only a few places, whatever the number of its groups (M5-13 U2).
+    // One client may hold only a few places, whatever the number of its groups (M5 review, U2).
     const counts = active(groupId, ipKey);
     if (counts.ip >= limits.maxActiveJobsPerIp || counts.group >= limits.maxActiveJobsPerGroup) {
       return { ok: false, reason: 'rate', retryAfterSeconds: limits.queueRetrySeconds };
@@ -280,7 +280,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       const output = parseModelOutput(answer);
       const built = output === null ? null : buildDraft(output, job.baseCurrency);
       // The whole answer of the job route must pass its schema, or the read-once job would be lost
-      // to a parse failure in the app (M5-13 U10). Checked here, before the result is stored.
+      // to a parse failure in the app (M5 review, U10). Checked here, before the result is stored.
       const answerOk =
         built !== null &&
         ScanJobResponse.safeParse({
@@ -304,7 +304,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       job.image = null;
       job.controller = null;
       running -= 1;
-      // The IP key pays the seconds the job held the GPU, whatever the outcome (M5-13 U2).
+      // The IP key pays the seconds the job held the GPU, whatever the outcome (M5 review, U2).
       gpu.charge(job.ipKey, (now() - startedAt) / 1000);
       pump();
     }

@@ -1,4 +1,4 @@
-/** Strings of the receipt assign screen and the open receipt marks on other screens (M5-07). */
+/** Strings of the receipt assign screen and the open receipt marks on other screens. */
 const itemsPhrase = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 
 export const receipt = {

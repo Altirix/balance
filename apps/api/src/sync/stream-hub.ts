@@ -8,13 +8,13 @@ import { safeErrorLabel } from '../security/safe-error';
 import type { HeadListener } from './head-listener';
 
 /**
- * Live update streams (D08, M3-06). One hub for each API process holds every open stream.
+ * Live update streams (D08). One hub for each API process holds every open stream.
  *
  * | Rule | How |
  * |---|---|
  * | No data on the stream | It sends the head seq only. Devices pull the events, so the pull route stays the one place that returns data and checks auth and limits. |
  * | New heads | One shared LISTEN connection (`HeadListener`). While it is down, or when there is none, a timer reads the heads of the open groups. |
- * | Revocation | On every notice and every `recheckMs`, each group row is read again with the grants its streams showed. A stream whose token or grant no longer opens the group is closed. A database error closes the streams of that group (fail closed). While no notice can be heard, the poll also reads the token hash, the PIN hash, the delete mark, and the newest grant ID, and checks a group at once when one of them changed (security review M3-14, S9). |
+ * | Revocation | On every notice and every `recheckMs`, each group row is read again with the grants its streams showed. A stream whose token or grant no longer opens the group is closed. A database error closes the streams of that group (fail closed). While no notice can be heard, the poll also reads the token hash, the PIN hash, the delete mark, and the newest grant ID, and checks a group at once when one of them changed (M3 security review, S9). |
  * | Caps | Streams for each group, each IP key, each IP key inside one group, and the process. Over a cap, `open` refuses and the route answers 429. One IP key cannot fill a group alone (S7). |
  * | Memory | A stream is a small record and its queue. A client that does not read is closed after `STREAM_MAX_QUEUED_CHUNKS`. Everything is dropped when the stream ends. Timers run only while a stream is open. |
  */
@@ -23,7 +23,7 @@ import type { HeadListener } from './head-listener';
 export interface StreamSettings {
   maxPerGroup: number;
   maxPerIp: number;
-  /** Streams of one group from one IP key (security review M3-14, S7). */
+  /** Streams of one group from one IP key (M3 security review, S7). */
   maxPerIpPerGroup: number;
   maxPerInstance: number;
   heartbeatMs: number;

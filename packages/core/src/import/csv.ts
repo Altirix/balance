@@ -88,7 +88,7 @@ function stop(code: FileIssueCode, message: string, line: number, column: number
 }
 
 /**
- * Strict RFC 4180 reader (F13, M4-07). Rules:
+ * Strict RFC 4180 reader (F13). Rules:
  * - Fields are separated by `,`. Records end with CRLF or LF; a CR alone outside quotes is an
  *   error. A final line break is optional. A leading byte order mark is removed.
  * - A quoted field starts with `"` and ends with `"`; `""` inside it is one quote. It can hold

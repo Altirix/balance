@@ -48,7 +48,7 @@ const ZERO: Omit<ItemMemberBreakdown, 'member_id'> = {
 };
 
 /**
- * Live per-member totals for the assign screen (M5-04). Pass every member the screen lists in
+ * Live per-member totals for the assign screen. Pass every member the screen lists in
  * `memberIds` (for example all active members), so each gets a row. Throws SplitError only for
  * malformed inputs.
  */

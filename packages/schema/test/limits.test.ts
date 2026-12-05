@@ -284,7 +284,7 @@ describe('every list has an item bound that aborts before items are parsed', () 
   });
 });
 
-describe('import and rate check bounds (security review M4-13)', () => {
+describe('import and rate check bounds (M4 security review)', () => {
   it('keeps the byte cap of a batch below the largest batch in commit units', () => {
     expect(l.DEFAULT_MAX_BATCH_BYTES / l.BATCH_COMMIT_UNIT_BYTES).toBeLessThan(
       l.MAX_IMPORT_BATCH_EVENTS,
@@ -296,7 +296,7 @@ describe('import and rate check bounds (security review M4-13)', () => {
   });
 });
 
-describe('receipt size bound (security review M5-13, U1)', () => {
+describe('receipt size bound (M5 security review, U1)', () => {
   it('keeps the assignee entries of a receipt far below what the schema lets a split hold', () => {
     // Every honest tap fits: one event of rows, and a busy receipt of 50 lines and 10 members.
     expect(l.MAX_RECEIPT_ASSIGNEE_ENTRIES).toBeGreaterThanOrEqual(l.MAX_ITEM_ASSIGNMENTS_PER_EVENT);

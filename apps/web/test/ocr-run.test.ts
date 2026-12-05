@@ -63,7 +63,7 @@ describe('an on-device scan', () => {
     expect(stages[0]).toBe('preparing');
   });
 
-  it('warns about a line far above the others, like the server scan (M5-13 U11)', async () => {
+  it('warns about a line far above the others, like the server scan (M5 review, U11)', async () => {
     const lines = [
       { text: 'Latte 3.50', confidence: 96 },
       { text: 'Croissant 2.75', confidence: 95 },

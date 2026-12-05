@@ -1,286 +1,643 @@
 # 02 Architecture
 
-This document shows the system structure. [00 Decisions](00-decisions.md) is the source of truth.
-Status: this file was checked against the code on 2026-12-05. [09 Application architecture](09-application-architecture.md) shows the application as built. A part that is designed but not built is marked "Planned, not built".
+This document describes the Balance application as it is built. It is for a developer or an operator who is new to the project.
+The code is the source of truth. [00 Decisions](00-decisions.md) gives the reason for each choice (D01 to D33, O1 to O10).
 
-| Planned, not built | Where |
+Related: [01 Features](01-features.md), [03 Data model](03-data-model.md), [04 Algorithms](04-algorithms.md), [05 User flows](05-user-flows.md), [06 Privacy](06-privacy.md), [deploy/README.md](../deploy/README.md) (operator guide).
+
+| Section | Topic |
 |---|---|
-| Second rate provider (O5) | Sections 1, 9 |
-| Server `/export` | Section 7 |
+| 1 | Overview |
+| 2 | Workspace map and layering |
+| 3 | `packages/schema` |
+| 4 | `packages/core` |
+| 5 | `apps/api` (routes, append path, tables, config, answers) |
+| 6 | `apps/worker` (recurring bills, rates, clean up, retention) |
+| 7 | `apps/web` (local store, sync engine, service worker) |
+| 8 | Sync and conflict handling |
+| 9 | Attachments |
+| 10 | Group delete and retention |
+| 11 | Security and threat model |
+| 12 | Limits and budgets |
+| 13 | Receipt scan |
+| 14 | Tests |
+| 15 | Build and deploy |
+| 16 | Built but never run, and not built |
+| 17 | Feature to component map |
 
-Related: [01 Features](01-features.md), [03 Data model](03-data-model.md), [04 Algorithms](04-algorithms.md), [05 User flows](05-user-flows.md), [06 Roadmap](06-roadmap.md), [07 Privacy](07-privacy.md).
+## 1. Overview
 
-## 1. System context
+Balance is a bill-splitting PWA with no accounts. A group link holds a secret token (D01).
+Each device keeps a full copy of its groups and works offline (D02). The server stores an immutable event log (D04).
 
 ```mermaid
 flowchart LR
-  subgraph devices["Member devices"]
-    d1["Phone browser"]
-    d2["Laptop browser"]
+  subgraph browser["Member device (browser)"]
+    pwa["PWA<br/>React, Dexie"]
+    sw["Service worker<br/>precache, reader cache"]
+    idb[("IndexedDB")]
   end
-  pwa["Web PWA<br/>(apps/web)"]
-  api["API<br/>(apps/api)"]
-  worker["Worker<br/>(apps/worker)"]
-  db[("PostgreSQL")]
-  obj[("Object storage<br/>S3 or MinIO")]
+  proxy["Reverse proxy<br/>Caddy"]
+  api["API process<br/>Hono on Node"]
+  worker["Worker process<br/>tick loop"]
+  pg[("PostgreSQL")]
+  obj[("Object storage<br/>S3, MinIO, folder")]
   rates["Rate provider<br/>Frankfurter"]
+  scanrt["Scan runtime<br/>Ollama, optional"]
   pay["Payment apps"]
-  subgraph operator["Operator hardware (optional, never run)"]
-    scanrt["Scan runtime<br/>Ollama, local vision model, GPU"]
-  end
-
-  d1 --> pwa
-  d2 --> pwa
-  pwa -->|"HTTPS, group token in header"| api
-  api -->|"SSE"| pwa
-  api --> db
-  api --> obj
-  api -.->|"scan only, internal network"| scanrt
-  worker --> db
-  worker -->|"daily fetch"| rates
+  pwa --- idb
+  pwa --- sw
+  pwa -->|"HTTPS, JSON, SSE"| proxy
+  proxy -->|"HTTP /v1"| api
+  api -->|"SQL, LISTEN"| pg
+  api -->|"S3 API, SigV4"| obj
+  worker -->|"SQL"| pg
+  worker -->|"S3 API"| obj
+  worker -->|"HTTPS GET, once a day"| rates
+  api -.->|"HTTP, scan network only"| scanrt
   pwa -.->|"deep link only, no server call"| pay
 ```
 
-| Element | Role | Decision |
-|---|---|---|
-| Member device | Runs the PWA. Keeps a full local copy of each group. | D02, F10 |
-| API | Auth by group token. Accepts and serves events. Stores files. Serves the rate table. It never calls the rate provider. | D01, D06 |
-| Worker | Posts recurring bills. Fetches rates. | D18, D12 |
-| PostgreSQL | Event log and the tables around it (groups, grants, rates, file ledger, recurring bills). The server folds the group state from the log in memory (a cache with limits). It has no projection table. | D04 |
-| Object storage | Attachment files. | D19 |
-| Rate provider | Daily exchange rates. No key. Only the worker calls it. One provider (Frankfurter) is built. A second provider is planned (O5), not built. | D12 |
-| Scan runtime | Optional. Runs a local vision model on the operator GPU (Ollama, OpenAI-compatible API). Reads receipt images. No key. No external call. Built as an overlay and an adapter, never run. | D20 |
-| Payment apps | Opened by deep link on the device. The server never contacts them. | D22 |
+| Part | Runs as | Talks to | Protocol | Decision |
+|---|---|---|---|---|
+| PWA | Browser tab | API through the proxy | HTTPS JSON. SSE read by `fetch`. | D02, F10 |
+| Service worker | Browser worker | Cache Storage | Workbox precache of the app shell. A `CacheFirst` route for the on-device reader files. | D24 |
+| API | `apps/api/src/main.ts` | PostgreSQL, object storage, scan runtime | SQL (node-postgres), S3 API, HTTP | D01, D06 |
+| Worker | `apps/worker/src/main.ts` | PostgreSQL, object storage, rate provider | SQL, S3 API, HTTPS | D18, D12 |
+| PostgreSQL | Container | API, worker | SQL. The API also uses `LISTEN` and `NOTIFY`. | D04 |
+| Object storage | Container or folder | API, worker | S3 API, or the local file system | D19 |
+| Reverse proxy | Caddy, compose service `web` | Static files, API | Config in `config/Caddyfile` | D24 |
+| Rate provider | External, no key | Worker only | HTTPS. The API never calls it. | D12 |
+| Scan runtime | Ollama on the operator GPU (optional overlay) | API only | HTTP, OpenAI-compatible, on the `scan` network | D20 |
+| Payment apps | Apps on the device | Nobody on the server side | Deep link opened by the device | D22 |
 
-## 2. Monorepo containers and dependencies
+| Core rule | Detail |
+|---|---|
+| One append path | Client pushes and worker posts both use `appendInTransaction`. |
+| No calls between processes | The API and the worker share the database. They never call each other. |
+| No projection table | The server folds group state from the log in memory, in a bounded cache (D04). |
+| Same fold on both sides | Client and server use the reducer of `packages/core` (D17). |
+| Data by pull only | The live stream sends a head seq. Devices then pull events (D08). |
+| No third party | The browser talks to its own origin only. CSP enforces it (D24). |
+
+## 2. Workspace map and layering
+
+The repository is a pnpm workspace: `packages/*`, `apps/*`, `tools/*`, `tests/*`.
+
+| Package | Name | Purpose | Entry points (`exports`) | Depends on |
+|---|---|---|---|---|
+| `packages/schema` | `@balance/schema` | Zod schemas, limits, ids, fixed lists | `.` | `zod`, `uuidv7` |
+| `packages/core` | `@balance/core` | Pure money and event logic | `.` | `schema` |
+| `apps/api` | `@balance/api` | HTTP API and event store | `.` (tests, eval), `./store` | `core`, `schema` |
+| `apps/worker` | `@balance/worker` | Tick loop and jobs | `.` | `api/store`, `core`, `schema` |
+| `apps/web` | `@balance/web` | PWA, built by Vite | none | `core`, `schema` |
+| `tools/docs` | `@balance/tools-docs` | Docs linter `lint:docs`: Mermaid, em dashes, sentence length, release wording | none | none |
+| `tools/ci` | `@balance/tools-ci` | Request audit `audit:requests`, privacy guards, layering, deploy config tests | none | none |
+| `tests/e2e` | `@balance/e2e` | Playwright harness and specs | none | `api`, `core`, `schema`, PGlite (dev) |
+| `tests/eval` | `@balance/eval` | Scan model evaluation script for the operator (O10). Not part of the test run. | none | `api`, `schema` |
+| `tests/fixtures` | none | Sample files: `splitwise`, `settleup`, `receipts` | none | none |
+
+Other folders are not packages: `config` (env examples, `limits.json`, Caddy files), `deploy` (compose files and the operator guide), `docs`, `.github` (CI workflow, Dependabot).
 
 ```mermaid
 flowchart TB
-  core["packages/core<br/>splits, balances, simplification,<br/>rates, roster, payment links,<br/>projection reducer, import"]
-  schema["packages/schema<br/>Zod: event envelope, payloads, API,<br/>limits, ids, lists"]
-  web["apps/web<br/>React, Vite, Workbox, Dexie"]
-  apisvc["apps/api<br/>Hono, Drizzle"]
-  wrk["apps/worker<br/>scheduler, rate fetcher"]
-
-  schema --> core
+  schema["packages/schema"]
+  core["packages/core"]
+  api["apps/api"]
+  worker["apps/worker"]
+  web["apps/web"]
+  e2e["tests/e2e"]
+  evalpkg["tests/eval"]
+  core --> schema
+  api --> core
+  api --> schema
   web --> core
   web --> schema
-  apisvc --> core
-  apisvc --> schema
-  wrk --> core
-  wrk --> schema
-  wrk -->|"only @balance/api/store"| apisvc
+  worker -->|"only @balance/api/store"| api
+  worker --> core
+  worker --> schema
+  e2e -.->|"dev"| api
+  evalpkg --> api
+  evalpkg --> schema
+```
+
+| Layering rule | Detail |
+|---|---|
+| `schema` imports no workspace package | It imports `zod` and `uuidv7` only. |
+| `core` imports `schema` only | No other workspace import. |
+| `core` is pure | No I/O, no clock, no random. Inputs give outputs. No `node:` import, no `Date.now`, no `Math.random`. |
+| Apps do not import apps | One exception: `worker` imports `@balance/api/store`. That entry holds the database and append path, no HTTP code. |
+| `web` imports no app | It never imports `api` or `worker`. |
+| Tests may import more | Worker tests import `@balance/api`. The e2e harness imports two worker files by path: `apps/worker/src/index.ts` and `apps/worker/src/rates/index.ts`. |
+
+| Enforcement | How |
+|---|---|
+| `package.json` dependencies | pnpm resolves only declared packages. An undeclared import fails. |
+| `eslint.config.js` | For each `src` folder: `no-restricted-imports` (workspace packages), `no-restricted-globals` and `no-restricted-syntax` (purity of `core`), and a local rule against relative imports across package roots. The two e2e harness paths are allowed by name. |
+| `tools/ci/test/layering.test.ts` | Reads each `package.json` and asserts the allowed workspace graph. |
+| `tools/ci/test/lint-purity.test.ts` | Lints probe snippets as `core` files with the real config. Proves that the purity rules fire. |
+| `tsconfig` | Each package extends `tsconfig.base.json`. No project references. |
+
+## 3. packages/schema
+
+Zod schemas and their types, plus small runtime helpers. `index.ts` loads `zod-config.ts` first.
+
+| Module | Content |
+|---|---|
+| `limits.ts` | Hard limits: string and list lengths, push and pull size, PIN length, import caps, receipt and scan shape limits, byte ratio for quotas. See section 12. |
+| `primitives.ts` | Currency code, minor amount, date, timestamp, time zone, rate, split inputs |
+| `text.ts` | Label and note normalisation, forbidden characters |
+| `ids.ts` | UUIDv7 brands, `newId`, device id, `SYSTEM_DEVICE_ID` |
+| `events/*` | Event bodies by area: group, member, expense, settlement, preset, recurring, category, attachment, log |
+| `envelope.ts` | Client and stored envelope, `EventBody` union, `EVENT_TYPES`, envelope checks |
+| `sync.ts` | Push request, push status, push error codes, pull query and response |
+| `groups.ts` | Create group, token and PIN formats, unlock, set PIN, rotate link |
+| `group-delete.ts` | Delete and keep requests, typed name check, status codes |
+| `rates.ts` | `/rates` query and response. Range at most 120 days. Cache age 900 s. |
+| `attachment-upload.ts` | Upload header, error codes, side limit |
+| `scan.ts` | `ScanDraft`, job and status responses, failure reasons, the JSON schema the model must follow |
+| `categories.ts`, `currencies.ts` | Fixed category list, currency list |
+| `export.ts` | Export file format `balance-export`, version 1 |
+| `zod-config.ts` | Turns off the Zod code generation path. A strict CSP then sees no `new Function` (D24). |
+
+## 4. packages/core
+
+Pure functions only. The client and the server share them.
+
+| Module | Purpose | Main functions |
+|---|---|---|
+| `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
+| `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
+| `receipt` | Scan draft to item split expense, tap-to-assign, receipt text parser | `receiptDraftFromScan`, `parseReceiptText`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments` |
+| `projection` | Fold of events into state, rollback plan, rate claims | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
+| `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
+| `simplify` | Fewest transfers (D16) | `simplifyDebts`, `greedyTransfers`, `exactTransfers` |
+| `roster` | Member active periods | `leavePeriods`, `rejoinPeriods`, `activeMemberIds`, `defaultParticipants`, `periodChangeImpact` |
+| `recurrence` | Recurring schedule and catch-up | `nextOccurrence`, `dueOccurrences`, `buildOccurrenceExpense`, `occurrenceEventId` |
+| `preset` | Split presets | `validatePreset`, `applyPreset` |
+| `summary` | Spend by member, category, month | `summarize` |
+| `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
+| `payment` | Payment links and handles | `buildPayment`, `paymentOptions`, `epcPayload`, `normalizeHandle` |
+| `import` | Splitwise and Settle Up parse and plan | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseSettleUpCsv`, `planSettleUpImport`, `detectImportSource` |
+
+```mermaid
+flowchart LR
+  ev["Client event<br/>from schema"] --> st["stampEvent<br/>seq, version, conflict"]
+  st --> ap["applyResolved<br/>per type handler"]
+  ap --> inv["Invariant checks<br/>I01 and up"]
+  inv -->|"ok"| state[("ProjectionState")]
+  inv -->|"fails"| err["ProjectionError<br/>with code"]
+  state --> bal["computeBalances"]
+  bal --> simp["simplifyDebts"]
+  simp --> tr["Suggested transfers"]
+  state --> sum["summarize"]
+  pend["Outbox events"] --> pa["applyPending"]
+  state --> pa
+  pa --> view["View with local changes"]
+```
+
+| Fact | Detail |
+|---|---|
+| One fold for both sides | The API and the web app use the same `project` and `ProjectionBuilder` (D17). |
+| Invariants | Listed in [03 Data model](03-data-model.md) section 7. A failed check throws `ProjectionError` with a code. |
+| Copy on write | `Draft` copies a map only on its first write. A push costs one copy per touched map. |
+| Gap check | A seq gap throws `SEQ_GAP`. A seq at or below `lastSeq` is a no-op. |
+| Receipt size | An item split over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (2,000) throws `RECEIPT_TOO_LARGE` before any allocation. |
+| Reference fold | `packages/core/test/projection/reference` is a second, simple fold. `fold-equivalence.test.ts` compares both on random programs. |
+
+| Shared rule | Value |
+|---|---|
+| Money | Integer minor units. No floats. `allocate` uses largest remainder (D10). |
+| Rates | Decimal strings, at most 10 significant digits, converted with integer maths. |
+| Time | `core` takes dates and times as input. It has no clock. |
+| Server time | `server_ts` is set once per push. `client_ts` is for display only. |
+| Order | The server `seq` orders the log. Client clocks never order anything. |
+| Group time zone | Stored on the group. Event dates are plain `YYYY-MM-DD`. |
+
+Algorithms with worked examples are in [04 Algorithms](04-algorithms.md).
+
+## 5. apps/api
+
+### 5.1 Layers
+
+| Layer | Folder | Role |
+|---|---|---|
+| Entry | `main.ts`, `app.ts` | Load config, migrate, build storage, stream hub, and scan service, then serve |
+| Routes | `routes` | `groups`, `events`, `stream`, `group-security`, `group-delete`, `rates`, `attachments`, `scan` |
+| Auth | `auth` | Token hash, PIN scrypt, `groupAuth` middleware |
+| Security | `security` | CORS, rate limits, quotas, instance caps, upload slots, work gate, safe errors |
+| Sync | `sync` | State loader with cache, stream hub, head listener, rate check, refused commit memo, wire format |
+| Database | `db` | Drizzle schema, client, event store, group security, delete, retention, recurring, head notify, migrate |
+| Attachments | `attachments` | Image checks, ledger store, presence check |
+| Scan | `scan` | Runtime adapter, job table and fair queue, GPU budget, IP key, image checks, prompt, draft builder |
+| Storage | `storage` | Port with S3 (SigV4), filesystem, and memory drivers |
+| HTTP | `http` | JSON error body, capped body reader, safe JSON parse |
+| Config | `config.ts`, `constants.ts` | Env and `limits.json` parsing, fixed constants |
+
+### 5.2 One request
+
+```mermaid
+flowchart TB
+  r["Request"] --> c["CORS<br/>same origin only"]
+  c --> h["Header hook<br/>nosniff, no-referrer, no-store unless the route set a cache rule"]
+  h --> b["JSON body limit<br/>skipped for attachment PUT and scan POST"]
+  b --> a["groupAuth<br/>token hash, delete mark, PIN grant"]
+  a --> l["Route rate limit<br/>push, pull, upload, delete"]
+  l --> v["Route handler<br/>Zod parse"]
+  v --> s["Store call"]
+  s --> e["onError<br/>JSON error body, no detail"]
+```
+
+| Step | Where | Rule |
+|---|---|---|
+| Failed auth budget | `groupAuth` | Charged only when the token fails (`authFailure`). A valid token is never refused by it. |
+| Deleted group | `groupAuth` | The last token of a deleted group gets 410 `group_deleted`, before the PIN check. |
+| PIN | `groupAuth` | When the group has a PIN, every group route needs a valid grant. Else 403 `pin_required`. Only `unlock` skips the grant. |
+| Uniform 401 | `groupAuth` | One body for every auth failure. It never says whether a group exists. |
+| Public routes | `routes` | `/healthz` has no auth and no budget. `/rates` and `/scan/status` have a per IP budget only. |
+| Raw bodies | `app.ts` | The attachment upload and the scan image skip the JSON body limit. Their routes read the body in chunks with their own caps. |
+
+### 5.3 Append transaction
+
+Every write of events goes through `appendInTransaction` in `db/event-store.ts`.
+
+```mermaid
+sequenceDiagram
+  participant R as Route or worker
+  participant E as appendInTransaction
+  participant DB as PostgreSQL
+  participant F as ProjectionBuilder
+  R->>E: events, caller
+  E->>DB: SELECT group FOR UPDATE
+  E->>E: group deleted? credentials still valid?
+  E->>DB: read known ids, run dates, files
+  E->>F: load state at head seq
+  loop each new event
+    E->>E: hash, duplicate, storable, envelope, file, photo limit, batch limit
+    E->>DB: rate claim check (client callers only)
+    E->>E: run date
+    E->>E: receipt work budget (items_assigned only)
+    E->>F: stampEvent then apply
+  end
+  E->>DB: quota and instance caps
+  E->>DB: INSERT events with gapless seq
+  E->>DB: recurring tables, then head, bytes, activity
+  E->>DB: NOTIFY new head (only when events were stored)
+  E-->>R: results per event
+```
+
+| Rule | Detail |
+|---|---|
+| Atomic | One bad event rolls back the push. The other events get status `aborted`. |
+| Idempotent | Same id and same hash gives `duplicate`. Same id and other hash gives `id_reuse`. |
+| Caller kinds | `client` re-checks token and grant under the row lock. `server` (the worker) skips that and may write `system` events. |
+| Immutability | A database trigger refuses `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. Only a group purge deletes. |
+| State cache | The loader keeps folded states in memory, bounded by groups and bytes. A cold fold reads pages. |
+| Photo limit | `attachments/presence.ts`: an owner with `MAX_ATTACHMENTS_PER_OWNER` (5) live photos refuses a sixth with `ATTACHMENT_LIMIT`. A rollback that restores a photo counts too. It is an API rule, not a fold rule, so old logs still fold. |
+| File check | An `attachment.added` needs a ledger row with the same id and SHA-256. Else `ATTACHMENT_MISSING` (section 9). |
+| Rate claims | A member event that claims a `provider` rate must match the final server rate. Else `RATE_MISMATCH` or `RATE_UNAVAILABLE` ([04 Algorithms](04-algorithms.md) section 4.7). |
+| Import batches | A batch may span several pushes, `import.committed` last ([03 Data model](03-data-model.md) section 5b). A refused commit is remembered until the head moves. |
+| Receipt work | Each `expense.items_assigned` costs the entries of its receipt, at least 1. Over budget gives 429 and the push rolls back. |
+| Instance caps | `security/instance.ts` keeps two totals: event bytes (checked by a push) and attachment bytes (checked by an upload). |
+
+### 5.4 Database tables
+
+Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0007` are in `apps/api/drizzle`.
+
+| Table | Role | Migration |
+|---|---|---|
+| `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks | 0000, 0007 |
+| `devices` | Device row of the creator, written when the group is created. Dates only. | 0000 |
+| `events` | The immutable log. All other state derives from it. | 0000, 0001 |
+| `pin_grants` | Grant hashes, keyed by group and grant hash | 0002, 0004 |
+| `recurring_bills` | Next due date per bill, for the worker query | 0003 |
+| `recurring_occurrences` | Run dates already posted (one expense per run) | 0003 |
+| `fx_rates` | Public rates filled by the worker | 0005 |
+| `attachment_objects` | Ledger of stored files. Quotas count here. | 0006 |
+| `deleted_groups` | Tombstone: two hashes of a deleted group | 0007 |
+
+### 5.5 Config loading
+
+| Source | Read by | When |
+|---|---|---|
+| `config/api.env` (process env) | `loadConfig` | At start. Refuses placeholder passwords unless `API_ENV=development`. |
+| `config/limits.json` (path in `LIMITS_FILE`) | `loadLimits` | At start. Strict Zod schema. Keys that start with `_` are comments. |
+| `config/scan.env` (process env) | `scan/config.ts` | At start. No `SCAN_RUNTIME_URL` means the scan is off. |
+| `config/migrate.env` | `loadMigrateConfig` | Migration job only. Reads `DATABASE_URL` and `API_ENV`. |
+| `DEFAULT_LIMITS` in `config.ts` | Tests, missing optional keys | A test keeps it equal to `limits.json`. |
+| `packages/schema/src/limits.ts` | Every package | Compiled in. |
+
+| `api.env` setting | Default | Rule |
+|---|---|---|
+| `API_HOST`, `API_PORT` | `0.0.0.0`, `8787` | Listen address |
+| `DATABASE_URL`, `OBJECT_STORAGE_*` | none | Database and storage. `OBJECT_STORAGE_DRIVER` is `s3`, `filesystem`, or `memory`. |
+| `API_MAX_BODY_BYTES` | 1048576 | JSON body limit |
+| `API_REQUEST_TIMEOUT_SECONDS`, `API_HEADERS_TIMEOUT_SECONDS` | 30, 30 | Node `requestTimeout` and `headersTimeout`. They cover receiving a request, not a live stream. |
+| `TRUSTED_PROXY_HOPS` | 1 in the example | Proxy hops to trust for the client IP. The old `TRUST_PROXY=true` still means one hop. |
+| `API_ACK_NO_PROXY` | false | Needed when `API_HOST` is not loopback and no proxy hop is trusted. Else start fails. |
+| `CORS_ALLOWED_ORIGINS` | not supported | Start fails if it is set. The app and the API share one origin. |
+| `LOG_LEVEL`, `APP_VERSION` | `info`, `0.0.0` | Logging and the `/healthz` version |
+
+### 5.6 Routes
+
+All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`. "Grant" means `X-Pin-Grant`, needed only when the group has a PIN.
+
+| Method | Path | Purpose | Auth and budget |
+|---|---|---|---|
+| GET | `/healthz` | Liveness and version | None |
+| POST | `/groups` | Create a group. Body holds `group.created`. The server stores the token hash. | New token, `groupCreate` per IP, `groupCreateGlobal` |
+| GET | `/groups/{id}` | Name, base currency, time zone, head seq, PIN set, `deletion_planned_on` | Token, grant |
+| POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event id. A result for each event. | Token, grant, push budget |
+| GET | `/groups/{id}/events?after=&limit=` | Pull up to 500 events after the cursor. Returns `next`, `has_more`. | Token, grant, pull budget |
+| GET | `/groups/{id}/stream` | Live head notices (section 8.6) | Token, grant, stream caps, open budget |
+| PUT | `/groups/{id}/attachments/{attId}` | Upload one WebP or JPEG as the raw body (section 9). 201 new, 200 same file, 409 other file. | Token, grant, upload budget, body slots |
+| GET | `/groups/{id}/attachments/{attId}` | Download one file | Token, grant, pull budget (own bucket) |
+| POST | `/groups/{id}/unlock` | Body: PIN, new grant, device id. A right PIN stores the grant. | Token, unlock bucket, PIN budgets |
+| POST | `/groups/{id}/pin` | Set or change the PIN. Revokes all grants. | Token, grant, push budget, PIN budgets |
+| POST | `/groups/{id}/pin/remove` | Remove the PIN. Revokes all grants. | Token, grant, push budget, PIN budgets |
+| POST | `/groups/{id}/link` | Rotate the link (D26). Body: new token, new grant, device id. | Token, grant, push budget |
+| POST | `/groups/{id}/delete` | Delete for everyone (D27). Body: `confirm_name`. | Token, grant, delete budget |
+| POST | `/groups/{id}/keep` | "Keep group" in the retention warning period (O3) | Token, grant, push budget |
+| GET | `/rates?from=&to=` | Public rates by date, as decimal strings. Range at most 120 days. `ETag`, `max-age`, 304. | None, `ratesPerIp` |
+| GET | `/scan/status` | `enabled`, and the public image limits when on | None, `ratesPerIp` |
+| POST | `/groups/{id}/scan` | Receipt image as the raw body. 202 with `job_id`. Absent (404) when the scan is off. | Token, grant, scan budgets (section 13) |
+| GET | `/groups/{id}/scan/{jobId}` | Job status. A finished job answers once, then 404. | Token, grant, pull budget |
+
+The device id travels in the event envelope (`device_id`) and in the unlock, PIN, and link bodies. CORS allows an `X-Device-Id` header, but the client does not send it.
+
+There is no server export route. CSV, print summary, and JSON export are all made on the device.
+
+### 5.7 Answers and error codes
+
+Error bodies are `{ error: { code, message, issues? } }`. Messages never echo request data.
+
+| Push result status | Meaning | Client action |
+|---|---|---|
+| `inserted` | New event with seq | Confirm |
+| `duplicate` | Same id and same payload hash | Confirm with the original seq |
+| `id_reuse` | Same id, other payload hash | Reject. Client bug. |
+| `invalid` | Schema, invariant, or API rule fails. `code` names it. | Reject with reason. See the table below. |
+| `quota` | Group quota is full | Hold and tell the member |
+| `aborted` | Valid alone, but another event of the push failed | Send again without the failed events |
+
+Push error codes (`PUSH_ERROR_CODES` in `packages/schema/src/sync.ts`): fold codes `WRONG_GROUP`, `GROUP_NOT_CREATED`, `SEQ_GAP`, `OPTIMISTIC_STATE`, `UNKNOWN_ENTITY`, `ENTITY_EXISTS`, `ENTITY_DELETED`, `VERSION_MISMATCH`, `UNKNOWN_REFERENCE`, `ROLLBACK_TARGET_INVALID`, `BATCH_INVALID`, `BATCH_SIZE_LIMIT`, `INVARIANT_VIOLATION`.
+API codes: `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE`.
+
+| Answer | Meaning | Client action |
+|---|---|---|
+| 400 | Invalid JSON or request | Bug. Do not retry. |
+| 401 `unauthorized` | Uniform auth failure | Hold the outbox. Show the paste field for a new link. |
+| 403 `pin_required` | Valid token, no valid grant | Ask for the PIN |
+| 408 `attachment_timeout`, `scan_image_timeout` | Body slower than its deadline | Retry with backoff |
+| 409 `group_exists`, `token_in_use`, `attachment_conflict` | Id or token already used | Bug, or a new id |
+| 410 `group_deleted` | Group deleted (section 10) | Clear the group on this device |
+| 413 `batch_too_large` | Too many events or bytes, or more than `sync.maxRateLookupsPerPush` rate lookups | Send smaller batches |
+| 413 `quota_exceeded` | Group limit reached | Stop. Tell the member. |
+| 413 `instance_full` | Instance cap: groups, event bytes, or (upload only) attachment bytes | Keep events. Try later. |
+| 413 `attachment_too_large`, `scan_image_too_large` | Body over its cap | Resize first |
+| 415 `unsupported_media_type` | Wrong `Content-Type` | Bug |
+| 422 `events_rejected` | At least one event `invalid`. Nothing stored. | Handle each result |
+| 422 `data_rejected` | A value the database cannot store | Bug |
+| 422 `confirmation_mismatch` | Wrong typed group name | Ask again |
+| 422 `attachment_*`, `scan_image_dimensions` | File check failed (section 9, 13) | Mark the photo failed |
+| 429 `rate_limited`, `scan_quota_exceeded` | A budget, cap, or slot is full. Has `Retry-After`. | Wait. Nothing was applied. |
+| 503 `storage_unavailable`, `scan_busy` | Store down, or scan queue full | Retry later |
+
+| `invalid` code | Cause | Client action |
+|---|---|---|
+| `ATTACHMENT_MISSING` | The server has no file for an `attachment.added` | The upload queue uploads again, then resends the same event (section 9) |
+| `ATTACHMENT_LIMIT` | Owner already holds 5 live photos | Tell the member. The orphan file is cleaned up later. |
+| `RATE_MISMATCH`, `RATE_UNAVAILABLE` | Provider rate claim does not match the server table, or the table has no final rate yet | Drop a `*.rate_confirmed` and plan again after the next refresh. For an edit, the member picks a manual rate. |
+| `BATCH_OPEN_LIMIT` | `quota.maxOpenBatchesPerGroup` open import batches | Finish or roll back an open import |
+| `BATCH_SIZE_LIMIT`, `BATCH_INVALID` | Import batch breaks a rule: count, bytes, sender, content, closed | Close with `batch.rolled_back` and plan again |
+
+## 6. apps/worker
+
+### 6.1 Tick loop
+
+```mermaid
+flowchart TB
+  start["start: first tick, then each interval"] --> once["once()"]
+  once --> r["rates job"]
+  once --> g["attachment clean up"]
+  once --> t["retention job"]
+  once --> bills["bill tick: runTick"]
+  r -.->|"error logged, ignored"| join["await all"]
+  g -.-> join
+  t -.-> join
+  bills --> hb["heartbeat file"]
+  bills --> join
+  bills --> ap["appendInTransaction<br/>caller server, system author"]
+```
+
+| Job | Does | Switch | Needs object storage |
+|---|---|---|---|
+| Recurring bills | Posts due runs through the append path, with catch-up (6.2) | Always on | No |
+| Rate fetch | Backfills and fetches daily rates into `fx_rates` (6.3) | `RATES_ENABLED` | No |
+| Attachment clean up | `collectOrphanAttachments` deletes files with no `attachment.added` after the grace time (section 9) | `ATTACHMENT_GC_ENABLED` | Yes |
+| Retention and purges | Warns, marks, and purges inactive groups. Finishes interrupted purges (section 10). | `GROUP_RETENTION_ENABLED` and `retention.enabled` | Yes |
+
+| Failure isolation | Detail |
+|---|---|
+| Jobs never throw | `createWorker` wraps each job. It logs a code only. |
+| Jobs run beside the bill tick | A slow provider or store cannot hold up the bills. |
+| Heartbeat | Written after a completed bill tick, to `WORKER_HEALTH_FILE` |
+| Storage opened late | Jobs open object storage on first use. A store that is down does not stop start up. |
+| Time | One `now` per tick. Retention uses the database clock. |
+
+The worker passes `SERVER_CALLER` and `allowSystemAuthor: true` to the append path. Quota and instance caps still apply.
+
+### 6.2 Recurring bills (D18)
+
+```mermaid
+sequenceDiagram
+  participant W as Worker
+  participant PG as PostgreSQL
+  participant API as API
+  participant D as Devices
+  loop Every tick, default 15 minutes
+    W->>PG: Select due bills from the partial index, page by page
+    loop Each bill
+      W->>W: core lists occurrence dates from next_due to today in group time zone
+      loop Each missed occurrence date
+        W->>W: core finds active members on date, computes shares
+        W->>PG: Append expense.created by the push path, author system, with bill id and occurrence date
+        Note over PG: Event ID and unique bill id and occurrence date block a double post
+      end
+      W->>PG: Set next_due to next date, commit
+    end
+    PG-->>API: NOTIFY group
+    API-->>D: SSE new head
+  end
 ```
 
 | Rule | Value |
 |---|---|
-| `packages/core` | Pure functions. No I/O, no clock, no random. Inputs give outputs. |
-| Projection reducer | Lives in `packages/core`. Client and server use the same reducer (D17). |
-| `packages/schema` | Zod schemas and their types. Also runtime helpers: limits, id and text functions, fixed lists (currencies, categories). `core` imports it. It imports no workspace package. |
-| Apps | Apps never import other apps. One exception: the worker imports the store entry of the API (`@balance/api/store`, database and append path only, no HTTP code). `apps/web` never imports `api` or `worker`. |
-| Tests | Test code is looser. Worker tests import `@balance/api`. The e2e harness imports two worker source files by path. The lint rules name that path as the one allowed case. |
-| Enforcement | `eslint.config.js`: `no-restricted-imports` for each `src` folder, rules that keep `core` free of I/O, clock, and random, and a rule against relative imports across package roots. `tools/ci/test/layering.test.ts` checks the allowed dependency graph in each `package.json`. |
-| Worker and API | They share the database and one append path. They do not call each other. |
+| Catch-up limit | `MAX_RECURRING_CATCH_UP` (400) runs per bill per tick. The rest post on the next tick. |
+| Day 31 | Clamps to month end ([04 Algorithms](04-algorithms.md) section 8) |
+| Paused bill | No posts. No catch-up for the paused interval. |
+| Foreign currency bill | Uses the stored rate for the run date |
+| Event id | Derived from group, bill, and run date. `client_ts` is the run date at 00:00 UTC, so a retry makes the same event. |
+| Lock | `pg_try_advisory_xact_lock` per bill, then the group row lock of the append path. Two workers share the due bills. |
+| Already posted | A stored event id (I03) or a stored run date (I13) means skip. |
+| Failure | A core error stops that bill at that run. It is logged by code. Other bills go on. |
 
-## 3. Client internal structure
+### 6.3 Exchange rates (D12)
+
+The worker fetches the public ECB reference rates from Frankfurter once a day. The API serves them at `/v1/rates`. Clients never call the provider.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RATES_PROVIDER_URL` | `https://api.frankfurter.dev/v1` | Provider base URL. Must be https. |
+| `RATES_BACKFILL_DAYS` | 90 | Days filled on the first run |
+| `RATES_PUBLISH_UTC` | `16:30` | Time after which the day is fetched |
+| `rateFetch.maxDailyMoveFactor` | 1.5 | Plausibility band in `limits.json` |
+
+The band (`rates/band.ts`) checks every quote before it is stored.
+
+| Question | Answer |
+|---|---|
+| What is compared? | The new rate and the last stored day of the same currency, strictly before the new day |
+| What is refused? | A ratio above the factor, or below its inverse |
+| What happens then? | The quote is not stored. The worker logs `rate refused` with code, date, and factor. Other quotes of the day are stored. |
+| First day of a currency? | No band |
+| A range of days? | Checked day by day. A refused quote is not the reference of the next day. |
+| A real jump? | On the third refused day in a row, with all three within the band of each other, the quote becomes the new reference. The worker logs `rate band re-anchored`. |
+| Reset | A day that passes the band clears the count of that quote. |
+| Memory | Refused quotes are held in memory between runs. A restart only delays a re-anchor. |
+| Faster accept | Raise the factor for one run, then set it back. |
+
+### 6.4 Worker settings
+
+| `worker.env` setting | Default | Meaning |
+|---|---|---|
+| `WORKER_TICK_SECONDS` | 900 | Tick interval |
+| `WORKER_BATCH_SIZE` | 100 | Due bills read per page |
+| `WORKER_HEALTH_FILE` | `/tmp/balance-worker-alive` | Heartbeat file |
+| `RATES_ENABLED`, `RATES_*` | true | Rate job (6.3) |
+| `ATTACHMENT_GC_ENABLED` | true | Clean up switch |
+| `ATTACHMENT_GC_GRACE_SECONDS` | 86400 | Orphan grace time |
+| `ATTACHMENT_GC_BATCH_SIZE`, `ATTACHMENT_GC_MAX_BATCHES` | 100, 20 | Work per tick |
+| `GROUP_RETENTION_ENABLED` | true | Retention switch (also `retention.enabled`) |
+| `DATABASE_URL`, `OBJECT_STORAGE_*`, `LIMITS_FILE`, `LOG_LEVEL`, `WORKER_ENV` | | Same meaning as for the API |
+
+## 7. apps/web
+
+### 7.1 Folders
+
+| Folder | Content |
+|---|---|
+| `app` | Shell, route table, guards, lazy loader, link token reader, service worker registration |
+| `screens` | One folder per screen group, wired in `screens/index.tsx` |
+| `features` | Logic per area: activity, attachments, currency, expenses, export, import, pay, presets, receipt-assign, recurring, retention, roster, scan, settlements, summary |
+| `components` | Shared parts: shell, bottom nav, sync pill, update banner |
+| `sync` | Engine, push, pull, outbox, lock, backoff, notices, conflict analysis, rate hook |
+| `group` | Group on this device: session, local store access, security, join, delete |
+| `api` | HTTP client, stream client, attachment upload, rates, scan, group delete |
+| `fx` | Local rate cache over the `fx_rates` store |
+| `db`, `state` | Dexie schema and device id. Small external stores. |
+| `i18n` | `en.ts` plus one `en.<area>.ts` per area. English only. |
+| `styles` | `tokens.css`, `base.css`, `components.css`, one CSS file per area |
+
+### 7.2 Client data flow
 
 ```mermaid
 flowchart TB
-  ui["UI<br/>React screens"]
-  cmd["Command layer<br/>validate with core and schema"]
-  proj["Projection engine<br/>core reducer, in memory"]
-  subgraph dexie["Local store (Dexie, IndexedDB)"]
-    log[("events<br/>confirmed log")]
-    outbox[("outbox<br/>pending events")]
-    blobs[("blobs, attachments<br/>attachment files")]
-    meta[("groups, meta, fx_rates, conflicts")]
-  end
-  sync["Sync engine<br/>push, pull, SSE"]
-  sw["Service worker<br/>Workbox precache of the app shell"]
-  net(["API"])
-
-  ui -->|"user action"| cmd
-  cmd -->|"new event"| outbox
-  outbox --> proj
-  log --> proj
-  proj -->|"useLiveQuery"| ui
-  sync -->|"push"| net
-  net -->|"pull and SSE"| sync
-  outbox --> sync
-  blobs --> sync
-  sync --> log
-  sw -.->|"serves app shell offline"| ui
-  sw -.-> net
+  ui["Screens<br/>useLiveQuery"] --> cmd["Feature actions<br/>build event, check with core"]
+  cmd --> ob[("outbox")]
+  ob --> push["push"]
+  push -->|"POST events"| net(["API"])
+  net -->|"GET events"| pull["pull"]
+  stream["stream client<br/>head notices"] --> eng["Sync engine"]
+  timer["60 s timer"] --> eng
+  eng --> push
+  eng --> pull
+  pull --> ev[("events")]
+  pull --> hook["after pull hooks<br/>rates, uploads"]
+  hook --> fx[("fx_rates")]
+  hook --> blobs[("blobs, attachments")]
+  ev --> fold["core fold<br/>applyEvents + applyPending"]
+  ob --> fold
+  fold --> ui
 ```
 
-| Part | Responsibility |
+| Part | Rule |
 |---|---|
-| UI | Renders the folded state. Reads it with `useLiveQuery` over the log and the outbox. Never writes the local store directly. |
-| Command layer | Builds an event with envelope. Checks the schema and invariants with `core`. Writes the outbox only, in one Dexie transaction. |
-| Projection engine | Folds the confirmed log by `seq`, in memory. Then folds pending outbox events in local order. It keeps the last state of up to 4 groups and folds only newer events. |
-| Sync engine | Pushes the outbox in order. Pulls after the cursor. Listens to SSE. Uploads blobs. |
-| Service worker | Precaches the app shell only (`js`, `css`, `html`, `svg`, `png`, manifest). It has no runtime cache and never answers `/v1`. It never sees the group token. Attachment files are kept in the Dexie `blobs` store, not by the service worker. |
+| Screens | Render the folded state. Read it with `useLiveQuery`. Never write the local store directly. |
+| Feature actions | Build an event with its envelope. Check schema and invariants with `core`. Write the outbox only, in one Dexie transaction. |
+| Fold | Folds the confirmed log by `seq`, then the outbox in local order. `loadConfirmedState` keeps up to 4 groups in memory and folds only newer events. |
+| Sync engine | Pushes the outbox in order. Pulls after the cursor. Listens to the stream. Kicks uploads. |
 
-| Local store (Dexie, version 4) | Role |
+### 7.3 Local store (Dexie, IndexedDB, schema version 5)
+
+| Store | Role |
 |---|---|
-| `groups`, `meta`, `events`, `outbox` | Group row with token, device settings, confirmed log, pending events |
-| `attachments`, `blobs` | File metadata and the local files with upload state |
-| `fx_rates` | Cached provider rates, shared by all groups. Version 4 replaced the unused `rates` store. |
+| `groups` | Group row: token, grant, cursor seq, selected member, rotation pair |
+| `meta` | Device id, active group id, settings, pending link token |
+| `events` | Confirmed log, indexed by `[group_id+seq]` and `[group_id+entity_id]` |
+| `outbox` | Pending, sending, confirmed, and rejected events |
+| `attachments`, `blobs` | File metadata and local files with upload state, indexed by `group_id` |
+| `fx_rates` | Cached provider rates, shared by all groups |
 | `conflicts` | Conflict notices, with a `seen` flag for this device |
-| Projection stores | Not built, and no longer declared. Client schema version 5 drops the six stores that version 1 declared. The state is folded in memory from `events`. See [03 Data model](03-data-model.md) section 6. |
 
-## 4. Group token placement
+There are no projection stores. Version 5 dropped the six stores that version 1 declared. See [03 Data model](03-data-model.md) section 6.
 
-Choice: the token is in the URL fragment. Format: `https://host/g#t=<token>&g=<groupId>`.
+### 7.4 Sync engine
 
-| Option | Sent to server in request line | In Referer | In proxy and access logs | Result |
-|---|---|---|---|---|
-| Path `/g/<token>` | Yes | Possible | Yes | Rejected |
-| Query `?t=<token>` | Yes | Possible | Yes | Rejected |
-| Fragment `#t=<token>` | No | No | No | Selected |
+| Part | Rule |
+|---|---|
+| Lock | One engine per group across tabs. Web Locks, or an IndexedDB lease. |
+| Pull | One transaction stores a gapless page and the cursor. |
+| Stream | `fetch` reader of SSE. Falls back to a 60 s pull timer. |
+| Backoff | Exponential, 1 s up to 5 minutes, with jitter |
+| Stops | The engine stops on 401, 403 `pin_required`, and 410. A 410 removes the group data. |
+| Conflicts | Found on the device after each pull (`sync/conflict-analysis.ts`). Section 8.4. |
+
+### 7.5 Routing, service worker, conventions
+
+| Topic | Rule |
+|---|---|
+| Router | `react-router-dom`. Table in `app/routes.tsx`: entry routes, group routes, not found. |
+| Guard | `RequireMember` reads the session. No group goes to `/`. No member goes to `/who`. A deleted group goes to `/deleted`. |
+| Service worker | `vite-plugin-pwa`. Precache of `js`, `css`, `html`, `svg`, `png`, and the manifest. |
+| Update | `registerType: prompt`. `skipWaiting` and `clientsClaim` are off. The member taps update. |
+| No API cache | `/v1/` is denied in the navigate fallback. The service worker never answers `/v1` and never sees the token. Fetches use `cache: 'no-store'`. |
+| Only runtime cache | The on-device reader: same origin, path under `/ocr/7.0.0/`, `CacheFirst` (section 13.1) |
+| Photos | Kept in the Dexie `blobs` store, not by the service worker |
+| Code splitting | `lazyScreen` (`app/lazy.tsx`) loads rare screens: activity, members, presets, recurring, settings, summaries, pay, unlock, export and print, JSON import, Splitwise import, scan, receipt assign. |
+| First load | Home, balances, and the expense screens. `@balance/core` is marked free of side effects. |
+| Offline chunks | Every chunk is precached. A chunk that fails shows a retry (`LazyBoundary`). |
+| New screens | Use `lazyScreen` unless first-load. Import by file, not through `screens/index.tsx`. |
+| Strings | All text from `i18n`. New strings go in a new `en.<area>.ts`. |
+| Styles | Plain CSS with tokens. No inline `style` attributes. The CSP is strict. |
+| Requests | No third-party request. `tools/ci` audits the built app. |
+
+### 7.6 Secrets on the device
+
+| Secret | Where it lives |
+|---|---|
+| Group token | `groups.token`. Arrives in the URL fragment, which is then removed. |
+| PIN grant | `groups.grant`. Sent as `X-Pin-Grant`. |
+| Pending token and grant | `meta` keys while joining. Cleared after save. |
+| Rotation in flight | `groups.next_token`, `next_grant`, `next_call_until` (section 11.2) |
+| Device id | `meta` key `device_id` |
+| Member selection | `groups.selected_member_id`. Author of new events. Not a login. |
+
+"Leave group on this device" deletes the group row, log, outbox, conflicts, attachments, files, and the sync lock row of that group.
+
+## 8. Sync and conflict handling
+
+### 8.1 Join a group
 
 | Step | Action |
 |---|---|
-| 1 | The browser loads `/g`. The fragment stays on the device. |
-| 2 | The app reads the token and stores it in IndexedDB. |
-| 3 | The app removes the fragment with `history.replaceState`. This keeps the token out of browser history. |
-| 4 | Each API call sends `Authorization: Bearer <token>`. |
-| 5 | The API computes SHA-256 of the token and finds the group by hash (D01). |
-| 6 | The "Share link" button rebuilds the full group link from IndexedDB. |
+| 1 | The member opens the link. The service worker serves the app shell from cache or network. |
+| 2 | The app reads the token, removes the fragment, and saves the token. It makes a device id if missing. |
+| 3 | The app pulls pages after its cursor until `has_more` is false. Each page and the cursor commit together. |
+| 4 | The app folds the log and asks "Who are you". A new person adds `member.added` to the outbox. |
+| 5 | The app saves the selected member and opens the live stream. |
 
-A 128-bit random token needs no slow hash. SHA-256 gives a direct index lookup.
-
-### 4a. Group PIN and link rotation (D03, D26)
-
-| Secret | Made by | On the device | On the server | Sent as |
-|---|---|---|---|---|
-| Group token | Device (128 bits) | `groups.token` in IndexedDB | SHA-256 in `groups.token_hash` | `Authorization: Bearer` |
-| Group PIN | Member (6 to 12 digits) | Never stored | scrypt with salt in `groups.pin_hash` | JSON body of PIN calls only |
-| PIN grant | Device (128 bits) | `groups.grant` in IndexedDB | SHA-256 in `pin_grants`, keyed by group and grant hash. The device ID is information only. | `X-Pin-Grant` header |
-
-| Event | Effect |
-|---|---|
-| PIN set or changed | Every grant is revoked. The device that made the change keeps a new grant. |
-| PIN removed | Every grant is revoked. The token alone opens the group. |
-| Link rotated | The token hash is replaced in one transaction. The old token gets 401 at once. Every grant is revoked. The rotating device keeps a new grant. The group PIN budgets are refilled. |
-| Right PIN on unlock | The grant of the request is added. It never replaces another grant, whatever device ID is sent. At `maxPinGrantsPerGroup` the oldest grant is dropped. |
-| Any PIN check | One token from the PIN check budget of the IP and of the group. Nothing gives it back. |
-| Wrong PIN | Also one token from the wrong-PIN budget of the IP and of the group. A right PIN gives this token back. |
-| Push in flight during a rotation or PIN change | The push checks the token hash and the grant again under the group row lock. It gets 401 or `pin_required` and stores nothing. |
-
-Limits of PIN requests. Values are in `config/limits.json`.
-
-| Step, in order | Limit | Over it |
-|---|---|---|
-| 1 | `pushPerIp` and `pushPerGroup`. For `POST /unlock` the group part is an unlock bucket of its own. | 429 |
-| 2 | A hash slot: `pinHashSlots.running` hashes at once, `pinHashSlots.queued` may wait | 429 at once, no budget used |
-| 3 | `pinCheckPerIp`, `pinCheckPerGroup`: every request that runs scrypt | 429 |
-| 4 | `pinAttemptPerIp`, `pinAttemptPerGroup`: wrong PINs | 429 |
-
-The unlock bucket is not the push bucket of the group. So a stranger with the link cannot stop the sync of members (F3). The four PIN budgets fail closed. They never forget a bucket in use. When `maxTrackedKeys` buckets are in use, a new key gets 429.
-
-| Setting in `config/api.env` | Default | Node server option |
-|---|---|---|
-| `API_REQUEST_TIMEOUT_SECONDS` | 30 | `requestTimeout` |
-| `API_HEADERS_TIMEOUT_SECONDS` | 30 | `headersTimeout` |
-
-These timeouts cover receiving the request. They do not end a live update stream (section 5i).
-
-The recurring worker writes through the same append path with an explicit server caller. It has no client credential to check.
-
-A device makes a new token or grant before the call. It saves it in `next_token` or `next_grant`, with `next_call_until`. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. A refusal drops the pair only in two cases:
-
-| Case | Why it is safe |
-|---|---|
-| The check was sent after the server answered the call | The change has committed or never will. |
-| The check was sent after `next_call_until` (60 s) | The call cannot still run. |
-
-A check sent earlier may reach the server before the change commits. A rotation retry with the new token as Bearer is a no-op success.
-
-"Leave group on this device" deletes the group row, log, outbox, and conflicts. It also deletes attachments and files by `group_id` (client schema version 3) and the sync lock row.
-
-```mermaid
-sequenceDiagram
-  actor A as Member on device A
-  participant DA as Device A
-  participant API as API
-  participant DB as Postgres
-  participant DBB as Device B
-  A->>DA: Get a new link
-  DA->>DA: Make token N and grant G, save as next pair
-  DA->>API: POST /groups/{id}/link, Bearer old token, grant, body N and G
-  API->>DB: Lock group row, check token and grant, set token hash, delete grants, store G
-  API-->>DA: 200 pin_set
-  DA->>DA: Use N and G, outbox unchanged
-  DBB->>API: Push with old token
-  API-->>DBB: 401
-  DBB->>DBB: Held, show paste field
-  DBB->>API: Paste new link, GET /groups/{id} with N
-  API-->>DBB: 403 pin_required
-  DBB->>API: POST /groups/{id}/unlock, PIN and new grant
-  API-->>DBB: 200
-  DBB->>API: Push held outbox with N and grant
-```
-
-## 5. Sequence diagrams
-
-### 5a. Open group link first time and select member
-
-```mermaid
-sequenceDiagram
-  actor U as Member
-  participant SW as Service worker
-  participant App as Web app
-  participant DB as IndexedDB
-  participant API as API
-  U->>App: Open group link with token in fragment
-  SW-->>App: App shell from cache or network
-  App->>App: Read token, replaceState removes fragment
-  App->>DB: Save group token, create device ID if missing
-  loop Until has_more is false
-    App->>API: GET /v1/groups/{id}/events after cursor, Bearer token
-    API-->>App: Event page and next cursor
-    App->>DB: Store events, store cursor
-  end
-  App->>App: Fold the log with the core reducer
-  App->>U: Who are you, list of members
-  alt Member exists
-    U->>App: Select member
-  else New person
-    U->>App: Enter name
-    App->>DB: Outbox member.added
-  end
-  App->>DB: Save selected member for this group
-  App->>API: Open SSE stream
-```
-
-### 5b. Add expense online
-
-```mermaid
-sequenceDiagram
-  actor U as Member
-  participant App as Web app
-  participant DB as IndexedDB
-  participant API as API
-  participant PG as PostgreSQL
-  participant D2 as Other device
-  U->>App: Save expense
-  App->>App: core computes shares, checks invariants
-  App->>DB: One transaction writes the outbox
-  App-->>U: Show expense as pending
-  App->>API: POST /v1/groups/{id}/events with expense.created
-  API->>API: Zod check, core recomputes shares
-  API->>PG: Lock group, fold state, insert event, assign seq
-  PG-->>API: Commit and NOTIFY group
-  API-->>App: Accepted with seq
-  App->>DB: Move event from outbox to log
-  App-->>U: Show expense as synced
-  API-->>D2: SSE message with new head seq
-  D2->>API: GET /v1/groups/{id}/events after cursor
-  API-->>D2: New events
-```
-
-### 5c. Add expense offline, then sync with idempotent retry
+### 8.2 Push and pull, offline first
 
 ```mermaid
 sequenceDiagram
@@ -307,7 +664,37 @@ sequenceDiagram
   App->>App: Fold again
 ```
 
-### 5d. Conflict: two devices edit the same expense offline (D07)
+Online, the same push returns `inserted` at once. The commit sends `NOTIFY`, and other devices pull after the stream notice.
+
+### 8.3 Outbox event lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Blocked : event needs a blob
+  [*] --> Pending : local write
+  Blocked --> Pending : blob uploaded
+  Pending --> Sending : push starts
+  Sending --> Confirmed : accepted or duplicate
+  Sending --> Pending : network error, backoff
+  Sending --> Rejected : validation error 4xx
+  Sending --> Held : auth error 401 or 403
+  Held --> Pending : new link pasted or PIN entered
+  Rejected --> Discarded : member discards
+  Rejected --> Pending : member fixes, new event replaces it
+  Confirmed --> [*] : moved to log
+  Discarded --> [*]
+```
+
+| State | Fold shows the event | Badge |
+|---|---|---|
+| Pending, Sending, Blocked | Yes | Offline or syncing |
+| Rejected | No | Error with reason |
+| Held | Yes | Link not valid, or PIN needed |
+| Confirmed | Yes, from the log | None |
+
+A conflict is not a rejection. The server accepts the event and sets the conflict flag. Server answers and client actions are in section 5.7.
+
+### 8.4 Conflicts (D07)
 
 ```mermaid
 sequenceDiagram
@@ -334,294 +721,27 @@ sequenceDiagram
   end
 ```
 
-"Last writer" means the higher server `seq`. Client clocks are not used for ordering.
-
-| Conflict rule (D07) | Value |
-|---|---|
-| Unit | The whole entity. Events carry the full state. No field merge. |
-| Who gets a notice | Only devices that made one of the two changes. See [05 User flows](05-user-flows.md) section 3l. |
-| Decided on | The device, after each pull (`sync/conflict-analysis.ts`). The server only sets the flag. |
-| Rate confirmation | Never conflicts. A confirmation that a later edit made stale is refused, dropped without a notice, and planned again (D13). |
-
-### 5e. Rollback (D05)
-
-```mermaid
-sequenceDiagram
-  actor U as Member
-  participant App as Web app
-  participant API as API
-  participant PG as PostgreSQL
-  participant D2 as Other device
-  U->>App: Open activity log of expense E
-  App-->>U: Versions from log
-  U->>App: Restore version from event X
-  App->>App: core replays E up to event X
-  App->>App: New event entity.rolled_back with target X and base version
-  App->>API: POST /v1/groups/{id}/events
-  API->>PG: Check X belongs to E and to this group
-  API->>PG: Insert event, apply restored state as new version
-  API-->>App: Accepted with seq
-  API-->>D2: SSE new head
-  Note over PG: No event is deleted. A rollback can be rolled back.
-```
-
-### 5f. Recurring bill posting by worker with catch-up (D18)
-
-```mermaid
-sequenceDiagram
-  participant W as Worker
-  participant PG as PostgreSQL
-  participant API as API
-  participant D as Devices
-  loop Every tick, default 15 minutes
-    W->>PG: Select due bills from the partial index, page by page
-    loop Each bill
-      W->>W: core lists occurrence dates from next_due to today in group time zone
-      loop Each missed occurrence date
-        W->>W: core finds active members on date, computes shares
-        W->>PG: Append expense.created by the push path, author system, with bill id and occurrence date
-        Note over PG: Event ID and unique bill id and occurrence date block a double post
-      end
-      W->>PG: Set next_due to next date, commit
-    end
-    PG-->>API: NOTIFY group
-    API-->>D: SSE new head
-  end
-```
-
 | Rule | Value |
 |---|---|
-| Catch-up limit | 400 occurrences for each bill in one tick. The rest post on the next tick. |
-| Day 31 | Clamps to month end. See [04 Algorithms](04-algorithms.md). |
-| Paused bill | No posts. No catch-up for the paused interval. |
-| Foreign currency bill | Uses the stored rate for the occurrence date. |
-| Event | `expense.created`, ID and expense ID derived from group, bill, and run date. `client_ts` is the run date at 00:00 UTC, so a retry makes the same event. |
-| Lock | A worker takes an advisory lock for each bill, then the group row lock of the push path. Two workers never post the same bill at once. |
-| Already posted | A stored event ID (same or edited bill, I03) or a stored run date (I13) means skip. |
-| Failure | A core error stops that bill at that run. It is logged by code only. Other bills and groups go on. |
-| Settings | `config/worker.env`: tick interval, batch size, health file. |
+| Last writer | The higher server `seq`. Client clocks are never used. |
+| Unit | The whole entity. Events carry the full state. No field merge. |
+| Who gets a notice | Only devices that made one of the two changes ([05 User flows](05-user-flows.md)) |
+| Decided on | The device, after each pull. The server only sets the flag. |
+| Rate confirmation | Never conflicts. A stale confirmation is refused, dropped without a notice, and planned again (D13). |
 
-**Rate plausibility band (M3-14 S12).** The rate job checks every published quote before it stores it.
+### 8.5 Rollback (D05)
 
-| Question | Answer |
+| Step | Action |
 |---|---|
-| What is compared? | The new rate against the last stored day of the same currency, strictly before the new day. |
-| What is refused? | A ratio above `rateFetch.maxDailyMoveFactor` (default 1.5), or below its inverse. |
-| What happens then? | The quote is not stored and the previous day stays. The worker logs `rate refused` with the currency code, the date, and the factor. The other quotes of the day are stored. |
-| First day of a currency? | No band. |
-| A range of days? | Checked day by day. A refused quote is not the reference of the next day. |
-| A real jump, for example a devaluation? | It is refused on every run until the operator raises the factor. Raise it, wait one run, set it back. |
+| 1 | The member opens the activity log of an entity and picks a version, event X. |
+| 2 | `core` replays the entity up to X (`planRollback`). |
+| 3 | The device pushes `entity.rolled_back` with target X and its base version. |
+| 4 | The server checks that X belongs to the entity and the group, then stores the restored state as a new version. |
+| 5 | No event is deleted. A rollback can be rolled back. |
 
-### 5g. Attachment upload with offline blob queue (D19)
+### 8.6 Live update stream (D08)
 
-```mermaid
-sequenceDiagram
-  actor U as Member
-  participant App as Web app
-  participant DB as IndexedDB
-  participant API as API
-  participant S3 as Object storage
-  U->>App: Add photo to expense
-  App->>App: Resize to 1600 px WebP, re-encode drops EXIF
-  App->>DB: Blob in state queued with SHA-256
-  App->>DB: Outbox attachment.added, blocked on blob
-  Note over App: Offline. Blob and event wait.
-  App->>API: PUT /v1/groups/{id}/attachments/{attId}, raw body, X-Attachment-Sha256
-  API->>API: Auth and PIN grant, upload rate bucket
-  API->>API: Take a body slot of the process and of the IP, else 429
-  API->>API: Read body in chunks, stop at 2 MiB or at the deadline (408)
-  API->>API: Magic bytes, SHA-256, no metadata, size at most 1600
-  API->>API: Short transaction: lock group, recheck token, quota, ledger row
-  API->>S3: Put object under group id and attachment id
-  API-->>App: 201 Created, or 200 if same id and hash exist
-  App->>DB: Blob state uploaded
-  App->>DB: Release attachment.added
-  App->>API: POST /v1/groups/{id}/events
-  API->>API: Ledger row with the same attachment ID and SHA-256 exists
-  API-->>App: Accepted with seq, or invalid ATTACHMENT_MISSING
-```
-
-**Order: upload first, then the event.** The event `attachment.added` names the attachment ID. A member who reads the event must be able to download the file. The app releases the event only after the upload returned 200 or 201. If the app closes between the two steps, the file has no event. That file is an orphan. The worker function `collectOrphanAttachments` deletes an orphan after a grace time of 24 hours. The grace time is long on purpose. A device that was offline may push its event much later.
-
-| Queue rule | Detail |
-|---|---|
-| Offline | The queue makes no attempt and sets no timer. A photo never reads `uploading` while offline, so a reload cannot leave it there. |
-| Start | `kickUploads` runs when the sync engine starts for a group (once for each group), after a photo is picked, and after each pull. A tab left with a photo in `uploading` is reset to `queued` first. |
-
-**File check on push (M3-14 S5).** A push refuses an `attachment.added` when the server does not hold its file. That is: no ledger row of the group has its attachment ID and its SHA-256. This happens when the event comes more than 24 hours after the upload. The clean up has then taken the file. The check runs under the group row lock, the same lock the clean up takes.
-
-| Step | What happens |
-|---|---|
-| Push | The event gets result `invalid` with code `ATTACHMENT_MISSING`. The push is atomic, so it is a 422 `events_rejected` and the other events are `aborted`. The sync engine pushes them again without this event. |
-| Outbox | The event becomes `rejected` with code `ATTACHMENT_MISSING`. |
-| Upload queue | On its next run (after the pull), the queue removes that outbox row and puts the photo and its file back to `queued`. |
-| Upload again | The file goes up again. Then the queue adds the same event (same ID) to the outbox again. |
-| No file on the device | The photo fails as `missing_file`, as any queued photo without a file does. |
-
-**Removal rule.** `attachment.removed` does not delete the object. The log keeps the event, and a rollback can bring the attachment back (6b). The object goes only when the group is deleted (delete by prefix `<groupId>/`). A removed attachment still counts in the group quota.
-
-**Upload checks, in this order.** Each refusal stores nothing.
-
-| Step | Rule | Answer |
-|---|---|---|
-| Auth | Group token and, when a PIN is set, the PIN grant. The group in the path is the group of the token. | 401 (one body for every failure), 403 `pin_required` |
-| Rate | Own buckets `uploadPerIp` and `uploadPerGroup`. They are not the push buckets, so photos cannot lock out sync (F3). | 429 |
-| Attachment ID | Lower-case UUIDv7. | 400 |
-| Type | `Content-Type` is `image/webp` or `image/jpeg`. Nothing else. | 415 `unsupported_media_type` |
-| Hash header | `X-Attachment-Sha256` is 64 lower-case hex digits. | 400 |
-| Body slot | One slot of the process (`upload.maxInFlight`) and one slot of the client IP (`upload.maxInFlightPerIp`). With no free slot the body is not read at all. The slots are given back when the request ends (M3-14 S1). | 429 `rate_limited` with `Retry-After` |
-| Size | At most 2 MiB (`MAX_ATTACHMENT_BYTES`). Counted while the body streams. `Content-Length` is a hint only. When it is at most 2 MiB, the body goes into one array of that size, so there is no second copy. | 413 `attachment_too_large` |
-| Deadline | The whole body arrives within `upload.bodyDeadlineSeconds`. A slower body is cancelled and frees its slot. | 408 `attachment_timeout` |
-| Magic bytes | The first bytes match the declared type. | 422 `attachment_invalid` |
-| Hash | The SHA-256 the server computes equals the header. | 422 `attachment_hash_mismatch` |
-| Metadata | An allowlist scan: the file may hold picture data only. EXIF, XMP, ICC, comments, thumbnails, other chunks, and bytes after the end are refused. | 422 `attachment_has_metadata` |
-| Structure and size | The file is whole. The width and height read from its header are at most 1600. | 422 `attachment_invalid`, `attachment_dimensions` |
-| Recheck | Under the group row lock: the token, and the PIN grant, still open the group. The body can arrive after a link rotation or a PIN change (M2-14 R2). | 401, 403 |
-| Same ID | Same hash: nothing changes, answer 200 (a missing object is put again, then the row is checked as on a new upload). Other hash: the first file stays. | 200, 409 `attachment_conflict` |
-| Quota | Per group: file count and bytes. Instance: attachment bytes, a cap of its own (M3-14 S2). | 413 `quota_exceeded`, 413 `instance_full` |
-| Store | Put the object. If this fails, the ledger row is deleted again. If the row is gone after the put (group deleted, clean up), the object is deleted again (M3-14 S10). | 503 `storage_unavailable`, 401 |
-
-The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, never user text. Every storage adapter also refuses any key that is not letters, digits, `_`, `-`, and `/`.
-
-**Storage port.** A small interface (`put`, `get` as a stream, `head`, `delete`, `deleteByPrefix`) with three adapters. S3 compatible: MinIO, signed with SigV4 by the API itself (`node:crypto` and `fetch`, no dependency). For `get`, its 30 second timer stops when the response headers arrive. So a slow reader of a download is not cut. The client abort ends that body (M3-14 S11). Filesystem: single box self-hosting. Memory: tests and development. The ledger table `attachment_objects` (one row for each file) is where quota is counted. It is written before the object and deleted again if the put fails. So two uploads of one ID never both write the object. The object store is never called while the group row is locked.
-
-**Download.** `GET /v1/groups/{id}/attachments/{attId}` streams the object. The group comes from the token, so a file of another group cannot be reached. Headers: the stored `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline; filename="attachment.webp"` (a fixed name), `Cache-Control: no-store`, and `Content-Security-Policy: default-src 'none'; sandbox`. The token is never in the URL. The app fetches with headers and `cache: 'no-store'`, and shows a blob URL. No HTTP cache keeps the photo, because "Leave group" cannot clear that cache (M3-14 S6). The app keeps its own copy in IndexedDB.
-
-**Limits** (`config/limits.json`):
-
-| Key | Default | Meaning |
-|---|---|---|
-| `quota.maxAttachmentsPerGroup` | 500 | Files in one group. |
-| `quota.maxAttachmentBytesPerGroup` | 52428800 | Attachment bytes in one group (50 MiB). Apart from `maxGroupStorageBytes`, which counts events. |
-| `quota.maxInstanceStorageBytes` | 10 GiB | Counted event bytes on the instance. Approximate. Over it: a create or a push that adds events gets 413 `instance_full`. Uploads still work. |
-| `quota.maxInstanceAttachmentBytes` | 10 GiB | Attachment file bytes on the instance (M3-14 S2). Approximate. Over it: a new upload gets 413 `instance_full`. Pushes still work. Set both instance caps below the disk size together. |
-| `MAX_ATTACHMENTS_PER_OWNER` | 5 | Photos on one expense or settlement. Fixed in `packages/schema/src/limits.ts`, not in the file. The append path refuses a sixth `attachment.added` (`ATTACHMENT_LIMIT`). A removed photo frees a place. The web picker has its own copy of the number (`MAX_PHOTOS_PER_OWNER`); it should import the shared one. |
-| `rate.uploadPerGroup`, `rate.uploadPerIp` | 30 and 60 for each minute | Upload buckets. Downloads use the pull budgets in their own group bucket. |
-| `upload.maxInFlight` | 8 | Bodies read at once in one API process. With 2 MiB each, about 16 MiB. |
-| `upload.maxInFlightPerIp` | 2 | Bodies read at once for one client IP (an IPv4 address or an IPv6 /64). |
-| `upload.bodyDeadlineSeconds` | 20 | Most seconds for one body. Then 408. |
-| `upload.busyRetrySeconds` | 3 | `Retry-After` of the 429 for a full slot. |
-
-### 5h. Receipt scan (D33 on the device, D20 on the server)
-
-**On-device reader (D33, default).** The browser reads the photo. Tesseract compiled to WebAssembly runs in a worker and finds the text lines. Then `parseReceiptText` in core makes the same draft as the server scan. So the review screen is the same. No request carries the photo. English only at first.
-
-| Part | Detail |
-|---|---|
-| Files | `/ocr/<version>/`: `engine.js` (63 KB, the `tesseract.js` loader), `worker.min.js` (111 KB), a core build `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), and `eng.traineddata.gz` (2.95 MB, the integer English model). About 7 MB on first use. All from the app origin. No CDN. |
-| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build (and serves them in `vite dev`). The build stops if the `tesseract.js` version is not `OCR_VERSION`, or if a file does not match its pinned SHA-256 in `OCR_FILES`. |
-| Load | Lazy. Not in the main bundle and not in the precache. The first scan fetches the files, with progress, into Cache Storage (`balance-ocr-<version>`). The device hashes each file and refuses a mismatch before it enters the cache. The service worker has a `CacheFirst` route for the same origin and the version folder only. Later scans work offline. |
-| Worker | `createWorker` with `workerPath`, `corePath`, `langPath` on the app origin, `workerBlobURL: false`, `cacheMethod: 'none'`. One worker. It ends after 30 s idle, on cancel, on a timeout (2 minutes), and when the member leaves the screen. |
-| Security policy | `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`. Full text below. No `unsafe-eval`, no `blob:` for scripts or workers. |
-
-The content security policy, set once in `config/security-headers.caddy` (read by the e2e harness too):
-
-```text
-default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-```
-
-`'wasm-unsafe-eval'` lets the engine compile its WebAssembly. It does not allow `eval()` or `new Function()`. A test asserts the exact text (`apps/web/test/csp.test.ts`).
-
-**Server scan (D20, optional).** The rest of this section.
-
-M5 is closed. The API and operator files (units M5-01, M5-02, M5-03, M5-09, M5-10, M5-15) are built. **Never run against a real model**: the work machine has no GPU. The web scan screens (capture, progress, review, failure messages) and item assignment are built in `apps/web`. The on-device reader (D33) is the default path. The server scan is optional.
-
-The scan is a job. The client polls the job status. The API holds no request open during inference.
-
-```mermaid
-sequenceDiagram
-  actor U as Member
-  participant App as Web app
-  participant API as API
-  participant Q as Scan queue (memory)
-  participant SR as Scan runtime (local GPU)
-  App->>API: GET /v1/scan/status
-  API-->>App: enabled true or false
-  U->>App: Tap Scan receipt
-  App->>App: Resize image, drop EXIF
-  App->>API: POST /v1/groups/id/scan with image
-  API->>API: Token and grant, IP budget, type, size, queue and quota check
-  API->>API: Read body, magic bytes, no metadata, pixel limits
-  API->>Q: Add job with image in memory
-  API-->>App: 202 with job id, status queued
-  loop Every 2 seconds until done
-    App->>API: GET /v1/groups/id/scan/jobId
-    API-->>App: queued, running, done, or failed
-  end
-  Q->>SR: System message with rules, user message with the image only
-  SR-->>Q: Items, tax, tip, total as JSON text
-  Q->>Q: Drop image. Strict check, text clean up, minor units, sum check
-  API-->>App: Status done with draft and warnings
-  API->>Q: Delete job data at the first read
-  App-->>U: Review screen, then assign items
-```
-
-| Part | Where | Rule |
-|---|---|---|
-| Config | `config/scan.env` (process env), `scan` section of `config/limits.json` | `SCAN_RUNTIME_URL` set means on. No default runtime. Only the operator sets the URL. |
-| Routes | `apps/api/src/routes/scan.ts` | Section 7 has the table. With scan off, the job routes do not exist and answer 404. |
-| Upload checks | `scan/image.ts`, `http/capped-body.ts` | Same order as an attachment upload. JPEG, PNG, or WebP by magic bytes. No metadata. Size counted while the body streams. Body slots and a deadline. |
-| Job table | `scan/service.ts` | Memory only. A fair queue: one list for each client IP key, taken in turn, so a new client waits behind at most one job of each other client. `SCAN_CONCURRENCY` runs at once, `SCAN_QUEUE_LENGTH` wait. A timer ends a job at `SCAN_TIMEOUT_SECONDS`. A group delete or a link rotation drops every job of the group at once (`dropGroup`). `dropGroup` also leaves a short marker (kept `scan.jobTtlSeconds`). An upload takes a drop mark before its auth. When the group was dropped after that mark, `submit` refuses it with the uniform 401, so an upload still streaming at the delete or rotation queues no job. |
-| Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with an image part. No redirect. Response read up to 256 KiB. A 400, 415, or 422 to the JSON schema `response_format` gets one retry without it, for that call only. The adapter keeps the switch for later calls only when the error body names `response_format` or `json_schema`. |
-| Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds the image only. Output checked by a strict Zod schema. |
-| Draft | `scan/output.ts` | Integer minor units through `parseDecimalMinor`. Text cleaned. Sum check gives warnings, never a failure. A difference out of the money range gives the warning without `difference_minor`. A line at least `SCAN_OUTLIER_FACTOR` (100) times the median of the other lines gets `item_amount_outlier` (core `outlierItemIndexes`); the on-device reader adds the same warning. The service parses the whole job answer with `ScanJobResponse` before it stores it; a failed parse is `bad_output`. |
-
-| Budget | Value | Answer when it is hit |
-|---|---|---|
-| Per group, per day | `scan.perGroupPerDay` (20) | `429 scan_quota_exceeded` with `Retry-After` |
-| Per IP | `scan.perIp` (20 each hour) | `429 rate_limited` with `Retry-After` |
-| Jobs that wait or run | `scan.maxActiveJobsPerIp` (1), `scan.maxActiveJobsPerGroup` (2) | `429 rate_limited` with `Retry-After`, before the body is read |
-| GPU time per IP | `scan.gpuSecondsPerIp` (600 seconds each hour). Each job takes the seconds it ran when it ends. | `429 rate_limited` with `Retry-After`, before the body is read |
-| Image bodies at once | `scan.maxInFlight` (4), `maxInFlightPerIp` (1) | `429 rate_limited`, before the body is read |
-| Queue | `SCAN_QUEUE_LENGTH` (8) and `scan.maxRetainedJobs` (200) | `503 scan_busy` with `Retry-After` |
-| Inferences at once | `SCAN_CONCURRENCY` (1) | Jobs wait in the queue |
-| Time for one scan | `SCAN_TIMEOUT_SECONDS` (90) | Job ends as `failed`, reason `timeout` |
-| Image | 2 MiB, 4096 px a side, 8 megapixels | `413 scan_image_too_large`, `422 scan_image_dimensions` |
-| Receipt size (item split) | `MAX_RECEIPT_ASSIGNEE_ENTRIES` (2,000 member entries over all lines). Checked on create, update, and `expense.items_assigned`. | The event is invalid, code `RECEIPT_TOO_LARGE`. The assign screen sends no tap over the cap. |
-| Receipt work | `rate.receiptWorkPerGroup` and `rate.receiptWorkPerIp` (40,000 units a minute each). An assignment costs the entries of its receipt, at least 1. | `429` with `Retry-After`. Nothing of the push is applied. |
-
-The scan budgets of a client are keyed by IP: requests, body slots, active jobs, and GPU seconds. They key IPv6 by its `/56`, not its `/64`. A home line often gets a `/56`. Other budgets keep the `/64`.
-
-A job that runs past the timeout ends as `failed`. The member then types items by hand. If scan is off, the app hides the scan button.
-
-| Memory rule | Detail |
-|---|---|
-| Image | Held while the job is queued or running. Dropped when the inference ends, whatever the result. |
-| Draft | Held until the first read of a finished job, or `scan.jobTtlSeconds` (600) after the job was made. Then the job is gone. |
-| Not stored | No database row, no object storage, no log line holds an image, a draft, or a model answer. The log has the reason code of a failed job only. |
-| Restart | A restart loses all jobs. The app shows a failed scan. |
-| Several API processes | A job is only in the process that took it. Run **one** API process, or route a client to one process. There is no shared queue. See [deploy README](../deploy/README.md). |
-
-The app learns that the scan exists from `GET /v1/scan/status` (no auth, per IP budget). It answers `{"enabled": false}` or `{"enabled": true, "max_image_bytes", "max_image_side", "scans_per_group_per_day"}`. The group read has no scan field. The scan routes are not mounted when the scan is off.
-
-Hostile receipts. A receipt can carry text that tries to steer the model. The controls are outside the model:
-
-| Control | Effect |
-|---|---|
-| System message and image apart | The rules are in the system message. The user message has the image and no text of ours. |
-| Strict schema | An extra key, a wrong type, or too many items makes the job `failed` with `bad_output`. Only the first JSON object of an answer is read. |
-| Integer money | Amounts are decimal text read digit by digit. Symbols, formulas, exponents, and too many digits are warnings. |
-| Text clean up | No control, bidi, or zero width characters. At most 200 characters. The text is shown as text only. |
-| No action | The answer is never run, never fetched, and never sent on. The API calls only the runtime of the operator. |
-| Draft only | The user reviews and edits the draft. Only the saved expense becomes an event. |
-
-The shape of the draft is in `ScanDraft` in `packages/schema/src/scan.ts`:
-
-| Field | Meaning |
-|---|---|
-| `currency` | The currency of the receipt when the model named a known code, else the group currency |
-| `items[]` | `name` (cleaned), `quantity` (whole, 1 to 99), `unit_minor` (or null), `line_minor` (the amount to split, never negative) |
-| `tax_minor`, `tip_minor`, `discount_minor` | Integer minor units, 0 when the receipt has none. A discount is positive. |
-| `tax_included` | True when item prices already contain the tax. The model says so, else the sum check tells. Absent when unknown (warning `tax_included_unknown`). |
-| `service_minor` | A service charge, apart from the tip. Absent when none. |
-| `total_minor` | The printed total, or null |
-| `warnings[]` | Codes such as `total_mismatch` (with `difference_minor`), `total_missing`, `item_price_invalid`, `item_amount_outlier` (with `index`), `currency_differs` |
-
-The scan draft is not an event. Only the saved expense goes into the log.
-
-### 5i. Live update stream (D08)
-
-The stream tells a device that the group head moved. It never carries event data. The device then pulls from its own cursor. So the pull route stays the one place that returns data and checks auth and limits.
+The stream tells a device that the group head moved. It never carries event data. The pull route stays the one place that returns data.
 
 ```mermaid
 sequenceDiagram
@@ -653,211 +773,98 @@ sequenceDiagram
   B->>B: Held, show paste field
 ```
 
-| Rule | Value |
+| Server rule | Value |
 |---|---|
-| Path | `GET /v1/groups/{id}/stream` |
-| Auth | `Authorization: Bearer` and `X-Pin-Grant`, as for a pull. Never in the URL. |
 | Client | `fetch` with a stream reader. `EventSource` cannot send headers. |
 | First blocks | `retry: <ms>`, then `event: ready` with `heartbeat_seconds`, then `event: head` with `{"seq": n}` |
 | Later blocks | `event: head` when the head moves. A comment line at each heartbeat. |
-| Resume | Every new stream starts with the current head. The device compares it with its own cursor. |
-| Notice source | The append path calls `pg_notify` inside its transaction. Client pushes and worker posts both use it. |
-| Notice payload | `<group id>:<seq>` only |
-| Listener | One shared Postgres connection with `LISTEN` for each API process. Never one for each stream. |
-| Listener down | The API reads the head, token hash, PIN hash, delete mark, and newest grant ID of open groups every `pollSeconds`. A group where one of them changed is checked at once. Tests on PGlite use its `LISTEN` or this poll. |
+| Resume | Each new stream starts with the current head. The device compares it with its cursor. |
+| Notice | The append path calls `pg_notify` on channel `balance_group_head` inside its transaction. Payload `<group id>:<seq>`. |
+| Listener | One shared `LISTEN` connection per API process. Never one per stream. |
+| Listener down | Every `pollSeconds` the API reads head, token hash, PIN hash, delete mark, and newest grant of open groups. |
+| Memory | A slow reader is closed after 16 queued blocks. Shared timers run only while a stream is open. |
+| Request timeout | Node `requestTimeout` covers only receiving the request. It does not end a stream. A test proves this. |
+| Shutdown | `streamHub.close()` ends streams first. Devices reconnect. |
 
-Revocation. A stream holds the hashes of its token and grant. Each check reads the group row and the grants that its streams showed.
-
-| Trigger of a check | Effect |
+| Recheck trigger | Effect |
 |---|---|
-| A notice for the group | Includes link rotation, PIN set, change or removal, unlock, and purge. Each sends a notice. |
+| A notice for the group | Sent by appends, link rotation, PIN set, change, removal, unlock, and purge |
 | Every `recheckSeconds` | All open groups, one at a time |
-| The poll, while the listener is down | Groups whose head, token, PIN, delete mark, or newest grant changed. A rotation or a PIN change closes streams within `pollSeconds`. |
-| A new stream | Its own group, once, to close the gap after auth |
-| Token no longer matches, grant gone, group gone, or group marked deleted | The stream closes |
-| The check fails with a database error | The streams of that group close (fail closed) |
-| `maxLifetimeSeconds` passed | The stream closes. The device opens a new one with full auth. |
+| A new stream | Its own group once, to close the gap after auth |
+| Token changed, grant gone, group gone or marked deleted | The stream closes |
+| Database error during a check | The streams of that group close (fail closed) |
+| `maxLifetimeSeconds` passed | The stream closes. The device reopens with full auth. |
 
-Limits of streams. Values are in the `stream` section of `config/limits.json`.
-
-| Key | Default | Over it |
+| `stream` key in `limits.json` | Default | Over it |
 |---|---|---|
-| `maxPerGroup` | 50 | 429 with `Retry-After` of `busyRetrySeconds` |
+| `maxPerGroup` | 50 | 429 with `Retry-After` of `busyRetrySeconds` (30) |
 | `maxPerIp` | 20 | 429 |
-| `maxPerIpPerGroup` | 4 streams of one group from one IP key | 429. One link holder alone cannot fill a group. |
-| `maxPerInstance` | 2000 for each API process | 429 |
-| `openPerIp` | 60 opens in 60 s | 429. Its own bucket, never the pull budget. |
-| `heartbeatSeconds` | 25 | |
-| `recheckSeconds` | 30 | |
-| `pollSeconds` | 2 | Used only while the listener is down |
-| `retrySeconds` | 3 | The retry hint |
-| `busyRetrySeconds` | 30 | |
+| `maxPerIpPerGroup` | 4 | 429. One link holder alone cannot fill a group. |
+| `maxPerInstance` | 2000 per API process | 429 |
+| `openPerIp` | 60 opens in 60 s | 429. Own bucket, never the pull budget. |
+| `heartbeatSeconds`, `recheckSeconds`, `pollSeconds`, `retrySeconds` | 25, 30, 2, 3 | |
 | `maxLifetimeSeconds` | 3600 | |
 
-The stream caps key IPv6 by its `/56`, as the scan budgets do. The open budget keeps the `/64`.
-
 A full stream cap never stops sync. The device pulls on its timer instead (F3).
-
-Memory. A stream is a small record with its queue. Three shared timers run only while a stream is open. A client that stops reading is closed after 16 queued blocks. A disconnect drops everything at once.
-
-Request timeout. Node applies `requestTimeout` only to receiving the request. A stream is a GET with no body, so the timeout does not end it. A test on a real Node server proves this.
 
 | Client rule | Value |
 |---|---|
 | When open | The engine runs, the tab is visible, the device is online, and access works |
-| On a head above the cursor | One pull. Notices in a burst wait for the run in flight and fold into one pull. |
-| Stream ends or breaks | Timer pull every 60 s while visible. A new stream after the retry hint, or with backoff. |
-| Stream ends after it opened | One pull at once. It catches up and finds a 401 or a 403. |
-| 401 or 403 on open | One pull, which shows Held or asks for the PIN, like any pull |
+| Head above the cursor | One pull. Notices in a burst fold into one pull. |
+| Stream ends or breaks | Pull every 60 s while visible. Reopen after the retry hint, or with backoff. |
+| Stream ends after it opened | One pull at once. It finds a 401 or 403 if access changed. |
+| 401 or 403 on open | One pull, which shows Held or asks for the PIN |
 | 429 on open | Wait for `Retry-After`. No pull. |
-| No block for two heartbeats and 10 s | The engine drops the stream and opens a new one |
-| Service worker | It has no runtime cache and never answers `/v1`. The fetch also uses `cache: no-store`. |
+| No block for two heartbeats plus 10 s | Drop the stream and open a new one |
 
-### 5j. Group delete and inactive group retention (D27, O3)
+## 9. Attachments (D19)
 
-A member deletes a group for everyone. The worker deletes a group with no member activity for 24 months, after a warning. Both use one purge order. A crash at any step leaves nothing readable. The next run finishes the job.
+The device uploads the file first. Only then does it push `attachment.added`. It resizes a photo to 1600 px WebP, and the re-encode drops EXIF.
 
-```mermaid
-sequenceDiagram
-  participant A as Device A (deletes)
-  participant API as API
-  participant DB as PostgreSQL
-  participant OS as Object storage
-  participant B as Device B (online)
-  participant C as Device C (offline)
-  A->>API: POST /v1/groups/{id}/delete {confirm_name}
-  API->>DB: lock group row, check token and grant, compare name
-  API->>DB: set deleted_at, write tombstone, notify (one transaction)
-  DB-->>B: notice, stream re-checks and closes
-  API->>OS: delete prefix {groupId}/
-  API->>DB: delete all rows of the group (one transaction)
-  API->>OS: delete prefix again
-  API->>DB: delete group row
-  API-->>A: 200 {deleted: true}
-  A->>A: clear local data, show "This group was deleted"
-  B->>API: stream reopen or pull
-  API-->>B: 410 group_deleted
-  B->>B: clear local data, show "This group was deleted"
-  C->>API: push pending expense (back online)
-  API-->>C: 410 group_deleted
-  C->>C: drop outbox and data, show "This group was deleted"
-```
-
-| Step | What happens | After a crash here |
-|---|---|---|
-| 1 | Under the group row lock: `deleted_at = now()`, tombstone row written, notice sent | Every route answers 410. The worker finishes steps 2 to 5. |
-| 2 | Delete every object under `<groupId>/` | Same |
-| 3 | Delete every row of the group in every table in one transaction. The group row stays marked. | Same |
-| 4 | Delete the object prefix again, for an upload that was reserved before step 1 | Same |
-| 5 | Delete the group row. Only the tombstone is left. | Done |
-
-Rules of the member delete.
-
-| Rule | Value |
+| Queue rule | Detail |
 |---|---|
-| Auth | Group token, and the grant when the group has a PIN. Checked again under the row lock. |
-| Confirmation | `confirm_name` must match the current group name. The compare folds spaces and case (`groupNameConfirms`). Wrong name: 422 `confirmation_mismatch`, nothing changed. |
-| Rate limit | `groupDeletePerGroup` 5 an hour, `groupDeletePerIp` 10 an hour |
-| Store failure in steps 2 to 5 | The answer is still 200. The group is marked, so it is gone for every client. The worker finishes the purge. |
-| Export | The dialog links to the export first. Changes of this device that are not sent are lost; the dialog counts them. |
+| Order | Upload first, then the event. A reader of the event can always download the file. |
+| Orphans | A file with no event after 24 hours is an orphan. The worker deletes its ledger row and object. The long grace time lets an offline device push late. |
+| Offline | `runUploadQueue` makes no attempt and sets no timer. A photo never reads `uploading` while offline. |
+| Start | `kickUploads` runs when the engine starts for a group, after a photo is picked, after a scan save, and after each pull. A photo left `uploading` by a closed tab goes back to `queued`. |
+| One at a time | The web client uploads one file at a time per group (cross-tab lock). |
+| File missing on push | The push gets `invalid` `ATTACHMENT_MISSING` (422, others `aborted`). The queue removes that outbox row, uploads the file again, and adds the same event again. |
+| No file on the device | The photo fails as `missing_file`. |
+| Local cache | `blobs` keeps at most 32 MiB of uploaded files. Least recently viewed files go first. Unsent files are never removed. |
+| Removal | `attachment.removed` keeps the object. A rollback can restore it. The object goes only with the group. A removed file still counts in the quota. |
 
-The tombstone (`deleted_groups`) keeps two SHA-256 hashes: the group ID and the last token. It has no date and no content.
+**Upload checks, in order.** Each refusal stores nothing.
 
-| Request after the delete | Answer |
-|---|---|
-| Any group route with the last token | 410 `group_deleted`. Not counted as a failed auth. |
-| Any group route with an older token or a wrong token | 401, as before |
-| `POST /groups` with the deleted group ID, or with its last token | 409 `group_exists`, as for an ID in use. No one can create the same group ID again, and the answer does not tell that the group was deleted. |
-| `POST /groups/{id}/link` to the last token of a deleted group | 409 `token_in_use`. That token keeps answering 410 for late devices. |
-| A wrong token from an IP over its failed-auth budget | 429 before the tombstone is read. |
-| Open stream | Closes at the notice (section 5i). A reopen gets 410. |
-
-The device can get 410 `group_deleted` from a pull, a push, a stream open, or the delete itself. Then it runs "Leave group on this device" for that group and clears its last used currency. It shows "This group was deleted". Other groups on the device stay.
-
-Retention (O3). Values are in the `retention` section of `config/limits.json`.
-
-```mermaid
-stateDiagram-v2
-  [*] --> Active
-  Active --> Warning: no member activity for inactiveMonths minus warningDays
-  Warning --> Active: member event or "Keep group"
-  Warning --> Deleted: warning on record for warningDays and inactiveMonths passed
-  Deleted --> [*]
-```
-
-| Counts as activity | Does not count |
-|---|---|
-| An accepted event with `author_kind = member` | Reads: pull, stream, GET group, downloads |
-| "Keep group" (`POST /groups/{id}/keep`) in the warning period | Recurring posts by the worker (`author_kind = worker`) |
-| | A rejected or duplicate push |
-
-| Retention rule | Value |
-|---|---|
-| Clock | Database `now()` only |
-| Planned date | The later of `last_activity_at + inactiveMonths` and `retention_warned_at + warningDays`, in UTC. `GET /groups/{id}` returns it as `deletion_planned_on` in the warning period, else null. |
-| Never on one reading | A group is deleted only when its warning was recorded at least `warningDays` before. The first tick that sees a long idle group only warns. |
-| Clock check | When the database clock and the worker clock differ by more than `maxClockSkewSeconds`, the job skips the tick. A warning time in the future is cleared (null). The warn step of the same tick records it again only for a group in the warning period. |
-| Due share | When at least 5 groups and more than `maxDueSharePercent` percent (default 10) of the live groups are due at once, the tick deletes none and logs `due_share`. A clock that jumped ahead makes many groups due together. 100 turns the check off. |
-| Cap | `maxDeletesPerTick` groups for each tick, unfinished purges first |
-| Switch | `retention.enabled` in `config/limits.json` and `GROUP_RETENTION_ENABLED` in `config/worker.env` |
-
-When `deletion_planned_on` is set, the app shows a banner with a "Keep group" button. The text is "This group will be deleted on DATE unless someone adds an entry".
-
-## 6. State diagrams
-
-### 6a. Outbox event lifecycle
-
-```mermaid
-stateDiagram-v2
-  [*] --> Blocked : event needs a blob
-  [*] --> Pending : local write
-  Blocked --> Pending : blob uploaded
-  Pending --> Sending : push starts
-  Sending --> Confirmed : accepted or duplicate
-  Sending --> Pending : network error, backoff
-  Sending --> Rejected : validation error 4xx
-  Sending --> Held : auth error 401 or 403
-  Held --> Pending : new link pasted or PIN entered
-  Rejected --> Discarded : member discards
-  Rejected --> Pending : member fixes, new event replaces it
-  Confirmed --> [*] : moved to log
-  Discarded --> [*]
-```
-
-| State | Projection shows event | Badge |
+| Step | Rule | Answer |
 |---|---|---|
-| Pending, Sending, Blocked | Yes | Offline or syncing |
-| Rejected | No | Error with reason |
-| Held | Yes | Link not valid, or PIN needed |
-| Confirmed | Yes, from log | None |
+| Auth | Token, and the grant when a PIN is set. The path group is the token group. | 401, 403 `pin_required` |
+| Rate | Own buckets `uploadPerIp`, `uploadPerGroup`. Photos cannot lock out sync (F3). | 429 |
+| Attachment id | Lower-case UUIDv7 | 400 |
+| Type | `Content-Type` is `image/webp` or `image/jpeg` | 415 `unsupported_media_type` |
+| Hash header | `X-Attachment-Sha256` is 64 lower-case hex digits | 400 |
+| Body slot | One slot of the process (`upload.maxInFlight`) and of the IP (`upload.maxInFlightPerIp`). No free slot: no byte is read. | 429 `rate_limited` with `Retry-After` |
+| Size | At most 2 MiB (`MAX_ATTACHMENT_BYTES`), counted while the body streams. `Content-Length` is a hint only. | 413 `attachment_too_large` |
+| Deadline | The whole body within `upload.bodyDeadlineSeconds` | 408 `attachment_timeout` |
+| Magic bytes | Match the declared type | 422 `attachment_invalid` |
+| Hash | Computed SHA-256 equals the header | 422 `attachment_hash_mismatch` |
+| Metadata | Allowlist scan. EXIF, XMP, ICC, comments, thumbnails, other chunks, trailing bytes are refused. | 422 `attachment_has_metadata` |
+| Structure | The file is whole. Width and height at most 1600. | 422 `attachment_invalid`, `attachment_dimensions` |
+| Recheck | Under the group row lock, the token and grant still open the group | 401, 403 |
+| Same id | Same hash: 200, a missing object is put again. Other hash: the first file stays. | 200, 409 `attachment_conflict` |
+| Quota | Group file count and bytes. Instance attachment bytes. | 413 `quota_exceeded`, `instance_full` |
+| Store | Put the object. On failure the ledger row is deleted. If the row vanished meanwhile, the object is deleted. | 503 `storage_unavailable`, 401 |
 
-A conflict is not a rejection. The server accepts it and sets the conflict flag.
+| Storage rule | Detail |
+|---|---|
+| Object key | `<groupId>/<attachmentId>`. Both are validated UUIDs. Every adapter refuses any other character than letters, digits, `_`, `-`, `/`. |
+| Port | `put`, `get` (stream), `head`, `delete`, `deleteByPrefix` |
+| S3 adapter | MinIO or any S3. SigV4 signed by the API itself with `node:crypto` and `fetch`. The 30 s `get` timer stops at the response headers. |
+| Other adapters | Filesystem (single box) and memory (tests, development) |
+| Ledger | `attachment_objects`, written before the object. Two uploads of one id never both write. |
+| Lock | The object store is never called while the group row is locked. |
 
-| Server answer | Meaning | Client action |
-|---|---|---|
-| `413 batch_too_large` | The request holds too many events or bytes, more provider rate lookups than `sync.maxRateLookupsPerPush`, or import commits that no commit budget can pay in one push. | Send smaller batches. |
-| `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
-| `413 instance_full` | The server reached an instance limit: groups, event bytes (`quota.maxInstanceStorageBytes`), or, for an upload only, attachment bytes (`quota.maxInstanceAttachmentBytes`). | Keep events in the outbox. Try again later. |
-| `429` | Too many requests. Also when the import commit budgets (`batchCommitEventsPerGroup`, `batchCommitEventsPerIp`) cannot pay for an `import.committed`, or the receipt work budgets (`receiptWorkPerGroup`, `receiptWorkPerIp`) cannot pay for an `expense.items_assigned`. Nothing was applied. | Wait for the time in `Retry-After`. |
-| `422 events_rejected`, result `invalid` with `ATTACHMENT_MISSING` | The server does not hold the file of an `attachment.added` (section 5g). | The upload queue puts the photo back to `queued`, uploads it again, and sends the same event again. |
-| `422 events_rejected`, result `invalid` with `ATTACHMENT_LIMIT` | The expense or settlement of an `attachment.added` already holds `MAX_ATTACHMENTS_PER_OWNER` (5) photos that are not removed. Photos of the same push count. | Tell the member. Remove a photo first. The uploaded file stays an orphan and the clean up deletes it. |
-| `422 events_rejected`, result `invalid` with `RATE_MISMATCH` | A member event claims a `provider` rate that is not the final rate of the server table for its date (04 Algorithms 4.7, M3-14 S3). | For a `*.rate_confirmed`: drop it. The record stays provisional and the next plan sends a new one. For a create or edit: the member picks a manual rate. |
-| `422 events_rejected`, result `invalid` with `RATE_UNAVAILABLE` | The server table has no final rate for that date yet: no day that publishes both currencies within 14 days after it, or a currency the table never had. | Same as `RATE_MISMATCH`. Plan again after the next rate refresh. |
-| `422 events_rejected`, result `aborted` after another event failed | The push stores nothing, so the server reads no more rate claims for it. | Send the event again without the failed ones. |
-| `422 events_rejected`, result `invalid` with `BATCH_OPEN_LIMIT` | The group has `quota.maxOpenBatchesPerGroup` import batches without a commit whose newest event is at most `quota.openBatchMaxAgeDays` old (03 Data model 5b). | Tell the member. Finish or roll back an open import. Any member may roll back. |
-| `422 events_rejected`, result `invalid` with `BATCH_SIZE_LIMIT` or `BATCH_INVALID` | An import batch breaks a batch rule: count (10,200 events), bytes (`quota.maxBatchBytes`), sender, content, or closed. | Close the batch with `batch.rolled_back` and plan again. |
-| `422 events_rejected`, the same refused `import.committed` again | The server remembers a refused commit of a batch at a group head. The same verdict comes back at once until the head moves. | Do not send a refused commit again. |
-
-Answers of the attachment upload that are not in the check table of section 5g:
-
-| Server answer | Meaning | Client action |
-|---|---|---|
-| `429 rate_limited` from a full body slot | The process or the IP has the most bodies in flight. No body byte was read. | Keep the photo queued. Wait for `Retry-After`. |
-| `408 attachment_timeout` | The body did not arrive within `upload.bodyDeadlineSeconds`. Nothing was stored. | Keep the photo queued. Try again with backoff. |
-
-The limits are in `config/limits.json`. The operator guide is `deploy/README.md`.
-
-### 6b. Attachment lifecycle
+**Download.** `GET` streams the object. The group comes from the token. Headers: stored `Content-Type`, `nosniff`, `Content-Disposition: inline; filename="attachment.webp"`, `Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; sandbox`.
+The app fetches with headers and `cache: 'no-store'`, then shows a blob URL. No HTTP cache keeps the photo, since "Leave group" could not clear it.
 
 ```mermaid
 stateDiagram-v2
@@ -879,157 +886,470 @@ stateDiagram-v2
   Purged --> [*]
 ```
 
-A removed attachment keeps its object. A rollback can restore it. A file with no `attachment.added` event after 24 hours is an orphan. The worker function `collectOrphanAttachments` deletes its ledger row and its object.
+Attachment limits are in section 12.4.
 
-## 7. API surface
+## 10. Group delete and retention (D27, O3)
 
-All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless stated. Device ID goes in header `X-Device-Id`.
+A member deletes a group for everyone. The worker deletes a group with no member activity for 24 months, after a warning. Both use one purge order.
 
-| Method | Path | Purpose | Auth |
-|---|---|---|---|
-| POST | `/groups` | Create a group. Body has `group.created`. Server stores token hash. | New token, IP rate limit |
-| POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event ID. Returns seq or status for each. An import batch may span several pushes, `import.committed` last (03 Data model 5b). | Group token |
-| GET | `/groups/{id}/events?after=<seq>&limit=<n>` | Pull events after cursor. Returns `next`, `has_more`. | Group token |
-| GET | `/groups/{id}/stream` | SSE. Sends `head` with the latest seq, never event data. The device resumes from its own cursor. See section 5i. | Group token and grant, sent by fetch stream |
-| PUT | `/groups/{id}/attachments/{attId}` | Upload one WebP or JPEG file as the raw body, with `X-Attachment-Sha256`. Idempotent by ID and SHA-256. 201 new, 200 same file, 409 other file. | Group token and grant, upload rate bucket |
-| GET | `/groups/{id}/attachments/{attId}` | Download one file. | Group token and grant |
-| GET | `/rates?from=&to=` | Cached public rates against the provider base, as decimal strings by date. Reads the table the worker fills; the API never calls the provider. Range up to 120 days, `ETag` and `max-age`. | None. Budget for each IP |
-| GET | `/scan/status` | Whether this server scans: `enabled` and the public image limits. | None. Budget for each IP |
-| POST | `/groups/{id}/scan` | Receipt image as the raw body (`image/jpeg`, `image/png`, or `image/webp`). Returns 202 `{job_id, status: queued}`. The image stays in memory only. 404 when the scan is off. Section 5h has the refusals. | Group token and grant, IP budget, active jobs of the IP key and the group, GPU seconds of the IP key, group quota |
-| GET | `/groups/{id}/scan/{jobId}` | Job status: `queued`, `running`, `done` (with `draft` and `warnings`), or `failed` (with `reason`). A `done` or `failed` job answers once. Then 404. | Group token and grant, pull budget |
-| GET | `/export?format=json\|csv` | Not built. CSV, print summary, and JSON are all made on the device. | Group token |
-| POST | `/groups/{id}/unlock` | Body: PIN, new grant, device ID. A right PIN stores the grant. | Group token, PIN budget |
-| POST | `/groups/{id}/pin` | Set or change the PIN. Body: current PIN (when set), new PIN, new grant, device ID. Revokes all grants. | Group token and grant, PIN budget |
-| POST | `/groups/{id}/pin/remove` | Remove the PIN. Body: current PIN. Revokes all grants. | Group token and grant, PIN budget |
-| POST | `/groups/{id}/link` | Rotate the link (D26). Body: new token, new grant, device ID. Revokes all grants. | Group token and grant |
-| GET | `/groups/{id}` | Group name, base currency, time zone, head seq, PIN set, and `deletion_planned_on` (O3, section 5j). | Group token |
-| POST | `/groups/{id}/delete` | Delete the group for everyone (D27). Body: `confirm_name`. 200, 422 on a wrong name. See section 5j. | Group token and grant, delete budget |
-| POST | `/groups/{id}/keep` | "Keep group" in the retention warning period (O3). Counts as activity. | Group token and grant, push budget |
-| GET | `/healthz` | Liveness. | None |
-
-| Push result status | Meaning | Client action |
+| Purge step | What happens | After a crash here |
 |---|---|---|
-| `inserted` | New event with seq | Confirm |
-| `duplicate` | Same ID and same payload hash | Confirm with original seq |
-| `id_reuse` | Same ID, different payload hash | Reject. Client bug. |
-| `invalid` | Schema or invariant fails | Reject with reason. For `ATTACHMENT_MISSING`, upload the file again (section 5g). Rate and batch codes: table in section 6a. |
-| `quota` | Group quota is full | Hold and show notice |
+| 1 | Under the row lock: `deleted_at = now()`, tombstone row, notice | Every route answers 410. The worker finishes steps 2 to 5. |
+| 2 | Delete every object under `<groupId>/` | Same |
+| 3 | Delete every row of the group, in one transaction. The group row stays marked. | Same |
+| 4 | Delete the prefix again, for an upload reserved before step 1 | Same |
+| 5 | Delete the group row. Only the tombstone is left. | Done |
 
-The browser `EventSource` cannot send headers. The client reads SSE with `fetch` and a stream reader.
-SSE carries only a head seq. Data always comes by pull. This keeps one data path.
+| Member delete rule | Value |
+|---|---|
+| Auth | Token, and the grant when a PIN is set. Checked again under the row lock. |
+| Confirmation | `confirm_name` must match the group name, folding spaces and case (`groupNameConfirms`). Else 422 `confirmation_mismatch`. |
+| Rate limit | `groupDeletePerGroup` 5 an hour, `groupDeletePerIp` 10 an hour |
+| Store failure in steps 2 to 5 | Still 200. The group is marked, so it is gone. The worker finishes. |
+| Scan jobs | Dropped at once (`dropGroup`, section 13) |
+| Export | The dialog links to export first and counts unsent changes. |
 
-## 8. Security
+The tombstone `deleted_groups` keeps two SHA-256 hashes: the group id and the last token. No date and no content.
+
+| Request after the delete | Answer |
+|---|---|
+| Any group route with the last token | 410 `group_deleted`. Not a failed auth. |
+| An older or wrong token | 401 |
+| `POST /groups` with the deleted id or last token | 409 `group_exists`. It does not reveal the delete. |
+| `POST /groups/{id}/link` to the last token of a deleted group | 409 `token_in_use` |
+| Wrong token from an IP over its failed-auth budget | 429 before the tombstone is read |
+
+On 410 the device runs "Leave group on this device" for that group and shows "This group was deleted". Other groups stay.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Active
+  Active --> Warning: no member activity for inactiveMonths minus warningDays
+  Warning --> Active: member event or "Keep group"
+  Warning --> Deleted: warning on record for warningDays and inactiveMonths passed
+  Deleted --> [*]
+```
+
+| Counts as activity | Does not count |
+|---|---|
+| An accepted event with `author_kind = member` | Reads: pull, stream, GET group, downloads |
+| "Keep group" (`POST /groups/{id}/keep`) in the warning period | Recurring posts by the worker, rejected or duplicate pushes |
+
+| Retention rule | Value |
+|---|---|
+| Clock | Database `now()` only |
+| Planned date | Later of `last_activity_at + inactiveMonths` and `retention_warned_at + warningDays`, UTC. `GET /groups/{id}` returns it as `deletion_planned_on`, else null. |
+| Banner | "This group will be deleted on DATE unless someone adds an entry", with a "Keep group" button |
+| Never on one reading | The first tick that sees an idle group only warns. Delete needs a warning at least `warningDays` old. |
+| Clock check | Database and worker clocks differ by more than `maxClockSkewSeconds`: skip the tick. A future warning time is cleared. |
+| Due share | At least 5 groups and more than `maxDueSharePercent` (10) percent due at once: delete none, log `due_share`. 100 turns it off. |
+| Cap | `maxDeletesPerTick` (20), unfinished purges first |
+
+`retention` defaults: `inactiveMonths` 24 (least 3), `warningDays` 30 (7 to 365), `maxClockSkewSeconds` 300.
+
+## 11. Security and threat model
+
+### 11.1 Group token placement (D01)
+
+The token sits in the URL fragment: `https://host/g#t=<token>&g=<groupId>`.
+
+| Option | In request line | In Referer | In proxy logs | Result |
+|---|---|---|---|---|
+| Path `/g/<token>` | Yes | Possible | Yes | Rejected |
+| Query `?t=<token>` | Yes | Possible | Yes | Rejected |
+| Fragment `#t=<token>` | No | No | No | Selected |
+
+| Step | Action |
+|---|---|
+| 1 | The browser loads `/g`. The fragment stays on the device. |
+| 2 | The app reads the token and stores it in IndexedDB. |
+| 3 | `history.replaceState` removes the fragment from browser history. |
+| 4 | Each API call sends `Authorization: Bearer <token>`. |
+| 5 | The API looks the group up by SHA-256 of the token. A 128-bit random token needs no slow hash. |
+| 6 | "Share link" rebuilds the full link from IndexedDB. |
+
+### 11.2 Group PIN and link rotation (D03, D26)
+
+| Secret | Made by | On the device | On the server | Sent as |
+|---|---|---|---|---|
+| Group token | Device, 128 bits | `groups.token` | SHA-256 in `groups.token_hash` | `Authorization: Bearer` |
+| Group PIN | Member, 6 to 12 digits | Never stored | scrypt with salt in `groups.pin_hash`, off the main thread | JSON body of PIN calls only |
+| PIN grant | Device, 128 bits | `groups.grant` | SHA-256 in `pin_grants`. The device id is information only. | `X-Pin-Grant` |
+
+| Event | Effect |
+|---|---|
+| PIN set or changed | Every grant is revoked. The changing device keeps a new grant. |
+| PIN removed | Every grant is revoked. The token alone opens the group. |
+| Link rotated | Token hash replaced in one transaction. The old token gets 401 at once. Every grant is revoked. The rotating device keeps a new grant. Group PIN budgets refill. Scan jobs of the group drop. |
+| Right PIN on unlock | Adds the grant of the request. Never replaces another grant. At `maxPinGrantsPerGroup` (500) the oldest goes. |
+| Any PIN check | One token from the PIN check budget of the IP and the group. Never given back. |
+| Wrong PIN | Also one token from the wrong-PIN budget. A right PIN gives it back. |
+| Push in flight during a change | Rechecked under the row lock. It gets 401 or `pin_required` and stores nothing. |
+
+| PIN request limit, in order | Over it |
+|---|---|
+| 1. `pushPerIp`, `pushPerGroup`. For `unlock` the group part is its own unlock bucket. | 429 |
+| 2. A hash slot: `pinHashSlots.running` (2) at once, `pinHashSlots.queued` (16) waiting | 429 at once, no budget used |
+| 3. `pinCheckPerIp`, `pinCheckPerGroup`: every request that runs scrypt | 429 |
+| 4. `pinAttemptPerIp`, `pinAttemptPerGroup`: wrong PINs | 429 |
+
+The unlock bucket is not the push bucket. A stranger with the link cannot stop member sync (F3).
+The four PIN budgets fail closed. At `maxTrackedKeys` in use, a new key gets 429.
+
+**Lost answers.** The device makes the new token or grant before the call. It saves them as `next_token` or `next_grant`, with `next_call_until` (60 s).
+On the next 401 or 403 the device tries the saved pair, and keeps it when accepted. A refusal drops the pair only in two cases.
+
+| Case | Why it is safe |
+|---|---|
+| The check was sent after the server answered the call | The change has committed or never will. |
+| The check was sent after `next_call_until` | The call cannot still run. |
+
+A rotation retry with the new token as Bearer is a no-op success.
+
+
+### 11.3 Headers and content security policy
+
+| Where | Headers |
+|---|---|
+| Every API answer | `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` unless the route sets one |
+| Attachment download | Section 9 |
+| Static app (Caddy) | `config/security-headers.caddy`: CSP, Referrer-Policy, HSTS, nosniff |
+| CORS | Same origin only. Allowed headers: `Authorization`, `Content-Type`, `X-Device-Id`, `X-Pin-Grant`. |
+
+The CSP is set once in `config/security-headers.caddy`. The e2e harness reads the same file.
+
+```text
+default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+```
+
+`'wasm-unsafe-eval'` lets the receipt reader compile WebAssembly. It does not allow `eval()` or `new Function()`.
+`apps/web/test/csp.test.ts` asserts the exact text. A privacy guard allows only `'self'`, `'none'`, `data:`, `blob:`, and `'wasm-unsafe-eval'`.
+
+### 11.4 Threats and controls
 
 | Threat | Control |
 |---|---|
-| Group link leak (chat forward, screenshot) | PIN option (D03). Immutable log and rollback undo damage (D05). Activity log shows device IDs. A member can rotate the link (D26). |
-| Token leak by URL path, query, or Referer | Token only in the fragment. `Referrer-Policy: no-referrer`. Fragment removed after load. API reads token only from header. Logs redact `Authorization`. |
-| Token brute force | 128-bit random token. Rate limit on failed auth for each IP. Same 401 for all failures. |
-| PIN brute force and hash load | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP. Every PIN check also uses a budget that is never given back, and a few hashes run at once (`config/limits.json`, section 4a). The PIN budgets fail closed. A device with a grant never needs them, so a stranger cannot lock it out. Rotation refills the group budgets. PIN hash with scrypt and a salt, off the main thread. Constant-time compares. |
-| Upload abuse | Max 2 MiB for each file, counted while the body streams (not from `Content-Length`). Magic byte check for WebP and JPEG, SHA-256 check, allowlist scan that refuses EXIF, XMP, and ICC, size at most 1600 px. Group quota for files and bytes, and an instance cap (D25). Own rate buckets. Body slots for each process and each IP before any body byte is read, and a body deadline, so stalled uploads cannot fill the memory. Credentials checked again after the body is read. Object key built from two UUIDs only. Download: `nosniff`, `Content-Disposition: inline` with a fixed name, CSP `default-src 'none'; sandbox`, `Cache-Control: no-store`. |
-| XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
-| CSV formula injection in export | Text cells that start with `=`, `+`, `-`, `@`, tab, or carriage return get a leading apostrophe. Amount cells that the app formats itself are plain decimals and are left as they are. |
-| GPU exhaustion by scan abuse | Scan quota for each group each day and a budget for each IP (`scan` in `config/limits.json`). At most 1 job that waits or runs for each IP key and 2 for each group, a fair queue across IP keys, and 600 GPU seconds an hour for each IP key. IPv6 is keyed by `/56` for the scan. Body slots and a body deadline before any image is read. Image size and pixel limits. `SCAN_CONCURRENCY` jobs at once, a bounded queue (`SCAN_QUEUE_LENGTH`), a cap on held jobs, and a job timeout. A full queue gives 503 `scan_busy`, a spent quota gives 429. Never run on a real GPU. |
-| Prompt injection by a receipt | Rules in the system message, the image alone in the user message, a strict output schema, integer money, cleaned text, and a draft that the user reviews. The answer is never run or fetched. No redirect, response size cap, and a runtime URL that only the operator sets (no SSRF). Section 5h. |
-| Image kept after the scan | Image and draft live in process memory only. The image is dropped when the inference ends. The job is dropped at its first read or after `jobTtlSeconds`. Nothing in the database, in object storage, or in a log. |
-| Scan runtime exposed to the internet | `compose.scan.yaml` publishes no port. The runtime joins the `scan` network only. Only `api` and `scan-runtime` join it. Caddy has no route to it. The URL is set by the operator only. Never run. |
+| Group link leak (chat forward, screenshot) | PIN option (D03). Immutable log and rollback undo damage (D05). Activity log shows device ids. Link rotation (D26). |
+| Token leak by URL path, query, or Referer | Token only in the fragment. `no-referrer`. Fragment removed after load. API reads the header only. Logs redact `Authorization`. |
+| Token brute force | 128-bit random token. Failed-auth budget per IP. Same 401 for every failure. |
+| PIN brute force and hash load | Only a token holder can try. Wrong-PIN and PIN check budgets per group and IP, hash slots, fail closed (11.2). A device with a grant never needs them. Constant-time compares. |
+| Upload abuse | Streamed size cap, magic bytes, SHA-256, metadata allowlist, size limit, group quota, instance cap (D25), own buckets, body slots, deadline, recheck after the body. Keys from two UUIDs. |
+| XSS by names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
+| CSV formula injection in export | Text cells that start with `=`, `+`, `-`, `@`, tab, or carriage return get a leading apostrophe. App-formatted amounts stay plain. |
+| GPU exhaustion by scan abuse | Group quota, IP budget, active job caps, fair queue, GPU seconds per IP key, body slots, image limits, bounded queue, timeout (section 13) |
+| Prompt injection by a receipt | Rules in the system message, image alone in the user message, strict schema, integer money, cleaned text, user review. No redirect, size cap, operator-only URL (no SSRF). |
+| Scan image kept | Image and draft in process memory only, dropped early (section 13) |
+| Scan runtime exposed | No published port. Only `api` and `scan-runtime` join the `scan` network. Caddy has no route to it. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
-| Quota exhaustion and DoS | Rate limits for events, uploads, rates, and scans for each group and IP. Body size limits. Page limit 500. Stream caps for each group, IP, and process, and an open budget for each IP (section 5i). Import commits use work budgets of their own and a byte cap for each batch, and a refused commit is remembered (03 Data model 5b). Rate claims read at most `sync.maxRateLookupsPerPush` bounded windows for each push. |
-| Open stream after a new link or PIN | Each stream checks its token and grant on every notice and every `recheckSeconds`. Rotation and PIN changes send a notice, so the stream closes at once. |
-| Data leak through the stream | The stream sends the head seq only. Data comes by pull, behind the same auth. |
-| Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |
-| Group delete by a stranger or by mistake | Only a token holder, with the grant when a PIN is set, checked under the row lock. Typed group name. Own rate budget. Export offered first. |
-| Deleted data that stays readable | Every route checks the delete mark from step 1 and answers 410. Rows and objects go in a fixed order that the worker finishes after a crash (section 5j). |
-| Lost or stolen device | "Leave group on this device" clears the token, grant, and data of that group in IndexedDB. Another member can rotate the link. |
-| Server data exposure | Only token hashes stored. TLS everywhere. Data is not end-to-end encrypted (O4). |
-| Third-party tracking | No third-party scripts. CSP `default-src 'self'` (D24). |
+| Quota exhaustion and DoS | Budgets per group and IP for every route class, body limits, page limit 500, stream caps, import and receipt work budgets, bounded rate lookups (section 12) |
+| Open stream after a new link or PIN | Recheck on every notice and every `recheckSeconds`. Rotation and PIN changes notify. |
+| Data leak through the stream | Head seq only. Data comes by pull, behind the same auth. |
+| Payment deep link tampering | Fixed templates per provider. Handles validated by pattern. |
+| Group delete by a stranger or by mistake | Token holder with grant, checked under the lock. Typed name. Own budget. Export offered first. |
+| Deleted data still readable | Delete mark from step 1 gives 410 everywhere. Fixed purge order, finished after a crash. |
+| Lost or stolen device | "Leave group on this device" clears that group. Another member can rotate the link. |
+| Server data exposure | Only token, PIN, and grant hashes stored. TLS everywhere. Data is not end-to-end encrypted (O4). The operator can read group data ([06 Privacy](06-privacy.md) section 7). |
+| Third-party tracking | No third-party scripts or origins (D24). CI privacy guards (section 14). |
 
-## 9. Deployment (Docker Compose self-host)
+### 11.5 Logging and privacy
 
-The stack is in `deploy/compose.yaml`, with `deploy/Dockerfile`. Both were written on a machine with no Docker daemon. The images were never built and the stack was never started. See [deploy/README.md](../deploy/README.md).
+| Rule | Detail |
+|---|---|
+| Format | JSON lines with level and message |
+| Errors | Class name and SQLSTATE only (`safeErrorLabel`) |
+| Never logged | Token, PIN, grant, names, titles, amounts, ids, images, scan drafts |
+| Proxy | Caddy keeps no access log. Client IPs stay out of files. |
+| Dates | `devices` and `pin_grants` keep dates only, no times or user agents |
+
+The full data inventory is in [06 Privacy](06-privacy.md).
+
+## 12. Limits and budgets
+
+### 12.1 Where limits live
+
+| File | Holds | Read at |
+|---|---|---|
+| `packages/schema/src/limits.ts` | Shape limits and fixed caps | Compile time, every package |
+| `config/limits.json` | Operator limits: `rate`, `quota`, `sync`, `stream`, `upload`, `retention`, `scan`, `rateFetch` | API and worker start |
+| `config/*.env` | Ports, URLs, secrets, job switches | Process start |
+
+Both kinds apply. A request must pass the schema limit and the quota. The stricter one refuses it.
+The JSON file cannot raise a schema limit. Members per group is 200 in both.
+
+Budgets are token buckets in memory. They reset on restart. The client IP comes from `TRUSTED_PROXY_HOPS`.
+
+| IP key | Used by |
+|---|---|
+| IPv4 address, or IPv6 `/64` | Rate budgets, upload slots, stream open budget |
+| IPv4 address, or IPv6 `/56` | Stream caps, all scan budgets. A home line often gets a `/56`. |
+
+### 12.2 Schema limits (`limits.ts`)
+
+| Constant | Value |
+|---|---|
+| `MAX_PUSH_EVENTS` | 200 events per push |
+| `MAX_PULL_LIMIT` | 500 events per page |
+| `MAX_MEMBERS_PER_GROUP`, `MAX_INITIAL_MEMBERS` | 200, 50 |
+| `MIN_PIN_LENGTH`, `MAX_PIN_LENGTH` | 6, 12 |
+| `MAX_GROUP_NAME_LENGTH`, `MAX_MEMBER_NAME_LENGTH`, `MAX_TITLE_LENGTH`, `MAX_NOTE_LENGTH` | 100, 100, 200, 2000 |
+| `MAX_RECEIPT_ITEMS`, `MAX_RECEIPT_ASSIGNEE_ENTRIES` | 200 lines, 2,000 member entries (`RECEIPT_TOO_LARGE`) |
+| `MAX_ITEM_ASSIGNMENTS_PER_EVENT` | 400 |
+| `MAX_RECURRING_CATCH_UP` | 400 runs per bill per tick |
+| `MAX_ATTACHMENTS_PER_OWNER` | 5 photos per expense or settlement. The web picker uses the same constant. |
+| `MAX_ATTACHMENT_BYTES` | 2 MiB |
+| `MAX_IMPORT_FILE_BYTES`, `MAX_IMPORT_ROWS` | 5 MiB, 10,000 rows |
+| `MAX_IMPORT_BATCH_EVENTS` | 10,200 (rows plus members) |
+| `PAYLOAD_STORAGE_RATIO`, `EVENT_ROW_OVERHEAD_BYTES` | 4/3 and 400 bytes: the counted size of an event |
+| `RATE_FINAL_SEARCH_DAYS` | 14 days to find a final rate |
+
+### 12.3 Request budgets (`rate`)
+
+| Key | Default | Note |
+|---|---|---|
+| `groupCreate`, `groupCreateGlobal` | 10 an hour per IP, 600 an hour per instance | |
+| `authFailure` | 20 in 15 minutes per IP | Charged only on failure |
+| `pushPerGroup`, `pushPerIp` | 120, 240 a minute | The IP budget is used first |
+| `pullPerGroup`, `pullPerIp` | 600, 1200 a minute | Downloads and scan polls use pull, in their own group bucket |
+| `pinAttemptPerGroup`, `pinAttemptPerIp` | 10, 20 in 15 minutes | Wrong PINs |
+| `pinCheckPerGroup`, `pinCheckPerIp` | 60, 30 in 15 minutes | Every scrypt run |
+| `uploadPerGroup`, `uploadPerIp` | 30, 60 a minute | |
+| `ratesPerIp` | 60 a minute | `/rates`, `/scan/status` |
+| `groupDeletePerGroup`, `groupDeletePerIp` | 5, 10 an hour | |
+| `batchCommitEventsPerGroup`, `batchCommitEventsPerIp` | 20,400, 40,800 an hour | Cost per commit: staged events, or bytes / 4096, at most 10,200 |
+| `receiptWorkPerGroup`, `receiptWorkPerIp` | 40,000 a minute | Cost: receipt entries, at least 1 |
+| `maxTrackedKeys` | 10,000 per budget | Bounds memory |
+
+### 12.4 Storage quota (`quota`) and sync
+
+| Key | Default | Over it |
+|---|---|---|
+| `maxEventsPerGroup` | 100,000 | 413 `quota_exceeded` |
+| `maxMembersPerGroup` | 200 | Invalid event |
+| `maxPushBatchBytes` | 1 MiB counted | 413 `batch_too_large` |
+| `maxGroupStorageBytes` | 100 MiB counted event bytes | 413 `quota_exceeded` |
+| `maxInstanceGroups` | 100,000 | 413 `instance_full` for a new group |
+| `maxInstanceStorageBytes` | 10 GiB event bytes, approximate | 413 `instance_full` for a push. Uploads still work. |
+| `maxInstanceAttachmentBytes` | 10 GiB file bytes, approximate | 413 `instance_full` for a new upload. Pushes still work. |
+| `maxAttachmentsPerGroup` | 500 files | 413 `quota_exceeded` |
+| `maxAttachmentBytesPerGroup` | 50 MiB | 413 `quota_exceeded` |
+| `maxPinGrantsPerGroup` | 500 | Oldest grant dropped |
+| `maxOpenBatchesPerGroup` | 2 (most 20) | `BATCH_OPEN_LIMIT` |
+| `openBatchMaxAgeDays` | 7 | Older open batches stop counting |
+| `maxBatchBytes` | 32 MiB | `BATCH_SIZE_LIMIT` |
+| `sync.maxClientClockAheadSeconds` | 86400 | Stored as sent, result says `clock_ahead` |
+| `sync.maxRateLookupsPerPush` | 50 (most 200) | 413 `batch_too_large` |
+
+Set both instance byte caps below the disk size together.
+
+| `upload` key | Default | Meaning |
+|---|---|---|
+| `maxInFlight` | 8 | Bodies read at once per API process (about 16 MiB) |
+| `maxInFlightPerIp` | 2 | Bodies at once per client IP |
+| `bodyDeadlineSeconds` | 20 | Then 408 |
+| `busyRetrySeconds` | 3 | `Retry-After` of a full slot |
+
+Other sections: `stream` in 8.6, `retention` in 10, `scan` in 13.2, `rateFetch` in 6.3.
+
+## 13. Receipt scan (F14)
+
+Two readers make the same draft, so the review and assign screens are the same. The on-device reader is the default (D33). The server scan is optional (D20).
+
+### 13.1 On-device reader (D33)
+
+Tesseract compiled to WebAssembly runs in a web worker and finds text lines. `parseReceiptText` in core builds the draft ([04 Algorithms](04-algorithms.md) section 3.10). No request carries the photo. English only.
+
+| Part | Detail |
+|---|---|
+| Files | `/ocr/7.0.0/`: `engine.js` (63 KB loader), `worker.min.js` (111 KB), a core `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), `eng.traineddata.gz` (2.95 MB). About 7 MB on first use. |
+| Origin | All from the app origin. No CDN. |
+| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build and serves them in `vite dev`. The build stops if `tesseract.js` is not `OCR_VERSION` or a file misses its pinned SHA-256 in `OCR_FILES`. |
+| Load | Lazy. Not in the main bundle or the precache (`globIgnores: ['ocr/**']`). The first scan downloads into Cache Storage `balance-ocr-<version>` with progress. |
+| Integrity | `downloadReader` hashes each file and throws `integrity` before `cache.put` |
+| Offline | A `CacheFirst` route for the version folder. Later scans work offline. |
+| Worker | `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Ends after 30 s idle, on cancel, on a 2 minute timeout, and when the screen closes. |
+| Code | `features/scan/ocr/`: `constants.ts`, `assets.ts`, `prepare.ts` (grey, upscale), `engine.ts`, `run.ts` |
+
+### 13.2 Server scan (D20, optional)
+
+On only when `SCAN_RUNTIME_URL` is set in `config/scan.env`. There is no default runtime. The scan is a job: the client polls, and the API holds no request open during inference.
 
 ```mermaid
-flowchart LR
-  user(["Member devices"])
-  subgraph host["Docker host"]
-    pre["preflight<br/>placeholder password check, exits"]
-    web["web<br/>Caddy: TLS, static PWA, reverse proxy"]
-    api["api<br/>Hono on Node.js"]
-    mig["migrate<br/>one-shot"]
-    minit["minio-init<br/>one-shot, bucket user"]
-    worker["worker"]
-    pg[("postgres")]
-    minio[("minio")]
-    v1[("volume pgdata")]
-    v2[("volume miniodata")]
-    v3[("volumes caddydata, caddyconfig")]
-  end
-  ext1["Rate provider<br/>Frankfurter"]
-  subgraph gpuhost["Optional, never run: GPU overlay (compose.scan.yaml)"]
-    scanrt["scan-runtime<br/>Ollama, local vision model"]
-    v4[("volume scanmodels")]
-  end
-  pre --> pg
-  pre --> minio
-  pg --> mig
-  mig --> api
-  mig --> worker
-  minio --> minit
-  minit --> api
-  minit --> worker
-  user -->|"443"| web
-  web -->|"/v1"| api
-  api --> pg
-  api --> minio
-  worker --> pg
-  worker --> minio
-  pg --- v1
-  minio --- v2
-  web --- v3
-  worker --> ext1
-  api -.->|"scan only"| scanrt
-  scanrt --- v4
+flowchart TB
+  post["POST /groups/id/scan<br/>raw image"] --> auth["groupAuth, IP budget<br/>scan IP key"]
+  auth --> early["admission:<br/>active jobs, GPU seconds,<br/>queue, group quota"]
+  early -->|"refused"| r429["429 or 503<br/>no body read"]
+  early --> slot["body slot, capped read,<br/>deadline"]
+  slot --> img["magic bytes, no metadata,<br/>side and pixel limits"]
+  img --> sub["submit: take quota,<br/>queue job, answer 202"]
+  sub --> fq["fair queue<br/>one list per IP key"]
+  fq --> run["runtime adapter<br/>rules in system message, image only"]
+  run --> out["drop image, parse, build draft,<br/>check ScanJobResponse"]
+  out --> job[("job table<br/>memory")]
+  get["GET /groups/id/scan/jobId<br/>polled every 2 s"] --> job
+  job -->|"first read of a finished job"| gone["job dropped"]
 ```
 
-| Service | Image target | Role |
+| Part | File | Rule |
 |---|---|---|
-| `preflight` | `postgres` image | Stops the stack when an env file holds a placeholder password. Exits at once. |
-| `postgres` | `postgres` image | Database. Volume `pgdata`. |
-| `minio` | `minio` image | Object storage. Volume `miniodata`. |
-| `migrate` | `api` | One-shot. Applies migrations before `api` and `worker` start. Reads `DATABASE_URL` only. |
-| `minio-init` | `minio` image | One-shot. Makes the bucket, a policy for that bucket only, and the user that `api` and `worker` use (M3-14 S13). Never run. |
+| Status | `routes/scan.ts` | `GET /scan/status`: `{"enabled": false}` or `enabled`, `max_image_bytes`, `max_image_side`, `scans_per_group_per_day`. The app hides the scan button when off. |
+| Job routes | `routes/scan.ts` | Not mounted when the scan is off, so they answer 404 |
+| Upload checks | `scan/image.ts`, `http/capped-body.ts` | JPEG, PNG, or WebP by magic bytes. No metadata. Size counted while streaming. Body slots and a deadline. |
+| Admission | `scan/service.ts` | Active jobs, GPU seconds, queue, and group quota are checked before the body is read |
+| Fair queue | `scan/service.ts` | One list per IP key. `pump` takes the first job of the first key, then moves that key to the back. |
+| Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with one image. No redirect. Answer read up to 256 KiB. |
+| Format fallback | `scan/runtime.ts` | A 400, 415, or 422 gets one retry without `response_format`. The switch is kept only if the first 4 KiB of the error name `response_format` or `json_schema`. |
+| Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds only the image. Strict Zod check of the output. |
+| Draft | `scan/output.ts` | Integer minor units via `parseDecimalMinor`. Cleaned text. Sum check gives warnings, never a failure. |
+| Outliers | `scan/output.ts` | A line at least `SCAN_OUTLIER_FACTOR` (100) times the median of the others gets `item_amount_outlier`. The on-device reader does the same. |
+| Answer check | `scan/service.ts` | The whole job answer is parsed with `ScanJobResponse` before it is stored. A failure is `bad_output`. |
+| GPU seconds | `scan/gpu-budget.ts` | A job charges the seconds it ran when it ends. A key may start while its bucket is above zero. Debt is capped at one window. |
+| IP key | `scan/ip-key.ts` | IPv4 as is. IPv6 by its `/56`. |
+| `dropGroup` | `scan/service.ts` | Group delete and link rotation drop every job of the group. A short marker refuses an upload still streaming, with the uniform 401. |
+
+| Budget | Value | Answer when hit |
+|---|---|---|
+| Per group per day | `scan.perGroupPerDay` (20). A `runtime_unavailable` failure gives it back. | 429 `scan_quota_exceeded` with `Retry-After` |
+| Per IP | `scan.perIp` (20 an hour) | 429 `rate_limited` |
+| Active jobs | `maxActiveJobsPerIp` (1), `maxActiveJobsPerGroup` (2) | 429 `rate_limited`, before the body |
+| GPU seconds per IP key | `gpuSecondsPerIp` (600 an hour) | 429 `rate_limited`, before the body |
+| Bodies at once | `maxInFlight` (4), `maxInFlightPerIp` (1). Retry after `busyRetrySeconds` (5). | 429 `rate_limited`, before the body |
+| Body deadline | `bodyDeadlineSeconds` (20) | 408 `scan_image_timeout` |
+| Queue | `SCAN_QUEUE_LENGTH` (8), `maxRetainedJobs` (200). Retry after `queueRetrySeconds` (15). | 503 `scan_busy` |
+| Inferences at once | `SCAN_CONCURRENCY` (1) | Jobs wait |
+| One scan | `SCAN_TIMEOUT_SECONDS` (90) | Job `failed`, reason `timeout` |
+| Image | `maxImageBytes` 2 MiB (most 3 MB, the Caddy body cap), `maxImageSide` 4096, `maxImagePixels` 8,000,000 | 413 `scan_image_too_large`, 422 `scan_image_dimensions` |
+
+| Memory rule | Detail |
+|---|---|
+| Image | Held while queued or running. Dropped when inference ends, whatever the result. |
+| Draft | Held until the first read of a finished job, or `jobTtlSeconds` (600) after creation |
+| Not stored | No database row, object, or log line holds an image, draft, or model answer. Logs hold the reason code only. |
+| Restart | Loses all jobs. The app shows a failed scan. |
+| Several API processes | A job lives only in the process that took it. Run one API process, or route a client to one process. |
+
+A receipt may carry text that tries to steer the model. The controls sit outside the model.
+The user message holds only the image. Only the first JSON object of an answer is read.
+Amounts are decimal text read digit by digit. Text loses control, bidi, and zero width characters, and is cut at 200 characters.
+The answer is never run, fetched, or sent on. The member reviews the draft, and only the saved expense becomes an event.
+
+The draft shape is `ScanDraft` in `packages/schema/src/scan.ts`: currency, items, tax, tip, discount, service, total, and warnings.
+Warnings include `total_mismatch`, `total_missing`, `item_price_invalid`, `item_amount_outlier`, `currency_differs`, and `tax_included_unknown`.
+The scan draft is not an event.
+
+| `scan.env` setting | Default | Meaning |
+|---|---|---|
+| `SCAN_RUNTIME_URL` | none (off) | Runtime base URL, set by the operator only |
+| `SCAN_MODEL` | example `qwen2.5vl:7b` | Model name |
+| `SCAN_API_KEY` | none | Optional key for the runtime |
+| `SCAN_TIMEOUT_SECONDS` | 90 (most 600) | Time for one scan |
+| `SCAN_CONCURRENCY` | 1 (most 8) | Inferences at once |
+| `SCAN_QUEUE_LENGTH` | 8 (most 100) | Jobs that wait |
+| `SCAN_RESPONSE_FORMAT` | `json_schema` | Or `none` |
+
+Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03-data-model.md) section 4b).
+
+## 14. Tests
+
+| Layer | Where | Tool | Notes |
+|---|---|---|---|
+| Unit | `packages/*/test`, `apps/*/test`, `tools/*/test` | Vitest | One Vitest project per package (`vitest.config.ts`) |
+| Property | `packages/core/test/**/properties.test.ts`, `apps/web/test/sync/property.test.ts` | fast-check | Shares sum to total. Fold and transfer laws. |
+| Reference fold | `packages/core/test/projection/reference` | Vitest | Second fold compared on random programs |
+| API and worker | `apps/api/test`, `apps/worker/test` | Vitest, PGlite | Real migrations on in-memory Postgres |
+| Web | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip, Dexie upgrades, CSP text |
+| End to end | `tests/e2e/specs` (29 specs) | Playwright | Real API on PGlite, memory object storage, built web app |
+| Deploy config | `tools/ci/test/deploy-config.test.ts`, `deploy-scan.test.ts` | Vitest | Reads env examples and compose files |
+| Docs | `tools/docs` | Vitest, mermaid-cli | `lint:docs` checks Mermaid, em dashes, sentence length, release wording |
+| Scan eval | `tests/eval` | Script | Operator tool. Not in the test run. |
+
+| Privacy guard | Scope |
+|---|---|
+| Dependency deny-list | Every package name in every workspace `package.json` and in `pnpm-lock.yaml`. Groups: analytics, ads, tracking, error reporting. |
+| Origin scan | Every `http://`, `https://`, `ws://`, `wss://`, or `//host` text in `apps/web/src`, `apps/web/index.html`, `apps/web/public`, `packages/core/src/payment`, and the Caddy files |
+| Built output scan | `apps/web/dist`, including `ocr/`. Three dead jsdelivr defaults of the reader are allowed by file name. |
+| Request audit | `audit:requests` loads the built app in Chromium and fails on any other origin |
+| CSP sources | Only the allowed sources (section 11.3) |
+| Field words | No event or API field name holds email, phone, address, or similar words (`packages/schema/test/privacy-fields.test.ts`) |
+| Release wording | `tools/docs` rules in `docs-lint.config.json` |
+
+Lists live in `tools/ci/privacy-guards.config.json` and `tools/docs/docs-lint.config.json`.
+
+The e2e harness (`tests/e2e/harness`) starts three servers.
+
+| Harness server | Role |
+|---|---|
+| API | The real app on PGlite |
+| Control server | Runs one worker tick with a clock that the test sets |
+| Static server | Serves the built web app with the real security headers |
+
+CI (`.github/workflows/ci.yml`) runs format check, lint, typecheck, unit tests, web build, request audit, docs lint, and e2e.
+Run one package with `pnpm vitest run --project @balance/core`.
+
+## 15. Build and deploy
+
+The operator guide is [deploy/README.md](../deploy/README.md). This section only maps the parts.
+
+| App | Build | Start |
+|---|---|---|
+| `apps/web` | `vite build` to `apps/web/dist` | Static files behind Caddy |
+| `apps/api` | No build step. Image target `api`. | `node --import tsx src/main.ts` |
+| `apps/worker` | No build step. Image target `worker`. | `node --import tsx src/main.ts` |
+| Migrations | `drizzle-kit generate` | One-shot `migrate` service before `api` and `worker`. Both also run migrations at start and find nothing. |
+
+| Service | Image | Role |
+|---|---|---|
+| `preflight` | `postgres` | Stops the stack when an env file holds a placeholder password |
+| `postgres` | `postgres:17-alpine` by digest | Database. Volume `pgdata`. |
+| `minio` | MinIO release tag, no digest | Object storage. Volume `miniodata`. |
+| `migrate` | `api` | One-shot. Reads `config/migrate.env`. |
+| `minio-init` | MinIO | One-shot. Makes the bucket, a policy for it, and the user of `api` and `worker`. |
 | `api` | `api` | HTTP API. No published port. |
-| `worker` | `worker` | Recurring bills, rates, attachment clean up, retention. No port. |
-| `web` | `web` | Caddy with the built PWA. The only service with published ports (80, 443, 443/udp). |
+| `worker` | `worker` | Jobs of section 6. No port. |
+| `web` | `web` (Caddy by digest) | The only published ports: host 80, 443, 443/udp to Caddy 8080 and 8443. Volumes `caddydata`, `caddyconfig`. |
+| `scan-runtime` | `ollama/ollama:0.12.6`, digest set by the operator | Overlay `deploy/compose.scan.yaml`. GPU reservation, `mem_limit`, `pids_limit`, volume `scanmodels`, no port. |
 
 | File | Content |
 |---|---|
-| `deploy/compose.yaml` | Services, two networks (`edge`, `backend`), four volumes (`pgdata`, `miniodata`, `caddydata`, `caddyconfig`). No secrets. |
-| `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Base images pinned by digest. |
-| `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush. |
-| `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff. Imported by Caddyfile. |
-| `config/api.env.example` | Port, database URL, object storage settings, log level. Copy to `config/api.env`. |
-| `config/worker.env.example` | Tick interval, batch size, health file, rate fetch (on or off, provider URL, backfill days, publish time), attachment clean up, group retention (on or off), object storage. The catch-up limit is fixed in `packages/schema`. |
-| `config/web.env.example` | `SITE_ADDRESS` (the domain Caddy serves) and `API_UPSTREAM` (where `/v1` goes). |
-| `config/postgres.env.example` | Database name, user, password. |
-| `config/minio.env.example` | Root user and password (only `minio` and `minio-init` read them), bucket name, and the bucket user and password for `api` and `worker`. |
-| `config/limits.json` | Rate limits, storage quota, body sizes, stream and upload limits, group retention periods, and the `scan` section (quota, IP budget, image limits, job time limit). |
-| `config/scan.env.example` | Optional. Scan runtime URL, model, timeout, concurrency, queue length. Copy to `config/scan.env`. Without it the scan is off. |
-| `deploy/compose.scan.yaml` | Optional overlay. The `scan-runtime` service (Ollama) on its own `scan` network (only `api` and `scan-runtime` join; `internal` after the model pull), `mem_limit` and `pids_limit`, a version tag whose digest the operator pins, a GPU reservation, volume `scanmodels`, no published port. Never started. |
+| `deploy/compose.yaml` | Services, networks `edge` and `backend`, four volumes. No secrets. |
+| `deploy/compose.scan.yaml` | Scan overlay. Network `scan`, joined only by `api` and `scan-runtime`. `SCAN_NETWORK_INTERNAL=true` makes it internal after the model pull. |
+| `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Node and Caddy base images pinned by digest. |
+| `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush, 3 MB body cap, no access log, admin API off |
+| `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff |
+| `config/api.env.example`, `worker.env.example`, `web.env.example`, `postgres.env.example`, `minio.env.example`, `migrate.env.example`, `scan.env.example` | Templates. Copy each to `config/<name>.env`. Real env files are ignored by git. |
+| `config/limits.json` | Limits of section 12, read by API and worker |
+| `.github/dependabot.yml` | Weekly update pull requests: `github-actions`, `npm`, `docker`, `docker-compose` |
 
-The real files `config/*.env` are not committed. Copy each example and edit it.
+`web.env` holds `SITE_ADDRESS` (the domain) and `API_UPSTREAM` (where `/v1` goes). The scan runtime can run on another GPU host that the internal network reaches.
 
-| Planned, not built | Design |
+## 16. Built but never run, and not built
+
+| Built, never run | Where | Note |
+|---|---|---|
+| Docker images and compose stack | `deploy/Dockerfile`, `deploy/compose.yaml` | No Docker daemon was available. `docker compose config` parses the files. |
+| Caddy config | `config/Caddyfile`, `config/security-headers.caddy` | Never loaded by Caddy. Only the e2e static server used the headers. |
+| Scan overlay and a real model | `deploy/compose.scan.yaml`, `config/scan.env.example` | No GPU. A fake runtime backs all scan tests. The Ollama digest and model tag are not confirmed. |
+| Scan model evaluation | `tests/eval` | Never run against a real model |
+| Settle Up file format | `packages/core/src/import/settleup` | Tested on fixtures only, not on a real export |
+| On-device reader on real photos | `apps/web/src/features/scan/ocr` | Tested on one drawn receipt (spec 29) |
+| Payment link formats, live provider calls | `packages/core/src/payment`, `apps/worker/src/rates` | Not checked against the real apps or the live provider |
+
+The first deploy checklist is in [deploy/README.md](../deploy/README.md).
+
+| Not built | State in code |
 |---|---|
-| `config/rates.yaml` | With a second provider (O5): provider order and base URLs. Until then the rate settings are in `config/worker.env`. |
+| Second rate provider (O5) | One adapter: `apps/worker/src/rates/frankfurter.ts`. Rate settings are in `worker.env`. |
+| `config/rates.yaml` | Absent. It would hold provider order and URLs once a second provider exists. |
+| Server `/export` | Absent. Export is made on the device. |
+| UPI handle | Needs an event schema change |
+| Recurrence interval and count | In `core` only. Not in the event schema. |
+| Import batches in activity log and JSON export | Both still show raw batch events |
+| Receipt languages other than English | One table file per language in `packages/core/src/receipt/text` |
 
-Only `web` publishes ports. Other services use the internal networks. The optional `scan-runtime` service can run on the same host or on another GPU host that the internal network reaches. Set `SCAN_RUNTIME_URL` to its address.
+## 17. Feature to component map
 
-## 10. Feature to component traceability
+Key: X = main work, o = supporting work. Feature cards are in [01 Features](01-features.md).
 
-Key: X = main work, o = supporting work. F14 is built (M5). It has the on-device reader, the scan screens, item assignment, the API, and the scan overlay. The overlay never ran on a GPU.
-
-| Feature | core | schema | web UI | local store and outbox | service worker | api | worker | PostgreSQL | object storage | rate provider | scan runtime |
+| Feature | core | schema | web UI | local store | service worker | api | worker | PostgreSQL | object storage | rate provider | scan runtime |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | F01 Group link | | X | X | X | | X | | X | | | |
 | F02 Simplification | X | | X | o | | | | | | | |
@@ -1044,6 +1364,6 @@ Key: X = main work, o = supporting work. F14 is built (M5). It has the on-device
 | F11 Payment deep links | o | X | X | o | | | | | | | |
 | F12 Partial settlements | X | X | X | o | | o | | X | | | |
 | F13 Export and import | o | X | X | X | | X | | X | | | |
-| F14 Receipt scan | X | X | X | | | X | | | | | X |
+| F14 Receipt scan | X | X | X | | X | X | | | | | X |
 | F15 Summaries | X | o | X | o | | | | o | | | |
 | F16 Privacy | | | X | o | X | X | | o | | | o |

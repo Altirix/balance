@@ -2,7 +2,7 @@ import { LOG_LEVELS, type LogLevel } from '@balance/api/store';
 
 /**
  * Log function of the worker. Messages are fixed texts with codes and counts only: no titles,
- * names, amounts, or IDs (07 Privacy). Errors are logged with `safeErrorLabel`.
+ * names, amounts, or IDs (06 Privacy). Errors are logged with `safeErrorLabel`.
  */
 export type Log = (at: LogLevel, message: string) => void;
 

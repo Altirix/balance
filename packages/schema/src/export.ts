@@ -8,7 +8,7 @@ import { CurrencyCode, MinorAmount, Timestamp, TimeZone, label } from './primiti
 export const EXPORT_FORMAT = 'balance-export';
 
 /**
- * Version of the export file format (F13, M4-06). Raise it when a field changes in a way that an
+ * Version of the export file format (F13). Raise it when a field changes in a way that an
  * older reader cannot handle. A reader refuses a version it does not know, with a clear message.
  */
 export const EXPORT_VERSION = 1;
@@ -73,7 +73,7 @@ export const ExportBalance = z.strictObject({
 export type ExportBalance = z.infer<typeof ExportBalance>;
 
 /**
- * JSON export of one group (F13-A3, M4-06): metadata and the full event log, oldest first.
+ * JSON export of one group (F13-A3): metadata and the full event log, oldest first.
  * It holds no group token, no PIN or PIN grant, and no device ID: the top level is strict, so a
  * file with any other key is refused, and the builder never writes one.
  *

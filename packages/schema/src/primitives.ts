@@ -18,7 +18,7 @@ import {
 import { hasForbiddenChars, isWellFormedText, normalizeLabel, normalizeNote } from './text';
 
 /*
- * Rule for every schema in this package (security review M1-15, F1): a length or size bound with
+ * Rule for every schema in this package (M1 security review, F1): a length or size bound with
  * `abort: true` comes first, so no later pattern, refinement, or transform sees oversized input.
  * In Zod 4 a failed check without `abort` does not stop the checks after it.
  * Error messages are fixed texts: they never contain the input value.
@@ -250,9 +250,9 @@ export const ItemAssignee = z.strictObject({
 
 /**
  * One receipt line for the item split (04 section 3.2). `price` is the line total in minor units
- * (all units of the line, after any line discount). A negative price is a discount line
- * (M5-04). `quantity` is for display only: weights carry who had how many. The assignee list may
- * be empty while members still assign items (M5-05): such an expense is an open receipt
+ * (all units of the line, after any line discount). A negative price is a discount line.
+ * `quantity` is for display only: weights carry who had how many. The assignee list may
+ * be empty while members still assign items: such an expense is an open receipt
  * (I21) and does not count in balances. Sum rules and sign rules are checked in core.
  */
 export const ItemSplitLine = z.strictObject({
@@ -267,7 +267,7 @@ export const ItemSplitLine = z.strictObject({
 
 /**
  * Item split input: receipt lines plus receipt-level discount, tax, service charge, and tip
- * (04 section 3). `service` is optional, so events from before M5-04 stay valid; absent means 0.
+ * (04 section 3). `service` is optional, so events from before the service field existed stay valid; absent means 0.
  */
 export const ItemSplitInputs = z.strictObject({
   items: z.array(ItemSplitLine).max(MAX_RECEIPT_ITEMS, { abort: true }).min(1),

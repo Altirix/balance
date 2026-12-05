@@ -71,7 +71,7 @@ describe('limits file', () => {
     expect(() => bad(1.01)).not.toThrow();
   });
 
-  it('refuses a batch commit budget below the largest batch (M4-13, T1)', () => {
+  it('refuses a batch commit budget below the largest batch (M4 review, T1)', () => {
     const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { rate: object };
     const low = {
       ...base,
@@ -80,7 +80,7 @@ describe('limits file', () => {
     expect(() => parseLimits(JSON.stringify(low))).toThrow(ConfigError);
   });
 
-  it('refuses a receipt work budget below the largest receipt (M5-13, U1)', () => {
+  it('refuses a receipt work budget below the largest receipt (M5 review, U1)', () => {
     const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { rate: object };
     const withRate = (key: string, max: number) =>
       JSON.stringify({ ...base, rate: { ...base.rate, [key]: { max, windowSeconds: 60 } } });
@@ -94,7 +94,7 @@ describe('limits file', () => {
     }
   });
 
-  it('lets the largest legal import commit within the default budgets (M4-13, T1)', () => {
+  it('lets the largest legal import commit within the default budgets (M4 review, T1)', () => {
     const units = commitWorkUnits(MAX_IMPORT_BATCH_EVENTS, DEFAULT_LIMITS.quota.maxBatchBytes);
     expect(units).toBeLessThanOrEqual(MAX_IMPORT_BATCH_EVENTS);
     expect(units).toBeLessThanOrEqual(DEFAULT_LIMITS.rate.batchCommitEventsPerGroup.max);

@@ -70,7 +70,7 @@ export interface ImportPlan {
 }
 
 /**
- * Maps every ID of a prepared file to a new one for the new group (M4-06). The mapping is
+ * Maps every ID of a prepared file to a new one for the new group. The mapping is
  * deterministic: the same file and the same new group ID always give the same events, so a
  * retry after a lost answer sends the same event IDs and the server treats them as duplicates.
  */

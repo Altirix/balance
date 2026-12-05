@@ -293,7 +293,7 @@ describe('member mapping', () => {
     ]);
   });
 
-  it('warns about a new name that only looks like a member name (security review M4-13, T17)', () => {
+  it('warns about a new name that only looks like a member name (M4 security review, T17)', () => {
     const plan = planSplitwiseImport(
       file,
       options(file, {

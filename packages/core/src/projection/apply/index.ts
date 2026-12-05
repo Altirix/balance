@@ -129,7 +129,7 @@ export function applyDirect(state: Draft, event: AppliedEvent): void {
  * `applyResolved`: the group, the entity (a used batch ID gives `ENTITY_EXISTS`), then the batch
  * ID, the count, and the sender (`checkBatchCommit`). Throws the same error that the apply would
  * throw first. When it passes, the apply can only fail on a staged event. The server runs it
- * before it charges the work of a commit (security review M4-13, T1).
+ * before it charges the work of a commit (M4 security review, T1).
  */
 export function checkCommitBeforeWork(state: ProjectionState, event: AppliedEvent): void {
   checkGroup(state, event);

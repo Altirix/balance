@@ -29,7 +29,7 @@ function addDays(date: string, days: number): string {
  * Reads the part of `fx_rates` that a lock of `date` for `from` and `to` uses, as a core
  * `RateTable`: the days `date - FX_LOOKBACK_DAYS` to `date`, plus the first later day up to
  * `date + RATE_FINAL_SEARCH_DAYS` that publishes both currencies (what makes the lock final,
- * `rateIsFinal`). Both reads are bounded date ranges of the primary key (security review M4-13,
+ * `rateIsFinal`). Both reads are bounded date ranges of the primary key (M4 security review,
  * T5). Rows of other currencies are not read. Takes no lock: `fx_rates` holds public data that
  * the worker only adds.
  */
@@ -74,7 +74,7 @@ async function readLockWindow(
 
 /**
  * The currencies that `fx_rates` has ever held for the base, kept in memory for
- * `RATE_QUOTES_REFRESH_SECONDS` (security review M4-13, T5). A claim in any other currency can
+ * `RATE_QUOTES_REFRESH_SECONDS` (M4 security review, T5). A claim in any other currency can
  * never pass, so it is refused with no window read. The worker only adds rows, so a list that is
  * a little old can only miss a currency that is brand new; such a claim gets `RATE_UNAVAILABLE`
  * until the next refresh, and the device asks again later.
@@ -114,11 +114,11 @@ export interface RateCheckOptions {
 
 /**
  * Checks provider rate claims of one push against the server rate table (security review
- * M3-14, S3). One table read for each date and currency pair, kept for the rest of the push.
+ * M3 review, S3). One table read for each date and currency pair, kept for the rest of the push.
  * The decision needs the projected record (its date, its version, whether it is provisional),
  * which is current only under the group row lock, so the append path calls it there.
  *
- * Cost bounds (M4-13, T5): a currency the table never had is refused with no window read; a push
+ * Cost bounds (M4 review, T5): a currency the table never had is refused with no window read; a push
  * may need at most `maxLookups` window reads, and one more throws `QuotaExceededError`
  * (`batch_bytes`, so 413 `batch_too_large`: the client sends fewer events at a time).
  */

@@ -22,7 +22,7 @@ export function confirmationApplies(
 /**
  * Throws `INVARIANT_VIOLATION` (RATE_DATE_IN_WINDOW) when a current rate confirmation names a
  * rate date that `lockRate` cannot give for `entityDate`: after it, or more than
- * `FX_LOOKBACK_DAYS` days before it (D12). No rate date (events from before M3-04) passes.
+ * `FX_LOOKBACK_DAYS` days before it (D12). No rate date (events from before rate dates existed) passes.
  */
 export function checkConfirmationRateDate(
   rateDate: string | undefined,

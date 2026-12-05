@@ -1,7 +1,7 @@
 import { SCAN_OUTLIER_FACTOR } from '@balance/schema';
 
 /**
- * Outlier lines of a scan draft (security review M5-13, U11). After every check a reader can
+ * Outlier lines of a scan draft (M5 security review, U11). After every check a reader can
  * still give one line of 99,999,999,999.99 with a total that matches it, and the sum check is
  * then quiet. This finds such a line, so both readers (the server scan and the on-device reader)
  * can add the warning `item_amount_outlier` to it.

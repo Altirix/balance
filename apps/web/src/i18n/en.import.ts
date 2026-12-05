@@ -1,5 +1,5 @@
 /**
- * Strings of the Splitwise import wizard (F13, unit M4-09). Merged into `en` as `splitwise`.
+ * Strings of the Splitwise import wizard (F13). Merged into `en` as `splitwise`.
  * Text that comes from the file (member names) is never part of a string here: the screens put
  * it in as a plain text child.
  */

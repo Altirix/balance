@@ -1,4 +1,4 @@
-/** Strings for payment details and the Pay screen (unit M4-02, F11). Merged into `en` as `pay`. */
+/** Strings for payment details and the Pay screen (F11). Merged into `en` as `pay`. */
 
 const providers = {
   monzo: 'Monzo',

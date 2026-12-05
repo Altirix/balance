@@ -1,11 +1,11 @@
 /**
- * Release wording lint (M5-14). Pure text checks on Markdown, no I/O.
+ * Release wording lint. Pure text checks on Markdown, no I/O.
  *
  * Two kinds of rule, both read from docs-lint.config.json:
  * - banned: a claim the product cannot back up (for example "end-to-end encrypted"). A line passes
  *   when it also matches the rule's `unless` pattern, which is how the honest limits are written
  *   ("no end-to-end encryption").
- * - required: a statement that a file must keep (the privacy statement in 07 Privacy).
+ * - required: a statement that a file must keep (the privacy statement in 06 Privacy).
  * Fenced code blocks are skipped. Tables and headings are checked, because the promises sit there.
  */
 import { extractFencedBlocks } from './extract';

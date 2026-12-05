@@ -1,10 +1,10 @@
 # 01 Features
 
-This file lists the 16 features of Balance. It follows [00-decisions.md](00-decisions.md).
+This file lists the 16 features of Balance. All 16 are built. It follows [00-decisions.md](00-decisions.md).
 For design, see [02-architecture.md](02-architecture.md) and [03-data-model.md](03-data-model.md).
 For algorithms, see [04-algorithms.md](04-algorithms.md).
-For flows, see [05-user-flows.md](05-user-flows.md). For timelines, see [06-roadmap.md](06-roadmap.md).
-For privacy, see [07-privacy.md](07-privacy.md).
+For flows, see [05-user-flows.md](05-user-flows.md).
+For privacy, see [06-privacy.md](06-privacy.md).
 
 ## 1. Feature map
 
@@ -36,33 +36,33 @@ mindmap
 
 ## 2. Summary
 
-| ID | Feature | User value | Priority | Phase |
+| ID | Feature | User value | Priority | Status |
 |---|---|---|---|---|
-| F01 | Group link, no accounts | Join a group with one tap | Must | M1 |
-| F02 | Debt simplification | Pay back with fewest transfers | Must | M1 |
-| F03 | Flexible splits | Share any cost fairly | Must | M1 |
-| F04 | Multi-currency with automatic rates | Spend abroad without manual math | Should | M3 |
-| F05 | Recurring bills | Rent and utilities post themselves | Should | M2 |
-| F06 | Dynamic roster | Members join and leave without errors | Should | M2 |
-| F07 | Presets | Reuse a split like 40/60 | Could | M2 |
-| F08 | Activity log and rollback | See every change and undo it | Must | M1 log, M2 rollback |
-| F09 | Receipt and photo attachments | Keep proof with each expense | Could | M3 |
-| F10 | Offline and PWA | Log expenses without signal | Must | M1 shell, M3 full sync |
-| F11 | Payment deep links | Pay in one tap | Should | M4 |
-| F12 | Partial settlements | Pay off part of a balance | Must | M1 |
-| F13 | Export and Splitwise import | Take your data in or out | Should | M4 |
-| F14 | AI receipt scan | Assign receipt items with a tap | Could | M5 |
-| F15 | Category and spending summaries | See where the money goes | Could | M2 |
-| F16 | Privacy and ad-free guarantee | Trust the app with money data | Must | M1, then always |
+| F01 | Group link, no accounts | Join a group with one tap | Must | Built |
+| F02 | Debt simplification | Pay back with fewest transfers | Must | Built |
+| F03 | Flexible splits | Share any cost fairly | Must | Built |
+| F04 | Multi-currency with automatic rates | Spend abroad without manual math | Should | Built |
+| F05 | Recurring bills | Rent and utilities post themselves | Should | Built |
+| F06 | Dynamic roster | Members join and leave without errors | Should | Built |
+| F07 | Presets | Reuse a split like 40/60 | Could | Built |
+| F08 | Activity log and rollback | See every change and undo it | Must | Built |
+| F09 | Receipt and photo attachments | Keep proof with each expense | Could | Built |
+| F10 | Offline and PWA | Log expenses without signal | Must | Built |
+| F11 | Payment deep links | Pay in one tap | Should | Built |
+| F12 | Partial settlements | Pay off part of a balance | Must | Built |
+| F13 | Export and Splitwise import | Take your data in or out | Should | Built |
+| F14 | AI receipt scan | Assign receipt items with a tap | Could | Built |
+| F15 | Category and spending summaries | See where the money goes | Could | Built |
+| F16 | Privacy and ad-free guarantee | Trust the app with money data | Must | Built |
 
 ## 3. Dependencies
 
 Every feature needs F01 for access. The chart omits those edges.
-The event log is built in M0. It is not a feature.
+The event log is the base of all features. It is not a feature itself.
 
 ```mermaid
 flowchart TD
-    EL["Event log (M0)"]
+    EL["Event log"]
     F03["F03 Flexible splits"]
     F02["F02 Debt simplification"]
     F12["F12 Partial settlements"]
@@ -140,8 +140,8 @@ quadrantChart
 | In scope | Group creation. Group link. "Who are you?" member pick. Optional PIN. |
 | Out of scope (v1) | Read-only link. Account login. Email invites. |
 | Decisions | D01, D02, D03, D25 |
-| Depends on | Event log (M0) |
-| Phase | M1 |
+| Depends on | Event log |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -161,7 +161,7 @@ quadrantChart
 | Out of scope (v1) | Bank payment. Transfer between groups. |
 | Decisions | D16, D17, D09 |
 | Depends on | F03 |
-| Phase | M1 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -180,8 +180,8 @@ quadrantChart
 | In scope | Split methods: equal, exact, percent, weight, item. Manual item entry. Rounding. |
 | Out of scope (v1) | Photo item extraction (see F14). Tax rules by country. |
 | Decisions | D09, D10, D17 |
-| Depends on | Event log (M0) |
-| Phase | M1 |
+| Depends on | Event log |
+| Status | Built |
 
 ```mermaid
 flowchart LR
@@ -219,7 +219,7 @@ flowchart LR
 | Out of scope (v1) | Live market rates. Fees from banks. Change of base currency. |
 | Decisions | D09, D11, D12, D13 |
 | Depends on | F03 |
-| Phase | M3 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -239,7 +239,7 @@ flowchart LR
 | Out of scope (v1) | Daily frequency. Reminder email. Bill price change by index. |
 | Decisions | D18, D14, D15 |
 | Depends on | F06, F07 |
-| Phase | M2 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -259,7 +259,7 @@ flowchart LR
 | Out of scope (v1) | Member merge. Member delete. |
 | Decisions | D14, D15 |
 | Depends on | F03 |
-| Phase | M2 |
+| Status | Built |
 
 ```mermaid
 gantt
@@ -292,7 +292,7 @@ gantt
 | Out of scope (v1) | Presets shared between groups. |
 | Decisions | D10, D17 |
 | Depends on | F03 |
-| Phase | M2 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -311,8 +311,8 @@ gantt
 | In scope | Event list with member, device, and time. Filter by expense. Rollback event. |
 | Out of scope (v1) | Event deletion. Per-member permissions. Rollback of a whole day. |
 | Decisions | D04, D05, D06, D07 |
-| Depends on | Event log (M0) |
-| Phase | M1 log, M2 rollback |
+| Depends on | Event log |
+| Status | Built |
 
 ```mermaid
 flowchart LR
@@ -340,7 +340,7 @@ flowchart LR
 | Out of scope (v1) | Video. PDF upload. Photo editing. |
 | Decisions | D19, D25 |
 | Depends on | F03, F10 |
-| Phase | M3 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -359,8 +359,8 @@ flowchart LR
 | In scope | Install to home screen. Local store. Event queue. Idempotent sync. Live update. |
 | Out of scope (v1) | Native app. Background sync on every platform. |
 | Decisions | D04, D06, D07, D08, D13 |
-| Depends on | Event log (M0) |
-| Phase | M1 shell, M3 full sync |
+| Depends on | Event log |
+| Status | Built |
 
 ```mermaid
 sequenceDiagram
@@ -392,7 +392,7 @@ sequenceDiagram
 | Out of scope (v1) | Payment processing in the app. Payment status check. |
 | Decisions | D22 |
 | Depends on | F12 |
-| Phase | M4 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -412,7 +412,7 @@ sequenceDiagram
 | Out of scope (v1) | Bank check. Payment reminders. |
 | Decisions | D09, D16 |
 | Depends on | F02 |
-| Phase | M1 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -427,11 +427,11 @@ sequenceDiagram
 |---|---|
 | Goal | Let a group take its data out and bring data in. |
 | User story | As a member, I click once to get a CSV. I import my Splitwise history. |
-| In scope | CSV, PDF, and JSON export. Splitwise CSV import. Import preview. |
-| Out of scope (v1) | Other app importers. Scheduled export. |
+| In scope | CSV, PDF, and JSON export. Splitwise and Settle Up CSV import. Import preview. |
+| Out of scope (v1) | Importers for other apps. Scheduled export. |
 | Decisions | D04, D09 |
-| Depends on | Event log (M0) |
-| Phase | M4 |
+| Depends on | Event log |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -447,11 +447,11 @@ sequenceDiagram
 |---|---|
 | Goal | Turn a receipt photo into items. Assign each item to members. |
 | User story | As a diner, I scan the receipt. I tap a name, then tap items. Any member can assign items for any member. |
-| In scope | Local vision model on the operator GPU. Items, tax, tip, total. Progress display. Review step. Tap-to-assign. Scan quota and queue. |
+| In scope | On-device reading (D33). Optional local vision model on the operator GPU (D20). Items, tax, tip, total. Progress display. Review step. Tap-to-assign. Scan quota and queue. |
 | Out of scope (v1) | External vision provider. Scan history for model training. Scan with no review. |
 | Decisions | D20, D21, D19 |
 | Depends on | F03, F09 |
-| Phase | M5 |
+| Status | Built |
 
 ```mermaid
 flowchart LR
@@ -487,7 +487,7 @@ flowchart LR
 | Out of scope (v1) | Server analytics. Forecasts. Budget per member. |
 | Decisions | D23, D09 |
 | Depends on | F03 |
-| Phase | M2 |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -504,10 +504,10 @@ flowchart LR
 | Goal | State and enforce: no tracking, no spam, no paywall on daily entries. |
 | User story | As a member, I trust the app with my money data. |
 | In scope | No accounts. No email. No analytics. No third-party scripts. No ads. Free daily entry. |
-| Out of scope (v1) | End-to-end encryption (open decision O4). |
+| Out of scope (v1) | End-to-end encryption (closed decision O4: not in v1). |
 | Decisions | D24, D25, D01 |
 | Depends on | F01 |
-| Phase | M1, then always |
+| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -516,4 +516,4 @@ flowchart LR
 | F16-A3 | The app sends no analytics data. |
 | F16-A4 | A member can add expenses and check balances at no cost. |
 | F16-A5 | The CI build fails when a third-party script appears in the web bundle. |
-| F16-A6 | The privacy statement in [07-privacy.md](07-privacy.md) matches the shipped behaviour. |
+| F16-A6 | The privacy statement in [06-privacy.md](06-privacy.md) matches the shipped behaviour. |

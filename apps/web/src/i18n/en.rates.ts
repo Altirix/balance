@@ -1,4 +1,4 @@
-/** Strings for rates (unit M3-04, D13). Merged into `en` as `rates`. */
+/** Strings for rates (D13). Merged into `en` as `rates`. */
 export const rates = {
   /** Notice after a final rate replaced provisional rates and balances changed (05 User flows 5). */
   confirmed: (count: number) =>

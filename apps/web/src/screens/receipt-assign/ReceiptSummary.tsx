@@ -15,7 +15,7 @@ import {
 import { Avatar } from '../expenses/fields';
 
 /**
- * Receipt part of the expense detail (M5-07): who had what, the extras, the state of the receipt,
+ * Receipt part of the expense detail: who had what, the extras, the state of the receipt,
  * what each member owes so far while it is open, and the Assign items button. It renders nothing
  * for an expense that does not use the item split.
  */

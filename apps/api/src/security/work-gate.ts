@@ -8,7 +8,7 @@ export interface WorkSlot {
   release(): void;
 }
 
-/** Caps slow work that runs at once (M2-14 R1). In memory, for each process. */
+/** Caps slow work that runs at once (PIN review, R1). In memory, for each process. */
 export interface WorkGate {
   /**
    * Takes a place: a running slot when one is free, else a place in the wait queue. Returns null

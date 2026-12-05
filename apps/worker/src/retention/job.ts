@@ -66,7 +66,7 @@ async function databaseNow(db: Database): Promise<Date> {
 }
 
 /**
- * Inactive group retention (decision O3, M4-10). One run, in this order:
+ * Inactive group retention (decision O3). One run, in this order:
  *
  * | Step | Rule |
  * |---|---|
@@ -153,7 +153,7 @@ export function createRetentionJob(options: RetentionJobOptions): RetentionJob {
         }
 
         // A record in the future comes from a clock that ran ahead. Clear it: a group that is not
-        // in the warning period must not keep a record (security review M4-13, T8), and the warn
+        // in the warning period must not keep a record (M4 security review, T8), and the warn
         // step below records a group that is in it again, with the right time.
         await db
           .update(groups)

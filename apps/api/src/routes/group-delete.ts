@@ -97,7 +97,7 @@ export function groupDeleteRoutes(
       }
       return errorResponse(c, err);
     }
-    // No scan job of a deleted group goes on to the GPU or waits in memory (M5-13 U12).
+    // No scan job of a deleted group goes on to the GPU or waits in memory (M5 review, U12).
     options.scan?.dropGroup(group.id);
     // The group is gone for every client from the commit above. The purge of files and rows runs
     // now; if it fails, the marked row stays and the worker finishes it on its next tick.

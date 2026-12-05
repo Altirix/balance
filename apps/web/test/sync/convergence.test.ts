@@ -24,7 +24,7 @@ import {
 } from './support';
 
 /**
- * Property (M3-07, D06, D07): N devices make random offline changes to shared entities and sync
+ * Property (D06, D07): N devices make random offline changes to shared entities and sync
  * in random order through a faulty network (offline, lost answers, server errors, page gaps,
  * crashes after `sending`). Once the network is stable, every device holds the server log and
  * the same projected state; balances sum to 0; each server event is stored once; no event a

@@ -44,7 +44,7 @@ function tailBase(newGroupId: string, prefix: string): bigint {
 export type IdMapping = ReadonlyMap<string, string>;
 
 /**
- * Maps old IDs to new IDs of a new group (M4-06). The result has these properties:
+ * Maps old IDs to new IDs of a new group. The result has these properties:
  *
  * - Deterministic: the same IDs and the same new group ID always give the same map, so a retry
  *   after a lost answer sends the same event IDs, and the server treats them as duplicates.

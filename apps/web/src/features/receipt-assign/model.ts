@@ -68,7 +68,7 @@ export function applyRowsToInputs(
 
 /**
  * True when `rows` would take the receipt over `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries
- * (security review M5-13, U1): the server and every device refuse such a receipt, so the screen
+ * (M5 security review, U1): the server and every device refuse such a receipt, so the screen
  * never sends the taps. Rows that do not add entries (a removal, a new weight) always pass, also
  * on an older receipt that is over the limit already.
  */

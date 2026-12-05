@@ -57,10 +57,10 @@ function refusalText(refusal: ImportRefusal): string {
 }
 
 /**
- * Restore screen (M4-06): pick a JSON file that Balance exported, see what it holds, and make a
+ * Restore screen: pick a JSON file that Balance exported, see what it holds, and make a
  * NEW group from it. The file is fully checked first, with a dry run of the log. Nothing is
  * written before the member taps the button. The new group gets a new ID and a new token made on
- * this device. A later import wizard (M4-09) can add a Splitwise path next to this screen.
+ * this device. A later import wizard can add a Splitwise path next to this screen.
  */
 export function JsonImport() {
   const navigate = useNavigate();

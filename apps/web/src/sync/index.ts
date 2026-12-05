@@ -1,4 +1,4 @@
-/** Client sync engine (M1-12): outbox push, cursor pull, triggers, notices. See engine.ts. */
+/** Client sync engine: outbox push, cursor pull, triggers, notices. See engine.ts. */
 export { createSyncEngine } from './engine';
 export type {
   EngineStatus,

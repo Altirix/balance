@@ -1,4 +1,4 @@
-/** Strings of the Summaries screen (F15, unit M2-11). Merged into `en` as `summary`. */
+/** Strings of the Summaries screen (F15). Merged into `en` as `summary`. */
 export const summary = {
   loading: 'Loading summary.',
   rangeLabel: 'Date range',

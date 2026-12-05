@@ -27,7 +27,7 @@ const EDIT_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Assign items (M5-07): tap the lines a member had. Any member can choose for any member (D21).
+ * Assign items: tap the lines a member had. Any member can choose for any member (D21).
  * Taps queue as `expense.items_assigned` events and show at once, offline too. The screen reads
  * the live state, so taps of other members arrive with no reload.
  */

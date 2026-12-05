@@ -15,7 +15,7 @@ function dateParam(value: string | null): string | null {
 }
 
 /**
- * Print view (F13-A2, M4-05): the summary document of the group. The button calls
+ * Print view (F13-A2): the summary document of the group. The button calls
  * `window.print()`, so every browser offers "Save as PDF". Print styles in `export.css` hide the
  * app frame and the toolbar. No file is made, no library is loaded, nothing is sent.
  */

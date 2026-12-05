@@ -60,7 +60,7 @@ export class SecretInUseError extends Error {
 /** SQLSTATE of a unique violation. */
 const UNIQUE_VIOLATION = '23505';
 
-/** Today as `YYYY-MM-DD` in UTC. Grants keep a date only (07 Privacy). */
+/** Today as `YYYY-MM-DD` in UTC. Grants keep a date only (06 Privacy). */
 export function utcDate(at: Date = new Date()): string {
   return at.toISOString().slice(0, 10);
 }
@@ -93,7 +93,7 @@ export interface RequestCredentials {
 
 /**
  * Checks, with the group row already locked by the caller, that the credentials of a request
- * still open the group (M2-14 R2): the token hash is the stored one, and when the group has a
+ * still open the group (PIN review, R2): the token hash is the stored one, and when the group has a
  * PIN, the grant is still stored. A rotation or a PIN change that committed after the request
  * passed `groupAuth` makes it fail like `lockGroup` does. `row` is the locked group row. A group
  * delete that committed meanwhile (D27, O3) makes it throw `GroupDeletedError`, so nothing is
@@ -126,7 +126,7 @@ async function unique<T>(run: () => Promise<T>): Promise<T> {
 
 /** A grant to store for one device. */
 export interface NewGrant {
-  /** Device that asked. Information only: grants are keyed by their hash (M2-14 R4). */
+  /** Device that asked. Information only: grants are keyed by their hash (PIN review, R4). */
   deviceId: string;
   grantHash: Uint8Array;
   /** `YYYY-MM-DD`. */
@@ -134,7 +134,7 @@ export interface NewGrant {
 }
 
 /**
- * Stores a grant (M2-14 R4, R5, R7). Grants are keyed by (group, grant hash), so a request can
+ * Stores a grant (PIN review, R4, R5, R7). Grants are keyed by (group, grant hash), so a request can
  * only add its own grant: it never replaces the grant of another device, whatever device ID it
  * sends. A retry with the same grant changes nothing. At `maxGrants` the oldest grants of the
  * group are dropped to make room; those devices must enter the PIN again. Only a holder of the
@@ -224,7 +224,7 @@ export async function storePin(db: Database, input: SetPinInput): Promise<void> 
     await revokeAllGrants(tx, input.groupId);
     // The new PIN has no grants yet, so the cap drops nothing.
     await putGrant(tx, input.groupId, input.grant, Number.MAX_SAFE_INTEGER);
-    // Open streams check their grant again and close when it was revoked (M3-06).
+    // Open streams check their grant again and close when it was revoked.
     await notifyGroupChanged(tx, input.groupId);
   });
 }
@@ -270,7 +270,7 @@ export async function rotateToken(db: Database, input: RotateInput): Promise<{ p
         throw new GrantRevokedError();
       }
     }
-    // The last token of a deleted group is never used again (security review M4-13, T6): its
+    // The last token of a deleted group is never used again (M4 security review, T6): its
     // late devices must keep getting 410. Same answer as a token of a live group.
     const tombstoned = await tx
       .select({ one: sql<number>`1` })
@@ -285,7 +285,7 @@ export async function rotateToken(db: Database, input: RotateInput): Promise<{ p
     if (pinHash !== null) {
       await putGrant(tx, input.groupId, input.grant, Number.MAX_SAFE_INTEGER);
     }
-    // Open streams of the old link check again and close (M3-06).
+    // Open streams of the old link check again and close.
     await notifyGroupChanged(tx, input.groupId);
     return { pinSet: pinHash !== null };
   });

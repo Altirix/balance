@@ -37,7 +37,7 @@ export const ExpenseStatePayload = z
     /**
      * Published date of the provider rate used (04 Algorithms section 4.1): the expense date, or
      * the latest earlier published day (D12). Optional: absent for a manual rate and in events
-     * from before M3-04.
+     * from before rate dates existed.
      */
     rate_date: IsoDate.optional(),
     base_amount: MinorAmount,
@@ -83,7 +83,7 @@ export const BaseAmountLine = z.strictObject({
 
 /**
  * Payload of `expense.rate_confirmed` (D13): final rate and new base amounts. `rate_date` is the
- * published date of the final rate; optional, so events from before M3-04 stay valid.
+ * published date of the final rate; optional, so events from before rate dates existed stay valid.
  */
 export const ExpenseRateConfirmedPayload = z.strictObject({
   rate: Rate,
@@ -96,7 +96,7 @@ export const ExpenseRateConfirmedPayload = z.strictObject({
 export type ExpenseRateConfirmedPayload = z.infer<typeof ExpenseRateConfirmedPayload>;
 
 /**
- * One row of `expense.items_assigned` (M5-05): the new weight of one member on one receipt line.
+ * One row of `expense.items_assigned`: the new weight of one member on one receipt line.
  * Weight 0 removes the member from the line. Any other weight adds the member or changes the
  * weight (weights are integers, default 1, as on `ItemAssignee`).
  */
@@ -114,7 +114,7 @@ function uniquePairs(rows: readonly { item_id: string; member_id: string }[]): b
 }
 
 /**
- * Payload of `expense.items_assigned` (M5-05, D21): tap-to-assign rows for an item split. The fold
+ * Payload of `expense.items_assigned` (D21): tap-to-assign rows for an item split. The fold
  * applies each row to the line with that `item_id` (last writer wins for each item and member, by
  * seq) and derives the shares. Rows for a line that no longer exists change nothing.
  */
