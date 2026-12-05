@@ -50,7 +50,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  core["packages/core<br/>splits, balances, simplification,<br/>rates, roster, projection reducer"]
+  core["packages/core<br/>splits, balances, simplification,<br/>rates, roster, payment links,<br/>projection reducer"]
   schema["packages/schema<br/>Zod: event envelope, payloads, API"]
   web["apps/web<br/>React, Vite, Workbox, Dexie"]
   apisvc["apps/api<br/>Hono, Drizzle"]

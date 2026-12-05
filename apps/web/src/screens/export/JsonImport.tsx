@@ -1,0 +1,279 @@
+import { useRef, useState, type ChangeEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
+import { getDeviceId } from '../../db/identity';
+import {
+  EXPORT_PATH,
+  ImportError,
+  planImport,
+  prepareImport,
+  runImport,
+  type ImportErrorCode,
+  type ImportPlan,
+  type ImportRefusal,
+  type PreparedImport,
+} from '../../features/export';
+import { formatSigned } from '../../features/settlements/money';
+import { buildGroupLink } from '../../group/link';
+import { newGroupToken } from '../../group/token';
+import { t } from '../../i18n';
+import { ShareStep } from '../create-group/ShareStep';
+import '../../styles/export.css';
+
+const BYTES_PER_MB = 1024 * 1024;
+
+type Phase =
+  | { name: 'pick' }
+  | { name: 'checking' }
+  | { name: 'preview'; prepared: PreparedImport }
+  | { name: 'running'; prepared: PreparedImport; sent: number; total: number; creating: boolean }
+  | { name: 'incomplete'; prepared: PreparedImport; refused: number; stalled: boolean }
+  | { name: 'create-failed'; prepared: PreparedImport }
+  | { name: 'done'; groupName: string; link: string };
+
+/** Sentence for a refused file. */
+function refusalText(refusal: ImportRefusal): string {
+  const e = t.exportData.import.errors;
+  const messages: Record<ImportErrorCode, string> = {
+    'too-large': e.tooLarge(Math.floor(MAX_EXPORT_FILE_BYTES / BYTES_PER_MB)),
+    'not-json': e.notJson,
+    'not-export': e.notExport,
+    'newer-version': e.newerVersion,
+    'too-many-events': e.tooManyEvents(refusal.limit ?? 0),
+    invalid: e.invalid,
+    replay: e.replay,
+    balances: e.balances,
+    creator: e.creator,
+    author: e.author,
+  };
+  return messages[refusal.code];
+}
+
+/**
+ * Restore screen (M4-06): pick a JSON file that Balance exported, see what it holds, and make a
+ * NEW group from it. The file is fully checked first, with a dry run of the log. Nothing is
+ * written before the member taps the button. The new group gets a new ID and a new token made on
+ * this device. A later import wizard (M4-09) can add a Splitwise path next to this screen.
+ */
+export function JsonImport() {
+  const navigate = useNavigate();
+  const s = t.exportData.import;
+  const [phase, setPhase] = useState<Phase>({ name: 'pick' });
+  const [error, setError] = useState<string | null>(null);
+  // One plan and token for a whole import, so a retry sends the same event IDs.
+  const attempt = useRef<{ prepared: PreparedImport; plan: ImportPlan; token: string } | null>(
+    null,
+  );
+
+  async function onFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file === undefined) return;
+    setError(null);
+    if (file.size > MAX_EXPORT_FILE_BYTES) {
+      setError(refusalText({ ok: false, code: 'too-large' }));
+      return;
+    }
+    setPhase({ name: 'checking' });
+    try {
+      const text = await file.text();
+      const result = prepareImport(text, file.size, await getDeviceId());
+      if (!result.ok) {
+        setError(refusalText(result));
+        setPhase({ name: 'pick' });
+        return;
+      }
+      attempt.current = null;
+      setPhase({ name: 'preview', prepared: result });
+    } catch {
+      setError(refusalText({ ok: false, code: 'invalid' }));
+      setPhase({ name: 'pick' });
+    }
+  }
+
+  async function start(prepared: PreparedImport) {
+    if (attempt.current === null || attempt.current.prepared !== prepared) {
+      attempt.current = {
+        prepared,
+        plan: planImport(prepared, newId()),
+        token: newGroupToken(),
+      };
+    }
+    const { plan, token } = attempt.current;
+    const total = plan.replay.length;
+    setPhase({ name: 'running', prepared, sent: 0, total, creating: true });
+    try {
+      const outcome = await runImport(plan, token, (sent) =>
+        setPhase({ name: 'running', prepared, sent, total, creating: false }),
+      );
+      if (outcome.refused > 0 || outcome.waiting > 0) {
+        setPhase({ name: 'incomplete', prepared, refused: outcome.refused, stalled: false });
+        return;
+      }
+      setPhase({
+        name: 'done',
+        groupName: prepared.preview.groupName,
+        link: buildGroupLink(plan.groupId, token),
+      });
+    } catch (caught) {
+      if (caught instanceof ImportError && caught.stage === 'create') {
+        setPhase({ name: 'create-failed', prepared });
+      } else {
+        setPhase({ name: 'incomplete', prepared, refused: 0, stalled: true });
+      }
+    }
+  }
+
+  if (phase.name === 'done') {
+    return (
+      <ShareStep groupName={phase.groupName} link={phase.link} onContinue={() => void navigate('/who')} />
+    );
+  }
+
+  return (
+    <section aria-labelledby="screen-title" className="export stack">
+      <h1 id="screen-title">{s.title}</h1>
+
+      {phase.name === 'pick' || phase.name === 'checking' ? (
+        <>
+          <p>{s.intro}</p>
+          <p className="notice">{s.photosNote}</p>
+          <div className="field">
+            <label className="field__label" htmlFor="import-file">
+              {s.fileLabel}
+            </label>
+            <input
+              id="import-file"
+              className="input"
+              type="file"
+              accept=".json,application/json"
+              disabled={phase.name === 'checking'}
+              onChange={(e) => void onFile(e)}
+            />
+          </div>
+          {phase.name === 'checking' ? (
+            <p role="status" className="field__hint">
+              {s.checking}
+            </p>
+          ) : null}
+          {error === null ? null : (
+            <p role="alert" className="field__error">
+              {error}
+            </p>
+          )}
+        </>
+      ) : null}
+
+      {phase.name === 'preview' ||
+      phase.name === 'running' ||
+      phase.name === 'incomplete' ||
+      phase.name === 'create-failed' ? (
+        <Preview prepared={phase.prepared} />
+      ) : null}
+
+      {phase.name === 'preview' ? (
+        <div className="stack">
+          <p className="field__hint">{s.confirmHint}</p>
+          <div className="button-row">
+            <button type="button" className="button" onClick={() => void start(phase.prepared)}>
+              {s.confirm}
+            </button>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => setPhase({ name: 'pick' })}
+            >
+              {s.cancel}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {phase.name === 'running' ? (
+        <p role="status" className="field__hint">
+          {phase.creating ? s.creating : s.working(phase.sent, phase.total)}
+        </p>
+      ) : null}
+
+      {phase.name === 'create-failed' ? (
+        <div className="stack">
+          <p role="alert" className="field__error">
+            {s.failedCreate}
+          </p>
+          <button type="button" className="button" onClick={() => void start(phase.prepared)}>
+            {s.retry}
+          </button>
+        </div>
+      ) : null}
+
+      {phase.name === 'incomplete' ? (
+        <div className="stack">
+          <p role="alert" className="field__error">
+            {phase.stalled ? s.stalled : s.refused(phase.refused)}
+          </p>
+          <div className="button-row">
+            {phase.stalled ? (
+              <button type="button" className="button" onClick={() => void start(phase.prepared)}>
+                {s.retry}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => void navigate('/who')}
+            >
+              {s.openAnyway}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <p>
+        <Link to={EXPORT_PATH}>{s.back}</Link>
+      </p>
+    </section>
+  );
+}
+
+/** What the file holds, from the dry run. */
+function Preview({ prepared }: { prepared: PreparedImport }) {
+  const s = t.exportData.import;
+  const p = prepared.preview;
+  return (
+    <section aria-labelledby="import-preview-title" className="stack">
+      <h2 id="import-preview-title">{s.previewTitle}</h2>
+      <dl className="export__facts">
+        <dt>{s.previewGroup}</dt>
+        <dd>{p.groupName}</dd>
+        <dt>{s.previewCurrency}</dt>
+        <dd>{p.currency}</dd>
+        <dt>{s.previewMembers}</dt>
+        <dd>{p.memberCount}</dd>
+        <dt>{s.previewExpenses}</dt>
+        <dd>{p.expenseCount}</dd>
+        <dt>{s.previewPayments}</dt>
+        <dd>{p.paymentCount}</dd>
+        <dt>{s.previewChanges}</dt>
+        <dd>{p.eventCount}</dd>
+        {p.firstDate !== null && p.lastDate !== null ? (
+          <>
+            <dt>{s.previewPeriod}</dt>
+            <dd>
+              {p.firstDate} - {p.lastDate}
+            </dd>
+          </>
+        ) : null}
+      </dl>
+      <h3>{s.previewBalances}</h3>
+      <ul className="export__balances">
+        {p.balances.map((row) => (
+          <li key={row.memberId}>
+            <span>{row.name}</span>
+            <span>{formatSigned(row.amount, p.currency)}</span>
+          </li>
+        ))}
+      </ul>
+      {p.photoCount > 0 ? <p className="notice">{s.previewPhotos(p.photoCount)}</p> : null}
+      {p.systemCount > 0 ? <p className="field__hint">{s.previewSystem(p.systemCount)}</p> : null}
+    </section>
+  );
+}

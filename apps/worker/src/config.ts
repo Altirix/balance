@@ -78,8 +78,14 @@ export interface WorkerConfig {
   ratesBackfillDays: number;
   /** UTC time of day after which the latest rates are fetched once a day. */
   ratesPublishAt: { hour: number; minute: number };
-  /** Orphan attachment clean up. Null: `ATTACHMENT_GC_ENABLED=false`, the worker never opens the store. */
+  /** Orphan attachment clean up. Null: `ATTACHMENT_GC_ENABLED=false`. */
   attachmentGc: AttachmentGcConfig | null;
+  /**
+   * Inactive group retention (O3). Null: `GROUP_RETENTION_ENABLED=false`. The rule itself is in
+   * the `retention` section of the limits file, which can turn it off too. With both this and
+   * the clean up off, the worker never opens the store.
+   */
+  retention: { objectStorage: ObjectStorageConfig } | null;
 }
 
 /** Invalid worker configuration. A `ConfigError`, so one catch handles it and the limits file. */
@@ -210,12 +216,21 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   if (gcRaw !== 'true' && gcRaw !== 'false') {
     issues.push('ATTACHMENT_GC_ENABLED must be true or false');
   }
-  let attachmentGc: AttachmentGcConfig | null = null;
-  if (gcRaw !== 'false') {
-    // The same keys and rules as the API, including the refusal of the placeholder secret.
+  const retentionRaw = (get('GROUP_RETENTION_ENABLED') ?? 'true').toLowerCase();
+  if (retentionRaw !== 'true' && retentionRaw !== 'false') {
+    issues.push('GROUP_RETENTION_ENABLED must be true or false');
+  }
+  // The same keys and rules as the API, including the refusal of the placeholder secret. Read
+  // once, for the clean up and for the purge of deleted groups.
+  let objectStorage: ObjectStorageConfig | null = null;
+  if (gcRaw !== 'false' || retentionRaw !== 'false') {
     const storageIssues: string[] = [];
-    const objectStorage = parseObjectStorageConfig(get, workerEnv === 'development', storageIssues);
+    objectStorage = parseObjectStorageConfig(get, workerEnv === 'development', storageIssues);
     issues.push(...storageIssues.map((i) => i.replaceAll('API_ENV', 'WORKER_ENV')));
+  }
+  const retention = retentionRaw !== 'false' && objectStorage !== null ? { objectStorage } : null;
+  let attachmentGc: AttachmentGcConfig | null = null;
+  if (gcRaw !== 'false' && objectStorage !== null) {
     const graceSeconds = parseInteger(
       get('ATTACHMENT_GC_GRACE_SECONDS') ?? String(DEFAULT_ATTACHMENT_GRACE_SECONDS),
       MIN_ATTACHMENT_GRACE_SECONDS,
@@ -275,5 +290,6 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     ratesBackfillDays,
     ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
     attachmentGc,
+    retention,
   };
 }

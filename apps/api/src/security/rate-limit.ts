@@ -311,6 +311,11 @@ export interface RateLimits {
   download: MiddlewareHandler<GroupAuthEnv>;
   /** Budget of the public rate table (`GET /v1/rates`), for each client IP. No group, no auth. */
   rates: MiddlewareHandler;
+  /**
+   * Group delete budgets (M4-10): buckets of their own (`groupDeletePerIp`,
+   * `groupDeletePerGroup`), never the push buckets. Mount after `groupAuth`.
+   */
+  groupDelete: MiddlewareHandler<GroupAuthEnv>;
 }
 
 /** Key prefix of the unlock buckets in the push group limiter. Group IDs are UUIDs. */
@@ -339,6 +344,8 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const ratesIp = make(limits.ratesPerIp);
   const uploadGroup = make(limits.uploadPerGroup);
   const uploadIp = make(limits.uploadPerIp);
+  const deleteGroup = make(limits.groupDeletePerGroup);
+  const deleteIp = make(limits.groupDeletePerIp);
   const pinGate = createWorkGate(limits.pinHashSlots);
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
@@ -423,6 +430,7 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     unlock: both(pushGroup, pushIp, UNLOCK_KEY_PREFIX),
     upload: both(uploadGroup, uploadIp),
     download: both(pullGroup, pullIp, DOWNLOAD_KEY_PREFIX),
+    groupDelete: both(deleteGroup, deleteIp),
     rates: createMiddleware(async (c, next) => {
       const r = ratesIp.take(clientIpKey(c, trustedProxyHops));
       if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);

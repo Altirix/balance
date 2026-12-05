@@ -223,6 +223,15 @@ sequenceDiagram
 
 Ben can change the amount at any time before he taps Yes. A partial settlement keeps the rest as a smaller transfer.
 
+The app has two screens for this flow. The table shows which does what.
+
+| Screen | Route | When | What it does |
+|---|---|---|---|
+| Settle up | `/group/settle` | "Settle up" button, or tap a transfer card | Amount, currency, rate, and "Mark as paid". No payment app. |
+| Pay | `/group/pay` | "Pay" button on a transfer card | Payment app links with the amount, copy buttons, then "Mark as paid?". |
+
+The "Pay" button shows when this member is the payer and the payee has saved payment details. Members save them under More, Members, the member, Payment details. On the Pay screen the amount to send is editable, and the links follow it. The prompt "Mark as paid?" opens when the member returns after tapping a link. It also opens when the member taps "Mark as paid". Its amount is editable. A partial payment keeps the rest as a smaller transfer. Foreign currency and the over-payment check use the same rules as Settle up.
+
 ![Settle up wireframe](img/wf-settle-up.svg)
 
 | # | Element | Purpose |

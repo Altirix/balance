@@ -1,0 +1,9 @@
+﻿Date,Description,Category,Cost,Currency,"Ana ""The Boss"" Lima","Smith, Ben",@cleo
+
+2026-04-01,"=SUM(A1:A9)",General,30.00,GBP,20.00,-10.00,-10.00
+2026-04-02,"Trip, ""big"" one
+second line",Hotel,90.00,GBP,-30.00,60.00,-30.00
+2026-04-03,+44 dinner,Dining out,15.00,GBP,-5.00,-5.00,10.00
+2026-04-04,@import,General,6.00,GBP,-3.00,0.00,3.00
+
+2026-04-05,Total balance, , ,GBP,-18.00,45.00,-27.00

@@ -3,6 +3,7 @@ import { safeErrorLabel } from '@balance/api/store';
 import type { AttachmentGc } from './attachments/gc';
 import type { Log } from './log';
 import type { RateJob } from './rates/job';
+import type { RetentionJob } from './retention/job';
 import { runTick, type TickDeps, type TickReport } from './tick';
 
 /** Settings of the tick loop. */
@@ -23,6 +24,11 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
    * throws, never delays or fails the bill tick, and the heartbeat does not depend on it.
    */
   attachments?: AttachmentGc;
+  /**
+   * Inactive group retention (O3, M4-10). Runs beside the bill tick like the clean up: it never
+   * throws, never delays or fails the bill tick, and the heartbeat does not depend on it.
+   */
+  retention?: RetentionJob;
   log: Log;
 }
 
@@ -64,12 +70,22 @@ export function createWorker(options: WorkerOptions): Worker {
     }
   };
 
+  const runRetention = async (at: Date): Promise<void> => {
+    if (options.retention === undefined || stopping) return;
+    try {
+      await options.retention.run(at);
+    } catch (err) {
+      log('error', `retention failed: ${safeErrorLabel(err)}`);
+    }
+  };
+
   const once = async (): Promise<TickReport | null> => {
     const at = options.now();
     // Started first and awaited last: a slow or failing provider or object store cannot hold up
     // the bills.
     const ratesRun = runRates(at);
     const attachmentsRun = runAttachments(at);
+    const retentionRun = runRetention(at);
     try {
       const report = await runTick({ ...options, shouldStop: () => stopping }, at);
       log(
@@ -83,7 +99,7 @@ export function createWorker(options: WorkerOptions): Worker {
       log('error', `tick failed: ${safeErrorLabel(err)}`);
       return null;
     } finally {
-      await Promise.all([ratesRun, attachmentsRun]);
+      await Promise.all([ratesRun, attachmentsRun, retentionRun]);
     }
   };
 

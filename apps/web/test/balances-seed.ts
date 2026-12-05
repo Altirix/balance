@@ -1,4 +1,4 @@
-import { ClientEvent, newId, type StoredEvent } from '@balance/schema';
+import { ClientEvent, newId, type PaymentHandle, type StoredEvent } from '@balance/schema';
 import { setActiveGroupId } from '../src/db/identity';
 import { buildCreateGroupEvents, EVENT_SCHEMA_VERSION } from '../src/group/events';
 import { saveGroup, toStoredEvent } from '../src/group/local';
@@ -31,6 +31,8 @@ export interface SeedOptions {
   categories?: readonly { id: string; name: string; icon: string }[];
   expenses?: readonly SeedExpense[];
   settlements?: readonly SeedSettlement[];
+  /** Payment handles by member name, saved with `member.updated`. */
+  handles?: Readonly<Record<string, readonly PaymentHandle[]>>;
 }
 
 export interface Seeded {
@@ -78,6 +80,18 @@ export async function seedBalancesGroup(options: SeedOptions): Promise<Seeded> {
   const id = (name: string) => ids[name] as string;
   const author = built.creatorId;
   const events: ClientEvent[] = [...built.events];
+
+  for (const [name, list] of Object.entries(options.handles ?? {})) {
+    events.push(
+      ClientEvent.parse({
+        ...envelope(built.groupId, author, id(name)),
+        base_version: 1,
+        type: 'member.updated',
+        entity_type: 'member',
+        payload: { name, payment_handles: [...list] },
+      }),
+    );
+  }
 
   for (const c of options.categories ?? []) {
     events.push(
@@ -156,7 +170,12 @@ export async function seedBalancesGroup(options: SeedOptions): Promise<Seeded> {
     );
   }
 
-  const stored = events.map((e, i) => toStoredEvent(e, i + 1));
+  // The only update a seed makes is the first one of a member, so its version is 2.
+  const stored = events.map((e, i) =>
+    e.type === 'member.updated'
+      ? { ...toStoredEvent(e, i + 1), entity_version: 2 }
+      : toStoredEvent(e, i + 1),
+  );
   await saveGroup({
     groupId: built.groupId,
     token: TOKEN,

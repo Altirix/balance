@@ -1,0 +1,56 @@
+/* Pay screen, payment details form, and the Pay button of a transfer. Tokens only. */
+.pay {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.pay__ways {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pay__way {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pay__way > .field__hint,
+.pay__way > p {
+  margin: 0;
+}
+
+.pay__details {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.pay__details code {
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.pay__prompt {
+  border: 1.5px solid var(--color-dot);
+}
+
+.pay__prompt h2:focus {
+  outline: none;
+}
+
+/* A transfer that can be paid: the card, then the Pay button under it. */
+.transfer-list > li:has(.transfer-pay) {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.transfer-pay {
+  justify-self: end;
+}

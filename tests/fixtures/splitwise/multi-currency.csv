@@ -1,0 +1,12 @@
+Date,Description,Category,Cost,Currency,Ana,Ben
+
+2026-03-01,Hotel in Lisbon,Hotel,200.00,EUR,100.00,-100.00
+2026-03-02,Sushi,Dining out,9000,JPY,-4500,4500
+2026-03-03,Train to the airport,Bus/train,30.00,GBP,30.00,-30.00
+2026-03-04,Snacks,Groceries,1500.00,JPY,750.00,-750.00
+2026-03-05,Museum,Entertainment - Other,0.500,KWD,0.250,-0.250
+
+2026-03-06,Total balance, , ,EUR,100.00,-100.00
+2026-03-06,Total balance, , ,GBP,30.00,-30.00
+2026-03-06,Total balance, , ,JPY,-3750,3750
+2026-03-06,Total balance, , ,KWD,0.250,-0.250

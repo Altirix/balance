@@ -16,6 +16,7 @@ import {
   Members,
   More,
   NotFound,
+  Pay,
   PresetEditor,
   Presets,
   Recurring,
@@ -26,6 +27,7 @@ import {
   Unlock,
   WhoAreYou,
 } from '../screens';
+import { Export, JsonImport, PrintView } from '../screens/export';
 
 /**
  * Route table. To add a screen: export it from src/screens, add a child route here.
@@ -42,6 +44,8 @@ export const routes: RouteObject[] = [
       { path: '/who', element: <WhoAreYou /> },
       // Enter the group PIN again after a PIN change (D03).
       { path: '/unlock', element: <Unlock /> },
+      // Restore a group from a JSON export. It makes a new group, so it needs no group (F13).
+      { path: '/import', element: <JsonImport /> },
     ],
   },
   {
@@ -55,6 +59,7 @@ export const routes: RouteObject[] = [
           { path: '/group', element: <GroupHome /> },
           { path: '/group/add', element: <AddExpense /> },
           { path: '/group/settle', element: <SettleUp /> },
+          { path: '/group/pay', element: <Pay /> },
           { path: '/expenses', element: <Expenses /> },
           { path: '/expenses/:expenseId', element: <ExpenseDetail /> },
           { path: '/expenses/:expenseId/edit', element: <EditExpense /> },
@@ -68,6 +73,8 @@ export const routes: RouteObject[] = [
           { path: '/more/recurring', element: <Recurring /> },
           { path: '/more/recurring/:billId', element: <RecurringEditor /> },
           { path: '/more/settings', element: <Settings /> },
+          { path: '/more/export', element: <Export /> },
+          { path: '/more/export/print', element: <PrintView /> },
         ],
       },
     ],

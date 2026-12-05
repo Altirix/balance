@@ -5,8 +5,7 @@ import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { formatAmount as formatMoneyText } from '../../features/currency/format';
-import { baseTotalOf } from '../../features/currency/rate-text';
-import { useDraftRate } from '../../features/currency/use-rate';
+import { useForeignPayment } from '../../features/settlements/foreign';
 import { recordSettlement, todayOf } from '../../features/settlements/actions';
 import {
   amountFieldText,
@@ -99,26 +98,23 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
 
   const suggested = view.transfers.find((x) => x.from === payer && x.to === receiver);
   // Until the member types, the field follows the suggested transfer for the chosen pair.
-  const foreign = currency !== view.currency;
   const text =
-    typed ?? (suggested && !foreign ? amountFieldText(suggested.amount, view.currency) : '');
+    typed ??
+    (suggested && currency === view.currency
+      ? amountFieldText(suggested.amount, view.currency)
+      : '');
   const result = parseAmountField(text, currency);
   const samePair = payer === receiver || payer === '' || receiver === '';
   const error = typed !== null || attempted ? amountError(result, currency) : null;
 
   const today = todayOf(state);
-  const rate = useDraftRate({ date: today, currency, baseCurrency: view.currency, manual });
-  const rateReady = rate.status === 'ready' ? rate : null;
-  // The payment in base minor units, which the balances use.
-  const base = !result.ok
-    ? null
-    : !foreign
-      ? ({ ok: true, amount: result.minor } as const)
-      : rateReady === null
-        ? null
-        : baseTotalOf(result.minor, rateReady.rate, currency, view.currency);
-  const baseMinor = base?.ok === true ? base.amount : null;
-  const rateBlocked = foreign && (rateReady === null || (base !== null && !base.ok));
+  const { rate, rateReady, foreign, baseMinor, rateBlocked } = useForeignPayment({
+    minor: result.ok ? result.minor : null,
+    currency,
+    baseCurrency: view.currency,
+    date: today,
+    manual,
+  });
 
   const preview =
     baseMinor !== null && baseMinor > 0 && !samePair

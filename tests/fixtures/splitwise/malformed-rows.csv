@@ -1,0 +1,11 @@
+Date,Description,Category,Cost,Currency,Ana,Ben
+
+2026-05-01,Lunch,Dining out,20.00,GBP,10.00,-10.00
+2026-13-01,Bad date,General,10.00,GBP,5.00,-5.00
+2026-05-02,Formula cost,General,=1+1,GBP,1.00,-1.00
+2026-05-03,Nets do not add up,General,10.00,GBP,5.00,-4.00
+2026-05-04,Too precise,General,1.234,GBP,0.617,-0.617
+2026-05-05,Too few cells,General,1.00,GBP,1.00
+2026-05-06,Unknown currency,General,1.00,ZZZ,0.50,-0.50
+
+2026-05-07,Total balance, , ,GBP,10.00,-10.00

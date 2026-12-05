@@ -208,11 +208,18 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
     let row: { headSeq: number; tokenHash: Uint8Array; pinHash: string | null } | undefined;
     let grants: Uint8Array[] = [];
     try {
-      [row] = await db
-        .select({ headSeq: groups.headSeq, tokenHash: groups.tokenHash, pinHash: groups.pinHash })
+      const [found] = await db
+        .select({
+          headSeq: groups.headSeq,
+          tokenHash: groups.tokenHash,
+          pinHash: groups.pinHash,
+          deletedAt: groups.deletedAt,
+        })
         .from(groups)
         .where(eq(groups.id, groupId))
         .limit(1);
+      // A group marked deleted (D27, O3) is gone for its streams: they close at once.
+      row = found === undefined || found.deletedAt !== null ? undefined : found;
       if (row !== undefined && row.pinHash !== null) {
         const shown = [...entry.subs].flatMap((s) => (s.grantHash === null ? [] : [s.grantHash]));
         if (shown.length > 0) {

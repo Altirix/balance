@@ -1,12 +1,13 @@
 import { and, count, eq, exists, lt, not, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
-import { GroupNotFoundError, purgeGroup } from '../db/event-store';
+import { GroupNotFoundError } from '../db/event-store';
+import { finishGroupPurge, markGroupDeleted } from '../db/group-delete';
 import { assertCredentials, type RequestCredentials } from '../db/group-security';
 import { attachmentObjects, events, groups } from '../db/schema/index';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import { checkAttachmentQuota, type GroupQuota } from '../security/quota';
-import { groupPrefix, objectKey } from '../storage/keys';
+import { objectKey } from '../storage/keys';
 import type { ObjectStorage } from '../storage/types';
 
 /**
@@ -59,7 +60,7 @@ export async function reserveAttachment(
 ): Promise<ReserveOutcome> {
   const outcome = await db.transaction(async (tx): Promise<ReserveOutcome> => {
     const [group] = await tx
-      .select({ tokenHash: groups.tokenHash, pinHash: groups.pinHash })
+      .select({ tokenHash: groups.tokenHash, pinHash: groups.pinHash, deletedAt: groups.deletedAt })
       .from(groups)
       .where(eq(groups.id, file.groupId))
       .for('update');
@@ -268,17 +269,25 @@ export async function collectOrphanAttachments(
 }
 
 /**
- * Deletes a group and all its attachment files (D27). The database goes first: it is the truth,
- * and the cascade removes the ledger rows. Then every object under `<groupId>/` goes. When the
- * object store fails, this throws after the group is gone; call it again with the same ID and it
- * finishes (the prefix delete is idempotent). Returns whether the group existed.
+ * Deletes a group and all its attachment files (D27) in the crash-safe order of
+ * `db/group-delete.ts`: mark the group and write its tombstone, delete the objects, delete the
+ * rows, delete the objects again, delete the group row. When the object store fails, this throws
+ * and the group stays marked (every route answers 410); call it again, or let the worker finish
+ * it. For tools and tests: a member delete goes through `deleteGroupByMember`. Returns whether a
+ * group was purged.
  */
 export async function purgeGroupAndObjects(
   db: Database,
   storage: ObjectStorage,
   groupId: string,
 ): Promise<boolean> {
-  const existed = await purgeGroup(db, groupId);
-  await storage.deleteByPrefix(groupPrefix(groupId));
-  return existed;
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ tokenHash: groups.tokenHash })
+      .from(groups)
+      .where(eq(groups.id, groupId))
+      .for('update');
+    if (row !== undefined) await markGroupDeleted(tx, groupId, row.tokenHash);
+  });
+  return finishGroupPurge(db, storage, groupId);
 }
