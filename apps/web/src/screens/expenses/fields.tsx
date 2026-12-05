@@ -1,5 +1,34 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { cleanAmountText } from '../../features/expenses/money-input';
+
+/**
+ * Helper text that shows while its field has focus. Out of focus it stays in the page for screen
+ * readers (hidden visually), so `aria-describedby` always points at real text.
+ */
+export function useFocusHint() {
+  const [focused, setFocused] = useState(false);
+  return {
+    focused,
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+  };
+}
+
+export function HintText({
+  id,
+  visible,
+  children,
+}: {
+  id: string;
+  visible: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <p id={id} className={visible ? 'field__hint' : 'sr-only'}>
+      {children}
+    </p>
+  );
+}
 
 interface MoneyFieldProps {
   label: string;
@@ -8,6 +37,8 @@ interface MoneyFieldProps {
   /** Unit shown beside the number: a currency code or "%". Empty for none. */
   unit: string;
   hint?: string;
+  /** `focus`: the hint shows only while the field has focus (it stays readable by screen readers). */
+  hintWhen?: 'always' | 'focus';
   /** Error text. When set, the field is marked invalid and the text is linked to the input. */
   error?: string | null;
   /** Id for the input, so a screen can move focus to it. */
@@ -28,6 +59,7 @@ export function MoneyField(props: MoneyFieldProps) {
   const auto = useId();
   const id = props.id ?? auto;
   const hintId = `${id}-hint`;
+  const focus = useFocusHint();
   const errorId = `${id}-error`;
   const describedBy =
     [props.hint ? hintId : null, props.error ? errorId : null].filter(Boolean).join(' ') ||
@@ -48,7 +80,11 @@ export function MoneyField(props: MoneyFieldProps) {
           value={props.value}
           disabled={props.disabled}
           onChange={(e) => props.onChange(cleanAmountText(e.target.value))}
-          onBlur={props.onBlur}
+          onFocus={props.hintWhen === 'focus' ? focus.onFocus : undefined}
+          onBlur={() => {
+            focus.onBlur();
+            props.onBlur?.();
+          }}
           aria-invalid={props.error ? true : undefined}
           aria-describedby={describedBy}
         />
@@ -59,9 +95,9 @@ export function MoneyField(props: MoneyFieldProps) {
         ) : null}
       </div>
       {props.hint ? (
-        <p id={hintId} className="field__hint">
+        <HintText id={hintId} visible={props.hintWhen !== 'focus' || focus.focused}>
           {props.hint}
-        </p>
+        </HintText>
       ) : null}
       {props.error ? (
         <p id={errorId} className="field__error">
@@ -77,12 +113,15 @@ interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   hint?: string;
+  /** `focus`: the hint shows only while the switch has focus. */
+  hintWhen?: 'always' | 'focus';
   disabled?: boolean;
 }
 
 /** On and off switch. A native checkbox with role="switch", so the keyboard works. */
-export function Switch({ label, checked, onChange, hint, disabled }: SwitchProps) {
+export function Switch({ label, checked, onChange, hint, hintWhen, disabled }: SwitchProps) {
   const id = useId();
+  const focus = useFocusHint();
   return (
     <div className="switch">
       <input
@@ -93,6 +132,8 @@ export function Switch({ label, checked, onChange, hint, disabled }: SwitchProps
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
+        onFocus={hintWhen === 'focus' ? focus.onFocus : undefined}
+        onBlur={focus.onBlur}
         aria-describedby={hint ? `${id}-hint` : undefined}
       />
       <label className="switch__label" htmlFor={id}>
@@ -100,7 +141,10 @@ export function Switch({ label, checked, onChange, hint, disabled }: SwitchProps
         <span>{label}</span>
       </label>
       {hint ? (
-        <p id={`${id}-hint`} className="field__hint switch__hint">
+        <p
+          id={`${id}-hint`}
+          className={hintWhen !== 'focus' || focus.focused ? 'field__hint switch__hint' : 'sr-only'}
+        >
           {hint}
         </p>
       ) : null}

@@ -277,6 +277,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
               label={f.amount}
               unit=""
               hint={f.amountHint}
+              hintWhen="focus"
               value={draft.amount}
               onChange={(amount) => patch({ amount })}
               error={amountError}
@@ -309,11 +310,9 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
             autoComplete="off"
             onChange={(e) => patch({ title: e.target.value })}
             aria-invalid={titleError ? true : undefined}
-            aria-describedby={`${IDS.title}-hint${titleError ? ` ${IDS.title}-error` : ''}`}
+            placeholder={f.descriptionHint}
+            aria-describedby={titleError ? `${IDS.title}-error` : undefined}
           />
-          <p id={`${IDS.title}-hint`} className="field__hint">
-            {f.descriptionHint}
-          </p>
           {titleError ? (
             <p id={`${IDS.title}-error`} className="field__error">
               {titleError}
@@ -541,6 +540,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         <Switch
           label={f.proRata}
           hint={f.proRataHint}
+          hintWhen="focus"
           checked={draft.proRata}
           onChange={(proRata) => patch({ proRata })}
         />

@@ -391,7 +391,7 @@ test('README screenshots', async ({ browser }) => {
     day: end,
   });
   // The compact category row and the split card, with the fields above them.
-  await shot(page, '02-add-expense', { scrollTo: 'Amount', offset: 80 });
+  await shot(page, '02-add-expense', {});
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Percent' }).click();
   const percents = { Marta: '40', Tiago: '20', Ines: '20', Jonas: '20' };
