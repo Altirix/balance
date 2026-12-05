@@ -47,6 +47,58 @@ export interface ItemMemberBreakdown extends ItemAmounts {
   readonly member_id: MemberId;
 }
 
+/** Net, tax, and total of one part of a receipt (04 section 3.11). `net + tax == total`. */
+export interface ItemTaxTotals {
+  /** The part without tax: `total - tax`. */
+  readonly net: number;
+  /**
+   * Tax in this part: the tax added on top when the prices are before tax, or the tax inside the
+   * prices when `tax_included` is true. Never moves the total in the second case.
+   */
+  readonly tax: number;
+  /** What this part pays, the same as `ItemAmounts.total`. */
+  readonly total: number;
+}
+
+/** Net, tax, and total of one member. */
+export interface ItemMemberTax extends ItemTaxTotals {
+  readonly member_id: MemberId;
+}
+
+/** Tax of one receipt line, for display (04 section 3.11). */
+export interface ItemLineTax {
+  readonly item_id: ItemId;
+  /** Position of the line on the receipt, from 0. */
+  readonly index: number;
+  readonly tax_code: string | null;
+  /** Rate of the tax group of the line, a percent text, or null. */
+  readonly rate: string | null;
+  /** The stored line price (after the coupon). */
+  readonly price: number;
+  /** Coupon taken off the line, 0 when none. The list price is `price + coupon`. */
+  readonly coupon: number;
+  /** Line amount without tax. */
+  readonly net: number;
+  /** Tax of the line, added or included. */
+  readonly tax: number;
+  /** Line amount with tax. */
+  readonly gross: number;
+  /**
+   * True when the members of the line pay exactly `tax`: a line with a tax code, or a receipt
+   * with no untyped tax. False when `tax` holds a part of the untyped tax, which members pay in
+   * proportion to their subtotals, so the line value is only a guide.
+   */
+  readonly tax_exact: boolean;
+}
+
+/** One tax group of a receipt, with the sums of its lines. */
+export interface ItemTaxGroupSummary extends ItemTaxTotals {
+  readonly code: string;
+  readonly rate: string | null;
+  /** Number of lines with this code. */
+  readonly lines: number;
+}
+
 /** Live breakdown of an item split for the item assignment screen. */
 export interface ItemSplitPreview {
   /** One row for each member named on a line, in member ID order (G5). */
@@ -67,16 +119,33 @@ export interface ItemSplitPreview {
    * Save is possible only when this is null.
    */
   readonly saveError: SplitErrorCode | null;
+  /** Net, tax, and total of each member, in the order of `members`. */
+  readonly memberTaxes: ItemMemberTax[];
+  /** Net, tax, and total of the part no member carries yet. */
+  readonly unassignedTax: ItemTaxTotals;
+  /** Net, tax, and total of the whole receipt. `tax` is the tax input, added or included. */
+  readonly receiptTax: ItemTaxTotals;
+  /** Tax of each line, in receipt order. */
+  readonly lines: ItemLineTax[];
+  /** One row for each tax group, in input order. Empty for a receipt without tax groups. */
+  readonly taxGroups: ItemTaxGroupSummary[];
+  /** The tax that no group holds: `tax - sum(group amounts)`. */
+  readonly untypedTax: number;
 }
 
 type UnassignedReason = 'ITEM_UNASSIGNED' | 'ITEM_WEIGHT_SUM_ZERO';
 
 interface Breakdown {
   readonly members: ItemMemberBreakdown[];
+  /** Tax of each member, added or included, in the order of `members`. */
+  readonly memberTax: number[];
+  readonly lines: ItemLineTax[];
+  readonly taxGroups: ItemTaxGroupSummary[];
+  readonly untypedTax: number;
   readonly unassigned: { readonly itemId: ItemId; readonly reason: UnassignedReason }[];
   readonly unassignedAmounts: ItemAmounts;
   readonly receipt: ItemAmounts;
-  /** First member, in member ID order, whose item subtotal is below 0. */
+  /** First member, in member ID order, whose item subtotal or total is below 0. */
   readonly negativeMember: MemberId | null;
 }
 
@@ -146,12 +215,112 @@ export function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void 
   }
 }
 
+/** Allocation keys for receipt lines: the position, so ties go to the earlier line. */
+function lineKeys(count: number): string[] {
+  return Array.from({ length: count }, (_, i) => String(i).padStart(4, '0'));
+}
+
+/**
+ * Shares `total` (0 or more) over lines in proportion to their signed prices, whose sum must be
+ * above 0 (04 section 3.11). Without negative prices this is `allocate(total, lines, prices)`.
+ * With negative lines (coupons with a tax code), the negative lines together get
+ * `-round(total x Q / N)` (Q the size of their sum, N the sum of all prices, half up), shared over
+ * them by size, and the positive lines get `total` plus that amount, shared by price. The parts
+ * sum to `total`. Ties go to the earlier line.
+ */
+export function allocateByPrice(total: number, prices: readonly number[]): number[] {
+  if (total === 0) return prices.map(() => 0);
+  const keys = lineKeys(prices.length);
+  if (prices.every((p) => p >= 0)) return allocate(total, keys, prices);
+  const n = exactSum(prices);
+  const q = exactSum(prices.map((p) => Math.max(-p, 0)));
+  const negTotal = (2n * BigInt(total) * q + n) / (2n * n);
+  const posTotal = BigInt(total) + negTotal;
+  assertSumInRange(posTotal, 'tax on the positive lines of a group');
+  const pos = allocate(
+    Number(posTotal),
+    keys,
+    prices.map((p) => Math.max(p, 0)),
+  );
+  const neg = allocate(
+    Number(negTotal),
+    keys,
+    prices.map((p) => Math.max(-p, 0)),
+  );
+  return pos.map((v, i) => v - (neg[i] as number));
+}
+
+/** The tax groups of a receipt, checked, with the tax of each line that has a code. */
+interface TaxPlan {
+  readonly groups: readonly { code: string; rate: string | null; amount: number }[];
+  /** Tax of each line from its group, 0 for a line with no code. */
+  readonly lineTax: number[];
+  /** `tax - sum(group amounts)`. */
+  readonly untyped: number;
+}
+
+/** Checks the tax groups (04 section 3.11) and shares each group amount over its lines. */
+function taxPlan(inputs: ItemSplitInputs): TaxPlan {
+  const groups = (inputs.tax_groups ?? []).map((g) => ({
+    code: g.code,
+    rate: g.rate ?? null,
+    amount: g.amount,
+  }));
+  const byCode = new Map<string, number>();
+  groups.forEach((g, i) => {
+    if (byCode.has(g.code)) {
+      throw new SplitError('ITEM_TAX_GROUP_DUPLICATE', `tax code ${g.code} appears twice`);
+    }
+    byCode.set(g.code, i);
+    assertReceiptAmount(g.amount, `tax of group ${g.code}`);
+  });
+  const groupSum = exactSum(groups.map((g) => g.amount));
+  if (groupSum > BigInt(inputs.tax)) {
+    throw new SplitError(
+      'ITEM_TAX_GROUPS_EXCEED_TAX',
+      `tax groups sum to ${groupSum}, more than the tax ${inputs.tax}`,
+    );
+  }
+  const members: number[][] = groups.map(() => []);
+  inputs.items.forEach((item, i) => {
+    if (item.tax_code === undefined) return;
+    const g = byCode.get(item.tax_code);
+    if (g === undefined) {
+      throw new SplitError(
+        'ITEM_TAX_CODE_UNKNOWN',
+        `line ${item.item_id} has tax code ${item.tax_code}, which no tax group names`,
+      );
+    }
+    (members[g] as number[]).push(i);
+  });
+  const lineTax = inputs.items.map(() => 0);
+  groups.forEach((g, gi) => {
+    if (g.amount === 0) return;
+    const indexes = members[gi] as number[];
+    const prices = indexes.map((i) => (inputs.items[i] as ItemSplitInputs['items'][number]).price);
+    if (indexes.length === 0 || exactSum(prices) <= 0n) {
+      throw new SplitError(
+        'ITEM_TAX_GROUP_EMPTY',
+        `tax group ${g.code} has tax ${g.amount} but its lines do not sum above 0`,
+      );
+    }
+    const parts = allocateByPrice(g.amount, prices);
+    indexes.forEach((line, k) => {
+      lineTax[line] = parts[k] as number;
+    });
+  });
+  return { groups, lineTax, untyped: inputs.tax - Number(groupSum) };
+}
+
 /**
  * Section 3 steps 1 to 3 without the save rules. Throws SplitError on malformed input.
  * Unassigned lines go to one extra allocation key, so parts always sum to the receipt.
  * A negative price is a discount line: it lowers the subtotal of its assignees.
  * Proportional lines use max(0, s(m)) as weights, so a member whose subtotal is below 0 (an
  * assignment issue) gets none of them; the save rules refuse that state.
+ * Tax groups (section 3.11): the tax of a line with a code follows its assignees like its price.
+ * The untyped tax is spread over the subtotals of the lines with no code, or over all subtotals
+ * when those lines carry no value. Without tax groups this is exactly the rule before them.
  */
 function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null): Breakdown {
   assertReceiptSize(inputs);
@@ -184,25 +353,40 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   assertSumInRange(exactSum(items.map((i) => Math.max(i.price, 0))), 'item prices');
   assertSumInRange(exactSum(items.map((i) => Math.min(i.price, 0))), 'discount lines');
   const itemsSum = exactSum(items.map((i) => i.price));
+  const plan = taxPlan(inputs);
 
   // Step 1: each assigned line, allocate(price, assignees, weights). A negative price mirrors.
+  // The tax of a line with a code follows the same weights.
   const unassigned: { itemId: ItemId; reason: UnassignedReason }[] = [];
+  const untypedSubtotals = new Map<string, number>();
+  const codedTax = new Map<string, number>();
   let unassignedItems = 0;
-  for (const item of items) {
+  let unassignedUntyped = 0;
+  items.forEach((item, index) => {
     const ids = item.assignees.map((a) => a.member_id);
     const lineWeights = item.assignees.map((a) => a.weight);
+    const typed = item.tax_code !== undefined;
     if (ids.length === 0 || exactSum(lineWeights) === 0n) {
       const reason = ids.length === 0 ? 'ITEM_UNASSIGNED' : 'ITEM_WEIGHT_SUM_ZERO';
       unassigned.push({ itemId: item.item_id, reason });
       unassignedItems += item.price;
-      continue;
+      if (!typed) unassignedUntyped += item.price;
+      return;
     }
     const parts = allocate(item.price, ids, lineWeights);
-    ids.forEach((id, i) => subtotals.set(id, (subtotals.get(id) ?? 0) + (parts[i] as number)));
-  }
+    ids.forEach((id, i) => {
+      const part = parts[i] as number;
+      subtotals.set(id, (subtotals.get(id) ?? 0) + part);
+      if (!typed) untypedSubtotals.set(id, (untypedSubtotals.get(id) ?? 0) + part);
+    });
+    const lineTax = plan.lineTax[index] as number;
+    if (lineTax !== 0) {
+      const taxParts = allocate(lineTax, ids, lineWeights);
+      ids.forEach((id, i) => codedTax.set(id, (codedTax.get(id) ?? 0) + (taxParts[i] as number)));
+    }
+  });
 
-  // Steps 2 and 3: discount, tax (when not included), service, and tip, each its own allocate()
-  // over s(m).
+  // Steps 2 and 3: discount, untyped tax, service, and tip, each its own allocate() over s(m).
   const memberIds = [...subtotals.keys()].sort(compareMemberIds);
   const keys = [...memberIds];
   const itemParts = memberIds.map((id) => subtotals.get(id) ?? 0);
@@ -211,23 +395,31 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     keys.push(UNASSIGNED_KEY);
     weights.push(unassignedItems);
   }
-  const taxAdded = taxIncluded ? 0 : tax;
-  const spread = (amount: number): number[] => {
-    if (weights.some((w) => w > 0)) return allocate(amount, keys, weights);
+  const spreadOver = (amount: number, over: readonly number[]): number[] => {
+    if (over.some((w) => w > 0)) return allocate(amount, keys, over);
     // No item value at all: nothing to spread over, so the whole line stays unassigned.
     return keys.map(() => 0);
   };
+  const spread = (amount: number): number[] => spreadOver(amount, weights);
+  // The untyped tax goes over the lines with no code; when they carry no value, over all lines.
+  const untypedWeights = memberIds.map((id) => Math.max(untypedSubtotals.get(id) ?? 0, 0));
+  if (unassignedItems > 0) untypedWeights.push(Math.max(unassignedUntyped, 0));
+  const untypedBase = untypedWeights.some((w) => w > 0) ? untypedWeights : weights;
   const discountParts = spread(0 - discount);
-  const taxParts = spread(taxAdded);
+  const untypedParts = spreadOver(plan.untyped, untypedBase);
   const serviceParts = spread(service);
   const tipParts = spread(tip);
+  const memberTax = memberIds.map(
+    (id, i) => (codedTax.get(id) ?? 0) + (untypedParts[i] as number),
+  );
+  const taxAdded = taxIncluded ? 0 : tax;
 
   const members = memberIds.map((id, i) => ({
     member_id: id as MemberId,
     ...amounts(
       itemParts[i] as number,
       noNegativeZero(discountParts[i] as number),
-      taxParts[i] as number,
+      taxIncluded ? 0 : (memberTax[i] as number),
       serviceParts[i] as number,
       tipParts[i] as number,
     ),
@@ -239,13 +431,79 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   const unassignedAmounts = amounts(
     Number(itemsSum - exactSum(itemParts)),
     noNegativeZero(receipt.discount - carried(discountParts)),
-    receipt.tax - carried(taxParts),
+    receipt.tax - members.reduce((n, m) => n + m.tax, 0),
     receipt.service - carried(serviceParts),
     receipt.tip - carried(tipParts),
   );
-  const negativeIndex = itemParts.findIndex((v) => v < 0);
-  const negativeMember = negativeIndex < 0 ? null : (memberIds[negativeIndex] as MemberId);
-  return { members, unassigned, unassignedAmounts, receipt, negativeMember };
+  let negativeMember: MemberId | null = null;
+  for (const m of members) {
+    if (m.items < 0 || m.total < 0) {
+      negativeMember = m.member_id;
+      break;
+    }
+  }
+  return {
+    members,
+    memberTax,
+    lines: lineTaxes(inputs, plan),
+    taxGroups: groupSummaries(inputs, plan),
+    untypedTax: plan.untyped,
+    unassigned,
+    unassignedAmounts,
+    receipt,
+    negativeMember,
+  };
+}
+
+/** Tax of each line for display: its group tax, plus a guide part of the untyped tax. */
+function lineTaxes(inputs: ItemSplitInputs, plan: TaxPlan): ItemLineTax[] {
+  const { items } = inputs;
+  const rates = new Map(plan.groups.map((g) => [g.code, g.rate]));
+  let untypedLines = items.map((i) => (i.tax_code === undefined ? Math.max(i.price, 0) : 0));
+  if (!untypedLines.some((w) => w > 0)) untypedLines = items.map((i) => Math.max(i.price, 0));
+  const guide =
+    plan.untyped > 0 && untypedLines.some((w) => w > 0)
+      ? allocate(plan.untyped, lineKeys(items.length), untypedLines)
+      : items.map(() => 0);
+  return items.map((item, index) => {
+    const part = guide[index] as number;
+    const lineTax = (plan.lineTax[index] as number) + part;
+    const code = item.tax_code ?? null;
+    return {
+      item_id: item.item_id,
+      index,
+      tax_code: code,
+      rate: code === null ? null : (rates.get(code) ?? null),
+      price: item.price,
+      coupon: item.coupon ?? 0,
+      net: inputs.tax_included ? item.price - lineTax : item.price,
+      tax: lineTax,
+      gross: inputs.tax_included ? item.price : item.price + lineTax,
+      tax_exact: part === 0,
+    };
+  });
+}
+
+/** One summary row for each tax group: line count, net, tax, gross. */
+function groupSummaries(inputs: ItemSplitInputs, plan: TaxPlan): ItemTaxGroupSummary[] {
+  return plan.groups.map((g) => {
+    const lines = inputs.items.filter((i) => i.tax_code === g.code);
+    const sum = Number(exactSum(lines.map((l) => l.price)));
+    const total = inputs.tax_included ? sum : sum + g.amount;
+    return {
+      code: g.code,
+      rate: g.rate,
+      lines: lines.length,
+      net: total - g.amount,
+      tax: g.amount,
+      total,
+    };
+  });
+}
+
+/** Net, tax, and total of a part from its total and its tax. */
+function totals(total: number, tax: number): ItemTaxTotals {
+  return { net: total - tax, tax, total };
 }
 
 /** The assignment issue of a breakdown (see `ItemAssignmentIssue`), or null. */
@@ -344,6 +602,8 @@ export function itemSplitPreview(
       saveError = error.code;
     }
   }
+  const memberTaxes = b.members.map((m, i) => totals(m.total, b.memberTax[i] as number));
+  const memberTaxSum = b.memberTax.reduce((n, t) => n + t, 0);
   return {
     members: b.members,
     unassignedItemIds: b.unassigned.map((u) => u.itemId),
@@ -351,6 +611,15 @@ export function itemSplitPreview(
     receipt: b.receipt,
     assignmentIssue: assignmentIssueOf(b),
     saveError,
+    memberTaxes: memberTaxes.map((t, i) => ({
+      member_id: (b.members[i] as ItemMemberBreakdown).member_id,
+      ...t,
+    })),
+    unassignedTax: totals(b.unassignedAmounts.total, inputs.tax - memberTaxSum),
+    receiptTax: totals(b.receipt.total, inputs.tax),
+    lines: b.lines,
+    taxGroups: b.taxGroups,
+    untypedTax: b.untypedTax,
   };
 }
 
