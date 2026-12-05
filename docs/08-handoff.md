@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M3 closed. M4 wave 1 running.
+Last update: 2026-12-05, M4 wave 1 verified. Wave 2 running.
 
 ## 1. Where the work is
 
@@ -35,11 +35,11 @@ All units are done and verified, except M3-02 (second rate provider), which wait
 
 | Unit | Work | Model | State | What to do |
 |---|---|---|---|---|
-| M4-01, M4-03, M4-02 | Payment handles, link builders, fixtures, pay screen | Sonnet | In flight, wave 1 | Verify or redo |
-| M4-07, M4-14, M4-08, M4-11 | Splitwise parser, fixtures, mapping to events, balance tests | Opus | In flight, wave 1 | Verify or redo |
-| M4-04, M4-05, M4-06 | CSV, PDF, and JSON export, JSON re-import | Sonnet | In flight, wave 1 | Verify or redo |
-| M4-10 | Group delete and retention job with warning banner | Opus | In flight, wave 1 | Verify or redo |
-| M4-09 | Import wizard with preview | Sonnet | Not started, wave 2 | After M4-08 |
+| M4-01, M4-03, M4-02 | Payment handles, link builders, fixtures, pay screen | Sonnet | Done, verified. Link formats and currency lists were not checked against the live providers. | Check before release |
+| M4-07, M4-14, M4-08, M4-11 | Splitwise parser, fixtures, mapping to events, balance tests | Opus | Done, verified | Nothing |
+| M4-04, M4-05, M4-06 | CSV export, print view for PDF (D32), JSON export and restore | Sonnet | Done, verified | Nothing |
+| M4-10 | Group delete, tombstone, retention job, warning banner | Opus | Done, verified | Nothing |
+| M4-09 | Import wizard with preview. Also: import batch over several pushes, server check of rate confirmations (S3). | Sonnet and Opus | In flight, wave 2 | Verify or redo |
 | M4-12 | Playwright: export, import, delete | Sonnet | Not started, wave 2 | After M4-09 and M4-10 |
 | M4-13 | Security review of import parsing and deletion | Opus | Not started | Last. Fix every High finding. |
 
@@ -56,7 +56,7 @@ flowchart TD
     E --> B
 ```
 
-Database migrations: 0001 to 0006 exist, in a clean order.
+Database migrations: 0001 to 0007 exist, in a clean order.
 
 ### Known gaps from M2
 
@@ -111,7 +111,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-05, M3 close: 2023 unit tests in 154 files, 28 of 28 end-to-end. |
+| Last full green run | 2026-12-05, M4 wave 1: 2354 unit tests in 176 files, 31 of 31 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -132,8 +132,13 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
 | S3: forged rate confirmation | A member can confirm any rate whose base values agree. Inside the trust model. Fix: the server checks the rate against its own `fx_rates` table. | Opus, M4 wave 2 |
 | S2, S7, S9, S12, S13 | Open Low and Info findings of the M3 review: shared instance quota, stream caps, revocation delay with no LISTEN, rate plausibility band, MinIO root user in examples. | Any milestone |
-| Upload limits in the operator guide | `deploy/README.md` has no table for the new `upload` limits. | Small docs fix, M4 wave 2 |
-| Worker env change | The worker now needs `OBJECT_STORAGE_*` keys, or `ATTACHMENT_GC_ENABLED=false`. | Operator note in `deploy/README.md` |
+| Import push size | The data model says one push per import. A push holds 200 events. Wave 2 changes the rule: several pushes, `import.committed` last. | M4 wave 2 |
+| Import limits | English Splitwise exports only. A row where a member paid only for self is skipped. With several payers the paid lines can differ from Splitwise; balances are exact. | Product owner |
+| JSON export and photos | Photos are not exported or restored. After a restore, worker posts show the creator as author. | Product owner |
+| Payment providers | No UPI (needs a schema change). Revolut link format and currency lists need a live check. | Before release |
+| Tombstone | A deleted group leaves two hashes with no expiry. | Product owner |
+| Unsent changes on delete | A device that was offline loses its unsent changes without a count when the group is deleted. | Accepted |
+| Worker env change | The worker now needs `OBJECT_STORAGE_*` keys, or both `ATTACHMENT_GC_ENABLED=false` and `GROUP_RETENTION_ENABLED=false`. | Operator note in `deploy/README.md` |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
 | Loader-owned draft | A push copies maps for about 110 ms at 100,000 entities. | Later, performance |
