@@ -1,16 +1,23 @@
 import { createHash } from 'node:crypto';
 import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import {
+  checkCommitBeforeWork,
   isBatchMemberEvent,
   ProjectionBuilder,
   ProjectionError,
   providerRateClaim,
   stampEvent,
+  type AppliedEvent,
   type ProjectionErrorCode,
   type ProjectionState,
 } from '@balance/core';
 import {
+  BATCH_COMMIT_UNIT_BYTES,
+  DEFAULT_MAX_BATCH_BYTES,
   DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
+  DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
+  DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
+  MAX_IMPORT_BATCH_EVENTS,
   MAX_PULL_LIMIT,
   MAX_PUSH_EVENTS,
   MAX_PUSH_REASON_LENGTH,
@@ -20,8 +27,15 @@ import {
 import { ATTACHMENT_MISSING_REASON, missingAttachmentEvents } from '../attachments/presence';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
+import type { TakeResult } from '../security/rate-limit';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
-import { RATE_MISMATCH_REASON, RATE_UNAVAILABLE_REASON, ServerRateCheck } from '../sync/rate-check';
+import {
+  RATE_MISMATCH_REASON,
+  RATE_UNAVAILABLE_REASON,
+  ServerRateCheck,
+  type RateQuoteDirectory,
+} from '../sync/rate-check';
+import type { RefusedCommits } from '../sync/refused-commits';
 import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
 import {
@@ -33,7 +47,7 @@ import {
   takenOccurrences,
   type OccurrenceClaim,
 } from './recurring';
-import { isDeletedGroupId } from './group-delete';
+import { isDeletedGroupId, isDeletedGroupToken } from './group-delete';
 import { assertCredentials, GroupDeletedError, type RequestCredentials } from './group-security';
 import { notifyGroupChanged, notifyGroupHead } from './head-notify';
 import { devices, events, groups, type EventRow } from './schema/index';
@@ -88,6 +102,12 @@ interface AppendBase {
    * out, the instance is not limited.
    */
   instance?: InstanceGuard;
+  /** Refused import commits of this process (M4-13, T1). Left out, nothing is remembered. */
+  refusedCommits?: RefusedCommits;
+  /** Currencies the rate table ever held (M4-13, T5). Left out, every claim reads its window. */
+  rateQuotes?: RateQuoteDirectory;
+  /** Most rate table window reads for one push (`sync.maxRateLookupsPerPush`). */
+  maxRateLookups?: number;
 }
 
 /**
@@ -96,8 +116,21 @@ interface AppendBase {
  */
 export type AppendOptions = AppendBase &
   (
-    | { caller: Extract<AppendCaller, { kind: 'client' }>; allowSystemAuthor?: false }
-    | { caller: Extract<AppendCaller, { kind: 'server' }>; allowSystemAuthor?: boolean }
+    | {
+        caller: Extract<AppendCaller, { kind: 'client' }>;
+        allowSystemAuthor?: false;
+        /**
+         * Takes extra units of import commit work (M4-13, T1). The route takes `event_count` for
+         * each commit before the transaction. Just before a commit applies, the store asks here for
+         * what its staged bytes cost on top (`commitWorkUnits`). Refused: `CommitWorkRefusedError`.
+         */
+        commitWork?: (units: number) => TakeResult;
+      }
+    | {
+        caller: Extract<AppendCaller, { kind: 'server' }>;
+        allowSystemAuthor?: boolean;
+        commitWork?: undefined;
+      }
   );
 
 /** Options of a group create: the caller is the client whose token makes the group. */
@@ -133,6 +166,19 @@ export class GroupNotFoundError extends Error {
   constructor() {
     super('Group not found');
     this.name = 'GroupNotFoundError';
+  }
+}
+
+/**
+ * Thrown inside the append transaction when the batch commit budgets cannot pay for the staged
+ * bytes of a commit (M4-13, T1). Nothing was applied; the route answers 429 with `Retry-After`.
+ */
+export class CommitWorkRefusedError extends Error {
+  readonly retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
+    super('Import commit budget is spent');
+    this.name = 'CommitWorkRefusedError';
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -218,17 +264,78 @@ const ABORTED_REASON = 'Not stored: another event in this push failed';
 export const BATCH_OPEN_LIMIT_REASON =
   'This group has too many unfinished imports. Finish or roll back one first.';
 
+/** Fixed reason of a batch event that would take its batch over `quota.maxBatchBytes`. */
+export const BATCH_BYTES_LIMIT_REASON =
+  'This import is too large for one batch. Import a smaller file.';
+
+const MS_PER_DAY = 86_400_000;
+
+/** `server_ts` of a staged event in milliseconds, or null when it has none (a pending event). */
+function stagedAt(event: AppliedEvent | undefined): number | null {
+  const ts = (event as { server_ts?: unknown } | undefined)?.server_ts;
+  return typeof ts === 'string' ? Date.parse(ts) : null;
+}
+
 /**
  * True when `e` opens a new import batch and the group already has `maxOpen` open batches
- * (batches with staged events and no `import.committed` yet). Core refuses an event of a closed
- * batch itself (`BATCH_INVALID`).
+ * (batches with staged events and no `import.committed` yet). An open batch whose newest event
+ * was stored before `staleBefore` (milliseconds) does not count (M4-13, T3): an abandoned import
+ * never blocks the group for good. Core refuses an event of a closed batch itself
+ * (`BATCH_INVALID`).
  */
-function opensBatchOverLimit(state: ProjectionState, e: ClientEvent, maxOpen: number): boolean {
+function opensBatchOverLimit(
+  state: ProjectionState,
+  e: ClientEvent,
+  maxOpen: number,
+  staleBefore: number,
+): boolean {
   if (!isBatchMemberEvent(e)) return false;
   if (state.stagedBatches[e.batch_id] !== undefined || state.batches[e.batch_id] !== undefined) {
     return false;
   }
-  return Object.keys(state.stagedBatches).length >= maxOpen;
+  let open = 0;
+  for (const staged of Object.values(state.stagedBatches)) {
+    const at = stagedAt(staged.at(-1));
+    if (at === null || at >= staleBefore) open += 1;
+  }
+  return open >= maxOpen;
+}
+
+/** Counted bytes of each staged event, by event object. Staged events never change. */
+const stagedEventBytes = new WeakMap<AppliedEvent, number>();
+
+/** Counted bytes (`eventStorageBytes`) of the staged events of one batch. */
+function stagedBatchBytes(staged: readonly AppliedEvent[] | undefined): number {
+  let total = 0;
+  for (const event of staged ?? []) {
+    let bytes = stagedEventBytes.get(event);
+    if (bytes === undefined) {
+      bytes = eventStorageBytes(event.payload);
+      stagedEventBytes.set(event, bytes);
+    }
+    total += bytes;
+  }
+  return total;
+}
+
+/**
+ * Work units of one import commit (M4-13, T1): one for each staged event, or one for each
+ * `BATCH_COMMIT_UNIT_BYTES` counted bytes when that is more, at most `MAX_IMPORT_BATCH_EVENTS`.
+ */
+export function commitWorkUnits(eventCount: number, stagedBytes: number): number {
+  const byBytes = Math.ceil(stagedBytes / BATCH_COMMIT_UNIT_BYTES);
+  return Math.min(MAX_IMPORT_BATCH_EVENTS, Math.max(eventCount, byBytes));
+}
+
+/**
+ * Units that a push route takes for its commits before any database work (M4-13, T1): the
+ * `event_count` of every `import.committed`, each at most `MAX_IMPORT_BATCH_EVENTS`. Core refuses
+ * a commit whose count is not the staged count before any staged event applies, so a commit
+ * with a larger count costs nothing more.
+ */
+export function commitEventUnits(event: ClientEvent): number {
+  if (event.type !== 'import.committed') return 0;
+  return Math.min(event.payload.event_count, MAX_IMPORT_BATCH_EVENTS);
 }
 
 function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
@@ -359,16 +466,36 @@ export async function appendInTransaction(
 
   // Provider rate claims of members are checked against the server rate table (S3). The worker
   // locks its rates from the same table, so its posts are not checked again.
-  const rateCheck = options.caller.kind === 'client' ? new ServerRateCheck(tx) : null;
+  const rateCheck =
+    options.caller.kind === 'client'
+      ? new ServerRateCheck(tx, {
+          maxLookups: options.maxRateLookups ?? DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
+          quotes: options.rateQuotes,
+        })
+      : null;
   const maxOpenBatches =
     options.quota?.maxOpenBatchesPerGroup ?? DEFAULT_MAX_OPEN_BATCHES_PER_GROUP;
+  const maxBatchBytes = options.quota?.maxBatchBytes ?? DEFAULT_MAX_BATCH_BYTES;
+  const serverTs = new Date().toISOString();
+  const staleBefore =
+    Date.parse(serverTs) -
+    (options.quota?.openBatchMaxAgeDays ?? DEFAULT_OPEN_BATCH_MAX_AGE_DAYS) * MS_PER_DAY;
 
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   // One working copy for the whole push (security review F2): `applyEvent` per event would copy
   // the state's maps once per event.
   const builder = new ProjectionBuilder(loaded.state);
   let head = group.headSeq;
-  const serverTs = new Date().toISOString();
+  // Counted bytes of each batch this push touches: staged before the push, plus its own events.
+  const batchBytes = new Map<string, number>();
+  const bytesOfBatch = (batchId: string): number => {
+    let bytes = batchBytes.get(batchId);
+    if (bytes === undefined) {
+      bytes = stagedBatchBytes(builder.state.stagedBatches[batchId]);
+      batchBytes.set(batchId, bytes);
+    }
+    return bytes;
+  };
   const planned = new Map<string, { hash: Uint8Array; seq: number; conflict: boolean }>();
   const claims = new Map<string, OccurrenceClaim>();
   const toInsert: { event: ClientEvent; hash: Uint8Array; version: number; conflict: boolean }[] =
@@ -419,12 +546,20 @@ export async function appendInTransaction(
       results.push(failure(e.id, 'invalid', 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON));
       continue;
     }
-    if (opensBatchOverLimit(builder.state, e, maxOpenBatches)) {
+    if (opensBatchOverLimit(builder.state, e, maxOpenBatches, staleBefore)) {
       failed = true;
       results.push(failure(e.id, 'invalid', 'BATCH_OPEN_LIMIT', BATCH_OPEN_LIMIT_REASON));
       continue;
     }
-    const rateClaim = rateCheck === null ? null : providerRateClaim(builder.state, e);
+    const eventBytes = isBatchMemberEvent(e) ? eventStorageBytes(e.payload) : 0;
+    if (isBatchMemberEvent(e) && bytesOfBatch(e.batch_id) + eventBytes > maxBatchBytes) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'BATCH_SIZE_LIMIT', BATCH_BYTES_LIMIT_REASON));
+      continue;
+    }
+    // Once the push has failed it stores nothing, so no rate claim is read any more (M4-13, T5).
+    // The event still gets its own verdict from the fold.
+    const rateClaim = rateCheck === null || failed ? null : providerRateClaim(builder.state, e);
     if (rateCheck !== null && rateClaim !== null) {
       const verdict = await rateCheck.verdict(rateClaim);
       if (verdict !== 'ok') {
@@ -442,14 +577,47 @@ export async function appendInTransaction(
       continue;
     }
     const stored = stampEvent(builder.state, e, { seq: head + 1, serverTs });
+    if (stored.type === 'import.committed') {
+      // A commit applies every staged event of its batch (M4-13, T1). A refusal of this batch at
+      // this head is answered from memory; the cheap checks run before the work is charged.
+      const known = options.refusedCommits?.get(groupId, stored.entity_id, group.headSeq);
+      if (known !== undefined && known !== null) {
+        failed = true;
+        results.push(failure(e.id, 'invalid', known.code, known.reason));
+        continue;
+      }
+      try {
+        checkCommitBeforeWork(builder.state, stored);
+      } catch (err) {
+        if (!(err instanceof ProjectionError)) throw err;
+        failed = true;
+        results.push(projectionFailure(e, err));
+        continue;
+      }
+      const units = commitWorkUnits(stored.payload.event_count, bytesOfBatch(stored.entity_id));
+      const extra = units - commitEventUnits(e);
+      if (extra > 0 && options.commitWork !== undefined) {
+        const paid = options.commitWork(extra);
+        if (!paid.allowed) throw new CommitWorkRefusedError(paid.retryAfterSeconds);
+      }
+    }
     try {
       builder.apply(stored);
     } catch (err) {
       if (!(err instanceof ProjectionError)) throw err;
       failed = true;
-      results.push(projectionFailure(e, err));
+      const result = projectionFailure(e, err);
+      results.push(result);
+      // A staged event failed (not a check of the commit itself): remember it for this head.
+      if (stored.type === 'import.committed' && err.eventId !== stored.id && result.code !== null) {
+        options.refusedCommits?.remember(groupId, stored.entity_id, group.headSeq, {
+          code: result.code,
+          reason: result.reason ?? '',
+        });
+      }
       continue;
     }
+    if (isBatchMemberEvent(e)) batchBytes.set(e.batch_id, bytesOfBatch(e.batch_id) + eventBytes);
     head = stored.seq;
     if (claim !== null && key !== null) claims.set(key, claim);
     planned.set(e.id, { hash, seq: stored.seq, conflict: stored.conflict });
@@ -598,7 +766,10 @@ export interface CreateGroupInput {
   device?: CreateGroupDevice;
 }
 
-/** Thrown when the group ID or token hash of a new group is already in use. */
+/**
+ * Thrown when the group ID or token hash of a new group is in use, by a live group or by the
+ * tombstone of a deleted one.
+ */
 export class GroupExistsError extends Error {
   constructor() {
     super('Group already exists');
@@ -631,8 +802,15 @@ export async function createGroupWithEvents(
     );
   }
   const out = await db.transaction(async (tx) => {
-    // The ID of a deleted group is never used again (D27): late devices get 410, not a new group.
-    if (await isDeletedGroupId(tx, event.group_id)) throw new GroupDeletedError();
+    // The ID and the last token of a deleted group are never used again (D27): a late device of
+    // that group must get 410, never a new group. The create gets the 409 of an ID in use, so it
+    // does not tell that the group was deleted (security review M4-13, T6, T10).
+    if (
+      (await isDeletedGroupId(tx, event.group_id)) ||
+      (await isDeletedGroupToken(tx, tokenHash))
+    ) {
+      throw new GroupExistsError();
+    }
     await options.instance?.assertCanCreateGroup(tx);
     const created = await tx
       .insert(groups)

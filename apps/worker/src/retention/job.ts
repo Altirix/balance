@@ -1,4 +1,5 @@
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { RETENTION_DUE_SHARE_MIN_GROUPS } from '@balance/schema';
 import {
   dueForDeletion,
   finishGroupPurge,
@@ -28,8 +29,11 @@ export interface RetentionJobOptions {
   log: Log;
 }
 
-/** Why a run did nothing. */
-export type RetentionSkip = 'clock_skew';
+/**
+ * Why a run did nothing (`clock_skew`), or deleted nothing new (`due_share`: too many groups due
+ * at once, see `retention.maxDueSharePercent`).
+ */
+export type RetentionSkip = 'clock_skew' | 'due_share';
 
 /** What one run did. Counts and codes only: no group ID, name, or date is logged. */
 export interface RetentionReport {
@@ -68,8 +72,9 @@ async function databaseNow(db: Database): Promise<Date> {
  * |---|---|
  * | Clock check | The database clock and the worker clock must agree within `maxClockSkewSeconds`. Else the run does nothing. |
  * | Finish purges | Marked groups whose purge did not end (a crash, a store failure) are purged first. |
- * | Clock moved back | A warning record in the future is set to now. |
+ * | Clock moved back | A warning record in the future is cleared (null). The warn step records it again when the group is in the warning period. |
  * | Warn | Live groups in the warning period with no record get `retention_warned_at = now()`. |
+ * | Due share | When at least `RETENTION_DUE_SHARE_MIN_GROUPS` groups and more than `maxDueSharePercent` percent of the live groups are due, the run deletes none and logs `due_share`. |
  * | Delete | Groups due for deletion (`dueForDeletion`) are marked under the row lock, with the rule checked again, then purged. |
  *
  * A group is never deleted on one reading: the deletion needs a warning record that an earlier
@@ -105,6 +110,23 @@ export function createRetentionJob(options: RetentionJobOptions): RetentionJob {
     });
   }
 
+  /**
+   * True when so many groups are due at once that a clock error is more likely than real
+   * inactivity (T8): at least `RETENTION_DUE_SHARE_MIN_GROUPS` due, and more than
+   * `maxDueSharePercent` percent of the live groups.
+   */
+  async function tooManyDue(): Promise<boolean> {
+    if (settings.maxDueSharePercent >= 100) return false;
+    const [due] = await db
+      .select({ n: count() })
+      .from(groups)
+      .where(and(dueForDeletion(settings), isNotNull(groups.retentionWarnedAt)));
+    const dueCount = due?.n ?? 0;
+    if (dueCount < RETENTION_DUE_SHARE_MIN_GROUPS) return false;
+    const [live] = await db.select({ n: count() }).from(groups).where(isNull(groups.deletedAt));
+    return dueCount * 100 > settings.maxDueSharePercent * (live?.n ?? 0);
+  }
+
   return {
     async run(now) {
       const report: RetentionReport = {
@@ -130,9 +152,12 @@ export function createRetentionJob(options: RetentionJobOptions): RetentionJob {
           if (await purge(id, report)) report.finished += 1;
         }
 
+        // A record in the future comes from a clock that ran ahead. Clear it: a group that is not
+        // in the warning period must not keep a record (security review M4-13, T8), and the warn
+        // step below records a group that is in it again, with the right time.
         await db
           .update(groups)
-          .set({ retentionWarnedAt: sql`now()` })
+          .set({ retentionWarnedAt: null })
           .where(and(isNull(groups.deletedAt), sql`${groups.retentionWarnedAt} > now()`));
         const warned = await db
           .update(groups)
@@ -141,7 +166,10 @@ export function createRetentionJob(options: RetentionJobOptions): RetentionJob {
           .returning({ id: groups.id });
         report.warned = warned.length;
 
-        if (budget > 0) {
+        if (budget > 0 && (await tooManyDue())) {
+          report.skipped = 'due_share';
+          log('warn', 'retention deletes stopped: due_share');
+        } else if (budget > 0) {
           const due = await db
             .select({ id: groups.id })
             .from(groups)

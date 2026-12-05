@@ -5,6 +5,7 @@ import type { Draft } from '../draft';
 import type { AppliedEvent, ProjectionState } from '../state';
 import { applyAttachmentEvent } from './attachment';
 import {
+  checkBatchCommit,
   CREATE_EVENT_TYPES,
   closesOpenBatch,
   commitBatch,
@@ -119,6 +120,19 @@ export function applyDirect(state: Draft, event: AppliedEvent): void {
     entityId: event.entity_id,
     version: event.entity_version,
   });
+}
+
+/**
+ * Every check of an `import.committed` that comes before its work, in the order of
+ * `applyResolved`: the group, the entity (a used batch ID gives `ENTITY_EXISTS`), then the batch
+ * ID, the count, and the sender (`checkBatchCommit`). Throws the same error that the apply would
+ * throw first. When it passes, the apply can only fail on a staged event. The server runs it
+ * before it charges the work of a commit (security review M4-13, T1).
+ */
+export function checkCommitBeforeWork(state: ProjectionState, event: AppliedEvent): void {
+  checkGroup(state, event);
+  checkEntity(state, event);
+  if (event.type === 'import.committed') checkBatchCommit(state, event);
 }
 
 /**

@@ -99,8 +99,8 @@ export function stageBatchEvent(state: Draft, event: AppliedEvent): void {
 
 /**
  * The cheap checks of `import.committed`, before any staged event applies: the batch ID, the
- * count, and the sender. Throws `BATCH_INVALID`. The server runs it before it charges the work of
- * a commit (security review M4-13, T1); `commitBatch` runs it first.
+ * count, and the sender. Throws `BATCH_INVALID`. `commitBatch` runs it first, and the server runs
+ * it through `checkCommitBeforeWork` before it charges the work of a commit (M4-13, T1).
  */
 export function checkBatchCommit(
   state: ProjectionState,

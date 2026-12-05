@@ -102,7 +102,7 @@ export function groupDeleted(c: Context): Response {
  */
 export function groupAuth(
   db: Database,
-  limits?: Pick<RateLimits, 'chargeAuthFailure'>,
+  limits?: Pick<RateLimits, 'chargeAuthFailure'> & Partial<Pick<RateLimits, 'checkAuthFailure'>>,
   options: GroupAuthOptions = {},
 ) {
   const requireGrant = options.requireGrant ?? true;
@@ -131,6 +131,9 @@ export function groupAuth(
       .where(eq(groups.tokenHash, hash))
       .limit(1);
     if (row === undefined || !tokenHashesEqual(row.tokenHash, hash)) {
+      // An IP that spent its failed-auth budget gets 429 before the tombstone read (M4-13, T9).
+      const spent = limits?.checkAuthFailure?.(c);
+      if (spent !== undefined && !spent.allowed) return tooManyRequests(c, spent.retryAfterSeconds);
       return (await isDeletedGroupToken(db, hash)) ? groupDeleted(c) : reject(c);
     }
     if (row.deletedAt !== null) return groupDeleted(c);

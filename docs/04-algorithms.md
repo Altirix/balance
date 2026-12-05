@@ -371,7 +371,9 @@ A member could send a confirmation with a made-up rate and get the label `provid
 flowchart TD
   A["Pushed event, client caller"] --> B{"providerRateClaim on the state before it"}
   B -- "no claim" --> OK["Go on: core checks"]
-  B -- "claim: date, currency pair, rate, rate date" --> C["Read fx_rates: date - 7 days to the first later day with both currencies"]
+  B -- "claim: date, currency pair, rate, rate date" --> Q{"Both currencies ever in fx_rates?"}
+  Q -- "no" --> U
+  Q -- "yes" --> C["Read fx_rates: date - 7 days to the first later day with both currencies, at most date + 14"]
   C --> D{"lockRate locked and rateIsFinal?"}
   D -- "no" --> U["422, result invalid, RATE_UNAVAILABLE"]
   D -- "yes" --> E{"ratesEqual(rate, lock) and rate date equal when given?"}
@@ -391,10 +393,12 @@ flowchart TD
 | Comparison | Exact decimals with `ratesEqual` (`parseRate`), so `0.86` equals `0.8600`. A text that is not a rate is a mismatch. |
 | Rate date | When the event names one, it must be the day of the lock. No rate date (events from before M3-04) checks the rate only. |
 | Look-back | `lockRate` with `FX_LOOKBACK_DAYS` (7), the device default. |
-| Final | The table must have a day on or after the date with both currencies (`rateIsFinal`), as the device planner needs. |
+| Final | The table must have a day on or after the date with both currencies (`rateIsFinal`), as the device planner needs. The server looks for it up to `RATE_FINAL_SEARCH_DAYS` (14) days after the date, so both reads are bounded date ranges. |
+| Unknown currency | A currency that `fx_rates` never held gets `RATE_UNAVAILABLE` with no window read. The API keeps the list of held currencies for `RATE_QUOTES_REFRESH_SECONDS` (600). |
+| Cost of one push | At most `sync.maxRateLookupsPerPush` (default 50) window reads. One more gives 413 `batch_too_large`, and the client sends fewer events at a time. Once a push has failed, no more claims are read: later events are checked by core only and end as `aborted`. |
 | Who is checked | Client pushes and group creates. Worker posts (`SERVER_CALLER`) are not checked: the worker locks from the same table. |
 | Batch | A batch holds create events only (data model section 4), so a confirmation never hides in a batch. A provider claim in a batch is checked when it is pushed. |
-| Where | Core: `providerRateClaim` and `checkProviderRate` (pure, also usable by a device). API: `sync/rate-check.ts` reads the table, one read for each date and pair in a push. The decision runs inside the append transaction, because it needs the record (date, version, source) under the group row lock. The table read takes no lock. |
+| Where | Core: `providerRateClaim` and `checkProviderRate` (pure, also usable by a device). API: `sync/rate-check.ts` reads the table, one window for each date and pair in a push. The decision runs inside the append transaction, because it needs the record (date, version, source) under the group row lock. The table read takes no lock. |
 | Rejected push | Atomic, like `ATTACHMENT_MISSING`: the other events are `aborted`. |
 
 | Case | Result |
@@ -1021,14 +1025,18 @@ stateDiagram-v2
 | Limit | Value | Push code |
 |---|---|---|
 | Events in one batch, commit not counted | `MAX_IMPORT_BATCH_EVENTS` = `MAX_IMPORT_ROWS` + `MAX_MEMBERS_PER_GROUP` = 10,200. A Splitwise file gives at most 9,999 rows plus 200 new members, so a legal import always fits. | `BATCH_SIZE_LIMIT` |
-| Open batches in one group | `quota.maxOpenBatchesPerGroup`, default 2 | `BATCH_OPEN_LIMIT` |
+| Counted bytes in one batch | `quota.maxBatchBytes`, default 32 MiB. 10,000 rows with about 10 members in each row fit. | `BATCH_SIZE_LIMIT` |
+| Open batches in one group | `quota.maxOpenBatchesPerGroup`, default 2. A batch with no new event for `quota.openBatchMaxAgeDays` (7) does not count. | `BATCH_OPEN_LIMIT` |
+| Commit work | `rate.batchCommitEventsPerGroup` 20,400 and `rate.batchCommitEventsPerIp` 40,800 units an hour. A commit costs its event count, or its counted bytes / 4096 when that is more, at most 10,200. | 429 `rate_limited` with `Retry-After` |
 | Group events | `quota.maxEventsPerGroup` (100,000) counts hidden events too | 413 `quota_exceeded` |
 
 | Check of the limits | Result |
 |---|---|
 | Largest import against the group quota | 10,201 events is about 10 % of 100,000. An import into a group with more than about 89,800 events can stop part way with 413. The pre-check above finds this before the first push with the default quota. An operator with a lower quota is not seen by the client. |
 | Largest import against the storage quota | About 1 KiB of counted bytes for each event, so about 10 MiB of the 100 MiB group limit. |
-| Hidden events in memory | At most 2 open batches of 10,200 events for each group, on every device and in the server cache. |
+| Hidden events in memory | At most 2 fresh open batches of 10,200 events and 32 MiB for each group, on every device and in the server cache. Batches older than 7 days stop counting toward the cap, so an abandoned import can add one more batch each week until a member closes it. |
+| Largest import against the commit budget | 10,200 events cost 10,200 units, half the hourly group budget. Measured: 10,200 events with 12 members in each row (30.3 MiB counted) apply in about 0.6 s. |
+| Close an unfinished import | Any member, on any device, may send `batch.rolled_back` for an open batch (trust model: any member can undo any change). |
 
 ### 10.11 Security notes
 

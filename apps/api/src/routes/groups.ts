@@ -5,7 +5,7 @@ import {
   type CreateGroupResponse,
   type GroupResponse,
 } from '@balance/schema';
-import { groupAuth, groupDeleted, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import { hashGroupToken, readBearerToken } from '../auth/token';
 import { AUTH_HEADER } from '../constants';
 import type { Database } from '../db/client';
@@ -164,8 +164,9 @@ export function groupRoutes(
       } else if (err instanceof QuotaExceededError) {
         return [quotaResponse(c, err), 'refused'];
       } else if (err instanceof GroupDeletedError) {
-        // The ID belongs to a deleted group (D27). It is never used again.
-        return [groupDeleted(c), 'rejected'];
+        // Backstop: the store refuses a tombstoned ID or token with `GroupExistsError`. Same 409,
+        // so a create never tells that a group was deleted (security review M4-13, T10).
+        return [c.json(errorBody(GROUP_EXISTS_CODE, GROUP_CONFLICT_MESSAGE), 409), 'rejected'];
       } else {
         throw err;
       }
