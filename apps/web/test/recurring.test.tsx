@@ -122,7 +122,7 @@ describe('recurring bill list', () => {
     expect(events.map((e) => e.type)).toEqual(['recurring.created', 'recurring.paused']);
     expect(await row('Rent')).toHaveTextContent('Paused');
     await openBill('Rent');
-    expect(screen.getByRole('button', { name: r.row.resume('Rent') })).toBeVisible();
+    expect(await screen.findByRole('button', { name: r.row.resume('Rent') })).toBeVisible();
   });
 
   it('resumes from a date and says that earlier runs are skipped', async () => {

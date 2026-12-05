@@ -13,7 +13,6 @@ import { initialOf } from '../../features/expenses/members';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { addMember, memberStatus, restoreMember } from '../../features/roster';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
 import { nameProblem } from '../../group/name-check';
 import { shareGroupLink } from '../../group/share';
 import { ChevronRightIcon } from '../../components/icons';
