@@ -228,3 +228,21 @@ export const GroupSecurityResponse = z.strictObject({
 });
 /** Group security response type. */
 export type GroupSecurityResponse = z.infer<typeof GroupSecurityResponse>;
+
+/**
+ * Who may create a group on this server. `open`: anyone, with `POST /v1/groups` (the default).
+ * `operator`: only the person who runs the server, with `balance-admin groups create`.
+ */
+export const GROUP_CREATION_MODES = ['open', 'operator'] as const;
+/** Group creation mode type. */
+export type GroupCreationMode = (typeof GROUP_CREATION_MODES)[number];
+
+/**
+ * Body of `GET /v1/instance`: public settings of this server that the app reads at start. No
+ * auth. Nothing sensitive: one setting.
+ */
+export const InstanceResponse = z.strictObject({
+  group_creation: z.enum(GROUP_CREATION_MODES),
+});
+/** Instance response type. */
+export type InstanceResponse = z.infer<typeof InstanceResponse>;
