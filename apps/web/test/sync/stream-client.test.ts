@@ -135,9 +135,13 @@ describe('openGroupStream', () => {
 });
 
 describe('service worker and the stream', () => {
-  it('has no runtime cache, and its navigation fallback never covers the API', () => {
+  it('caches only the on-device reader at runtime, and its navigation fallback never covers the API', () => {
     const workbox = pwaOptions.workbox ?? {};
-    expect(workbox).not.toHaveProperty('runtimeCaching');
+    // The one runtime route is the reader files (D33). No API response and no stream is cached.
+    const patterns = (workbox.runtimeCaching ?? []).map((r) => r.urlPattern as RegExp);
+    expect(patterns).toHaveLength(1);
+    expect(patterns[0]?.test('/ocr/7.0.0/worker.min.js')).toBe(true);
+    expect(patterns[0]?.test('/v1/groups/x/stream')).toBe(false);
     const deny = workbox.navigateFallbackDenylist ?? [];
     expect(deny.some((r) => r.test('/v1/groups/0190a0b2-0000-7000-8000-000000000000/stream'))).toBe(
       true,

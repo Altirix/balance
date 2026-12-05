@@ -7,6 +7,7 @@ import {
   OCR_PAGE_SEGMENTATION_MODE,
   OCR_PRESERVE_SPACES,
   OCR_RUN_TIMEOUT_MS,
+  OCR_USER_DPI,
 } from './constants';
 import { readerUrls, type ReaderUrls } from './assets';
 
@@ -175,6 +176,7 @@ export function createOcrEngine(deps: EngineDeps = {}): OcrEngine {
       await made.setParameters({
         tessedit_pageseg_mode: OCR_PAGE_SEGMENTATION_MODE,
         preserve_interword_spaces: OCR_PRESERVE_SPACES,
+        user_defined_dpi: OCR_USER_DPI,
       });
     } catch (error) {
       await made.terminate().catch(() => undefined);
@@ -232,7 +234,10 @@ export function createOcrEngine(deps: EngineDeps = {}): OcrEngine {
         return await Promise.race([work, stopped]);
       } catch (error) {
         // A failed run leaves no half-made worker behind.
-        if (!(error instanceof OcrError && (error.code === 'aborted' || error.code === 'timeout'))) {
+        if (!(
+          error instanceof OcrError &&
+          (error.code === 'aborted' || error.code === 'timeout')
+        )) {
           await terminate();
         }
         throw classify(error);

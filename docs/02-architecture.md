@@ -499,7 +499,25 @@ The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, ne
 | `upload.bodyDeadlineSeconds` | 20 | Most seconds for one body. Then 408. |
 | `upload.busyRetrySeconds` | 3 | `Retry-After` of the 429 for a full slot. |
 
-### 5h. Receipt scan (D20)
+### 5h. Receipt scan (D33 on the device, D20 on the server)
+
+**On-device reader (D33, default).** The browser reads the photo. Tesseract compiled to WebAssembly runs in a worker and finds the text lines. Then `parseReceiptText` in core makes the same draft as the server scan. So the review screen is the same. No request carries the photo. English only at first.
+
+| Part | Detail |
+|---|---|
+| Files | `/ocr/<version>/`: `engine.js` (63 KB, the `tesseract.js` loader), `worker.min.js` (111 KB), a core build `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), and `eng.traineddata.gz` (2.95 MB, the integer English model). About 7 MB on first use. All from the app origin. No CDN. |
+| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build (and serves them in `vite dev`). The build stops if the `tesseract.js` version is not `OCR_VERSION`. |
+| Load | Lazy. Not in the main bundle and not in the precache. The first scan fetches the files, with progress, into Cache Storage (`balance-ocr-<version>`). The service worker has a `CacheFirst` route for `/ocr/`. Later scans work offline. |
+| Worker | `createWorker` with `workerPath`, `corePath`, `langPath` on the app origin, `workerBlobURL: false`, `cacheMethod: 'none'`. One worker. It ends after 30 s idle, on cancel, on a timeout (2 minutes), and when the member leaves the screen. |
+| Security policy | `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`. Full text below. No `unsafe-eval`, no `blob:` for scripts or workers. |
+
+The content security policy, set once in `config/security-headers.caddy` (read by the e2e harness too):
+
+`default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`
+
+`'wasm-unsafe-eval'` lets the engine compile its WebAssembly. It does not allow `eval()` or `new Function()`. A test asserts the exact text (`apps/web/test/csp.test.ts`).
+
+**Server scan (D20, optional).** The rest of this section.
 
 Built in M5 (units M5-01, M5-02, M5-03, M5-09, M5-10, M5-15) for the API and the operator files. **Never run against a real model**: the work machine has no GPU. The web screens and item assignment are not built yet.
 

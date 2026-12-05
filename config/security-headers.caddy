@@ -3,9 +3,11 @@
 # origin as the web app. A split-origin setup is not supported (F19). The Caddyfile serves both.
 # The live update stream (GET /v1/groups/{id}/stream) is a same-origin fetch, so connect-src
 # 'self' covers it. No other origin is allowed for it.
-# The CSP has no 'unsafe-inline' and no 'unsafe-eval' (D24).
+# The CSP has no 'unsafe-inline' and no 'unsafe-eval' (D24). 'wasm-unsafe-eval' lets the on-device
+# receipt reader compile its WebAssembly (D33). It does not allow eval() or new Function(). The
+# reader runs in a worker from the app's own origin (worker-src 'self', no blob:).
 header {
-	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 	Referrer-Policy "no-referrer"
 	X-Content-Type-Options "nosniff"
 	Strict-Transport-Security "max-age=31536000; includeSubDomains"

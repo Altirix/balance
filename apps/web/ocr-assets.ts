@@ -21,9 +21,11 @@ const require = createRequire(import.meta.url);
 /** Absolute paths of the source files in node_modules, by the name they get in the folder. */
 export function ocrSourceFiles(): Record<string, string> {
   const tesseractDir = dirname(require.resolve('tesseract.js/package.json'));
-  const version = (JSON.parse(readFileSync(join(tesseractDir, 'package.json'), 'utf8')) as {
-    version: string;
-  }).version;
+  const version = (
+    JSON.parse(readFileSync(join(tesseractDir, 'package.json'), 'utf8')) as {
+      version: string;
+    }
+  ).version;
   if (version !== OCR_VERSION) {
     throw new Error(
       `tesseract.js is ${version} but OCR_VERSION is ${OCR_VERSION}. Change the constant and the sizes in constants.ts.`,

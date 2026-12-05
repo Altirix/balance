@@ -1,9 +1,4 @@
-import {
-  OCR_GREY_SCALE,
-  OCR_GREY_WEIGHTS,
-  OCR_MAX_UPSCALE,
-  OCR_MIN_LONG_SIDE,
-} from './constants';
+import { OCR_GREY_SCALE, OCR_GREY_WEIGHTS, OCR_MAX_UPSCALE, OCR_MIN_LONG_SIDE } from './constants';
 
 /** The scale for a photo: small photos grow up to `OCR_MIN_LONG_SIDE`, never more than the cap. */
 export function ocrScale(width: number, height: number): number {

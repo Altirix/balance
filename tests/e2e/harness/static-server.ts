@@ -11,6 +11,7 @@ const MIME: Record<string, string> = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.gz': 'application/gzip',
   '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -108,6 +109,10 @@ export async function startStaticServer(
       res.writeHead(200, {
         'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
         ...(noCache ? { 'cache-control': 'no-cache' } : {}),
+        // Like Caddy: the on-device reader files sit in a versioned folder and never change.
+        ...(url.pathname.startsWith('/ocr/')
+          ? { 'cache-control': 'public, max-age=31536000, immutable' }
+          : {}),
       });
       res.end(body);
     })();

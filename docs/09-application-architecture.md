@@ -387,7 +387,8 @@ flowchart TB
 | Guard | `RequireMember` reads the session. No group goes to `/`. No member goes to `/who`. A deleted group goes to `/deleted`. |
 | Service worker | `vite-plugin-pwa` generates it. Precache of `js`, `css`, `html`, `svg`, `png`, manifest. |
 | Update | `registerType: prompt`. `skipWaiting` and `clientsClaim` are off. The member taps update. |
-| No API cache | `/v1/` is denied in the navigate fallback. There is no runtime cache. |
+| No API cache | `/v1/` is denied in the navigate fallback. The only runtime cache is the on-device reader (`/ocr/`, `CacheFirst`, Cache Storage `balance-ocr-<version>`). |
+| On-device reader (D33) | `apps/web/ocr-assets.ts` copies the `tesseract.js` loader and worker, the core, and the English data into `ocr/<version>/` of the build. They are not in the main bundle and not in the precache (`globIgnores: ['ocr/**']`). `features/scan/ocr/`: `constants.ts` (version, file sizes, limits), `assets.ts` (cache check, first download with progress), `prepare.ts` (grey, upscale), `engine.ts` (worker wrapper: idle end, timeout, cancel), `run.ts` (image, reader, `parseReceiptText`). The scan screen chooses the path. About 7 MB on first use. |
 | Strings | All text from `i18n`. New strings go in a new `en.<area>.ts`. English only. |
 | Styles | Plain CSS with tokens. No inline `style` attributes. CSP is strict. |
 | Request rule | No third-party request. `tools/ci` audits the built app. |

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { ExpenseCreatedPayload } from '@balance/schema';
@@ -12,6 +12,7 @@ import { getDb } from '../src/db/schema';
 import { prepareImage } from '../src/features/attachments/image';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { SCAN_FAILURE_KINDS, type ScanFailure } from '../src/features/scan/failure';
+import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
 import { runScan, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
@@ -33,6 +34,10 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
 }));
+vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
+  runOnDevice: vi.fn(),
+}));
 vi.mock('../src/features/scan/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/run')>()),
   runScan: vi.fn(),
@@ -42,6 +47,7 @@ const s = en.scan;
 const r = s.review;
 const status = vi.mocked(getScanStatus);
 const scan = vi.mocked(runScan);
+const device = vi.mocked(runOnDevice);
 const prepare = vi.mocked(prepareImage);
 const upload = vi.mocked(uploadAttachment);
 
@@ -61,6 +67,7 @@ beforeEach(async () => {
   window.sessionStorage.clear();
   status.mockReset().mockResolvedValue(ENABLED);
   scan.mockReset();
+  device.mockReset();
   prepare.mockReset();
   upload.mockReset().mockResolvedValue(undefined);
   URL.createObjectURL = vi.fn(() => 'blob:test/1');
@@ -85,8 +92,13 @@ function scanEnds(outcome: ScanOutcome) {
 }
 const failedWith = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', failure });
 
-async function pickPhoto(file = photo()) {
-  await userEvent.upload(await screen.findByTestId('scan-file-input'), file);
+/** Picks a photo. The default is the server path (the radio shows when the server scans). */
+async function pickPhoto(file = photo(), via: 'server' | 'device' = 'server') {
+  const input = await screen.findByTestId('scan-file-input');
+  if (via === 'server') {
+    await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  }
+  await userEvent.upload(input, file);
 }
 
 async function openReview(draft = gbpDraft(), warnings: never[] = []) {
@@ -107,48 +119,22 @@ describe('the entry on the add expense screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: s.capture.title })).toBeVisible();
   });
 
-  it('hides the button, with no error, when the scan is off', async () => {
+  it('shows the button, with no error, when the server scan is off', async () => {
     status.mockResolvedValue({ enabled: false });
     renderAt('/group/add');
-    await screen.findByLabelText(en.expenses.form.amount);
-    await waitFor(() => expect(status).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: s.entry.button })).toBeNull();
+    expect(await screen.findByRole('link', { name: s.entry.button })).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('hides the button, with no error, when the status cannot be read', async () => {
-    status.mockRejectedValue(new ApiError('network', 0, 'network'));
-    renderAt('/group/add');
-    await screen.findByLabelText(en.expenses.form.amount);
-    await waitFor(() => expect(status).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: s.entry.button })).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('hides the button while offline and shows it when the signal returns', async () => {
+  it('shows the button while offline, because the reader works on the device', async () => {
     const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     try {
       renderAt('/group/add');
-      await screen.findByLabelText(en.expenses.form.amount);
-      expect(screen.queryByRole('link', { name: s.entry.button })).toBeNull();
-      expect(status).not.toHaveBeenCalled();
-      onLine.mockReturnValue(true);
-      act(() => {
-        window.dispatchEvent(new Event('online'));
-      });
       expect(await screen.findByRole('link', { name: s.entry.button })).toBeVisible();
+      expect(status).not.toHaveBeenCalled();
     } finally {
       onLine.mockRestore();
     }
-  });
-
-  it('asks the status once for the session', async () => {
-    const first = renderAt('/group/add');
-    await screen.findByRole('link', { name: s.entry.button });
-    await first.navigate('/group/scan');
-    await first.navigate('/group/add');
-    await screen.findByRole('link', { name: s.entry.button });
-    expect(status).toHaveBeenCalledTimes(1);
   });
 
   it('is not on the edit screen', async () => {
@@ -169,7 +155,18 @@ describe('capture and progress', () => {
     const gallery = screen.getByTestId('scan-file-input');
     expect(gallery).toHaveAttribute('accept', 'image/*');
     expect(gallery).not.toHaveAttribute('capture');
-    expect(screen.getByText(s.capture.privacy)).toBeVisible();
+    // With the server scan on, the member chooses. The device reader is the default.
+    expect(await screen.findByRole('radio', { name: /^Read on this device/ })).toBeChecked();
+    expect(screen.getByText(s.capture.privacyDevice)).toBeVisible();
+  });
+
+  it('asks the server status once for the session', async () => {
+    const first = renderAt('/group/scan');
+    await screen.findByRole('radio', { name: /^Read on the server/ });
+    await first.navigate('/group/add');
+    await first.navigate('/group/scan');
+    await screen.findByRole('radio', { name: /^Read on the server/ });
+    expect(status).toHaveBeenCalledTimes(1);
   });
 
   it('runs the scan with the limits of the server and shows each stage', async () => {
@@ -213,12 +210,138 @@ describe('capture and progress', () => {
     expect(await screen.findByRole('heading', { name: s.capture.title })).toBeVisible();
   });
 
-  it('shows only "by hand" when the scan is off, and offline it says so after a pick', async () => {
+  it('offers no choice when the server scan is off, and reads on the device', async () => {
     status.mockResolvedValue({ enabled: false });
     renderAt('/group/scan');
-    expect(await screen.findByText(s.capture.unavailable)).toBeVisible();
-    expect(screen.queryByTestId('scan-file-input')).toBeNull();
+    expect(await screen.findByTestId('scan-file-input')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByText(s.capture.privacyDevice)).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByTestId('scan-reader-state')).toHaveTextContent(
+        /^Getting the reader ready, about \d+ MB, once\.$/,
+      ),
+    );
     expect(screen.getByRole('button', { name: s.capture.byHand })).toBeVisible();
+  });
+
+  it('offline with no reader on the device: says so and offers hand entry', async () => {
+    const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      renderAt('/group/scan');
+      expect(await screen.findByText(s.capture.readerOffline)).toBeVisible();
+      expect(screen.queryByRole('button', { name: s.capture.take })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: s.capture.byHand }));
+      expect(await screen.findByText(r.introHand)).toBeVisible();
+    } finally {
+      onLine.mockRestore();
+    }
+  });
+});
+
+describe('the reader on the device', () => {
+  const lines = (info: Partial<import('../src/features/scan/ocr/run').DeviceReviewInfo> = {}) =>
+    ({
+      kind: 'done',
+      draft: gbpDraft(),
+      warnings: [],
+      info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, ...info },
+    }) satisfies DeviceOutcome;
+
+  it('is the default: shows download progress, then the review with the path named', async () => {
+    let finish: (o: DeviceOutcome) => void = () => undefined;
+    device.mockImplementation(
+      (input) =>
+        new Promise((resolve) => {
+          finish = resolve;
+          input.onStage('download', 0.4);
+        }),
+    );
+    renderAt('/group/scan');
+    await pickPhoto(photo(), 'device');
+    expect(
+      await screen.findByText(/Getting the reader ready, about \d+ MB, once \(40%\)/),
+    ).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: s.progress.label })).toHaveAttribute(
+      'value',
+      '40',
+    );
+    expect(scan).not.toHaveBeenCalled();
+    expect(device).toHaveBeenCalledWith(expect.objectContaining({ currency: 'GBP' }));
+    finish(lines());
+    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathDevice);
+    expect(screen.getByText(r.introDevice)).toBeVisible();
+    expect(status).toHaveBeenCalled();
+  });
+
+  it('shows "Check these lines" and the notes of the parser, as plain text', async () => {
+    device.mockResolvedValue(
+      lines({
+        checkItems: [1],
+        checkLines: ['Cake 2.0O', '<b>x</b>'],
+        notes: ['subtotal_mismatch', 'low_confidence'],
+      }),
+    );
+    renderAt('/group/scan');
+    await pickPhoto(photo(), 'device');
+    const panel = await screen.findByTestId('scan-check');
+    expect(within(panel).getByRole('heading', { name: r.checkTitle })).toBeVisible();
+    expect(panel).toHaveTextContent('Cake 2.0O');
+    expect(panel).toHaveTextContent('<b>x</b>');
+    expect(panel).toHaveTextContent(s.deviceNotes.subtotal_mismatch);
+    expect(panel.querySelector('b')).toBeNull();
+    expect(screen.getByText(s.itemCheck)).toBeVisible();
+  });
+
+  it('offers "Try the server instead" after a weak result, and the server draft replaces it', async () => {
+    device.mockResolvedValue(lines({ suggestServer: true }));
+    scanEnds({ kind: 'done', draft: restaurantDraft(), warnings: [] });
+    renderAt('/group/scan');
+    const file = photo();
+    await pickPhoto(file, 'device');
+    expect(await screen.findByText(r.serverOffer)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: r.tryServer }));
+    await waitFor(() => expect(scan).toHaveBeenCalledWith(expect.objectContaining({ file })));
+    await waitFor(() => expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathServer));
+    expect(screen.queryByText(r.serverOffer)).toBeNull();
+  });
+
+  it('does not offer the server when the operator has the scan off', async () => {
+    status.mockResolvedValue({ enabled: false });
+    device.mockResolvedValue(lines({ suggestServer: true }));
+    renderAt('/group/scan');
+    await pickPhoto(photo(), 'device');
+    await screen.findByTestId('scan-path');
+    expect(screen.queryByRole('button', { name: r.tryServer })).toBeNull();
+  });
+
+  it('a failure offers "Try the server instead" when the server scan is on', async () => {
+    device.mockResolvedValue({ kind: 'failed', failure: { kind: 'reader_no_text' } });
+    renderAt('/group/scan');
+    await pickPhoto(photo(), 'device');
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.failure.reader_no_text.body);
+    expect(screen.getByRole('button', { name: s.failure.tryServer })).toBeVisible();
+  });
+
+  it('cancel aborts the run and ends the worker', async () => {
+    let signal: AbortSignal | undefined;
+    device.mockImplementation(
+      (input) =>
+        new Promise((resolve) => {
+          signal = input.signal;
+          input.signal.addEventListener('abort', () => resolve({ kind: 'cancelled' }));
+        }),
+    );
+    const terminate = vi.spyOn(
+      (await import('../src/features/scan/ocr/engine')).deviceEngine,
+      'terminate',
+    );
+    renderAt('/group/scan');
+    await pickPhoto(photo(), 'device');
+    await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
+    expect(signal?.aborted).toBe(true);
+    expect(terminate).toHaveBeenCalled();
+    expect(await screen.findByRole('heading', { name: s.capture.title })).toBeVisible();
   });
 });
 
@@ -239,6 +362,11 @@ describe('messages for every refusal and failure', () => {
     [{ kind: 'offline' }, s.failure.offline.body],
     [{ kind: 'unavailable' }, s.failure.unavailable.body],
     [{ kind: 'access' }, s.failure.access.body],
+    [{ kind: 'reader_download' }, s.failure.reader_download.body],
+    [{ kind: 'reader_offline' }, s.failure.reader_offline.body],
+    [{ kind: 'reader_memory' }, s.failure.reader_memory.body],
+    [{ kind: 'reader_no_text' }, s.failure.reader_no_text.body],
+    [{ kind: 'reader_timeout' }, s.failure.reader_timeout.body],
     [{ kind: 'unknown' }, s.failure.unknown.body],
   ];
 
@@ -256,7 +384,8 @@ describe('messages for every refusal and failure', () => {
     expect(screen.getByRole('button', { name: s.failure.byHand })).toBeVisible();
     expect(screen.getByRole('button', { name: s.failure.back })).toBeVisible();
     const retry = screen.queryByRole('button', { name: s.failure.tryAgain });
-    if (['quota', 'offline', 'unavailable'].includes(failure.kind)) expect(retry).toBeNull();
+    if (['quota', 'offline', 'unavailable', 'reader_offline'].includes(failure.kind))
+      expect(retry).toBeNull();
     else expect(retry).toBeVisible();
   });
 

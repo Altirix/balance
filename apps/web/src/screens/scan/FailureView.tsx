@@ -7,6 +7,8 @@ interface FailureViewProps {
   onTryAgain: () => void;
   onByHand: () => void;
   onBack: () => void;
+  /** Set after an on-device failure when the server scan is on and the photo is in memory. */
+  onServer?: (() => void) | undefined;
 }
 
 /** Message of one failure: what happened, and why it ends well (usually "by hand"). */
@@ -26,10 +28,15 @@ export function failureText(failure: ScanFailure): { title: string; body: string
 }
 
 /** A try with the same server cannot help for these, so only "by hand" shows. */
-const NO_RETRY: readonly ScanFailure['kind'][] = ['quota', 'offline', 'unavailable'];
+const NO_RETRY: readonly ScanFailure['kind'][] = [
+  'quota',
+  'offline',
+  'unavailable',
+  'reader_offline',
+];
 
 /** A refused or failed scan: a clear message with the way forward. */
-export function FailureView({ failure, onTryAgain, onByHand, onBack }: FailureViewProps) {
+export function FailureView({ failure, onTryAgain, onByHand, onBack, onServer }: FailureViewProps) {
   const f = t.scan.failure;
   const text = failureText(failure);
   return (
@@ -44,6 +51,15 @@ export function FailureView({ failure, onTryAgain, onByHand, onBack }: FailureVi
         <button type="button" className="button button--block" onClick={onByHand}>
           {f.byHand}
         </button>
+        {onServer === undefined ? null : (
+          <button
+            type="button"
+            className="button button--secondary button--block"
+            onClick={onServer}
+          >
+            {f.tryServer}
+          </button>
+        )}
         {NO_RETRY.includes(failure.kind) ? null : (
           <button
             type="button"
