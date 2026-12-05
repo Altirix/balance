@@ -1,5 +1,6 @@
 import { builtinModules } from 'node:module';
 import path from 'node:path';
+import process from 'node:process';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
@@ -20,7 +21,7 @@ const message = (text) => ({ message: text });
 
 /** Import pattern for every workspace package except the allowed ones. `allowedRe` is the inside of a negative lookahead. */
 function workspaceExcept(allowedRe, why) {
-  return { regex: `^@balance/(?!${allowedRe})`, ...message(why) };
+  return { regex: allowedRe ? `^@balance/(?!${allowedRe})` : '^@balance/', ...message(why) };
 }
 
 // Node built-ins, with and without the `node:` prefix.
@@ -111,7 +112,7 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [workspaceExcept([], 'packages/schema imports no workspace package.')] },
+        { patterns: [workspaceExcept(undefined, 'packages/schema imports no workspace package.')] },
       ],
     },
   },
@@ -126,9 +127,7 @@ export default tseslint.config(
         'error',
         {
           paths: NODE_BUILTINS,
-          patterns: [
-            workspaceExcept(['@balance/schema'], 'packages/core imports only @balance/schema.'),
-          ],
+          patterns: [workspaceExcept('schema(/|$)', 'packages/core imports only @balance/schema.')],
         },
       ],
       'no-restricted-globals': [
@@ -182,7 +181,7 @@ export default tseslint.config(
         {
           patterns: [
             workspaceExcept(
-              ['@balance/core', '@balance/schema'],
+              '(core|schema)(/|$)',
               'apps/api imports only @balance/core and @balance/schema. Never web or worker.',
             ),
           ],
@@ -198,15 +197,9 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            {
-              name: '@balance/api',
-              ...message('The worker imports the API only through @balance/api/store.'),
-            },
-          ],
           patterns: [
             workspaceExcept(
-              ['@balance/core', '@balance/schema', '@balance/api/store'],
+              '(core|schema)(/|$)|api/store$',
               'The worker imports the API only through @balance/api/store. Never web.',
             ),
           ],
@@ -224,7 +217,7 @@ export default tseslint.config(
         {
           patterns: [
             workspaceExcept(
-              ['@balance/core', '@balance/schema'],
+              '(core|schema)(/|$)',
               'apps/web never imports @balance/api or @balance/worker.',
             ),
           ],
