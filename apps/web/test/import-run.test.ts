@@ -217,7 +217,11 @@ describe('failure and resume', () => {
     network(w);
     const plan = await planOf(w, fixtureText('payments'));
     w.server.script = ['lose'];
-    const result = await startImport(plan);
+    const first = await startImport(plan);
+    // The server stored the batch, but the answer was lost, so the import says it stopped.
+    expect(first.outcome).toBe('stalled');
+    expect(w.server.log.some((e) => e.type === COMMIT)).toBe(false);
+    const result = await continueImport(first.job);
     expect(result.outcome).toBe('done');
     expect(new Set(w.server.log.map((e) => e.id)).size).toBe(w.server.log.length);
     expect(w.server.log.filter((e) => e.type === COMMIT)).toHaveLength(1);
