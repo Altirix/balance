@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M4 wave 1 verified. Wave 2 was stopped by a usage limit with four units in flight.
+Last update: 2026-12-05, M4 waves 1 and 2 verified. The fix round for the M4 security review is running.
 
 ## 1. Where the work is
 
@@ -39,12 +39,13 @@ All units are done and verified, except M3-02 (second rate provider), which wait
 | M4-07, M4-14, M4-08, M4-11 | Splitwise parser, fixtures, mapping to events, balance tests | Opus | Done, verified | Nothing |
 | M4-04, M4-05, M4-06 | CSV export, print view for PDF (D32), JSON export and restore | Sonnet | Done, verified | Nothing |
 | M4-10 | Group delete, tombstone, retention job, warning banner | Opus | Done, verified | Nothing |
-| M4-09 | Import wizard with preview (`apps/web/src/screens/import`, `features/import`) | Sonnet | In flight, stopped part way | Finish from the files in the tree |
-| M4-09b | Server rules: import batch over several pushes with `import.committed` last and an event count check; server check of confirmed rates (S3) | Opus | In flight, stopped part way | Finish from the files in the tree |
-| M4-15 | Settle Up CSV import in core (`packages/core/src/import/settleup`), same `ImportPlan` as Splitwise, plus `detectImportSource`. The owner asked for it. The file format is not confirmed: ask the owner for a sample export. | Opus | In flight, stopped part way | Finish, then add the source choice to the wizard |
-| DOC-09 | `docs/09-application-architecture.md`: the application as built. The owner asked for it. Also fix the stale status line in `README.md`. | Sonnet | In flight, stopped part way | Finish, check claims against the code |
-| M4-12 | Playwright: export, import, delete | Sonnet | Not started, wave 2 | After M4-09 and M4-10 |
-| M4-13 | Security review of import parsing and deletion | Opus | Not started | Last. Fix every High finding. |
+| M4-09 | Import wizard with preview, resume, and undo, for Splitwise and Settle Up files | Sonnet | Done, verified | Nothing |
+| M4-09b | Server rules: import batch over several pushes; server check of provider rates (closes S3 of the M3 review) | Opus | Done, verified | Nothing |
+| M4-15 | Settle Up CSV import in core. The owner asked for it. | Opus | Done, verified by tests. The file format is NOT confirmed against a real export. | Get a sample export from the owner and test it |
+| DOC-09 | `docs/09-application-architecture.md`: the application as built. `02-architecture.md` settled against the code. The owner asked for it. | Sonnet | Done | Keep it current with each unit |
+| M4-12 | Playwright: export, import, delete (spec 25), Settle Up import (spec 26) | Sonnet | Done, verified | Nothing |
+| DEPLOY | `deploy/Dockerfile` (api, worker, web), compose services, migrate service; layering lint and test | Sonnet | Written. NEVER built or run: the work container has no Docker daemon. | Build and start once on a machine with Docker. Fix what breaks. See `deploy/README.md`. |
+| M4-13 | Security review of M4 (`docs/reviews/m4-13-security-review.md`): 1 High (T1), 1 Medium (T2), 6 Low, 9 Info | Opus | Review done. Fix round in flight. | Verify the fixes. T1 must be fixed before M4 closes. |
 
 ### In flight means this
 
@@ -114,7 +115,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-05, M4 wave 1: 2354 unit tests in 176 files, 31 of 31 end-to-end. |
+| Last full green run | 2026-12-05, M4 wave 2: 2518 unit tests in 191 files, 34 of 34 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -133,9 +134,14 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | Photo limits | The per-expense photo limit (5) is a web constant only. The server has no such limit. The client cannot read the group photo quota, so settings show no counter. | Small schema and API change |
 | Restore other version | It brings back the whole other version, so it also undoes fields that the winner changed. The dialog lists every field. | Product owner |
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
-| S3: forged rate confirmation | Fixed in M4 wave 2: the server checks provider rates against `fx_rates` (04 Algorithms 4.7). A JSON restore on another server, or of days before its rate history, stops with `RATE_UNAVAILABLE`. | Operator, or product owner |
 | S2, S7, S9, S12, S13 | Open Low and Info findings of the M3 review: shared instance quota, stream caps, revocation delay with no LISTEN, rate plausibility band, MinIO root user in examples. | Any milestone |
 | Import batches | Done in M4 wave 2: several pushes, `import.committed` last, core rules and caps (03 Data model 5b). Abandoned batches stay stored and count in the quota: the log is immutable, so they are capped, not removed. The activity log and the JSON export still read raw batch events: see the web items of the wave 2 report. | Web, M4-09 |
+| First real deploy | The images and the compose stack were never built or run. The MinIO image tag is not confirmed. | Operator, first |
+| Settle Up format | Built from a recalled column list. Decimal commas are refused. | Owner: sample export |
+| Restore on another server | A JSON restore with provider rates fails where the server has no rate history for those dates. Fix: a larger worker `backfillDays`. | Operator note |
+| Abandoned imports | Events of a cancelled import stay in the log and count toward the quota. | Accepted |
+| Dead code | See the table at the end of `09-application-architecture.md` (unused Dexie projection stores and others). | Clean up, any milestone |
+| Check set and memory | Running `pnpm test` and Playwright together got the container killed. Run suites one at a time. | Orchestrator |
 | Import limits | English Splitwise exports only. A row where a member paid only for self is skipped. With several payers the paid lines can differ from Splitwise; balances are exact. | Product owner |
 | JSON export and photos | Photos are not exported or restored. After a restore, worker posts show the creator as author. | Product owner |
 | Payment providers | No UPI (needs a schema change). Revolut link format and currency lists need a live check. | Before release |
