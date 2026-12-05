@@ -38,7 +38,14 @@ const TRUTH_LINES = TRUTH.lines.map((l) => ({
 }));
 
 /** Identifiers of the made-up card slip that must never come out. */
-const SECRETS = ['99999999999999', '1234', 'A0000000099999', '123456', '00000000000', '111111111111'];
+const SECRETS = [
+  '99999999999999',
+  '1234',
+  'A0000000099999',
+  '123456',
+  '00000000000',
+  '111111111111',
+];
 
 function readPages(pages: readonly OcrPage[]) {
   return pages.map((p, i) => readReceiptLayout(p, GBP, i));
@@ -132,9 +139,12 @@ describe('readReceiptLayout rows', () => {
 
   it('reads Z as 7 or 2, Ix as 1x, and skips junk words around the row', () => {
     const page = readReceiptLayout(
-      ['PITD MEDJOOL DATE', 'Ee 539496 Ix 8.99 8.99 7 EEE', 'IRC ORGANIC', '699135 / 1x 4.50 4.50-2'].join(
-        '\n',
-      ),
+      [
+        'PITD MEDJOOL DATE',
+        'Ee 539496 Ix 8.99 8.99 7 EEE',
+        'IRC ORGANIC',
+        '699135 / 1x 4.50 4.50-2',
+      ].join('\n'),
       GBP,
     );
     expect(page.lines.map(shape)).toEqual([
@@ -313,7 +323,11 @@ describe('mergeReceiptPages with repeated items', () => {
 });
 
 describe('checkReceiptLayout', () => {
-  const line = (lineMinor: number, taxCode: string | null, extra: Partial<LayoutLine> = {}): LayoutLine => ({
+  const line = (
+    lineMinor: number,
+    taxCode: string | null,
+    extra: Partial<LayoutLine> = {},
+  ): LayoutLine => ({
     name: 'ITEM',
     itemNumber: null,
     quantity: 1,
@@ -398,11 +412,19 @@ describe('checkReceiptLayout', () => {
       GBP,
     );
     expect(r.lines.map((l) => l.lineMinor)).toEqual([648, 100]);
-    expect(r.warnings[0]).toMatchObject({ code: 'line_amount_repaired', expected: 648, actual: 643 });
+    expect(r.warnings[0]).toMatchObject({
+      code: 'line_amount_repaired',
+      expected: 648,
+      actual: 643,
+    });
   });
 
   it('links a coupon to the item above it, and warns for a coupon with none', () => {
-    const r = checkReceiptLayout([line(-100, 'Z'), line(500, 'Z'), line(-100, 'Z')], totals({}), GBP);
+    const r = checkReceiptLayout(
+      [line(-100, 'Z'), line(500, 'Z'), line(-100, 'Z')],
+      totals({}),
+      GBP,
+    );
     expect(r.lines.map((l) => l.discountOf)).toEqual([null, null, 1]);
     expect(r.warnings.map((w) => w.code)).toEqual(['total_missing', 'coupon_unlinked']);
   });

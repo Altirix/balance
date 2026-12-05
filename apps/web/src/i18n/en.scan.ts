@@ -160,6 +160,17 @@ export const scan = {
     addDiscount: 'Add discount line',
     maxLines: 'This is the most lines a receipt can have.',
     discountHint: 'Enter the discount as a positive amount. It lowers the total.',
+    itemCoupon: 'Coupon',
+    couponInvalid: 'Coupon: enter a number, or leave the field empty.',
+    couponTooBig: 'Coupon: it is more than the price of the line.',
+    /** The chip of a line: the tax code, or the word for no code. */
+    taxChipNone: 'no tax code',
+    taxChipLabel: (name: string, code: string | null) =>
+      code === null
+        ? `Tax code of ${name}: none. Tap to change.`
+        : `Tax code of ${name}: ${code}. Tap to change.`,
+    taxChipTitle: 'Tap to change the tax code',
+    moreOptions: 'Quantity and details',
     discountName: 'Discount',
     adjustmentName: 'Adjustment',
     unnamedLine: 'Unnamed line',
@@ -167,6 +178,49 @@ export const scan = {
     tax: 'Tax',
     taxIncluded: 'Prices include tax',
     taxIncludedHint: 'On: the item prices already contain the tax. We show it but do not add it.',
+    taxModeOnTop: 'Tax is added on top of the item prices.',
+    taxModeIncluded: 'The item prices already include the tax.',
+    taxTable: 'Tax by code',
+    taxTableSummary: (groups: number, ok: boolean) =>
+      groups === 0
+        ? 'none'
+        : `${groups} ${groups === 1 ? 'code' : 'codes'}, ${ok ? 'all checks agree' : 'check this'}`,
+    taxTableHint:
+      'The tax of each code, as printed. A person who takes only items of a code with no tax pays no tax.',
+    taxGroupCode: 'Code',
+    taxGroupRate: 'Rate %',
+    taxGroupTax: 'Tax',
+    taxGroupNet: (net: string, lines: number) =>
+      `${lines} ${lines === 1 ? 'line' : 'lines'}, ${net}`,
+    taxGroupName: (code: string) => (code === '' ? 'new tax code' : `tax code ${code}`),
+    taxGroupCodeFor: (n: number) => `Code of tax row ${n}`,
+    taxGroupRateFor: (n: number) => `Rate of tax row ${n}`,
+    taxGroupTaxFor: (n: number) => `Tax of tax row ${n}`,
+    addTaxGroup: 'Add a tax code',
+    deleteTaxGroup: (code: string) => `Remove ${code === '' ? 'tax code' : `tax code ${code}`}`,
+    maxTaxGroups: 'This is the most tax codes a receipt can have.',
+    taxGroupCodeInvalid: 'Code: use 1 to 4 letters or digits, and each code only once.',
+    taxGroupRateInvalid: 'Rate: enter a percent such as 20 or 8.875, or leave it empty.',
+    taxGroupTaxInvalid: 'Tax: enter the tax of this code, or its rate.',
+    untypedTax: (amount: string) => `Tax with no code: ${amount}`,
+    totalsHeading: 'What the receipt adds up to',
+    totalsItems: (count: number) => `Items (${count})`,
+    totalsCoupons: 'Coupons',
+    totalsDiscount: 'Discount',
+    totalsTaxOnTop: 'Tax added on top',
+    totalsTaxIncluded: 'Tax inside the prices',
+    totalsService: 'Service charge',
+    totalsTip: 'Tip',
+    totalsToPay: 'Total to pay',
+    checksAgree: 'All checks agree: items, coupons, tax, and total.',
+    checksOff: 'Not everything agrees yet. See what is off:',
+    checkTaxDiffMore: (diff: string) => `The tax is ${diff} more than the tax codes add up to.`,
+    checkTaxDiffLess: (diff: string) => `The tax is ${diff} less than the tax codes add up to.`,
+    checkCount: (counted: number, printed: number) =>
+      `The lines hold ${counted} items, the receipt says ${printed}.`,
+    checkSavings: (counted: string, printed: string) =>
+      `The coupons and discount add up to ${counted}, the receipt says ${printed} saved.`,
+    checkOfCode: (code: string) => `Code ${code}.`,
     service: 'Service charge',
     tip: 'Tip',
     sectionTotal: 'Total check',

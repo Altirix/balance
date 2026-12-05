@@ -239,7 +239,8 @@ function findOrder(
   const score = (a: number, b: number): number => scores.get(`${a}>${b}`) ?? 0;
   const value = (order: readonly number[]): number => {
     let v = 0;
-    for (let k = 1; k < order.length; k += 1) v += score(order[k - 1] as number, order[k] as number);
+    for (let k = 1; k < order.length; k += 1)
+      v += score(order[k - 1] as number, order[k] as number);
     const last = order[order.length - 1];
     if (last !== undefined && pages[last]?.hasEnd === true) v += END_BONUS;
     return v;
@@ -298,7 +299,9 @@ function combine(a: LayoutLine, b: LayoutLine): LayoutLine {
   const main = cb > ca ? b : a;
   const other = main === a ? b : a;
   const alt =
-    main.lineMinor !== other.lineMinor ? other.lineMinor : (main.altLineMinor ?? other.altLineMinor);
+    main.lineMinor !== other.lineMinor
+      ? other.lineMinor
+      : (main.altLineMinor ?? other.altLineMinor);
   // A name cut at the edge of a photo is a little shorter: then the longer reading wins. A much
   // longer one holds noise around the name: then the shorter one wins.
   const km = key(main.name);
@@ -378,7 +381,9 @@ function joinLines(
 
 /** Totals of the photos: for each field the value most photos read, the lower photo on a tie. */
 function mergeTotals(order: readonly number[], pages: readonly ReceiptLayoutPage[]): LayoutTotals {
-  const all = order.map((id) => pages[id]?.totals).filter((t): t is LayoutTotals => t !== undefined);
+  const all = order
+    .map((id) => pages[id]?.totals)
+    .filter((t): t is LayoutTotals => t !== undefined);
   const pick = (get: (t: LayoutTotals) => number | null): number | null => {
     const counts = new Map<number, number>();
     let best: number | null = null;
@@ -462,8 +467,7 @@ export function mergeReceiptPages(
   for (const id of empty) {
     const t = pages[id]?.totals;
     const hasTotals =
-      t !== undefined &&
-      (t.totalMinor !== null || t.taxGroups.length > 0 || t.itemsSold !== null);
+      t !== undefined && (t.totalMinor !== null || t.taxGroups.length > 0 || t.itemsSold !== null);
     if (!hasTotals) {
       warnings.push({
         code: 'page_empty',
@@ -493,7 +497,10 @@ export function mergeReceiptPages(
     const top = list[0] as Overlap;
     const alts = list
       .filter((o) => top.score - o.score <= ALTERNATIVE_MARGIN)
-      .filter((o, i, all) => all.findIndex((x) => x.pairs.length === o.pairs.length && x.pCut === o.pCut) === i)
+      .filter(
+        (o, i, all) =>
+          all.findIndex((x) => x.pairs.length === o.pairs.length && x.pCut === o.pCut) === i,
+      )
       .slice(0, MAX_ALTERNATIVES);
     seamOptions.push(alts);
     seamInfo.push({ above: a, below: b, matched: top.pairs.length, score: top.score });
@@ -501,8 +508,12 @@ export function mergeReceiptPages(
 
   const totals = mergeTotals(order, pages);
   // Try the combinations of seam alternatives; keep the one the checks like best.
-  let best: { result: ReturnType<typeof checkReceiptLayout>; ok: number; score: number; pick: number[] } | null =
-    null;
+  let best: {
+    result: ReturnType<typeof checkReceiptLayout>;
+    ok: number;
+    score: number;
+    pick: number[];
+  } | null = null;
   const combos: number[][] = [[]];
   for (const opts of seamOptions) {
     const nextCombos: number[][] = [];
@@ -523,7 +534,12 @@ export function mergeReceiptPages(
       best = { result, ok, score, pick };
     }
   }
-  const final = best ?? { result: checkReceiptLayout([], totals, options), ok: 0, score: 0, pick: [] };
+  const final = best ?? {
+    result: checkReceiptLayout([], totals, options),
+    ok: 0,
+    score: 0,
+    pick: [],
+  };
   final.pick.forEach((x, k) => {
     const opts = seamOptions[k] ?? [];
     if (opts.length > 1) {

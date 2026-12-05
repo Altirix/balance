@@ -111,7 +111,8 @@ function groupTargets(totals: LayoutTotals, included: boolean): Map<string, numb
     let target: number | null;
     if (included) {
       target =
-        g.grossMinor ?? (g.netMinor !== null && g.taxMinor !== null ? g.netMinor + g.taxMinor : null);
+        g.grossMinor ??
+        (g.netMinor !== null && g.taxMinor !== null ? g.netMinor + g.taxMinor : null);
     } else target = g.netMinor;
     if (target !== null) out.set(g.code, target);
   }
@@ -141,7 +142,13 @@ function evaluate(
     }
     for (const [code, target] of groupTargets(totals, included)) {
       const actual = s.byCode.get(code) ?? 0;
-      checks.push({ name: 'tax_group', taxCode: code, expected: target, actual, ok: actual === target });
+      checks.push({
+        name: 'tax_group',
+        taxCode: code,
+        expected: target,
+        actual,
+        ok: actual === target,
+      });
     }
   }
   if (totals.totalExclMinor !== null && totals.taxMinor !== null && totals.totalMinor !== null) {
@@ -231,7 +238,11 @@ type Choice =
   | { readonly kind: 'alt'; readonly index: number };
 
 /** The lines for a set of choices (bit k set: choice k taken). */
-function apply(lines: readonly LayoutLine[], choices: readonly Choice[], mask: number): LayoutLine[] {
+function apply(
+  lines: readonly LayoutLine[],
+  choices: readonly Choice[],
+  mask: number,
+): LayoutLine[] {
   const drop = new Set<number>();
   const alt = new Set<number>();
   choices.forEach((c, k) => {
@@ -290,8 +301,7 @@ export function checkReceiptLayout(
     const candidate = apply(lines, used, mask);
     for (const mode of modes) {
       const score = lineScore(evaluate(candidate, totals, mode));
-      const better =
-        score > bestScore || (score === bestScore && bits(mask) < bits(bestMask));
+      const better = score > bestScore || (score === bestScore && bits(mask) < bits(bestMask));
       if (better) {
         bestScore = score;
         bestMask = mask;
