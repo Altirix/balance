@@ -80,3 +80,20 @@ export const CONFLICT_UNSEEN_ROWS_MAX = 50;
 
 /** Seen conflict rows kept for each group. Older seen rows are deleted. */
 export const CONFLICT_SEEN_ROWS_KEEP = 100;
+
+/** Push reason code: a provider rate that is not the rate of the server table. */
+export const RATE_MISMATCH_CODE = 'RATE_MISMATCH';
+
+/** Push reason code: a provider rate that the server table cannot give yet. */
+export const RATE_UNAVAILABLE_CODE = 'RATE_UNAVAILABLE';
+
+/** Prefix of the `meta` key that holds the last refused rate confirmation of a group. */
+export const RATE_REFUSED_KEY_PREFIX = 'rate_refused:';
+
+/**
+ * Wait before the rate hook plans a confirmation again after the server refused one with
+ * `RATE_MISMATCH` or `RATE_UNAVAILABLE`, when the rate cache has not changed since. A new refresh
+ * with different data lifts the wait at once. Without this, a refused confirmation would be
+ * planned and refused again after every pull.
+ */
+export const RATE_REFUSED_BACKOFF_MS = 60 * 60_000;

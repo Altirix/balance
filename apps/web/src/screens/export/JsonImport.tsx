@@ -16,6 +16,7 @@ import {
 import { formatSigned } from '../../features/settlements/money';
 import { buildGroupLink } from '../../group/link';
 import { newGroupToken } from '../../group/token';
+import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import { t } from '../../i18n';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
@@ -27,7 +28,13 @@ type Phase =
   | { name: 'checking' }
   | { name: 'preview'; prepared: PreparedImport }
   | { name: 'running'; prepared: PreparedImport; sent: number; total: number; creating: boolean }
-  | { name: 'incomplete'; prepared: PreparedImport; refused: number; stalled: boolean }
+  | {
+      name: 'incomplete';
+      prepared: PreparedImport;
+      refused: number;
+      stalled: boolean;
+      code: string | null;
+    }
   | { name: 'create-failed'; prepared: PreparedImport }
   | { name: 'done'; groupName: string; link: string };
 
@@ -106,7 +113,13 @@ export function JsonImport() {
         setPhase({ name: 'running', prepared, sent, total, creating: false }),
       );
       if (outcome.refused > 0 || outcome.waiting > 0) {
-        setPhase({ name: 'incomplete', prepared, refused: outcome.refused, stalled: false });
+        setPhase({
+          name: 'incomplete',
+          prepared,
+          refused: outcome.refused,
+          stalled: false,
+          code: outcome.code,
+        });
         return;
       }
       setPhase({
@@ -118,7 +131,7 @@ export function JsonImport() {
       if (caught instanceof ImportError && caught.stage === 'create') {
         setPhase({ name: 'create-failed', prepared });
       } else {
-        setPhase({ name: 'incomplete', prepared, refused: 0, stalled: true });
+        setPhase({ name: 'incomplete', prepared, refused: 0, stalled: true, code: null });
       }
     }
   }
@@ -212,7 +225,11 @@ export function JsonImport() {
       {phase.name === 'incomplete' ? (
         <div className="stack">
           <p role="alert" className="field__error">
-            {phase.stalled ? s.stalled : s.refused(phase.refused)}
+            {phase.stalled
+              ? s.stalled
+              : phase.code === RATE_UNAVAILABLE_CODE
+                ? s.refusedRates
+                : s.refused(phase.refused)}
           </p>
           <div className="button-row">
             {phase.stalled ? (

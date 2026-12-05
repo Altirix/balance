@@ -158,6 +158,10 @@ export const splitwise = {
         : `The server refused ${n} entries, so the import cannot be completed. Nothing was added to the group.`,
     refusedLimit:
       'This group already has unfinished imports on the server. Cancel this import, wait a moment, and try again.',
+    refusedSize:
+      'This import has more entries than the server accepts in one import. Nothing was added to the group. Import a smaller file.',
+    noRoom: (used: number, adding: number, limit: number) =>
+      `This import does not fit. The group already holds about ${used} entries, the import adds ${adding}, and a group holds at most ${limit}. Nothing was sent. Import a smaller file, or use a new group.`,
     retry: 'Try again',
     discard: 'Cancel this import',
     discarded: 'The import was cancelled. Nothing was added to the group.',

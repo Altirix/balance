@@ -98,6 +98,7 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
           total: result.total,
           refused: result.refused,
           code: result.code,
+          noRoom: result.noRoom,
         },
       });
     }
@@ -124,7 +125,15 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
       setPhase((current) => ({
         name: 'run',
         job: current.name === 'run' ? current.job : null,
-        view: { kind: 'stopped', outcome: 'stalled', sent: 0, total: 0, refused: 0, code: null },
+        view: {
+          kind: 'stopped',
+          outcome: 'stalled',
+          sent: 0,
+          total: 0,
+          refused: 0,
+          code: null,
+          noRoom: null,
+        },
       }));
     } finally {
       running.current = false;

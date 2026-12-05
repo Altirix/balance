@@ -309,26 +309,29 @@ export function planSettleUpImport(file: SettleUpFile, options: SettleUpImportOp
   }
 
   // Balance tables.
+  /** Rate shown for a currency: 1, the manual rate, the first file rate, or null if missing. */
+  const required = new Set(requiredSettleUpRates(file, base, useFileRates));
+  const currencyRate = (code: string): string | null => {
+    if (code === base) return SAME_CURRENCY_RATE;
+    const typed = manual.get(code);
+    if (typed !== undefined) return typed;
+    if (required.has(code)) return null;
+    const seen = new Set<string>();
+    let first: string | null = null;
+    for (const row of file.rows) {
+      const r = row.currency === code ? fileRates.byLine.get(row.line) : undefined;
+      if (r === undefined) continue;
+      first ??= r;
+      seen.add(r);
+    }
+    if (seen.size > 1) {
+      warnings.push(issue('RATES_VARY_BY_ROW', `Rows in ${code} use the file rate of each row`));
+    }
+    return first;
+  };
   const codes = [...rowCounts.keys()].sort();
   const currencies: CurrencyCheck[] = codes.map((code) => {
-    let rate: string | null = null;
-    if (code === base) rate = SAME_CURRENCY_RATE;
-    else if (manual.has(code)) rate = manual.get(code) as string;
-    else {
-      const seen = new Set<string>();
-      for (const row of file.rows) {
-        const r = row.currency === code ? fileRates.byLine.get(row.line) : undefined;
-        if (r !== undefined) seen.add(r);
-      }
-      const first = file.rows.find((r) => r.currency === code && fileRates.byLine.has(r.line));
-      rate = first === undefined ? null : (fileRates.byLine.get(first.line) as string);
-      if (seen.size > 1) {
-        warnings.push(
-          issue('RATES_VARY_BY_ROW', `Rows in ${code} use the file rate of each row`, null, null),
-        );
-      }
-      if (requiredSettleUpRates(file, base, useFileRates).includes(code)) rate = null;
-    }
+    const rate = currencyRate(code);
     const want = expected.get(code);
     const got = imported.get(code);
     const checks = file.members.map((m): MemberBalanceCheck => {

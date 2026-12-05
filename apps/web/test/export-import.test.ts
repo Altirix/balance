@@ -379,7 +379,7 @@ describe('runImport', () => {
     const progress: number[] = [];
     vi.stubGlobal('fetch', server.fetch);
     const outcome = await runImport(plan, token, (sent) => progress.push(sent));
-    expect(outcome).toEqual({ groupId: plan.groupId, refused: 0, waiting: 0 });
+    expect(outcome).toEqual({ groupId: plan.groupId, refused: 0, waiting: 0, code: null });
 
     const remote = server.groups.get(plan.groupId);
     expect(remote?.log).toHaveLength(plan.create.length + plan.replay.length);
@@ -418,7 +418,7 @@ describe('runImport', () => {
     expect((await loadOutbox(plan.groupId)).length).toBe(plan.replay.length);
 
     const outcome = await runAgainst(plan, token, server);
-    expect(outcome).toEqual({ groupId: plan.groupId, refused: 0, waiting: 0 });
+    expect(outcome).toEqual({ groupId: plan.groupId, refused: 0, waiting: 0, code: null });
     const remote = server.groups.get(plan.groupId);
     expect(remote?.log).toHaveLength(plan.create.length + plan.replay.length);
     expect(new Set(remote?.log.map((e) => e.id)).size).toBe(remote?.log.length);
@@ -450,5 +450,16 @@ describe('runImport', () => {
     const outcome = await runAgainst(tampered, newGroupToken(), new ImportServer());
     expect(outcome.refused).toBe(1);
     expect(outcome.waiting).toBe(0);
+    expect(outcome.code).toBe('UNKNOWN_REFERENCE');
+  });
+
+  it('reports RATE_UNAVAILABLE first when the server has no rate history', async () => {
+    const { log } = richLog();
+    const plan = planImport(prepared(log), newId());
+    const server = new ImportServer();
+    server.rejectWhen = (e) => (e.type === 'expense.created' ? 'RATE_UNAVAILABLE' : null);
+    const outcome = await runAgainst(plan, newGroupToken(), server);
+    expect(outcome.refused).toBeGreaterThan(0);
+    expect(outcome.code).toBe('RATE_UNAVAILABLE');
   });
 });

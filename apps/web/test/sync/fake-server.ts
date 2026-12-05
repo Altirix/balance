@@ -85,6 +85,8 @@ export class FakeServer {
   maxBatch = Infinity;
   /** Event IDs that the database cannot store: a push that holds one gets 422 `data_rejected`. */
   unstorableIds = new Set<string>();
+  /** Gives a push reason code for an event that the server refuses, or null (rate and batch rules). */
+  rejectWhen: ((event: ClientEvent) => PushErrorCode | null) | null = null;
   /** True: every stored event is reported with `clock_ahead: true`. */
   clockAhead = false;
   /** Seq left out of the next pull page once, to make a gap. */
@@ -221,6 +223,12 @@ export class FakeServer {
       if (!authorOk) {
         failed = true;
         results.push(failure(e.id, 'invalid', 'AUTHOR_NOT_MEMBER'));
+        continue;
+      }
+      const refusal = this.rejectWhen?.(e) ?? null;
+      if (refusal !== null) {
+        failed = true;
+        results.push(failure(e.id, 'invalid', refusal));
         continue;
       }
       this.tick += 1;

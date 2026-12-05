@@ -16,6 +16,7 @@ import {
   loadRateTable,
   mergeRanges,
   pruneRates,
+  rateCacheSignature,
   storeRates,
   utcDate,
   type DateRange,
@@ -30,6 +31,8 @@ import {
 } from '../fx/constants';
 import { buildEnvelope } from '../group/envelope';
 import { loadConfirmedState, loadState } from '../group/local';
+import { RATE_REFUSED_BACKOFF_MS } from './constants';
+import { loadRateRefused, rateRefusedKey } from './outbox';
 import { noteRateChanges } from './rate-notice';
 
 /**
@@ -154,6 +157,16 @@ async function queueConfirmations(
   now: number,
 ): Promise<number> {
   if (countProvisionalRates(state) === 0) return 0;
+  // After a refusal by `RATE_MISMATCH` or `RATE_UNAVAILABLE`, wait for new rates or the back-off.
+  const refused = await loadRateRefused(db, groupId);
+  if (refused !== null) {
+    // A note from the future (the clock went back) does not block for ever.
+    const waiting = now >= refused.at && now - refused.at < RATE_REFUSED_BACKOFF_MS;
+    if (waiting && refused.signature === (await rateCacheSignature(db))) {
+      return 0;
+    }
+    await db.meta.delete(rateRefusedKey(groupId));
+  }
   const plan = planRateConfirmations(state, await loadRateTable(db));
   if (plan.length === 0) return 0;
   const memberId = (await db.groups.get(groupId))?.selected_member_id ?? null;

@@ -100,7 +100,7 @@ export function resolveFileRates(file: SettleUpFile, base: string, enabled = tru
     read.set(row.line, rate);
     if (converted === null || total === 0) continue;
     const a = convertsTo(total, rate, row, base);
-    let b: number | null = null;
+    let b: number | null;
     try {
       b = convertsTo(total, formatRate(invertRate(parseRate(rate))), row, base);
     } catch {

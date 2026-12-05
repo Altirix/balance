@@ -237,8 +237,16 @@ function describe(
           : s.rolledBackTo(who, labelOf(), restoredDate),
         diff(),
       );
-    case 'batch.rolled_back':
-      return out(s.batchRolledBack(who), []);
+    case 'batch.rolled_back': {
+      // A batch that never committed was closed before it showed: a cancelled import.
+      const target = ctx.state.batches[e.payload.target_batch_id];
+      return out(
+        target !== undefined && target.data === null
+          ? s.batchCancelled(who)
+          : s.batchRolledBack(who),
+        [],
+      );
+    }
   }
 }
 
@@ -476,7 +484,10 @@ function groupItems(
     const batch = batchOf(e);
     if (batch !== null) {
       const group = batches.get(batch) as { items: Item[]; last: number };
-      if (group.last === i) {
+      // A batch shows as imported only once its `import.committed` is in the state. Until then
+      // (or after a cancel) its events stay out of the feed.
+      const committed = ctx.state.batches[batch]?.data != null;
+      if (committed && group.last === i) {
         const first = group.items[0] as Item;
         const author = authorOf(first.event, ctx.state);
         entries.push(

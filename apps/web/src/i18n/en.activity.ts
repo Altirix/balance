@@ -57,6 +57,7 @@ export const activity = {
     rolledBackTo: (who: string, name: string, date: string) =>
       `${who} restored ${name} to the version from ${date}`,
     batchRolledBack: (who: string) => `${who} rolled back an import`,
+    batchCancelled: (who: string) => `${who} cancelled an import`,
     unknown: (who: string) => `${who} made a change that this version cannot show`,
   },
   facts: {

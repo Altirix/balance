@@ -1,5 +1,11 @@
 import { Link } from 'react-router-dom';
-import { OPEN_LIMIT_CODE, SETTINGS_PATH, type RunOutcome } from '../../features/import';
+import {
+  BATCH_SIZE_CODE,
+  OPEN_LIMIT_CODE,
+  SETTINGS_PATH,
+  type ImportCapacity,
+  type RunOutcome,
+} from '../../features/import';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
 
@@ -15,6 +21,7 @@ export type RunView =
       total: number;
       refused: number;
       code: string | null;
+      noRoom: ImportCapacity | null;
     };
 
 interface Props {
@@ -46,11 +53,15 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
       ) : (
         <>
           <p role="alert" className="field__error">
-            {view.outcome === 'refused'
-              ? view.code === OPEN_LIMIT_CODE
-                ? s.refusedLimit
-                : s.refused(view.refused)
-              : s.stalled}
+            {view.noRoom !== null
+              ? s.noRoom(view.noRoom.used, view.noRoom.adding, view.noRoom.limit)
+              : view.outcome === 'refused'
+                ? view.code === OPEN_LIMIT_CODE
+                  ? s.refusedLimit
+                  : view.code === BATCH_SIZE_CODE
+                    ? s.refusedSize
+                    : s.refused(view.refused)
+                : s.stalled}
           </p>
           <div className="button-row">
             {view.outcome === 'stalled' ? (

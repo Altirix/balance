@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { categoryById } from '@balance/schema';
+import { categoryById, type ClientEvent } from '@balance/schema';
 import {
   planSettleUpImport,
   requiredSettleUpRates,
   suggestMemberMapping,
-  type ClientEvent,
   type ImportPlan,
 } from '../../src/index';
 import { AUTHOR_ID, FILE_SHA } from './helpers';
@@ -169,11 +168,11 @@ describe('planSettleUpImport with the sample files', () => {
       ['USD', '0.7891234568', 'manual', 789],
     ]);
     for (const e of rows) expect('rate_date' in e).toBe(false);
-    const ids = plan.members.map((m) => m.memberId as string);
+    const [ana, ben] = plan.members.map((m) => m.memberId as string);
     expect(plan.baseBalances).toEqual(
       [
-        { memberId: ids[0], amount: 11541 },
-        { memberId: ids[1], amount: -11541 },
+        { memberId: ana as string, amount: 11541 },
+        { memberId: ben as string, amount: -11541 },
       ].sort((a, b) => (a.memberId < b.memberId ? -1 : 1)),
     );
     importSettleUp(
@@ -214,7 +213,13 @@ describe('planSettleUpImport with the sample files', () => {
     const file = parseSettleUp(text);
     const plan = readySettleUpPlan(file);
     expect(expenses(plan)[0]).toMatchObject({ rate: '0.8500000002', base_amount: 17000 });
-    importSettleUp(plan, new Map([['EUR', [10000, -10000]], ['GBP', [-2000, 2000]]]));
+    importSettleUp(
+      plan,
+      new Map([
+        ['EUR', [10000, -10000]],
+        ['GBP', [-2000, 2000]],
+      ]),
+    );
   });
 
   it('a file whose main currency is not the group currency ignores its rates with a warning', () => {

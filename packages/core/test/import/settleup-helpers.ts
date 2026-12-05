@@ -11,7 +11,15 @@ import {
   type SettleUpFile,
   type SettleUpImportOptions,
 } from '../../src/index';
-import { AUTHOR_ID, CLIENT_TS, DEVICE_ID, FILE_SHA, GROUP_ID, idSource, startGroup } from './helpers';
+import {
+  AUTHOR_ID,
+  CLIENT_TS,
+  DEVICE_ID,
+  FILE_SHA,
+  GROUP_ID,
+  idSource,
+  startGroup,
+} from './helpers';
 
 /** Reads a file from `tests/fixtures/settleup`. */
 export function settleUpFixture(name: string): string {

@@ -113,7 +113,7 @@ const SETTLEUP_WORDS: ReadonlyMap<string, SeedCategoryId> = new Map<string, Seed
 ]);
 
 /** Variation selectors, zero width joiner, and skin tone modifiers. */
-const EMOJI_EXTRAS = /[︎️‍\u{1F3FB}-\u{1F3FF}]/gu;
+const EMOJI_EXTRAS = /\uFE0E|\uFE0F|\u200D|\uD83C[\uDFFB-\uDFFF]/g;
 
 /** Seed category id for a Settle Up category cell; `other` when the cell is not known. */
 export function settleUpCategoryId(cell: string): SeedCategoryId {

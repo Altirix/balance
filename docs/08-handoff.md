@@ -59,13 +59,13 @@ flowchart TD
     E --> B
 ```
 
-Database migrations: 0001 to 0007 exist, in a clean order.
+Database migrations: 0000 to 0007 exist, in a clean order.
 
 ### Known gaps from M2
 
 | Gap | Detail |
 |---|---|
-| Worker image | The compose worker service has no image yet. |
+| Worker image | The images exist (`deploy/Dockerfile`, targets `api`, `worker`, `web`), but they were never built or run. No Docker daemon was available. |
 
 ## 3. Rules for the orchestrator
 
@@ -158,8 +158,8 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 |---|---|
 | Decisions D01 to D31, O1 to O10 | `docs/00-decisions.md` |
 | Events and invariants | `docs/03-data-model.md`, `packages/schema/src/events` |
-| Pure logic | `packages/core/src`: `money`, `split`, `projection`, `balance`, `simplify`, `roster`, `recurrence`, `preset`, `summary` |
-| API | `apps/api/src`: `routes`, `auth`, `security`, `db`, `sync` |
+| Pure logic | `packages/core/src`: `money`, `split`, `projection`, `balance`, `simplify`, `roster`, `recurrence`, `preset`, `summary`, `fx`, `payment`, `import` |
+| API | `apps/api/src`: `routes`, `auth`, `security`, `db`, `sync`, `attachments`, `storage` |
 | Web | `apps/web/src`: `screens`, `features`, `sync`, `group`, `i18n`, `styles` |
 | End-to-end harness | `tests/e2e` (real API on PGlite, real security headers) |
 | Security review and fix round | `docs/reviews/m1-security-review.md` |

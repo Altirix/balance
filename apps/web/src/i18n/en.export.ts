@@ -122,6 +122,8 @@ export const exportData = {
     doneTitle: 'Group restored',
     stalled:
       'The history is not complete yet. The new group is on this device. Check your connection and try again.',
+    refusedRates:
+      'The server has no exchange rate history for some dates in this file, so the group could not be restored in full. This is a server setting. Ask the person who runs this server to load more rate history, or restore the file on a server that has it.',
     refused: (n: number) =>
       n === 1
         ? 'The server refused 1 change. The new group may be incomplete.'

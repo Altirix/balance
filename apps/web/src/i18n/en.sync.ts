@@ -39,6 +39,8 @@ export const syncNotices = {
   rejectedTooLarge: (title: string) => `${title} was not saved. It is too large for the server.`,
   rejectedData: (title: string) =>
     `${title} was not saved. The server cannot store a value in it. Check the text and try again.`,
+  rejectedRate: (title: string) =>
+    `${title} was not saved. The rate for this date is not ready on the server. Try again later, or enter your own rate.`,
   discard: 'Discard',
   discardLabel: (title: string) => `Discard the change to ${title}`,
   quotaFull: 'This group is full. New changes stay on this device and are not sent.',

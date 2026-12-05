@@ -322,6 +322,38 @@ describe('rejected changes', () => {
     await vi.waitFor(async () => expect(await outbox(a.db)).toEqual([]));
   });
 
+  it.each(['RATE_MISMATCH', 'RATE_UNAVAILABLE'] as const)(
+    'an expense refused with %s shows the rate message in the banner',
+    async (code) => {
+      const shared = getDb();
+      a = await makeDevice(w, w.ana, 'device-a', shared);
+      await setActiveGroupId(w.groupId, shared);
+      const created = expenseEvent(w, {
+        type: 'expense.created',
+        id: newId(),
+        author: w.ana,
+        device: a.deviceId,
+        payer: w.ana,
+        other: w.ben,
+        amount: 1000,
+        title: 'Museum',
+      });
+      w.server.rejectWhen = (e) => (e.id === created.id ? code : null);
+      await queue(a.db, created);
+      expect(await engineFor(w, a).syncNow()).toBe('done');
+
+      renderBanner();
+      expect(
+        await screen.findByText(new RegExp(en.syncNotices.rejectedRate('Museum'))),
+      ).toBeVisible();
+      expect(
+        screen.getByText(
+          /The rate for this date is not ready on the server\. Try again later, or enter your own rate\./,
+        ),
+      ).toBeVisible();
+    },
+  );
+
   it('an edit of a payment deleted on another device: one clear notice for the entry', async () => {
     await twoDevices();
     const id = newId();

@@ -158,7 +158,8 @@ function renderSettleUp(ledger: Ledger, opts: Render): string {
       const ours = tx.currency === 'GBP' ? '1' : (RATES[tx.currency] as string);
       rate = opts.inverse && ours !== '1' ? formatRate(invertRate(parseRate(ours))) : ours;
       const c = parseRate(ours);
-      const exact = (BigInt(Math.abs(total)) * c.mantissa * 10n ** BigInt(2)) / 10n ** BigInt(c.scale + e);
+      const exact =
+        (BigInt(Math.abs(total)) * c.mantissa * 10n ** BigInt(2)) / 10n ** BigInt(c.scale + e);
       converted = formatDecimalMinor(Number(exact), 2);
     }
     const cells = [

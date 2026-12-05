@@ -335,7 +335,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `category.archived` | none | F15 |
 | `attachment.added` | owner_type, owner_id, mime, bytes, width, height, sha256 | F09 |
 | `attachment.removed` | none | F09 |
-| `import.committed` | source (`splitwise`), file_sha256, event_count | F13 |
+| `import.committed` | source (`splitwise` or `settleup`), file_sha256, event_count | F13 |
 | `entity.rolled_back` | target_event_id | F08 (D05) |
 | `batch.rolled_back` | target_batch_id | F08, F13 |
 
@@ -448,12 +448,12 @@ flowchart TB
 | `meta` | key | none | Device ID, app settings, `group_deleted_notice` (shows "This group was deleted" once) |
 | `events` | id | [group_id+seq], [group_id+entity_id] | Confirmed log |
 | `outbox` | id | [group_id+local_order], state | Pending events with state and error |
-| `members` | id | group_id | Projection |
-| `expenses` | id | [group_id+expense_date], category_id | Projection with payers, shares, items |
-| `settlements` | id | [group_id+settled_date] | Projection |
-| `presets` | id | group_id | Projection |
-| `recurring` | id | group_id | Projection |
-| `categories` | id | group_id | Fixed list plus custom |
+| `members` | id | group_id | Planned, not built. Declared, never written. The state is folded in memory. |
+| `expenses` | id | [group_id+expense_date], category_id | Planned, not built. Declared, never written. It would hold expenses with payers, shares, items. |
+| `settlements` | id | [group_id+settled_date] | Planned, not built. Declared, never written. |
+| `presets` | id | group_id | Planned, not built. Declared, never written. |
+| `recurring` | id | group_id | Planned, not built. Declared, never written. |
+| `categories` | id | group_id | Planned, not built. Declared, never written. The fixed list is in `packages/schema`. |
 | `attachments` | id | owner_id, state | Metadata and lifecycle state |
 | `blobs` | attachment_id | state | Local WebP files, upload queue |
 | `fx_rates` | [date+quote] | date | Cached provider rates for offline use (D13). Each row keeps the provider base. Version 4 replaced the unused `rates` store. Shared by all groups. |
