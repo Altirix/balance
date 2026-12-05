@@ -10,6 +10,9 @@ export const receipt = {
     assignButton: 'Assign items',
     itemsHeading: 'Receipt items',
     memberWeight: (name: string, weight: number, total: number) => `${name} ${weight} of ${total}`,
+    taxCode: (code: string, rate: string | null) =>
+      rate === null ? `Tax code ${code}` : `Tax code ${code}, ${rate}%`,
+    coupon: (amount: string) => `Coupon ${amount}`,
     extrasHeading: 'Extras',
     discount: 'Discount',
     tax: 'Tax',
@@ -42,6 +45,12 @@ export const receipt = {
     tapRemove: (name: string) => `Tap to remove ${name}`,
     lineLabel: (item: string, price: string, who: string) => `${item}, ${price}, ${who}`,
     quantityOf: (n: number) => `x${n}`,
+    /** Small text under a price: the tax part of what the taker pays. */
+    taxPart: (tax: string, code: string | null) =>
+      code === null ? `incl. ${tax} tax` : `incl. ${tax} tax (${code})`,
+    noTax: (code: string) => `no tax (${code})`,
+    couponNote: (listPrice: string, coupon: string) => `${listPrice}, coupon -${coupon}`,
+    partNet: 'Net',
     sharesButton: (item: string) => `Set shares for ${item}`,
     sharesGroup: (item: string) => `Shares of ${item}`,
     sharesHint: 'A member with 2 shares pays twice as much of this item as a member with 1.',

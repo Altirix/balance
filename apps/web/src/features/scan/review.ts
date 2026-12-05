@@ -658,7 +658,11 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
           : {
               // The printed net is only for the check below: with it core would tell codes
               // again for lines that the person set to none.
-              tax_groups: groups.map(({ net_minor: _net, ...rest }) => rest),
+              tax_groups: groups.map((g) => ({
+                code: g.code,
+                ...(g.rate === undefined ? {} : { rate: g.rate }),
+                ...(g.tax_minor === undefined ? {} : { tax_minor: g.tax_minor }),
+              })),
             }),
         ...(state.printedItemCount === null ? {} : { item_count: state.printedItemCount }),
         ...(state.printedSavings === null ? {} : { savings_minor: state.printedSavings }),

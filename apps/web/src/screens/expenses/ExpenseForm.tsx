@@ -445,7 +445,7 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   return (
     <section aria-labelledby="screen-title">
-      <div className="screen-top">
+      <div className={expense ? 'screen-top' : 'screen-top screen-top--action'}>
         <button
           type="button"
           className="button button--secondary screen-top__back"

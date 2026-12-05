@@ -116,6 +116,20 @@ export interface ReceiptLineView {
   assignees: LineAssignee[];
   /** Sum of the weights. 0 when no one is on the line. */
   totalWeight: number;
+  /** Coupon taken off the line (already out of `price`), 0 when none. */
+  coupon: number;
+  /** Tax code of the line, or null. */
+  taxCode: string | null;
+  /** Rate of its tax group, a percent text, or null. */
+  rate: string | null;
+  /**
+   * What the taker pays for the line: the price plus its tax when the tax is on top. Equals
+   * `price` when the receipt has no tax codes, because tax with no code is shared by the
+   * members' subtotals and has no exact part on a line (04 section 3.11).
+   */
+  gross: number;
+  /** The tax part of `gross`, or inside `price` when the prices include tax. 0 when unknown. */
+  tax: number;
 }
 
 /** Name of each line: the label of the stored item row, else "Item 3". */
@@ -127,7 +141,12 @@ export function receiptLines(
   const labels = new Map(
     record.data.items.filter((i) => i.kind === 'item').map((i) => [i.id as string, i.label]),
   );
+  const taxes = safeAssignView(inputs, [])?.lines ?? [];
   return inputs.items.map((line, index) => {
+    const lineTax = taxes[index];
+    // Only a line with an exact tax part shows it (a line of a tax group, or a receipt whose
+    // tax is all in groups). Other tax is shared over the members, not over lines.
+    const exact = lineTax !== undefined && lineTax.tax_exact;
     // Member ID order (G5), so every phone reads a line the same way whoever tapped first.
     const assignees = line.assignees
       .filter((a) => a.weight > 0)
@@ -145,6 +164,11 @@ export function receiptLines(
       quantity: line.quantity ?? null,
       assignees,
       totalWeight: assignees.reduce((sum, a) => sum + a.weight, 0),
+      coupon: line.coupon ?? 0,
+      taxCode: line.tax_code ?? null,
+      rate: exact ? lineTax.rate : null,
+      gross: exact ? lineTax.gross : line.price,
+      tax: exact ? lineTax.tax : 0,
     };
   });
 }

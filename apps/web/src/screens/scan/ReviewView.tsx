@@ -145,7 +145,6 @@ export function ReviewView({
   const { check, computed, totals } = evaluation;
   const codes = taxCodesOf(state);
   const taxRowWarnings = evaluation.taxWarnings.filter((w) => w.code.startsWith('tax_'));
-  const countWarnings = evaluation.taxWarnings.filter((w) => !w.code.startsWith('tax_'));
   const taxHasIssue = taxRowWarnings.length > 0 || Object.keys(evaluation.groupIssues).length > 0;
   const allAgree = check?.kind !== 'mismatch' && evaluation.taxWarnings.length === 0;
   const facts = {

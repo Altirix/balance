@@ -12,6 +12,7 @@ import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { formatAmount, formatWithBase } from '../currency/format';
 import { memberName } from '../expenses/members';
+import { taxDiffLines, withoutTaxData } from './tax-lines';
 
 const a = t.activity;
 
@@ -333,8 +334,14 @@ function expenseDiff(b: ExpenseRecord['data'], e: ExpenseRecord['data'], ctx: Li
     out.push(
       change(l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
     );
-  } else if (!same(b.split.inputs, e.split.inputs) && same(b.shares, e.shares)) {
-    out.push(a.diff.splitInputs);
+  } else {
+    const taxLines = taxDiffLines(b, e);
+    const inputsDiffer = !same(b.split.inputs, e.split.inputs);
+    const otherDiffers = !same(withoutTaxData(b), withoutTaxData(e));
+    if (same(b.shares, e.shares) && (otherDiffers || (inputsDiffer && taxLines.length === 0))) {
+      out.push(a.diff.splitInputs);
+    }
+    out.push(...taxLines);
   }
   const ids = [...new Set([...b.shares, ...e.shares].map((s) => s.member_id))];
   for (const id of ids) {

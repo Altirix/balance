@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
@@ -57,6 +57,16 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
             <span className="field__hint card__sub">
               {line.assignees.length === 0 ? d.noOne : whoText(line)}
             </span>
+            {line.taxCode !== null || line.coupon > 0 ? (
+              <span className="field__hint card__sub" data-testid="receipt-line-tax">
+                {[
+                  line.taxCode === null ? null : d.taxCode(line.taxCode, line.rate),
+                  line.coupon > 0 ? d.coupon(formatDeduction(line.coupon, currency)) : null,
+                ]
+                  .filter((x): x is string => x !== null)
+                  .join(', ')}
+              </span>
+            ) : null}
           </li>
         ))}
         {extras.map((r) => (
