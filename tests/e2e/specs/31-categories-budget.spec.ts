@@ -24,7 +24,7 @@ function budget(page: Page) {
 /** Sets a monthly budget on the Summaries tab. `scope` is the label of the select option. */
 async function setBudget(page: Page, scope: string, amount: string): Promise<void> {
   await budget(page).getByRole('button', { name: 'Set a budget' }).click();
-  await page.getByLabel('Budget for').selectOption({ label: scope });
+  await page.getByLabel('Budget for', { exact: true }).selectOption({ label: scope });
   await page.getByLabel('Amount per month').fill(amount);
   await page.getByRole('button', { name: 'Save budget' }).click();
 }
