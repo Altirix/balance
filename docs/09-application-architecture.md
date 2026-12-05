@@ -100,10 +100,10 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | Enforcement | State |
 |---|---|
 | `package.json` dependencies | pnpm resolves only declared packages. An undeclared import fails to resolve. |
-| `eslint.config.js` | Recommended rules of ESLint and typescript-eslint, plus Prettier. No import boundary rule. |
+| `eslint.config.js` | Recommended rules, plus Prettier, plus layering rules for each `src` folder: `no-restricted-imports` (workspace packages), `no-restricted-globals` and `no-restricted-syntax` (no I/O, clock, or random in `core`), and a local rule that bans a relative import across package roots. One path is allowed by name: the e2e harness reads the worker source. |
 | `tsconfig` | Each package extends `tsconfig.base.json`. There are no project references. |
-| `tools/ci` | Checks requests of the built web app. It does not check layering. |
-| Tests | No test checks the purity of `core`. Review keeps it. |
+| `tools/ci` | Checks requests of the built web app. `test/layering.test.ts` reads each `package.json` and asserts the allowed workspace dependency graph. |
+| Tests | The purity of `core` is enforced by the ESLint rules above, not by a test. Test folders are not covered by those rules. |
 
 ## 3. packages/schema
 
@@ -466,9 +466,9 @@ The check set is in [08 Handoff section 4](08-handoff.md#4-check-set). Run one p
 | App | Build | Start |
 |---|---|---|
 | `apps/web` | `vite build` to `apps/web/dist` | Static files behind Caddy |
-| `apps/api` | No build step | `tsx src/main.ts` |
-| `apps/worker` | No build step | `node --import tsx apps/worker/src/main.ts` in compose |
-| Migrations | `drizzle-kit generate` | `runMigrations` at API start and worker start |
+| `apps/api` | No build step. Image target `api` | `node --import tsx src/main.ts` |
+| `apps/worker` | No build step. Image target `worker` | `node --import tsx src/main.ts` |
+| Migrations | `drizzle-kit generate` | One-shot `migrate` service before `api` and `worker`. `runMigrations` also runs at their start and finds nothing to do. |
 
 ```mermaid
 flowchart LR
@@ -476,18 +476,22 @@ flowchart LR
   comp --> pre["preflight<br/>placeholder check"]
   pre --> pg[("postgres")]
   pre --> minio[("minio")]
-  pg --> wk["worker<br/>node:22-alpine, source mounted"]
-  wk -->|"migrations"| pg
-  api["API<br/>run by hand, not in compose"] -->|"migrations"| pg
-  build["vite build"] --> dist["apps/web/dist"]
-  dist --> caddy["Caddy<br/>run by hand, not in compose"]
+  pg --> mig["migrate<br/>one-shot"]
+  mig -->|"migrations"| pg
+  mig --> api["api"]
+  mig --> wk["worker"]
+  minio --> api
+  build["vite build<br/>in the web image"] --> dist["apps/web/dist"]
+  dist --> caddy["web<br/>Caddy, only published ports"]
+  api --> caddy
   caddy -->|"/v1"| api
 ```
 
 | File | Role |
 |---|---|
-| `deploy/compose.yaml` | Services `preflight`, `postgres`, `minio`, `worker` and three volumes |
-| `config/*.env.example` | Templates. Real `config/*.env` files are ignored by git. |
+| `deploy/compose.yaml` | Services `preflight`, `postgres`, `minio`, `migrate`, `api`, `worker`, `web`, two networks, four volumes. Only `web` publishes ports. |
+| `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Never built (no Docker daemon where it was written). |
+| `config/*.env.example` | Templates, also `web.env.example`. Real `config/*.env` files are ignored by git. |
 | `config/Caddyfile`, `config/security-headers.caddy` | Proxy, cache rules, CSP |
 | `config/limits.json` | Limits for API and worker |
 
@@ -499,9 +503,8 @@ Read [deploy/README.md](../deploy/README.md) for the operator steps.
 |---|---|---|
 | Receipt scan (M5, F14) | 02 sections 5h, 7 | No `/scan` route. No scan code. Not started. |
 | Second rate provider (O5, M3-02) | 02 section 1 | One adapter: `rates/frankfurter.ts`. |
-| Worker image | 02 section 9 | No Dockerfile. Compose runs source on `node:22-alpine`. |
-| API image and compose service | 02 section 9 | Not in `compose.yaml`. |
-| Caddy compose service | 02 section 9 | Config exists. No service. Never run. |
+| Image builds | 02 section 9 | `deploy/Dockerfile` and the services exist. Never built or started. MinIO image has no digest. |
+| Caddy | 02 section 9 | Service exists. Config never run. |
 | `compose.scan.yaml`, `config/scan.env` | 02 section 9 | Missing. |
 | `config/rates.yaml` | 02 section 9 | Missing. Rate settings are in `worker.env`. |
 | Server `/export` | 02 section 7 | Not built. Export is made on the device. |
