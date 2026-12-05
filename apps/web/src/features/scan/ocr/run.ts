@@ -1,0 +1,184 @@
+import { parseReceiptText } from '@balance/core';
+import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
+import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
+import { failureFromImageError, type ScanFailure } from '../failure';
+import { downloadReader, isReaderCached, ReaderDownloadError } from './assets';
+import {
+  OCR_CHECK_LINE_CHARS,
+  OCR_CHECK_LINES_MAX,
+  OCR_CHECK_SHARE_PERCENT,
+  OCR_FEW_ITEMS,
+  OCR_LOW_MEAN_CONFIDENCE,
+  OCR_MAX_SIDE,
+} from './constants';
+import { deviceEngine, OcrError, type OcrEngine } from './engine';
+import { prepareForOcr } from './prepare';
+
+/** Where an on-device scan is. `download` has a share from 0 to 1, `reading` too. */
+export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
+
+/** Warnings that only the text parser gives (the five new codes). */
+export type DeviceNote =
+  | 'low_confidence'
+  | 'line_unparsed'
+  | 'amount_corrected'
+  | 'subtotal_mismatch'
+  | 'input_truncated';
+
+/** What the review shows beside the draft of an on-device scan. */
+export interface DeviceReviewInfo {
+  /** Item indexes to check against the receipt. */
+  checkItems: number[];
+  /** Text of the lines to check (cut short). */
+  checkLines: string[];
+  /** Parser warnings that have no place in the server warning list. */
+  notes: DeviceNote[];
+  /** True when the app should offer the server (low confidence or few items). */
+  suggestServer: boolean;
+}
+
+export type DeviceOutcome =
+  | { kind: 'done'; draft: ScanDraft; warnings: ScanWarning[]; info: DeviceReviewInfo }
+  | { kind: 'failed'; failure: ScanFailure }
+  | { kind: 'cancelled' };
+
+export interface DeviceScanInput {
+  file: Blob;
+  /** Currency of the group: it sets the decimal places. */
+  currency: string;
+  signal: AbortSignal;
+  onStage: (stage: DeviceStage, share: number | null) => void;
+}
+
+export interface DeviceScanDeps {
+  prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
+  prepareForOcr?: (image: Blob) => Promise<Blob>;
+  isCached?: () => Promise<boolean>;
+  download?: typeof downloadReader;
+  engine?: OcrEngine;
+  online?: () => boolean;
+}
+
+const NOTES: readonly DeviceNote[] = [
+  'low_confidence',
+  'line_unparsed',
+  'amount_corrected',
+  'subtotal_mismatch',
+  'input_truncated',
+];
+
+function cut(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > OCR_CHECK_LINE_CHARS ? `${flat.slice(0, OCR_CHECK_LINE_CHARS)}...` : flat;
+}
+
+/**
+ * One scan on the device (D33): the existing image pipeline, a grey and larger copy, the OCR
+ * engine, then the text parser of core. The image goes nowhere: this function makes no request
+ * but the first download of the reader files from the app's own origin. Never throws.
+ */
+export async function runOnDevice(
+  input: DeviceScanInput,
+  deps: DeviceScanDeps = {},
+): Promise<DeviceOutcome> {
+  const engine = deps.engine ?? deviceEngine;
+  const { signal } = input;
+  const failed = (failure: ScanFailure): DeviceOutcome => ({ kind: 'failed', failure });
+  try {
+    input.onStage('preparing', null);
+    let image: Blob;
+    try {
+      const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
+        maxSide: OCR_MAX_SIDE,
+      });
+      if (signal.aborted) return { kind: 'cancelled' };
+      image = await (deps.prepareForOcr ?? prepareForOcr)(prepared.blob);
+    } catch (error) {
+      if (signal.aborted) return { kind: 'cancelled' };
+      return failed(
+        error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' },
+      );
+    }
+    if (signal.aborted) return { kind: 'cancelled' };
+
+    const cached = await (deps.isCached ?? (() => isReaderCached()))();
+    if (!cached) {
+      const online = (deps.online ?? (() => navigator.onLine))();
+      if (!online) return failed({ kind: 'reader_offline' });
+      input.onStage('download', 0);
+      try {
+        await (deps.download ?? downloadReader)({
+          signal,
+          onProgress: (share) => input.onStage('download', share),
+        });
+      } catch (error) {
+        if (signal.aborted) return { kind: 'cancelled' };
+        const offline = !(deps.online ?? (() => navigator.onLine))();
+        return failed({
+          kind: offline && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
+        });
+      }
+    }
+    if (signal.aborted) return { kind: 'cancelled' };
+
+    let page;
+    try {
+      page = await engine.recognize(image, {
+        signal,
+        onLoading: () => input.onStage('loading', null),
+        onReading: (share) => input.onStage('reading', share),
+      });
+    } catch (error) {
+      if (signal.aborted) return { kind: 'cancelled' };
+      const code = error instanceof OcrError ? error.code : 'failed';
+      if (code === 'aborted') return { kind: 'cancelled' };
+      if (code === 'timeout') return failed({ kind: 'reader_timeout' });
+      if (code === 'memory') return failed({ kind: 'reader_memory' });
+      if (code === 'load') return failed({ kind: 'reader_download' });
+      return failed({ kind: 'unknown' });
+    }
+    if (page.lines.length === 0) return failed({ kind: 'reader_no_text' });
+
+    const result = parseReceiptText(page, { currency: input.currency, locale: 'en' });
+    if (result.draft.items.length === 0) return failed({ kind: 'not_receipt' });
+
+    const warnings: ScanWarning[] = [];
+    const notes = new Set<DeviceNote>();
+    for (const w of result.warnings) {
+      if (ScanWarningCode.safeParse(w.code).success) {
+        warnings.push({
+          code: w.code as ScanWarning['code'],
+          ...(w.index === undefined ? {} : { index: w.index }),
+          ...(w.difference_minor === undefined ? {} : { difference_minor: w.difference_minor }),
+          ...(w.field === undefined ? {} : { field: w.field }),
+        });
+      } else if ((NOTES as readonly string[]).includes(w.code)) {
+        notes.add(w.code as DeviceNote);
+      }
+    }
+    const checkLines = result.confidence.check_lines
+      .slice(0, OCR_CHECK_LINES_MAX)
+      .flatMap((i) => {
+        const text = cut(page.lines[i]?.text ?? '');
+        return text === '' ? [] : [text];
+      });
+    const items = result.draft.items.length;
+    const mean = result.confidence.mean;
+    const lowShare = (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
+    const suggestServer =
+      items < OCR_FEW_ITEMS || (mean !== null && mean < OCR_LOW_MEAN_CONFIDENCE) || lowShare;
+    return {
+      kind: 'done',
+      draft: result.draft,
+      warnings,
+      info: {
+        checkItems: [...result.confidence.check_items],
+        checkLines,
+        notes: [...notes],
+        suggestServer,
+      },
+    };
+  } catch {
+    return signal.aborted ? { kind: 'cancelled' } : failed({ kind: 'unknown' });
+  }
+}

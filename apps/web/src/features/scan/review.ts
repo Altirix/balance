@@ -35,7 +35,31 @@ import {
 export type LineKind = 'item' | 'discount';
 
 /** Warnings of the scan that belong to one line. They go away when that field is edited. */
-export type LineWarningCode = 'item_price_invalid' | 'item_name_missing' | 'quantity_not_whole';
+export type LineWarningCode =
+  | 'item_price_invalid'
+  | 'item_name_missing'
+  | 'quantity_not_whole'
+  /** On-device reader: this line was read with low confidence. Check it against the receipt. */
+  | 'item_check';
+
+/** Which path made the draft: the reader on the device, the server, or typing by hand. */
+export type ReviewSource = 'device' | 'server' | 'hand';
+
+/** Parser warnings of the on-device reader that are not item or field warnings. */
+export type ReviewNote =
+  | 'low_confidence'
+  | 'line_unparsed'
+  | 'amount_corrected'
+  | 'subtotal_mismatch'
+  | 'input_truncated';
+
+/** Extra facts of an on-device draft. */
+export interface DeviceReviewExtras {
+  checkItems: readonly number[];
+  checkLines: readonly string[];
+  notes: readonly ReviewNote[];
+  suggestServer: boolean;
+}
 
 /** One line of the review as the person sees it: text fields. */
 export interface ReviewLine {
@@ -66,6 +90,14 @@ export interface ReviewState {
   warnings: ScanWarning[];
   /** True when the lines came from a scan (the keep photo choice makes sense). */
   scanned: boolean;
+  /** Which path made the draft. */
+  source: ReviewSource;
+  /** Text of the receipt lines to check (on-device reader). Plain text only. */
+  checkLines: string[];
+  /** Parser notes of the on-device reader. */
+  notes: ReviewNote[];
+  /** True when the app should offer "Try the server instead". */
+  suggestServer: boolean;
   keepPhoto: boolean;
   title: string;
   date: string;
@@ -81,10 +113,11 @@ export interface ReviewDefaults {
   currency: string;
 }
 
-const LINE_WARNINGS: readonly LineWarningCode[] = [
+export const LINE_WARNINGS: readonly LineWarningCode[] = [
   'item_price_invalid',
   'item_name_missing',
   'quantity_not_whole',
+  'item_check',
 ];
 
 function baseState(defaults: ReviewDefaults): ReviewState {
@@ -99,6 +132,10 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     total: '',
     warnings: [],
     scanned: false,
+    source: 'hand',
+    checkLines: [],
+    notes: [],
+    suggestServer: false,
     keepPhoto: false,
     title: '',
     date: defaults.date,
@@ -139,9 +176,18 @@ export function reviewFromScan(
   draft: ScanDraft,
   warnings: readonly ScanWarning[],
   defaults: ReviewDefaults,
+  device?: DeviceReviewExtras,
 ): ReviewState {
   const currency = draft.currency;
-  let state: ReviewState = { ...baseState(defaults), currency, scanned: true };
+  let state: ReviewState = {
+    ...baseState(defaults),
+    currency,
+    scanned: true,
+    source: device === undefined ? 'server' : 'device',
+    checkLines: device === undefined ? [] : [...device.checkLines],
+    notes: device === undefined ? [] : [...device.notes],
+    suggestServer: device?.suggestServer ?? false,
+  };
   for (const [i, item] of draft.items.entries()) {
     state = newLine(state);
     const line = state.lines[state.lines.length - 1] as ReviewLine;
@@ -153,7 +199,7 @@ export function reviewFromScan(
     line.name = item.name;
     line.quantity = item.quantity > 1 ? String(item.quantity) : '';
     line.price = item.line_minor === 0 ? '' : amountToInputText(item.line_minor, currency);
-    line.warnings = own;
+    line.warnings = device?.checkItems.includes(i) ? [...own, 'item_check'] : own;
   }
   if (draft.discount_minor > 0) {
     state = newLine(state, 'discount');
@@ -190,6 +236,7 @@ export function editLine(
       if (change.name !== undefined) cleared.add('item_name_missing');
       if (change.quantity !== undefined) cleared.add('quantity_not_whole');
       if (change.price !== undefined) cleared.add('item_price_invalid');
+      if (change.name !== undefined || change.price !== undefined) cleared.add('item_check');
       return { ...l, ...change, warnings: l.warnings.filter((w) => !cleared.has(w)) };
     }),
   };
