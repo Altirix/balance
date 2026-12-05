@@ -1,5 +1,6 @@
 import type {
   AttachmentAddedPayload,
+  BudgetSetPayload,
   CategoryCreatedPayload,
   EntityType,
   EventBody,
@@ -98,6 +99,15 @@ export interface CategoryRecord extends RecordMeta {
   readonly archived: boolean;
 }
 
+/**
+ * Monthly budget of the group or of one category (F15-A4). The entity ID follows from the scope
+ * (I22), so one scope has one record. `cleared` is the tombstone; `budget.set` brings it back.
+ */
+export interface BudgetRecord extends RecordMeta {
+  readonly data: BudgetSetPayload;
+  readonly cleared: boolean;
+}
+
 /** Attachment metadata. `removed` is the tombstone; the object stays for rollback. */
 export interface AttachmentRecord extends RecordMeta {
   readonly data: AttachmentAddedPayload;
@@ -135,6 +145,7 @@ export interface RecordByType {
   readonly category: CategoryRecord;
   readonly attachment: AttachmentRecord;
   readonly batch: BatchRecord;
+  readonly budget: BudgetRecord;
 }
 
 /** Any entity record. */
@@ -178,6 +189,7 @@ export interface ProjectionState {
   readonly categories: RecordMap<CategoryRecord>;
   readonly attachments: RecordMap<AttachmentRecord>;
   readonly batches: RecordMap<BatchRecord>;
+  readonly budgets: RecordMap<BudgetRecord>;
   /** Every version of every entity, oldest first. */
   readonly history: Readonly<Record<string, readonly Revision[]>>;
   /** Batch events that wait for `import.committed`. The projection ignores them until then. */
@@ -208,6 +220,7 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     categories: {},
     attachments: {},
     batches: {},
+    budgets: {},
     history: {},
     stagedBatches: {},
     conflicts: [],

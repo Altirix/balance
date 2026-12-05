@@ -1,6 +1,7 @@
 import { EVENT_TYPES } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  budgetIdFor,
   computeBalances,
   defaultParticipants,
   isMemberActiveOn,
@@ -361,6 +362,23 @@ describe('one test for each event type', () => {
     const { log } = richGroup();
     log.add(IDS.attachment, body('attachment.removed'));
     expect(log.state.attachments[IDS.attachment]?.removed).toBe(true);
+  });
+
+  eventTest('budget.set', () => {
+    const { log } = richGroup();
+    const id = budgetIdFor(log.state, null);
+    log.add(id, body('budget.set', { category_id: null, amount: 80_000 }));
+    expect(log.state.budgets[id]).toMatchObject({ version: 1, cleared: false });
+    log.add(id, body('budget.set', { category_id: null, amount: 90_000 }));
+    expect(log.state.budgets[id]).toMatchObject({ version: 2, data: { amount: 90_000 } });
+  });
+
+  eventTest('budget.cleared', () => {
+    const { log } = richGroup();
+    const id = budgetIdFor(log.state, IDS.category);
+    log.add(id, body('budget.set', { category_id: IDS.category, amount: 5_000 }));
+    log.add(id, body('budget.cleared'));
+    expect(log.state.budgets[id]).toMatchObject({ version: 2, cleared: true });
   });
 
   eventTest('import.committed', () => {

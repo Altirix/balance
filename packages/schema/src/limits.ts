@@ -90,6 +90,13 @@ export const MAX_CATEGORY_NAME_LENGTH = 60;
 /** Largest length of a category icon key or emoji sequence. */
 export const MAX_CATEGORY_ICON_LENGTH = 32;
 
+/**
+ * Most custom categories of a group that are not archived (F15-A2). The categories screen stops at
+ * this number, so the category picker stays short. A client rule: the fold does not check it, so
+ * two devices offline can pass it a little. A chosen guard.
+ */
+export const MAX_CUSTOM_CATEGORIES = 30;
+
 /** Largest length of a stored payment handle value. */
 export const MAX_PAYMENT_HANDLE_LENGTH = 200;
 

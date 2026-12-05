@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { IsoDate, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import type { RecurringRecord } from '@balance/core';
 import { formatAmount } from '../../features/currency/format';
@@ -26,6 +26,7 @@ const MAX_DATE = `${MAX_YEAR}-12-31`;
 export function Recurring() {
   const ctx = useExpenseScreenContext();
   const location = useLocation();
+  const navigate = useNavigate();
   const [panel, setPanel] = useState<Panel>(null);
   const [resumeDate, setResumeDate] = useState('');
   const [dateError, setDateError] = useState(false);
@@ -33,6 +34,13 @@ export function Recurring() {
     (location.state as { notice?: string } | null)?.notice ?? null,
   );
   const [failed, setFailed] = useState(false);
+  const arrivedWithNotice = (location.state as { notice?: string } | null)?.notice !== undefined;
+
+  // The "saved" notice is shown once: drop it from the history entry, so that leaving and
+  // coming back (or going back to this entry) does not show it again.
+  useEffect(() => {
+    if (arrivedWithNotice) navigate(location.pathname + location.search, { replace: true });
+  }, [arrivedWithNotice, location.pathname, location.search, navigate]);
   const r = t.recurring;
 
   if (ctx === null) {

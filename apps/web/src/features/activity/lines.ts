@@ -1,4 +1,5 @@
 import type {
+  BudgetRecord,
   EntityRecord,
   ExpenseRecord,
   MemberRecord,
@@ -70,6 +71,7 @@ const LOG_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'recurring',
   'category',
   'attachment',
+  'budget',
 ]);
 
 /** Entity type of an event for the feed. A batch has no record to show, so it gives null. */
@@ -87,6 +89,7 @@ export function entityTypeIn(state: ProjectionState, id: string): EntityType | n
   if (state.recurring[id] !== undefined) return 'recurring';
   if (state.categories[id] !== undefined) return 'category';
   if (state.attachments[id] !== undefined) return 'attachment';
+  if (state.budgets[id] !== undefined) return 'budget';
   return null;
 }
 
@@ -108,9 +111,18 @@ export function entityLabel(type: EntityType, record: EntityRecord, ctx: LineCon
       return (record as { data: { title: string } }).data.title;
     case 'attachment':
       return (record as { data: { mime: string } }).data.mime;
+    case 'budget': {
+      const scope = (record as BudgetRecord).data.category_id;
+      return scope === null ? t.budget.groupName : categoryDisplay(ctx.state, scope).label;
+    }
     default:
       return '';
   }
+}
+
+/** Monthly budget amount, in the group currency. */
+function budgetAmountText(ctx: LineContext, record: BudgetRecord): string {
+  return formatAmount(record.data.amount, ctx.state.group?.data.base_currency ?? '');
 }
 
 function settlementAmountText(ctx: LineContext, s: SettlementRecord['data']): string {
@@ -156,6 +168,8 @@ export function createdLines(type: EntityType, record: EntityRecord, ctx: LineCo
     }
     case 'attachment':
       return [a.facts.file((record as { data: { mime: string } }).data.mime)];
+    case 'budget':
+      return [t.budget.activity.amount(budgetAmountText(ctx, record as BudgetRecord))];
     default:
       return genericFacts(record, ctx);
   }
@@ -361,8 +375,9 @@ function stateOf(record: EntityRecord): string {
     archived?: boolean;
     paused?: boolean;
     removed?: boolean;
+    cleared?: boolean;
   };
-  if (r.deleted === true || r.removed === true) return a.diff.stateDeleted;
+  if (r.deleted === true || r.removed === true || r.cleared === true) return a.diff.stateDeleted;
   if (r.archived === true) return a.diff.stateArchived;
   if (r.paused === true) return a.diff.statePaused;
   return a.diff.stateActive;
@@ -395,6 +410,12 @@ export function diffLines(
         );
       }
       if (!same(b.payment_handles, e.payment_handles)) lines.push(a.diff.handles);
+      break;
+    }
+    case 'budget': {
+      const was = budgetAmountText(ctx, before as BudgetRecord);
+      const now = budgetAmountText(ctx, after as BudgetRecord);
+      lines = was === now ? [] : [change(t.budget.activity.amountLabel, was, now)];
       break;
     }
     default:

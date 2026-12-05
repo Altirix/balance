@@ -11,6 +11,7 @@ import {
   rollbackBatch,
   stageBatchEvent,
 } from './batch';
+import { applyBudgetEvent } from './budget';
 import { applyCategoryEvent } from './category';
 import { applyExpenseEvent } from './expense';
 import { applyGroupEvent } from './group';
@@ -30,7 +31,9 @@ function checkGroup(state: ProjectionState, event: AppliedEvent): void {
 }
 
 function checkEntity(state: ProjectionState, event: AppliedEvent): void {
-  if (CREATE_EVENT_TYPES.has(event.type) || closesOpenBatch(state, event)) {
+  // The first `budget.set` of a scope creates the budget, so it is checked like a create.
+  const firstBudgetSet = event.type === 'budget.set' && !(event.entity_id in state.budgets);
+  if (CREATE_EVENT_TYPES.has(event.type) || closesOpenBatch(state, event) || firstBudgetSet) {
     const existing = findEntityType(state, event.entity_id);
     if (existing !== undefined) {
       throw new ProjectionError('ENTITY_EXISTS', `${existing} ${event.entity_id} exists`, event.id);
@@ -98,6 +101,9 @@ function dispatch(state: ProjectionState, event: AppliedEvent): ProjectionState 
     case 'attachment.added':
     case 'attachment.removed':
       return applyAttachmentEvent(state, event);
+    case 'budget.set':
+    case 'budget.cleared':
+      return applyBudgetEvent(state, event);
     case 'import.committed':
       return commitBatch(state, event, applyDirect);
     case 'entity.rolled_back':

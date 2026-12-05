@@ -77,7 +77,15 @@ function fullLog() {
     payload: { name: 'Ben', payment_handles: [{ provider: 'paypal', value: 'ben@example.com' }] },
     ts: day(21, '12'),
   });
-  expect_('Ana updated Ben');
+  expect_('Ana changed the payment details of Ben');
+  log.add({
+    type: 'member.updated',
+    entity_type: 'member',
+    entity_id: log.id('Ana'),
+    payload: { name: 'Ana', payment_handles: [{ provider: 'paypal', value: 'ana@example.com' }] },
+    ts: '2025-11-21T12:30:00.000Z',
+  });
+  expect_('Ana changed their payment details');
   log.add({
     type: 'member.period_changed',
     entity_type: 'member',

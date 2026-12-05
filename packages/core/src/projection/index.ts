@@ -16,6 +16,7 @@ export type {
   AppliedEventOf,
   AttachmentRecord,
   BatchRecord,
+  BudgetRecord,
   CategoryRecord,
   ConflictNotice,
   EntityRecord,

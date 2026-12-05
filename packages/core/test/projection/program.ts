@@ -1,5 +1,6 @@
 import fc from 'fast-check';
-import { allocate, type ProjectionState } from '../../src/index';
+import { DEFAULT_CATEGORIES } from '@balance/schema';
+import { allocate, budgetIdFor, type ProjectionState } from '../../src/index';
 import {
   body,
   expensePayload,
@@ -26,7 +27,7 @@ export interface Step {
 export function steps(max = 30): fc.Arbitrary<Step[]> {
   return fc.array(
     fc.record({
-      op: fc.nat({ max: 17 }),
+      op: fc.nat({ max: 19 }),
       a: fc.nat({ max: 1000 }),
       b: fc.nat({ max: 1000 }),
       amount: fc.integer({ min: -50_000, max: 50_000 }),
@@ -223,10 +224,20 @@ export function runProgram(
       }
       case 8:
       case 9: {
-        const ids = [...expenses, ...settlements, ...members];
+        const budgets = Object.keys(st.budgets);
+        const categories = Object.keys(st.categories);
+        const ids = [...expenses, ...settlements, ...members, ...budgets, ...categories];
         const id = pick(ids, s.b);
         if (id === undefined) break;
-        const type = st.expenses[id] ? 'expense' : st.settlements[id] ? 'settlement' : 'member';
+        const type = st.expenses[id]
+          ? 'expense'
+          : st.settlements[id]
+            ? 'settlement'
+            : st.budgets[id]
+              ? 'budget'
+              : st.categories[id]
+                ? 'category'
+                : 'member';
         const target = pick(
           (st.history[id] ?? []).filter((r) => r.direct),
           s.a,
@@ -362,6 +373,32 @@ export function runProgram(
             receiptExpense(total, payer, participants, itemIds, s.b, s.flag ? 2 : null),
           ),
         );
+        break;
+      }
+      case 18: {
+        // Custom categories: add, rename, archive.
+        const c = pick(Object.keys(st.categories), s.b);
+        if (c && s.flag) add(c, body('category.archived'), stale);
+        else if (c && s.a % 2 === 0) {
+          add(c, body('category.updated', { name: `Cat ${s.a}`, icon: 'paw' }), stale);
+        } else
+          add(fresh(KIND.entity), body('category.created', { name: `C${counter}`, icon: 'paw' }));
+        break;
+      }
+      case 19: {
+        // Budgets of the group, a default category, or a custom one. Some come from a device that
+        // saw no budget yet (base version 0), so two first sets of one scope meet (D07).
+        const custom = pick(Object.keys(st.categories), s.a);
+        const scope =
+          s.b % 3 === 0 ? null : s.b % 3 === 1 ? (DEFAULT_CATEGORIES[0]?.entityId ?? null) : custom;
+        if (scope === undefined) break;
+        const id = budgetIdFor(st, scope);
+        const old = s.a % 3 === 0 ? { baseVersion: 0 } : {};
+        if (s.flag && st.budgets[id] !== undefined) add(id, body('budget.cleared'), old);
+        else {
+          const value = Math.abs(amount);
+          add(id, body('budget.set', { category_id: scope, amount: value }), old);
+        }
         break;
       }
       default: {

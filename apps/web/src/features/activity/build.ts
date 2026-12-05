@@ -170,8 +170,15 @@ function describe(
       return out(s.groupUpdated(who), diff());
     case 'member.added':
       return out(s.memberAdded(e.payload.name), created());
-    case 'member.updated':
-      return out(s.memberUpdated(who, labelOf()), diff());
+    case 'member.updated': {
+      const lines = diff();
+      const own = e.author_member_id !== null && String(e.author_member_id) === String(e.entity_id);
+      // Only the payment details changed: say so, and say whose they are (security relevant).
+      if (lines.length === 1 && lines[0] === a.diff.handles) {
+        return out(own ? s.paymentDetailsOwn(who) : s.paymentDetailsOther(who, labelOf()), lines);
+      }
+      return out(own ? s.memberUpdatedOwn(who) : s.memberUpdated(who, labelOf()), lines);
+    }
     case 'member.period_changed':
       return out(s.memberPeriod(who, labelOf()), diff());
     case 'member.archived':
@@ -226,6 +233,10 @@ function describe(
       return out(s.categoryEdited(who, labelOf()), diff());
     case 'category.archived':
       return out(s.categoryArchived(who, labelOf()), diff());
+    case 'budget.set':
+      return out(t.budget.activity.set(who, labelOf()), diff());
+    case 'budget.cleared':
+      return out(t.budget.activity.cleared(who, labelOf()), diff());
     case 'attachment.added':
       return out(
         s.attachmentAdded(who, ownerTitle(ctx, e.payload.owner_type, e.payload.owner_id)),

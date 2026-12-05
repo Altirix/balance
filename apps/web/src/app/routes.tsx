@@ -26,6 +26,9 @@ import { lazyScreen } from './lazy';
 const Activity = lazyScreen(() =>
   import('../screens/activity/Activity').then((m) => ({ default: m.Activity })),
 );
+const Categories = lazyScreen(() =>
+  import('../screens/categories').then((m) => ({ default: m.Categories })),
+);
 const DeletedView = lazyScreen(() =>
   import('../screens/activity/DeletedView').then((m) => ({ default: m.DeletedView })),
 );
@@ -120,6 +123,7 @@ export const routes: RouteObject[] = [
           { path: '/more', element: <More /> },
           { path: '/more/members', element: <Members /> },
           { path: '/more/presets', element: <Presets /> },
+          { path: '/more/categories', element: <Categories /> },
           { path: '/more/presets/:presetId', element: <PresetEditor /> },
           { path: '/more/recurring', element: <Recurring /> },
           { path: '/more/recurring/:billId', element: <RecurringEditor /> },

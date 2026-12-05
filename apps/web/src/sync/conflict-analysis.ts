@@ -52,7 +52,7 @@ const RATE_CONFIRMATIONS: ReadonlySet<string> = new Set([
 export const MERGING_EVENT_TYPES: ReadonlySet<string> = new Set(['expense.items_assigned']);
 
 /** Status fields that hide an entity when true. */
-const HIDING_FIELDS = ['deleted', 'removed', 'archived'] as const;
+const HIDING_FIELDS = ['deleted', 'removed', 'archived', 'cleared'] as const;
 
 type Flat = Record<string, unknown>;
 

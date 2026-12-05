@@ -57,6 +57,13 @@
       "when": 1796429368019,
       "tag": "0007_group_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796489388313,
+      "tag": "0008_budget_entity",
+      "breakpoints": true
     }
   ]
 }
