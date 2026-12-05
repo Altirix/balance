@@ -11,6 +11,7 @@ import { wholeMonthOf } from '../src/features/budget';
 import {
   categoryNameProblem,
   categoryOptions,
+  quickCategoryIds,
   DEFAULT_CUSTOM_ICON,
 } from '../src/features/categories';
 import { dateInZone } from '../src/group/events';
@@ -62,6 +63,37 @@ describe('category helpers', () => {
     expect(kept.at(-1)).toMatchObject({ id: old, archived: true });
   });
 
+  it('pick the quick categories: the latest ones of the member, then the first defaults', () => {
+    const expense = (id: string, date: string, cat: string, payer: string, deleted = false) => ({
+      id,
+      lastSeq: 1,
+      deleted,
+      data: { expense_date: date, category_id: cat, payers: [{ member_id: payer }] },
+    });
+    const food = categoryById('food').entityId;
+    const rent = categoryById('rent').entityId;
+    const withExpenses = {
+      ...state,
+      expenses: {
+        a: expense('a', '2026-01-01', food, 'me'),
+        b: expense('b', '2026-02-01', live, 'me'),
+        c: expense('c', '2026-03-01', rent, 'other'),
+        d: expense('d', '2026-04-01', rent, 'me', true),
+        e: expense('e', '2026-05-01', old, 'me'),
+        f: expense('f', '2026-02-02', live, 'me'),
+      },
+    } as unknown as Pick<ProjectionState, 'categories' | 'expenses'>;
+    const options = categoryOptions(withExpenses, old);
+    const ids = quickCategoryIds(withExpenses, 'me', options, 4);
+    // Newest first, each once; the archived and deleted ones and other members' are skipped.
+    expect(ids.slice(0, 2)).toEqual([live, food]);
+    expect(ids).toHaveLength(4);
+    expect(ids).not.toContain(old);
+    // Nobody's history: the first defaults.
+    const none = quickCategoryIds({ expenses: {} }, 'me', options, 3);
+    expect(none).toEqual(options.slice(0, 3).map((o) => o.id));
+  });
+
   it('refuse a name that a default or a live custom category has', () => {
     expect(categoryNameProblem('food', state, null)).toBe('duplicate');
     expect(categoryNameProblem(' pets ', state, null)).toBe('duplicate');
@@ -104,6 +136,7 @@ describe('categories screen', () => {
     expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 
     await router.navigate('/group/add');
+    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
     expect(await screen.findByRole('radio', { name: 'Animals' })).toBeInTheDocument();
 
     await router.navigate('/more/categories');
@@ -114,6 +147,7 @@ describe('categories screen', () => {
     expect(within(archived).getByText(/Animals/)).toBeInTheDocument();
 
     await router.navigate('/group/add');
+    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
     await screen.findByRole('radio', { name: 'Food' });
     expect(screen.queryByRole('radio', { name: 'Animals' })).not.toBeInTheDocument();
   });

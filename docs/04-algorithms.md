@@ -213,15 +213,18 @@ flowchart TD
 | Assignees | Member list, may be empty | Empty while members still assign: the expense is an open receipt (section 3.5). |
 | Assignment weight | Integer, default 1 | A member who had 2 of 3 beers gets weight 2. |
 | Discount | Integer >= 0 | Receipt-level discount. Spread in proportion to `s(m)`. |
-| Tax | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
+| Tax | Integer >= 0 | The whole tax of the receipt. The part in tax groups follows the lines (section 3.11). The rest, the untyped tax, is spread in proportion to `s(m)` (D21). |
 | Tax included | Boolean | If true, prices already contain tax. The tax line is shown, not added, not spread. |
+| Tax code of a line | 1 to 4 letters or digits, optional | Puts the line in the tax group with that code (section 3.11). |
+| Tax groups | Up to 8, optional | Code, optional rate, and tax amount of each code (section 3.11). Absent: as before. |
+| Coupon of a line | Integer > 0, optional | Display only. Already taken off the price. List price = price + coupon. |
 | Service | Integer >= 0, optional | Service charge. Spread in proportion to `s(m)`. Absent in events from before the service field existed means 0. |
 | Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
 | Total | Integer > 0 | `sum(prices) - discount + tax + service + tip` (tax term is 0 if tax included) (I14). |
 
 | Rule | Value |
 |---|---|
-| Proportional base | Discount, tax, service, and tip all use `s(m)`, the item subtotal of each member. |
+| Proportional base | Discount, untyped tax, service, and tip all use `s(m)`, the item subtotal of each member. Tax of a group follows its lines (section 3.11). |
 | Separate allocation | Each adjustment line has its own `allocate()` call. The UI shows each part for each member. |
 | Tie-break | Equal remainders: lower member ID first (G5), as in every `allocate()` call. |
 | Fairness bound | Each member part of each adjustment differs from `amount x s(m) / sum(s)` by less than 1 minor unit (P2). |
@@ -367,14 +370,17 @@ sequenceDiagram
 | `receiptDraftFromScan(scan, { newItemId, negativeLines })` | Scan draft to receipt draft. Each line gets a new item ID and no member. Negative lines go to the receipt discount by default, or stay as lines with `negativeLines: 'lines'`. |
 | `checkReceiptTotal(draft)`, `resolveReceiptTotal(draft, fix, opts)` | Total mismatch (section 3.6). |
 | `buildReceiptExpense(draft, options)` | Full `expense.created` payload, open or counted, in any currency. |
-| `receiptAssignView(inputs, memberIds)` | Live totals for each member, open lines, the open part, `counts`, `saveError`. |
+| `receiptAssignView(inputs, memberIds)` | Live totals for each member, open lines, the open part, `counts`, `saveError`. Also net, tax, and total of each member, line, and tax group (section 3.11). |
+| `scanTaxWarnings(draft)` | Tax checks of a scan draft, for both readers (section 3.11). |
+| `inferTaxMode`, `inferTaxCodes`, `attachCoupon` | Reader helpers: prices with or before tax, a code that could not be read, a coupon line on its item (section 3.11). |
+| `parseTaxRate`, `taxFromRate`, `normalizeTaxRate`, `normalizeTaxCode`, `allocateByPrice` | Rates as decimal text, tax from a rate, cleaning, the line share of a group tax. |
 | `unassignedReceiptLines(inputs)` | Lines with no member. |
 | `toggleItemMember`, `setItemMembers`, `splitUnassignedAmong` | Rows for a tap, for a full member set, for "split the rest". |
 | `itemsAssignedBodies(expense, rows)` | Event bodies, cut at 400 rows. The caller adds the envelope. |
 | `applyItemAssignments(data, rows)` | The fold rule, for previews. |
 | `diffItemAssignments`, `assignmentSessions` | Activity log lines. |
 
-The scan draft input type `ReceiptScanInput` is plain data in core. It matches the API scan draft (`ScanDraft` in `packages/schema/src/scan.ts`): items with `name`, `quantity`, `line_minor`, and `tax_minor`, `tip_minor`, `discount_minor`, `total_minor`, `currency`.
+The scan draft input type `ReceiptScanInput` is plain data in core. It matches the API scan draft (`ScanDraft` in `packages/schema/src/scan.ts`). Items have `name`, `quantity`, `line_minor`, `tax_code`, and `coupon_minor`. The receipt has `currency`, `tax_minor`, `tip_minor`, `discount_minor`, and `total_minor`. Optional: `tax_groups`, `item_count`, `savings_minor`.
 
 ### 3.10 Receipt text parser (on-device scan, D33)
 
@@ -487,6 +493,141 @@ Check: 1525 - 100 + 114 = 1539, so the tax is added on top: `tax_included` is fa
 | `non-receipt`, `empty` | No receipt | No items, `no_items` and `total_missing` |
 
 Property tests render random receipts in 4 layouts: inline, quantity inline, quantity row below, and boxes in random order. They add OCR noise of the tolerated classes. The parser reads back the same items and total. Other property tests check that no text throws and that the time stays linear.
+
+### 3.11 Tax codes and tax groups
+
+Many receipts print a tax code after each price and a tax table at the end. Costco UK prints `A` (VAT 20%) or `Z` (0%) on each line. Its table gives the net and the VAT of each code. A US receipt marks taxable lines with `T` and prints one sales tax line. A member who took only zero-rated or non-taxable lines must pay no tax.
+
+| Data | Where | Rule |
+|---|---|---|
+| `tax_code` | Each line of the item split, optional | 1 to 4 upper-case letters or digits. It must name a group (`ITEM_TAX_CODE_UNKNOWN`). |
+| `coupon` | Each line, optional | Display only. The price is already after the coupon. |
+| `tax_groups` | Item split inputs, optional, at most 8 (`MAX_RECEIPT_TAX_GROUPS`) | `{ code, rate?, amount }`. Each code once (`ITEM_TAX_GROUP_DUPLICATE`). |
+| `amount` | Each group | Tax of the group in minor units, as printed. It is the truth. |
+| `rate` | Each group, optional | Percent as decimal text: `20`, `8.875`. 0 to 100, at most 4 decimals. Display and checks only. |
+| `tax` | Item split inputs | Still the whole tax. I14 is unchanged. Group amounts sum to at most `tax` (`ITEM_TAX_GROUPS_EXCEED_TAX`). |
+| Untyped tax | Derived | `tax - sum(group amounts)`. |
+
+| Rule | Value |
+|---|---|
+| Line tax | The amount of a group is shared over the lines with its code in proportion to their prices, with `allocate()`. Ties go to the earlier line. |
+| Coupon line with a code | A negative line lowers the base of its group. The negative lines together get `-round(T x Q / N)` (half up; `Q` their size, `N` the group sum), shared by size. The positive lines get `T` plus that amount, by price. The parts sum to `T`. |
+| Group with tax | Its lines must sum above 0 (`ITEM_TAX_GROUP_EMPTY`). |
+| Line tax to members | The tax of a line follows its assignees by their weights, like its price (`allocate()` with the same weights). |
+| Untyped tax | Spread over the item subtotals of the lines with no code. When those lines carry no value, over all subtotals. |
+| Prices before tax | A member pays items, discount, line taxes, untyped tax, service, and tip. |
+| Prices include tax (`tax_included`) | Nothing is added. The same parts are computed for display: the tax inside each line and each member. |
+| Receipt discount | Not part of any tax base. Tax amounts come from the receipt, so the receipt discount is spread over `s(m)` as before. A coupon on a line lowers the line price and so its group base. |
+| Old events | Without `tax_groups` and codes, every line is untyped, so the rule is exactly the rule before (property test against a frozen copy). An empty `tax_groups` is the same. |
+| Open receipt (I21) | Unchanged, with one more case: a member whose share would fall below 0 (a coded coupon line with its negative tax) keeps the receipt open. |
+| Shares | Sum to the amount, always (I04). |
+
+#### Telling prices with tax from prices before tax
+
+`inferTaxMode` decides. The sums go first, the receipt or the model only after.
+
+| Step | Test | Result |
+|---|---|---|
+| 1 | Every group has a printed net, and the lines (after coupons) equal the sum of nets | Tax on top |
+| 1 | Lines equal nets plus tax | Prices include tax |
+| 2 | Lines minus discount plus service and tip, plus tax, equal the printed total | Tax on top |
+| 2 | That base equals the printed total | Prices include tax |
+| 3 | The receipt or the model said it | As said |
+| Fix | Tax on top and the total read equals the base (the "total excl. VAT" line was read) | Total becomes base plus tax, warning `total_excludes_tax` |
+
+#### Draft rules (`receiptDraftFromScan`)
+
+| Rule | Value |
+|---|---|
+| Codes | Cleaned (`normalizeTaxCode`). A code that names no group is dropped: the line is untyped. |
+| Coupons | With `negativeLines: 'coupons'`, a negative line goes on the line just before it when the codes match or one is missing and the coupons stay at most the list price. The item takes the coupon code when it has none. Others go to the receipt discount. A scan draft already carries `coupon_minor`. |
+| Missing code | `inferTaxCodes`: when one group falls short and the lines with no code fill the gap exactly, they get its code. Else one such line gets the code of the one group whose gap equals its amount. |
+| Group amount | The printed tax, else `taxFromRate` of the group lines (half away from zero). |
+| Tax | The sum of the groups when every line has a code or the sum is larger than the printed tax. Else the printed tax: the rest is untyped. |
+| Empty group | A group whose lines do not sum above 0 is dropped. Its tax becomes untyped. |
+
+#### Scan warnings (`scanTaxWarnings`)
+
+| Code | When |
+|---|---|
+| `tax_code_unknown` | An item code that no group names (only when there are groups) |
+| `tax_groups_mismatch` | The group taxes do not sum to `tax_minor`. Has `difference_minor`. |
+| `tax_rate_mismatch` | Rate times net differs from the printed tax by more than rounding: half a minor unit for each line of the group, at least 1 |
+| `tax_group_net_mismatch` | The lines of a code do not sum to the printed net (plus the tax when included) |
+| `tax_group_empty` | A group with tax and no line value |
+| `tax_code_inferred` | A missing code was told from the table (reader warning) |
+| `total_excludes_tax` | The total read was before tax (reader warning) |
+| `item_count_mismatch` | Quantities do not sum to the printed item count |
+| `savings_mismatch` | Coupons plus discount differ from the printed savings. Has `difference_minor`. |
+
+#### Worked example: Costco UK (GBP, prices before VAT)
+
+The receipt has 56 printed lines: 45 items and 11 coupons. The VAT code of the eggs line was cut off at the paper edge. The table: `A 20.00%` net 163.74, VAT 32.74; `Z 0.00%` net 258.27, VAT 0.00. Total excl. VAT 422.01. Total incl. VAT 454.75. Test: `packages/core/test/receipt/tax.test.ts`.
+
+| Step | Result |
+|---|---|
+| Mode | Lines after coupons 42201 = nets 16374 + 25827, so VAT goes on top |
+| Coupons | 11 coupons go on their items: `PITD MEDJOOL DATE` 899, coupon 450, price 449, code Z |
+| Eggs | Group Z falls 999 short; the eggs line is 999, so it gets Z |
+| Groups | A amount 3274, Z amount 0. Tax 3274. Total 45475 matches |
+
+VAT of the A lines (3274 over the 14 A lines, sum 16374):
+
+| Line | Price after coupon | Exact share | VAT |
+|---|---|---|---|
+| KS TRIP SATIN 10X4 | 1649 | 329.72 | 329 |
+| PURINA ONE 7.5KG | 2499 | 499.68 | 499 |
+| COMFORT PURE 160W | 479 | 95.78 | 96 |
+| RUBICON SPRK GUAVA | 999 | 199.75 | 200 |
+| OLD JAMAICA 24X330 (coupon 200) | 599 | 119.77 | 120 |
+| OLD JAMAICA 24X330 (coupon 200) | 599 | 119.77 | 120 |
+| KS JUICE 40/200ML | 1299 | 259.74 | 260 |
+| KS ROLL TOWEL 12PK | 1789 | 357.71 | 357 |
+| KS LIQ NONBIO 178W | 899 | 179.76 | 180 |
+| FUR BODY PILLOW (coupon 900) | 999 | 199.75 | 200 |
+| SKIN1004 CENTELLA (coupon 500) | 1499 | 299.73 | 300 |
+| PORK KNUCKLE | 667 | 133.37 | 133 |
+| KS MIXED NUTS&MACS | 1399 | 279.73 | 280 |
+| ORAL B 3D 6 X 75ML | 999 | 199.75 | 200 |
+| Sum | 16374 | 3274 | 3274 |
+
+The floors sum to 3264 and leave 10 units. They go to the 10 largest remainders. Only Trip Satin (0.72), Roll Towel (0.71), Purina (0.68), and Pork Knuckle (0.37) get no extra unit.
+
+Members: Ana takes the A lines but Oral B and the towels. Ben takes only meat (all Z). Cy takes the other Z lines and Oral B. Ana and Cy share the towels (weights 1 and 1).
+
+| Member | Net | VAT | Share |
+|---|---|---|---|
+| Ana | 14481 | 2896 | 17377 |
+| Ben | 11699 | 0 | 11699 |
+| Cy | 16021 | 378 | 16399 |
+| Sum | 42201 | 3274 | 45475 |
+
+Towels: price 1789 gives Ana 895 and Cy 894. VAT 357 gives Ana 179 and Cy 178 (lower member ID first). Ben pays no VAT.
+
+#### Worked example: US sales tax (USD, 8.875% on taxable lines)
+
+| Line | Code | Price | Tax | Member |
+|---|---|---|---|---|
+| Paper towels | T | 1299 | 115 | Ana |
+| Milk | none | 349 | 0 | Ana |
+| Bread | none | 299 | 0 | Ben |
+| Apples | none | 450 | 0 | Ben |
+| Detergent | T | 899 | 80 | Cy |
+
+Group T: rate 8.875, no printed amount, so `taxFromRate(2198, '8.875')` = 195.07, rounded 195. Shared by price: 115.24 and 79.76 give 115 and 79, and the last unit goes to the larger remainder (Detergent). Shares: Ana 1763, Ben 749, Cy 979, sum 3491 = 3296 + 195.
+
+#### What a reader must produce (`ScanDraft`)
+
+| Field | Content |
+|---|---|
+| `items[].line_minor` | The printed list price, never negative |
+| `items[].coupon_minor` | Coupons printed right under the item, positive. The amount to split is `line_minor - coupon_minor`. |
+| `items[].tax_code` | The printed code, cleaned. Absent when unreadable. |
+| `tax_groups[]` | One row of the tax table for each code: `code`, `rate` (percent text), `net_minor`, `tax_minor`. Each value optional, but a row has a rate or a tax. A US receipt with one tax line and flagged lines gives one row with that code. |
+| `tax_included` | From `inferTaxMode`. Absent when it cannot be told. |
+| `total_minor` | The amount paid, with tax |
+| `item_count`, `savings_minor` | As printed, for the checks |
+| Warnings | The reader's own, then `scanTaxWarnings(draft)` |
 
 ---
 

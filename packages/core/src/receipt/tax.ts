@@ -319,8 +319,7 @@ export function scanTaxWarnings(draft: ScanDraft): ScanWarning[] {
     if (count !== draft.item_count) warnings.push({ code: 'item_count_mismatch' });
   }
   if (draft.savings_minor !== undefined) {
-    const saved =
-      draft.items.reduce((n, i) => n + (i.coupon_minor ?? 0), 0) + draft.discount_minor;
+    const saved = draft.items.reduce((n, i) => n + (i.coupon_minor ?? 0), 0) + draft.discount_minor;
     if (saved !== draft.savings_minor) {
       const difference = draft.savings_minor - saved;
       warnings.push(

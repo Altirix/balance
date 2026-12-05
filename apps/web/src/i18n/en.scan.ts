@@ -235,6 +235,18 @@ export const scan = {
     currency_unknown: 'The scan could not tell the currency. Check it.',
     tax_included_unknown: 'The receipt does not say if the prices include tax. Check the switch.',
     item_amount_outlier: 'This price is far above the other lines. Check it against the receipt.',
+    tax_code_unknown:
+      'This line has a tax code that the tax table does not list. It shares the other tax.',
+    tax_groups_mismatch: 'The tax table does not add up to the tax. Check the tax amounts.',
+    tax_rate_mismatch: 'A tax amount does not match its rate. Check the tax table.',
+    tax_group_net_mismatch:
+      'The lines of one tax code do not add up to the tax table. Check the codes.',
+    tax_group_empty:
+      'The tax table lists a code that no line has. Its tax is shared over all lines.',
+    tax_code_inferred: 'The tax code of this line was not readable. The tax table gave it.',
+    total_excludes_tax: 'The total read was before tax. The tax was added to it.',
+    item_count_mismatch: 'The number of items differs from the count on the receipt.',
+    savings_mismatch: 'The coupons differ from the savings on the receipt.',
     amount_invalid: (field: string | null) =>
       field === null
         ? 'The scan could not read an amount. Check the receipt.'

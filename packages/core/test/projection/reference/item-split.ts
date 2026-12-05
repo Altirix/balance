@@ -121,8 +121,7 @@ export function referenceReceipt(inputs: ItemInputs): ReferenceReceipt {
   const tip = spread(inputs.tip, ids, s);
   const shares = ids.map((member_id, k) => {
     const tax = inputs.tax_included ? 0 : (coded.get(member_id) ?? 0) + (rest[k] ?? 0);
-    const amount =
-      (s[k] ?? 0) + (discount[k] ?? 0) + tax + (service[k] ?? 0) + (tip[k] ?? 0);
+    const amount = (s[k] ?? 0) + (discount[k] ?? 0) + tax + (service[k] ?? 0) + (tip[k] ?? 0);
     return { member_id, amount: amount === 0 ? 0 : amount };
   });
   if (shares.some((l) => l.amount < 0)) return { open: true, shares: [] };

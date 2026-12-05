@@ -7,7 +7,7 @@
  */
 
 /** One item or coupon line of a receipt. */
-export interface ReceiptLine {
+export interface LayoutLine {
   /** Item name as printed (cleaned). Empty when no name row was read. */
   readonly name: string;
   /** The shop's item number printed with the line (digits only, at most 8), or null. */
@@ -40,7 +40,7 @@ export interface ReceiptLine {
 }
 
 /** One row of a printed tax summary table ("A 20.00% 163.74 32.74"). */
-export interface TaxGroup {
+export interface LayoutTaxGroup {
   /** The code letter of the group, or null when it was not read. */
   readonly code: string | null;
   /** Rate in basis points (20.00% is 2000), or null. */
@@ -53,7 +53,7 @@ export interface TaxGroup {
 }
 
 /** The totals block of a receipt. Every field is null when it was not read. */
-export interface ReceiptTotals {
+export interface LayoutTotals {
   /** The amount to pay, tax included ("TOTAL (INCL VAT)", "TOTAL"). */
   readonly totalMinor: number | null;
   /** The total before tax ("TOTAL (EXCL VAT)"). */
@@ -68,14 +68,14 @@ export interface ReceiptTotals {
   readonly savingsMinor: number | null;
   /** The printed count of coupons ("11 Coupon(s)"). */
   readonly couponCount: number | null;
-  readonly taxGroups: readonly TaxGroup[];
+  readonly taxGroups: readonly LayoutTaxGroup[];
 }
 
 /** What the reader got from one photo. */
 export interface ReceiptLayoutPage {
   /** Item and coupon lines, top to bottom. */
-  readonly lines: readonly ReceiptLine[];
-  readonly totals: ReceiptTotals;
+  readonly lines: readonly LayoutLine[];
+  readonly totals: LayoutTotals;
   /** True when the page shows the end of the item list (a total, payment, or tax table). */
   readonly hasEnd: boolean;
   /** Count of rows read as tax-coded item rows: tells whether the layout fits the receipt. */
@@ -139,7 +139,7 @@ export interface ReceiptLayoutWarning {
 }
 
 /** One check of the lines against the printed numbers. */
-export interface ReceiptCheck {
+export interface LayoutCheck {
   readonly name:
     | 'items_sold'
     | 'total'
@@ -155,20 +155,20 @@ export interface ReceiptCheck {
 }
 
 /** Result of the checks. */
-export interface ReceiptCheckResult {
+export interface LayoutCheckResult {
   /** The lines after the repairs (doubtful lines that were dropped are gone). */
-  readonly lines: readonly ReceiptLine[];
+  readonly lines: readonly LayoutLine[];
   /**
    * True when the line prices include the tax (the lines add up to the amount paid), false when
    * the tax is added on top (the lines add up to the total before tax). Null when unknown.
    */
   readonly pricesIncludeTax: boolean | null;
-  readonly checks: readonly ReceiptCheck[];
+  readonly checks: readonly LayoutCheck[];
   readonly warnings: readonly ReceiptLayoutWarning[];
 }
 
 /** How two photos join. */
-export interface ReceiptSeam {
+export interface LayoutSeam {
   /** Page above and page below (input indexes). */
   readonly above: number;
   readonly below: number;
@@ -178,9 +178,9 @@ export interface ReceiptSeam {
 }
 
 /** Result of `mergeReceiptPages`. */
-export interface MergedReceipt extends ReceiptCheckResult {
-  readonly totals: ReceiptTotals;
+export interface MergedReceipt extends LayoutCheckResult {
+  readonly totals: LayoutTotals;
   /** Input page indexes, top of the receipt first. */
   readonly order: readonly number[];
-  readonly seams: readonly ReceiptSeam[];
+  readonly seams: readonly LayoutSeam[];
 }

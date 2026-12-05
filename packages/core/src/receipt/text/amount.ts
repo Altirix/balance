@@ -141,13 +141,17 @@ function suffixLength(s: string): { length: number; code: string | null } {
   return { length: 0, code: null };
 }
 
-/** What may follow the digits in one word: nothing, `-`, or one flag letter, `*`, or `#`. */
+/** What may follow the digits in one word: nothing, `-`, one flag letter, `*`, or `#`, or `-` and a flag. */
 function suffixOk(rest: string): { ok: boolean; negative: boolean } {
   let s = rest;
   let negative = false;
   if (s.endsWith('-')) {
     negative = true;
     s = s.slice(0, -1);
+  } else if (s.length === 2 && s[0] === '-') {
+    // `4.50-Z`: a minus, then the tax code.
+    negative = true;
+    s = s.slice(1);
   }
   if (s === '' || s === '**') return { ok: true, negative };
   if (s.length === 1 && (isLetter(s) || s === '*' || s === '#')) return { ok: true, negative };

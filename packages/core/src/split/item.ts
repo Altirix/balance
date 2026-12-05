@@ -409,9 +409,7 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   const untypedParts = spreadOver(plan.untyped, untypedBase);
   const serviceParts = spread(service);
   const tipParts = spread(tip);
-  const memberTax = memberIds.map(
-    (id, i) => (codedTax.get(id) ?? 0) + (untypedParts[i] as number),
-  );
+  const memberTax = memberIds.map((id, i) => (codedTax.get(id) ?? 0) + (untypedParts[i] as number));
   const taxAdded = taxIncluded ? 0 : tax;
 
   const members = memberIds.map((id, i) => ({

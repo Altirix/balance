@@ -1,4 +1,5 @@
 import type { ScanDraft, ScanWarningCode } from '@balance/schema';
+import type { ReceiptLayoutPage } from './layout-types';
 
 /*
  * Types of the receipt text parser (D33, 04 Algorithms section 3.10). The parser reads the text
@@ -88,4 +89,10 @@ export interface ReceiptTextResult {
   readonly confidence: ReceiptTextConfidence;
   /** For each draft item, the input line indexes it came from. */
   readonly item_lines: readonly (readonly number[])[];
+  /**
+   * The same text read by the coded item layout reader: lines with their item number, tax code,
+   * and coupon link, and the totals block with the tax table. For several photos of one receipt,
+   * give these pages to `mergeReceiptPages`.
+   */
+  readonly layout: ReceiptLayoutPage;
 }

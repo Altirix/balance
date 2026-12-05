@@ -1,12 +1,12 @@
-import { checkReceipt, type ReceiptCheckOptions } from './checks';
+import { checkReceiptLayout, type LayoutCheckOptions } from './checks';
 import type {
   MergedReceipt,
   ReceiptLayoutPage,
   ReceiptLayoutWarning,
-  ReceiptLine,
-  ReceiptSeam,
-  ReceiptTotals,
-  TaxGroup,
+  LayoutLine,
+  LayoutSeam,
+  LayoutTotals,
+  LayoutTaxGroup,
 } from './layout-types';
 
 /*
@@ -25,7 +25,7 @@ import type {
  */
 
 /** Similarity of two lines needed for a match. */
-const MATCH_MIN = 2.5;
+export const LINE_MATCH_MIN = 2.5;
 /** Penalty of a line that one photo has inside an overlap and the other has not. */
 const GAP = 1.5;
 /** Penalty of a line cut at the edge of a photo. */
@@ -92,8 +92,8 @@ function oneDigitOff(a: number, b: number): boolean {
   return diff === 1;
 }
 
-/** Similarity of two lines from two photos. A match needs `MATCH_MIN`. */
-export function lineSimilarity(a: ReceiptLine, b: ReceiptLine): number {
+/** Similarity of two lines from two photos. A match needs `LINE_MATCH_MIN`. */
+export function lineSimilarity(a: LayoutLine, b: LayoutLine): number {
   if (a.lineMinor < 0 !== b.lineMinor < 0) return -4;
   let s = 0;
   const amounts = [a.lineMinor, ...(a.altLineMinor === null ? [] : [a.altLineMinor])];
@@ -130,7 +130,7 @@ interface Overlap {
  * lines of P above the overlap and of Q below it are free; inside it, a line that one photo has
  * and the other has not costs `GAP`.
  */
-export function overlapsOf(p: readonly ReceiptLine[], q: readonly ReceiptLine[]): Overlap[] {
+export function overlapsOf(p: readonly LayoutLine[], q: readonly LayoutLine[]): Overlap[] {
   const n = p.length;
   const m = q.length;
   if (n === 0 || m === 0) return [];
@@ -139,13 +139,16 @@ export function overlapsOf(p: readonly ReceiptLine[], q: readonly ReceiptLine[])
   const d: number[][] = [];
   const from: number[][] = [];
   const sim: number[][] = [];
+  /** True when the path to the cell holds a match (the overlap has started). */
+  const started: boolean[][] = [];
   for (let i = 0; i <= n; i += 1) {
     d.push(new Array<number>(m + 1).fill(NEG));
     from.push(new Array<number>(m + 1).fill(3));
+    started.push(new Array<boolean>(m + 1).fill(false));
   }
   for (let i = 0; i < n; i += 1) {
     const row: number[] = [];
-    for (let j = 0; j < m; j += 1) row.push(lineSimilarity(p[i] as ReceiptLine, q[j] as ReceiptLine));
+    for (let j = 0; j < m; j += 1) row.push(lineSimilarity(p[i] as LayoutLine, q[j] as LayoutLine));
     sim.push(row);
   }
   for (let i = 0; i <= n; i += 1) {
@@ -163,25 +166,29 @@ export function overlapsOf(p: readonly ReceiptLine[], q: readonly ReceiptLine[])
       const s = (sim[i - 1] as number[])[j - 1] ?? NEG;
       let best = NEG;
       let way = 3;
-      if (s >= MATCH_MIN && (up[j - 1] ?? NEG) > NEG) {
+      if (s >= LINE_MATCH_MIN && (up[j - 1] ?? NEG) > NEG) {
         best = (up[j - 1] ?? 0) + s;
         way = 0;
       }
       // A line of P not in Q: only inside the overlap (after the first match).
       const vUp = (up[j] ?? NEG) - GAP;
-      if (vUp > best && (from[i - 1] as number[])[j] !== 3) {
+      if (vUp > best && (started[i - 1] as boolean[])[j] === true) {
         best = vUp;
         way = 1;
       }
       // A line of Q not in P: inside the overlap, or above it (cut at the top of Q).
-      const matchedBefore = (fi[j - 1] ?? 3) !== 3 || i === 0;
-      const vLeft = (di[j - 1] ?? NEG) - (matchedBefore ? GAP : EDGE);
+      const inside = (started[i] as boolean[])[j - 1] === true;
+      const vLeft = (di[j - 1] ?? NEG) - (inside ? GAP : EDGE);
       if (vLeft > best) {
         best = vLeft;
         way = 2;
       }
       di[j] = best;
       fi[j] = way;
+      (started[i] as boolean[])[j] =
+        way === 0 ||
+        (way === 1 && (started[i - 1] as boolean[])[j] === true) ||
+        (way === 2 && inside);
     }
   }
   const found: Overlap[] = [];
@@ -283,16 +290,18 @@ function findOrder(
 }
 
 /** The better of two readings of one line, with the other kept as the second reading. */
-function combine(a: ReceiptLine, b: ReceiptLine): ReceiptLine {
+function combine(a: LayoutLine, b: LayoutLine): LayoutLine {
   const ca = a.confidence ?? 0;
   const cb = b.confidence ?? 0;
   const main = cb > ca ? b : a;
   const other = main === a ? b : a;
   const alt =
     main.lineMinor !== other.lineMinor ? other.lineMinor : (main.altLineMinor ?? other.altLineMinor);
+  // A name cut at the edge of a photo is shorter: the longer reading wins.
+  const name = key(other.name).length > key(main.name).length ? other.name : main.name;
   return {
     ...main,
-    name: main.name !== '' ? main.name : other.name,
+    name,
     itemNumber: main.itemNumber ?? other.itemNumber,
     unitMinor: main.unitMinor ?? other.unitMinor,
     taxCode: main.taxCode ?? other.taxCode,
@@ -305,10 +314,10 @@ function joinLines(
   order: readonly number[],
   pages: readonly ReceiptLayoutPage[],
   seams: readonly (Overlap | null)[],
-): ReceiptLine[] {
+): LayoutLine[] {
   const first = order[0];
   if (first === undefined) return [];
-  let out: ReceiptLine[] = (pages[first]?.lines ?? []).map((l) => ({ ...l, page: first }));
+  let out: LayoutLine[] = (pages[first]?.lines ?? []).map((l) => ({ ...l, page: first }));
   /** Index in `out` of each line of the previous photo. */
   let where: number[] = out.map((_l, i) => i);
   for (let k = 1; k < order.length; k += 1) {
@@ -324,76 +333,43 @@ function joinLines(
     const pairs = overlap.pairs;
     const firstPair = pairs[0] as readonly [number, number];
     const lastPair = pairs[pairs.length - 1] as readonly [number, number];
-    // Lines of P under the last match are cut at its edge: Q has them.
-    const cutFrom = where[lastPair[0]] ?? out.length;
-    const kept = out.slice(0, cutFrom + 1);
-    const tail = out.slice(cutFrom + 1);
-    void tail;
-    const next: ReceiptLine[] = [...kept];
-    const qWhere: number[] = new Array<number>(q.length).fill(-1);
-    // Matched lines: one line from the two readings.
-    const matchedP = new Set<number>();
-    for (const [pi, qi] of pairs) {
-      const at = where[pi];
-      if (at === undefined) continue;
-      next[at] = combine(next[at] as ReceiptLine, q[qi] as ReceiptLine);
-      qWhere[qi] = at;
-      matchedP.add(pi);
-    }
-    // Lines of P inside the overlap that Q has not: doubtful.
-    for (let pi = firstPair[0]; pi <= lastPair[0]; pi += 1) {
-      const at = where[pi];
-      if (!matchedP.has(pi) && at !== undefined && next[at] !== undefined) {
-        next[at] = { ...(next[at] as ReceiptLine), doubtful: true };
-      }
-    }
-    // Lines of Q inside the overlap that P has not: doubtful, put after the line matched above.
-    const inserts: { after: number; line: ReceiptLine; qi: number }[] = [];
-    let lastAt = qWhere[firstPair[1]] ?? 0;
-    for (let qi = firstPair[1]; qi <= lastPair[1]; qi += 1) {
-      const at = qWhere[qi] ?? -1;
-      if (at >= 0) {
-        lastAt = at;
-        continue;
-      }
-      inserts.push({ after: lastAt, line: { ...(q[qi] as ReceiptLine), doubtful: true }, qi });
-    }
-    // Apply the inserts from the bottom, so the indexes above stay right.
-    const shift = new Array<number>(next.length).fill(0);
-    for (let t = inserts.length - 1; t >= 0; t -= 1) {
-      const ins = inserts[t] as { after: number; line: ReceiptLine; qi: number };
-      next.splice(ins.after + 1, 0, ins.line);
-      for (let x = ins.after + 1; x < shift.length; x += 1) shift[x] = (shift[x] ?? 0) + 1;
-    }
+    const startAt = where[firstPair[0]] ?? out.length;
+    const next: LayoutLine[] = out.slice(0, startAt);
     const qIndex = new Array<number>(q.length).fill(-1);
-    for (let qi = 0; qi < q.length; qi += 1) {
-      const at = qWhere[qi] ?? -1;
-      if (at >= 0) qIndex[qi] = at + (shift[at] ?? 0);
-    }
-    {
-      // Positions of the inserted lines.
-      let offset = 0;
-      for (const ins of inserts) {
-        qIndex[ins.qi] = ins.after + 1 + offset + (shift[ins.after] ?? 0) - 0;
-        offset += 0;
+    let pos = startAt;
+    let qi = firstPair[1];
+    for (const [pa, qa] of pairs) {
+      const target = where[pa] ?? pos;
+      // Lines of the upper photo inside the overlap that the lower one has not: doubtful.
+      for (; pos < target; pos += 1) next.push({ ...(out[pos] as LayoutLine), doubtful: true });
+      // Lines of the lower photo inside the overlap that the upper one has not: doubtful.
+      for (; qi < qa; qi += 1) {
+        qIndex[qi] = next.length;
+        next.push({ ...(q[qi] as LayoutLine), doubtful: true });
       }
-      void offset;
+      qIndex[qa] = next.length;
+      next.push(combine(out[target] as LayoutLine, q[qa] as LayoutLine));
+      pos = target + 1;
+      qi = qa + 1;
     }
-    // Lines of Q under the overlap: new.
-    for (let qi = lastPair[1] + 1; qi < q.length; qi += 1) {
+    // Lines of the upper photo under the last match are cut at its edge: the lower photo has
+    // them. Lines of the lower photo under the overlap are new.
+    for (qi = lastPair[1] + 1; qi < q.length; qi += 1) {
       qIndex[qi] = next.length;
-      next.push(q[qi] as ReceiptLine);
+      next.push(q[qi] as LayoutLine);
     }
+    // Lines of the lower photo above the overlap are copies of lines above: no place of their own.
+    const top = qIndex[firstPair[1]] ?? 0;
     out = next;
-    where = qIndex.map((x) => (x < 0 ? out.length : x));
+    where = qIndex.map((x) => (x < 0 ? top : x));
   }
   return out;
 }
 
 /** Totals of the photos: for each field the value most photos read, the lower photo on a tie. */
-function mergeTotals(order: readonly number[], pages: readonly ReceiptLayoutPage[]): ReceiptTotals {
-  const all = order.map((id) => pages[id]?.totals).filter((t): t is ReceiptTotals => t !== undefined);
-  const pick = (get: (t: ReceiptTotals) => number | null): number | null => {
+function mergeTotals(order: readonly number[], pages: readonly ReceiptLayoutPage[]): LayoutTotals {
+  const all = order.map((id) => pages[id]?.totals).filter((t): t is LayoutTotals => t !== undefined);
+  const pick = (get: (t: LayoutTotals) => number | null): number | null => {
     const counts = new Map<number, number>();
     let best: number | null = null;
     let bestCount = 0;
@@ -409,12 +385,12 @@ function mergeTotals(order: readonly number[], pages: readonly ReceiptLayoutPage
     }
     return best;
   };
-  let groupsFrom: readonly TaxGroup[] = [];
+  let groupsFrom: readonly LayoutTaxGroup[] = [];
   for (const t of all) if (t.taxGroups.length >= groupsFrom.length) groupsFrom = t.taxGroups;
   const groups = groupsFrom.map((g) => {
     if (g.code === null) return g;
     const same = all.flatMap((t) => t.taxGroups.filter((x) => x.code === g.code));
-    const field = (get: (x: TaxGroup) => number | null): number | null => {
+    const field = (get: (x: LayoutTaxGroup) => number | null): number | null => {
       const own = get(g);
       if (own !== null) return own;
       for (const x of same) if (get(x) !== null) return get(x);
@@ -447,7 +423,7 @@ function mergeTotals(order: readonly number[], pages: readonly ReceiptLayoutPage
  */
 export function mergeReceiptPages(
   pages: readonly ReceiptLayoutPage[],
-  options: ReceiptCheckOptions,
+  options: LayoutCheckOptions,
 ): MergedReceipt {
   const warnings: ReceiptLayoutWarning[] = [];
   const withLines: number[] = [];
@@ -489,7 +465,7 @@ export function mergeReceiptPages(
 
   // Alternatives of each seam.
   const seamOptions: (Overlap | null)[][] = [];
-  const seamInfo: ReceiptSeam[] = [];
+  const seamInfo: LayoutSeam[] = [];
   for (let k = 1; k < lineOrder.length; k += 1) {
     const a = lineOrder[k - 1] as number;
     const b = lineOrder[k] as number;
@@ -515,7 +491,7 @@ export function mergeReceiptPages(
 
   const totals = mergeTotals(order, pages);
   // Try the combinations of seam alternatives; keep the one the checks like best.
-  let best: { result: ReturnType<typeof checkReceipt>; ok: number; score: number; pick: number[] } | null =
+  let best: { result: ReturnType<typeof checkReceiptLayout>; ok: number; score: number; pick: number[] } | null =
     null;
   const combos: number[][] = [[]];
   for (const opts of seamOptions) {
@@ -530,18 +506,18 @@ export function mergeReceiptPages(
   for (const pick of combos) {
     const chosen = pick.map((x, k) => seamOptions[k]?.[x] ?? null);
     const lines = joinLines(lineOrder, pages, chosen);
-    const result = checkReceipt(lines, totals, options);
+    const result = checkReceiptLayout(lines, totals, options);
     const ok = result.checks.filter((c) => c.ok).length;
     const score = chosen.reduce((n, o) => n + (o?.score ?? 0), 0);
     if (best === null || ok > best.ok || (ok === best.ok && score > best.score)) {
       best = { result, ok, score, pick };
     }
   }
-  const final = best ?? { result: checkReceipt([], totals, options), ok: 0, score: 0, pick: [] };
+  const final = best ?? { result: checkReceiptLayout([], totals, options), ok: 0, score: 0, pick: [] };
   final.pick.forEach((x, k) => {
     const opts = seamOptions[k] ?? [];
     if (opts.length > 1) {
-      const info = seamInfo[k] as ReceiptSeam;
+      const info = seamInfo[k] as LayoutSeam;
       const chosen = opts[x];
       seamInfo[k] = { ...info, matched: chosen?.pairs.length ?? 0, score: chosen?.score ?? 0 };
       warnings.push({

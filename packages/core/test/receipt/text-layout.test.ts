@@ -1,0 +1,409 @@
+import { describe, expect, it } from 'vitest';
+import {
+  checkReceiptLayout,
+  mergeReceiptPages,
+  parseReceiptText,
+  readReceiptLayout,
+  type LayoutLine,
+  type LayoutTotals,
+  type OcrPage,
+} from '../../src/index';
+import { readPriceWord } from '../../src/receipt/text/layout';
+import { overlapsOf } from '../../src/receipt/text/merge';
+import { receiptText, syntheticPages, TRUTH } from './fixtures/uk-warehouse-pages';
+
+const GBP = { currency: 'GBP', locale: 'en' } as const;
+
+/** The parts of a line that the truth file has. */
+function shape(line: LayoutLine) {
+  return {
+    name: line.name,
+    itemNumber: line.itemNumber,
+    quantity: line.quantity,
+    unitMinor: line.unitMinor,
+    lineMinor: line.lineMinor,
+    taxCode: line.taxCode,
+    discountOf: line.discountOf,
+  };
+}
+
+const TRUTH_LINES = TRUTH.lines.map((l) => ({
+  name: l.name,
+  itemNumber: l.itemNumber,
+  quantity: l.quantity,
+  unitMinor: l.unitMinor,
+  lineMinor: l.lineMinor,
+  taxCode: l.taxCode,
+  discountOf: l.discountOf ?? null,
+}));
+
+/** Identifiers of the made-up card slip that must never come out. */
+const SECRETS = ['99999999999999', '1234', 'A0000000099999', '123456', '00000000000', '111111111111'];
+
+function readPages(pages: readonly OcrPage[]) {
+  return pages.map((p, i) => readReceiptLayout(p, GBP, i));
+}
+
+describe('readPriceWord', () => {
+  it.each([
+    ['8.99', { minor: 899, negative: false, code: null }],
+    ['8.99Z', { minor: 899, negative: false, code: 'Z' }],
+    ['4.50-Z', { minor: 450, negative: true, code: 'Z' }],
+    ['4.50-', { minor: 450, negative: true, code: null }],
+    ['4.50-7', { minor: 450, negative: true, code: 'Z' }],
+    ['5.99.7', { minor: 599, negative: false, code: 'Z' }],
+    ['£454.75', { minor: 45475, negative: false, code: null }],
+  ])('%s', (word, expected) => {
+    expect(readPriceWord(word, 2, ['.', ','])).toEqual(expected);
+  });
+
+  it.each(['329540', '1x', '1.5KG', '2X736ML', '7/233', 'DATE'])('%s is no price', (word) => {
+    expect(readPriceWord(word, 2, ['.', ','])).toBeNull();
+  });
+});
+
+describe('readReceiptLayout on the clean receipt text', () => {
+  const page = readReceiptLayout(receiptText(), GBP);
+
+  it('reads every line exactly: name, item number, quantity, prices, sign, code, coupon link', () => {
+    expect(page.lines.map(shape)).toEqual(TRUTH_LINES);
+    expect(page.codedRows).toBe(56);
+    expect(page.hasEnd).toBe(true);
+  });
+
+  it('reads the totals block and the tax table, and never the tax amount as an item', () => {
+    expect(page.totals).toEqual({
+      totalMinor: 45475,
+      totalExclMinor: 42201,
+      taxMinor: 3274,
+      paymentMinor: 45475,
+      itemsSold: 45,
+      savingsMinor: 5000,
+      couponCount: 11,
+      taxGroups: [
+        { code: 'A', rateBasisPoints: 2000, netMinor: 16374, taxMinor: 3274, grossMinor: 19648 },
+        { code: 'Z', rateBasisPoints: 0, netMinor: 25827, taxMinor: 0, grossMinor: 25827 },
+      ],
+    });
+    expect(page.lines.some((l) => l.lineMinor === 3274)).toBe(false);
+  });
+
+  it('keeps no card, merchant, terminal, or membership number in any field', () => {
+    const text = JSON.stringify(page);
+    for (const secret of SECRETS) expect(text).not.toContain(secret);
+  });
+
+  it('balances: the line prices are before tax, and every check passes', () => {
+    const result = checkReceiptLayout(page.lines, page.totals, GBP);
+    expect(result.pricesIncludeTax).toBe(false);
+    expect(result.checks.every((c) => c.ok)).toBe(true);
+    expect(result.checks.map((c) => c.name)).toEqual([
+      'items_sold',
+      'total',
+      'tax_group',
+      'tax_group',
+      'totals',
+      'payment',
+      'coupon_count',
+      'savings',
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+});
+
+describe('readReceiptLayout rows', () => {
+  it('reads the one row form with a code after the amount', () => {
+    const page = readReceiptLayout(
+      ['Milk 2L 1.10 Z', 'Batteries 4.00 A', 'Coupon 1.00-A', 'TOTAL 4.10'].join('\n'),
+      GBP,
+    );
+    expect(page.lines.map((l) => [l.name, l.lineMinor, l.taxCode, l.discountOf])).toEqual([
+      ['Milk 2L', 110, 'Z', null],
+      ['Batteries', 400, 'A', null],
+      ['Coupon', -100, 'A', 1],
+    ]);
+    expect(page.totals.totalMinor).toBe(410);
+  });
+
+  it('takes a second reading when the quantity times the unit price is not the line amount', () => {
+    const page = readReceiptLayout('CHICKEN THIGHS\n1243 1x 6.48 6.43 Z', GBP);
+    expect(page.lines[0]).toMatchObject({ lineMinor: 643, altLineMinor: 648, unitMinor: 648 });
+  });
+
+  it('reads Z as 7 or 2, Ix as 1x, and skips junk words around the row', () => {
+    const page = readReceiptLayout(
+      ['PITD MEDJOOL DATE', 'Ee 539496 Ix 8.99 8.99 7 EEE', 'IRC ORGANIC', '699135 / 1x 4.50 4.50-2'].join(
+        '\n',
+      ),
+      GBP,
+    );
+    expect(page.lines.map(shape)).toEqual([
+      {
+        name: 'PITD MEDJOOL DATE',
+        itemNumber: '539496',
+        quantity: 1,
+        unitMinor: 899,
+        lineMinor: 899,
+        taxCode: 'Z',
+        discountOf: null,
+      },
+      {
+        name: 'IRC ORGANIC',
+        itemNumber: '699135',
+        quantity: 1,
+        unitMinor: 450,
+        lineMinor: -450,
+        taxCode: 'Z',
+        discountOf: 0,
+      },
+    ]);
+  });
+
+  it('reads a tax table with the gross amount instead of the net', () => {
+    const page = readReceiptLayout('A 20.00% 120.00 20.00\nZ 0.00% 30.00 0.00', GBP);
+    expect(page.totals.taxGroups).toEqual([
+      { code: 'A', rateBasisPoints: 2000, netMinor: 10000, taxMinor: 2000, grossMinor: 12000 },
+      { code: 'Z', rateBasisPoints: 0, netMinor: 3000, taxMinor: 0, grossMinor: 3000 },
+    ]);
+  });
+
+  it('reads a tax table with net, tax, and gross', () => {
+    const page = readReceiptLayout('B 5% 10.00 0.50 10.50', GBP);
+    expect(page.totals.taxGroups).toEqual([
+      { code: 'B', rateBasisPoints: 500, netMinor: 1000, taxMinor: 50, grossMinor: 1050 },
+    ]);
+  });
+
+  it('closes the item list at the card slip, and keeps nothing of it', () => {
+    const page = readReceiptLayout(
+      [
+        'BREAD',
+        '123456 1x 1.00 1.00 Z',
+        'AMOUNT: £1.00 - APPROVED',
+        'Merchant ID: 12345678901234',
+        'SOMETHING',
+        '654321 1x 9.00 9.00 Z',
+      ].join('\n'),
+      GBP,
+    );
+    expect(page.lines).toHaveLength(1);
+    expect(JSON.stringify(page)).not.toContain('12345678901234');
+  });
+
+  it('never throws and never keeps a long digit run as a name', () => {
+    const page = readReceiptLayout('Trade 98106745615\n1x 2.00 2.00 Z', GBP);
+    expect(page.lines[0]?.name).toBe('');
+  });
+});
+
+describe('parseReceiptText keeps the draft and adds the layout', () => {
+  it('reads the coupons as a discount, the VAT on top, and the paid total', () => {
+    const result = parseReceiptText(receiptText(), GBP);
+    expect(result.draft.total_minor).toBe(45475);
+    expect(result.draft.tax_minor).toBe(3274);
+    expect(result.draft.discount_minor).toBe(5000);
+    expect(result.draft.tax_included).toBe(false);
+    expect(result.draft.items).toHaveLength(45);
+    expect(result.warnings.some((w) => w.code === 'total_mismatch')).toBe(false);
+    expect(result.layout.lines).toHaveLength(56);
+  });
+});
+
+describe('mergeReceiptPages on 7 synthetic photos with OCR noise', () => {
+  const pages = readPages(syntheticPages());
+
+  /** Lines of the merge against the truth. The finger hides one item number in both photos. */
+  function expectTruth(lines: readonly LayoutLine[]): void {
+    const got = lines.map(shape);
+    const want = TRUTH_LINES.map((l, i) => (i === 54 ? { ...l, itemNumber: null } : l));
+    expect(got).toEqual(want);
+  }
+
+  it('each photo alone fails its checks or has none', () => {
+    for (const page of pages) {
+      const r = checkReceiptLayout(page.lines, page.totals, GBP);
+      expect(r.checks.every((c) => c.ok) && r.checks.length > 2).toBe(false);
+    }
+  });
+
+  it('finds the order, removes the overlaps, repairs, and every check passes', () => {
+    const merged = mergeReceiptPages(pages, GBP);
+    expect(merged.order).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expectTruth(merged.lines);
+    expect(merged.pricesIncludeTax).toBe(false);
+    expect(merged.totals.totalMinor).toBe(45475);
+    expect(merged.checks.every((c) => c.ok)).toBe(true);
+    expect(merged.seams.every((s) => s.matched >= 2)).toBe(true);
+    const codes = merged.warnings.map((w) => w.code);
+    expect(codes).toContain('seam_line_dropped');
+    expect(codes).not.toContain('pages_not_overlapping');
+    const repaired = merged.warnings.find((w) => w.code === 'tax_code_repaired');
+    expect(repaired).toMatchObject({ line: 47, taxCode: 'Z' });
+    expect(repaired?.message).toContain('MEDIUM EGGS 5 DZN 9.99');
+    const dropped = merged.warnings.find((w) => w.code === 'seam_line_dropped');
+    expect(dropped?.message).toContain('CHICKEN THIGHS 6.94');
+  });
+
+  it('gives the same lines for any input order, bottom first too', () => {
+    for (const perm of [
+      [6, 5, 4, 3, 2, 1, 0],
+      [3, 0, 6, 1, 5, 2, 4],
+    ]) {
+      const merged = mergeReceiptPages(
+        perm.map((i) => pages[i] as (typeof pages)[number]),
+        GBP,
+      );
+      expect(merged.order.map((k) => perm[k])).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      expectTruth(merged.lines);
+      expect(merged.checks.every((c) => c.ok)).toBe(true);
+    }
+  });
+
+  it('says so when a photo is missing, with the exact numbers', () => {
+    const without = pages.filter((_p, i) => i !== 3);
+    const merged = mergeReceiptPages(without, GBP);
+    const gap = merged.warnings.find((w) => w.code === 'pages_not_overlapping');
+    expect(gap?.pages).toEqual([2, 3]);
+    expect(gap?.message).toBe(
+      'Photos may not overlap between photo 3 and photo 4: lines may be missing between them.',
+    );
+    const count = merged.warnings.find((w) => w.code === 'items_sold_mismatch');
+    expect(count).toMatchObject({ expected: 45 });
+    expect((count?.difference ?? 0) > 0).toBe(true);
+    expect(merged.warnings.some((w) => w.code === 'total_mismatch')).toBe(true);
+  });
+
+  it('keeps no identifier of the card slip', () => {
+    const text = JSON.stringify(mergeReceiptPages(pages, GBP));
+    for (const secret of SECRETS) expect(text).not.toContain(secret);
+  });
+});
+
+describe('mergeReceiptPages with repeated items', () => {
+  const X = ['KS AGAVE 2X736ML', '1189671 1x 7.99 7.99 Z'];
+  const F = ['FLAMIN CHICK 1.5KG', '3857 1x 9.99 9.99 Z'];
+  const Fmisread = ['FLAMIN CHICK 1.5KG', '3857 1x 9.99 9.98 Z'];
+  const J = ['JOE S MOZZ 1.6KG', '592207 1x 8.69 8.69 Z'];
+
+  it('one matching line is no overlap', () => {
+    const a = readReceiptLayout([...X, ...F].join('\n'), GBP);
+    const b = readReceiptLayout([...F, ...J].join('\n'), GBP);
+    expect(overlapsOf(a.lines, b.lines)).toEqual([]);
+    const merged = mergeReceiptPages([a, b], GBP);
+    expect(merged.warnings.map((w) => w.code)).toContain('pages_not_overlapping');
+    expect(merged.lines).toHaveLength(4);
+  });
+
+  it('chooses the overlap that agrees with the printed count and total', () => {
+    // The receipt: X F F F J. The upper photo ends in three F (the last one misread), the lower
+    // starts at the second F. Aligning by score alone drops one F.
+    const a = readReceiptLayout([...X, ...F, ...F, ...Fmisread].join('\n'), GBP, 0);
+    const b = readReceiptLayout(
+      [...F, ...F, ...J, 'TOTAL 46.65', 'TOTAL NUMBER OF ITEMS SOLD = 5'].join('\n'),
+      GBP,
+      1,
+    );
+    const options = overlapsOf(a.lines, b.lines);
+    expect(options.length).toBeGreaterThan(1);
+    const merged = mergeReceiptPages([a, b], GBP);
+    expect(merged.lines.map((l) => l.lineMinor)).toEqual([799, 999, 999, 999, 869]);
+    expect(merged.checks.every((c) => c.ok)).toBe(true);
+    expect(merged.warnings.map((w) => w.code)).toContain('seam_ambiguous');
+  });
+});
+
+describe('checkReceiptLayout', () => {
+  const line = (lineMinor: number, taxCode: string | null, extra: Partial<LayoutLine> = {}): LayoutLine => ({
+    name: 'ITEM',
+    itemNumber: null,
+    quantity: 1,
+    unitMinor: null,
+    lineMinor,
+    altLineMinor: null,
+    taxCode,
+    discountOf: null,
+    confidence: null,
+    sourceLines: [],
+    page: 0,
+    doubtful: false,
+    ...extra,
+  });
+  const totals = (over: Partial<LayoutTotals>): LayoutTotals => ({
+    totalMinor: null,
+    totalExclMinor: null,
+    taxMinor: null,
+    paymentMinor: null,
+    itemsSold: null,
+    savingsMinor: null,
+    couponCount: null,
+    taxGroups: [],
+    ...over,
+  });
+
+  it('says the prices include the tax when the lines add up to the amount paid', () => {
+    const r = checkReceiptLayout(
+      [line(1200, 'A'), line(500, 'Z')],
+      totals({
+        totalMinor: 1700,
+        taxMinor: 200,
+        taxGroups: [
+          { code: 'A', rateBasisPoints: 2000, netMinor: 1000, taxMinor: 200, grossMinor: 1200 },
+          { code: 'Z', rateBasisPoints: 0, netMinor: 500, taxMinor: 0, grossMinor: 500 },
+        ],
+      }),
+      GBP,
+    );
+    expect(r.pricesIncludeTax).toBe(true);
+    expect(r.checks.every((c) => c.ok)).toBe(true);
+  });
+
+  it('gives no code when two codes would balance the table', () => {
+    const r = checkReceiptLayout(
+      [line(500, null), line(500, null)],
+      totals({
+        totalExclMinor: 1000,
+        taxGroups: [
+          { code: 'A', rateBasisPoints: 2000, netMinor: 500, taxMinor: 100, grossMinor: 600 },
+          { code: 'Z', rateBasisPoints: 0, netMinor: 500, taxMinor: 0, grossMinor: 500 },
+        ],
+      }),
+      GBP,
+    );
+    expect(r.lines.map((l) => l.taxCode)).toEqual([null, null]);
+    expect(r.warnings.filter((w) => w.code === 'tax_code_missing')).toHaveLength(2);
+  });
+
+  it('states each failed check with the exact numbers', () => {
+    const r = checkReceiptLayout(
+      [line(1000, 'Z'), line(-200, 'Z')],
+      totals({ totalExclMinor: 900, itemsSold: 2, couponCount: 2, savingsMinor: 300 }),
+      GBP,
+    );
+    expect(r.warnings.map((w) => [w.code, w.expected, w.actual, w.difference])).toEqual([
+      ['total_missing', undefined, undefined, undefined],
+      ['items_sold_mismatch', 2, 1, 1],
+      ['total_mismatch', 900, 800, 100],
+      ['coupon_count_mismatch', 2, 1, 1],
+      ['savings_mismatch', 300, 200, 100],
+    ]);
+    expect(r.warnings[1]?.message).toBe(
+      '1 items read, the receipt says 2 (1 missing). Coupons are not counted.',
+    );
+  });
+
+  it('takes the second reading of an amount when it makes the total agree', () => {
+    const r = checkReceiptLayout(
+      [line(643, 'Z', { altLineMinor: 648 }), line(100, 'Z')],
+      totals({ totalMinor: 748, itemsSold: 2 }),
+      GBP,
+    );
+    expect(r.lines.map((l) => l.lineMinor)).toEqual([648, 100]);
+    expect(r.warnings[0]).toMatchObject({ code: 'line_amount_repaired', expected: 648, actual: 643 });
+  });
+
+  it('links a coupon to the item above it, and warns for a coupon with none', () => {
+    const r = checkReceiptLayout([line(-100, 'Z'), line(500, 'Z'), line(-100, 'Z')], totals({}), GBP);
+    expect(r.lines.map((l) => l.discountOf)).toEqual([null, null, 1]);
+    expect(r.warnings.map((w) => w.code)).toEqual(['total_missing', 'coupon_unlinked']);
+  });
+});

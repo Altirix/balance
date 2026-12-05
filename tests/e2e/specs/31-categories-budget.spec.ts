@@ -3,6 +3,7 @@ import {
   becomeOfflineReady,
   expenseRow,
   openTab,
+  pickCategory,
   pill,
   startFlat,
   syncByReload,
@@ -58,8 +59,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
     .click();
   await b.page.getByLabel('Amount', { exact: true }).fill('30.00');
   await b.page.getByLabel('Description').fill('Vet');
-  await b.page.locator('label.chip', { hasText: 'Pets' }).click();
-  await expect(b.page.getByRole('radio', { name: 'Pets' })).toBeChecked();
+  await pickCategory(b.page, 'Pets');
   await b.page.getByRole('button', { name: 'Save expense' }).click();
   await expect(expenseRow(b.page, 'Vet')).toBeVisible();
 
