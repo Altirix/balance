@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M4 closed. M5 is not started and needs the owner's go-ahead.
+Last update: 2026-12-05, M4 closed. The owner said to continue: M5 wave 1 is running.
 
 ## 1. Where the work is
 
@@ -12,7 +12,7 @@ flowchart LR
     M1 --> M2["M2 Household<br/>done"]
     M2 --> M3["M3 Travel<br/>done"]
     M3 --> M4["M4 Switch and settle<br/>done"]
-    M4 --> M5["M5 Receipt scan"]
+    M4 --> M5["M5 Receipt scan<br/>in progress"]
 ```
 
 | Item | Value |
@@ -21,7 +21,7 @@ flowchart LR
 | Branch | `claude/gracious-maxwell-j75nzc` (push here only) |
 | Pull request | None. Open one only when the owner asks. |
 | GitHub CI | Never run. All checks ran in the cloud container only. |
-| Standing orders from the owner | Finish M2, M3, M4 with many agents and no input: all done. The orders end here. Ask the owner before M5. |
+| Standing orders from the owner | Finish M2, M3, M4 with many agents and no input: all done. The owner then said to continue with M5. Continue without input. |
 
 ## 2. Unit status
 
@@ -46,6 +46,18 @@ All units are done and verified, except M3-02 (second rate provider), which wait
 | M4-12 | Playwright: export, import, delete (spec 25), Settle Up import (spec 26) | Sonnet | Done, verified | Nothing |
 | DEPLOY | `deploy/Dockerfile` (api, worker, web), compose services, migrate service; layering lint and test | Sonnet | Written. NEVER built or run: the work container has no Docker daemon. | Build and start once on a machine with Docker. Fix what breaks. See `deploy/README.md`. |
 | M4-13 | Security review of M4 and its fix round | Opus | Done, verified. T14 and T15 (Caddy, compose) are fixed but never run. | Check on first deploy |
+
+### M5 Smart (receipt scan)
+
+Decision O10 follows its recommendation: Ollama with an OpenAI-compatible API on the operator's GPU, model set in `config/scan.env`. The work container has no GPU, so no real model was run.
+
+| Unit | Work | Model | State | What to do |
+|---|---|---|---|---|
+| M5-04, M5-05, M5-08 | Tax and tip in proportion, assignment events for tap-to-assign, property tests | Opus | In flight, wave 1 | Verify or redo |
+| M5-01, M5-02, M5-03, M5-09, M5-10, M5-15 | Scan job endpoints, runtime adapter, output schema and prompt, GPU budget, fixtures, evaluation harness, scan compose file | Sonnet | In flight, wave 1 | Verify or redo |
+| M5-06, M5-07, M5-11, M5-12 | Scan capture and review screen, tap-to-assign screen, quota messages, Playwright with a mock scan | Sonnet | Not started, wave 2 | After wave 1 |
+| M5-13 | Security review: image upload, prompt injection, GPU exhaustion, no image retention | Opus | Not started | Last. Fix every High finding. |
+| M5-14 | Release check: third-party request audit and doc text lint | Haiku | Not started | Last |
 
 ### In flight means this
 
