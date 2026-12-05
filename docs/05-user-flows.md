@@ -146,7 +146,7 @@ Each method has one input and one check. Rounding uses the largest remainder met
 | 1 | Amount | Large number field. Numeric keypad. |
 | 2 | Currency | Opens the currency list (flow d). |
 | 3 | Description | Short text. |
-| 4 | Paid by and date | Default: you and today. |
+| 4 | Paid by and date | Default: you and today. The row "More options" holds Refund and "Several people paid". It opens by itself when one of them is on. |
 | 5 | Category | One tap. Feeds summaries (F15). |
 | 6 | Preset chips | One tap fills the split (F07). |
 | 7 | Split summary | Shows each share. Edit opens the split editor. |
@@ -392,6 +392,8 @@ flowchart TD
   F --> G["Save"]
   G --> H["System posts expenses on each date"]
 ```
+
+A row in the list opens the editor. Pause, Resume, and Delete are in the editor. Presets work the same way: tap a preset to edit it, and Delete is in the editor.
 
 Day 31 moves to the last day of shorter months (D18). Posted expenses show the author "System" in the activity log.
 

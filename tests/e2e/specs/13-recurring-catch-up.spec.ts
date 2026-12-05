@@ -49,10 +49,13 @@ async function expectOnServer(
     .toBe(true);
 }
 
-/** The Expenses list: the aria-label of each row ("Rent, £90.00, 1 Sep"), newest first. */
+/**
+ * The Expenses list: the aria-label of each row ("Rent, £90.00, 1 Sep"), newest first. The list
+ * has one group for each month, so the rows of every group are read in page order.
+ */
 async function expenseLabels(page: Page): Promise<string[]> {
   await openTab(page, 'Expenses');
-  const rows = page.getByRole('list', { name: 'Expenses, newest first' }).getByRole('link');
+  const rows = page.locator('.expense-month .expense-list').getByRole('link');
   return rows.evaluateAll((links) => links.map((a) => a.getAttribute('aria-label') ?? ''));
 }
 

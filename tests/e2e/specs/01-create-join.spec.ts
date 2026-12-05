@@ -35,6 +35,7 @@ test('device B joins by link, picks Ben, and the token leaves the address bar', 
   const expected = ['Ana', 'Ben', 'Chloe'];
   expect(await memberNames(a.page)).toEqual(expected);
   expect(await memberNames(b.page)).toEqual(expected);
-  await expect(a.page.getByText('Flat 12')).toBeVisible();
-  await expect(b.page.getByText('Flat 12')).toBeVisible();
+  // The group name is in the app header, and again above the balances.
+  await expect(a.page.getByRole('banner').getByText('Flat 12')).toBeVisible();
+  await expect(b.page.getByRole('banner').getByText('Flat 12')).toBeVisible();
 });
