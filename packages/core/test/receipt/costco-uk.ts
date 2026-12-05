@@ -1,68 +1,29 @@
-/**
+import { readFileSync } from 'node:fs';
+
+/*
  * The lines of a real Costco UK receipt (item data only), in print order: name, line amount in
  * pence, VAT code. Prices are before VAT. A coupon is a negative line right after its item. The
  * VAT code of the eggs line was cut off at the paper edge, so it is null. The VAT summary:
  * A 20.00% net 163.74 VAT 32.74, Z 0.00% net 258.27 VAT 0.00, total excl. VAT 422.01, VAT 32.74,
  * total incl. VAT 454.75, 45 items, savings 50.00 from 11 coupons.
+ *
+ * One copy of the data: fixtures/uk-warehouse.truth.json (the ground truth of the text reader).
  */
-export const COSTCO_UK_LINES: readonly (readonly [string, number, string | null])[] = [
-  ['DELVERDE FSILI KG', 479, 'Z'],
-  ['DELVERDE FSILI KG', 479, 'Z'],
-  ['PORK/VEG D/LING', 999, 'Z'],
-  ['BIBIGO DUMPLINGS', -200, 'Z'],
-  ['FLAMIN CHICK 1.5KG', 999, 'Z'],
-  ['DAISHO SCE 1.25KG', 349, 'Z'],
-  ['DAISHO SCE 1.25KG', 349, 'Z'],
-  ['BIBI VEG MANDU 1KG', 799, 'Z'],
-  ['KS AGAVE 2X736ML', 799, 'Z'],
-  ['FLAMIN CHICK 1.5KG', 999, 'Z'],
-  ['FLAMIN CHICK 1.5KG', 999, 'Z'],
-  ["JOE'S MOZZ 1.6KG", 869, 'Z'],
-  ['MOZZARELLA STICKS', -200, 'Z'],
-  ['RAW CHICKEN FEET', 799, 'Z'],
-  ['KS TRIP SATIN 10X4', 1649, 'A'],
-  ['PURINA ONE 7.5KG', 2499, 'A'],
-  ['COMFORT PURE 160W', 479, 'A'],
-  ['RUBICON SPRK GUAVA', 999, 'A'],
-  ['OLD JAMAICA 24X330', 799, 'A'],
-  ['OLD JAMAICA G/BEER', -200, 'A'],
-  ['OLD JAMAICA 24X330', 799, 'A'],
-  ['OLD JAMAICA G/BEER', -200, 'A'],
-  ['KS JUICE 40/200ML', 1299, 'A'],
-  ['KS ROLL TOWEL 12PK', 1789, 'A'],
-  ['KS LIQ NONBIO 178W', 899, 'A'],
-  ['AA STEAK MINCE', 3260, 'Z'],
-  ['IRC AA MINCED BEEF', -800, 'Z'],
-  ['CHICKEN THIGHS', 694, 'Z'],
-  ['CHICKEN THIGHS', 648, 'Z'],
-  ['CHICKEN FILLETS', 1318, 'Z'],
-  ['CHICKEN THIGHS', 656, 'Z'],
-  ['CHICKEN THIGHS', 659, 'Z'],
-  ['B/LESS WINGS', 653, 'Z'],
-  ['PITD MEDJOOL DATE', 899, 'Z'],
-  ['IRC ORGANIC PITTED', -450, 'Z'],
-  ['PITD MEDJOOL DATE', 899, 'Z'],
-  ['IRC ORGANIC PITTED', -450, 'Z'],
-  ['URBANEK SAUERKRAUT', 449, 'Z'],
-  ['CAD DRINK CHOC 1KG', 599, 'Z'],
-  ['KIKKO SOY/S 1.9L', 669, 'Z'],
-  ['FUR BODY PILLOW', 1899, 'A'],
-  ['IRC BHF NATALIE BO', -900, 'A'],
-  ['CARMENCITA GARLIC', 459, 'Z'],
-  ['SHIITAKE MSHRM 400', 689, 'Z'],
-  ['IRC BAIXING SHIITA', -300, 'Z'],
-  ['SKIN1004 CENTELLA', 1999, 'A'],
-  ['IRC SKIN1004 CENTE', -500, 'A'],
-  ['MEDIUM EGGS 5 DZN', 999, null],
-  ['PORK KNUCKLE', 667, 'A'],
-  ['GR.WHOLE MILK 2X2L', 249, 'Z'],
-  ['KS MIXED NUTS&MACS', 1399, 'A'],
-  ['LE GRUYERE 450G', 899, 'Z'],
-  ['ORAL B 3D 6 X 75ML', 999, 'A'],
-  ['AA BEEF PICANHA', 2159, 'Z'],
-  ['AA STEAK MINCE', 3252, 'Z'],
-  ['IRC AA MINCED BEEF', -800, 'Z'],
-];
+
+interface TruthFile {
+  lines: { name: string; lineMinor: number; taxCode: string }[];
+  unclearCodes: { line: number; printed: string | null }[];
+}
+
+const TRUTH = JSON.parse(
+  readFileSync(new URL('./fixtures/uk-warehouse.truth.json', import.meta.url), 'utf8'),
+) as TruthFile;
+
+export const COSTCO_UK_LINES: readonly (readonly [string, number, string | null])[] =
+  TRUTH.lines.map((line, i) => {
+    const unclear = TRUTH.unclearCodes.find((u) => u.line === i);
+    return [line.name, line.lineMinor, unclear === undefined ? line.taxCode : unclear.printed];
+  });
 
 /** The printed VAT summary of the receipt. */
 export const COSTCO_UK_SUMMARY = [
