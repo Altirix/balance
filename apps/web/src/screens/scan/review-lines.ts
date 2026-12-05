@@ -3,14 +3,17 @@ import { formatAmount } from '../../features/expenses/format';
 import type { ReviewLine } from '../../features/scan/review';
 import { t } from '../../i18n';
 
-/** What decides if the quantity and coupon of a line show: a value, or a problem in them. */
+/**
+ * What decides if the quantity and coupon of a line show: a value other than the default (no
+ * quantity or 1, no coupon), or a problem in them.
+ */
 export function lineDetailsNeeded(
   line: Pick<ReviewLine, 'kind' | 'quantity' | 'coupon'>,
   issue: { quantity?: true; coupon?: unknown } | undefined,
 ): boolean {
   if (line.kind !== 'item') return false;
   return (
-    line.quantity.trim() !== '' ||
+    !['', '1'].includes(line.quantity.trim()) ||
     line.coupon.trim() !== '' ||
     issue?.quantity !== undefined ||
     issue?.coupon !== undefined

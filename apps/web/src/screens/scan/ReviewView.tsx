@@ -187,6 +187,10 @@ export function ReviewView({
       : baseTotalOf(computed, rateReady.rate, currency, baseCurrency).ok;
   const rateBlocked = foreign && (rateReady === null || !convertible);
 
+  // Typing in the details keeps them open, even when the value is cleared again.
+  const keepOpen = (key: string) =>
+    setDetailChoice((c) => (c[key] === true ? c : { ...c, [key]: true }));
+
   const set = (change: Partial<ReviewState>) => onChange((s) => ({ ...s, ...change }));
 
   const changeCurrency = (code: string) => {
@@ -502,13 +506,14 @@ export function ReviewView({
                           autoComplete="off"
                           maxLength={SCAN_QUANTITY_TEXT_LENGTH}
                           value={line.quantity}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            keepOpen(line.key);
                             onChange((s) =>
                               editLine(s, line.key, {
                                 quantity: e.target.value.replace(/\D/g, ''),
                               }),
-                            )
-                          }
+                            );
+                          }}
                           aria-invalid={issue?.quantity ? true : undefined}
                           aria-describedby={issue?.quantity ? `${base}-qty-error` : undefined}
                         />
@@ -521,7 +526,10 @@ export function ReviewView({
                           hideLabel
                           unit=""
                           value={line.coupon}
-                          onChange={(coupon) => onChange((s) => editLine(s, line.key, { coupon }))}
+                          onChange={(coupon) => {
+                            keepOpen(line.key);
+                            onChange((s) => editLine(s, line.key, { coupon }));
+                          }}
                           error={couponError}
                         />
                       </span>

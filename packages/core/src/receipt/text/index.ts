@@ -3,11 +3,11 @@ export { readReceiptLayout } from './layout';
 export { LINE_MATCH_MIN, lineSimilarity, mergeReceiptPages } from './merge';
 export {
   PAPER_WIDTH,
+  blurThreshold,
   cropGrey,
   findPaper,
   flattenBackground,
   greyFromRgba,
-  prepareReceiptImage,
   scaleGrey,
   stretchContrast,
   type GreyImage,
@@ -15,6 +15,29 @@ export {
   type PrepareOptions,
   type PreparedReceiptImage,
 } from './image';
+export {
+  RECEIPT_READINGS,
+  STRAIGHT_PAPER_WIDTH,
+  prepareReceiptImage,
+  prepareReceiptReadings,
+  type PreparedReceiptReadings,
+  type ReceiptReadingOptions,
+} from './prepare';
+export {
+  balancedGrey,
+  deskewAngle,
+  findPaperEdges,
+  rectifyPaper,
+  rowSlopes,
+  shearGrey,
+  shearRows,
+  type BalancedGreyOptions,
+  type EdgeLine,
+  type PaperEdges,
+  type RectifiedPaper,
+  type RectifyOptions,
+} from './paper';
+export { fuseReadings, voteLines, type FuseOptions } from './fuse';
 export {
   layoutScanDraft,
   type LayoutReading,

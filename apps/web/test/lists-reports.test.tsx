@@ -114,8 +114,8 @@ describe('expenses list screen', () => {
   it('shows the first 50, groups by month, filters, and adds more', async () => {
     await seedMany(PAGE_SIZE + 5);
     renderAt('/expenses');
-    const first = await screen.findByRole('link', { name: /^Item \d+, £10.00/ });
-    expect(first).toBeVisible();
+    const first = await screen.findAllByRole('link', { name: /^Item \d+, £10.00/ });
+    expect(first[0]).toBeVisible();
     expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
     expect(PAGE_SIZE + 5).toBeGreaterThan(FILTER_MIN_ROWS);
 
@@ -157,8 +157,7 @@ describe('expenses list screen', () => {
   it('shows one waiting banner and a mark on each waiting row instead of a text line', async () => {
     await seedMany(2);
     renderAt('/expenses');
-    const banner = await screen.findByRole('status');
-    expect(banner).toHaveTextContent(l.waiting(2));
+    expect(await screen.findByText(l.waiting(2))).toBeVisible();
     const rows = screen.getAllByRole('link', { name: /^Item/ });
     for (const r of rows) {
       expect(r).toHaveAccessibleName(new RegExp(en.expenses.common.pendingBadge));

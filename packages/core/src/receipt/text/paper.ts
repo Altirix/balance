@@ -24,6 +24,38 @@
 
 import type { GreyImage } from './image';
 
+/** Otsu threshold of values 0 to 255: the split with the largest between-class variance. */
+export function otsu(values: ArrayLike<number>): number {
+  const hist = new Array<number>(256).fill(0);
+  for (let i = 0; i < values.length; i += 1) {
+    const v = Math.max(0, Math.min(255, Math.round(values[i] ?? 0)));
+    hist[v] = (hist[v] ?? 0) + 1;
+  }
+  const total = values.length;
+  let sumAll = 0;
+  for (let v = 0; v < 256; v += 1) sumAll += v * (hist[v] ?? 0);
+  let wB = 0;
+  let sumB = 0;
+  let best = -1;
+  let threshold = 128;
+  for (let v = 0; v < 256; v += 1) {
+    wB += hist[v] ?? 0;
+    if (wB === 0) continue;
+    const wF = total - wB;
+    if (wF === 0) break;
+    sumB += v * (hist[v] ?? 0);
+    const mB = sumB / wB;
+    const mF = (sumAll - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) {
+      best = between;
+      threshold = v;
+    }
+  }
+  return threshold;
+}
+
+
 /** A straight edge in a picture: `x = a + b * y`. */
 export interface EdgeLine {
   readonly a: number;
@@ -57,36 +89,6 @@ const FIT_DEVIATIONS = 2.5;
 const BALANCE_CELL = 32;
 /** The paper colour of a cell is this percentile of each channel. */
 const BALANCE_PERCENTILE = 0.9;
-
-function otsu(values: ArrayLike<number>): number {
-  const hist = new Array<number>(256).fill(0);
-  for (let i = 0; i < values.length; i += 1) {
-    const v = Math.max(0, Math.min(255, Math.round(values[i] ?? 0)));
-    hist[v] = (hist[v] ?? 0) + 1;
-  }
-  const total = values.length;
-  let sumAll = 0;
-  for (let v = 0; v < 256; v += 1) sumAll += v * (hist[v] ?? 0);
-  let wB = 0;
-  let sumB = 0;
-  let best = -1;
-  let threshold = 128;
-  for (let v = 0; v < 256; v += 1) {
-    wB += hist[v] ?? 0;
-    if (wB === 0) continue;
-    const wF = total - wB;
-    if (wF === 0) break;
-    sumB += v * (hist[v] ?? 0);
-    const mB = sumB / wB;
-    const mF = (sumAll - sumB) / wF;
-    const between = wB * wF * (mB - mF) * (mB - mF);
-    if (between > best) {
-      best = between;
-      threshold = v;
-    }
-  }
-  return threshold;
-}
 
 /** Least squares line `x = a + b * y` through weighted points. Null when degenerate. */
 function fitLine(ys: readonly number[], xs: readonly number[]): EdgeLine | null {
@@ -244,20 +246,30 @@ function paperColour(
   const cols = Math.max(1, Math.ceil(width / cell));
   const rows = Math.max(1, Math.ceil(height / cell));
   const level = new Float64Array(cols * rows);
-  const sample: number[] = [];
+  // A histogram per cell: the percentile without a sort.
+  const hist = new Uint32Array(256);
   for (let cy = 0; cy < rows; cy += 1) {
     for (let cx = 0; cx < cols; cx += 1) {
-      sample.length = 0;
+      hist.fill(0);
+      let n = 0;
       const yEnd = Math.min(height, (cy + 1) * cell);
       const xEnd = Math.min(width, (cx + 1) * cell);
       for (let y = cy * cell; y < yEnd; y += 2) {
-        for (let x = cx * cell; x < xEnd; x += 2) sample.push(rgba[(y * width + x) * 4 + channel] ?? 0);
+        for (let x = cx * cell; x < xEnd; x += 2) {
+          const v = rgba[(y * width + x) * 4 + channel] ?? 0;
+          hist[v] = (hist[v] ?? 0) + 1;
+          n += 1;
+        }
       }
-      sample.sort((a, b) => a - b);
-      level[cy * cols + cx] = Math.max(
-        1,
-        sample[Math.floor(sample.length * BALANCE_PERCENTILE)] ?? 255,
-      );
+      // The value with `1 - BALANCE_PERCENTILE` of the samples above it.
+      const above = Math.floor(n * (1 - BALANCE_PERCENTILE));
+      let seen = 0;
+      let v = 255;
+      for (; v > 0; v -= 1) {
+        seen += hist[v] ?? 0;
+        if (seen > above) break;
+      }
+      level[cy * cols + cx] = Math.max(1, n === 0 ? 255 : v);
     }
   }
   return { cols, rows, level };

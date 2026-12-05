@@ -60,10 +60,9 @@ describe('MonthChart', () => {
     }));
     const { container } = render(<MonthChart months={months} currency="EUR" />);
     expect(container.querySelectorAll('rect.chart__bar')).toHaveLength(26);
-    expect(screen.getByRole('region', { name: /scrolls sideways/ })).toHaveAttribute(
-      'tabindex',
-      '0',
-    );
+    expect(
+      screen.getByRole('region', { name: /^Chart of spending by month, scrolls sideways/ }),
+    ).toHaveAttribute('tabindex', '0');
     expect(screen.getByText('Spending by month', { selector: 'figcaption' })).toBeVisible();
     // The newest month shows first; picking an older bar shows its amount.
     expect(screen.getByText(/Feb 2026: €260.00/)).toBeVisible();

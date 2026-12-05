@@ -30,7 +30,7 @@ export const summary = {
   columnShare: 'Share',
   byMonth: 'By month',
   monthCaption: 'Spending by month',
-  monthScrollLabel: 'Spending by month, scrolls sideways',
+  monthScrollLabel: 'Chart of spending by month',
   monthPicked: (month: string, amount: string) => `${month}: ${amount}`,
   monthBar: (month: string, amount: string) => `${month}, ${amount}`,
   monthChart: (first: string, last: string) => `Spending by month, ${first} to ${last}.`,

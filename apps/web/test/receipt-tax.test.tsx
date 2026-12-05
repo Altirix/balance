@@ -41,7 +41,7 @@ const line = (name: string, nth = 0) =>
   screen.getAllByRole('button', { name: new RegExp(`^${name}, `) })[nth] as HTMLElement;
 
 describe('assign screen with tax codes (Costco UK)', () => {
-  it('shows what the taker pays, the tax part in small text, and the coupon', async () => {
+  it('shows what the taker pays, the tax part on the code chip, and the coupon', async () => {
     const g = await seedCostco(anaA_benZ(false));
     renderAt(`/group/expenses/${g.expenseId}/assign`);
     await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
@@ -57,7 +57,13 @@ describe('assign screen with tax codes (Costco UK)', () => {
       'DELVERDE FSILI KG, £4.79, Ben, no tax (Z)',
     );
     const row = line('PURINA ONE 7.5KG').closest('li') as HTMLElement;
-    expect(within(row).getByText('incl. £4.99 tax (A)')).toBeVisible();
+    // The row stays on one line: the chip shows the code and rate, the tax part is its title.
+    const chip = within(row).getByTitle('incl. £4.99 tax (A)');
+    expect(chip).toHaveTextContent(/^A\s*20%$/);
+    // A coupon is the only thing that adds a second, small line.
+    expect(within(row).queryByText(/coupon/)).toBeNull();
+    const coupon = line('OLD JAMAICA 24X330').closest('li') as HTMLElement;
+    expect(within(coupon).getByText('£7.99, coupon -£2.00')).toBeVisible();
   });
 
   it('shows net, tax, and total for each member, and a member of Z lines pays no tax', async () => {
