@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-04, M3 waves 1 and 2 verified. The security review (M3-14) is next.
+Last update: 2026-12-05, M3 closed. M4 wave 1 running.
 
 ## 1. Where the work is
 
@@ -10,8 +10,8 @@ Last update: 2026-12-04, M3 waves 1 and 2 verified. The security review (M3-14) 
 flowchart LR
     M0["M0 Foundations<br/>done"] --> M1["M1 Core<br/>done"]
     M1 --> M2["M2 Household<br/>done"]
-    M2 --> M3["M3 Travel<br/>in progress"]
-    M3 --> M4["M4 Switch and settle"]
+    M2 --> M3["M3 Travel<br/>done"]
+    M3 --> M4["M4 Switch and settle<br/>in progress"]
     M4 --> M5["M5 Receipt scan"]
 ```
 
@@ -25,26 +25,23 @@ flowchart LR
 
 ## 2. Unit status
 
-M2 is closed: all 14 units are done and verified. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding.
+M2 and M3 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; its fix round table lists the open Low items.
 
 ### M3 Travel
 
+All units are done and verified, except M3-02 (second rate provider), which waits for decision O5.
+
+### M4 Switch and settle
+
 | Unit | Work | Model | State | What to do |
 |---|---|---|---|---|
-| M3-11 | Currency name and symbol list | Haiku | Done, verified | A human check of names and symbols before release |
-| M3-08 | Image resize and metadata removal | Sonnet | Done, verified | Nothing |
-| M3-03 | Conversion and rate lock, `packages/core/src/fx` | Opus | Done, verified. 975 core and schema tests. | Nothing |
-| M3-06 | Pull cursor and Server-Sent Events | Opus | Done, verified. The Postgres LISTEN path was not run against a real Postgres. | Test on first deploy |
-| M3-01 | Rate provider adapter (Frankfurter), `apps/worker`, `GET /v1/rates` | Sonnet | Done, verified. The live provider was NOT reached (the container proxy blocks it). | Confirm the response shape on first deploy |
-| M3-09 | Attachment upload API | Sonnet | Done, verified | Nothing |
-| M3-04 | Provisional offline rates, settlement rate check, `rate_date`, I13 in core | Opus | Done, verified | Nothing |
-| M3-07 | Conflict resolution and notice, with M3-13 Playwright | Opus | Done, verified | Nothing |
-| M3-05 | Multi-currency UI | Sonnet | Done, verified. The recurring bill form still allows the group currency only. | Open the recurring form to other currencies (see section 6) |
-| M3-10 | Attachment UI and upload queue | Sonnet | Done, verified | Nothing |
-| M3-02 | Second rate provider | Sonnet | Deferred. Decision O5 is open and one provider works. | Ask the product owner |
-| M3-12 | Property tests for conversion, worker garbage collection, foreign currency recurring bills | Sonnet | Done, verified. No defect found. | Nothing |
-| M3-13 | Playwright: two offline devices, conflict, reconnect | Opus | Done, verified | Nothing |
-| M3-14 | Security review: upload, SSE, quota, rate adapter | Opus | Not started | Last. Fix every High finding. |
+| M4-01, M4-03, M4-02 | Payment handles, link builders, fixtures, pay screen | Sonnet | In flight, wave 1 | Verify or redo |
+| M4-07, M4-14, M4-08, M4-11 | Splitwise parser, fixtures, mapping to events, balance tests | Opus | In flight, wave 1 | Verify or redo |
+| M4-04, M4-05, M4-06 | CSV, PDF, and JSON export, JSON re-import | Sonnet | In flight, wave 1 | Verify or redo |
+| M4-10 | Group delete and retention job with warning banner | Opus | In flight, wave 1 | Verify or redo |
+| M4-09 | Import wizard with preview | Sonnet | Not started, wave 2 | After M4-08 |
+| M4-12 | Playwright: export, import, delete | Sonnet | Not started, wave 2 | After M4-09 and M4-10 |
+| M4-13 | Security review of import parsing and deletion | Opus | Not started | Last. Fix every High finding. |
 
 ### In flight means this
 
@@ -114,30 +111,15 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-04, M3 wave 2: 1984 unit tests in 153 files, 27 of 27 end-to-end. |
+| Last full green run | 2026-12-05, M3 close: 2023 unit tests in 154 files, 28 of 28 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
 | Playwright | Chromium is installed in the container. Do not run `playwright install` there. |
 
-## 5. M3 plan
+## 5. After M4
 
-Start when M2 is closed.
-
-| Wave | Units | Model | Note |
-|---|---|---|---|
-| 1 | M3-03 conversion and rate lock | Opus | Removes `CURRENCY_CONVERSION_UNSUPPORTED` from recurrence |
-| 1 | M3-06 pull cursor and Server-Sent Events | Opus | Check what M1 already built for pull |
-| 1 | M3-01 rate provider adapter (Frankfurter) | Sonnet | Lives in `apps/worker` |
-| 1 | M3-09 attachment upload API | Sonnet | Object storage is MinIO in compose |
-| 1 | M3-08 image resize and EXIF removal | Sonnet | Client side |
-| 1 | M3-11 currency name and symbol list | Haiku | `packages/schema` |
-| 2 | M3-04 provisional offline rates | Opus | After M3-03 |
-| 2 | M3-07 conflict resolution and notice | Opus | After M3-06. Much exists from M1. Confirm first. |
-| 2 | M3-05 multi-currency UI, M3-10 attachment UI | Sonnet | |
-| 2 | M3-02 second rate provider | Sonnet | Needs decision O5. If still open, pick one and record it. |
-| 3 | M3-12 property tests, M3-13 Playwright | Sonnet | |
-| 3 | M3-14 security review | Opus | Fix every High finding before M3 closes |
+M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `06-roadmap.md`. Ask the owner before M5 starts: the standing orders end at M4.
 
 ## 6. Open items
 
@@ -145,14 +127,12 @@ Start when M2 is closed.
 |---|---|---|
 | PIN choices to confirm | PIN is 6 to 12 digits (D03 fixed no format). The hash is scrypt from `node:crypto`, not Argon2id, to avoid a new dependency. PIN and link changes are not in the activity log, because no event type exists. | Product owner |
 | Equal split bills and new members | A recurring bill with an equal split keeps its member list. A member who joins later is not added to future runs. Decide: fixed list, or all active members on the run date. | Product owner |
-| Recurring badge label | The "Recurring" mark in the expense list is hidden from screen readers. Add it to the row label. | Small web fix |
 | Photo limits | The per-expense photo limit (5) is a web constant only. The server has no such limit. The client cannot read the group photo quota, so settings show no counter. | Small schema and API change |
-| Settlement photos | The photo section supports settlements. The settlement form does not use it yet. | Small web change |
-| Rate date on recurring runs | `buildOccurrenceExpense` takes rate and source only. A foreign currency run stores no `rate_date`. | Small core fix |
-| Recurring bills in other currencies | The worker posts them. The web form does not offer them yet. Reuse the currency picker with no rate section. | Small web change |
-| Stale rate confirmation | An expense whose date changed but whose amount did not accepts a confirmation with the rate of the old date. Core checks only that rate and amounts agree. | Core rule, Opus |
 | Restore other version | It brings back the whole other version, so it also undoes fields that the winner changed. The dialog lists every field. | Product owner |
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
+| S3: forged rate confirmation | A member can confirm any rate whose base values agree. Inside the trust model. Fix: the server checks the rate against its own `fx_rates` table. | Opus, M4 wave 2 |
+| S2, S7, S9, S12, S13 | Open Low and Info findings of the M3 review: shared instance quota, stream caps, revocation delay with no LISTEN, rate plausibility band, MinIO root user in examples. | Any milestone |
+| Upload limits in the operator guide | `deploy/README.md` has no table for the new `upload` limits. | Small docs fix, M4 wave 2 |
 | Worker env change | The worker now needs `OBJECT_STORAGE_*` keys, or `ATTACHMENT_GC_ENABLED=false`. | Operator note in `deploy/README.md` |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |

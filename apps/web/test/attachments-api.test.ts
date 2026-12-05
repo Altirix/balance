@@ -150,6 +150,8 @@ describe('download and cache of photos of other devices', () => {
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).not.toContain(TOKEN);
     expect(init?.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` });
+    // No HTTP cache of the photo (S6): "Leave group" cannot clear it.
+    expect(init?.cache).toBe('no-store');
     fetchMock.mockResolvedValue(json({ error: { code: 'not_found' } }, 404));
     expect(await downloadAttachment(g.groupId, ID, TOKEN).catch((e: unknown) => e)).toMatchObject({
       status: 404,
