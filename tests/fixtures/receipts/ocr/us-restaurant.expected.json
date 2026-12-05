@@ -42,24 +42,7 @@
     "total_minor": 10552
   },
   "warnings": [],
-  "item_lines": [
-    [
-      9
-    ],
-    [
-      10
-    ],
-    [
-      11,
-      12
-    ],
-    [
-      13
-    ],
-    [
-      14
-    ]
-  ],
+  "item_lines": [[9], [10], [11, 12], [13], [14]],
   "confidence": {
     "mean": null,
     "low_lines": [],

@@ -28,12 +28,7 @@ function codes(result: ReceiptTextResult): string[] {
 
 describe('R2 rows and names', () => {
   it('joins a name that wraps onto the price row, once items have started', () => {
-    const r = parse([
-      'Burger 9.00',
-      'Chicken Caesar Salad',
-      'with Bacon 12.50',
-      'Total 21.50',
-    ]);
+    const r = parse(['Burger 9.00', 'Chicken Caesar Salad', 'with Bacon 12.50', 'Total 21.50']);
     expect(items(r)).toEqual([
       ['Burger', 1, null, 900],
       ['Chicken Caesar Salad with Bacon', 1, null, 1250],
@@ -242,7 +237,13 @@ describe('R4 weights', () => {
 
 describe('R5 keyword rows', () => {
   it('reads keywords in any case and with OCR noise', () => {
-    const r = parse(['Pasta 10.00', 'SUBT0TAL 10.00', 'tax 0.80', 'SERVlCE CHARGE 1.00', 'T0TAL 11.80']);
+    const r = parse([
+      'Pasta 10.00',
+      'SUBT0TAL 10.00',
+      'tax 0.80',
+      'SERVlCE CHARGE 1.00',
+      'T0TAL 11.80',
+    ]);
     expect(r.draft).toMatchObject({
       tax_minor: 80,
       tax_included: false,

@@ -30,17 +30,7 @@
     "total_minor": 2838
   },
   "warnings": [],
-  "item_lines": [
-    [
-      1
-    ],
-    [
-      2
-    ],
-    [
-      3
-    ]
-  ],
+  "item_lines": [[1], [2], [3]],
   "confidence": {
     "mean": null,
     "low_lines": [],

@@ -127,7 +127,7 @@ describe('failure messages', () => {
   it('writes no em dash in any scan string', () => {
     expect(
       JSON.stringify(en.scan, (_k, v) => (typeof v === 'function' ? v(1, 2, 3) : v)),
-    ).not.toContain('—');
+    ).not.toContain(String.fromCharCode(0x2014));
   });
 });
 
