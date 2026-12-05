@@ -1221,7 +1221,7 @@ Off by default. There are two providers, and the operator picks one:
 
 | Provider | On when | Where the photo goes | Photos in one job |
 |---|---|---|---|
-| Local (`ollama`) | `SCAN_RUNTIME_URL` is set in `config/scan.env`, with no `SCAN_PROVIDER` or `SCAN_PROVIDER=ollama` | The runtime on the operator GPU, on the `scan` network. It does not leave the server. | 1 |
+| Local (`ollama`) | `SCAN_RUNTIME_URL` is set in `config/scan.env`, with no `SCAN_PROVIDER` or `SCAN_PROVIDER=ollama` | The runtime on the operator GPU, on the `scan` network. It does not leave the server. | 1, or up to 12 when the operator sets `SCAN_LOCAL_MAX_PHOTOS` |
 | Hosted (`anthropic`) | `SCAN_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `config/api.env` | The Claude API of Anthropic at `api.anthropic.com`, over HTTPS. **It leaves the server.** | Up to 12 (`scan.maxPhotos`) |
 
 Keys of the other provider stop the start, so one provider is clear. A member starts each server scan with "Read on the server". The on-device reader stays the default. The scan is a job: the client polls, and the API holds no request open during inference.
@@ -1317,6 +1317,7 @@ Tax data (prompt version 3, [04 Algorithms](04-algorithms.md) section 3.11):
 | `SCAN_CONCURRENCY` | 1 (most 8) | Inferences at once |
 | `SCAN_QUEUE_LENGTH` | 8 (most 100) | Jobs that wait |
 | `SCAN_RESPONSE_FORMAT` | `json_schema` | Or `none` |
+| `SCAN_LOCAL_MAX_PHOTOS` | 1 (most 12) | Local provider only. Photos in one chat request. Untested on a real GPU. Raise it after your own evaluation. `scan.maxPhotos` still caps it. |
 
 | `api.env` setting of the hosted provider | Default | Meaning |
 |---|---|---|

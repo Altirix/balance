@@ -447,8 +447,8 @@ sequenceDiagram
 |---|---|
 | Goal | Turn a receipt photo into items. Assign each item to members. |
 | User story | As a diner, I scan the receipt. I tap a name, then tap items. Any member can assign items for any member. |
-| In scope | On-device reading (D33). Optional local vision model on the operator GPU (D20). Items, tax, tip, total. Progress display. Review step. Tap-to-assign. Scan quota and queue. |
-| Out of scope (v1) | External vision provider. Scan history for model training. Scan with no review. |
+| In scope | On-device reading (D33). Optional server scan (D20): a local vision model on the operator GPU, or the hosted Claude API. One or several photos of one receipt. Items, tax, tip, total. Progress display. Review step. Tap-to-assign. Scan quota and queue. |
+| Out of scope (v1) | Scan history for model training. Scan with no review. |
 | Decisions | D20, D21, D19 |
 | Depends on | F03, F09 |
 | Status | Built |
@@ -456,7 +456,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     A["Photo"] --> B["Server queues a scan job"]
-    B --> C["Local vision model on operator GPU"]
+    B --> C["Vision model: operator GPU, or Claude API when the operator chose it"]
     C --> D["Items, tax, tip, total"]
     D --> E["Member reviews and edits"]
     E --> F["Members assign items by tap"]
@@ -466,14 +466,14 @@ flowchart LR
 
 | ID | Criterion |
 |---|---|
-| F14-A1 | The image never leaves the operator's hardware. The scan needs no consent step and no API key. |
+| F14-A1 | The device reader keeps the photo on the device. With the server scan on an operator GPU, the photo stays on the operator's network. With the hosted runtime, the photos go to Anthropic. The app says so before it sends them. The member needs no API key. |
 | F14-A2 | The scan returns items, tax, tip, and total. |
 | F14-A3 | The member can edit every extracted value before saving. |
 | F14-A4 | Tax and tip split in proportion to the assigned items. |
 | F14-A5 | The saved shares sum to the receipt total. |
 | F14-A6 | A failed scan leaves the member able to enter items by hand. |
 | F14-A7 | Any member can assign items to any member. Each item needs an assignee before save. |
-| F14-A8 | If no GPU or runtime is configured, scan is off. The UI hides the scan button. Manual entry still works. |
+| F14-A8 | If the operator set no server runtime, the server scan is off. The UI hides the scan button. Manual entry still works. |
 | F14-A9 | The UI shows progress during a scan. The request tolerates slow inference (job with status polling). |
 | F14-A10 | A scan quota and a queue limit protect GPU time. Over the limit, the app shows a clear refusal. |
 

@@ -2,6 +2,7 @@ import {
   ScanJobCreatedResponse,
   ScanJobResponse,
   ScanStatusResponse,
+  SCAN_PHOTO_FIELD,
   type ScanImageMime,
 } from '@balance/schema';
 import { API_BASE_URL, API_PREFIX } from '../config';
@@ -47,20 +48,42 @@ export interface ScanUpload {
 }
 
 /**
- * `POST /v1/groups/{id}/scan`: the image as the raw body, the token and the PIN grant in headers
- * (never in the URL). Answers with the job ID. A refusal throws `ApiError` with the code and the
- * `Retry-After` seconds (quota, busy).
+ * The request of one scan. One photo: the raw image with its type, as before. Several photos: one
+ * multipart form with a part named `photo` for each, in receipt order (top first), each with its
+ * own image type. The browser writes the multipart `Content-Type` with its boundary, so it is not
+ * set here.
+ */
+function uploadRequest(
+  uploads: readonly ScanUpload[],
+): { headers: Record<string, string>; body: BodyInit } {
+  const [only] = uploads;
+  if (uploads.length === 1 && only !== undefined) {
+    return { headers: { 'Content-Type': only.mime }, body: only.blob };
+  }
+  const form = new FormData();
+  uploads.forEach((upload, i) => {
+    const part = new Blob([upload.blob], { type: upload.mime });
+    form.append(SCAN_PHOTO_FIELD, part, `photo-${i + 1}`);
+  });
+  return { headers: {}, body: form };
+}
+
+/**
+ * `POST /v1/groups/{id}/scan`: one image as the raw body, or several photos of one receipt as a
+ * multipart form. The token and the PIN grant go in headers (never in the URL). Answers with the
+ * job ID. A refusal throws `ApiError` with the code and the `Retry-After` seconds (quota, busy).
  */
 export async function startScan(
   groupId: string,
   auth: GroupAuth,
-  upload: ScanUpload,
+  upload: ScanUpload | readonly ScanUpload[],
   signal?: AbortSignal,
 ): Promise<ScanJobCreatedResponse> {
+  const request = uploadRequest('blob' in upload ? [upload] : upload);
   const init: RequestInit = {
     method: 'POST',
-    headers: { ...authHeaders(auth), Accept: 'application/json', 'Content-Type': upload.mime },
-    body: upload.blob,
+    headers: { ...authHeaders(auth), Accept: 'application/json', ...request.headers },
+    body: request.body,
     cache: 'no-store',
   };
   if (signal) init.signal = signal;

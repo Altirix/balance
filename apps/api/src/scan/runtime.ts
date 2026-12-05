@@ -1,5 +1,6 @@
 import {
   SCAN_MAX_OUTPUT_TOKENS,
+  SCAN_MAX_PHOTOS,
   SCAN_MAX_RESPONSE_BYTES,
   scanModelJsonSchema,
   type ScanFailureReason,
@@ -58,7 +59,8 @@ export class ScanRuntimeError extends Error {
 
 /** Options of `createOpenAiRuntime`. */
 export interface OpenAiRuntimeOptions {
-  config: Pick<ScanRuntimeConfig, 'baseUrl' | 'model' | 'apiKey' | 'responseFormat'>;
+  config: Pick<ScanRuntimeConfig, 'baseUrl' | 'model' | 'apiKey' | 'responseFormat'> &
+    Partial<Pick<ScanRuntimeConfig, 'maxPhotos'>>;
   /** The fetch function. Tests inject one. Default: the global `fetch`. */
   fetch?: typeof fetch;
   /** Most bytes read from the response. Default: `SCAN_MAX_RESPONSE_BYTES`. */
@@ -158,16 +160,22 @@ export function createOpenAiRuntime(options: OpenAiRuntimeOptions): ScanRuntime 
   let formatUnsupported = config.responseFormat === 'none';
 
   async function call(
-    image: ScanImage,
+    images: readonly ScanImage[],
     withFormat: boolean,
     signal: AbortSignal,
   ): Promise<Response> {
-    const dataUrl = `data:${image.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
+    // One image part for each photo, in receipt order (top first).
+    const parts = images.map((image) => ({
+      type: 'image_url',
+      image_url: {
+        url: `data:${image.mime};base64,${Buffer.from(image.bytes).toString('base64')}`,
+      },
+    }));
     const body = {
       model: config.model,
       messages: [
         { role: 'system', content: SCAN_SYSTEM_PROMPT },
-        { role: 'user', content: [{ type: 'image_url', image_url: { url: dataUrl } }] },
+        { role: 'user', content: parts },
       ],
       temperature: 0,
       max_tokens: SCAN_MAX_OUTPUT_TOKENS,
@@ -197,18 +205,19 @@ export function createOpenAiRuntime(options: OpenAiRuntimeOptions): ScanRuntime 
     }
   }
 
+  // The local runtime reads one photo unless the operator opted in to more. The route refuses
+  // more than this before the job.
+  const maxPhotos = Math.max(1, Math.min(config.maxPhotos ?? 1, SCAN_MAX_PHOTOS));
   return {
-    maxPhotos: 1,
+    maxPhotos,
     async infer(images, signal) {
-      // The local runtime reads one photo. The route refuses more for this provider.
-      const image = images[0];
-      if (image === undefined || images.length !== 1) {
+      if (images.length < 1 || images.length > maxPhotos) {
         throw new ScanRuntimeError('internal', 'photo_count');
       }
-      let response = await call(image, !formatUnsupported, signal);
+      let response = await call(images, !formatUnsupported, signal);
       if (!formatUnsupported && FORMAT_REFUSED.has(response.status)) {
         if (await namesFormat(response)) formatUnsupported = true;
-        response = await call(image, false, signal);
+        response = await call(images, false, signal);
       }
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCAN_MAX_OUTPUT_TOKENS } from '@balance/schema';
+import { SCAN_MAX_OUTPUT_TOKENS, SCAN_MAX_PHOTOS } from '@balance/schema';
 import { loadConfig } from '../../src/config';
 import { parseScanConfig, scanLimitIssues } from '../../src/scan/config';
 
@@ -28,6 +28,7 @@ describe('parseScanConfig', () => {
       baseUrl: 'http://scan-runtime:11434/v1',
       model: 'qwen2.5vl:7b',
       apiKey: null,
+      maxPhotos: 1,
       maxTokens: SCAN_MAX_OUTPUT_TOKENS,
       requestTimeoutMs: 90_000,
       timeoutMs: 90_000,
@@ -42,6 +43,7 @@ describe('parseScanConfig', () => {
       ...ON,
       SCAN_RUNTIME_URL: 'https://gpu.internal:8443/v1/',
       SCAN_API_KEY: 'secret-key',
+      SCAN_LOCAL_MAX_PHOTOS: '3',
       SCAN_TIMEOUT_SECONDS: '30',
       SCAN_CONCURRENCY: '2',
       SCAN_QUEUE_LENGTH: '0',
@@ -52,6 +54,7 @@ describe('parseScanConfig', () => {
       baseUrl: 'https://gpu.internal:8443/v1',
       model: 'qwen2.5vl:7b',
       apiKey: 'secret-key',
+      maxPhotos: 3,
       maxTokens: SCAN_MAX_OUTPUT_TOKENS,
       requestTimeoutMs: 30_000,
       timeoutMs: 30_000,
@@ -159,6 +162,7 @@ describe('parseScanConfig, provider choice', () => {
       baseUrl: 'https://api.anthropic.com',
       model: 'claude-haiku-5-5',
       apiKey: KEY,
+      maxPhotos: SCAN_MAX_PHOTOS,
       maxTokens: 16_000,
       requestTimeoutMs: 60_000,
       timeoutMs: 90_000,
@@ -182,6 +186,7 @@ describe('parseScanConfig, provider choice', () => {
     expect(issues).toEqual([]);
     expect(config).toMatchObject({
       model: 'claude-sonnet-5-5',
+      maxPhotos: SCAN_MAX_PHOTOS,
       maxTokens: 8000,
       requestTimeoutMs: 45_000,
       timeoutMs: 120_000,
@@ -227,8 +232,24 @@ describe('parseScanConfig, provider choice', () => {
     }
   });
 
+  it('reads SCAN_LOCAL_MAX_PHOTOS from 1 to the shared cap, and refuses the rest', () => {
+    expect(read({ ...ON, SCAN_LOCAL_MAX_PHOTOS: String(SCAN_MAX_PHOTOS) }).config?.maxPhotos).toBe(
+      SCAN_MAX_PHOTOS,
+    );
+    for (const bad of ['0', String(SCAN_MAX_PHOTOS + 1), '-1', '1.5', 'x']) {
+      const r = read({ ...ON, SCAN_LOCAL_MAX_PHOTOS: bad });
+      expect(r.config, bad).toBeNull();
+      expect(r.issues.join()).toContain('SCAN_LOCAL_MAX_PHOTOS must be an integer from 1 to');
+    }
+  });
+
   it('does not ignore a key of the other provider', () => {
-    for (const key of ['SCAN_RUNTIME_URL', 'SCAN_MODEL', 'SCAN_API_KEY']) {
+    for (const key of [
+      'SCAN_RUNTIME_URL',
+      'SCAN_MODEL',
+      'SCAN_API_KEY',
+      'SCAN_LOCAL_MAX_PHOTOS',
+    ]) {
       const r = read({ ...HOSTED, [key]: 'x' });
       expect(r.config).toBeNull();
       expect(r.issues.join()).toContain(`${key} is set but SCAN_PROVIDER is anthropic`);

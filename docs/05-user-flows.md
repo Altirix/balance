@@ -269,7 +269,7 @@ flowchart TD
   G --> H["Save expense with receipt attached"]
 ```
 
-The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its image goes to the operator's own GPU. The app asks for no consent. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
+The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server. There they are read by the operator's own GPU, or sent on to the Claude API of Anthropic when the operator chose that. Before the member sends, the app says which one. With the hosted runtime it also says that receipts can show personal details, such as part of a card number, and that reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
 #### g1. Scan and review
 
@@ -326,7 +326,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 
 | Question | Answer |
 |---|---|
-| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. The photo is stored as an attachment only when the member turns on "Keep the photo". |
+| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. The photo is stored as an attachment only when the member turns on "Keep the photo". |
 | A finished job answers once. What if the member leaves the review? | The draft waits in the session storage of the tab, as text fields only (never the image). A reload or a step back shows it again with a note. It is removed on save or "Start over". |
 | Are scanned words safe? | They are shown as text in fields and lines. They never run as markup. The member checks them before saving. |
 | Does the scan change balances? | No. Only the saved expense does, and an open receipt adds 0 until every line has a member. |
