@@ -62,7 +62,7 @@ describe('app shell', () => {
     ];
     for (const [linkName, heading] of targets) {
       await userEvent.click(within(nav).getByRole('link', { name: linkName }));
-      expect(screen.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible();
       expect(within(nav).getByRole('link', { name: linkName })).toHaveAttribute(
         'aria-current',
         'page',

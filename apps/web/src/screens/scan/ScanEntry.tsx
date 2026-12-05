@@ -1,3 +1,4 @@
+import '../../styles/scan.css';
 import { Link } from 'react-router-dom';
 import { SCAN_ROUTE } from '../../features/scan/constants';
 import { t } from '../../i18n';

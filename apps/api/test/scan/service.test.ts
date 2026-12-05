@@ -271,7 +271,10 @@ describe('scan service budget', () => {
     const { runtime } = manualRuntime();
     const s = make({ runtime, queueLength: 0 });
     submit(s);
-    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({
+      ok: false,
+      reason: 'busy',
+    });
   });
 
   it('refuses over the cap of retained jobs', async () => {
@@ -283,12 +286,18 @@ describe('scan service budget', () => {
     });
     submit(s);
     submit(s);
-    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({
+      ok: false,
+      reason: 'busy',
+    });
     // A finished job that nobody read still counts, until it is read.
     await flush();
     calls[0]?.resolve(GOOD);
     await flush();
-    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({
+      ok: false,
+      reason: 'busy',
+    });
   });
 
   it('gives each group its own quota for the day', async () => {
@@ -311,7 +320,10 @@ describe('scan service budget', () => {
     // Half a day gives one scan back (a bucket that refills over 24 hours).
     t += 12 * 3_600_000;
     expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark()).ok).toBe(true);
-    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'quota' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({
+      ok: false,
+      reason: 'quota',
+    });
   });
 
   it('gives a scan back when the runtime could not be reached, and only then', async () => {

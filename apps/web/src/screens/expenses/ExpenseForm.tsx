@@ -64,7 +64,7 @@ import { PresetPicker } from '../presets/PresetPicker';
 import { releaseDrafts } from '../../features/attachments/local';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { ScanEntry } from '../scan';
+import { ScanEntry } from '../scan/ScanEntry';
 import { presetIssueMessage } from '../presets/messages';
 
 /** Route "/group/add". */

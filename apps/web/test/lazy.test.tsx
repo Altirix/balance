@@ -1,0 +1,118 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Component, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LOADING_DELAY_MS, lazyScreen } from '../src/app/lazy';
+import { en } from '../src/i18n/en';
+
+function Hello() {
+  return <h1>Loaded screen</h1>;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('lazyScreen', () => {
+  it('shows the screen once the chunk loads', async () => {
+    const Screen = lazyScreen(() => Promise.resolve({ default: Hello }));
+    render(<Screen />);
+    expect(await screen.findByRole('heading', { name: 'Loaded screen' })).toBeVisible();
+  });
+
+  describe('while loading', () => {
+    beforeEach(() => vi.useFakeTimers());
+
+    it('has a status region that stays empty for a fast load', async () => {
+      const gate = deferred<{ default: typeof Hello }>();
+      const Screen = lazyScreen(() => gate.promise);
+      render(<Screen />);
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      await act(async () => {
+        vi.advanceTimersByTime(LOADING_DELAY_MS - 1);
+      });
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      await act(async () => {
+        gate.resolve({ default: Hello });
+      });
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByText(en.lazy.loading)).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Loaded screen' })).toBeVisible();
+    });
+
+    it('shows the loading text after the delay', async () => {
+      const gate = deferred<{ default: typeof Hello }>();
+      const Screen = lazyScreen(() => gate.promise);
+      render(<Screen />);
+      await act(async () => {
+        vi.advanceTimersByTime(LOADING_DELAY_MS);
+      });
+      expect(screen.getByRole('status')).toHaveTextContent(en.lazy.loading);
+    });
+  });
+
+  it('shows a message with a retry when the chunk fails, and loads on retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let calls = 0;
+    const Screen = lazyScreen(() => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
+        : Promise.resolve({ default: Hello });
+    });
+    render(<Screen />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(en.lazy.failed);
+    expect(en.lazy.failed).not.toContain('—');
+    await userEvent.click(screen.getByRole('button', { name: en.lazy.retry }));
+    expect(await screen.findByRole('heading', { name: 'Loaded screen' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+
+  it('keeps failing visibly when the retry fails too', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Screen = lazyScreen(() => Promise.reject(new Error('offline')));
+    render(<Screen />);
+    await userEvent.click(await screen.findByRole('button', { name: en.lazy.retry }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.lazy.failed);
+  });
+
+  it('does not hide an error thrown while drawing the screen', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    function Broken(): never {
+      throw new Error('draw failed');
+    }
+    const Screen = lazyScreen(() => Promise.resolve({ default: Broken }));
+    const Outer = lazyScreen(() => Promise.resolve({ default: Hello }));
+    render(
+      <ErrorCatcher>
+        <Screen />
+        <Outer />
+      </ErrorCatcher>,
+    );
+    expect(await screen.findByText('caught: draw failed')).toBeVisible();
+    expect(screen.queryByText(en.lazy.failed)).not.toBeInTheDocument();
+  });
+});
+
+class ErrorCatcher extends Component<{ children: ReactNode }, { message: string | null }> {
+  override state = { message: null as string | null };
+  static getDerivedStateFromError(error: Error) {
+    return { message: error.message };
+  }
+  override render() {
+    return this.state.message ? <p>caught: {this.state.message}</p> : this.props.children;
+  }
+}

@@ -561,10 +561,10 @@ sequenceDiagram
 | Config | `config/scan.env` (process env), `scan` section of `config/limits.json` | `SCAN_RUNTIME_URL` set means on. No default runtime. Only the operator sets the URL. |
 | Routes | `apps/api/src/routes/scan.ts` | Section 7 has the table. With scan off, the job routes do not exist and answer 404. |
 | Upload checks | `scan/image.ts`, `http/capped-body.ts` | Same order as an attachment upload. JPEG, PNG, or WebP by magic bytes. No metadata. Size counted while the body streams. Body slots and a deadline. |
-| Job table | `scan/service.ts` | Memory only. A fair queue: one list for each client IP key, taken in turn, so a new client waits behind at most one job of each other client. `SCAN_CONCURRENCY` runs at once, `SCAN_QUEUE_LENGTH` wait. A timer ends a job at `SCAN_TIMEOUT_SECONDS`. A group delete or a link rotation drops every job of the group at once (`dropGroup`). |
+| Job table | `scan/service.ts` | Memory only. A fair queue: one list for each client IP key, taken in turn, so a new client waits behind at most one job of each other client. `SCAN_CONCURRENCY` runs at once, `SCAN_QUEUE_LENGTH` wait. A timer ends a job at `SCAN_TIMEOUT_SECONDS`. A group delete or a link rotation drops every job of the group at once (`dropGroup`). `dropGroup` also leaves a short marker (kept `scan.jobTtlSeconds`). An upload takes a drop mark before its auth. When the group was dropped after that mark, `submit` refuses it with the uniform 401, so an upload still streaming at the delete or rotation queues no job. |
 | Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with an image part. No redirect. Response read up to 256 KiB. A 400, 415, or 422 to the JSON schema `response_format` gets one retry without it, for that call only. The adapter keeps the switch for later calls only when the error body names `response_format` or `json_schema`. |
 | Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds the image only. Output checked by a strict Zod schema. |
-| Draft | `scan/output.ts` | Integer minor units through `parseDecimalMinor`. Text cleaned. Sum check gives warnings, never a failure. A difference out of the money range gives the warning without `difference_minor`. The service parses the whole job answer with `ScanJobResponse` before it stores it; a failed parse is `bad_output`. |
+| Draft | `scan/output.ts` | Integer minor units through `parseDecimalMinor`. Text cleaned. Sum check gives warnings, never a failure. A difference out of the money range gives the warning without `difference_minor`. A line at least `SCAN_OUTLIER_FACTOR` (100) times the median of the other lines gets `item_amount_outlier` (core `outlierItemIndexes`); the on-device reader adds the same warning. The service parses the whole job answer with `ScanJobResponse` before it stores it; a failed parse is `bad_output`. |
 
 | Budget | Value | Answer when it is hit |
 |---|---|---|
@@ -615,7 +615,7 @@ The shape of the draft is in `ScanDraft` in `packages/schema/src/scan.ts`:
 | `tax_included` | True when item prices already contain the tax. The model says so, else the sum check tells. Absent when unknown (warning `tax_included_unknown`). |
 | `service_minor` | A service charge, apart from the tip. Absent when none. |
 | `total_minor` | The printed total, or null |
-| `warnings[]` | Codes such as `total_mismatch` (with `difference_minor`), `total_missing`, `item_price_invalid`, `currency_differs` |
+| `warnings[]` | Codes such as `total_mismatch` (with `difference_minor`), `total_missing`, `item_price_invalid`, `item_amount_outlier` (with `index`), `currency_differs` |
 
 The scan draft is not an event. Only the saved expense goes into the log.
 
@@ -664,7 +664,7 @@ sequenceDiagram
 | Notice source | The append path calls `pg_notify` inside its transaction. Client pushes and worker posts both use it. |
 | Notice payload | `<group id>:<seq>` only |
 | Listener | One shared Postgres connection with `LISTEN` for each API process. Never one for each stream. |
-| Listener down | The API reads the heads of open groups every `pollSeconds`. Tests on PGlite use its `LISTEN` or this poll. |
+| Listener down | The API reads the head, token hash, PIN hash, delete mark, and newest grant ID of open groups every `pollSeconds`. A group where one of them changed is checked at once. Tests on PGlite use its `LISTEN` or this poll. |
 
 Revocation. A stream holds the hashes of its token and grant. Each check reads the group row and the grants that its streams showed.
 
@@ -672,6 +672,7 @@ Revocation. A stream holds the hashes of its token and grant. Each check reads t
 |---|---|
 | A notice for the group | Includes link rotation, PIN set, change or removal, unlock, and purge. Each sends a notice. |
 | Every `recheckSeconds` | All open groups, one at a time |
+| The poll, while the listener is down | Groups whose head, token, PIN, delete mark, or newest grant changed. A rotation or a PIN change closes streams within `pollSeconds`. |
 | A new stream | Its own group, once, to close the gap after auth |
 | Token no longer matches, grant gone, group gone, or group marked deleted | The stream closes |
 | The check fails with a database error | The streams of that group close (fail closed) |
@@ -683,6 +684,7 @@ Limits of streams. Values are in the `stream` section of `config/limits.json`.
 |---|---|---|
 | `maxPerGroup` | 50 | 429 with `Retry-After` of `busyRetrySeconds` |
 | `maxPerIp` | 20 | 429 |
+| `maxPerIpPerGroup` | 4 streams of one group from one IP key | 429. One link holder alone cannot fill a group. |
 | `maxPerInstance` | 2000 for each API process | 429 |
 | `openPerIp` | 60 opens in 60 s | 429. Its own bucket, never the pull budget. |
 | `heartbeatSeconds` | 25 | |
@@ -691,6 +693,8 @@ Limits of streams. Values are in the `stream` section of `config/limits.json`.
 | `retrySeconds` | 3 | The retry hint |
 | `busyRetrySeconds` | 30 | |
 | `maxLifetimeSeconds` | 3600 | |
+
+The stream caps key IPv6 by its `/56`, as the scan budgets do. The open budget keeps the `/64`.
 
 A full stream cap never stops sync. The device pulls on its timer instead (F3).
 
