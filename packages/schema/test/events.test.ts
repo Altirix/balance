@@ -22,8 +22,8 @@ function envelope(type: string, entityType: string, payload: unknown) {
 
 describe('event catalogue', () => {
   it('lists 33 event types, all unique, with a sample for each', () => {
-    expect(EVENT_TYPES).toHaveLength(33);
-    expect(new Set(EVENT_TYPES).size).toBe(33);
+    expect(EVENT_TYPES).toHaveLength(34);
+    expect(new Set(EVENT_TYPES).size).toBe(34);
     expect(Object.keys(samples).sort()).toEqual([...EVENT_TYPES].sort());
   });
 

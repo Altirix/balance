@@ -5,7 +5,7 @@ import type { ClientEvent, StoredEvent } from '@balance/schema';
 export const DB_NAME = 'balance';
 
 /** Current schema version. Bump and add an upgrade step for every store change. */
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 /** `groups`: one row per group on this device. The token lives here and nowhere else. */
 export interface GroupRow {
@@ -85,27 +85,6 @@ export type OutboxRow = {
 };
 
 /**
- * Projection rows. The projection engine owns the exact shape per store,
- * so only the indexed fields are typed here. Other fields stay in `data`.
- */
-interface ProjectionBase {
-  id: string;
-  group_id: string;
-  data: unknown;
-}
-export type MemberRow = ProjectionBase;
-export interface ExpenseRow extends ProjectionBase {
-  expense_date: string;
-  category_id: string | null;
-}
-export interface SettlementRow extends ProjectionBase {
-  settled_date: string;
-}
-export type PresetRow = ProjectionBase;
-export type RecurringRow = ProjectionBase;
-export type CategoryRow = ProjectionBase;
-
-/**
  * `attachments`: metadata and lifecycle state. `group_id` (version 3) lets "Leave group" delete
  * every attachment of a group, also one whose expense is not in the projection (review R6).
  */
@@ -123,17 +102,6 @@ export interface BlobRow {
   group_id: string;
   state: string;
   blob: Blob;
-}
-
-/**
- * `rates`: the version 1 rate cache. Never written; version 4 drops it for `fx_rates`.
- * Kept as a type so the version 1 to 3 declarations stay readable.
- */
-export interface RateRow {
-  date: string;
-  base: string;
-  quote: string;
-  rate: string;
 }
 
 /**
@@ -163,12 +131,6 @@ export class BalanceDb extends Dexie {
   meta!: EntityTable<MetaRow, 'key'>;
   events!: EntityTable<EventRow, 'id'>;
   outbox!: EntityTable<OutboxRow, 'id'>;
-  members!: EntityTable<MemberRow, 'id'>;
-  expenses!: EntityTable<ExpenseRow, 'id'>;
-  settlements!: EntityTable<SettlementRow, 'id'>;
-  presets!: EntityTable<PresetRow, 'id'>;
-  recurring!: EntityTable<RecurringRow, 'id'>;
-  categories!: EntityTable<CategoryRow, 'id'>;
   attachments!: EntityTable<AttachmentRow, 'id'>;
   blobs!: EntityTable<BlobRow, 'attachment_id'>;
   fx_rates!: Table<FxRateRow, [string, string]>;
@@ -214,7 +176,8 @@ export class BalanceDb extends Dexie {
         blobs: 'attachment_id, state, group_id',
       })
       .upgrade(async (tx) => {
-        const expenses = tx.table<ExpenseRow, string>('expenses');
+        // `expenses` is a version 1 store that version 5 drops. Its rows are only read here.
+        const expenses = tx.table<{ id: string; group_id: string }, string>('expenses');
         const attachments = tx.table<AttachmentRow, string>('attachments');
         const blobs = tx.table<BlobRow, string>('blobs');
         const groupOf = new Map<string, string>();
@@ -243,6 +206,17 @@ export class BalanceDb extends Dexie {
     this.version(4).stores({
       fx_rates: '[date+quote], date',
       rates: null,
+    });
+    // Version 5: drops the six projection stores that version 1 declared and no code wrote. The
+    // state is folded in memory from `events`. Dexie drops removed stores after every upgrade
+    // step has run, so the version 3 step above still reads `expenses` on an old database.
+    this.version(5).stores({
+      members: null,
+      expenses: null,
+      settlements: null,
+      presets: null,
+      recurring: null,
+      categories: null,
     });
   }
 }

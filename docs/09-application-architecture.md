@@ -4,12 +4,15 @@ This document shows the application as built. It was written from the code, not 
 [02 Architecture](02-architecture.md) is the design. Where 02 is right, this file links to it. Section 13 lists the differences that were settled on 2026-12-05.
 Related: [03 Data model](03-data-model.md), [08 Handoff](08-handoff.md), [deploy/README.md](../deploy/README.md).
 
-Status of the code at the time of writing: M0 to M3 done, M4 in progress. Two parts are in progress and are marked so.
+Status of the code on 2026-12-05: M0 to M5 are done. M5 is closed with its security fix round (`docs/reviews/m5-13-security-review.md`). No unit is in flight.
 
-| In progress | Where | Note |
+| Never run | Where | Note |
 |---|---|---|
-| Splitwise import wizard | `apps/web/src/screens/import`, `apps/web/src/features/import` | Files change now. Treat the steps as not final. |
-| Settle Up import | `packages/core/src/import/settleup` | Parser, plan, and `detectImportSource` are in the tree. The file format is not confirmed. The wizard does not offer the source choice yet. |
+| Docker images and the compose stack | `deploy/Dockerfile`, `deploy/compose.yaml` | No Docker daemon was available. [deploy/README.md](../deploy/README.md) has the first deploy checklist. |
+| Caddy config | `config/Caddyfile`, `config/security-headers.caddy` | Only the e2e static server used the headers. |
+| Scan overlay and a real model | `deploy/compose.scan.yaml`, `config/scan.env.example` | The work machine has no GPU. A fake runtime backs all scan tests. |
+| Settle Up file format | `packages/core/src/import/settleup` | Tested on fixtures only. Not checked against a real export. |
+| On-device reader on real photos | `apps/web/src/features/scan/ocr` | Tested on one drawn receipt (spec 29). |
 
 Built, not yet verified as final: the import batch over several pushes (`apps/api/src/db/event-store.ts`, `packages/core/src/projection`). Also built: the server check of provider rates (`apps/api/src/sync/rate-check.ts`, `packages/core/src/projection/rate-claims.ts`).
 
@@ -19,7 +22,7 @@ Built, not yet verified as final: the import batch over several pushes (`apps/ap
 flowchart LR
   subgraph browser["Browser"]
     pwa["PWA<br/>React, Dexie"]
-    sw["Service worker<br/>precache only"]
+    sw["Service worker<br/>precache, reader cache"]
     idb[("IndexedDB")]
   end
   proxy["Reverse proxy<br/>Caddy, config only"]
@@ -28,6 +31,7 @@ flowchart LR
   pg[("PostgreSQL")]
   obj[("Object storage<br/>S3, MinIO, folder")]
   rates["Rate provider<br/>Frankfurter"]
+  scanrt["Scan runtime<br/>Ollama, optional"]
   pwa --- idb
   pwa --- sw
   pwa -->|"HTTPS, JSON, SSE"| proxy
@@ -37,18 +41,20 @@ flowchart LR
   worker -->|"SQL"| pg
   worker -->|"S3 API"| obj
   worker -->|"HTTPS GET, once a day"| rates
+  api -.->|"HTTP, scan network only"| scanrt
 ```
 
 | Part | Runs as | Talks to | Protocol |
 |---|---|---|---|
 | PWA | Browser tab | API through the proxy | HTTPS JSON, SSE read by `fetch` |
-| Service worker | Browser worker | Cache storage | Workbox precache of the app shell |
+| Service worker | Browser worker | Cache storage | Workbox precache of the app shell. A `CacheFirst` route for the on-device reader files. |
 | API | `apps/api/src/main.ts` | PostgreSQL, object storage | SQL (node-postgres), S3 API |
 | Worker | `apps/worker/src/main.ts` | PostgreSQL, object storage, rate provider | SQL, S3 API, HTTPS |
 | PostgreSQL | Container | API, worker | SQL. The API also uses `LISTEN` and `NOTIFY`. |
 | Object storage | Container or folder | API, worker | S3 API, or the local file system |
 | Reverse proxy | Caddy, compose service `web` | Static files, API | Config in `config/Caddyfile`. Never run. |
 | Rate provider | External | Worker only | HTTPS. The API never calls it. |
+| Scan runtime | Ollama container on the operator GPU (optional overlay) | API only | HTTP, OpenAI-compatible, on the `scan` network. Never run. |
 
 The API and the worker never call each other. They share the database and one append path.
 
@@ -109,7 +115,7 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 
 | Module | Content |
 |---|---|
-| `limits.ts` | Hard limits for strings and lists, push size, pull size, PIN length, import limits |
+| `limits.ts` | Hard limits for strings and lists, push size, pull size, PIN length, import limits, receipt and scan shape limits (`MAX_RECEIPT_ASSIGNEE_ENTRIES`, `SCAN_*`) |
 | `primitives.ts` | Currency code, minor amount, date, timestamp, time zone, rate, split inputs |
 | `text.ts` | Label and note normalization, forbidden characters |
 | `ids.ts` | UUIDv7 brands, `newId`, device id, `SYSTEM_DEVICE_ID` |
@@ -120,6 +126,7 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | `group-delete.ts` | Delete and keep requests, typed name check, status codes |
 | `rates.ts` | `/rates` query and response, range and age limits |
 | `attachment-upload.ts` | Upload header, error codes, size side limit |
+| `scan.ts` | `ScanDraft`, job and status responses, failure reasons, the JSON schema that the model must follow |
 | `categories.ts`, `currencies.ts` | Fixed category list, currency list |
 | `export.ts` | Export file format `balance-export`, version 1 |
 | `zod-config.ts` | Turns off the Zod code generation path, so a strict CSP sees no `new Function` (D24). Loaded first by `index.ts`. |
@@ -129,7 +136,7 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | Module | Purpose | Main functions |
 |---|---|---|
 | `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
-| `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
+| `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers`. An item split with more than `MAX_RECEIPT_ASSIGNEE_ENTRIES` (2,000) assignee entries throws `RECEIPT_TOO_LARGE` before any allocation. |
 | `receipt` | Receipt scan draft to item split expense, tap-to-assign rows and their fold rule, assign screen totals, activity helpers (M5-04, M5-05) | `receiptDraftFromScan`, `checkReceiptTotal`, `resolveReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `splitUnassignedAmong`, `itemsAssignedBodies`, `applyItemAssignments`, `diffItemAssignments`, `assignmentSessions` |
 | `projection` | Fold of events into state, rollback plan, rate claim and confirm helpers | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
 | `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
@@ -140,7 +147,7 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | `summary` | Spend by member, category, month | `summarize` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
 | `payment` | Payment links and handles | `buildPayment`, `paymentOptions`, `epcPayload`, `normalizeHandle` |
-| `import` | Splitwise and Settle Up parse and plan (both in progress) | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseCsv`, `rebuildExpense`, `parseSettleUpCsv`, `planSettleUpImport`, `detectImportSource` |
+| `import` | Splitwise and Settle Up parse and plan | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseCsv`, `rebuildExpense`, `parseSettleUpCsv`, `planSettleUpImport`, `detectImportSource` |
 
 ```mermaid
 flowchart LR
@@ -170,12 +177,13 @@ flowchart LR
 | Layer | Folder | Role |
 |---|---|---|
 | Entry | `main.ts`, `app.ts` | Load config, migrate, build storage and hub, serve |
-| Routes | `routes` | `groups`, `events`, `stream`, `group-security`, `group-delete`, `rates`, `attachments` |
+| Routes | `routes` | `groups`, `events`, `stream`, `group-security`, `group-delete`, `rates`, `attachments`, `scan` |
 | Auth | `auth` | Token hash, PIN scrypt, `groupAuth` middleware |
 | Security | `security` | CORS, rate limits, quotas, instance caps, upload slots, work gate |
 | Sync | `sync` | State loader with cache, stream hub, head listener, rate check, wire format |
 | Database | `db` | Drizzle schema, client, event store, group security, delete, retention, recurring |
 | Attachments | `attachments` | Image checks, ledger store, presence check |
+| Scan | `scan` | Runtime adapter, job table and fair queue, GPU seconds budget, image checks, prompt, draft builder |
 | Storage | `storage` | Port with S3 (SigV4), filesystem, and memory drivers |
 | HTTP | `http` | JSON error body, safe JSON body parse |
 | Config | `config.ts`, `constants.ts` | Env and `limits.json` parsing, fixed constants |
@@ -202,6 +210,7 @@ flowchart TB
 | Deleted group | `groupAuth` | Answers 410 before the PIN check. |
 | PIN | `groupAuth` | Valid token and no grant gives 403 `pin_required`. `unlock` skips the grant. |
 | Health and rates | `routes` | `/healthz` has no auth. `/rates` has a per IP budget only. |
+| Scan status | `routes/scan.ts` | `GET /scan/status` has no auth and a per IP budget. The job routes answer 404 when the scan is off. |
 
 ### 5.2 Append transaction
 
@@ -220,6 +229,7 @@ sequenceDiagram
     E->>E: hash, duplicate, storable, envelope, file, photo limit of the owner, batch limit
     E->>DB: rate claim check (client callers only, per claim)
     E->>E: run date
+    E->>E: receipt work budget (items_assigned only)
     E->>F: stampEvent then apply
   end
   E->>DB: quota and instance caps
@@ -236,7 +246,9 @@ sequenceDiagram
 | Caller kinds | `client` re-checks token and grant under the lock. `server` (worker) skips that and may write `system` events. |
 | Immutability | A database trigger rejects `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. Only a group purge may delete. |
 | State cache | The loader keeps folded states in memory, bounded by groups and bytes. A cold fold reads pages. |
-| Photo limit | An `attachment.added` for an expense or settlement that already holds `MAX_ATTACHMENTS_PER_OWNER` (5) photos that are not removed gets `ATTACHMENT_LIMIT` (`attachments/presence.ts`). It is an API rule, not a projection rule, so a fold still reads old logs. |
+| Photo limit | An `attachment.added` for an expense or settlement that already holds `MAX_ATTACHMENTS_PER_OWNER` (5) photos that are not removed gets `ATTACHMENT_LIMIT` (`attachments/presence.ts`). An `entity.rolled_back` that brings a removed photo back counts too. An `attachment.added` inside an import batch gets `BATCH_INVALID`. It is an API rule, not a projection rule, so a fold still reads old logs. |
+| Receipt size | The fold refuses an item split over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (2,000 member entries over all lines) on create, update, and `expense.items_assigned`. The reference fold agrees. |
+| Receipt work | Each `expense.items_assigned` takes units from the group and IP budgets `rate.receiptWorkPerGroup` and `rate.receiptWorkPerIp` (40,000 a minute). The cost is the entries of the target receipt, at least 1 (`receiptWorkUnits`). It is taken just before the event applies. Over budget gives 429 with `Retry-After`, and the whole push rolls back. |
 | Instance caps | `security/instance.ts` keeps two totals: event bytes (`quota.maxInstanceStorageBytes`, checked by a push) and attachment file bytes (`quota.maxInstanceAttachmentBytes`, checked by an upload). A full file store refuses uploads only. |
 
 ### 5.3 Database tables
@@ -274,12 +286,48 @@ flowchart LR
 | Caps | Per group, per IP, per process, plus an open budget per IP. Over a cap gives 429. |
 | Shutdown | `streamHub.close()` ends streams first. Devices reconnect. |
 
-### 5.5 Config and limits loading
+### 5.5 Receipt scan (server path)
+
+The server scan is optional. It is on only when `SCAN_RUNTIME_URL` is set (`config/scan.env`). The default scan runs on the device (section 7.2). Jobs live in the memory of one API process.
+
+```mermaid
+flowchart TB
+  post["POST /groups/id/scan<br/>raw image"] --> auth["groupAuth, IP budget<br/>scan IP key"]
+  auth --> early["admission:<br/>active jobs, GPU seconds,<br/>queue, group quota"]
+  early -->|"refused"| r429["429 or 503<br/>no body read"]
+  early --> slot["body slot, capped read,<br/>deadline"]
+  slot --> img["magic bytes, no metadata,<br/>side and pixel limits"]
+  img --> sub["submit: take quota,<br/>queue job"]
+  sub --> fq["fair queue<br/>one list per IP key"]
+  fq --> run["runtime adapter<br/>one image, one call"]
+  run --> out["parse, build draft,<br/>check ScanJobResponse"]
+  out --> job[("job table<br/>memory")]
+  get["GET /groups/id/scan/jobId"] --> job
+  job -->|"first read of a finished job"| gone["job dropped"]
+```
+
+| Part | File | Rule |
+|---|---|---|
+| Adapter | `scan/runtime.ts` | OpenAI-compatible chat call to `SCAN_RUNTIME_URL`. The URL is operator config only. A 400, 415, or 422 gets one retry without `response_format`. The switch is kept only when the first 4 KiB of the error body name `response_format` or `json_schema`. |
+| Active job caps | `scan/service.ts` | `scan.maxActiveJobsPerIp` (1) and `scan.maxActiveJobsPerGroup` (2) count queued and running jobs. Over a cap gives 429 `rate_limited` before the body is read. |
+| Fair queue | `scan/service.ts` | One list per IP key. `pump` takes the first job of the first key, then moves that key to the back. A new client waits behind at most one job of each other key. |
+| GPU seconds | `scan/gpu-budget.ts` | `scan.gpuSecondsPerIp` (600 an hour). A job charges the seconds it ran when it ends, win or fail. A key may start a job while its bucket is above zero, so debt delays the next job. Debt is capped at one window. |
+| Scan IP key | `scan/ip-key.ts` | IPv4 as is. An IPv6 `/64` key becomes its `/56`. Requests, body slots, active jobs, and GPU seconds all use it. |
+| Quota | `scan/service.ts` | `scan.perGroupPerDay` (20). A `runtime_unavailable` failure gives the scan back. |
+| Queue | `scan/service.ts` | `SCAN_CONCURRENCY` run at once, `SCAN_QUEUE_LENGTH` wait, `scan.maxRetainedJobs` held. A full queue gives 503 `scan_busy`. |
+| Job life | `scan/service.ts` | The image is dropped when inference ends. A finished job is dropped at its first read. Every job is dropped `scan.jobTtlSeconds` (600) after it was made. |
+| `dropGroup` | `scan/service.ts` | Drops queued, running (aborted), and finished jobs of a group. `group-delete` and `group-security` (link rotation) call it after their commit. |
+| Answer check | `scan/output.ts`, `scan/service.ts` | The service parses the whole job answer with `ScanJobResponse` before it stores it. A failed parse is `bad_output`. A difference out of the money range leaves out `difference_minor`. |
+
+Settings: `config/scan.env` (`SCAN_RUNTIME_URL`, `SCAN_MODEL`, `SCAN_API_KEY`, `SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`, `SCAN_RESPONSE_FORMAT`) and the `scan` section of `config/limits.json`. The design is in [02 section 5h](02-architecture.md#5h-receipt-scan-d33-on-the-device-d20-on-the-server).
+
+### 5.6 Config and limits loading
 
 | Source | Read by | When |
 |---|---|---|
 | `config/api.env` as process env | `loadConfig` | At start. Refuses placeholder passwords unless `API_ENV=development`. |
 | `config/limits.json` (path in `LIMITS_FILE`) | `loadLimits` | At start. Zod strict schema. Keys with `_` are comments. |
+| `config/scan.env` as process env | `scan/config.ts` | At start. Not set means the scan is off. |
 | `DEFAULT_LIMITS` in `config.ts` | Tests, missing optional keys | A test keeps it equal to `limits.json`. |
 | `DATABASE_URL` and `API_ENV` of `config/migrate.env` | `loadMigrateConfig` | By the migration job only (`db/migrate.ts`). It reads nothing else, so the `migrate` service holds no filler values. |
 | `packages/schema/src/limits.ts` | API, core, web, worker | Compiled in. Shape limits and fixed caps. |
@@ -304,7 +352,7 @@ flowchart TB
 | Job | Does | Switch | Needs object storage |
 |---|---|---|---|
 | Recurring bills | Posts due runs through the append path with catch up | Always on | No |
-| Rate fetch | Backfills and fetches daily rates into `fx_rates`. A quote that moves by more than `rateFetch.maxDailyMoveFactor` against the last stored day is logged and not stored (`rates/band.ts`). | `RATES_ENABLED` | No |
+| Rate fetch | Backfills and fetches daily rates into `fx_rates`. A quote that moves by more than `rateFetch.maxDailyMoveFactor` against the last stored day is logged and not stored (`rates/band.ts`). See the re-anchor rule below. | `RATES_ENABLED` | No |
 | Attachment clean up | Deletes files with no `attachment.added` after the grace time | `ATTACHMENT_GC_ENABLED` | Yes |
 | Retention and interrupted purges | Warns, marks, and purges inactive groups. Finishes crashed purges. | `GROUP_RETENTION_ENABLED` and `retention.enabled` in `limits.json` | Yes |
 
@@ -319,6 +367,12 @@ flowchart TB
 
 The worker uses the same validated append path as a push. It passes `SERVER_CALLER` and `allowSystemAuthor: true`. Quota and instance caps apply.
 
+| Rate band re-anchor | Detail |
+|---|---|
+| Memory | `applyBand` keeps refused quotes for each base and quote. The rate job holds this map between runs. A restart clears it and only delays a re-anchor. |
+| Rule | The third refused day in a row, with all three rates within the band of each other, becomes the new reference. The worker logs `rate band re-anchored`. |
+| Reset | A day that passes the band clears the count of that quote. |
+
 Other worker settings: `WORKER_TICK_SECONDS`, `WORKER_BATCH_SIZE`, `WORKER_HEALTH_FILE`, `RATES_PROVIDER_URL`, `RATES_BACKFILL_DAYS`, `RATES_PUBLISH_UTC`, `ATTACHMENT_GC_*`.
 
 ## 7. apps/web
@@ -327,7 +381,7 @@ Other worker settings: `WORKER_TICK_SECONDS`, `WORKER_BATCH_SIZE`, `WORKER_HEALT
 |---|---|
 | `app` | Shell, route table, guards, link token reader, service worker registration |
 | `screens` | One folder per screen group, wired in `screens/index.tsx` |
-| `features` | Logic per area: expenses, export, import, attachments, currency, pay, presets, recurring, roster, settlements, summary, retention, activity, receipt-assign |
+| `features` | Logic per area: expenses, export, import, attachments, currency, pay, presets, recurring, roster, settlements, summary, retention, activity, receipt-assign, scan |
 | `components` | Shared parts: shell, bottom nav, sync pill, update banner |
 | `sync` | Engine, push, pull, outbox, lock, backoff, notices, rate hook |
 | `group` | Group on this device: session, local store access, security, join, delete |
@@ -365,7 +419,6 @@ flowchart TB
 | `meta` | Device id, active group id, settings, pending link token |
 | `events` | Confirmed log by `[group_id+seq]` |
 | `outbox` | Pending, sending, confirmed, rejected events |
-| `members`, `expenses`, `settlements`, `presets`, `recurring`, `categories` | Declared. No code writes them. The fold is computed in memory. |
 | `attachments`, `blobs` | File metadata and local files with upload state |
 | `fx_rates` | Cached provider rates, shared by all groups |
 | `conflicts` | Conflict notices, with a per device `seen` flag |
@@ -376,6 +429,8 @@ flowchart TB
 | Pull | One transaction stores a gapless page and the cursor. |
 | Stream | `fetch` reader of SSE. Falls back to a 60 second pull. |
 | Backoff | Exponential, 1 second up to 5 minutes. |
+| Photo queue offline | `runUploadQueue` makes no attempt and sets no timer when the device is offline. A photo never reads `uploading` while offline. |
+| Photo queue start | `kickUploads` runs when the sync engine starts for a group (once for each group, before the first pull), after a photo is picked, after a scan save, and after each pull (`withUploads`). A photo left `uploading` by a closed tab goes back to `queued`. |
 | Stops | Engine stops on 401, 403 `pin_required`, and 410. A 410 removes the group data. |
 | State cache | `loadConfirmedState` keeps up to 4 groups in memory. It folds only newer events. |
 
@@ -387,8 +442,9 @@ flowchart TB
 | Guard | `RequireMember` reads the session. No group goes to `/`. No member goes to `/who`. A deleted group goes to `/deleted`. |
 | Service worker | `vite-plugin-pwa` generates it. Precache of `js`, `css`, `html`, `svg`, `png`, manifest. |
 | Update | `registerType: prompt`. `skipWaiting` and `clientsClaim` are off. The member taps update. |
-| No API cache | `/v1/` is denied in the navigate fallback. The only runtime cache is the on-device reader (`/ocr/`, `CacheFirst`, Cache Storage `balance-ocr-<version>`). |
+| No API cache | `/v1/` is denied in the navigate fallback. The only runtime cache is the on-device reader. Its route matches `sameOrigin` and a path that starts with `/ocr/7.0.0/` only. It is `CacheFirst` with Cache Storage `balance-ocr-<version>`. |
 | On-device reader (D33) | `apps/web/ocr-assets.ts` copies the `tesseract.js` loader and worker, the core, and the English data into `ocr/<version>/` of the build. They are not in the main bundle and not in the precache (`globIgnores: ['ocr/**']`). `features/scan/ocr/`: `constants.ts` (version, file sizes, limits), `assets.ts` (cache check, first download with progress), `prepare.ts` (grey, upscale), `engine.ts` (worker wrapper: idle end, timeout, cancel), `run.ts` (image, reader, `parseReceiptText`). The scan screen chooses the path. About 7 MB on first use. |
+| Reader file hashes | `OCR_FILES` pins a SHA-256 for each reader file. `ocr-assets.ts` stops the build on a mismatch. `downloadReader` hashes each file and throws `integrity` before `cache.put`. |
 | Strings | All text from `i18n`. New strings go in a new `en.<area>.ts`. English only. |
 | Styles | Plain CSS with tokens. No inline `style` attributes. CSP is strict. |
 | Request rule | No third-party request. `tools/ci` audits the built app. |
@@ -459,7 +515,16 @@ Which file wins: both apply. A request must pass the schema limit and the quota.
 | Web with fake server | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip |
 | End to end | `tests/e2e/specs` | Playwright | Real API on PGlite, memory object storage, built web app |
 | Docs and requests | `tools/docs`, `tools/ci` | Vitest | Linter and request audit have own tests |
-| Privacy guards (F12, M5-14) | `tools/ci/test/privacy-guards.test.ts`, `packages/schema/test/privacy-fields.test.ts`, `tools/docs/test/release-wording.test.ts` | Vitest | No analytics, ads, tracking, or error reporting package. No third-party origin in the web source or the shipped config. No email, phone, or address field in a schema. Release wording of the docs. Lists: `tools/ci/privacy-guards.config.json`, `tools/docs/docs-lint.config.json`. |
+| Privacy guards (F12, M5-14) | `tools/ci/test/privacy-guards.test.ts`, `packages/schema/test/privacy-fields.test.ts`, `tools/docs/test/release-wording.test.ts` | Vitest | See the scope table below. Lists: `tools/ci/privacy-guards.config.json`, `tools/docs/docs-lint.config.json`. |
+
+| Privacy guard | Scope |
+|---|---|
+| Dependency deny-list | Every package name in every workspace `package.json` (all four dependency fields), and every package name in `pnpm-lock.yaml`, direct or not. Groups: analytics, ads, tracking, error reporting. |
+| Origin scan | Every `http://` or `https://` text (also comments and strings) in `apps/web/src`, `apps/web/index.html`, `apps/web/public`, `packages/core/src/payment`, `config/Caddyfile`, `config/security-headers.caddy`. It also flags `ws://`, `wss://`, `//host`, and `'https:' +`. |
+| Built output scan | `apps/web/dist`, including the reader files in `ocr/`. Skipped when the folder is absent. Three dead jsdelivr defaults of the reader are allowed, each by file name. |
+| CSP sources | Only `'self'`, `'none'`, `data:`, `blob:`, and `'wasm-unsafe-eval'` in `config/security-headers.caddy`. |
+| Field words | No event or API schema field name holds email, phone, address, or similar words. |
+| Release wording | Docs lint rules in `tools/docs`. |
 
 The e2e harness is `tests/e2e/harness`. It starts three servers.
 
@@ -503,6 +568,7 @@ flowchart LR
 | File | Role |
 |---|---|
 | `deploy/compose.yaml` | Services `preflight`, `postgres`, `minio`, `minio-init`, `migrate`, `api`, `worker`, `web`, two networks, four volumes. Only `web` publishes ports. `minio-init` makes the bucket and a user that may use only that bucket (never run). |
+| `deploy/compose.scan.yaml` | Optional overlay. Service `scan-runtime` (Ollama, version tag `0.12.6`, digest to pin by the operator), `mem_limit`, `pids_limit`, GPU reservation, volume `scanmodels`, no published port. It adds a `scan` network. Only `api` and `scan-runtime` join it. `SCAN_NETWORK_INTERNAL=true` makes it internal after the model pull. It loads `config/scan.env` into `api`. Never run. |
 | `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Never built (no Docker daemon where it was written). |
 | `config/*.env.example` | Templates, also `web.env.example`. Real `config/*.env` files are ignored by git. |
 | `config/Caddyfile`, `config/security-headers.caddy` | Proxy, cache rules, CSP |
@@ -515,23 +581,27 @@ Read [deploy/README.md](../deploy/README.md) for the operator steps.
 
 | Item | Design | State in code |
 |---|---|---|
-| Receipt scan (M5, F14) | 02 sections 5h, 7, 9 | No `/scan` route. No scan code. No scan config or quota. Not started. |
 | Second rate provider (O5, M3-02) | 02 section 1 | One adapter: `apps/worker/src/rates/frankfurter.ts`. |
-| Image builds | 02 section 9 | `deploy/Dockerfile` and all compose services exist. Never built or started. MinIO image has no digest. |
-| Caddy | 02 section 9 | `web` service and `config/Caddyfile` exist. Never run. |
-| `compose.scan.yaml`, `config/scan.env`, `config/rates.yaml` | 02 section 9 | Missing. Rate settings are in `worker.env`. |
+| `config/rates.yaml` | 02 section 9 | Missing. Rate settings are in `worker.env`. |
 | Server `/export` | 02 section 7 | Not built. Export is made on the device. |
 | UPI handle | 08 section 6 | Needs a schema change. |
 | Recurrence interval and count | 08 section 6 | In `core` only. Not in the event schema. |
-| Persisted projection stores | 02 section 3, 03 section 6 | Stores are declared in Dexie. Nothing writes them. State is folded in memory with a cache of 4 groups. |
-| Settle Up source choice in the import wizard | 08 section 2, M4-15 | Core parser and plan exist. The wizard has no source choice yet. |
 | Activity log and JSON export of import batches | 08 section 6 | Web items. They still read raw batch events. |
+| Receipt languages other than English | D33 | One table file for each language in `packages/core/src/receipt/text`. |
+
+Built but never run:
+
+| Item | Detail |
+|---|---|
+| Image builds and compose stack | `deploy/Dockerfile` and all compose services exist. MinIO image has no digest. |
+| Caddy | `web` service and `config/Caddyfile` exist. |
+| Scan overlay | `deploy/compose.scan.yaml` and `config/scan.env.example` exist. The Ollama digest is not pinned. The model tag is not confirmed. |
 
 ## 12. Notes for readers
 
 | Topic | Note |
 |---|---|
-| Version of facts | Read from the tree on 2026-12-05. |
+| Version of facts | Read from the tree on 2026-12-05, after the M5 fix round. |
 | Not run | Test suites were not run for this document. |
 | Not verified | Caddy config, Docker images and compose stack, payment link formats, and live provider calls. |
 
@@ -559,7 +629,9 @@ These were differences between the design (02) or the handoff (08) and the code.
 | 16 | Where things are | 08 section 7 lists all core modules and the API `attachments` and `storage`. |
 | 17 | Web service worker | Not a doc difference. The 08 open item "decide in M3" stays with the orchestrator. The config is `clientsClaim: false`, `skipWaiting: false`, as 02 and 09 say. |
 | 18 | S3 rate check | Built. 08 section 6 already says fixed. 02 section 6a lists `RATE_MISMATCH` and `RATE_UNAVAILABLE`. |
-| 19 | Settle Up import | The path exists now. Parser and plan are in the tree. In progress. |
+| 19 | Settle Up import | Parser, plan, and the wizard source choice are in the tree. Not checked against a real export. |
+| 20 | Receipt scan | Sections 5.5 and 7.2 show the scan as built. Rows 9 and 10 above are history: the scan config and routes exist now. |
+| 21 | Projection stores | Client schema version 5 drops the six declared stores. The fold stays in memory. |
 
 ## 14. Unused or dead code found
 
@@ -574,14 +646,14 @@ For the orchestrator. Each item was checked with a search of `apps` and `package
 | `apps/worker/src/index.ts` | Re-export of `activeDaysIn` from `@balance/core` | Only `src/roster.ts` uses it, and it imports from core. No importer of the worker index used it (the e2e harness imports `runTick`, `silentLog`, `upsertSnapshots`). | Done. Deleted. |
 | `index.ts` of `schema`, `core`, `api`, `worker` | `PACKAGE` constant | Used only by the smoke tests of `schema`, `core`, and `api`. The worker one had no user. | Worker constant deleted. The other three stay with their smoke tests. |
 
-Still open, all in `apps/web` (not touched in this round):
+Web items, removed on 2026-12-05:
 
 | Where | What | State |
 |---|---|---|
-| `apps/web/src/db/schema.ts` | Dexie stores `members`, `expenses`, `settlements`, `presets`, `recurring`, `categories` and their row types | Open. Build the persisted projection, or drop the stores in a version 5 upgrade. |
-| `apps/web/src/db/schema.ts` | `RateRow` interface | Open. Delete the type. |
-| `apps/web/src/db/schema.ts` | `OutboxState` value `error` | Open on purpose. Keep until old devices are gone. |
-| `apps/web/src/features/attachments/constants.ts` | `MAX_PHOTOS_PER_OWNER` is a copy of the server limit | Open. Import `MAX_ATTACHMENTS_PER_OWNER` from `@balance/schema` instead. |
+| `apps/web/src/db/schema.ts` | Dexie stores `members`, `expenses`, `settlements`, `presets`, `recurring`, `categories` and their row types | Done. Client schema version 5 sets the six stores to `null`. `leaveGroupOnDevice` no longer touches them. `apps/web/test/db.test.ts` upgrades a version 4 database and checks that the other stores keep their rows. |
+| `apps/web/src/db/schema.ts` | `RateRow` interface | Done. Deleted. |
+| `apps/web/src/db/schema.ts` | `OutboxState` value `error` | Kept on purpose. Keep until old devices are gone. |
+| `apps/web/src/features/attachments/constants.ts` | `MAX_PHOTOS_PER_OWNER` is a copy of the server limit | Already done. It is an alias of `MAX_ATTACHMENTS_PER_OWNER` from `@balance/schema`. |
 
 Closed in the same round (copied values and the migration config):
 

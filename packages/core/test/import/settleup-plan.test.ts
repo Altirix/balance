@@ -307,6 +307,25 @@ describe('planSettleUpImport members and options', () => {
     expect(plan.counts).toMatchObject({ membersCreated: 2, membersMapped: 1 });
   });
 
+  it('warns about new names that look alike, and keeps the exact duplicate warning (M4-13, T17)', () => {
+    const file = load('simple.csv');
+    const existing = [{ id: AUTHOR_ID, name: 'Importer' }];
+    const plan = planSettleUpImport(
+      file,
+      settleUpOptions(file, {
+        existingMembers: existing,
+        mapping: [
+          // A Greek capital I and a zero for o: "lmporter" and "lmporter".
+          { kind: 'new', name: '\u0399mp0rter' },
+          { kind: 'new', name: 'importer' },
+          { kind: 'new', name: 'Cleo' },
+        ],
+      }),
+    );
+    expect(plan.ready).toBe(true);
+    expect(codes(plan.warnings)).toEqual(['LOOKALIKE_NAME', 'DUPLICATE_NAME']);
+  });
+
   it('blocks a skipped member with amounts, a wrong mapping length, and a bad context', () => {
     const file = load('simple.csv');
     const skip = planSettleUpImport(

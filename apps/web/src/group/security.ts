@@ -353,33 +353,10 @@ export async function countUnsynced(groupId: string, db: BalanceDb = getDb()): P
  * members. The caller asks for confirmation first.
  */
 export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb()): Promise<void> {
-  const tables = [
-    db.groups,
-    db.meta,
-    db.events,
-    db.outbox,
-    db.members,
-    db.expenses,
-    db.settlements,
-    db.presets,
-    db.recurring,
-    db.categories,
-    db.attachments,
-    db.blobs,
-    db.conflicts,
-  ];
+  const tables = [db.groups, db.meta, db.events, db.outbox, db.attachments, db.blobs, db.conflicts];
   await db.transaction('rw', tables, async () => {
-    const expenseIds = (await db.expenses
-      .where('[group_id+expense_date]')
-      .between([groupId, ''], [groupId, '￿'], true, true)
-      .primaryKeys()) as string[];
     await db.blobs.where('group_id').equals(groupId).delete();
     await db.attachments.where('group_id').equals(groupId).delete();
-    await db.expenses.bulkDelete(expenseIds);
-    await db.settlements
-      .where('[group_id+settled_date]')
-      .between([groupId, ''], [groupId, '￿'], true, true)
-      .delete();
     await db.events
       .where('[group_id+seq]')
       .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
@@ -388,9 +365,7 @@ export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb(
       .where('[group_id+local_order]')
       .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
       .delete();
-    for (const table of [db.members, db.presets, db.recurring, db.categories, db.conflicts]) {
-      await table.where('group_id').equals(groupId).delete();
-    }
+    await db.conflicts.where('group_id').equals(groupId).delete();
     await db.groups.delete(groupId);
     await db.meta.delete(`${LOCK_NAME_PREFIX}${groupId}`);
     await db.meta.delete(`${RATE_NOTICE_KEY_PREFIX}${groupId}`);

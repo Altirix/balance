@@ -35,24 +35,17 @@ describe('schema', () => {
       [
         'attachments',
         'blobs',
-        'categories',
         'conflicts',
         'events',
-        'expenses',
         'groups',
-        'members',
         'meta',
         'outbox',
         'fx_rates',
-        'presets',
-        'recurring',
-        'settlements',
       ].sort(),
     );
   });
 
   it('round-trips a record in every store', async () => {
-    const proj = { group_id: GROUP, data: { x: 1 } };
     const rows: [string, Record<string, unknown>, IndexableType][] = [
       [
         'groups',
@@ -73,12 +66,6 @@ describe('schema', () => {
         { id: 'o1', group_id: GROUP, local_order: 1, state: 'pending', error: null },
         'o1',
       ],
-      ['members', { id: 'm1', ...proj }, 'm1'],
-      ['expenses', { id: 'x1', ...proj, expense_date: '2026-01-02', category_id: 'c1' }, 'x1'],
-      ['settlements', { id: 's1', ...proj, settled_date: '2026-01-03' }, 's1'],
-      ['presets', { id: 'p1', ...proj }, 'p1'],
-      ['recurring', { id: 'r1', ...proj }, 'r1'],
-      ['categories', { id: 'c1', ...proj }, 'c1'],
       [
         'attachments',
         { id: 'a1', group_id: GROUP, owner_id: 'x1', state: 'local', data: null },
@@ -180,5 +167,103 @@ describe('schema version 3 (review R6)', () => {
     expect((await db.attachments.get('a3'))?.group_id).toBeUndefined();
     expect(await db.blobs.where('group_id').equals(GROUP).primaryKeys()).toEqual(['a1']);
     expect(await db.blobs.where('group_id').equals(OTHER).primaryKeys()).toEqual(['a2']);
+  });
+});
+
+describe('schema version 5 (projection stores dropped)', () => {
+  it('upgrades a version 4 database and keeps the rows of the stores that stay', async () => {
+    const v4 = new Dexie(name);
+    v4.version(4).stores({
+      groups: 'group_id',
+      meta: 'key',
+      events: 'id, [group_id+seq], [group_id+entity_id]',
+      outbox: 'id, [group_id+local_order], state',
+      members: 'id, group_id',
+      expenses: 'id, [group_id+expense_date], category_id',
+      settlements: 'id, [group_id+settled_date]',
+      presets: 'id, group_id',
+      recurring: 'id, group_id',
+      categories: 'id, group_id',
+      attachments: 'id, owner_id, state, group_id',
+      blobs: 'attachment_id, state, group_id',
+      fx_rates: '[date+quote], date',
+      conflicts: 'event_id, group_id, seen',
+    });
+    await v4.table('groups').put({
+      group_id: GROUP,
+      token: 'tok',
+      name: 'Flat',
+      base_currency: 'GBP',
+      selected_member_id: 'm1',
+      cursor_seq: 7,
+    });
+    await v4.table('meta').put({ key: 'k', value: 'v' });
+    await v4.table('events').bulkPut([
+      { id: 'e1', group_id: GROUP, seq: 1, entity_id: 'x' },
+      { id: 'e2', group_id: GROUP, seq: 2, entity_id: 'y' },
+    ]);
+    await v4.table('outbox').put({
+      id: 'o1',
+      group_id: GROUP,
+      local_order: 1,
+      state: 'pending',
+      error: null,
+    });
+    await v4.table('attachments').put({
+      id: 'a1',
+      group_id: GROUP,
+      owner_id: 'x1',
+      state: 'local',
+      data: null,
+    });
+    await v4.table('blobs').put({
+      attachment_id: 'a1',
+      group_id: GROUP,
+      state: 'queued',
+      blob: new Blob(['hi']),
+    });
+    await v4.table('fx_rates').put({ date: '2026-01-02', quote: 'GBP', base: 'EUR', rate: '0.85' });
+    await v4.table('conflicts').put({ event_id: 'e1', group_id: GROUP, seen: 0, data: null });
+    await v4.table('members').put({ id: 'm1', group_id: GROUP, data: null });
+    await v4
+      .table('expenses')
+      .put({
+        id: 'x1',
+        group_id: GROUP,
+        expense_date: '2026-01-02',
+        category_id: null,
+        data: null,
+      });
+    v4.close();
+
+    await db.open();
+    expect(db.verno).toBe(5);
+    for (const dropped of [
+      'members',
+      'expenses',
+      'settlements',
+      'presets',
+      'recurring',
+      'categories',
+    ]) {
+      expect(
+        db.tables.map((t) => t.name),
+        dropped,
+      ).not.toContain(dropped);
+    }
+    expect((await db.groups.get(GROUP))?.cursor_seq).toBe(7);
+    expect((await db.meta.get('k'))?.value).toBe('v');
+    expect(await db.events.where('group_id').equals(GROUP).primaryKeys()).toEqual(['e1', 'e2']);
+    expect(await db.outbox.get('o1')).toMatchObject({ state: 'pending' });
+    expect((await db.attachments.get('a1'))?.owner_id).toBe('x1');
+    expect(await db.blobs.get('a1')).toMatchObject({ state: 'queued' });
+    expect(await db.fx_rates.get(['2026-01-02', 'GBP'])).toMatchObject({ rate: '0.85' });
+    expect(await db.conflicts.get('e1')).toMatchObject({ seen: 0 });
+
+    // The old stores are gone from the real database, not only hidden by the class.
+    db.close();
+    const raw = await new Dexie(name).open();
+    expect(raw.tables.map((t) => t.name)).not.toContain('expenses');
+    raw.close();
   });
 });

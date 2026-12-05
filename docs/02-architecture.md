@@ -5,9 +5,7 @@ Status: this file was checked against the code on 2026-12-05. [09 Application ar
 
 | Planned, not built | Where |
 |---|---|
-| Receipt scan screens in the web app, and item assignment (M5-04 to M5-07, F14) | Sections 5h, 10 |
 | Second rate provider (O5) | Sections 1, 9 |
-| Persisted projection stores in IndexedDB, for speed | Section 3 |
 | Server `/export` | Section 7 |
 
 Related: [01 Features](01-features.md), [03 Data model](03-data-model.md), [04 Algorithms](04-algorithms.md), [05 User flows](05-user-flows.md), [06 Roadmap](06-roadmap.md), [07 Privacy](07-privacy.md).
@@ -129,7 +127,7 @@ flowchart TB
 | `attachments`, `blobs` | File metadata and the local files with upload state |
 | `fx_rates` | Cached provider rates, shared by all groups. Version 4 replaced the unused `rates` store. |
 | `conflicts` | Conflict notices, with a `seen` flag for this device |
-| `members`, `expenses`, `settlements`, `presets`, `recurring`, `categories` | Planned, not built: persisted projection stores, for speed on large groups. The stores are declared in the schema. No code writes them. The state is folded in memory. See [03 Data model](03-data-model.md) section 6. |
+| Projection stores | Not built, and no longer declared. Client schema version 5 drops the six stores that version 1 declared. The state is folded in memory from `events`. See [03 Data model](03-data-model.md) section 6. |
 
 ## 4. Group token placement
 
@@ -199,7 +197,7 @@ A device makes a new token or grant before the call. It saves it in `next_token`
 
 A check sent earlier may reach the server before the change commits. A rotation retry with the new token as Bearer is a no-op success.
 
-"Leave group on this device" deletes the group row, log, outbox, and conflicts. It also clears the declared projection stores. It also deletes attachments and files by `group_id` (client schema version 3) and the sync lock row.
+"Leave group on this device" deletes the group row, log, outbox, and conflicts. It also deletes attachments and files by `group_id` (client schema version 3) and the sync lock row.
 
 ```mermaid
 sequenceDiagram
@@ -445,6 +443,11 @@ sequenceDiagram
 
 **Order: upload first, then the event.** The event `attachment.added` names the attachment ID. A member who reads the event must be able to download the file. The app releases the event only after the upload returned 200 or 201. If the app closes between the two steps, the file has no event. That file is an orphan. The worker function `collectOrphanAttachments` deletes an orphan after a grace time of 24 hours. The grace time is long on purpose. A device that was offline may push its event much later.
 
+| Queue rule | Detail |
+|---|---|
+| Offline | The queue makes no attempt and sets no timer. A photo never reads `uploading` while offline, so a reload cannot leave it there. |
+| Start | `kickUploads` runs when the sync engine starts for a group (once for each group), after a photo is picked, and after each pull. A tab left with a photo in `uploading` is reset to `queued` first. |
+
 **File check on push (M3-14 S5).** A push refuses an `attachment.added` when the server does not hold its file. That is: no ledger row of the group has its attachment ID and its SHA-256. This happens when the event comes more than 24 hours after the upload. The clean up has then taken the file. The check runs under the group row lock, the same lock the clean up takes.
 
 | Step | What happens |
@@ -506,20 +509,22 @@ The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, ne
 | Part | Detail |
 |---|---|
 | Files | `/ocr/<version>/`: `engine.js` (63 KB, the `tesseract.js` loader), `worker.min.js` (111 KB), a core build `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), and `eng.traineddata.gz` (2.95 MB, the integer English model). About 7 MB on first use. All from the app origin. No CDN. |
-| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build (and serves them in `vite dev`). The build stops if the `tesseract.js` version is not `OCR_VERSION`. |
-| Load | Lazy. Not in the main bundle and not in the precache. The first scan fetches the files, with progress, into Cache Storage (`balance-ocr-<version>`). The service worker has a `CacheFirst` route for `/ocr/`. Later scans work offline. |
+| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build (and serves them in `vite dev`). The build stops if the `tesseract.js` version is not `OCR_VERSION`, or if a file does not match its pinned SHA-256 in `OCR_FILES`. |
+| Load | Lazy. Not in the main bundle and not in the precache. The first scan fetches the files, with progress, into Cache Storage (`balance-ocr-<version>`). The device hashes each file and refuses a mismatch before it enters the cache. The service worker has a `CacheFirst` route for the same origin and the version folder only. Later scans work offline. |
 | Worker | `createWorker` with `workerPath`, `corePath`, `langPath` on the app origin, `workerBlobURL: false`, `cacheMethod: 'none'`. One worker. It ends after 30 s idle, on cancel, on a timeout (2 minutes), and when the member leaves the screen. |
 | Security policy | `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`. Full text below. No `unsafe-eval`, no `blob:` for scripts or workers. |
 
 The content security policy, set once in `config/security-headers.caddy` (read by the e2e harness too):
 
-`default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`
+```text
+default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+```
 
 `'wasm-unsafe-eval'` lets the engine compile its WebAssembly. It does not allow `eval()` or `new Function()`. A test asserts the exact text (`apps/web/test/csp.test.ts`).
 
 **Server scan (D20, optional).** The rest of this section.
 
-Built in M5 (units M5-01, M5-02, M5-03, M5-09, M5-10, M5-15) for the API and the operator files. **Never run against a real model**: the work machine has no GPU. The web scan screens (capture, progress, review, failure messages) and item assignment are built in `apps/web`. The on-device reader (D33) is the default path. The server scan is optional.
+M5 is closed. The API and operator files (units M5-01, M5-02, M5-03, M5-09, M5-10, M5-15) are built. **Never run against a real model**: the work machine has no GPU. The web scan screens (capture, progress, review, failure messages) and item assignment are built in `apps/web`. The on-device reader (D33) is the default path. The server scan is optional.
 
 The scan is a job. The client polls the job status. The API holds no request open during inference.
 
@@ -572,6 +577,8 @@ sequenceDiagram
 | Inferences at once | `SCAN_CONCURRENCY` (1) | Jobs wait in the queue |
 | Time for one scan | `SCAN_TIMEOUT_SECONDS` (90) | Job ends as `failed`, reason `timeout` |
 | Image | 2 MiB, 4096 px a side, 8 megapixels | `413 scan_image_too_large`, `422 scan_image_dimensions` |
+| Receipt size (item split) | `MAX_RECEIPT_ASSIGNEE_ENTRIES` (2,000 member entries over all lines). Checked on create, update, and `expense.items_assigned`. | The event is invalid, code `RECEIPT_TOO_LARGE`. The assign screen sends no tap over the cap. |
+| Receipt work | `rate.receiptWorkPerGroup` and `rate.receiptWorkPerIp` (40,000 units a minute each). An assignment costs the entries of its receipt, at least 1. | `429` with `Retry-After`. Nothing of the push is applied. |
 
 The scan budgets of a client are keyed by IP: requests, body slots, active jobs, and GPU seconds. They key IPv6 by its `/56`, not its `/64`. A home line often gets a `/56`. Other budgets keep the `/64`.
 
@@ -827,7 +834,7 @@ A conflict is not a rejection. The server accepts it and sets the conflict flag.
 | `413 batch_too_large` | The request holds too many events or bytes, more provider rate lookups than `sync.maxRateLookupsPerPush`, or import commits that no commit budget can pay in one push. | Send smaller batches. |
 | `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
 | `413 instance_full` | The server reached an instance limit: groups, event bytes (`quota.maxInstanceStorageBytes`), or, for an upload only, attachment bytes (`quota.maxInstanceAttachmentBytes`). | Keep events in the outbox. Try again later. |
-| `429` | Too many requests. Also when the import commit budgets (`batchCommitEventsPerGroup`, `batchCommitEventsPerIp`) cannot pay for an `import.committed`. Nothing was applied. | Wait for the time in `Retry-After`. |
+| `429` | Too many requests. Also when the import commit budgets (`batchCommitEventsPerGroup`, `batchCommitEventsPerIp`) cannot pay for an `import.committed`, or the receipt work budgets (`receiptWorkPerGroup`, `receiptWorkPerIp`) cannot pay for an `expense.items_assigned`. Nothing was applied. | Wait for the time in `Retry-After`. |
 | `422 events_rejected`, result `invalid` with `ATTACHMENT_MISSING` | The server does not hold the file of an `attachment.added` (section 5g). | The upload queue puts the photo back to `queued`, uploads it again, and sends the same event again. |
 | `422 events_rejected`, result `invalid` with `ATTACHMENT_LIMIT` | The expense or settlement of an `attachment.added` already holds `MAX_ATTACHMENTS_PER_OWNER` (5) photos that are not removed. Photos of the same push count. | Tell the member. Remove a photo first. The uploaded file stays an orphan and the clean up deletes it. |
 | `422 events_rejected`, result `invalid` with `RATE_MISMATCH` | A member event claims a `provider` rate that is not the final rate of the server table for its date (04 Algorithms 4.7, M3-14 S3). | For a `*.rate_confirmed`: drop it. The record stays provisional and the next plan sends a new one. For a create or edit: the member picks a manual rate. |
@@ -921,7 +928,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | GPU exhaustion by scan abuse | Scan quota for each group each day and a budget for each IP (`scan` in `config/limits.json`). At most 1 job that waits or runs for each IP key and 2 for each group, a fair queue across IP keys, and 600 GPU seconds an hour for each IP key. IPv6 is keyed by `/56` for the scan. Body slots and a body deadline before any image is read. Image size and pixel limits. `SCAN_CONCURRENCY` jobs at once, a bounded queue (`SCAN_QUEUE_LENGTH`), a cap on held jobs, and a job timeout. A full queue gives 503 `scan_busy`, a spent quota gives 429. Never run on a real GPU. |
 | Prompt injection by a receipt | Rules in the system message, the image alone in the user message, a strict output schema, integer money, cleaned text, and a draft that the user reviews. The answer is never run or fetched. No redirect, response size cap, and a runtime URL that only the operator sets (no SSRF). Section 5h. |
 | Image kept after the scan | Image and draft live in process memory only. The image is dropped when the inference ends. The job is dropped at its first read or after `jobTtlSeconds`. Nothing in the database, in object storage, or in a log. |
-| Scan runtime exposed to the internet | `compose.scan.yaml` publishes no port. The runtime listens on the internal `backend` network only. Caddy has no route to it. The URL is set by the operator only. Never run. |
+| Scan runtime exposed to the internet | `compose.scan.yaml` publishes no port. The runtime joins the `scan` network only. Only `api` and `scan-runtime` join it. Caddy has no route to it. The URL is set by the operator only. Never run. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
 | Quota exhaustion and DoS | Rate limits for events, uploads, rates, and scans for each group and IP. Body size limits. Page limit 500. Stream caps for each group, IP, and process, and an open budget for each IP (section 5i). Import commits use work budgets of their own and a byte cap for each batch, and a refused commit is remembered (03 Data model 5b). Rate claims read at most `sync.maxRateLookupsPerPush` bounded windows for each push. |
 | Open stream after a new link or PIN | Each stream checks its token and grant on every notice and every `recheckSeconds`. Rotation and PIN changes send a notice, so the stream closes at once. |
@@ -1016,7 +1023,7 @@ Only `web` publishes ports. Other services use the internal networks. The option
 
 ## 10. Feature to component traceability
 
-Key: X = main work, o = supporting work. F14 is partly built: the API, the schema, and the scan runtime overlay exist. The web screens and the item assignment in core are not built.
+Key: X = main work, o = supporting work. F14 is built (M5). It has the on-device reader, the scan screens, item assignment, the API, and the scan overlay. The overlay never ran on a GPU.
 
 | Feature | core | schema | web UI | local store and outbox | service worker | api | worker | PostgreSQL | object storage | rate provider | scan runtime |
 |---|---|---|---|---|---|---|---|---|---|---|---|

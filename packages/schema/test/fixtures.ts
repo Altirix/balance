@@ -152,6 +152,7 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
       valid: { reason: 'manual' },
       invalid: [{ reason: 'deleted' }],
     },
+    'member.restored': { entity_type: 'member', valid: {}, invalid: [null] },
     'expense.created': {
       entity_type: 'expense',
       valid: expenseState,

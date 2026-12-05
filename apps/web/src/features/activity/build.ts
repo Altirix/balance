@@ -176,6 +176,8 @@ function describe(
       return out(s.memberPeriod(who, labelOf()), diff());
     case 'member.archived':
       return out(s.memberArchived(who, labelOf()), diff());
+    case 'member.restored':
+      return out(s.memberRestored(who, labelOf()), diff());
     case 'expense.created': {
       const title = e.payload.title;
       const sentence =

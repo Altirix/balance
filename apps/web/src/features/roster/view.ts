@@ -1,5 +1,6 @@
 import {
   compareMemberIds,
+  computeBalances,
   isMemberActiveOn,
   periodChangeImpact,
   rejoinPeriods,
@@ -102,4 +103,19 @@ export function impactOf(
 /** "Ana", "Ana and Ben", "Ana, Ben and Chloe". */
 export function joinNames(names: readonly string[]): string {
   return new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(names);
+}
+
+/** Members who are not archived, in canonical order. */
+export function activeRoster(state: ProjectionState): MemberRecord[] {
+  return rosterMembers(state).filter((m) => !m.archived);
+}
+
+/** Archived members, in canonical order. */
+export function archivedRoster(state: ProjectionState): MemberRecord[] {
+  return rosterMembers(state).filter((m) => m.archived);
+}
+
+/** Balance of a member in base minor units. Negative means the member owes. */
+export function memberBalance(state: ProjectionState, memberId: string): number {
+  return computeBalances(state).get(memberId) ?? 0;
 }
