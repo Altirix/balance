@@ -54,7 +54,7 @@ export interface MetaRow {
 export type EventRow = StoredEvent;
 
 /**
- * `outbox`: local events with their push state (02 Architecture 6a). Writers add rows with
+ * `outbox`: local events with their push state (02 Architecture 8.3). Writers add rows with
  * `state: 'pending'`; only the sync engine (src/sync) moves them on. `pending` and `sending` wait
  * for the server; `confirmed` is stored on the server and leaves the outbox when the pull brings
  * it into `events`; `rejected` is refused by the server and stays for the member to see.

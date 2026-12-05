@@ -4,7 +4,7 @@ import { UuidV7 } from './ids';
 import { Sha256Hex } from './primitives';
 
 /**
- * Wire contract of the attachment upload API (D19, 02 Architecture section 7). The web client and
+ * Wire contract of the attachment upload API (D19, 02 Architecture section 5.6). The web client and
  * the API share these names. The upload is a raw body: `PUT /v1/groups/{id}/attachments/{attId}`.
  */
 

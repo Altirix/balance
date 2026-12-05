@@ -42,7 +42,7 @@ export interface AttachmentGc {
 }
 
 /**
- * Orphan attachment clean up (02 Architecture section 6b). Each run calls
+ * Orphan attachment clean up (02 Architecture section 9). Each run calls
  * `collectOrphanAttachments`, and calls it again while the last call deleted a full batch, up to
  * `maxBatches` calls. Safe beside other workers and repeats: the function locks the group row for
  * each file and checks again that no event names it. A failure of the database or of opening the

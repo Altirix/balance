@@ -85,7 +85,7 @@ Fix for S4. Keep the core change: it needs core and reference model tests, the c
 
 | Item | Why it is accepted |
 |---|---|
-| A removed attachment keeps its file and its quota | A rollback can bring it back (02 Architecture, 5g). Only a group delete frees the space. |
+| A removed attachment keeps its file and its quota | A rollback can bring it back (02 Architecture, 9). Only a group delete frees the space. |
 | The server cannot see metadata hidden in picture data | The allowlist scan refuses every known metadata part. The client re-encodes on a canvas, so GPS from the camera never reaches the file. |
 | `fx_rates` and `GET /v1/rates` are public | Rates are public data. The answer holds no group data. |
 | The worker tells the provider its own IP and the backfill dates | No group data and no user date leave the server (06 Privacy, section 3). Clients never call the provider. |

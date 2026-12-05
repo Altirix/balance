@@ -38,7 +38,7 @@ The findings below show the state at review time.
 | F8 | Low | Hostile content | packages/schema/src/primitives.ts:72-89 | Yes | Bidi override and zero-width characters are allowed in names and titles. Lines can look like other text or other members. |
 | F9 | Low | CI, deploy | .github/workflows/ci.yml:21-27, deploy/compose.yaml:7,22 | Yes | Actions pinned by tag, images by floating tag. A moved tag runs new code. |
 | F10 | Low | Deploy | config/*.env.example | Yes | Example passwords `change-me`. Nothing refuses them at start. |
-| F11 | Low | Shared device | docs/02-architecture.md:466 vs apps/web/src | Yes | "Leave group on this device" is a listed control but does not exist. The token stays in IndexedDB. |
+| F11 | Low | Shared device | 02 Architecture section 11.4 vs apps/web/src | Yes | "Leave group on this device" is a listed control but does not exist. The token stays in IndexedDB. |
 | F12 | Low | Privacy guards | tools/ci/request-audit.config.json, packages/schema/test | Yes | Promised guards are missing: no "email" schema test, no ad/analytics dependency lint, runtime audit loads only `/`. |
 | F13 | Info | Existence oracle | apps/api/src/routes/groups.ts:96-102 | Yes | `POST /groups` answers 409 when a group ID exists or a token is in use. |
 | F14 | Info | Existence oracle | apps/api/src/db/event-store.ts:152-165, 246-248 | Yes | `id_reuse` tells a holder that an event ID exists in some other group. |
@@ -154,7 +154,7 @@ Fix. Reject lone surrogates in `label` and `Note` (check `String.prototype.isWel
 
 ### F7 (Low): Device ID is self-reported, including `"system"`
 
-Evidence. The schema requires `device_id: "system"` for system authors, but it does not forbid `"system"` for member authors (envelope.ts:76-91). The create route forbids it (groups.ts:328), the push route does not. `system-device.mts`: a member event with `device_id: "system"` gives 200. The activity card labels that device as the system (ActivityEntryCard.tsx:18). Any other device ID can also be copied from the log, and the client then marks the event as "this device" (notices.ts:82). 02 Architecture section 8 lists "Activity log shows device IDs" as a control against a leaked link, and 06 Privacy section 5 tells members to check the log for unknown changes. Both controls rely on a value that any holder can forge.
+Evidence. The schema requires `device_id: "system"` for system authors, but it does not forbid `"system"` for member authors (envelope.ts:76-91). The create route forbids it (groups.ts:328), the push route does not. `system-device.mts`: a member event with `device_id: "system"` gives 200. The activity card labels that device as the system (ActivityEntryCard.tsx:18). Any other device ID can also be copied from the log, and the client then marks the event as "this device" (notices.ts:82). 02 Architecture section 11.4 lists "Activity log shows device IDs" as a control against a leaked link, and 06 Privacy section 5 tells members to check the log for unknown changes. Both controls rely on a value that any holder can forge.
 
 Fix. Reject `device_id === "system"` for `author_kind: "member"` in `checkEnvelope`. State in 06 Privacy that member and device shown in the log are claims by the sender, not proof.
 
@@ -178,7 +178,7 @@ Fix. Refuse to start (API and a compose pre-check) when a password still starts 
 
 ### F11 (Low): No way to remove a group from a shared device
 
-Evidence. The token lives in IndexedDB `groups.token` until site data is cleared. 02 Architecture section 8 lists "Leave group on this device clears IndexedDB data" as the control for a lost device. No such action exists in `apps/web/src` (no screen, no i18n string). Link rotation did not exist at review time.
+Evidence. The token lives in IndexedDB `groups.token` until site data is cleared. 02 Architecture section 11.4 lists "Leave group on this device clears IndexedDB data" as the control for a lost device. No such action exists in `apps/web/src` (no screen, no i18n string). Link rotation did not exist at review time.
 
 Fix. Add "Leave group on this device", or mark the control as not built in 02 and 06.
 

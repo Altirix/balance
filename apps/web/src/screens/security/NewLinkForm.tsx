@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 const s = t.security.paste;
 
 /**
- * Held state recovery (02 Architecture 6a): the link of this device stopped working, so the
+ * Held state recovery (02 Architecture 8.3): the link of this device stopped working, so the
  * member pastes the new link a member sent. The link must be for this group. It is stored as the
  * pending link and the join screen opens it; the outbox and the local data stay and sync after.
  * The pasted text is never logged and never shown back.

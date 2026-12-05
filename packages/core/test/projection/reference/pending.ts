@@ -22,7 +22,7 @@ export interface OptimisticView {
 
 /**
  * Layers pending outbox events (no seq yet) on a confirmed state, in local order
- * (02 Architecture section 3). Versions and conflict flags are computed as the server would.
+ * (02 Architecture section 4). Versions and conflict flags are computed as the server would.
  * Events in `confirmedIds` are skipped, so the view can be recomputed after a push returns.
  * To recompute, call it again with the new confirmed state and the remaining outbox.
  */

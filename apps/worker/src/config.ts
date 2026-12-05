@@ -13,7 +13,7 @@ export const WORKER_ENVS = ['development', 'production'] as const;
 /** Run mode type. */
 export type WorkerEnv = (typeof WORKER_ENVS)[number];
 
-/** Default seconds between two ticks (02 Architecture section 5f: 15 minutes). */
+/** Default seconds between two ticks (02 Architecture section 6.2: 15 minutes). */
 export const DEFAULT_TICK_SECONDS = 900;
 /** Shortest and longest tick interval the worker accepts. */
 export const MIN_TICK_SECONDS = 10;
@@ -44,7 +44,7 @@ export const MAX_ATTACHMENT_GC_BATCH = 1000;
 export const DEFAULT_ATTACHMENT_GC_MAX_BATCHES = 20;
 export const MAX_ATTACHMENT_GC_MAX_BATCHES = 1000;
 
-/** Settings of the orphan attachment clean up (02 Architecture section 6b). */
+/** Settings of the orphan attachment clean up (02 Architecture section 9). */
 export interface AttachmentGcConfig {
   /** Object storage of the API. The same settings as in config/api.env. */
   objectStorage: ObjectStorageConfig;

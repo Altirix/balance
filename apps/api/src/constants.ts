@@ -4,7 +4,7 @@ export { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH, MAX_INITIAL_MEMBERS } from '@bal
 /** Bytes in a stored token hash (SHA-256). Matches the `groups_token_hash_len` check. */
 export const TOKEN_HASH_BYTES = 32;
 
-/** Request header that carries the group token (02 Architecture section 7). */
+/** Request header that carries the group token (02 Architecture section 5.6). */
 export const AUTH_HEADER = 'Authorization';
 
 /** Auth scheme in `AUTH_HEADER`. Compared without regard to letter case (RFC 6750). */

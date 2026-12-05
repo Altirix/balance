@@ -1,6 +1,6 @@
 import { MAX_RECURRING_CATCH_UP, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 
-/** Largest number of due occurrences that one catch-up returns (02 Architecture section 5f). */
+/** Largest number of due occurrences that one catch-up returns (02 Architecture section 6.2). */
 export const RECURRENCE_CATCH_UP_MAX = MAX_RECURRING_CATCH_UP;
 
 /** First year of an occurrence date: the schema date range (F6). */

@@ -39,7 +39,7 @@ export interface ConflictItem {
   restoreTarget: RollbackTarget | null;
 }
 
-/** One rejected change, kept for the member to see (02 Architecture 6a). */
+/** One rejected change, kept for the member to see (02 Architecture 8.3). */
 export interface RejectedItem {
   /** Outbox row ID of the first rejected event of the entity. */
   id: string;

@@ -52,7 +52,7 @@ export interface GroupAuthOptions {
 export const UNAUTHORIZED_CODE = 'unauthorized';
 
 /**
- * The one 401 response for every auth failure (02 Architecture section 8: same 401 for all
+ * The one 401 response for every auth failure (02 Architecture section 11.4: same 401 for all
  * failures). It does not say whether a group exists or why the token failed.
  */
 export function unauthorized(c: Context): Response {

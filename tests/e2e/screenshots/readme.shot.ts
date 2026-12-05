@@ -56,32 +56,32 @@ async function newPhone(browser: Browser, appUrl: string, startDay: string): Pro
 }
 
 interface ShotOptions {
-  /** Scroll the page to this heading first (it lands just under the header). */
+  /** Scroll the page to this text first (it lands just under the header). */
   scrollTo?: string | RegExp;
   /** Hide the round add button, which would cover text in a list. */
   hideAddButton?: boolean;
-  /** The sync pill text to wait for. */
+  /** The sync pill text to wait for (the start of the text). */
   pill?: string;
 }
 
 /** Saves one PNG. Waits for the sync pill and for fonts and layout to settle first. */
 async function shot(page: Page, name: string, options: ShotOptions = {}): Promise<void> {
   await expect(page.getByRole('status', { name: 'Sync status' })).toHaveText(
-    options.pill ?? 'Synced',
+    new RegExp(`^${options.pill ?? 'Synced'}`),
   );
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo(0, 0));
   if (options.scrollTo !== undefined) {
-    const heading = page.getByRole('heading', { name: options.scrollTo }).first();
+    const heading = page.getByText(options.scrollTo, { exact: true }).first();
     const top = await heading.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, top - 130));
   }
-  const hide = options.hideAddButton
-    ? await page.addStyleTag({ content: '.fab { display: none !important; }' })
-    : undefined;
+  // Setting the style through the DOM is allowed by the strict CSP of the app.
+  const button = page.locator('.fab');
+  if (options.hideAddButton) await button.evaluate((el) => (el.style.display = 'none'));
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(OUT, `${name}.png`), animations: 'disabled' });
-  await hide?.evaluate((el) => el.remove());
+  if (options.hideAddButton) await button.evaluate((el) => (el.style.display = ''));
 }
 
 async function seedRates(days: Record<string, Record<string, string>>): Promise<void> {
@@ -366,7 +366,7 @@ test('README screenshots', async ({ browser }) => {
     category: 'Entertainment',
     day: end,
   });
-  await shot(page, '02-add-expense', { scrollTo: 'Description' });
+  await shot(page, '02-add-expense');
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Percent' }).click();
   const percents = { Marta: '40', Tiago: '20', Ines: '20', Jonas: '20' };
@@ -380,7 +380,7 @@ test('README screenshots', async ({ browser }) => {
   // Settle up: the fewest transfers, with what is left after this payment.
   await page.getByRole('link', { name: 'Settle up' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
-  await shot(page, '04-settle-up', { scrollTo: 'After this payment' });
+  await shot(page, '04-settle-up', { scrollTo: 'Currency of the payment' });
 
   // Pay links with a part payment of 100.00, then Marta marks it as paid.
   await openTab(page, 'Balances');

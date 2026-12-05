@@ -211,7 +211,7 @@ async function update(
 }
 
 /**
- * Runs the upload queue of one group once (02 Architecture 5g). For each stored photo that waits:
+ * Runs the upload queue of one group once (02 Architecture 9). For each stored photo that waits:
  * PUT the file, and only after 200 or 201 queue `attachment.added` through the outbox. An event
  * the server refused because it does not hold the file puts its photo back first (S5). Network
  * errors, 5xx and 429 keep the photo queued with a backoff; 413, 415, 422 and 409 fail it for
