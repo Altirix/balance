@@ -19,11 +19,12 @@ export { createStreamHub, streamSettings, type StreamHub } from './sync/stream-h
 // Receipt scan: the harness injects a fake runtime. The evaluation script (tests/eval) uses
 // the adapter, the prompt, and the output reader that the API uses.
 export { createOpenAiRuntime, ScanRuntimeError } from './scan/runtime';
+export { createAnthropicRuntime } from './scan/anthropic';
 export type { ScanImage, ScanRuntime } from './scan/runtime';
 export { createScanService } from './scan/service';
 export type { ScanService } from './scan/service';
 export { buildDraft, parseModelOutput } from './scan/output';
 export { SCAN_PROMPT_VERSION, SCAN_SYSTEM_PROMPT } from './scan/prompt';
-export { parseScanConfig } from './scan/config';
+export { parseScanConfig, scanLimitIssues } from './scan/config';
 export { sniffScanImage } from './scan/image';
 export type { ScanRuntimeConfig } from './scan/config';

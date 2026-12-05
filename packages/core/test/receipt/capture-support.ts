@@ -99,10 +99,7 @@ export function crop(scene: RgbaFrame, y: number, height: number): RgbaFrame {
 }
 
 /** The picture with every pixel run through `f`. */
-export function mapPixels(
-  frame: RgbaFrame,
-  f: (rgb: Rgb, x: number, y: number) => Rgb,
-): RgbaFrame {
+export function mapPixels(frame: RgbaFrame, f: (rgb: Rgb, x: number, y: number) => Rgb): RgbaFrame {
   const data = new Uint8ClampedArray(frame.data.length);
   for (let y = 0; y < frame.height; y += 1) {
     for (let x = 0; x < frame.width; x += 1) {

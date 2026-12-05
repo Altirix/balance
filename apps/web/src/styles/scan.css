@@ -454,3 +454,150 @@ html:has(.scan-totals-bar) {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* Guided receipt camera: the live picture with the paper outline, the guidance, the controls,
+   and the strip of photos. The picture keeps its shape (contain), and the outline uses the same
+   shape (viewBox with meet), so the two line up at any size. Portrait first. */
+.scan-camera__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 60vh;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #000;
+}
+
+.scan-camera__video,
+.scan-camera__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scan-camera__video {
+  object-fit: contain;
+}
+
+.scan-camera__overlay {
+  pointer-events: none;
+}
+
+.scan-camera__paper {
+  fill: none;
+  stroke: var(--color-warning);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 150ms ease;
+}
+
+.scan-camera__paper[data-state='good'] {
+  stroke: var(--color-success);
+  stroke-width: 4;
+}
+
+/* A short white flash when a photo is taken. */
+.scan-camera__stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease-out;
+}
+
+.scan-camera__stage[data-flash='on']::after {
+  opacity: 0.6;
+  transition: none;
+}
+
+.scan-camera__guide {
+  margin: 0;
+  min-height: calc(var(--text-lg) * 2.6);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.scan-camera__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.scan-camera__shutter {
+  flex: 1 1 12rem;
+  min-height: calc(var(--size-touch) * 1.25);
+}
+
+.scan-camera__auto {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--size-touch);
+  cursor: pointer;
+}
+
+.scan-camera__auto input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.scan-camera__strip {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.scan-camera__thumb {
+  flex: none;
+  width: 3rem;
+  height: 4rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
+}
+
+.scan-camera__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scan-camera__number {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.scan-camera__joined {
+  max-height: 70vh;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.scan-camera__joined img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-camera__paper,
+  .scan-camera__stage::after {
+    transition: none;
+  }
+
+  .scan-camera__stage[data-flash='on']::after {
+    opacity: 0;
+  }
+}

@@ -44,7 +44,7 @@ describe('scan service answer check (M5 review, U10)', () => {
       'g1',
       '198.51.100.7',
       'EUR',
-      { bytes: new Uint8Array(10), mime: 'image/png' },
+      [{ bytes: new Uint8Array(10), mime: 'image/png' }],
       s.dropMark(),
     );
     if (!r.ok) throw new Error('refused');

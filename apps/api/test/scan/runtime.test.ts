@@ -5,7 +5,7 @@ import { SCAN_MAX_OUTPUT_TOKENS } from '@balance/schema';
 import { SCAN_SYSTEM_PROMPT } from '../../src/scan/prompt';
 import { createOpenAiRuntime, ScanRuntimeError } from '../../src/scan/runtime';
 
-const IMAGE = { bytes: new Uint8Array([1, 2, 3, 4, 5]), mime: 'image/png' as const };
+const IMAGE = [{ bytes: new Uint8Array([1, 2, 3, 4, 5]), mime: 'image/png' as const }];
 const CONFIG = {
   baseUrl: 'http://runtime.test/v1',
   model: 'test-model',
@@ -64,7 +64,7 @@ describe('createOpenAiRuntime request', () => {
     expect(body.messages[1].content).toHaveLength(1);
     expect(body.messages[1].content[0].type).toBe('image_url');
     expect(body.messages[1].content[0].image_url.url).toBe(
-      `data:image/png;base64,${Buffer.from(IMAGE.bytes).toString('base64')}`,
+      `data:image/png;base64,${Buffer.from(IMAGE[0]?.bytes ?? []).toString('base64')}`,
     );
     expect(body.response_format.type).toBe('json_schema');
     expect(body.response_format.json_schema.schema.additionalProperties).toBe(false);

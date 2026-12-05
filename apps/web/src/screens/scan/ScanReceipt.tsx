@@ -34,6 +34,9 @@ import {
 } from '../../features/scan/review';
 import { useScanLimits } from '../../features/scan/status';
 import { syncInputs } from '../../state/sync-status';
+import { browserCamera } from '../../features/scan/camera/browser';
+import type { CameraErrorCode } from '../../features/scan/camera/source';
+import { CameraView } from './CameraView';
 import { CaptureView, type ScanMode } from './CaptureView';
 import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
@@ -43,6 +46,8 @@ import { usePhotoThumbs } from './usePhotoThumbs';
 
 type Phase =
   | { kind: 'capture' }
+  /** The guided receipt camera (device path only). */
+  | { kind: 'camera' }
   | {
       kind: 'working';
       path: ScanMode;
@@ -116,6 +121,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const [list, setList] = useState<PhotoList>(emptyPhotoList);
   const thumbs = usePhotoThumbs(list.photos);
   const [stitchNotice, setStitchNotice] = useState<string | null>(null);
+  // Why the guided camera could not start, shown above the photo inputs. Null: no problem.
+  const [cameraProblem, setCameraProblem] = useState<CameraErrorCode | null>(null);
   // The lines as the scan made them, to tell whether the member edited them.
   const fresh = useRef<string | null>(null);
   // Where to go back to when a read of the photos is cancelled or fails.
@@ -282,6 +289,11 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       if (file !== undefined) scanFile(file, 'server');
       return;
     }
+    readOnDevice(files);
+  };
+
+  /** Photos from the gallery or the guided camera, read on this device. */
+  const readOnDevice = (files: File[]) => {
     const { list: first, dropped } = addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS);
     const [only] = first.photos;
     if (first.photos.length === 1 && only !== undefined) {
@@ -389,8 +401,32 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       />
     );
   }
+  if (phase.kind === 'camera') {
+    return (
+      <CameraView
+        max={SCAN_MAX_PHOTOS}
+        onDone={(files) => {
+          setCameraProblem(null);
+          readOnDevice(files);
+        }}
+        onCancel={() => setPhase({ kind: 'capture' })}
+        onUnavailable={(code) => {
+          setCameraProblem(code);
+          setPhase({ kind: 'capture' });
+        }}
+      />
+    );
+  }
   return (
     <CaptureView
+      camera={{
+        available: browserCamera.available(),
+        problem: cameraProblem,
+        onOpen: () => {
+          setCameraProblem(null);
+          setPhase({ kind: 'camera' });
+        },
+      }}
       serverAvailable={serverAvailable}
       mode={mode}
       onModeChange={setMode}

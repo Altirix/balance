@@ -151,12 +151,18 @@ export function estimateTravel(
     if (score === null) continue;
     const match = { shift, overlap: (rows - Math.abs(shift)) / rows, score };
     if (best === null || score > best.score) best = match;
-    if (guess !== null && Math.abs(shift - guess) <= window && (near === null || score > near.score)) {
+    if (
+      guess !== null &&
+      Math.abs(shift - guess) <= window &&
+      (near === null || score > near.score)
+    ) {
       near = match;
     }
   }
   const chosen =
-    near !== null && best !== null && near.score >= best.score - config.travelGuessMargin ? near : best;
+    near !== null && best !== null && near.score >= best.score - config.travelGuessMargin
+      ? near
+      : best;
   return chosen !== null && chosen.score >= config.travelMinScore ? chosen : null;
 }
 
@@ -171,7 +177,13 @@ export function trackTravel(
   config: CaptureConfig,
 ): TravelMatch | null {
   const rows = photo.rows;
-  return estimateTravel(photo, live, { from: -rows * config.travelBackMax, to: rows }, config, guess);
+  return estimateTravel(
+    photo,
+    live,
+    { from: -rows * config.travelBackMax, to: rows },
+    config,
+    guess,
+  );
 }
 
 /** A copy of a profile that a later look cannot overwrite. */

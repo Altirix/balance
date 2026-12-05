@@ -163,7 +163,8 @@ export function motionThumb(grey: GreyImage, thumbWidth: number, out?: Float32Ar
   const block = Math.max(1, Math.floor(grey.width / thumbWidth));
   const cols = Math.max(1, Math.floor(grey.width / block));
   const rows = Math.max(1, Math.floor(grey.height / block));
-  const thumb = out !== undefined && out.length === cols * rows ? out : new Float32Array(cols * rows);
+  const thumb =
+    out !== undefined && out.length === cols * rows ? out : new Float32Array(cols * rows);
   const area = block * block;
   for (let ty = 0; ty < rows; ty += 1) {
     for (let tx = 0; tx < cols; tx += 1) {

@@ -44,7 +44,8 @@ function constraints(): MediaStreamConstraints[] {
 }
 
 const refused = (error: unknown): boolean =>
-  error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
+  error instanceof DOMException &&
+  (error.name === 'NotAllowedError' || error.name === 'SecurityError');
 
 function canvas(): { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } {
   const el = document.createElement('canvas');

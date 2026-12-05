@@ -1197,7 +1197,7 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 
 | Part | Detail |
 |---|---|
-| Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or "Add another photo" in the review, run the stitch. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
+| Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or "Add another photo" in the review, run the stitch. The guided camera of 13.3 hands its photos to the same entry. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
 | Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` (one picture for each reading), the reader (PSM 6) and `readReceiptLayout` for each picture, then `fuseReadings`. Progress still reads "Reading photo 3 of 7". If the first reading fails, the photo fails. A later reading that fails is left out. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
 | Keep | Each photo keeps only the text lines of its first reading and its fused layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
 | Bad photo | A photo that fails (no text, memory, timeout) is reported with its number and skipped. A reader that cannot be had ends the run. |
@@ -1297,6 +1297,50 @@ Tax data (prompt version 3, [04 Algorithms](04-algorithms.md) section 3.11):
 | `SCAN_RESPONSE_FORMAT` | `json_schema` | Or `none` |
 
 Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03-data-model.md) section 4b).
+
+### 13.3 Guided camera
+
+"Scan with camera" on the capture view opens a guided scanner inside the app. It helps the member take sharp, flat, overlapping photos of a long receipt. It then hands them to the reader of 13.1 as ordinary photos. Device path only.
+
+```mermaid
+flowchart TD
+  A["Scan with camera"] --> B{"Camera opens?"}
+  B -->|"No: missing, refused, or failed"| F["Message, and the photo inputs as before"]
+  B -->|"Yes"| L["Live view, paper outline, guidance"]
+  L -->|"Good for a moment"| P1["Photo 1"]
+  P1 --> M["Member moves down the receipt"]
+  M -->|"About a third still in view"| PN["Next photo"]
+  M -->|"Too far"| U["Go back up a little"]
+  U --> M
+  PN --> M
+  PN -->|"Done"| R["Check: joined preview, retake, remove"]
+  R -->|"Read the receipt"| S["Stitch of 13.1, one photo at a time"]
+```
+
+| Part | Detail |
+|---|---|
+| Camera | `getUserMedia` with the back camera (`facingMode: environment`), asking for 3840 by 2160. A browser gives the nearest size it can. Then a plainer request, then any camera. |
+| Stills | `ImageCapture.takePhoto` where the browser has it. Else `ImageCapture.grabFrame`. Else the video drawn on a canvas, as on iOS Safari. |
+| Looks | About 8 times a second the app draws the video 320 pixels wide and reads the pixels. Core says what it sees. Sharpness uses a full size square from the middle. |
+| Paper | `findPaperEdges` of the reader finds the two edges. The outline is drawn as SVG over the video. Fill, tilt, and turn come from the edges. |
+| Guidance | In order: too dark, no paper, something covers it, glare, move closer, move back, turn the phone, hold it flat, hold still, not sharp. The text is in a live region. |
+| First photo | Taken by itself when the picture is good for half a second. |
+| Next photos | A row profile of the paper is kept for each photo. Its best match with the live view gives the travel down the receipt. A photo is taken near 30 percent overlap. Under 15 percent the guidance says "You moved too far. Go back up a little". |
+| Control | The shutter button always works. Auto capture can be turned off. A light button shows when the camera has a torch. Done ends the capture. The end of a receipt is not detected. |
+| Check | The small pictures sit one under another by the measured travel, with no blending. Each photo can be retaken or removed. The reader reads the separate photos, never the joined picture. |
+| Hand over | "Read the receipt" turns the stills into files. They go to the same entry as photos from the gallery. One photo reads the single photo way. Up to `SCAN_MAX_PHOTOS`. |
+| Off | The tracks stop on Done, cancel, leaving the route, a hidden tab, and unmount. No look runs while the tab is hidden. |
+| Privacy | The pictures stay in memory on the device. Nothing is sent or stored. The stills go with the photo list when the screen closes. |
+| Headers | `Permissions-Policy` allows `camera=(self)` in `config/security-headers.caddy`. Microphone and the other features stay off. The video needs no CSP change: a stream is not a fetch. |
+| Code | Core `receipt/capture/`: `frame.ts`, `travel.ts`, `analyze.ts`, `guide.ts`, `layout.ts`, and `config.ts` with every threshold. App `features/scan/camera/` and `screens/scan/CameraView.tsx`, `CameraReview.tsx`. |
+
+Browser support and limits:
+
+- Chrome on Android has `ImageCapture` and often a torch. Stills there are full camera photos.
+- iOS Safari has no `ImageCapture` and no torch control. Stills are video frames, often 1920 by 1080 or less.
+- A browser with no `getUserMedia`, or a page that is not secure, shows a message and the photo inputs.
+- The thresholds are guesses. They were set on drawn pictures and a fake camera, not on phones. They are named constants in one file, ready to tune.
+- Moving closer or further between photos changes the scale, which the travel match does not model.
 
 ## 14. Tests
 

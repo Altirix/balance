@@ -161,11 +161,23 @@ export function stepCapture(
   const progress = Math.max(0, Math.min(1, (1 - match.overlap) / span));
   const inBand = retake || (match.shift > 0 && match.overlap <= config.captureOverlapMax);
   if (!inBand) {
-    return { state: { ...moved, goodSince: null }, guidance: 'pan', capture: false, travel: match, progress };
+    return {
+      state: { ...moved, goodSince: null },
+      guidance: 'pan',
+      capture: false,
+      travel: match,
+      progress,
+    };
   }
   const steady = pictureIssue(look, config);
   if (steady !== null) {
-    return { state: { ...moved, goodSince: null }, guidance: steady, capture: false, travel: match, progress };
+    return {
+      state: { ...moved, goodSince: null },
+      guidance: steady,
+      capture: false,
+      travel: match,
+      progress,
+    };
   }
   const h = hold(moved, now, config.holdNextMs, auto);
   return {
