@@ -1,4 +1,5 @@
 import { currencyExponent } from '../../money/currency';
+import { inferTaxCodes, type PrintedTaxGroup } from '../tax';
 import type {
   LayoutCheck,
   LayoutCheckResult,
@@ -15,15 +16,11 @@ import type {
  *
  * The checks also repair, and say so in a warning: a doubtful line at a photo seam is kept or
  * dropped, and a second reading of an amount is taken, by what makes the count and the total
- * agree; a line without a tax code gets the only code that balances the tax table.
+ * agree; a line without a tax code gets the code that balances the tax table (`inferTaxCodes`).
  */
 
 /** Most yes or no choices (doubtful lines, second readings) tried together: 2^12 cases. */
 const MAX_CHOICES = 12;
-/** Most lines without a tax code that the table repair tries. */
-const MAX_UNKNOWN_CODES = 8;
-/** Most code assignments tried. */
-const MAX_ASSIGNMENTS = 4096;
 
 /** Options of the checks. */
 export interface LayoutCheckOptions {
@@ -94,6 +91,16 @@ function lineTarget(totals: LayoutTotals, included: boolean): number | null {
     net += g.netMinor;
   }
   return totals.taxGroups.length > 0 ? net : null;
+}
+
+/** The rows of the tax table with a code, each code once, as `inferTaxCodes` takes them. */
+export function taxGroupsOf(totals: LayoutTotals): PrintedTaxGroup[] {
+  const out: PrintedTaxGroup[] = [];
+  for (const g of totals.taxGroups) {
+    if (g.code === null || out.some((o) => o.code === g.code)) continue;
+    out.push({ code: g.code, net_minor: g.netMinor, tax_minor: g.taxMinor });
+  }
+  return out;
 }
 
 /** The tax table row a code should add up to, for a tax mode. */
@@ -338,68 +345,47 @@ export function checkReceiptLayout(
   });
   lines = linkLayoutCoupons(repaired);
 
-  // 2. The tax codes: unknown codes get the only assignment that balances the table.
-  const codes = [
-    ...new Set(totals.taxGroups.map((g) => g.code).filter((c): c is string => c !== null)),
-  ];
-  const known = new Set(codes);
-  if (codes.length > 0) {
-    const unknown: number[] = [];
-    lines = lines.map((line, index) => {
-      if (line.taxCode !== null && known.has(line.taxCode)) return line;
-      unknown.push(index);
-      return line.taxCode === null ? line : { ...line, taxCode: null };
-    });
-    if (unknown.length > 0) {
+  // 2. The tax codes: a line with no code (or one the table does not name) gets the code that
+  // the table settles, by the shared rule of the scan (`inferTaxCodes`, 04 section 3.11).
+  const groups = taxGroupsOf(totals);
+  if (groups.length > 0) {
+    const known = new Set(groups.map((g) => g.code));
+    lines = lines.map((line) =>
+      line.taxCode === null || known.has(line.taxCode) ? line : { ...line, taxCode: null },
+    );
+    const open = lines.flatMap((line, index) => (line.taxCode === null ? [index] : []));
+    if (open.length > 0) {
       const mode = taxMode(lines, totals);
-      const tries = mode === null ? [false, true] : [mode];
-      const solutions: string[][] = [];
-      const total = codes.length ** Math.min(unknown.length, MAX_UNKNOWN_CODES);
-      if (unknown.length <= MAX_UNKNOWN_CODES && total <= MAX_ASSIGNMENTS) {
-        for (let n = 0; n < total; n += 1) {
-          const pick: string[] = [];
-          let rest = n;
-          for (let k = 0; k < unknown.length; k += 1) {
-            pick.push(codes[rest % codes.length] as string);
-            rest = Math.floor(rest / codes.length);
-          }
-          const trial = lines.map((line, index) => {
-            const at = unknown.indexOf(index);
-            return at < 0 ? line : { ...line, taxCode: pick[at] ?? null };
-          });
-          const fits = tries.some((m) => {
-            const groups = evaluate(trial, totals, m).filter((c) => c.name === 'tax_group');
-            return groups.length > 0 && groups.every((c) => c.ok);
-          });
-          if (fits) {
-            solutions.push(pick);
-            if (solutions.length > 1) break;
-          }
-        }
-      }
-      const only = solutions.length === 1 ? solutions[0] : undefined;
-      if (only !== undefined) {
-        lines = lines.map((line, index) => {
-          const at = unknown.indexOf(index);
-          if (at < 0) return line;
-          const code = only[at] ?? null;
-          warnings.push({
-            code: 'tax_code_repaired',
-            message: `${label(line, exponent)}: no tax code was read; ${code ?? '?'} is the only code that makes the tax table balance.`,
-            line: index,
-            ...(code === null ? {} : { taxCode: code }),
-          });
-          return { ...line, taxCode: code };
+      const asTax = lines.map((line) => ({
+        line_minor: line.lineMinor,
+        tax_code: line.taxCode,
+      }));
+      const tries = (mode === null ? [false, true] : [mode]).map((m) =>
+        inferTaxCodes(asTax, groups, m),
+      );
+      // With the mode unknown, a code counts only when both modes give it.
+      const first = tries[0] as ReturnType<typeof inferTaxCodes>;
+      const agreed = first.inferred.filter((i) =>
+        tries.every((t) => t.inferred.includes(i) && t.codes[i] === first.codes[i]),
+      );
+      lines = lines.map((line, index) => {
+        if (!agreed.includes(index)) return line;
+        const code = first.codes[index] ?? null;
+        warnings.push({
+          code: 'tax_code_repaired',
+          message: `${label(line, exponent)}: no tax code was read; ${code ?? '?'} is the code that makes the tax table balance.`,
+          line: index,
+          ...(code === null ? {} : { taxCode: code }),
         });
-      } else {
-        for (const index of unknown) {
-          const line = lines[index] as LayoutLine;
-          warnings.push({
-            code: 'tax_code_missing',
-            message: `${label(line, exponent)}: no tax code was read${solutions.length > 1 ? ', and more than one code would balance the tax table' : ''}. Choose it.`,
-            line: index,
-          });
-        }
+        return { ...line, taxCode: code, taxCodeInferred: true };
+      });
+      for (const index of open) {
+        if (agreed.includes(index)) continue;
+        warnings.push({
+          code: 'tax_code_missing',
+          message: `${label(lines[index] as LayoutLine, exponent)}: no tax code was read, and the tax table does not settle it. Choose it.`,
+          line: index,
+        });
       }
     }
   }

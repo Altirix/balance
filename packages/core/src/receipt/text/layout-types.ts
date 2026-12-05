@@ -24,6 +24,8 @@ export interface LayoutLine {
   readonly altLineMinor: number | null;
   /** Tax code letter printed after the amount ("A", "Z"), or null when none was read. */
   readonly taxCode: string | null;
+  /** True when no code was read and the checks took it from the tax table. */
+  readonly taxCodeInferred?: boolean;
   /** For a coupon: index (in the same list) of the item it belongs to, the item above it. */
   readonly discountOf: number | null;
   /** Lowest OCR confidence of its rows (0 to 100), or null. */
