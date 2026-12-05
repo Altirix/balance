@@ -1,0 +1,78 @@
+{
+  "currency": "EUR",
+  "locale": "en",
+  "draft": {
+    "currency": "EUR",
+    "items": [
+      {
+        "name": "Cappuccino",
+        "quantity": 2,
+        "unit_minor": null,
+        "line_minor": 700
+      },
+      {
+        "name": "Croissant",
+        "quantity": 3,
+        "unit_minor": null,
+        "line_minor": 660
+      },
+      {
+        "name": "Orange juice",
+        "quantity": 2,
+        "unit_minor": 380,
+        "line_minor": 760
+      },
+      {
+        "name": "Espresso",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 240
+      },
+      {
+        "name": "Pain au chocolat",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 230
+      },
+      {
+        "name": "Bottled water",
+        "quantity": 2,
+        "unit_minor": 190,
+        "line_minor": 380
+      }
+    ],
+    "tax_minor": 168,
+    "tax_included": true,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 2970
+  },
+  "warnings": [],
+  "item_lines": [
+    [
+      5
+    ],
+    [
+      6
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      9
+    ],
+    [
+      10
+    ],
+    [
+      11
+    ]
+  ],
+  "confidence": {
+    "mean": null,
+    "low_lines": [],
+    "check_items": [],
+    "check_lines": []
+  }
+}

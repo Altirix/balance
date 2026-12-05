@@ -259,6 +259,36 @@ export const RATE_FINAL_SEARCH_DAYS = 14;
 export const RATE_QUOTES_REFRESH_SECONDS = 600;
 
 /**
+ * Default of `quota.maxInstanceAttachmentBytes` (security review M3-14, S2): most attachment file
+ * bytes on the whole instance, 10 GiB. It is a cap of its own, apart from
+ * `quota.maxInstanceStorageBytes` (event bytes). A full file store then refuses only new uploads
+ * (413 `instance_full`), and every push of events still works. Set the two caps below the disk
+ * size together.
+ */
+export const DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES = 10_737_418_240;
+
+/**
+ * Most photos (`attachment.added` events that are not removed) that one expense or settlement may
+ * hold. The server refuses an `attachment.added` over it with the push code `ATTACHMENT_LIMIT`.
+ * The web app stops its picker at the same number, but still holds its own copy of the value
+ * (`MAX_PHOTOS_PER_OWNER` in `apps/web/src/features/attachments/constants.ts`).
+ */
+export const MAX_ATTACHMENTS_PER_OWNER = 5;
+
+/**
+ * Default of `rateFetch.maxDailyMoveFactor` (security review M3-14, S12): the plausibility band of
+ * the worker rate job. A published rate whose ratio to the last stored day of the same currency
+ * is above this factor, or below its inverse, is not stored. 1.5 lets a rate move up by 50
+ * percent or down by a third in one step. Real daily moves are far smaller, so a hit is a
+ * provider error or a redenomination that an operator must look at.
+ */
+export const DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR = 1.5;
+
+/** Smallest (exclusive) and largest `rateFetch.maxDailyMoveFactor`. The largest turns the band off. */
+export const MIN_RATE_MAX_DAILY_MOVE_FACTOR = 1;
+export const MAX_RATE_MAX_DAILY_MOVE_FACTOR = 1_000_000;
+
+/**
  * Default of `upload.maxInFlight` in config/limits.json (security review M3-14, S1): attachment
  * bodies that one API process reads and holds at once. Each holds up to `MAX_ATTACHMENT_BYTES`,
  * so the default caps upload memory at about 16 MiB. Over it the upload gets 429 before any body
@@ -429,3 +459,21 @@ export const MAX_SCAN_RETAINED_JOBS = 10_000;
 
 /** Most tokens that the scan asks the model to write. A receipt answer is far shorter. */
 export const SCAN_MAX_OUTPUT_TOKENS = 4_096;
+
+/*
+ * Receipt text parser (on-device scan, D33). The OCR text of a photo is untrusted: it can be the
+ * text of anything. These caps bound the work of `parseReceiptText` in packages/core, so its time
+ * stays linear in the input and small for any input.
+ */
+
+/** Most OCR lines read. The rest are dropped with the warning `input_truncated`. */
+export const SCAN_TEXT_MAX_LINES = 1_000;
+
+/** Most characters kept of one OCR line. A receipt row is far shorter. The rest is cut. */
+export const SCAN_TEXT_MAX_LINE_LENGTH = 256;
+
+/** Most characters of plain text read before it is split into lines. The rest is dropped. */
+export const SCAN_TEXT_MAX_CHARS = 200_000;
+
+/** A line with an OCR confidence (0 to 100) below this value gets the warning `low_confidence`. */
+export const SCAN_TEXT_LOW_CONFIDENCE = 60;

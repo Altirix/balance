@@ -46,10 +46,7 @@ export async function saveAssignments(
   }
   const wanted = effectiveRows(source.inputs, rows);
   if (wanted.length === 0) return [];
-  const bodies = itemsAssignedBodies(
-    { id: expenseId, version: source.record.version },
-    wanted,
-  );
+  const bodies = itemsAssignedBodies({ id: expenseId, version: source.record.version }, wanted);
   const author = { groupId: who.groupId, deviceId, authorMemberId: who.memberId };
   const ids: string[] = [];
   let current = state;

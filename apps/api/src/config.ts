@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import {
   DEFAULT_MAX_BATCH_BYTES,
+  DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
+  DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
+  MAX_RATE_MAX_DAILY_MOVE_FACTOR,
+  MIN_RATE_MAX_DAILY_MOVE_FACTOR,
   DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
   DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
   DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
@@ -374,7 +378,7 @@ export const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
 export const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
 export const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
-/** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted bytes. */
+/** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted event bytes. */
 export const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
 /**
  * Defaults of the attachment upload budgets (M3-09). Optional in the file. Uploads have their own
@@ -512,6 +516,22 @@ const RetentionLimitsSchema = z
   });
 
 /**
+ * Defaults of the optional `rateFetch` section (security review M3-14, S12): settings of the
+ * worker rate job. They match config/limits.json, which a test keeps in step.
+ */
+export const DEFAULT_RATE_FETCH_LIMITS = {
+  maxDailyMoveFactor: DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
+} as const;
+/** The `rateFetch` section. The factor is a ratio above 1, so it is a plain number, never money. */
+const RateFetchLimitsSchema = z.strictObject({
+  maxDailyMoveFactor: z
+    .number()
+    .gt(MIN_RATE_MAX_DAILY_MOVE_FACTOR)
+    .max(MAX_RATE_MAX_DAILY_MOVE_FACTOR)
+    .default(DEFAULT_RATE_FETCH_LIMITS.maxDailyMoveFactor),
+});
+
+/**
  * Defaults of the optional `scan` section (M5-03): the GPU budget of the receipt scan. They match
  * config/limits.json, which a test keeps in step. The runtime settings (URL, model, timeout,
  * queue, concurrency) are not here: they are in config/scan.env.
@@ -583,6 +603,7 @@ const LimitsSchema = z.strictObject({
     maxGroupStorageBytes: positiveInt,
     maxInstanceGroups: positiveInt.default(DEFAULT_MAX_INSTANCE_GROUPS),
     maxInstanceStorageBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_STORAGE_BYTES),
+    maxInstanceAttachmentBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES),
     maxPinGrantsPerGroup: positiveInt.default(DEFAULT_MAX_PIN_GRANTS_PER_GROUP),
     maxAttachmentsPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENTS_PER_GROUP),
     maxAttachmentBytesPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP),
@@ -609,6 +630,7 @@ const LimitsSchema = z.strictObject({
   upload: UploadLimitsSchema.default({ ...DEFAULT_UPLOAD_LIMITS }),
   retention: RetentionLimitsSchema.default({ ...DEFAULT_RETENTION_LIMITS }),
   scan: ScanLimitsSchema.default({ ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } }),
+  rateFetch: RateFetchLimitsSchema.default({ ...DEFAULT_RATE_FETCH_LIMITS }),
 });
 
 /** Validated rate limits and group quota (D25). */
@@ -649,6 +671,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     maxGroupStorageBytes: 104_857_600,
     maxInstanceGroups: DEFAULT_MAX_INSTANCE_GROUPS,
     maxInstanceStorageBytes: DEFAULT_MAX_INSTANCE_STORAGE_BYTES,
+    maxInstanceAttachmentBytes: DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
     maxPinGrantsPerGroup: DEFAULT_MAX_PIN_GRANTS_PER_GROUP,
     maxAttachmentsPerGroup: DEFAULT_MAX_ATTACHMENTS_PER_GROUP,
     maxAttachmentBytesPerGroup: DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP,
@@ -664,6 +687,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
   upload: { ...DEFAULT_UPLOAD_LIMITS },
   retention: { ...DEFAULT_RETENTION_LIMITS },
   scan: { ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } },
+  rateFetch: { ...DEFAULT_RATE_FETCH_LIMITS },
 };
 
 function stripComments(value: unknown): unknown {

@@ -1,0 +1,102 @@
+{
+  "currency": "USD",
+  "locale": "en",
+  "draft": {
+    "currency": "USD",
+    "items": [
+      {
+        "name": "Cheeseburger",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 950
+      },
+      {
+        "name": "Fries Lg",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 419
+      },
+      {
+        "name": "Choc Shake",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 525
+      },
+      {
+        "name": "Onion Rings",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 399
+      },
+      {
+        "name": "Soda",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 249
+      }
+    ],
+    "tax_minor": 203,
+    "tax_included": false,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 2745
+  },
+  "warnings": [
+    {
+      "code": "amount_corrected",
+      "index": 0,
+      "line": 2
+    },
+    {
+      "code": "low_confidence",
+      "index": 1,
+      "line": 3
+    },
+    {
+      "code": "amount_corrected",
+      "index": 1,
+      "line": 3
+    },
+    {
+      "code": "low_confidence",
+      "line": 9
+    },
+    {
+      "code": "amount_corrected",
+      "line": 9
+    }
+  ],
+  "item_lines": [
+    [
+      2
+    ],
+    [
+      3
+    ],
+    [
+      4
+    ],
+    [
+      5
+    ],
+    [
+      7
+    ]
+  ],
+  "confidence": {
+    "mean": 78,
+    "low_lines": [
+      3,
+      9
+    ],
+    "check_items": [
+      0,
+      1
+    ],
+    "check_lines": [
+      2,
+      3,
+      9
+    ]
+  }
+}

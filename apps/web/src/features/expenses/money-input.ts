@@ -33,27 +33,29 @@ function toCanonical(text: string): string {
 }
 
 /**
- * Parse a money field with core `parseMoney` (never a float). Result is positive minor units.
- * `allowZero` is for split fields, where 0 is a valid share. Empty text is `empty` unless
+ * Parse a money field with core `parseMoney` (never a float). Result is positive minor units, or negative with `allowNegative`.
+ * `allowZero` is for split fields, where 0 is a valid share. `allowNegative` is for a receipt line,
+ * where a negative price is a discount line (M5-04). Empty text is `empty` unless
  * `emptyIsZero` is set.
  */
 export function parseAmountText(
   raw: string,
   currency: string,
-  options: { allowZero?: boolean; emptyIsZero?: boolean } = {},
+  options: { allowZero?: boolean; emptyIsZero?: boolean; allowNegative?: boolean } = {},
 ): AmountResult {
   const digits = currencyExponent(currency);
   const text = raw.trim();
   if (text === '') {
     return options.emptyIsZero ? { ok: true, amount: 0 } : { ok: false, error: 'empty', digits };
   }
-  if (text.startsWith('-')) return { ok: false, error: 'negative', digits };
+  const negative = text.startsWith('-');
+  if (negative && options.allowNegative !== true) return { ok: false, error: 'negative', digits };
   try {
-    const parsed = parseMoney(toCanonical(text), currency);
+    const parsed = parseMoney(toCanonical(negative ? text.slice(1) : text), currency);
     if (parsed.amount === 0 && options.allowZero !== true) {
       return { ok: false, error: 'zero', digits };
     }
-    return { ok: true, amount: parsed.amount };
+    return { ok: true, amount: negative && parsed.amount !== 0 ? -parsed.amount : parsed.amount };
   } catch (error) {
     if (error instanceof MoneyError) {
       if (error.code === 'MONEY_TOO_PRECISE') return { ok: false, error: 'precision', digits };

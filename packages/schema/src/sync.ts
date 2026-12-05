@@ -36,7 +36,8 @@ export type PushStatus = z.infer<typeof PushStatus>;
  * `ProjectionError` in packages/core (`BATCH_SIZE_LIMIT`: an import batch with more than
  * `MAX_IMPORT_BATCH_EVENTS` events); the API adds `ID_REUSE`, `AUTHOR_NOT_MEMBER`,
  * `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING` (an `attachment.added` whose file the server
- * does not hold), `BATCH_OPEN_LIMIT` (the group has `quota.maxOpenBatchesPerGroup` open import
+ * does not hold), `ATTACHMENT_LIMIT` (an `attachment.added` for an expense or settlement that
+ * already holds `MAX_ATTACHMENTS_PER_OWNER` photos), `BATCH_OPEN_LIMIT` (the group has `quota.maxOpenBatchesPerGroup` open import
  * batches), `RATE_MISMATCH` (a provider rate that is not the rate of the server table), and
  * `RATE_UNAVAILABLE` (a provider rate that the server table cannot give yet).
  */
@@ -59,6 +60,7 @@ export const PUSH_ERROR_CODES = [
   'SYSTEM_AUTHOR',
   'ABORTED',
   'ATTACHMENT_MISSING',
+  'ATTACHMENT_LIMIT',
   'BATCH_OPEN_LIMIT',
   'RATE_MISMATCH',
   'RATE_UNAVAILABLE',

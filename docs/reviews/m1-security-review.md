@@ -17,9 +17,9 @@ M1 exit criterion "Security review has no open high finding" is **met** after th
 | F4 | Medium | Closed | Time zones are checked. The client falls back to UTC. |
 | F5 | Medium | Closed | Instance caps for groups and storage (`config/limits.json`). |
 | F6, F7, F8, F10, F13, F15 to F19 | Low, Info | Closed | Schema and API hardening. See the commit log. |
-| F9 | Low | Open | Pin CI actions and container images by digest. |
+| F9 | Low | Partly fixed | `.github/dependabot.yml` watches `github-actions`, `npm`, `docker`, and `docker-compose` each week. The Node and Postgres images are pinned by digest. Still open: the CI actions are pinned by tag, because the session had no access to read their commit SHAs, and the MinIO image has a tag only. Test: `tools/ci/test/deploy-config.test.ts`: "watches github-actions, npm, and docker". |
 | F11 | Low | Open | "Leave group on this device" (planned with M2-14). |
-| F12 | Info | Open | More privacy guards: email schema test, ad and analytics dependency lint. |
+| F12 | Info | Closed | `packages/schema/test/privacy-fields.test.ts` (no email, phone, or address field name in any exported schema). `tools/ci/test/privacy-guards.test.ts` (deny-list of analytics, ads, tracking, and error reporting packages in `tools/ci/privacy-guards.config.json`; no third-party http or https text in the web source and the shipped config; CSP sources). `tools/docs` release wording lint. The runtime audit still opens only `/` by default (`defaultPaths`). |
 | F14 | Info | Accepted | Reason is in the finding. |
 
 The findings below show the state at review time.

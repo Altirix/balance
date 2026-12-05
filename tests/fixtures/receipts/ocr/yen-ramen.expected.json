@@ -1,0 +1,50 @@
+{
+  "currency": "JPY",
+  "locale": "en",
+  "draft": {
+    "currency": "JPY",
+    "items": [
+      {
+        "name": "Shoyu Ramen",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 980
+      },
+      {
+        "name": "Gyoza",
+        "quantity": 2,
+        "unit_minor": null,
+        "line_minor": 1000
+      },
+      {
+        "name": "Beer",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 600
+      }
+    ],
+    "tax_minor": 258,
+    "tax_included": false,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 2838
+  },
+  "warnings": [],
+  "item_lines": [
+    [
+      1
+    ],
+    [
+      2
+    ],
+    [
+      3
+    ]
+  ],
+  "confidence": {
+    "mean": null,
+    "low_lines": [],
+    "check_items": [],
+    "check_lines": []
+  }
+}

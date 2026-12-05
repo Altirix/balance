@@ -1,0 +1,68 @@
+{
+  "currency": "USD",
+  "locale": "en",
+  "draft": {
+    "currency": "USD",
+    "items": [
+      {
+        "name": "Organic Eggs 12ct",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 549
+      },
+      {
+        "name": "Greek Yogurt",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 499
+      },
+      {
+        "name": "Coffee Beans 12oz",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 1199
+      },
+      {
+        "name": "Paper Towels 6 Roll",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 849
+      },
+      {
+        "name": "Ground Beef 1lb",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 699
+      }
+    ],
+    "tax_minor": 65,
+    "tax_included": false,
+    "tip_minor": 0,
+    "discount_minor": 685,
+    "total_minor": 3175
+  },
+  "warnings": [],
+  "item_lines": [
+    [
+      3
+    ],
+    [
+      4
+    ],
+    [
+      6
+    ],
+    [
+      8
+    ],
+    [
+      10
+    ]
+  ],
+  "confidence": {
+    "mean": null,
+    "low_lines": [],
+    "check_items": [],
+    "check_lines": []
+  }
+}

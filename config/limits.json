@@ -47,7 +47,9 @@
     "maxInstanceGroups": 100000,
     "_maxInstanceGroups": "Optional. Most groups on the instance. Exact: group creation is serialised. Over it gives 413 instance_full for a new group.",
     "maxInstanceStorageBytes": 10737418240,
-    "_maxInstanceStorageBytes": "Optional. Most counted bytes on the instance, 10 GiB, events and attachment files together. Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create, a push that adds events, or a new attachment upload. Reads keep working. Set it below your disk size.",
+    "_maxInstanceStorageBytes": "Optional. Most counted event bytes on the instance, 10 GiB. Attachment files are not part of it (see maxInstanceAttachmentBytes). Approximate: the total is read at most every 30 seconds, so the overshoot is what one interval can store. Over it gives 413 instance_full for a create or a push that adds events. Reads and uploads keep working. Set it, together with maxInstanceAttachmentBytes, below your disk size.",
+    "maxInstanceAttachmentBytes": 10737418240,
+    "_maxInstanceAttachmentBytes": "Optional. Most attachment file bytes on the instance, 10 GiB, counted from the stored file sizes. Approximate in the same way as maxInstanceStorageBytes. Over it gives 413 instance_full for a new attachment upload only: pushes of events, reads, downloads, and a repeat of a stored upload keep working (security review M3-14, S2).",
     "maxAttachmentsPerGroup": 500,
     "_maxAttachmentsPerGroup": "Optional. Most attachment files in one group. Over it gives 413 quota_exceeded. A repeat of a stored upload still gives 200.",
     "maxAttachmentBytesPerGroup": 52428800,
@@ -141,5 +143,10 @@
     "_jobTtlSeconds": "A job and its result are deleted this many seconds after they were made, if the app has not read them. A job that is read when it is done or failed is deleted at once. From 30 to 3600.",
     "maxRetainedJobs": 200,
     "_maxRetainedJobs": "Most jobs of all states that the process holds. A new scan over it gets 503 scan_busy. Most 10000."
+  },
+  "rateFetch": {
+    "_doc": "Optional section. Settings of the worker rate job (security review M3-14, S12).",
+    "maxDailyMoveFactor": 1.5,
+    "_maxDailyMoveFactor": "Plausibility band. A published rate whose ratio to the last stored day of the same currency is above this factor, or below its inverse, is not stored. The worker logs rate refused with the currency code and the date, and the previous day stays. The first day of a currency has no band. A real jump (a devaluation) is refused on every run until you raise this value. Raise it for one run, then set it back. Above 1, at most 1000000 (which turns the band off)."
   }
 }

@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { t } from '../../i18n';
-import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
-import {
-  useExpenseScreenContext,
-  type ExpenseScreenContext,
-} from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { extraRows } from '../../features/receipt-assign/extras';
 import { useAssignController } from '../../features/receipt-assign/controller';
 import {
   assignMembers,
@@ -98,12 +95,17 @@ function AssignScreen(props: {
   const record = source.kind === 'ready' ? source.record : undefined;
   const inputs = controller.inputs;
   const members = useMemo(
-    () =>
-      record === undefined || inputs === null ? [] : assignMembers(ctx.state, record, inputs),
+    () => (record === undefined || inputs === null ? [] : assignMembers(ctx.state, record, inputs)),
     [ctx.state, record, inputs],
   );
   const view = useMemo(
-    () => (inputs === null ? null : safeAssignView(inputs, members.map((m) => m.id))),
+    () =>
+      inputs === null
+        ? null
+        : safeAssignView(
+            inputs,
+            members.map((m) => m.id),
+          ),
     [inputs, members],
   );
 
@@ -115,12 +117,7 @@ function AssignScreen(props: {
 
   if (source.kind === 'missing') {
     return (
-      <Gone
-        title={s.notFoundTitle}
-        body={s.notFoundBody}
-        link={s.notFoundLink}
-        to="/expenses"
-      />
+      <Gone title={s.notFoundTitle} body={s.notFoundBody} link={s.notFoundLink} to="/expenses" />
     );
   }
   if (source.kind === 'deleted') {
@@ -198,7 +195,11 @@ function AssignScreen(props: {
           </button>
         </div>
       ) : null}
-      {controller.failed ? <Notice tone="error" role="alert">{s.tapFailed}</Notice> : null}
+      {controller.failed ? (
+        <Notice tone="error" role="alert">
+          {s.tapFailed}
+        </Notice>
+      ) : null}
 
       <div role="group" aria-label={s.chooserLabel} className="chip-row assign-chooser">
         {members.map((m) => (
@@ -295,21 +296,7 @@ function AssignScreen(props: {
 /** Discount, tax, service, and tip of the receipt. They are shared in proportion to the items. */
 function Extras({ inputs, currency }: { inputs: ItemInputs; currency: string }) {
   const s = t.receipt.assign;
-  const rows: { label: string; text: string }[] = [
-    inputs.discount > 0
-      ? { label: s.discount, text: formatDeduction(inputs.discount, currency) }
-      : null,
-    inputs.tax > 0
-      ? {
-          label: inputs.tax_included ? s.taxIncluded : s.tax,
-          text: formatAmount(inputs.tax, currency),
-        }
-      : null,
-    (inputs.service ?? 0) > 0
-      ? { label: s.service, text: formatAmount(inputs.service ?? 0, currency) }
-      : null,
-    inputs.tip > 0 ? { label: s.tip, text: formatAmount(inputs.tip, currency) } : null,
-  ].filter((r): r is { label: string; text: string } => r !== null);
+  const rows = extraRows(inputs, currency, s);
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="assign-extras-title" className="assign-extras">
@@ -368,4 +355,3 @@ function SplitPicker(props: {
     </div>
   );
 }
-

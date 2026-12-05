@@ -1,0 +1,16 @@
+Café Lumen
+Rue des Fleurs 8, 1000 Brussels
+VAT Reg BE 0123.456.789
+05/12/2026 09:14
+Qty Description          Price
+2 x Cappuccino            7,00
+Croissant x3              6,60
+Orange juice
+  2 @ 3,80                7,60
+Espresso                  2,40
+1 Pain au chocolat        2,30
+Bottled water 2 x 1,90    3,80
+TOTAL EUR                29,70
+incl. VAT 6%              1,68
+Card                     29,70
+Thank you, see you soon!

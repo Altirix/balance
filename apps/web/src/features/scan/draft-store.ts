@@ -45,7 +45,11 @@ function lineOf(value: unknown): ReviewLine | null {
   const { key, kind, name, quantity, price, warnings } = value;
   if (!isText(key) || !isText(name) || !isText(quantity) || !isText(price)) return null;
   if (kind !== 'item' && kind !== 'discount') return null;
-  const known: LineWarningCode[] = ['item_price_invalid', 'item_name_missing', 'quantity_not_whole'];
+  const known: LineWarningCode[] = [
+    'item_price_invalid',
+    'item_name_missing',
+    'quantity_not_whole',
+  ];
   const own = Array.isArray(warnings)
     ? warnings.filter((w): w is LineWarningCode => known.includes(w as LineWarningCode))
     : [];

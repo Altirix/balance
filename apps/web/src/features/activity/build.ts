@@ -1,10 +1,14 @@
 import {
   applyPending,
+  assignmentSessions,
+  diffItemAssignments,
   emptyState,
   project,
   revisionsOf,
   rollbackBlockReason,
   type EntityRecord,
+  type ExpenseRecord,
+  type MemberAssignmentChange,
   type ProjectionState,
   type Revision,
 } from '@balance/core';
@@ -441,6 +445,132 @@ function importLines(items: readonly Item[]): string[] {
   ].filter((x): x is string => x !== null);
 }
 
+/** Weight of one member on one line of an expense record, 0 when absent. */
+function weightOn(record: ExpenseRecord | undefined, itemId: string, memberId: string): number {
+  if (record === undefined || record.data.split.method !== 'item') return 0;
+  const line = record.data.split.inputs.items.find((l) => l.item_id === itemId);
+  return line?.assignees.find((x) => x.member_id === memberId)?.weight ?? 0;
+}
+
+/**
+ * What one session changed, for each member: the lines got, lost, and given another weight, in
+ * receipt order. Each event of the session is compared with its own earlier version, so taps of
+ * other members between two taps of the author never count as theirs. For each pair of line and
+ * member the weight before the first touch and after the last touch decide: a line added and
+ * removed again is no change.
+ */
+function sessionChanges(
+  group: readonly Item[],
+  index: Map<string, Located>,
+  order: ReadonlyMap<string, number>,
+): MemberAssignmentChange[] {
+  const touched = new Map<string, { member: string; item: string; from: number; to: number }>();
+  for (const { event } of group) {
+    const located = index.get(event.id);
+    const before = located?.before?.record as ExpenseRecord | undefined;
+    const after = located?.after.record as ExpenseRecord | undefined;
+    if (after === undefined) continue;
+    for (const change of diffItemAssignments(before?.data, after.data)) {
+      for (const item of [...change.added, ...change.removed, ...change.reweighted]) {
+        const key = `${change.member_id}/${item}`;
+        const to = weightOn(after, item, change.member_id);
+        const known = touched.get(key);
+        if (known === undefined) {
+          touched.set(key, {
+            member: change.member_id,
+            item,
+            from: weightOn(before, item, change.member_id),
+            to,
+          });
+        } else {
+          known.to = to;
+        }
+      }
+    }
+  }
+  const byMember = new Map<string, { added: string[]; removed: string[]; reweighted: string[] }>();
+  for (const { member, item, from, to } of touched.values()) {
+    const kind = from === 0 && to > 0 ? 'added' : from > 0 && to === 0 ? 'removed' : null;
+    const key = kind ?? (from > 0 && to > 0 && from !== to ? 'reweighted' : null);
+    if (key === null) continue;
+    const entry = byMember.get(member) ?? { added: [], removed: [], reweighted: [] };
+    entry[key].push(item);
+    byMember.set(member, entry);
+  }
+  const inReceiptOrder = (ids: string[]) =>
+    ids.sort((x, y) => (order.get(x) ?? 0) - (order.get(y) ?? 0)) as never[];
+  return [...byMember.entries()]
+    .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+    .map(([member_id, e]) => ({
+      member_id: member_id as MemberAssignmentChange['member_id'],
+      added: inReceiptOrder(e.added),
+      removed: inReceiptOrder(e.removed),
+      reweighted: inReceiptOrder(e.reweighted),
+    }));
+}
+
+/**
+ * One entry for a tapping session (M5-05, M5-07): the `expense.items_assigned` events of one
+ * author on one expense, with pauses under ten minutes. The sentence counts the lines that were
+ * added, the lines name who got or lost which item. Taps that cancel out leave "changed items".
+ * Undo is not offered: it would restore the whole receipt and drop the taps of other members.
+ */
+function sessionEntry(
+  group: readonly Item[],
+  index: Map<string, Located>,
+  ctx: LineContext,
+): ActivityEntry | null {
+  const first = group[0] as Item;
+  const last = group[group.length - 1] as Item;
+  const after = index.get(last.event.id)?.after.record as ExpenseRecord | undefined;
+  if (after === undefined) return null;
+  const order = new Map<string, number>(
+    after.data.items.map((item, position) => [item.id as string, position]),
+  );
+  const changes = sessionChanges(group, index, order);
+  const author = authorOf(first.event, ctx.state);
+  const title = after.data.title;
+  const s = a.sentences;
+  const authorId = first.event.author_member_id;
+  const added = changes.reduce((n, c) => n + c.added.length, 0);
+  const removed = changes.reduce((n, c) => n + c.removed.length, 0);
+  const reweighted = changes.reduce((n, c) => n + c.reweighted.length, 0);
+  const onlyAuthor = changes.length > 0 && changes.every((c) => c.member_id === authorId);
+  let sentence = s.itemsChanged(author, title);
+  if (added > 0 && removed === 0 && reweighted === 0) {
+    sentence = onlyAuthor
+      ? s.itemsChose(author, added, title)
+      : s.itemsAssignedTo(author, added, title);
+  } else if (removed > 0 && added === 0 && reweighted === 0) {
+    sentence = s.itemsRemoved(author, removed, title);
+  }
+  const labels = new Map<string, string>(after.data.items.map((i) => [i.id, i.label]));
+  const named = (ids: readonly string[]) => ids.map((id) => labels.get(id) ?? '?').join(', ');
+  const lines = changes.flatMap((c) => {
+    const name = ctx.state.members[c.member_id]?.data.name ?? a.someone;
+    return [
+      c.added.length > 0 ? a.facts.itemsChose(name, named(c.added)) : null,
+      c.removed.length > 0 ? a.facts.itemsRemoved(name, named(c.removed)) : null,
+      c.reweighted.length > 0 ? a.facts.itemsReweighted(name, named(c.reweighted)) : null,
+    ].filter((x): x is string => x !== null);
+  });
+  return {
+    key: last.event.id,
+    eventIds: group.map((i) => i.event.id),
+    sentence,
+    author,
+    at: whenOf(last),
+    deviceId: first.event.device_id,
+    pending: group.some((i) => i.pending),
+    lines,
+    conflict: null,
+    filters: ['all', 'expenses'],
+    target: targetOf(last.event, ctx.state),
+    undo: null,
+    entityId: last.event.entity_id,
+  };
+}
+
 /** Batch of an event: its batch ID, or the batch that `import.committed` closes. */
 function batchOf(e: LooseEvent): string | null {
   return e.batch_id ?? (e.type === 'import.committed' ? e.entity_id : null);
@@ -478,13 +608,28 @@ function groupItems(
     entry.last = position;
     batches.set(batch, entry);
   });
+  // Taps of one author on one expense form one session, shown where its last tap is.
+  const sessionOf = new Map<string, Item[]>();
+  const byEvent = new Map(items.map((item) => [item.event.id, item]));
+  for (const group of assignmentSessions(items.map((item) => item.event))) {
+    const tapped = group.every((e) => e.type === 'expense.items_assigned' && isKnown(e));
+    if (!tapped) continue;
+    const session = group.map((e) => byEvent.get(e.id) as Item);
+    for (const e of group) sessionOf.set(e.id, session);
+  }
   let i = 0;
   while (i < items.length) {
     const item = items[i] as Item;
     const e = item.event;
     let end = i + 1;
     const batch = batchOf(e);
-    if (batch !== null) {
+    const session = sessionOf.get(e.id);
+    if (session !== undefined) {
+      if (session[session.length - 1]?.event.id === e.id) {
+        const entry = sessionEntry(session, index, ctx);
+        entries.push(entry ?? single(item, index, ctx, times, zone));
+      }
+    } else if (batch !== null) {
       const group = batches.get(batch) as { items: Item[]; last: number };
       // A batch shows as imported only once its `import.committed` is in the state. Until then
       // (or after a cancel) its events stay out of the feed.

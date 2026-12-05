@@ -196,7 +196,7 @@ export const expenses = {
   },
   items: {
     receipt: 'Receipt',
-    hint: 'Tap a name, then tap items.',
+    hint: 'Tap a name, then tap items. A price with a minus sign is a discount line.',
     memberPicker: 'Assign to',
     lines: 'Items',
     emptyLines: 'No items yet. Add the first item.',
@@ -218,6 +218,7 @@ export const expenses = {
     discountHint: 'Optional. Money off the whole receipt.',
     tax: 'Tax',
     taxIncluded: 'Tax is already in the prices',
+    service: 'Service charge',
     tip: 'Tip or service',
     owes: 'Each member owes',
     owesRow: (name: string, amount: string) => `${name} ${amount}`,
@@ -232,7 +233,7 @@ export const expenses = {
     errorNameLong: (max: number) => `Item name: use ${max} characters or fewer.`,
     errorNameChars:
       'Item name: remove hidden or special characters. Use plain letters, numbers, and emoji.',
-    errorPrice: 'Price: enter a number above 0.',
+    errorPrice: 'Price: enter a number. A minus sign makes it a discount line.',
     errorOptional: 'Enter a number, or leave it empty.',
     autoAmountNote: 'Applying sets the expense amount to the receipt total.',
     noItems: 'Add at least one item to continue.',

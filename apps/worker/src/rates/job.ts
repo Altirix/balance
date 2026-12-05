@@ -1,6 +1,8 @@
 import { safeErrorLabel, type Database } from '@balance/api/store';
 import type { Log } from '../log';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
+import { DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR } from '@balance/schema';
+import { applyBand } from './band';
 import { storedDates, upsertSnapshots } from './store';
 
 /** Most days one range request covers. Time series over 90 days may be thinned by the provider. */
@@ -27,12 +29,20 @@ export interface RateJobOptions {
   backfillDays: number;
   /** After this UTC time of day the job fetches the latest rates, once for each day. */
   publishAt: PublishTime;
+  /**
+   * Plausibility band (S12, `rateFetch.maxDailyMoveFactor` of config/limits.json): a rate that
+   * moves by more than this factor against the last stored day is not stored. Defaults to
+   * `DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR`.
+   */
+  maxDailyMoveFactor?: number;
 }
 
 /** What one run of the job did. A code only, never response data. */
 export interface RateJobReport {
   /** Rows written or confirmed from provider answers. */
   rows: number;
+  /** Quotes that the plausibility band refused in this run. The previous day stays. */
+  refused: number;
   /** Why the run failed, or null. The job tries again on the next run. */
   failure: string | null;
   backfilled: boolean;
@@ -69,13 +79,24 @@ function failureCode(err: unknown): string {
  * 2. After the publish time of the day, fetch the latest rates once for each UTC day. A weekday
  *    answer older than today is asked for again each run until `PUBLISH_GRACE_MS` after the
  *    publish time, then taken as a holiday.
- * Storing is an idempotent upsert, so two workers, a restart, or a repeat change nothing. A
+ * Every snapshot first passes the plausibility band (`band.ts`, S12): a quote that moves by more
+ * than `maxDailyMoveFactor` against its last stored day is logged and not stored, so the previous
+ * day stays. Storing is an idempotent upsert, so two workers, a restart, or a repeat change nothing. A
  * failure is logged as a code and tried again by the next run. The clock is the argument.
  */
 export function createRateJob(options: RateJobOptions): RateJob {
   const { db, provider, log } = options;
   let backfilled = false;
   let latestDoneFor: string | null = null;
+  const maxFactor = options.maxDailyMoveFactor ?? DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR;
+  let refusedRun = 0;
+
+  /** Stores the snapshots that pass the band. Returns the rows stored. */
+  async function store(snapshots: readonly RateSnapshot[], now: Date): Promise<number> {
+    const band = await applyBand(db, snapshots, maxFactor, log);
+    refusedRun += band.refused.length;
+    return upsertSnapshots(db, band.snapshots, provider.name, now);
+  }
 
   async function backfill(now: Date): Promise<number> {
     const to = utcDate(now);
@@ -85,7 +106,7 @@ export function createRateJob(options: RateJobOptions): RateJob {
       for (let start = from; start <= to; start = addDays(start, RANGE_CHUNK_DAYS)) {
         const end = addDays(start, RANGE_CHUNK_DAYS - 1);
         const snapshots = await provider.fetchRange(start, end < to ? end : to);
-        rows += await upsertSnapshots(db, snapshots, provider.name, now);
+        rows += await store(snapshots, now);
       }
       return rows;
     }
@@ -95,7 +116,7 @@ export function createRateJob(options: RateJobOptions): RateJob {
       if (have.has(day) || seen.has(day) || isWeekend(day)) continue;
       const snapshot: RateSnapshot = await provider.fetchRates(day);
       seen.add(snapshot.date);
-      rows += await upsertSnapshots(db, [snapshot], provider.name, now);
+      rows += await store([snapshot], now);
     }
     return rows;
   }
@@ -103,7 +124,7 @@ export function createRateJob(options: RateJobOptions): RateJob {
   async function latest(now: Date): Promise<number> {
     const today = utcDate(now);
     const snapshot = await provider.fetchRates('latest');
-    const rows = await upsertSnapshots(db, [snapshot], provider.name, now);
+    const rows = await store([snapshot], now);
     const publishedAt =
       Date.parse(`${today}T00:00:00Z`) +
       (options.publishAt.hour * 60 + options.publishAt.minute) * 60_000;
@@ -121,6 +142,7 @@ export function createRateJob(options: RateJobOptions): RateJob {
     async run(now) {
       const report: RateJobReport = {
         rows: 0,
+        refused: 0,
         failure: null,
         backfilled: false,
         fetchedLatest: false,
@@ -145,6 +167,8 @@ export function createRateJob(options: RateJobOptions): RateJob {
         report.failure = failureCode(err);
         log('warn', `rate fetch failed: ${report.failure}`);
       }
+      report.refused = refusedRun;
+      refusedRun = 0;
       return report;
     },
   };

@@ -24,7 +24,12 @@ import {
   type ClientEvent,
   type PushErrorCode,
 } from '@balance/schema';
-import { ATTACHMENT_MISSING_REASON, missingAttachmentEvents } from '../attachments/presence';
+import {
+  ATTACHMENT_LIMIT_REASON,
+  ATTACHMENT_MISSING_REASON,
+  missingAttachmentEvents,
+  ownerPhotoLimitReached,
+} from '../attachments/presence';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import type { TakeResult } from '../security/rate-limit';
@@ -544,6 +549,11 @@ export async function appendInTransaction(
     if (missingFiles.has(e.id)) {
       failed = true;
       results.push(failure(e.id, 'invalid', 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON));
+      continue;
+    }
+    if (ownerPhotoLimitReached(builder.state, e)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON));
       continue;
     }
     if (opensBatchOverLimit(builder.state, e, maxOpenBatches, staleBefore)) {

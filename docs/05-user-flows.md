@@ -270,6 +270,51 @@ flowchart TD
 
 Scan needs a connection. Offline, the member types items by hand and attaches the photo. The image goes to the operator's own GPU. The app asks for no consent (D20). A scan takes several seconds. The app shows progress and polls the job status. If the operator turns scan off, the app hides the scan button. Any member can assign items for any member (D21).
 
+#### g1. Scan and review (M5-06, M5-11)
+
+The scan screen is at `/group/scan`. The review screen is the last view of the same route. Saving the review makes the open receipt and goes to the assign screen (g2).
+
+| Step | What the member sees and does |
+|---|---|
+| Entry | "Scan receipt" on the Add expense screen. It shows only when `GET /v1/scan/status` says `enabled: true` and the device is online. The answer is kept for the session. Scan off, offline, or no answer: no button and no error. |
+| Capture | "Take a photo" opens the camera. "Choose a photo" opens the gallery. "Enter the items by hand" opens the review with no lines filled. |
+| Prepare | The app resizes the photo and removes EXIF and other metadata, within the size and side limits that the status answer gives. |
+| Progress | A moving bar and the stage in words: preparing, sending, waiting in line, reading. The app reads the job every 2 seconds. "Cancel" stops the wait and goes back to the camera view. |
+| Review | The draft as a list the member can edit. See the table below. |
+| Save | "Save and choose who had what". The expense is queued like any expense and the assign screen opens for it. |
+
+| Review part | What the member can do |
+|---|---|
+| Lines | Edit the name, the quantity, and the price of each line. Delete a line. "Add line". "Add discount line" (enter the discount as a positive amount). |
+| Warnings | Each warning of the scan is plain text with the words "From the scan". A warning about one line sits under that line and goes away when the member edits that field. The other warnings sit beside their field. |
+| Tax | An amount and the switch "Prices include tax". The switch starts from what the scan read. On: the tax is shown, not added. |
+| Service charge and tip | An amount each. Empty is 0. |
+| Currency | The currency picker of the expense form. A foreign currency shows the rate section of the expense form (provider rate, or "Enter my own rate"). |
+| Total check | "Total on the receipt" and a live check. A match shows a tick. A gap shows the difference and two fixes: "Add an adjustment line" (one line with the difference, to assign like any item) or "Use the sum of the lines" (the printed total becomes the sum). Saving waits until the total matches. |
+| Expense fields | Description, date, category, and who paid (one person or several, as in the expense form). |
+| Keep the photo | "Keep the photo with the expense" is off at the start. On: the photo goes through the normal photo queue after the save. Off: the photo is thrown away. |
+| Start over | Throws the draft away and goes back to the camera view. |
+
+| Refusal or failure | Message ends with |
+|---|---|
+| Scans for today used up | The limit and when to try again, then "Enter the items by hand". |
+| Busy | When to try again, then "Try again" or "Enter the items by hand". |
+| Photo too big | "Try again" with a new photo, or "Enter the items by hand". |
+| Not an image | The same. |
+| Scan took too long | The same. |
+| Scan service not working | The same. |
+| Answer could not be used | The same. |
+| No items found (not a receipt) | The same. |
+| Offline | "Enter the items by hand". It saves on the device. |
+| Scan off or no access | "Enter the items by hand". |
+
+| Question | Answer |
+|---|---|
+| Does the photo go to the server? | Yes, to the scan only, and the server drops it when the scan ends. The photo is stored as an attachment only when the member turns on "Keep the photo". |
+| A finished job answers once. What if the member leaves the review? | The draft waits in the session storage of the tab, as text fields only (never the image). A reload or a step back shows it again with a note. It is removed on save or "Start over". |
+| Are scanned words safe? | They are shown as text in fields and lines. They never run as markup. The member checks them before saving. |
+| Does the scan change balances? | No. Only the saved expense does, and an open receipt adds 0 until every line has a member. |
+
 ![Item assignment wireframe](img/wf-item-assign.svg)
 
 | # | Element | Purpose |
@@ -281,6 +326,46 @@ Scan needs a connection. Offline, the member types items by hand and attaches th
 | 5 | Service row | Shared in proportion to assigned items (D21). |
 | 6 | Totals | Each member total. Sum equals the receipt total. |
 | 7 | Save | Saves the expense with item shares. |
+
+#### g2. Assign items (M5-07)
+
+The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. There is no Save button on this screen: each tap is saved on the device at once.
+
+| Part | What the member sees and does |
+|---|---|
+| Header | Back to the expense, title "Assign items", the name of the receipt. |
+| State line | "Open: 3 items have no one yet. This receipt does not count in balances yet." or "All items are assigned. This receipt counts." |
+| Member switcher | One chip for each member. This device's member is chosen at the start ("I am choosing my items"). Tap another chip to assign for that member ("Choosing items for Ben"). Any member can assign for any member. |
+| Item rows | One large button for each line: name, price, and who is on it in words and initials. A line with no one has a dashed border and the words "No one yet". |
+| Tap a row | Adds the chosen member to the line, or removes them. Several members on one line share it equally. |
+| Shares button, or long press | Opens the shares of the line. Each member has a minus and a plus button. "Ana 2 of 3" means Ana had 2 of 3 beers. Weight 0 removes the member. |
+| Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. |
+| Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
+| Split the rest among everyone | Gives each line with no member to every member who was active on the expense date, with equal shares. |
+| Split the rest among some members | The same, with a choice of members. |
+| Clear my items | Removes the chosen member from every line. The text says "Clear Ben's items" when Ben is chosen. |
+
+| State of the receipt | Shares | Balances | List and home |
+|---|---|---|---|
+| Open | The payer lines | Adds 0 | Badge "Open receipt" on the row. The home screen says "1 receipt has items to assign". |
+| Counted | The item split shares | Counted | No badge |
+
+| Question | Answer |
+|---|---|
+| How is a tap saved? | As an `expense.items_assigned` event in the outbox. Taps made within 0.3 seconds of each other become one event with several rows. |
+| Does it work offline? | Yes. Taps wait in the outbox as pending and show at once. They sync when the device is online. |
+| What if another member taps at the same time? | The screen reads the live state, so their taps appear with no reload. Your taps that are not sent yet stay on top. Rows merge by line and member, so two members on one shared line both stay on it. |
+| Is there a conflict notice? | Never. Taps merge, so the server never sets the conflict flag for this event. |
+| What if the expense is edited on another device? | A notice says the receipt changed, and the lines show the new version. Taps go on against it. |
+| What if the expense is deleted on another device? | The screen says so and queues no more taps. |
+| What if the expense no longer uses the item split? | The screen says there is nothing to assign and links to the expense. |
+| What does the activity log show? | One row for each member session: "Ana chose 3 items on Dinner". A pause of more than 10 minutes starts a new row. |
+
+| Other screen | Receipt part |
+|---|---|
+| Expenses list | Open receipts show the badge "Open receipt", also in the row name. The row opens the assign screen. |
+| Expense detail | The lines with who had what, the extras, the state line, each member's total so far (open receipts), and the button "Assign items". |
+| Add and edit expense | A receipt line can have a negative price. It is a discount line. Weights, quantity, and service charge of a saved receipt stay when it is edited. |
 
 ### h. Set up a recurring bill (F05)
 

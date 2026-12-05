@@ -4,18 +4,19 @@ import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { deleteExpense } from '../../features/expenses/actions';
-import { formatAmount, formatWithBase } from '../../features/currency/format';
+import { formatWithBase } from '../../features/currency/format';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
-import { formatDeduction } from '../../features/expenses/format';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { inactiveOnDate, initialOf, memberName } from '../../features/expenses/members';
 import { joinNames } from '../../features/roster';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
 import { billOfExpense } from '../../features/recurring';
+import { isOpenReceipt } from '@balance/core';
 import { Avatar, Notice } from './fields';
 import { NotFound } from './NotFound';
 import { PhotoSection } from '../attachments/PhotoSection';
+import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
 
 /** Expense detail: every field, the shares, Edit, and Delete with a confirmation. */
 export function ExpenseDetail() {
@@ -35,7 +36,6 @@ export function ExpenseDetail() {
   const { state } = ctx;
   const today = dateInZone(ctx.timeZone);
   const category = categoryDisplay(state, data.category_id);
-  const money = (n: number) => formatAmount(n, data.currency);
   const baseCurrency = state.group?.data.base_currency ?? data.currency;
   const foreign = data.currency !== baseCurrency;
   // Original amount, then the group currency amount in brackets where it differs.
@@ -161,58 +161,24 @@ export function ExpenseDetail() {
         </>
       ) : null}
 
-      <h2>{d.shares}</h2>
-      <ul className="card__rows card">
-        {data.shares.map((s) => (
-          <li key={s.member_id} className="card__row">
-            <span className="card__who">
-              <Avatar letter={initialOf(memberName(state, s.member_id))} />
-              {memberName(state, s.member_id)}
-            </span>
-            <span>{both(s.amount, s.base_amount)}</span>
-          </li>
-        ))}
-      </ul>
-
-      {itemInputs !== null ? (
+      {itemInputs !== null && isOpenReceipt(data.split) ? null : (
         <>
-          <h2>{d.receiptItems}</h2>
+          <h2>{d.shares}</h2>
           <ul className="card__rows card">
-            {data.items
-              .filter((i) => i.kind === 'item')
-              .map((i) => (
-                <li key={i.id} className="card__row card__row--stack">
-                  <span className="card__who">{i.label}</span>
-                  <span>{money(i.amount)}</span>
-                  <span className="field__hint card__sub">
-                    {d.sharedBy(i.assignee_ids.map((id) => memberName(state, id)).join(', '))}
-                  </span>
-                </li>
-              ))}
-            {itemInputs.discount > 0 ? (
-              <li className="card__row">
-                <span>{d.discountLine}</span>
-                <span>{formatDeduction(itemInputs.discount, data.currency)}</span>
+            {data.shares.map((s) => (
+              <li key={s.member_id} className="card__row">
+                <span className="card__who">
+                  <Avatar letter={initialOf(memberName(state, s.member_id))} />
+                  {memberName(state, s.member_id)}
+                </span>
+                <span>{both(s.amount, s.base_amount)}</span>
               </li>
-            ) : null}
-            {itemInputs.tax > 0 ? (
-              <li className="card__row">
-                <span>{d.taxLine}</span>
-                <span>{money(itemInputs.tax)}</span>
-              </li>
-            ) : null}
-            {itemInputs.tip > 0 ? (
-              <li className="card__row">
-                <span>{d.tipLine}</span>
-                <span>{money(itemInputs.tip)}</span>
-              </li>
-            ) : null}
+            ))}
           </ul>
-          {itemInputs.tax > 0 && itemInputs.tax_included ? (
-            <p className="field__hint">{d.taxIncludedNote}</p>
-          ) : null}
         </>
-      ) : null}
+      )}
+
+      {itemInputs !== null ? <ReceiptSummary state={state} record={record} /> : null}
 
       <PhotoSection
         groupId={ctx.groupId}

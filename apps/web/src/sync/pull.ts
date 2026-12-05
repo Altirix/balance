@@ -2,6 +2,7 @@ import type { StoredEvent } from '@balance/schema';
 import { ApiError, type PullPage } from '../api/client';
 import type { BalanceDb } from '../db/schema';
 import { PULL_MAX_PAGES } from './constants';
+import { MERGING_EVENT_TYPES } from './conflict-analysis';
 import { reviewConflicts } from './notices';
 import { sameClientEvent } from './outbox';
 
@@ -110,7 +111,8 @@ export async function storePulledPage(
     }
 
     for (const e of prefix) {
-      if (!e.conflict || (await db.conflicts.get(e.id)) !== undefined) continue;
+      if (!e.conflict || MERGING_EVENT_TYPES.has(e.type)) continue;
+      if ((await db.conflicts.get(e.id)) !== undefined) continue;
       await db.conflicts.add({
         event_id: e.id,
         group_id: groupId,

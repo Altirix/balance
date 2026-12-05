@@ -1,0 +1,73 @@
+{
+  "currency": "GBP",
+  "locale": "en",
+  "draft": {
+    "currency": "GBP",
+    "items": [
+      {
+        "name": "Chicken Caesar Salad with extra parmesan",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 1250
+      },
+      {
+        "name": "Slow Roasted Pork Belly with Apple Sauce",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 1695
+      },
+      {
+        "name": "Fish and Chips mushy peas",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 1400
+      },
+      {
+        "name": "Sticky Toffee Pudding and Custard",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 675
+      },
+      {
+        "name": "Sparkling Elderflower Presse 750ml",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 520
+      }
+    ],
+    "tax_minor": 0,
+    "service_minor": 693,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 6233
+  },
+  "warnings": [],
+  "item_lines": [
+    [
+      2,
+      3
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      8,
+      9
+    ],
+    [
+      10,
+      11
+    ]
+  ],
+  "confidence": {
+    "mean": null,
+    "low_lines": [],
+    "check_items": [],
+    "check_lines": []
+  }
+}

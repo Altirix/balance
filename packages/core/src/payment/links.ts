@@ -25,7 +25,7 @@ export interface PaymentRequest {
   payeeName?: string;
 }
 
-/** A link the member can open. `url` always starts with `https://` and the provider host. */
+/** A link the member can open. `url` always starts with the https scheme and the provider host. */
 export interface PaymentLink {
   readonly ok: true;
   readonly kind: 'link';

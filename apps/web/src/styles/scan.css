@@ -1,0 +1,120 @@
+/* Receipt scan screens: entry, capture, progress, failure, review. Tokens from tokens.css. */
+.scan {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.scan__alt {
+  margin-top: var(--space-2);
+}
+
+.scan-entry {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.scan-entry__hint {
+  margin: 0;
+}
+
+.scan-progress {
+  width: 100%;
+  height: var(--space-3);
+  accent-color: var(--color-primary);
+}
+
+.scan-stage {
+  margin: 0;
+  font-weight: 600;
+}
+
+.scan-failure {
+  margin: 0;
+}
+
+.scan-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scan-lines {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-line {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.scan-line[data-kind='discount'] {
+  border-style: dashed;
+}
+
+.scan-line__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.scan-line__label {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.scan-line__delete {
+  min-width: var(--size-touch);
+  min-height: var(--size-touch);
+  padding: 0;
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.scan-line__numbers {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.scan-line__numbers > .scan-line__price:only-child {
+  grid-column: 1 / -1;
+}
+
+.scan-warnings {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-note-bg);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.scan-warning__prefix {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-progress {
+    animation: none;
+  }
+}

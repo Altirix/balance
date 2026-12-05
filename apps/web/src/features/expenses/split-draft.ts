@@ -27,8 +27,15 @@ export interface ItemLineDraft {
   id: string;
   name: string;
   price: string;
-  /** Members who share the line equally. */
+  /** Members on the line. */
   assignees: string[];
+  /**
+   * Weight of a member on the line, by member ID (a member with 2 of 3 beers has 2). A member
+   * with no entry has weight 1. Kept from a saved receipt, so an edit never resets them.
+   */
+  weights?: Record<string, number>;
+  /** Display quantity of a saved receipt line. The form has no field for it and keeps it. */
+  quantity?: number;
 }
 
 export interface ItemsDraft {
@@ -37,6 +44,8 @@ export interface ItemsDraft {
   tax: string;
   taxIncluded: boolean;
   tip: string;
+  /** Service charge. Empty is 0. Optional so older drafts stay valid. */
+  service?: string;
 }
 
 /** Everything the split editor edits. Each method keeps its own inputs when the tab changes. */
@@ -100,6 +109,7 @@ export interface ItemFieldErrors {
   discount: boolean;
   tax: boolean;
   tip: boolean;
+  service?: boolean;
 }
 
 export interface SplitEvaluation {
@@ -256,7 +266,8 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
   const itemErrors: ItemFieldErrors = { lines: {}, discount: false, tax: false, tip: false };
   const prices: Record<string, number> = {};
   for (const line of lines) {
-    const price = parseAmountText(line.price, ctx.currency);
+    // A negative price is a discount line (M5-04).
+    const price = parseAmountText(line.price, ctx.currency, { allowNegative: true });
     if (price.ok) prices[line.id] = price.amount;
     itemErrors.lines[line.id] = {
       name: itemNameProblem(line.name),
@@ -266,9 +277,11 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
   const discount = optionalAmount(draft.items.discount, ctx.currency);
   const tax = optionalAmount(draft.items.tax, ctx.currency);
   const tip = optionalAmount(draft.items.tip, ctx.currency);
+  const service = optionalAmount(draft.items.service ?? '', ctx.currency);
   itemErrors.discount = discount === null;
   itemErrors.tax = tax === null;
   itemErrors.tip = tip === null;
+  itemErrors.service = service === null;
 
   const base = {
     method: 'item' as const,
@@ -284,18 +297,24 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
     Object.values(itemErrors.lines).some((e) => e.price) ||
     itemErrors.discount ||
     itemErrors.tax ||
-    itemErrors.tip;
+    itemErrors.tip ||
+    itemErrors.service === true;
   if (fieldInvalid) return { ...base, error: null, valid: false };
 
   const inputs = {
     items: lines.map((line) => ({
       item_id: ItemId.parse(line.id),
       price: prices[line.id] ?? 0,
-      assignees: line.assignees.map((id) => ({ member_id: MemberId.parse(id), weight: 1 })),
+      ...(line.quantity === undefined ? {} : { quantity: line.quantity }),
+      assignees: line.assignees.map((id) => ({
+        member_id: MemberId.parse(id),
+        weight: line.weights?.[id] ?? 1,
+      })),
     })),
     discount: discount ?? 0,
     tax: tax ?? 0,
     tax_included: taxIncluded,
+    ...((service ?? 0) > 0 ? { service: service ?? 0 } : {}),
     tip: tip ?? 0,
   };
 
@@ -434,7 +453,7 @@ export function draftFromSplit(
         ),
       };
     case 'item': {
-      const { items, discount, tax, tax_included: taxIncluded, tip } = split.inputs;
+      const { items, discount, tax, tax_included: taxIncluded, tip, service } = split.inputs;
       const optional = (n: number) => (n === 0 ? '' : amountToInputText(n, currency));
       return {
         ...base,
@@ -446,11 +465,14 @@ export function draftFromSplit(
             name: labels[i.item_id] ?? '',
             price: amountToInputText(i.price, currency),
             assignees: i.assignees.map((a) => a.member_id),
+            weights: Object.fromEntries(i.assignees.map((a) => [a.member_id, a.weight])),
+            ...(i.quantity === undefined ? {} : { quantity: i.quantity }),
           })),
           discount: optional(discount),
           tax: optional(tax),
           taxIncluded,
           tip: optional(tip),
+          service: optional(service ?? 0),
         },
       };
     }

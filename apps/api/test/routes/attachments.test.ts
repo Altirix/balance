@@ -421,7 +421,7 @@ describe('quota', () => {
     const g0 = await createGroup(app);
     const keep = newId();
     await put(app, g0, keep, f.webp());
-    const tight = build(limitsWith({}, { maxInstanceStorageBytes: 20_000 }));
+    const tight = build(limitsWith({}, { maxInstanceAttachmentBytes: 20_000 }));
     const res = await put(tight, g0, newId(), bigWebp(30_000));
     expect(res.status).toBe(413);
     expect(await code(res)).toBe('instance_full');
@@ -431,8 +431,8 @@ describe('quota', () => {
     expect((await get(tight, g0, keep)).status).toBe(200);
   });
 
-  it('counts attachment bytes in the instance total', async () => {
-    const tight = build(limitsWith({}, { maxInstanceStorageBytes: 40_000 }));
+  it('counts attachment bytes in the instance attachment cap', async () => {
+    const tight = build(limitsWith({}, { maxInstanceAttachmentBytes: 40_000 }));
     const g = await createGroup(tight);
     expect((await put(tight, g, newId(), bigWebp(15_000))).status).toBe(201);
     expect(
@@ -454,6 +454,38 @@ describe('quota', () => {
     expect(res.status).toBe(413);
     expect(await code(res)).toBe('instance_full');
   });
+});
+
+describe('separate instance caps for files and events (security review M3-14, S2)', () => {
+  it('lets pushes of events continue when the file store is full, and refuses only uploads', async () => {
+    const tight = build(limitsWith({}, { maxInstanceAttachmentBytes: 20_000 }));
+    const g = await createGroup(tight);
+    expect((await put(tight, g, newId(), bigWebp(15_000))).status).toBe(201);
+    const refused = await put(
+      tight,
+      g,
+      newId(),
+      bigWebp(15_000).map((b, i) => (i === 101 ? b ^ 1 : b)),
+    );
+    expect(refused.status).toBe(413);
+    expect(await code(refused)).toBe('instance_full');
+    // The file store is full, the event store is not: a push still works.
+    expect((await push(tight, g, [oneMember(g, 'Bo')])).status).toBe(200);
+  });
+
+  it('lets uploads continue when the event cap is full, and refuses only pushes', async () => {
+    const tight = build(limitsWith({}, { maxInstanceStorageBytes: 1 }));
+    const g = await createGroupBeforeCap();
+    expect((await put(tight, g, newId(), bigWebp(15_000))).status).toBe(201);
+    const full = await push(tight, g, [oneMember(g, 'Bo')]);
+    expect(full.status).toBe(413);
+    expect(await code(full)).toBe('instance_full');
+  });
+
+  async function createGroupBeforeCap(): Promise<Group> {
+    // Groups are created through an app with the default caps, then used through the tight one.
+    return createGroup(app);
+  }
 });
 
 describe('auth', () => {

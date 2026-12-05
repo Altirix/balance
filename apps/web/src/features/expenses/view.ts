@@ -1,4 +1,4 @@
-import type { ExpenseRecord, ProjectionState } from '@balance/core';
+import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { categoryById, isSeedCategory } from '@balance/schema';
 import { memberName } from './members';
 
@@ -26,6 +26,8 @@ export interface ExpenseRow {
   pending: boolean;
   /** The recurring bill that made this expense, or null for a manual expense. */
   recurringBillId: string | null;
+  /** True for an item split with a line that has no member: it counts 0 until all are assigned. */
+  openReceipt: boolean;
 }
 
 /** Payer names, the largest amount first. Same amount: the order of the saved lines. */
@@ -69,6 +71,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,
     recurringBillId: data.recurring_bill_id,
+    openReceipt: isOpenReceipt(data.split),
   };
 }
 

@@ -1,0 +1,69 @@
+{
+  "currency": "USD",
+  "locale": "en",
+  "draft": {
+    "currency": "USD",
+    "items": [
+      {
+        "name": "Margherita Pizza",
+        "quantity": 2,
+        "unit_minor": null,
+        "line_minor": 2800
+      },
+      {
+        "name": "Caesar Salad",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 1150
+      },
+      {
+        "name": "Grilled Salmon no butter",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 2495
+      },
+      {
+        "name": "Iced Tea",
+        "quantity": 3,
+        "unit_minor": 325,
+        "line_minor": 975
+      },
+      {
+        "name": "Tiramisu",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 850
+      }
+    ],
+    "tax_minor": 682,
+    "tax_included": false,
+    "tip_minor": 1600,
+    "discount_minor": 0,
+    "total_minor": 10552
+  },
+  "warnings": [],
+  "item_lines": [
+    [
+      9
+    ],
+    [
+      10
+    ],
+    [
+      11,
+      12
+    ],
+    [
+      13
+    ],
+    [
+      14
+    ]
+  ],
+  "confidence": {
+    "mean": null,
+    "low_lines": [],
+    "check_items": [],
+    "check_lines": []
+  }
+}

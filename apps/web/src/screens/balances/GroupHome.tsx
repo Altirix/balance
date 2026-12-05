@@ -8,6 +8,8 @@ import { formatAmount, formatSigned } from '../../features/settlements/money';
 import { shareGroupLink } from '../../group/share';
 import { buildBalanceView, type BalanceView } from '../../features/settlements/view';
 import { useGroupSession } from '../../group/session';
+import { assignPath } from '../../features/receipt-assign/constants';
+import { openReceiptIds } from '../../features/receipt-assign/model';
 import { t } from '../../i18n';
 import { BalanceList } from './BalanceList';
 import { PaymentsSection } from './PaymentsSection';
@@ -56,6 +58,7 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
   }
 
   const scope: ActionScope = { state, groupId: group.group_id, memberId };
+  const openReceipts = openReceiptIds(state);
   return (
     <section aria-labelledby="screen-title" className="balances">
       <header className="balances__top">
@@ -73,6 +76,14 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
       <p role="status" className="field__hint">
         {shareNote}
       </p>
+      {openReceipts.length > 0 ? (
+        <Link
+          className="receipt-home-notice"
+          to={openReceipts.length === 1 ? assignPath(openReceipts[0] ?? '') : '/expenses'}
+        >
+          {t.receipt.homeNotice(openReceipts.length)}
+        </Link>
+      ) : null}
 
       {view.hasExpenses ? (
         <Populated view={view} scope={scope} />

@@ -1,0 +1,633 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  DEFAULT_CATEGORIES,
+  MAX_ITEM_LABEL_LENGTH,
+  MAX_TITLE_LENGTH,
+  MAX_YEAR,
+  MIN_YEAR,
+  type ScanWarning,
+} from '@balance/schema';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { baseTotalOf } from '../../features/currency/rate-text';
+import { useDraftRate } from '../../features/currency/use-rate';
+import { formatAmount } from '../../features/expenses/format';
+import { selectableMembers } from '../../features/expenses/members';
+import { newPayersDraft, type PayersDraft } from '../../features/expenses/payers-draft';
+import type { ExpenseScreenContext } from '../../features/expenses/state';
+import { receiptAssignPath, SCAN_QUANTITY_TEXT_LENGTH } from '../../features/scan/constants';
+import {
+  applyTotalFix,
+  canAddLine,
+  deleteLine,
+  editLine,
+  evaluateReview,
+  newLine,
+  startSeveralPayers,
+  warningPlace,
+  type FieldIssue,
+  type ReviewLine,
+  type ReviewState,
+  type WarningPlace,
+} from '../../features/scan/review';
+import { saveReceipt, ScanSaveError } from '../../features/scan/save';
+import { t } from '../../i18n';
+import { amountMessageFor, structureMessage, warningText } from './review-text';
+import { MoneyField, Notice, Switch } from '../expenses/fields';
+import { titleMessage } from '../expenses/messages';
+import { PayersField } from '../expenses/PayersField';
+import { RateSection } from '../expenses/RateSection';
+import { dateInZone } from '../../group/events';
+
+const MIN_DATE = `${MIN_YEAR}-01-01`;
+const MAX_DATE = `${MAX_YEAR}-12-31`;
+
+const IDS = {
+  currency: 'scan-currency',
+  rate: 'scan-rate',
+  title: 'scan-title-field',
+  date: 'scan-date',
+  payer: 'scan-payer',
+  total: 'scan-total',
+  tax: 'scan-tax',
+  service: 'scan-service',
+  tip: 'scan-tip',
+  addLine: 'scan-add-line',
+} as const;
+
+interface ReviewViewProps {
+  ctx: ExpenseScreenContext;
+  state: ReviewState;
+  onChange: (update: (previous: ReviewState) => ReviewState) => void;
+  /** The picked photo, for "Keep the photo". Null for a receipt typed by hand or a kept draft. */
+  photo: File | null;
+  restored: boolean;
+  onStartOver: () => void;
+  onBack: () => void;
+}
+
+/** Warnings of the scan for one place, as plain text with a fixed sentence for each code. */
+function Warnings({
+  items,
+  place,
+  currency,
+}: {
+  items: readonly ScanWarning[];
+  place: WarningPlace;
+  currency: string;
+}) {
+  const shown = items.filter((w) => warningPlace(w) === place);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="scan-warnings">
+      {shown.map((w, i) => (
+        <li key={`${w.code}-${i}`} className="scan-warning">
+          <span className="scan-warning__prefix">{t.scan.warningPrefix}</span>{' '}
+          {warningText(w, currency)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The review of a receipt: edit the lines, check the total, then save and assign. */
+export function ReviewView({
+  ctx,
+  state,
+  onChange,
+  photo,
+  restored,
+  onStartOver,
+  onBack,
+}: ReviewViewProps) {
+  const r = t.scan.review;
+  const navigate = useNavigate();
+  const [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [fixNote, setFixNote] = useState<string | null>(null);
+  const [manual, setManual] = useState('');
+  const [manualOpen, setManualOpen] = useState(false);
+
+  const baseCurrency = ctx.currency;
+  const { currency } = state;
+  const foreign = currency !== baseCurrency;
+  const groupMemberIds = useMemo(() => Object.keys(ctx.state.members), [ctx.state.members]);
+  const members = useMemo(() => selectableMembers(ctx.state), [ctx.state]);
+  const evaluation = useMemo(
+    () => evaluateReview(state, { groupMemberIds }),
+    [state, groupMemberIds],
+  );
+  const { check, computed } = evaluation;
+  const today = dateInZone(ctx.timeZone);
+  const rate = useDraftRate({ date: state.date, currency, baseCurrency, manual });
+  const rateReady = rate.status === 'ready' ? rate : null;
+  const convertible =
+    rateReady === null || computed === null
+      ? true
+      : baseTotalOf(computed, rateReady.rate, currency, baseCurrency).ok;
+  const rateBlocked = foreign && (rateReady === null || !convertible);
+
+  const set = (change: Partial<ReviewState>) => onChange((s) => ({ ...s, ...change }));
+
+  const changeCurrency = (code: string) => {
+    if (code === currency) return;
+    setManual('');
+    setManualOpen(false);
+    set({ currency: code });
+  };
+
+  const setSeveral = (several: boolean) => {
+    onChange((s) =>
+      several ? startSeveralPayers(s, computed) : { ...s, payers: newPayersDraft() },
+    );
+  };
+
+  const fix = (kind: 'adjustment_line' | 'use_computed_total') => {
+    onChange((s) => applyTotalFix(s, evaluation, kind));
+    setFixNote(kind === 'adjustment_line' ? r.fixAdded : r.fixApplied);
+  };
+
+  const issueText = (issue: FieldIssue | undefined, kind: 'price' | 'field'): string | null =>
+    issue === undefined ? null : amountMessageFor(issue, currency, kind);
+
+  const problem = (() => {
+    if (evaluation.structure === 'RECEIPT_NO_ITEMS') return r.needLines;
+    if (evaluation.structure === 'RECEIPT_TOO_MANY_ITEMS') return r.tooManyLines;
+    if (evaluation.structure !== null) return structureMessage(evaluation.structure);
+    if (check !== null && check.computed <= 0) return r.needPositive;
+    return null;
+  })();
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setAttempted(true);
+    setFailed(false);
+    if (!evaluation.ready) {
+      const first = [
+        evaluation.titleError ? IDS.title : null,
+        evaluation.dateError ? IDS.date : null,
+        evaluation.payerError ? IDS.payer : null,
+        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.id ?? null,
+        IDS.total,
+      ].find((id) => id !== null && document.getElementById(id) !== null);
+      if (first !== undefined && first !== null) document.getElementById(first)?.focus();
+      return;
+    }
+    if (rateBlocked) {
+      document.getElementById(`${IDS.rate}-own`)?.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      const expenseId = await saveReceipt({
+        state,
+        groupId: ctx.groupId,
+        memberId: ctx.memberId,
+        baseCurrency,
+        groupMemberIds,
+        rate: rateReady,
+        photo,
+      });
+      void navigate(receiptAssignPath(expenseId), { replace: true });
+    } catch (error) {
+      if (error instanceof ScanSaveError && error.reason === 'rate') {
+        document.getElementById(`${IDS.rate}-own`)?.focus();
+      }
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  const titleError =
+    attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null;
+  const dateError = attempted && evaluation.dateError ? t.expenses.form.errors.date : null;
+  const payerError = attempted && evaluation.payerError ? t.expenses.form.errors.payer : null;
+
+  const lineLabel = (line: ReviewLine, n: number): string =>
+    line.kind === 'discount' ? r.discountLabel(n) : r.lineLabel(n);
+  const lineName = (line: ReviewLine): string =>
+    line.name.trim() === '' ? r.unnamedLine : line.name.trim();
+
+  return (
+    <section aria-labelledby="scan-title" className="scan">
+      <div className="screen-top">
+        <button
+          type="button"
+          className="button button--secondary screen-top__back"
+          aria-label={r.back}
+          onClick={onBack}
+        >
+          {'‹'}
+        </button>
+        <h1 id="scan-title" tabIndex={-1}>
+          {r.heading}
+        </h1>
+      </div>
+
+      <form className="stack" onSubmit={(e) => void save(e)} noValidate>
+        <p>{state.scanned ? r.introScan : r.introHand}</p>
+        {restored ? <Notice role="status">{r.restored}</Notice> : null}
+        <Warnings items={state.warnings} place="general" currency={currency} />
+
+        <div className="field">
+          <CurrencyPicker
+            id={IDS.currency}
+            label={t.expenses.form.currency}
+            value={currency}
+            onChange={changeCurrency}
+          />
+          <Warnings items={state.warnings} place="currency" currency={currency} />
+        </div>
+        <RateSection
+          id={IDS.rate}
+          currency={currency}
+          baseCurrency={baseCurrency}
+          rate={rate}
+          total={computed}
+          manual={manual}
+          onManual={setManual}
+          manualOpen={manualOpen}
+          onManualOpen={setManualOpen}
+          today={today}
+          attempted={attempted}
+        />
+
+        <section className="card scan-card" aria-labelledby="scan-items-title">
+          <h2 id="scan-items-title" className="card__title">
+            {r.sectionItems}
+          </h2>
+          <ul className="scan-lines">
+            {state.lines.map((line, i) => {
+              const issue = evaluation.lineIssues[line.key];
+              const base = `scan-line-${line.key}`;
+              const priceError = issueText(issue?.price, 'price');
+              return (
+                <li key={line.key} className="scan-line" data-kind={line.kind}>
+                  <div className="scan-line__head">
+                    <span className="scan-line__label">{lineLabel(line, i + 1)}</span>
+                    <button
+                      type="button"
+                      className="button button--secondary scan-line__delete"
+                      aria-label={r.deleteLine(lineName(line))}
+                      onClick={() => {
+                        onChange((s) => deleteLine(s, line.key));
+                        document.getElementById(IDS.addLine)?.focus();
+                      }}
+                    >
+                      {'×'}
+                    </button>
+                  </div>
+                  <div className="field">
+                    <label className="field__label" htmlFor={`${base}-name`}>
+                      {r.itemName}
+                    </label>
+                    <input
+                      id={`${base}-name`}
+                      className="input"
+                      value={line.name}
+                      maxLength={MAX_ITEM_LABEL_LENGTH}
+                      autoComplete="off"
+                      onChange={(e) =>
+                        onChange((s) => editLine(s, line.key, { name: e.target.value }))
+                      }
+                      aria-invalid={issue?.name ? true : undefined}
+                      aria-describedby={issue?.name ? `${base}-name-error` : undefined}
+                    />
+                    {issue?.name ? (
+                      <p id={`${base}-name-error`} className="field__error">
+                        {r.nameInvalid}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="scan-line__numbers">
+                    {line.kind === 'item' ? (
+                      <div className="field scan-line__qty">
+                        <label className="field__label" htmlFor={`${base}-qty`}>
+                          {r.itemQuantity}
+                        </label>
+                        <input
+                          id={`${base}-qty`}
+                          className="input"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          maxLength={SCAN_QUANTITY_TEXT_LENGTH}
+                          value={line.quantity}
+                          onChange={(e) =>
+                            onChange((s) =>
+                              editLine(s, line.key, {
+                                quantity: e.target.value.replace(/\D/g, ''),
+                              }),
+                            )
+                          }
+                          aria-invalid={issue?.quantity ? true : undefined}
+                          aria-describedby={issue?.quantity ? `${base}-qty-error` : undefined}
+                        />
+                      </div>
+                    ) : null}
+                    <div className="scan-line__price">
+                      <MoneyField
+                        id={`${base}-price`}
+                        label={r.itemPrice}
+                        unit={currency}
+                        value={line.price}
+                        onChange={(price) => onChange((s) => editLine(s, line.key, { price }))}
+                        error={priceError}
+                        hint={line.kind === 'discount' ? r.discountHint : undefined}
+                      />
+                    </div>
+                  </div>
+                  {issue?.quantity ? (
+                    <p id={`${base}-qty-error`} className="field__error">
+                      {r.quantityInvalid}
+                    </p>
+                  ) : null}
+                  {line.warnings.length > 0 ? (
+                    <ul className="scan-warnings">
+                      {line.warnings.map((code) => (
+                        <li key={code} className="scan-warning">
+                          <span className="scan-warning__prefix">{t.scan.warningPrefix}</span>{' '}
+                          {warningText({ code }, currency)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <Warnings items={state.warnings} place="discount" currency={currency} />
+          {canAddLine(state) ? (
+            <div className="button-row">
+              <button
+                id={IDS.addLine}
+                type="button"
+                className="button button--secondary"
+                onClick={() => onChange((s) => newLine(s))}
+              >
+                {r.addLine}
+              </button>
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => onChange((s) => newLine(s, 'discount'))}
+              >
+                {r.addDiscount}
+              </button>
+            </div>
+          ) : (
+            <p className="field__hint">{r.maxLines}</p>
+          )}
+        </section>
+
+        <section className="card scan-card" aria-labelledby="scan-extras-title">
+          <h2 id="scan-extras-title" className="card__title">
+            {r.sectionExtras}
+          </h2>
+          <MoneyField
+            id={IDS.tax}
+            label={r.tax}
+            unit={currency}
+            value={state.tax}
+            onChange={(tax) => set({ tax })}
+            error={issueText(evaluation.fieldIssues.tax, 'field')}
+          />
+          <Warnings items={state.warnings} place="tax" currency={currency} />
+          <Switch
+            label={r.taxIncluded}
+            hint={r.taxIncludedHint}
+            checked={state.taxIncluded}
+            onChange={(taxIncluded) => set({ taxIncluded })}
+          />
+          <MoneyField
+            id={IDS.service}
+            label={r.service}
+            unit={currency}
+            value={state.service}
+            onChange={(service) => set({ service })}
+            error={issueText(evaluation.fieldIssues.service, 'field')}
+          />
+          <Warnings items={state.warnings} place="service" currency={currency} />
+          <MoneyField
+            id={IDS.tip}
+            label={r.tip}
+            unit={currency}
+            value={state.tip}
+            onChange={(tip) => set({ tip })}
+            error={issueText(evaluation.fieldIssues.tip, 'field')}
+          />
+          <Warnings items={state.warnings} place="tip" currency={currency} />
+        </section>
+
+        <section className="card scan-card" aria-labelledby="scan-total-title">
+          <h2 id="scan-total-title" className="card__title">
+            {r.sectionTotal}
+          </h2>
+          <MoneyField
+            id={IDS.total}
+            label={r.total}
+            unit={currency}
+            hint={r.totalHint}
+            value={state.total}
+            onChange={(total) => {
+              setFixNote(null);
+              set({ total });
+            }}
+            error={issueText(evaluation.fieldIssues.total, 'field')}
+          />
+          <Warnings items={state.warnings} place="total" currency={currency} />
+          <div
+            role="status"
+            id="scan-total-check"
+            data-check={check === null ? 'none' : check.kind}
+            className={`totals-bar${check?.kind === 'mismatch' ? ' totals-bar--bad' : ' totals-bar--ok'}`}
+          >
+            <span className="totals-bar__icon" aria-hidden="true">
+              {check?.kind === 'mismatch' ? '!' : '✓'}
+            </span>
+            <span>
+              {check === null
+                ? (problem ?? r.fixErrors)
+                : check.kind === 'mismatch'
+                  ? check.difference > 0
+                    ? r.mismatchHigher(formatAmount(check.difference, currency))
+                    : r.mismatchLower(formatAmount(-check.difference, currency))
+                  : check.kind === 'match'
+                    ? r.totalMatch(formatAmount(check.stated, currency))
+                    : r.totalNone}
+            </span>
+          </div>
+          {check !== null ? (
+            <p className="field__hint">{r.linesSum(formatAmount(check.computed, currency))}</p>
+          ) : null}
+          {check?.kind === 'mismatch' ? (
+            <div className="stack">
+              <button type="button" className="button" onClick={() => fix('adjustment_line')}>
+                {r.fixAdjustment}
+              </button>
+              <p className="field__hint">{r.fixAdjustmentHint}</p>
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => fix('use_computed_total')}
+              >
+                {r.fixUseSum}
+              </button>
+              <p className="field__hint">{r.fixUseSumHint}</p>
+            </div>
+          ) : null}
+          {fixNote !== null && check?.kind !== 'mismatch' ? (
+            <p role="status" className="field__hint">
+              {fixNote}
+            </p>
+          ) : null}
+          {problem !== null && check !== null ? <p className="field__error">{problem}</p> : null}
+        </section>
+
+        <section className="card scan-card" aria-labelledby="scan-expense-title">
+          <h2 id="scan-expense-title" className="card__title">
+            {r.sectionExpense}
+          </h2>
+          <div className="field">
+            <label className="field__label" htmlFor={IDS.title}>
+              {r.description}
+            </label>
+            <input
+              id={IDS.title}
+              className="input"
+              value={state.title}
+              maxLength={MAX_TITLE_LENGTH}
+              autoComplete="off"
+              onChange={(e) => set({ title: e.target.value })}
+              aria-invalid={titleError ? true : undefined}
+              aria-describedby={`${IDS.title}-hint${titleError ? ` ${IDS.title}-error` : ''}`}
+            />
+            <p id={`${IDS.title}-hint`} className="field__hint">
+              {r.titleHint}
+            </p>
+            {titleError ? (
+              <p id={`${IDS.title}-error`} className="field__error">
+                {titleError}
+              </p>
+            ) : null}
+          </div>
+          <div className="two-col">
+            {state.payers.several ? null : (
+              <div className="field">
+                <label className="field__label" htmlFor={IDS.payer}>
+                  {r.paidBy}
+                </label>
+                <select
+                  id={IDS.payer}
+                  className="input"
+                  value={state.payerId}
+                  onChange={(e) => set({ payerId: e.target.value })}
+                  aria-invalid={payerError ? true : undefined}
+                >
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                {payerError ? <p className="field__error">{payerError}</p> : null}
+              </div>
+            )}
+            <div className="field">
+              <label className="field__label" htmlFor={IDS.date}>
+                {r.date}
+              </label>
+              <input
+                id={IDS.date}
+                className="input"
+                type="date"
+                min={MIN_DATE}
+                max={MAX_DATE}
+                value={state.date}
+                onChange={(e) => set({ date: e.target.value })}
+                aria-invalid={dateError ? true : undefined}
+              />
+              {dateError ? <p className="field__error">{dateError}</p> : null}
+            </div>
+          </div>
+          <Switch
+            label={t.expenses.form.payers.several}
+            hint={t.expenses.form.payers.severalHint}
+            checked={state.payers.several}
+            onChange={setSeveral}
+          />
+          {evaluation.payers !== null ? (
+            <PayersField
+              draft={state.payers}
+              evaluation={evaluation.payers}
+              total={computed}
+              currency={currency}
+              groupMemberIds={groupMemberIds}
+              members={members}
+              onChange={(payers: PayersDraft) => set({ payers })}
+            />
+          ) : null}
+          <fieldset className="fieldset">
+            <legend className="fieldset__legend">{r.category}</legend>
+            <div className="chip-row">
+              {DEFAULT_CATEGORIES.map((c) => (
+                <label key={c.id} className="chip chip--choice">
+                  <input
+                    type="radio"
+                    className="chip__input"
+                    name="scan-category"
+                    value={c.entityId}
+                    checked={state.categoryId === c.entityId}
+                    onChange={() => set({ categoryId: c.entityId })}
+                  />
+                  <span className="chip__label">
+                    <span aria-hidden="true">{c.icon}</span> {c.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {photo !== null ? (
+            <Switch
+              label={r.keepPhoto}
+              hint={r.keepPhotoHint}
+              checked={state.keepPhoto}
+              onChange={(keepPhoto) => set({ keepPhoto })}
+            />
+          ) : null}
+        </section>
+
+        {attempted && !evaluation.ready ? (
+          <Notice tone="error" role="alert">
+            {r.fixErrors}
+          </Notice>
+        ) : null}
+        {failed ? (
+          <Notice tone="error" role="alert">
+            {r.saveFailed}
+          </Notice>
+        ) : null}
+        {attempted && rateBlocked && evaluation.ready ? (
+          <p role="alert" className="field__error">
+            {t.currency.rate.saveBlocked}
+          </p>
+        ) : null}
+        <p className="field__hint">{r.saveHint}</p>
+        <button type="submit" className="button button--block" disabled={busy}>
+          {busy ? r.saving : r.save}
+        </button>
+        <button
+          type="button"
+          className="button button--secondary button--block"
+          aria-describedby="scan-start-over-hint"
+          onClick={onStartOver}
+        >
+          {r.startOver}
+        </button>
+        <p id="scan-start-over-hint" className="field__hint">
+          {r.startOverHint}
+        </p>
+      </form>
+    </section>
+  );
+}

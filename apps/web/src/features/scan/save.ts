@@ -1,5 +1,5 @@
 import { ReceiptError, buildReceiptExpense, receiptDraftFromScan } from '@balance/core';
-import { newId } from '@balance/schema';
+import { CategoryId, MemberId, newId } from '@balance/schema';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { t } from '../../i18n';
 import { addPhoto } from '../attachments/local';
@@ -57,8 +57,11 @@ export async function saveReceipt(
   const payersLines = evaluation.payers?.lines;
   const payers =
     evaluation.payers === null
-      ? state.payerId
-      : (payersLines ?? []).map((p) => ({ member_id: p.member_id, amount: p.amount }));
+      ? MemberId.parse(state.payerId)
+      : (payersLines ?? []).map((p) => ({
+          member_id: MemberId.parse(p.member_id),
+          amount: p.amount,
+        }));
   const expenseId = newId();
   let payload;
   try {
@@ -66,8 +69,8 @@ export async function saveReceipt(
     payload = buildReceiptExpense(draft, {
       title: state.title.trim(),
       expenseDate: state.date,
-      categoryId: state.categoryId as never,
-      payers: payers as never,
+      categoryId: CategoryId.parse(state.categoryId),
+      payers,
       baseCurrency: input.baseCurrency,
       ...(foreign && input.rate !== null
         ? {
@@ -103,11 +106,10 @@ export async function saveReceipt(
 
   if (state.keepPhoto && input.photo !== null) {
     try {
-      await addPhoto(
-        { ...who, ownerType: 'expense', ownerId: expenseId },
-        input.photo,
-        { draft: false, db },
-      );
+      await addPhoto({ ...who, ownerType: 'expense', ownerId: expenseId }, input.photo, {
+        draft: false,
+        db,
+      });
       kickUploads(input.groupId);
     } catch {
       // The expense is saved. A photo that cannot be prepared is left out; the member can add one

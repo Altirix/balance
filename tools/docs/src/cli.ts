@@ -1,14 +1,16 @@
 /**
- * Checks Markdown docs: Mermaid blocks must render, prose must have no em dashes.
+ * Checks Markdown docs: Mermaid blocks must render, prose must have no em dashes, and the
+ * release wording rules hold (no claim the product cannot back up, privacy statement kept).
  *
  * Usage: pnpm --filter @balance/tools-docs lint:docs [--no-mermaid] [paths...]
  * With no paths, the globs from docs-lint.config.json (relative to the repo root) are used.
- * Exit code 1 when a Mermaid block fails to render or an em dash is found.
+ * Exit code 1 when a Mermaid block fails to render, an em dash is found, or a wording rule fails.
  */
 import { readFile, readdir } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { extractMermaidBlocks } from './extract';
 import { checkText, type TextIssue } from './text-check';
+import { checkReleaseWording, type ReleaseWordingConfig } from './release-wording';
 import { renderMermaid, runPool, type RenderResult } from './mermaid-check';
 
 const TOOL_DIR = resolve(import.meta.dirname, '..');
@@ -21,6 +23,7 @@ interface LintConfig {
   puppeteerExecutablePath: string;
   mmdcPath: string;
   renderTimeoutMs: number;
+  releaseWording: ReleaseWordingConfig;
 }
 
 interface MermaidJob {
@@ -45,7 +48,13 @@ async function loadConfig(): Promise<LintConfig> {
   if (typeof c.mmdcPath !== 'string') throw new Error('config: mmdcPath must be a string');
   if (!isPositiveInt(c.renderTimeoutMs)) throw new Error('config: renderTimeoutMs must be a positive integer');
 
+  const w = (c as { releaseWording?: Partial<ReleaseWordingConfig> }).releaseWording;
+  if (!w || !Array.isArray(w.banned) || !Array.isArray(w.required)) {
+    throw new Error('config: releaseWording needs the arrays banned and required');
+  }
+
   return {
+    releaseWording: { banned: w.banned, required: w.required },
     maxSentenceWords: c.maxSentenceWords,
     globs: c.globs,
     parallelism: c.parallelism,
@@ -135,6 +144,7 @@ async function main(argv: string[]): Promise<number> {
   let mermaidFailures = 0;
   let emDashes = 0;
   let warnings = 0;
+  let wording = 0;
 
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
@@ -153,12 +163,18 @@ async function main(argv: string[]): Promise<number> {
     }
     emDashes += errors.length;
     warnings += warned.length;
+
+    const wordingIssues = checkReleaseWording(doc.text, doc.display, config.releaseWording);
+    for (const issue of wordingIssues) {
+      console.log(`FAIL ${issue.kind} ${doc.display}:${issue.line}: ${issue.message}`);
+    }
+    wording += wordingIssues.length;
   }
 
-  const failures = mermaidFailures + emDashes;
+  const failures = mermaidFailures + emDashes + wording;
   const mermaidPart = noMermaid ? 'mermaid skipped' : `${jobs.length} mermaid blocks`;
   console.log(
-    `docs-lint: ${docs.length} files, ${mermaidPart}, ${failures} failures (${mermaidFailures} mermaid, ${emDashes} em-dash), ${warnings} warnings`,
+    `docs-lint: ${docs.length} files, ${mermaidPart}, ${failures} failures (${mermaidFailures} mermaid, ${emDashes} em-dash, ${wording} release wording), ${warnings} warnings`,
   );
   return failures > 0 ? 1 : 0;
 }

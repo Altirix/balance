@@ -99,7 +99,9 @@ export function failureFromApiError(error: unknown, limit: number | null = null)
     case 415:
       return { kind: 'not_image' };
     case 422:
-      return error.code === SCAN_IMAGE_DIMENSIONS_CODE ? { kind: 'too_large' } : { kind: 'not_image' };
+      return error.code === SCAN_IMAGE_DIMENSIONS_CODE
+        ? { kind: 'too_large' }
+        : { kind: 'not_image' };
     case 408:
       return { kind: 'timeout' };
     case 404:

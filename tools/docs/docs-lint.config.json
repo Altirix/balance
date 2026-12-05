@@ -1,8 +1,78 @@
 {
   "maxSentenceWords": 20,
-  "globs": ["README.md", "docs/*.md"],
+  "globs": [
+    "README.md",
+    "docs/*.md"
+  ],
   "parallelism": 4,
   "puppeteerExecutablePath": "/opt/pw-browsers/chromium",
   "mmdcPath": "node_modules/.bin/mmdc",
-  "renderTimeoutMs": 60000
+  "renderTimeoutMs": 60000,
+  "releaseWording": {
+    "_doc": "Release wording lint (M5-14). banned: claims the product cannot back up. A line that also matches unless is allowed, which is how the honest limits are written. required: statements that a file must keep. Patterns are case-insensitive regular expressions.",
+    "banned": [
+      {
+        "id": "e2e-encryption-claim",
+        "pattern": "\\bend[- ]to[- ]end\\b.{0,30}\\bencrypt",
+        "unless": "\\b(no|not|never|without|yet|isn't|doesn't|don't|cannot|can't)\\b|\\bO4\\b|out of scope|open decision",
+        "reason": "The data is not end-to-end encrypted (O4). Say so, or do not mention it."
+      },
+      {
+        "id": "anonymity-claim",
+        "pattern": "\\banonymous(ly)?\\b|\\banonymi[sz]ed\\b",
+        "unless": "\\b(no|not|never|without|yet|isn't|doesn't|don't|cannot|can't)\\b",
+        "reason": "Events carry a device ID and IP addresses reach the server. Do not call the use anonymous."
+      },
+      {
+        "id": "absolute-security-claim",
+        "pattern": "\\b100% ?(secure|safe|private|anonymous)\\b|\\b(completely|totally|fully|absolutely) (secure|safe|private|anonymous)\\b|\\bunhackable\\b|\\bmilitary[- ]grade\\b|\\bbank[- ]grade\\b",
+        "unless": "\\b(no|not|never|without|yet|isn't|doesn't|don't|cannot|can't)\\b",
+        "reason": "No absolute security or privacy claim. State what is done and what the limits are (07 Privacy section 7)."
+      },
+      {
+        "id": "compliance-claim",
+        "pattern": "\\bGDPR[- ](compliant|certified|ready)\\b|\\bSOC ?2\\b|\\bISO ?27001\\b|\\bHIPAA\\b",
+        "unless": "\\b(no|not|never|without|yet|isn't|doesn't|don't|cannot|can't)\\b",
+        "reason": "No audit or certificate exists. Do not claim compliance."
+      },
+      {
+        "id": "operator-blind-claim",
+        "pattern": "\\b(nobody|no one|we) (can|could) ?(not|n't)? ?(see|read) (your|the group) (data|group)\\b|\\bwe never (see|read|store) your data\\b",
+        "unless": "\\boperator can read\\b",
+        "reason": "The server operator can read group data (07 Privacy section 7)."
+      }
+    ],
+    "required": [
+      {
+        "id": "statement-no-ads",
+        "file": "docs/07-privacy.md",
+        "pattern": "no ads, no analytics, and no third-party scripts",
+        "reason": "The privacy statement must say that there are no ads, no analytics, and no third-party scripts."
+      },
+      {
+        "id": "statement-no-e2e",
+        "file": "docs/07-privacy.md",
+        "pattern": "do not encrypt group data end to end",
+        "reason": "The privacy statement must say that group data is not encrypted end to end."
+      },
+      {
+        "id": "statement-operator-reads",
+        "file": "docs/07-privacy.md",
+        "pattern": "server operator can read it",
+        "reason": "The privacy statement must say that the server operator can read the data."
+      },
+      {
+        "id": "statement-export-delete",
+        "file": "docs/07-privacy.md",
+        "pattern": "export your data at any time.{0,40}delete your group at any time",
+        "reason": "The privacy statement must keep the export and delete promises."
+      },
+      {
+        "id": "statement-no-email",
+        "file": "docs/07-privacy.md",
+        "pattern": "We do not ask for your email",
+        "reason": "The privacy statement must say that no email is asked for."
+      }
+    ]
+  }
 }

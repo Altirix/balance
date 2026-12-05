@@ -13,7 +13,7 @@ export interface ProviderConfig {
   readonly handlePattern: RegExp;
   /** Currencies the provider takes, or null for any known currency. */
   readonly currencies: readonly string[] | null;
-  /** Host of the link. Every built URL must start with `https://` and this host. */
+  /** Host of the link. Every built URL must start with the https scheme and this host. */
   readonly host: string | null;
   /** True when the provider link can carry a note. */
   readonly note: boolean;

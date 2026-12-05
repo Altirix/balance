@@ -44,6 +44,13 @@ const RATE_CONFIRMATIONS: ReadonlySet<string> = new Set([
   'settlement.rate_confirmed',
 ]);
 
+/**
+ * Events that merge by rows and never replace another change, so they never make a notice (D07,
+ * M5-05). The server never sets their conflict flag; a flagged one would be a fault, not a
+ * conflict, and is ignored here and when the pull stores the page.
+ */
+export const MERGING_EVENT_TYPES: ReadonlySet<string> = new Set(['expense.items_assigned']);
+
 /** Status fields that hide an entity when true. */
 const HIDING_FIELDS = ['deleted', 'removed', 'archived'] as const;
 
@@ -115,7 +122,13 @@ export function analyzeConflict(
   event: StoredEvent,
   deviceId: string | null,
 ): ConflictAnalysis | null {
-  if (!event.conflict || RATE_CONFIRMATIONS.has(event.type)) return null;
+  if (
+    !event.conflict ||
+    RATE_CONFIRMATIONS.has(event.type) ||
+    MERGING_EVENT_TYPES.has(event.type)
+  ) {
+    return null;
+  }
   const revisions = revisionsOf(state, event.entity_id);
   const replaced = revisionAt(revisions, event.entity_version - 1);
   const current = revisions.at(-1);

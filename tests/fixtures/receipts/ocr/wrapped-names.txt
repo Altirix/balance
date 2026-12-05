@@ -1,0 +1,15 @@
+THE OLD MILL
+Description                Amount
+Chicken Caesar Salad with
+  extra parmesan          12.50
+Slow Roasted Pork Belly
+with Apple Sauce          16.95
+Fish and Chips            14.00
+  + mushy peas
+Sticky Toffee Pudding
+and Custard                6.75
+Sparkling Elderflower
+Presse 750ml               5.20
+Subtotal                  55.40
+Service Charge 12.5%       6.93
+TOTAL                     62.33

@@ -40,4 +40,5 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     maxInFlight: 1000,
     maxInFlightPerIp: 1000,
   },
+  rateFetch: DEFAULT_LIMITS.rateFetch,
 };

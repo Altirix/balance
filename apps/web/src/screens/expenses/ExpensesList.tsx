@@ -6,6 +6,7 @@ import { formatAmount, formatWithBase, sharesSymbol } from '../../features/curre
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { listExpenseRows } from '../../features/expenses/view';
+import { assignPath } from '../../features/receipt-assign/constants';
 
 /** "Paid by Ben" for one payer, "Ana and Ben paid" for several. */
 function paidText(names: readonly string[]): string {
@@ -57,8 +58,8 @@ export function Expenses() {
                 <li key={row.id}>
                   <Link
                     className="expense-row"
-                    to={`/expenses/${row.id}`}
-                    aria-label={`${s.openLabel(row.title, both, date)}${row.recurringBillId !== null ? `, ${t.recurring.mark}` : ''}${row.provisional ? `, ${t.currency.rate.provisionalLabel}` : ''}`}
+                    to={row.openReceipt ? assignPath(row.id) : `/expenses/${row.id}`}
+                    aria-label={`${s.openLabel(row.title, both, date)}${row.openReceipt ? `, ${t.receipt.openBadge}` : ''}${row.recurringBillId !== null ? `, ${t.recurring.mark}` : ''}${row.provisional ? `, ${t.currency.rate.provisionalLabel}` : ''}`}
                   >
                     <span className="expense-row__main" aria-hidden="true">
                       <span className="expense-row__title">{row.title}</span>
@@ -67,12 +68,16 @@ export function Expenses() {
                         {paidText(row.payerNames)}
                       </span>
                       {row.refund ||
+                      row.openReceipt ||
                       row.pending ||
                       row.provisional ||
                       row.recurringBillId !== null ? (
                         <span className="expense-row__badges">
                           {row.refund ? (
                             <span className="badge">{t.expenses.common.refundBadge}</span>
+                          ) : null}
+                          {row.openReceipt ? (
+                            <span className="badge receipt-open-badge">{t.receipt.openBadge}</span>
                           ) : null}
                           {row.recurringBillId !== null ? (
                             <span className="badge">{t.recurring.mark}</span>

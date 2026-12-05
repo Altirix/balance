@@ -403,6 +403,17 @@ sequenceDiagram
 | Failure | A core error stops that bill at that run. It is logged by code only. Other bills and groups go on. |
 | Settings | `config/worker.env`: tick interval, batch size, health file. |
 
+**Rate plausibility band (M3-14 S12).** The rate job checks every published quote before it stores it.
+
+| Question | Answer |
+|---|---|
+| What is compared? | The new rate against the last stored day of the same currency, strictly before the new day. |
+| What is refused? | A ratio above `rateFetch.maxDailyMoveFactor` (default 1.5), or below its inverse. |
+| What happens then? | The quote is not stored and the previous day stays. The worker logs `rate refused` with the currency code, the date, and the factor. The other quotes of the day are stored. |
+| First day of a currency? | No band. |
+| A range of days? | Checked day by day. A refused quote is not the reference of the next day. |
+| A real jump, for example a devaluation? | It is refused on every run until the operator raises the factor. Raise it, wait one run, set it back. |
+
 ### 5g. Attachment upload with offline blob queue (D19)
 
 ```mermaid
@@ -464,7 +475,7 @@ sequenceDiagram
 | Structure and size | The file is whole. The width and height read from its header are at most 1600. | 422 `attachment_invalid`, `attachment_dimensions` |
 | Recheck | Under the group row lock: the token, and the PIN grant, still open the group. The body can arrive after a link rotation or a PIN change (M2-14 R2). | 401, 403 |
 | Same ID | Same hash: nothing changes, answer 200 (a missing object is put again, then the row is checked as on a new upload). Other hash: the first file stays. | 200, 409 `attachment_conflict` |
-| Quota | Per group: file count and bytes. Instance: total bytes. | 413 `quota_exceeded`, 413 `instance_full` |
+| Quota | Per group: file count and bytes. Instance: attachment bytes, a cap of its own (M3-14 S2). | 413 `quota_exceeded`, 413 `instance_full` |
 | Store | Put the object. If this fails, the ledger row is deleted again. If the row is gone after the put (group deleted, clean up), the object is deleted again (M3-14 S10). | 503 `storage_unavailable`, 401 |
 
 The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, never user text. Every storage adapter also refuses any key that is not letters, digits, `_`, `-`, and `/`.
@@ -479,7 +490,9 @@ The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, ne
 |---|---|---|
 | `quota.maxAttachmentsPerGroup` | 500 | Files in one group. |
 | `quota.maxAttachmentBytesPerGroup` | 52428800 | Attachment bytes in one group (50 MiB). Apart from `maxGroupStorageBytes`, which counts events. |
-| `quota.maxInstanceStorageBytes` | 10 GiB | Events and attachment files together. Approximate. |
+| `quota.maxInstanceStorageBytes` | 10 GiB | Counted event bytes on the instance. Approximate. Over it: a create or a push that adds events gets 413 `instance_full`. Uploads still work. |
+| `quota.maxInstanceAttachmentBytes` | 10 GiB | Attachment file bytes on the instance (M3-14 S2). Approximate. Over it: a new upload gets 413 `instance_full`. Pushes still work. Set both instance caps below the disk size together. |
+| `MAX_ATTACHMENTS_PER_OWNER` | 5 | Photos on one expense or settlement. Fixed in `packages/schema/src/limits.ts`, not in the file. The append path refuses a sixth `attachment.added` (`ATTACHMENT_LIMIT`). A removed photo frees a place. The web picker has its own copy of the number (`MAX_PHOTOS_PER_OWNER`); it should import the shared one. |
 | `rate.uploadPerGroup`, `rate.uploadPerIp` | 30 and 60 for each minute | Upload buckets. Downloads use the pull budgets in their own group bucket. |
 | `upload.maxInFlight` | 8 | Bodies read at once in one API process. With 2 MiB each, about 16 MiB. |
 | `upload.maxInFlightPerIp` | 2 | Bodies read at once for one client IP (an IPv4 address or an IPv6 /64). |
@@ -550,7 +563,7 @@ A job that runs past the timeout ends as `failed`. The member then types items b
 | Restart | A restart loses all jobs. The app shows a failed scan. |
 | Several API processes | A job is only in the process that took it. Run **one** API process, or route a client to one process. There is no shared queue. See [deploy README](../deploy/README.md). |
 
-How the app learns that the scan exists: `GET /v1/scan/status` (no auth, per IP budget) answers `{"enabled": false}` or `{"enabled": true, "max_image_bytes", "max_image_side", "scans_per_group_per_day"}`. The group read has no scan field. The scan routes are not mounted when the scan is off.
+The app learns that the scan exists from `GET /v1/scan/status` (no auth, per IP budget). It answers `{"enabled": false}` or `{"enabled": true, "max_image_bytes", "max_image_side", "scans_per_group_per_day"}`. The group read has no scan field. The scan routes are not mounted when the scan is off.
 
 Hostile receipts. A receipt can carry text that tries to steer the model. The controls are outside the model:
 
@@ -791,9 +804,10 @@ A conflict is not a rejection. The server accepts it and sets the conflict flag.
 |---|---|---|
 | `413 batch_too_large` | The request holds too many events or bytes, more provider rate lookups than `sync.maxRateLookupsPerPush`, or import commits that no commit budget can pay in one push. | Send smaller batches. |
 | `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
-| `413 instance_full` | The server reached its total limit. | Keep events in the outbox. Try again later. |
+| `413 instance_full` | The server reached an instance limit: groups, event bytes (`quota.maxInstanceStorageBytes`), or, for an upload only, attachment bytes (`quota.maxInstanceAttachmentBytes`). | Keep events in the outbox. Try again later. |
 | `429` | Too many requests. Also when the import commit budgets (`batchCommitEventsPerGroup`, `batchCommitEventsPerIp`) cannot pay for an `import.committed`. Nothing was applied. | Wait for the time in `Retry-After`. |
 | `422 events_rejected`, result `invalid` with `ATTACHMENT_MISSING` | The server does not hold the file of an `attachment.added` (section 5g). | The upload queue puts the photo back to `queued`, uploads it again, and sends the same event again. |
+| `422 events_rejected`, result `invalid` with `ATTACHMENT_LIMIT` | The expense or settlement of an `attachment.added` already holds `MAX_ATTACHMENTS_PER_OWNER` (5) photos that are not removed. Photos of the same push count. | Tell the member. Remove a photo first. The uploaded file stays an orphan and the clean up deletes it. |
 | `422 events_rejected`, result `invalid` with `RATE_MISMATCH` | A member event claims a `provider` rate that is not the final rate of the server table for its date (04 Algorithms 4.7, M3-14 S3). | For a `*.rate_confirmed`: drop it. The record stays provisional and the next plan sends a new one. For a create or edit: the member picks a manual rate. |
 | `422 events_rejected`, result `invalid` with `RATE_UNAVAILABLE` | The server table has no final rate for that date yet: no day that publishes both currencies within 14 days after it, or a currency the table never had. | Same as `RATE_MISMATCH`. Plan again after the next rate refresh. |
 | `422 events_rejected`, result `aborted` after another event failed | The push stores nothing, so the server reads no more rate claims for it. | Send the event again without the failed ones. |
@@ -909,6 +923,7 @@ flowchart LR
     web["web<br/>Caddy: TLS, static PWA, reverse proxy"]
     api["api<br/>Hono on Node.js"]
     mig["migrate<br/>one-shot"]
+    minit["minio-init<br/>one-shot, bucket user"]
     worker["worker"]
     pg[("postgres")]
     minio[("minio")]
@@ -926,6 +941,9 @@ flowchart LR
   pg --> mig
   mig --> api
   mig --> worker
+  minio --> minit
+  minit --> api
+  minit --> worker
   user -->|"443"| web
   web -->|"/v1"| api
   api --> pg
@@ -945,7 +963,8 @@ flowchart LR
 | `preflight` | `postgres` image | Stops the stack when an env file holds a placeholder password. Exits at once. |
 | `postgres` | `postgres` image | Database. Volume `pgdata`. |
 | `minio` | `minio` image | Object storage. Volume `miniodata`. |
-| `migrate` | `api` | One-shot. Applies migrations before `api` and `worker` start. |
+| `migrate` | `api` | One-shot. Applies migrations before `api` and `worker` start. Reads `DATABASE_URL` only. |
+| `minio-init` | `minio` image | One-shot. Makes the bucket, a policy for that bucket only, and the user that `api` and `worker` use (M3-14 S13). Never run. |
 | `api` | `api` | HTTP API. No published port. |
 | `worker` | `worker` | Recurring bills, rates, attachment clean up, retention. No port. |
 | `web` | `web` | Caddy with the built PWA. The only service with published ports (80, 443, 443/udp). |
@@ -960,7 +979,7 @@ flowchart LR
 | `config/worker.env.example` | Tick interval, batch size, health file, rate fetch (on or off, provider URL, backfill days, publish time), attachment clean up, group retention (on or off), object storage. The catch-up limit is fixed in `packages/schema`. |
 | `config/web.env.example` | `SITE_ADDRESS` (the domain Caddy serves) and `API_UPSTREAM` (where `/v1` goes). |
 | `config/postgres.env.example` | Database name, user, password. |
-| `config/minio.env.example` | Root user, password, bucket name. |
+| `config/minio.env.example` | Root user and password (only `minio` and `minio-init` read them), bucket name, and the bucket user and password for `api` and `worker`. |
 | `config/limits.json` | Rate limits, storage quota, body sizes, stream and upload limits, group retention periods, and the `scan` section (quota, IP budget, image limits, job time limit). |
 | `config/scan.env.example` | Optional. Scan runtime URL, model, timeout, concurrency, queue length. Copy to `config/scan.env`. Without it the scan is off. |
 | `deploy/compose.scan.yaml` | Optional overlay. The `scan-runtime` service (Ollama) on the `backend` network, a GPU reservation, volume `scanmodels`, no published port. Never started. |
