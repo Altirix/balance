@@ -128,7 +128,7 @@ erDiagram
   expense_items {
     uuid id PK
     uuid expense_id FK
-    text kind "item tax tip"
+    text kind "item discount tax service tip"
     text label
     bigint amount
     jsonb assignee_ids
@@ -317,6 +317,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `expense.rate_confirmed` | rate, rate_date (optional), base_amount, payer and share base amounts | F04 (D13) |
 | `expense.deleted` | none | F08 |
 | `expense.restored` | none | F08 |
+| `expense.items_assigned` | assignments[] (item_id, member_id, weight; weight 0 removes) | F14 (D21, M5-05) |
 | `settlement.created` | from_member_id, to_member_id, amount, currency, rate, rate_source (optional), rate_date (optional), base_amount, settled_date, method, note | F11, F12 |
 | `settlement.updated` | Same fields as `settlement.created` | F12 |
 | `settlement.rate_confirmed` | rate, rate_date (optional), base_amount | F04, F12 (D13) |
@@ -343,6 +344,9 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 |---|---|
 | `expense.updated` on a deleted expense | Fields change. `deleted` stays true. Conflict flag is set. |
 | `expense.rate_confirmed` | Applies only when `rate_source` is `provisional` and `base_version` is the current version of the expense. Otherwise no change (a stale confirmation). It does not raise a conflict. Original amounts never change. The new `rate_date` replaces the old one (none in the event removes it). |
+| `expense.items_assigned` | Tap-to-assign rows for an item split. Each row sets the weight of one member on the line with that `item_id` (0 removes, a new member goes last). Last writer wins for each line and member, by seq, so taps from several phones merge. It never raises a conflict. Rows for a line that no longer exists, or on an expense without an item split, change nothing; the version still moves. The fold derives the shares and the display rows; amount, payers, rate, and base amount never change. On a deleted expense the lines change and `deleted` stays true. 1 to 400 rows (`MAX_ITEM_ASSIGNMENTS_PER_EVENT`), each pair once. Every member must be a group member (I06). See 04 Algorithms 3.8. |
+| Item split line (M5-04) | `price` may be negative (a discount line). `quantity` (1 to 9,999) is optional and for display. `assignees` may be empty: the expense is then an open receipt (I21). `service` on the item inputs is optional; absent means 0. Old events stay valid. |
+| Open receipt (I21) | An item split with a line that has no member, or a member whose item subtotal is below 0. Its shares equal its payer lines, so it adds 0 to every balance and summaries skip it. It counts as soon as every line has a member. |
 | `settlement.rate_confirmed` | Same rule as `expense.rate_confirmed`, with the settled date. A settlement without `rate_source` (events from before M3-04) is never replaced. |
 | Confirmation rate date (RATE_DATE_IN_WINDOW) | A confirmation that applies and has a `rate_date` must name the entry date or a day up to 7 days before it (`MAX_RATE_LOOKBACK_DAYS`). Core rejects it otherwise. |
 | `rate_date` | Published date of the provider rate used: the expense or settled date, or the latest earlier published day (D12). Absent for a manual rate and in events from before M3-04. Optional, so old events stay valid. |
@@ -377,6 +381,27 @@ A handle is stored in `payment_handles` of `member.added` and `member.updated`. 
 | `bank` | Free bank details, one line | Letters, digits, spaces, `. , : / # ( ) + -` | Any | Copy text |
 
 The tables are in `packages/core/src/payment/config.ts`. A member types a name only. A pasted link is refused.
+
+### 4b. Receipt assignment (F14, D21, M5-05)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open: expense.created, a line has no member
+  [*] --> Counted: expense.created, every line has a member
+  Open --> Open: items_assigned, a line still has no member
+  Open --> Counted: items_assigned gives the last line a member
+  Counted --> Counted: items_assigned keeps every line assigned
+  Counted --> Open: items_assigned removes the last member of a line
+  Open --> Counted: expense.updated with every line assigned
+  Counted --> Open: expense.updated with an open line
+```
+
+| State | Shares | Balances | Summaries |
+|---|---|---|---|
+| Open (I21) | The payer lines | 0 for every member | Left out |
+| Counted (I18) | Item split shares (04 Algorithms 3) | Counted | Counted |
+
+The state is not stored. The fold derives it from the lines on every event, so it cannot disagree with them.
 
 ## 5. Log to projection
 
@@ -498,13 +523,14 @@ flowchart TB
 | I11 | All money is integer minor units with a currency code. | schema |
 | I12 | Base amounts use the rate stored on the expense. They never change when new rates arrive. | core (D11) |
 | I13 | One expense for each recurring bill and occurrence date. | Unique index, core (claims kept in the projection, never removed) |
-| I14 | Item split: items minus discount, plus tax that is not included, plus tip equal the amount. | core (D21) |
+| I14 | Item split: items minus discount, plus tax that is not included, plus service, plus tip equal the amount. | core (D21) |
 | I15 | Percent split inputs sum to 100. Each weight is 0 or more. The sum of weights is greater than 0. | core |
 | I16 | A rollback target belongs to the same entity and group. | API |
 | I17 | The sum of all balances in a group is 0. | core property test |
 | I18 | The stored shares of an expense equal the shares that its split method and inputs produce. | core |
 | I19 | A batch becomes visible only through an `import.committed` whose `event_count` equals its stored events. A batch has one author and one device and takes no event after its commit or rollback. | core |
 | I20 | A rate stored as `provider` by a member event equals the final `lockRate` rate of the server table for its date and currency pair (M3-14 S3). Worker posts lock from the same table. | API, core `checkProviderRate` |
+| I21 | An open receipt (an item split with a line that has no member, or a member below 0) keeps the receipt rules of I14, and its shares equal its payer lines, member by member, amounts and base amounts. A complete item split follows I18. | core (D21, M5-05) |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

@@ -25,9 +25,10 @@ const splitErrors = {
   RECEIPT_TOTAL_MISMATCH: 'Split: the receipt total differs from the amount. Open Edit and apply.',
   ITEM_UNASSIGNED: 'Split: give every item at least one member.',
   ITEM_WEIGHT_SUM_ZERO: 'Split: give every item at least one member.',
-  ITEM_AMOUNT_NEGATIVE: 'Split: item, tax, tip, and discount cannot be negative.',
+  ITEM_AMOUNT_NEGATIVE: 'Split: tax, service, tip, and discount cannot be negative.',
   ITEM_DISCOUNT_EXCEEDS_ITEMS: 'Discount: it cannot be more than the items add up to.',
   ITEM_REFUND_UNSUPPORTED: 'Split: a refund cannot use the Item method. Choose another method.',
+  ITEM_SUBTOTAL_NEGATIVE: 'Split: a member has only discount lines. Give them an item too.',
 } as const satisfies Record<SplitErrorCode, string>;
 
 /** Codes that core `validatePayerLines` and `splitAmongPayers` can throw. */

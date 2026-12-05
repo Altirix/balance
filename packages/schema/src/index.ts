@@ -17,3 +17,4 @@ export * from './currencies';
 export * from './rates';
 export * from './attachment-upload';
 export * from './export';
+export * from './scan';

@@ -1,0 +1,19 @@
+{
+  "base_currency": "EUR",
+  "draft": {
+    "currency": "EUR",
+    "items": [
+      {
+        "name": "Tea",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 200
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 200
+  },
+  "warnings": []
+}

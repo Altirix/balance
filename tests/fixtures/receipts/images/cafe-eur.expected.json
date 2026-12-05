@@ -1,0 +1,24 @@
+{
+  "base_currency": "EUR",
+  "draft": {
+    "currency": "EUR",
+    "items": [
+      {
+        "name": "Latte",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 380
+      },
+      {
+        "name": "Cake",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 420
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 100,
+    "total_minor": 700
+  }
+}

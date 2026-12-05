@@ -1,0 +1,17 @@
+Sure! Here is the receipt you asked for:
+
+```json
+{
+  "currency": "eur",
+  "items": [
+    {"name": "  Coffee\n to go ", "quantity": 2, "unit_price": 2.5, "line_price": 5},
+    {"name": "Croissant", "quantity": 1.5, "unit_price": null, "line_price": "3,20"},
+    {"name": "", "quantity": 1, "line_price": "1.00"},
+    {"name": "Mystery", "quantity": 1, "line_price": "n/a"}
+  ],
+  "tax": "0,00",
+  "total": 10.5
+}
+```
+
+Let me know if you need anything else.

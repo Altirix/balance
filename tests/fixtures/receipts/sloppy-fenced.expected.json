@@ -1,0 +1,43 @@
+{
+  "base_currency": "GBP",
+  "draft": {
+    "currency": "EUR",
+    "items": [
+      {
+        "name": "Coffee to go",
+        "quantity": 2,
+        "unit_minor": 250,
+        "line_minor": 500
+      },
+      {
+        "name": "Croissant",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 320
+      },
+      {
+        "name": "",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 100
+      },
+      {
+        "name": "Mystery",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 0
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 1050
+  },
+  "warnings": [
+    "currency_differs",
+    "quantity_not_whole",
+    "item_name_missing",
+    "item_price_invalid",
+    "total_mismatch"
+  ]
+}

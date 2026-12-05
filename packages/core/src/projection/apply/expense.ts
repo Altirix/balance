@@ -1,5 +1,7 @@
 import type { Draft } from '../draft';
 import type { ExpenseCreatedPayload, ExpenseRateConfirmedPayload } from '@balance/schema';
+import { applyItemAssignments } from '../../receipt/assign';
+import { SplitError } from '../../split/errors';
 import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
 import { expenseMemberIds, validateExpenseInvariants } from '../invariants';
@@ -21,6 +23,7 @@ export type ExpenseEvent = AppliedEventOf<
   | 'expense.rate_confirmed'
   | 'expense.deleted'
   | 'expense.restored'
+  | 'expense.items_assigned'
 >;
 
 /** Checks member references (I06) and money invariants of a full expense state. */
@@ -123,6 +126,37 @@ function confirmRate(
 }
 
 /**
+ * Applies `expense.items_assigned` (M5-05). Every member named must be a group member (I06).
+ * Rows change single lines (`applyItemAssignments`), so taps on different lines or by different
+ * members merge, and the last row by seq wins for one line and member. Shares are derived, never
+ * read from the client, and the result passes the same checks as a full state. Rows for a line
+ * that no longer exists, or on an expense that no longer uses the item split, change nothing.
+ * On a deleted expense the lines change and the expense stays deleted, like `expense.updated`.
+ */
+function assignItems(
+  state: ProjectionState,
+  prev: ExpenseRecord,
+  event: AppliedEventOf<'expense.items_assigned'>,
+): ExpenseCreatedPayload {
+  const rows = event.payload.assignments;
+  requireMembers(
+    state,
+    rows.map((r) => r.member_id),
+    event,
+  );
+  let result;
+  try {
+    result = applyItemAssignments(prev.data, rows);
+  } catch (error) {
+    if (!(error instanceof SplitError)) throw error;
+    throwIfViolations([{ invariant: 'SHARES_MATCH_SPLIT', message: error.message }], event.id);
+    return prev.data;
+  }
+  if (result.data !== prev.data) checkExpense(state, result.data, event);
+  return result.data;
+}
+
+/**
  * Applies expense events. `expense.updated` on a deleted expense changes the fields and keeps
  * `deleted` true (data model section 4). Delete and restore are idempotent.
  */
@@ -150,6 +184,9 @@ export function applyExpenseEvent(state: Draft, event: ExpenseEvent): void {
       break;
     case 'expense.restored':
       record = { ...prev, ...meta, deleted: false };
+      break;
+    case 'expense.items_assigned':
+      record = { ...prev, ...meta, data: assignItems(state, prev, event) };
       break;
   }
   return putRecord(state, 'expense', record, event.type);

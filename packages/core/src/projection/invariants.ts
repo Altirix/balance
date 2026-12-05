@@ -13,6 +13,7 @@ import { formatRate, parseRate, type DecimalRate } from '../fx/rate';
 import { isCurrencyCode } from '../money/currency';
 import { computeShares } from '../split/compute';
 import { SplitError } from '../split/errors';
+import { itemAssignmentIssue, openReceiptError } from '../split/item';
 import { PERCENT_SPLIT_TOTAL } from './constants';
 import type { InvariantViolation } from './errors';
 
@@ -77,7 +78,7 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
         const { items, discount, tax, tax_included, tip } = split.inputs;
         const receipt =
           total(items.map((i) => i.price)) - BigInt(discount) + BigInt(tax_included ? 0 : tax);
-        const sum = receipt + BigInt(tip);
+        const sum = receipt + BigInt(split.inputs.service ?? 0) + BigInt(tip);
         const expected = BigInt(Math.abs(amount));
         if (sum !== expected) {
           out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });
@@ -154,9 +155,48 @@ export function validateExpenseInvariants(
   const splitViolations = validateSplitInvariants(expense.split, expense.amount);
   out.push(...splitViolations);
   if (expense.amount !== 0 && splitViolations.length === 0) {
-    out.push(...validateSharesMatchSplit(expense));
+    if (isOpenReceipt(expense.split)) out.push(...validateOpenReceipt(expense));
+    else out.push(...validateSharesMatchSplit(expense));
   }
   return out;
+}
+
+/**
+ * True for an open receipt (I21, M5-05): an item split with an assignment issue (a line with no
+ * member, or a member whose item subtotal is below 0). Malformed item inputs are not open: they
+ * fail SHARES_MATCH_SPLIT.
+ */
+export function isOpenReceipt(split: Split): boolean {
+  if (split.method !== 'item') return false;
+  try {
+    return itemAssignmentIssue(split.inputs) !== null;
+  } catch (error) {
+    if (error instanceof SplitError) return false;
+    throw error;
+  }
+}
+
+/**
+ * Checks I21 for an open receipt: the receipt rules that do not depend on the assignment hold
+ * (`openReceiptError`), and the shares are the payer lines, member by member, with the same
+ * amounts and base amounts. So an open receipt adds 0 to every balance: it does not count until
+ * every line has a member.
+ */
+export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantViolation[] {
+  if (expense.split.method !== 'item') return [];
+  const code = openReceiptError(expense.amount, expense.split.inputs);
+  if (code !== null) {
+    return [{ invariant: 'I21', message: `open receipt breaks the receipt rules: ${code}` }];
+  }
+  const payers = new Map(expense.payers.map((p) => [p.member_id, p]));
+  const same =
+    expense.shares.length === expense.payers.length &&
+    expense.shares.every((s) => {
+      const p = payers.get(s.member_id);
+      return p !== undefined && p.amount === s.amount && p.base_amount === s.base_amount;
+    });
+  if (same) return [];
+  return [{ invariant: 'I21', message: 'the shares of an open receipt are not its payer lines' }];
 }
 
 /**

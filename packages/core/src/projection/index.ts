@@ -37,11 +37,13 @@ export { checkBatchCommit, closesOpenBatch, isBatchMemberEvent } from './apply/b
 export { checkCommitBeforeWork } from './apply/index';
 export {
   expenseMemberIds,
+  isOpenReceipt,
   splitMemberIds,
   validateBaseMatchesRate,
   validateExpenseInvariants,
   validateSettlementRate,
   validateMemberPeriods,
+  validateOpenReceipt,
   validateSharesMatchSplit,
   validateSplitInvariants,
   type ExpenseInvariantOptions,

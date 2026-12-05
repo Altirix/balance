@@ -114,5 +114,32 @@
     "_maxClockSkewSeconds": "When the database clock and the worker clock differ by more than this, the retention job does nothing in that tick and logs clock_skew. Most 86400.",
     "maxDueSharePercent": 10,
     "_maxDueSharePercent": "Optional. When at least 5 groups and more than this percent of the live groups are due for deletion at once, the worker deletes none in that tick and logs due_share. A clock that jumped ahead makes many groups due together. Check the clocks, then raise the value for one run if the groups are truly inactive. 100 turns the check off."
+  },
+  "scan": {
+    "_doc": "Optional section. The GPU budget of the receipt scan (M5, D20). It applies only when the scan is on (config/scan.env). Jobs and images live in memory of one API process and are lost on restart. Run one API process, or use sticky routing (deploy/README.md). The runtime settings (URL, model, timeout, queue length, concurrency) are in config/scan.env, not here.",
+    "perGroupPerDay": 20,
+    "_perGroupPerDay": "Scans for each group in one day (a token bucket that refills evenly over 24 hours, so a group can use all of it at once). Over it gives 429 scan_quota_exceeded with Retry-After. The count is in memory and resets on restart. A scan that failed because the runtime was not reachable gives its place back. Most 10000.",
+    "perIp": { "max": 20, "windowSeconds": 3600 },
+    "_perIp": "Scan requests for each client IP. Counted before the image is read. Over it gives 429 rate_limited.",
+    "maxImageBytes": 2097152,
+    "_maxImageBytes": "Most bytes of one scan image, counted while the body streams. The web app resizes photos to 2 MiB. Over it gives 413 scan_image_too_large. Most 3000000, because Caddy refuses a /v1 body over 3 MB (config/Caddyfile).",
+    "maxImageSide": 4096,
+    "_maxImageSide": "Most pixels on one side of a scan image. Over it gives 422 scan_image_dimensions. Most 16384.",
+    "maxImagePixels": 8000000,
+    "_maxImagePixels": "Most pixels of a scan image (width times height). Guards the memory of the runtime. Over it gives 422 scan_image_dimensions. Most 50000000.",
+    "maxInFlight": 4,
+    "_maxInFlight": "Most scan image bodies that this API process reads at once. Over it gives 429 before any body byte is read.",
+    "maxInFlightPerIp": 1,
+    "_maxInFlightPerIp": "Most scan image bodies in flight for each client IP.",
+    "bodyDeadlineSeconds": 20,
+    "_bodyDeadlineSeconds": "Most seconds to receive one image. A slower body is cancelled and gets 408 scan_image_timeout. Most 300.",
+    "busyRetrySeconds": 5,
+    "_busyRetrySeconds": "Retry-After of a 429 for a full body slot. Most 3600.",
+    "queueRetrySeconds": 15,
+    "_queueRetrySeconds": "Retry-After of the 503 scan_busy for a full queue. Most 3600.",
+    "jobTtlSeconds": 600,
+    "_jobTtlSeconds": "A job and its result are deleted this many seconds after they were made, if the app has not read them. A job that is read when it is done or failed is deleted at once. From 30 to 3600.",
+    "maxRetainedJobs": 200,
+    "_maxRetainedJobs": "Most jobs of all states that the process holds. A new scan over it gets 503 scan_busy. Most 10000."
   }
 }

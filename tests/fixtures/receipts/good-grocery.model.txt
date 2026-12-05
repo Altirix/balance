@@ -1,0 +1,27 @@
+{
+  "currency": "EUR",
+  "items": [
+    {
+      "name": "Milk 1L",
+      "quantity": "2",
+      "unit_price": "1.19",
+      "line_price": "2.38"
+    },
+    {
+      "name": "Bread",
+      "quantity": "1",
+      "unit_price": null,
+      "line_price": "2.45"
+    },
+    {
+      "name": "Apples",
+      "quantity": "1",
+      "unit_price": "3.10",
+      "line_price": null
+    }
+  ],
+  "tax": "0.56",
+  "tip": null,
+  "discount": null,
+  "total": "8.49"
+}

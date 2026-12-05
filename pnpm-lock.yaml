@@ -184,6 +184,22 @@ importers:
         specifier: ^4.0.0
         version: 4.23.15
 
+  tests/eval:
+    dependencies:
+      '@balance/api':
+        specifier: workspace:*
+        version: link:../../apps/api
+      '@balance/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      tsx:
+        specifier: ^4.0.0
+        version: 4.23.15
+
   tools/ci:
     devDependencies:
       playwright:

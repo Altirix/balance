@@ -26,7 +26,7 @@ export interface Step {
 export function steps(max = 30): fc.Arbitrary<Step[]> {
   return fc.array(
     fc.record({
-      op: fc.nat({ max: 15 }),
+      op: fc.nat({ max: 17 }),
       a: fc.nat({ max: 1000 }),
       b: fc.nat({ max: 1000 }),
       amount: fc.integer({ min: -50_000, max: 50_000 }),
@@ -60,6 +60,56 @@ function foreignExpense(amount: number, payer: string, ids: readonly string[], r
     base_amount: amount * rate,
     payers: [{ member_id: payer, amount, base_amount: amount * rate }],
     shares: shares.map(([member_id, a]) => ({ member_id, amount: a, base_amount: a * rate })),
+  });
+}
+
+/**
+ * Item-split receipt (M5-05) of 1 to 3 lines. Lines are assigned to `ids` by `mask` (bit i set:
+ * line i has member i), so some lines may be open. Open receipt: shares are the payer line (I21).
+ * With `rate`, the receipt is in USD with a provisional integer rate.
+ */
+function receiptExpense(
+  amount: number,
+  payer: string,
+  ids: readonly string[],
+  itemIds: readonly string[],
+  mask: number,
+  rate: number | null,
+) {
+  const prices = allocate(
+    amount,
+    itemIds.map((id) => id),
+    itemIds.map((_, i) => i + 1),
+  );
+  const items = itemIds.map((item_id, i) => {
+    const member = ids[i % Math.max(ids.length, 1)];
+    const on = (mask >> i) % 2 === 1 && member !== undefined;
+    return {
+      item_id,
+      price: prices[i] as number,
+      assignees: on ? [{ member_id: member, weight: 1 }] : [],
+    };
+  });
+  const open = items.some((l) => l.assignees.length === 0);
+  const subtotal = new Map<string, number>();
+  for (const l of items) {
+    for (const a of l.assignees)
+      subtotal.set(a.member_id, (subtotal.get(a.member_id) ?? 0) + l.price);
+  }
+  const shares: [string, number][] = open ? [[payer, amount]] : [...subtotal.entries()];
+  const f = rate ?? 1;
+  return expensePayload(amount, payer, shares, {
+    split: { method: 'item', inputs: { items, discount: 0, tax: 0, tax_included: false, tip: 0 } },
+    shares: shares.map(([member_id, a]) => ({ member_id, amount: a, base_amount: a * f })),
+    ...(rate === null
+      ? {}
+      : {
+          currency: 'USD',
+          rate: String(rate),
+          rate_source: 'provisional',
+          base_amount: amount * rate,
+          payers: [{ member_id: payer, amount, base_amount: amount * rate }],
+        }),
   });
 }
 
@@ -294,9 +344,42 @@ export function runProgram(
         if (other) add(fresh(KIND.entity), body('preset.created', presetPayload(payer, other)));
         break;
       }
-      default: {
+      case 15: {
         const p = pick(Object.keys(st.presets), s.b);
         if (p) add(p, body('preset.deleted'));
+        break;
+      }
+      case 16: {
+        // A receipt for tap-to-assign (M5-05): amount above 0, some lines may be open.
+        const count = 1 + (s.a % 3);
+        const total = Math.max(Math.abs(amount), count);
+        const itemIds = Array.from({ length: count }, () => fresh(KIND.item));
+        add(
+          fresh(KIND.entity),
+          body(
+            'expense.created',
+            receiptExpense(total, payer, participants, itemIds, s.b, s.flag ? 2 : null),
+          ),
+        );
+        break;
+      }
+      default: {
+        // Taps from several phones: rows for lines that exist, and now and then a stale line.
+        const receipts = expenses.filter((e) => st.expenses[e]?.data.split.method === 'item');
+        const e = pick(receipts, s.b);
+        const split = e === undefined ? undefined : st.expenses[e]?.data.split;
+        if (e === undefined || split?.method !== 'item') break;
+        const lines = split.inputs.items.map((l) => l.item_id);
+        const rows = [0, 1].slice(0, 1 + (s.a % 2)).map((k) => ({
+          item_id: s.flag && k === 1 ? uid(KIND.item, 999_999) : (pick(lines, s.a + k) ?? ''),
+          member_id: pick(members, s.b + k) ?? '',
+          weight: (s.a + k) % 3,
+        }));
+        const unique = rows.filter(
+          (r, i) =>
+            rows.findIndex((o) => o.item_id === r.item_id && o.member_id === r.member_id) === i,
+        );
+        add(e, body('expense.items_assigned', { assignments: unique }), stale);
         break;
       }
     }

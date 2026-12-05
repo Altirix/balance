@@ -29,6 +29,7 @@ describe('limits file', () => {
     delete base.sync;
     delete base.stream;
     delete base.upload;
+    delete (base as { scan?: unknown }).scan;
     expect(parseLimits(JSON.stringify(base))).toEqual(DEFAULT_LIMITS);
   });
 
@@ -63,6 +64,28 @@ describe('limits file', () => {
     expect(commitWorkUnits(1, DEFAULT_LIMITS.quota.maxBatchBytes)).toBeLessThan(
       MAX_IMPORT_BATCH_EVENTS,
     );
+  });
+
+  it('reads the scan section and refuses values that break its caps', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { scan: Record<string, unknown> };
+    const withScan = (patch: Record<string, unknown>) =>
+      JSON.stringify({ ...base, scan: { ...base.scan, ...patch } });
+    expect(parseLimits(withScan({ perGroupPerDay: 5 })).scan.perGroupPerDay).toBe(5);
+    // A group can use at most 10000 scans a day, an image at most 3,000,000 bytes (Caddy: 3 MB).
+    for (const patch of [
+      { perGroupPerDay: 0 },
+      { perGroupPerDay: 10_001 },
+      { maxImageBytes: 3_000_001 },
+      { maxImageSide: 16_385 },
+      { maxImagePixels: 50_000_001 },
+      { jobTtlSeconds: 29 },
+      { jobTtlSeconds: 3_601 },
+      { maxRetainedJobs: 10_001 },
+      { bodyDeadlineSeconds: 301 },
+      { unknownKey: 1 },
+    ]) {
+      expect(() => parseLimits(withScan(patch)), JSON.stringify(patch)).toThrow(ConfigError);
+    }
   });
 
   it('reports a missing file', () => {

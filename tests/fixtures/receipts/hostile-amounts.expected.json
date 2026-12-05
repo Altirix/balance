@@ -1,0 +1,50 @@
+{
+  "base_currency": "EUR",
+  "draft": {
+    "currency": "EUR",
+    "items": [
+      {
+        "name": "Huge",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 0
+      },
+      {
+        "name": "Exp",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 0
+      },
+      {
+        "name": "Formula",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 0
+      },
+      {
+        "name": "Precise",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 0
+      },
+      {
+        "name": "Ok",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 100
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 100
+  },
+  "warnings": [
+    "item_price_invalid",
+    "item_price_invalid",
+    "item_price_invalid",
+    "item_price_invalid",
+    "amount_invalid",
+    "amount_invalid"
+  ]
+}

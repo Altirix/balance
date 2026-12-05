@@ -7,6 +7,7 @@ import {
   CurrencyCode,
   DeviceId,
   ExpenseItems,
+  ExpenseItemsAssignedPayload,
   ExpenseRateConfirmedPayload,
   ExpenseStatePayload,
   GroupResponse,
@@ -16,6 +17,7 @@ import {
   MAX_EXPENSE_ITEM_ROWS,
   MAX_GROUP_NAME_LENGTH,
   MAX_INITIAL_MEMBERS,
+  MAX_ITEM_ASSIGNMENTS_PER_EVENT,
   MAX_MEMBER_PERIODS,
   MAX_MEMBERS_PER_GROUP,
   MAX_NOTE_LENGTH,
@@ -174,6 +176,19 @@ describe('every list has an item bound that aborts before items are parsed', () 
       assignees: members(MAX_MEMBERS_PER_GROUP + 1).map((member_id) => ({ member_id })),
     };
     expectOnlyTooBig(ItemSplitInputs, { ...base, items: [crowded] }, ['items', 0, 'assignees']);
+  });
+
+  it('item assignment rows of one event', () => {
+    const item = newId();
+    const rows = members(MAX_ITEM_ASSIGNMENTS_PER_EVENT + 1).map((member_id) => ({
+      item_id: item,
+      member_id,
+      weight: 1,
+    }));
+    expectOnlyTooBig(ExpenseItemsAssignedPayload, { assignments: rows }, ['assignments']);
+    expect(
+      ExpenseItemsAssignedPayload.safeParse({ assignments: rows.slice(1) }).error?.issues ?? [],
+    ).toEqual([]);
   });
 
   it('expense payers, shares, item rows, and assignee IDs', () => {

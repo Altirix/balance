@@ -21,9 +21,9 @@ function envelope(type: string, entityType: string, payload: unknown) {
 }
 
 describe('event catalogue', () => {
-  it('lists 32 event types, all unique, with a sample for each', () => {
-    expect(EVENT_TYPES).toHaveLength(32);
-    expect(new Set(EVENT_TYPES).size).toBe(32);
+  it('lists 33 event types, all unique, with a sample for each', () => {
+    expect(EVENT_TYPES).toHaveLength(33);
+    expect(new Set(EVENT_TYPES).size).toBe(33);
     expect(Object.keys(samples).sort()).toEqual([...EVENT_TYPES].sort());
   });
 
@@ -83,18 +83,41 @@ describe('split inputs', () => {
     }
   });
 
-  it('rejects an item without assignees', () => {
+  it('accepts an open receipt line: no assignee, a negative price, a quantity, a service charge', () => {
     const split = {
       method: 'item',
       inputs: {
-        items: [{ item_id: ids.item1, price: 1800, assignees: [] }],
+        items: [
+          { item_id: ids.item1, price: 1800, quantity: 3, assignees: [] },
+          { item_id: ids.item2, price: -200, assignees: [{ member_id: ids.ana }] },
+        ],
+        discount: 0,
+        tax: 0,
+        tax_included: false,
+        service: 150,
+        tip: 0,
+      },
+    };
+    expect(ClientEvent.safeParse(withSplit(split)).error?.issues ?? []).toEqual([]);
+  });
+
+  it('rejects a duplicate assignee, a quantity of 0, and a negative service charge', () => {
+    const line = (extra: Record<string, unknown>) => ({
+      method: 'item',
+      inputs: {
+        items: [{ item_id: ids.item1, price: 1800, assignees: [], ...extra }],
         discount: 0,
         tax: 0,
         tax_included: false,
         tip: 0,
       },
-    };
-    expect(ClientEvent.safeParse(withSplit(split)).success).toBe(false);
+    });
+    const dup = line({ assignees: [{ member_id: ids.ana }, { member_id: ids.ana }] });
+    const zeroQuantity = line({ quantity: 0 });
+    const negativeService = { ...line({}), inputs: { ...line({}).inputs, service: -1 } };
+    for (const split of [dup, zeroQuantity, negativeService]) {
+      expect(ClientEvent.safeParse(withSplit(split)).success).toBe(false);
+    }
   });
 
   it('rejects a duplicate participant and a negative weight', () => {

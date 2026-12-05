@@ -1,0 +1,25 @@
+{
+  "base_currency": "GBP",
+  "draft": {
+    "currency": "GBP",
+    "items": [
+      {
+        "name": "Sandwich",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 450
+      },
+      {
+        "name": "Crisps",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 120
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 150,
+    "total_minor": 420
+  },
+  "warnings": ["item_negative_as_discount"]
+}

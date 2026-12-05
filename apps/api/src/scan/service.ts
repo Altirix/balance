@@ -1,0 +1,287 @@
+import { randomBytes } from 'node:crypto';
+import type { ScanDraft, ScanFailureReason, ScanWarning } from '@balance/schema';
+import type { LimitsConfig } from '../config';
+import { createRateLimiter } from '../security/rate-limit';
+import type { ScanRuntimeConfig } from './config';
+import { buildDraft, parseModelOutput } from './output';
+import { ScanRuntimeError, type ScanImage, type ScanRuntime } from './runtime';
+
+/** Seconds in the window of the daily group quota. */
+const DAY_SECONDS = 86_400;
+
+/** Longest time between two sweeps of expired jobs, in milliseconds. */
+const MAX_SWEEP_MS = 30_000;
+
+/** Why a new scan is refused now. */
+export interface ScanRefusal {
+  ok: false;
+  /** `busy`: the queue or the job table is full. `quota`: the group used its scans of the day. */
+  reason: 'busy' | 'quota';
+  retryAfterSeconds: number;
+}
+
+/** What `read` returns for a job of the group. */
+export type ScanJobView =
+  | { status: 'queued' | 'running' }
+  | { status: 'done'; draft: ScanDraft; warnings: ScanWarning[] }
+  | { status: 'failed'; reason: ScanFailureReason };
+
+/** Counts for tests and for the operator. They hold no data of any job. */
+export interface ScanStats {
+  /** Jobs held in memory, all states. */
+  jobs: number;
+  queued: number;
+  running: number;
+  /** Jobs that still hold their image. Never more than `queued + running`. */
+  images: number;
+  /** Jobs that hold a finished result that no one has read yet. */
+  results: number;
+}
+
+/** Options of `createScanService`. */
+export interface ScanServiceOptions {
+  runtime: ScanRuntime;
+  settings: Pick<ScanRuntimeConfig, 'timeoutMs' | 'concurrency' | 'queueLength'>;
+  /** The `scan` section of the limits. */
+  limits: LimitsConfig['scan'];
+  /** Cap of keys in the quota map (`rate.maxTrackedKeys`). */
+  maxTrackedKeys: number;
+  /** Clock in milliseconds. For tests. */
+  now?: () => number;
+  /**
+   * Called with a reason code when a job fails. The code is the only argument: no image, no
+   * answer of the model. The main file logs it.
+   */
+  onFailure?: (reason: ScanFailureReason) => void;
+  /**
+   * Switch for tests and the e2e harness. When it returns false, the scan acts as if it were off.
+   * Left out: always on.
+   */
+  enabled?: () => boolean;
+}
+
+/**
+ * The scan queue and job table (M5-01, M5-03). Memory only, in this process: nothing here is
+ * written to the database, to object storage, or to a log. A job holds its image while it is
+ * queued or running, and the draft after that. The image is dropped as soon as the inference
+ * ends. A finished job is dropped at its first read, and every job is dropped `jobTtlSeconds`
+ * after it was made. Because jobs are in memory, a second API process does not know the jobs of
+ * the first: run one API process, or route one client to one process (deploy/README.md).
+ */
+export interface ScanService {
+  /** True when the scan is on. Routes answer 404 when it is not. */
+  enabled(): boolean;
+  /**
+   * Would a new scan of this group be refused now? No side effect. For an early refusal before the
+   * image body is read. `submit` decides for real.
+   */
+  admission(groupId: string): ScanRefusal | null;
+  /**
+   * Takes one scan of the group quota and queues the image, in one synchronous step. Returns the
+   * job ID, or the refusal (and uses no quota).
+   */
+  submit(
+    groupId: string,
+    baseCurrency: string,
+    image: ScanImage,
+  ): { ok: true; jobId: string } | ScanRefusal;
+  /**
+   * The state of a job of this group, or null (no such job, another group's job, or expired). A
+   * finished job (`done` or `failed`) is deleted by this read: the next read gets null.
+   */
+  read(groupId: string, jobId: string): ScanJobView | null;
+  /** Drops the jobs that are past their time limit. Also runs on a timer. */
+  sweep(): void;
+  stats(): ScanStats;
+  /** Stops the timer, aborts running jobs, and drops every job. */
+  close(): void;
+}
+
+interface Job {
+  readonly id: string;
+  readonly groupId: string;
+  readonly baseCurrency: string;
+  readonly expiresAt: number;
+  state: 'queued' | 'running' | 'done' | 'failed';
+  image: ScanImage | null;
+  controller: AbortController | null;
+  result: { draft: ScanDraft; warnings: ScanWarning[] } | null;
+  reason: ScanFailureReason | null;
+}
+
+/** Builds the scan service. Call `close` on shutdown. */
+export function createScanService(options: ScanServiceOptions): ScanService {
+  const { runtime, settings, limits } = options;
+  const now = options.now ?? (() => Date.now());
+  const quota = createRateLimiter({
+    budget: { max: limits.perGroupPerDay, windowSeconds: DAY_SECONDS },
+    maxKeys: options.maxTrackedKeys,
+    now,
+  });
+  const jobs = new Map<string, Job>();
+  const queue: Job[] = [];
+  let running = 0;
+  let closed = false;
+
+  /** Removes a job and everything it holds. A running job is aborted. */
+  function drop(job: Job): void {
+    jobs.delete(job.id);
+    const at = queue.indexOf(job);
+    if (at >= 0) queue.splice(at, 1);
+    job.image = null;
+    job.result = null;
+    job.controller?.abort();
+  }
+
+  function sweep(): void {
+    const t = now();
+    for (const job of [...jobs.values()]) if (job.expiresAt <= t) drop(job);
+  }
+
+  function refusal(): ScanRefusal | null {
+    // The queue is full when every place runs and every waiting place is taken.
+    const full = running >= settings.concurrency && queue.length >= settings.queueLength;
+    if (full || jobs.size >= limits.maxRetainedJobs) {
+      return { ok: false, reason: 'busy', retryAfterSeconds: limits.queueRetrySeconds };
+    }
+    return null;
+  }
+
+  function finish(job: Job, result: Job['result'], reason: ScanFailureReason | null): void {
+    // A job that was dropped meanwhile (time limit, close) is not brought back.
+    if (jobs.get(job.id) !== job) return;
+    job.state = reason === null ? 'done' : 'failed';
+    job.result = result;
+    job.reason = reason;
+    if (reason !== null) {
+      options.onFailure?.(reason);
+      // The GPU did no work when the runtime was not reached: give the scan back.
+      if (reason === 'runtime_unavailable') quota.refund(job.groupId);
+    }
+  }
+
+  async function run(job: Job): Promise<void> {
+    job.state = 'running';
+    running += 1;
+    const controller = new AbortController();
+    job.controller = controller;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, settings.timeoutMs);
+    try {
+      const image = job.image;
+      if (image === null) throw new ScanRuntimeError('internal');
+      // A runtime that ignores the abort signal must not hold the job: race it with the signal.
+      const aborted = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener('abort', () => reject(new Error('aborted')), {
+          once: true,
+        });
+      });
+      aborted.catch(() => undefined);
+      const answer = await Promise.race([runtime.infer(image, controller.signal), aborted]);
+      const output = parseModelOutput(answer);
+      const built = output === null ? null : buildDraft(output, job.baseCurrency);
+      if (built === null) finish(job, null, 'bad_output');
+      else finish(job, built, null);
+    } catch (err) {
+      const reason: ScanFailureReason = timedOut
+        ? 'timeout'
+        : err instanceof ScanRuntimeError
+          ? err.reason
+          : 'internal';
+      finish(job, null, reason);
+    } finally {
+      clearTimeout(timer);
+      // The image is dropped as soon as the inference ends, whatever the outcome.
+      job.image = null;
+      job.controller = null;
+      running -= 1;
+      pump();
+    }
+  }
+
+  function pump(): void {
+    while (!closed && running < settings.concurrency) {
+      const next = queue.shift();
+      if (next === undefined) return;
+      void run(next);
+    }
+  }
+
+  const timer = setInterval(
+    sweep,
+    Math.min(MAX_SWEEP_MS, Math.max(1_000, (limits.jobTtlSeconds * 1000) / 2)),
+  );
+  timer.unref();
+
+  return {
+    enabled: () => !closed && (options.enabled?.() ?? true),
+
+    admission(groupId) {
+      sweep();
+      const busy = refusal();
+      if (busy !== null) return busy;
+      const q = quota.check(groupId);
+      if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
+      return null;
+    },
+
+    submit(groupId, baseCurrency, image) {
+      sweep();
+      const busy = refusal();
+      if (busy !== null) return busy;
+      const q = quota.take(groupId);
+      if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
+      const job: Job = {
+        id: randomBytes(16).toString('base64url'),
+        groupId,
+        baseCurrency,
+        expiresAt: now() + limits.jobTtlSeconds * 1000,
+        state: 'queued',
+        image,
+        controller: null,
+        result: null,
+        reason: null,
+      };
+      jobs.set(job.id, job);
+      queue.push(job);
+      pump();
+      return { ok: true, jobId: job.id };
+    },
+
+    read(groupId, jobId) {
+      sweep();
+      const job = jobs.get(jobId);
+      if (job === undefined || job.groupId !== groupId) return null;
+      if (job.state === 'queued' || job.state === 'running') return { status: job.state };
+      // The first read of a finished job takes its data out of memory.
+      const view: ScanJobView =
+        job.state === 'done' && job.result !== null
+          ? { status: 'done', draft: job.result.draft, warnings: job.result.warnings }
+          : { status: 'failed', reason: job.reason ?? 'internal' };
+      drop(job);
+      return view;
+    },
+
+    sweep,
+
+    stats() {
+      sweep();
+      let images = 0;
+      let results = 0;
+      for (const job of jobs.values()) {
+        if (job.image !== null) images += 1;
+        if (job.result !== null) results += 1;
+      }
+      return { jobs: jobs.size, queued: queue.length, running, images, results };
+    },
+
+    close() {
+      closed = true;
+      clearInterval(timer);
+      for (const job of [...jobs.values()]) drop(job);
+    },
+  };
+}

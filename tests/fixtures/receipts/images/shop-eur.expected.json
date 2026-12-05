@@ -1,0 +1,30 @@
+{
+  "base_currency": "EUR",
+  "draft": {
+    "currency": "EUR",
+    "items": [
+      {
+        "name": "Milk 1L",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 119
+      },
+      {
+        "name": "Bread",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 245
+      },
+      {
+        "name": "Apples",
+        "quantity": 1,
+        "unit_minor": null,
+        "line_minor": 310
+      }
+    ],
+    "tax_minor": 47,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": 721
+  }
+}

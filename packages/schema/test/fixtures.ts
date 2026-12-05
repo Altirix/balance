@@ -206,6 +206,27 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
     },
     'expense.deleted': { entity_type: 'expense', valid: {}, invalid: [{ reason: 'x' }] },
     'expense.restored': { entity_type: 'expense', valid: {}, invalid: [null] },
+    'expense.items_assigned': {
+      entity_type: 'expense',
+      valid: {
+        assignments: [
+          { item_id: ids.item1, member_id: ids.ana, weight: 1 },
+          { item_id: ids.item1, member_id: ids.ben, weight: 0 },
+          { item_id: ids.item2, member_id: ids.ana, weight: 2 },
+        ],
+      },
+      invalid: [
+        { assignments: [] },
+        { assignments: [{ item_id: ids.item1, member_id: ids.ana, weight: -1 }] },
+        { assignments: [{ item_id: ids.item1, member_id: ids.ana }] },
+        {
+          assignments: [
+            { item_id: ids.item1, member_id: ids.ana, weight: 1 },
+            { item_id: ids.item1, member_id: ids.ana, weight: 0 },
+          ],
+        },
+      ],
+    },
     'settlement.created': {
       entity_type: 'settlement',
       valid: settlementState,

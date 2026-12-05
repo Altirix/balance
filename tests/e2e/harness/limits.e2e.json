@@ -20,5 +20,12 @@
     "maxPerIp": 1000,
     "maxPerInstance": 1000,
     "openPerIp": { "max": 100000, "windowSeconds": 60 }
+  },
+  "scan": {
+    "_doc": "Loose scan limits. The scan itself is off until a test turns it on (POST /scan on the control server).",
+    "perGroupPerDay": 1000,
+    "perIp": { "max": 100000, "windowSeconds": 60 },
+    "maxInFlight": 50,
+    "maxInFlightPerIp": 50
   }
 }

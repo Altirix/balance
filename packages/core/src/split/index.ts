@@ -21,9 +21,12 @@ export { SPLIT_HANDLERS } from './registry';
 export { computeShares } from './compute';
 export { splitAmongPayers, validatePayerLines } from './payers';
 export {
+  itemAssignmentIssue,
   itemShares,
   itemSplitPreview,
+  openReceiptError,
   type ItemAmounts,
+  type ItemAssignmentIssue,
   type ItemMemberBreakdown,
   type ItemSplitInputs,
   type ItemSplitPreview,

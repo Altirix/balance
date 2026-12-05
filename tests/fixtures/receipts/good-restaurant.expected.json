@@ -1,0 +1,31 @@
+{
+  "base_currency": "USD",
+  "draft": {
+    "currency": "USD",
+    "items": [
+      {
+        "name": "Pasta",
+        "quantity": 1,
+        "unit_minor": 1450,
+        "line_minor": 1450
+      },
+      {
+        "name": "Steak",
+        "quantity": 1,
+        "unit_minor": 1600,
+        "line_minor": 1600
+      },
+      {
+        "name": "Lemonade",
+        "quantity": 2,
+        "unit_minor": 420,
+        "line_minor": 840
+      }
+    ],
+    "tax_minor": 0,
+    "tip_minor": 400,
+    "discount_minor": 300,
+    "total_minor": 3990
+  },
+  "warnings": []
+}

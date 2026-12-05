@@ -23,11 +23,24 @@ export interface ItemAmounts {
   readonly discount: number;
   /** Part of the tax. Always 0 when the tax is included in the prices. */
   readonly tax: number;
+  /** Part of the service charge (M5-04). 0 when the receipt has none. */
+  readonly service: number;
   /** Part of the tip. */
   readonly tip: number;
-  /** items + discount + tax + tip. */
+  /** items + discount + tax + service + tip. */
   readonly total: number;
 }
+
+/**
+ * Why the assignment of an item split is not complete (M5-04, M5-05). An item split with one of
+ * these is an open receipt: it is stored, but its shares equal its payer lines, so it does not
+ * count in balances until every line has a member (I21).
+ * - `ITEM_UNASSIGNED`: a line has no assignee.
+ * - `ITEM_WEIGHT_SUM_ZERO`: the assignee weights of a line sum to 0.
+ * - `ITEM_SUBTOTAL_NEGATIVE`: a member has only discount lines, so their item subtotal is below 0.
+ */
+export type ItemAssignmentIssue =
+  'ITEM_UNASSIGNED' | 'ITEM_WEIGHT_SUM_ZERO' | 'ITEM_SUBTOTAL_NEGATIVE';
 
 /** What one member owes on an item split, part by part (section 3.3 table). */
 export interface ItemMemberBreakdown extends ItemAmounts {
@@ -42,8 +55,13 @@ export interface ItemSplitPreview {
   readonly unassignedItemIds: ItemId[];
   /** Parts of the receipt that no member carries yet. All 0 when every line is assigned. */
   readonly unassigned: ItemAmounts;
-  /** The whole receipt: sum(prices), -discount, tax (0 if included), tip, and the total (I14). */
+  /**
+   * The whole receipt: sum(prices), -discount, tax (0 if included), service, tip, and the total
+   * (I14).
+   */
   readonly receipt: ItemAmounts;
+  /** The first assignment issue in input order, or null when every line is assigned and valid. */
+  readonly assignmentIssue: ItemAssignmentIssue | null;
   /**
    * The SplitError code that saving these inputs with amount `receipt.total` gives, or null.
    * Save is possible only when this is null.
@@ -58,6 +76,8 @@ interface Breakdown {
   readonly unassigned: { readonly itemId: ItemId; readonly reason: UnassignedReason }[];
   readonly unassignedAmounts: ItemAmounts;
   readonly receipt: ItemAmounts;
+  /** First member, in member ID order, whose item subtotal is below 0. */
+  readonly negativeMember: MemberId | null;
 }
 
 /**
@@ -87,23 +107,41 @@ function noNegativeZero(value: number): number {
   return value === 0 ? 0 : value;
 }
 
-function amounts(items: number, discount: number, tax: number, tip: number): ItemAmounts {
-  return { items, discount, tax, tip, total: items + discount + tax + tip };
+function amounts(
+  items: number,
+  discount: number,
+  tax: number,
+  service: number,
+  tip: number,
+): ItemAmounts {
+  return { items, discount, tax, service, tip, total: items + discount + tax + service + tip };
+}
+
+/** Throws MONEY_OUT_OF_RANGE when a bigint sum leaves the money range. */
+function assertSumInRange(sum: bigint, what: string): void {
+  if (sum > BigInt(MONEY_MAX_ABS) || sum < -BigInt(MONEY_MAX_ABS)) {
+    throw new SplitError('MONEY_OUT_OF_RANGE', `${what} sum to ${sum}, outside ${MONEY_MAX_ABS}`);
+  }
 }
 
 /**
  * Section 3 steps 1 to 3 without the save rules. Throws SplitError on malformed input.
  * Unassigned lines go to one extra allocation key, so parts always sum to the receipt.
+ * A negative price is a discount line: it lowers the subtotal of its assignees (M5-04).
+ * Proportional lines use max(0, s(m)) as weights, so a member whose subtotal is below 0 (an
+ * assignment issue) gets none of them; the save rules refuse that state.
  */
 function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null): Breakdown {
   const { items, discount, tax, tax_included: taxIncluded, tip } = inputs;
+  const service = inputs.service ?? 0;
   assertReceiptAmount(discount, 'discount');
   assertReceiptAmount(tax, 'tax');
+  assertReceiptAmount(service, 'service charge');
   assertReceiptAmount(tip, 'tip');
 
   const subtotals = new Map<string, number>();
   for (const item of items) {
-    assertReceiptAmount(item.price, `price of ${item.item_id}`);
+    assertMinorAmount(item.price, `price of ${item.item_id}`);
     const ids = item.assignees.map((a) => a.member_id);
     if (context === null) assertNoDuplicates(ids, item.item_id);
     else assertMembers(ids, context, `assignee of ${item.item_id}`);
@@ -119,15 +157,12 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
       subtotals.set(a.member_id, 0);
     }
   }
+  // Positive and negative lines each stay in range, so every partial sum is a safe integer.
+  assertSumInRange(exactSum(items.map((i) => Math.max(i.price, 0))), 'item prices');
+  assertSumInRange(exactSum(items.map((i) => Math.min(i.price, 0))), 'discount lines');
   const itemsSum = exactSum(items.map((i) => i.price));
-  if (itemsSum > BigInt(MONEY_MAX_ABS)) {
-    throw new SplitError(
-      'MONEY_OUT_OF_RANGE',
-      `item prices sum to ${itemsSum}, above ${MONEY_MAX_ABS}`,
-    );
-  }
 
-  // Step 1: each assigned line, allocate(price, assignees, weights). Every sum is <= itemsSum.
+  // Step 1: each assigned line, allocate(price, assignees, weights). A negative price mirrors.
   const unassigned: { itemId: ItemId; reason: UnassignedReason }[] = [];
   let unassignedItems = 0;
   for (const item of items) {
@@ -143,10 +178,12 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     ids.forEach((id, i) => subtotals.set(id, (subtotals.get(id) ?? 0) + (parts[i] as number)));
   }
 
-  // Steps 2 and 3: discount, tax (when not included) and tip, each its own allocate() over s(m).
+  // Steps 2 and 3: discount, tax (when not included), service, and tip, each its own allocate()
+  // over s(m).
   const memberIds = [...subtotals.keys()].sort(compareMemberIds);
   const keys = [...memberIds];
-  const weights = memberIds.map((id) => subtotals.get(id) ?? 0);
+  const itemParts = memberIds.map((id) => subtotals.get(id) ?? 0);
+  const weights = itemParts.map((v) => Math.max(v, 0));
   if (unassignedItems > 0) {
     keys.push(UNASSIGNED_KEY);
     weights.push(unassignedItems);
@@ -159,40 +196,48 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   };
   const discountParts = spread(0 - discount);
   const taxParts = spread(taxAdded);
+  const serviceParts = spread(service);
   const tipParts = spread(tip);
 
   const members = memberIds.map((id, i) => ({
     member_id: id as MemberId,
     ...amounts(
-      weights[i] as number,
-      discountParts[i] as number,
+      itemParts[i] as number,
+      noNegativeZero(discountParts[i] as number),
       taxParts[i] as number,
+      serviceParts[i] as number,
       tipParts[i] as number,
     ),
   }));
-  // The rest of each line stays with the unassigned part. Values are safe integers (<= 3 x max).
+  // The rest of each line stays with the unassigned part. Values are safe integers (<= 5 x max).
   const carried = (parts: readonly number[]): number =>
     Number(exactSum(parts.slice(0, memberIds.length)));
-  const receipt = amounts(Number(itemsSum), 0 - discount, taxAdded, tip);
+  const receipt = amounts(Number(itemsSum), noNegativeZero(0 - discount), taxAdded, service, tip);
   const unassignedAmounts = amounts(
-    unassignedItems,
+    Number(itemsSum - exactSum(itemParts)),
     noNegativeZero(receipt.discount - carried(discountParts)),
     receipt.tax - carried(taxParts),
+    receipt.service - carried(serviceParts),
     receipt.tip - carried(tipParts),
   );
-  return { members, unassigned, unassignedAmounts, receipt };
+  const negativeIndex = itemParts.findIndex((v) => v < 0);
+  const negativeMember = negativeIndex < 0 ? null : (memberIds[negativeIndex] as MemberId);
+  return { members, unassigned, unassignedAmounts, receipt, negativeMember };
 }
 
-/** Applies the save rules of section 3 to a breakdown. Throws SplitError. */
-function assertSavable(total: number, inputs: ItemSplitInputs, b: Breakdown): void {
+/** The assignment issue of a breakdown (see `ItemAssignmentIssue`), or null. */
+function assignmentIssueOf(b: Breakdown): ItemAssignmentIssue | null {
   const first = b.unassigned[0];
-  if (first !== undefined) {
-    const message =
-      first.reason === 'ITEM_UNASSIGNED'
-        ? `item ${first.itemId} has no assignee`
-        : `assignee weights of item ${first.itemId} sum to 0`;
-    throw new SplitError(first.reason, message);
-  }
+  if (first !== undefined) return first.reason;
+  return b.negativeMember === null ? null : 'ITEM_SUBTOTAL_NEGATIVE';
+}
+
+/**
+ * The receipt rules of section 3 that do not depend on who has which line: the receipt has lines,
+ * a total above 0 that equals the sum (I14), an item sum above 0, and a discount of at most the
+ * item sum. An open receipt (I21) must pass them too. Throws SplitError.
+ */
+function assertReceiptRules(total: number, inputs: ItemSplitInputs, b: Breakdown): void {
   if (inputs.items.length === 0) {
     throw new SplitError('NO_ASSIGNED_ITEMS', 'the receipt has no items');
   }
@@ -205,11 +250,11 @@ function assertSavable(total: number, inputs: ItemSplitInputs, b: Breakdown): vo
   if (b.receipt.total !== total) {
     throw new SplitError(
       'RECEIPT_TOTAL_MISMATCH',
-      `items - discount + tax + tip = ${b.receipt.total}, not ${total} (I14)`,
+      `items - discount + tax + service + tip = ${b.receipt.total}, not ${total} (I14)`,
     );
   }
-  if (b.receipt.items === 0) {
-    throw new SplitError('NO_ASSIGNED_ITEMS', 'all item subtotals are 0');
+  if (b.receipt.items <= 0) {
+    throw new SplitError('NO_ASSIGNED_ITEMS', `the item sum ${b.receipt.items} is not above 0`);
   }
   if (inputs.discount > b.receipt.items) {
     throw new SplitError(
@@ -219,9 +264,29 @@ function assertSavable(total: number, inputs: ItemSplitInputs, b: Breakdown): vo
   }
 }
 
+/** Applies the save rules of section 3 to a breakdown. Throws SplitError. */
+function assertSavable(total: number, inputs: ItemSplitInputs, b: Breakdown): void {
+  const first = b.unassigned[0];
+  if (first !== undefined) {
+    const message =
+      first.reason === 'ITEM_UNASSIGNED'
+        ? `item ${first.itemId} has no assignee`
+        : `assignee weights of item ${first.itemId} sum to 0`;
+    throw new SplitError(first.reason, message);
+  }
+  assertReceiptRules(total, inputs, b);
+  if (b.negativeMember !== null) {
+    throw new SplitError(
+      'ITEM_SUBTOTAL_NEGATIVE',
+      `the item subtotal of ${b.negativeMember} is below 0; assign a discount line with an item`,
+      b.negativeMember,
+    );
+  }
+}
+
 /**
  * Item split (section 3, D21). Each line: allocate(price, assignees, weights). Then discount,
- * tax (when not included) and tip each: allocate(amount, members, item subtotals s(m)).
+ * tax (when not included), service, and tip each: allocate(amount, members, item subtotals s(m)).
  * Ties go to the lowest member ID (D10, G5). Returns one line for each assignee.
  */
 export const itemShares: SplitHandler<'item'> = (total, inputs, context) => {
@@ -260,6 +325,30 @@ export function itemSplitPreview(
     unassignedItemIds: b.unassigned.map((u) => u.itemId),
     unassigned: b.unassignedAmounts,
     receipt: b.receipt,
+    assignmentIssue: assignmentIssueOf(b),
     saveError,
   };
+}
+
+/**
+ * The assignment issue of an item split, or null when every line has a member and no member's
+ * item subtotal is below 0 (M5-05). An item split with an issue is an open receipt (I21).
+ * Throws SplitError only for malformed input (bad amounts, weights, or duplicate assignees).
+ */
+export function itemAssignmentIssue(inputs: ItemSplitInputs): ItemAssignmentIssue | null {
+  return assignmentIssueOf(breakdown(inputs, null));
+}
+
+/**
+ * Checks the receipt rules of an open receipt (I21): the rules of section 3 that do not depend on
+ * the assignment. Returns the SplitError code, or null when they hold.
+ */
+export function openReceiptError(total: number, inputs: ItemSplitInputs): SplitErrorCode | null {
+  try {
+    assertReceiptRules(total, inputs, breakdown(inputs, null));
+    return null;
+  } catch (error) {
+    if (!(error instanceof SplitError)) throw error;
+    return error.code;
+  }
 }
