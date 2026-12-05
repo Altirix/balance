@@ -348,6 +348,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 | `API_ACK_NO_PROXY` | false | Needed when `API_HOST` is not loopback and no proxy hop is trusted. Else start fails. |
 | `CORS_ALLOWED_ORIGINS` | not supported | Start fails if it is set. The app and the API share one origin. |
 | `LOG_LEVEL`, `APP_VERSION` | `info`, `0.0.0` | Logging and the `/healthz` version |
+| `GROUP_CREATION` | `open` | `open` or `operator`. Start fails for any other value. With `operator`, `POST /v1/groups` answers 403 `group_creation_closed` (D34). |
 
 ### 5.6 Routes
 
@@ -356,7 +357,8 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 | Method | Path | Purpose | Auth and budget |
 |---|---|---|---|
 | GET | `/healthz` | Liveness and version | None |
-| POST | `/groups` | Create a group. Body holds `group.created`. The server stores the token hash. | New token, `groupCreate` per IP, `groupCreateGlobal` |
+| POST | `/groups` | Create a group. Body holds `group.created`. The server stores the token hash. With `GROUP_CREATION=operator` it answers 403 `group_creation_closed` before it reads the token or spends a budget. | New token, `groupCreate` per IP, `groupCreateGlobal` |
+| GET | `/instance` | Public setting `group_creation`: `open` or `operator` (D34). The app reads it on the landing screen. | None, no budget |
 | GET | `/groups/{id}` | Name, base currency, time zone, head seq, PIN set, `deletion_planned_on` | Token, grant |
 | POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event id. A result for each event. | Token, grant, push budget |
 | GET | `/groups/{id}/events?after=&limit=` | Pull up to 500 events after the cursor. Returns `next`, `has_more`. | Token, grant, pull budget |
@@ -401,6 +403,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | 400 | Invalid JSON or request | Bug. Do not retry. |
 | 401 `unauthorized` | Uniform auth failure | Hold the outbox. Show the paste field for a new link. |
 | 403 `pin_required` | Valid token, no valid grant | Ask for the PIN |
+| 403 `group_creation_closed` | `POST /groups` on a server with `GROUP_CREATION=operator` (D34). Also a restore or an import that makes a new group. | Show "New groups are created by the person who runs this server." Do not retry. |
 | 408 `attachment_timeout`, `scan_image_timeout` | Body slower than its deadline | Retry with backoff |
 | 409 `group_exists`, `token_in_use`, `attachment_conflict` | Id or token already used | Bug, or a new id |
 | 410 `group_deleted` | Group deleted (section 10) | Clear the group on this device |
@@ -425,6 +428,27 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | `RATE_MISMATCH`, `RATE_UNAVAILABLE` | Provider rate claim does not match the server table, or the table has no final rate yet | Drop a `*.rate_confirmed` and plan again after the next refresh. For an edit, the member picks a manual rate. |
 | `BATCH_OPEN_LIMIT` | `quota.maxOpenBatchesPerGroup` open import batches | Finish or roll back an open import |
 | `BATCH_SIZE_LIMIT`, `BATCH_INVALID` | Import batch breaks a rule: count, bytes, sender, content, closed | Close with `batch.rolled_back` and plan again |
+
+### 5.8 Operator tool (`balance-admin`)
+
+A command-line tool in `apps/api/src/admin`. It is not part of the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API, opens one short connection, and exits. The image has no build step, so it runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`.
+
+| Command | What it does | Where the work happens |
+|---|---|---|
+| `groups list` | One row per group. Sorts by created date, last member activity, event bytes, or event count. | One page query on `groups` with a limit, in pages of 200. Name, newest event, and file totals are index probes for the page only. Member and expense counts are `distinct on` over lifecycle events of the page. |
+| `groups show <id>` | The same fields, member names, currencies, counts by event type, open import batches. `--events N` prints stored JSON. | Queries for one group. |
+| `groups create` | Makes a group and prints the join link once. | `createGroupWithEvents`, the function behind `POST /v1/groups`, with the same request check and the instance caps. |
+| `groups delete <id> --yes` | Deletes a group like a member delete. | `deleteGroupByOperator`, then `finishGroupPurge`. Both live in `db/group-delete.ts` with the member path. |
+| `stats` | Totals against the caps, groups per month. | Four aggregate queries. |
+
+Notes:
+
+- The group name is not a column that follows renames. `groups.name` is the name at creation. The tool reads the payload of the newest `group.created` or `group.updated` event of the group, one index probe each, and falls back to the column.
+- Member and expense counts come from the newest lifecycle event of each entity. Rollbacks are not applied, because that needs the full projection. The counts are for an overview.
+- `last activity` filters and sorts use `groups.last_activity_at`, the clock of the inactive group rule. The `LAST EVENT` column is the newest event of any author.
+- Delete shares `markGroupDeleted` and `finishGroupPurge` with the member route and the worker. The operator path takes the same row lock and writes the same mark, tombstone, and notice. The tombstone holds hashes only, so there is no actor field and nothing to record. The in-memory scan jobs of the API process are not dropped, because the tool runs in another process. They end by their own time limit.
+- Output never holds a token, grant, or PIN hash. A failed query prints the error class and SQLSTATE only.
+- Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration, 4 not found, 5 `--yes` missing, 6 refused by a cap.
 
 ## 6. apps/worker
 

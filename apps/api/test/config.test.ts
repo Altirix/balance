@@ -31,7 +31,9 @@ describe('loadConfig', () => {
       expect.unreachable();
     } catch (err) {
       expect(err).toBeInstanceOf(ConfigError);
-      expect((err as ConfigError).issues).toEqual(['GROUP_CREATION must be one of: open, operator']);
+      expect((err as ConfigError).issues).toEqual([
+        'GROUP_CREATION must be one of: open, operator',
+      ]);
     }
   });
 

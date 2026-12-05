@@ -265,7 +265,7 @@ describe('groups show', () => {
   it('counts open import batches', async () => {
     const { a } = await fixture();
     const batchId = newId();
-    const staged = { ...memberAdded(a.id, 'Staged'), batch_id: batchId };
+    const staged = { ...memberAdded(a.id, 'Staged'), batch_id: batchId as never };
     const out = await appendEvents(t.db, a.id, [staged], { loader, caller: SERVER_CALLER });
     expect(out.accepted).toBe(true);
     const j = JSON.parse((await run(['groups', 'show', a.id, '--json'])).out) as {
@@ -436,7 +436,7 @@ describe('groups create', () => {
         ],
         '--name is required',
       ],
-      [[...base.slice(0, 5), 'ZZZ', ...base.slice(6)], 'Invalid group'],
+      [[...base.slice(0, 5), 'EU', ...base.slice(6)], 'Invalid group'],
       [[...base.slice(0, 3), '', ...base.slice(4)], 'Invalid group'],
       [[...base, '--time-zone', 'Mars/Base'], 'Invalid group'],
       [[...base.slice(0, -2), '--base-url', 'ftp://x'], '--base-url'],

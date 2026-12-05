@@ -3,6 +3,7 @@ import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { saveGroup, toStoredEvent } from '../src/group/local';
+import { resetGroupCreation } from '../src/features/instance';
 import { resetSyncStatus } from '../src/state/sync-status';
 
 export const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
@@ -12,6 +13,7 @@ export async function resetAll(): Promise<void> {
   const db = getDb();
   await Promise.all(db.tables.map((table) => table.clear()));
   resetSyncStatus();
+  resetGroupCreation();
   window.history.replaceState(null, '', '/');
 }
 
