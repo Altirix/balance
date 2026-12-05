@@ -58,6 +58,8 @@ async function newPhone(browser: Browser, appUrl: string, startDay: string): Pro
 interface ShotOptions {
   /** Scroll the page to this text first (it lands just under the header). */
   scrollTo?: string | RegExp;
+  /** Space above the scrolled-to text, in CSS pixels (the header is 56 high). Default 130. */
+  offset?: number;
   /** Hide the round add button, which would cover text in a list. */
   hideAddButton?: boolean;
   /** The sync pill text to wait for (the start of the text). */
@@ -74,14 +76,20 @@ async function shot(page: Page, name: string, options: ShotOptions = {}): Promis
   if (options.scrollTo !== undefined) {
     const heading = page.getByText(options.scrollTo, { exact: true }).first();
     const top = await heading.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-    await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, top - 130));
+    await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, top - (options.offset ?? 130)));
   }
   // Setting the style through the DOM is allowed by the strict CSP of the app.
   const button = page.locator('.fab');
-  if (options.hideAddButton) await button.evaluate((el) => (el.style.display = 'none'));
+  if (options.hideAddButton)
+    await button.evaluateAll((els) =>
+      els.forEach((el) => ((el as HTMLElement).style.display = 'none')),
+    );
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(OUT, `${name}.png`), animations: 'disabled' });
-  if (options.hideAddButton) await button.evaluate((el) => (el.style.display = ''));
+  if (options.hideAddButton)
+    await button.evaluateAll((els) =>
+      els.forEach((el) => ((el as HTMLElement).style.display = '')),
+    );
 }
 
 async function seedRates(days: Record<string, Record<string, string>>): Promise<void> {
@@ -380,7 +388,7 @@ test('README screenshots', async ({ browser }) => {
   // Settle up: the fewest transfers, with what is left after this payment.
   await page.getByRole('link', { name: 'Settle up' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
-  await shot(page, '04-settle-up', { scrollTo: 'Currency of the payment' });
+  await shot(page, '04-settle-up', { scrollTo: 'Amount to pay', offset: 64 });
 
   // Pay links with a part payment of 100.00, then Marta marks it as paid.
   await openTab(page, 'Balances');
@@ -462,5 +470,8 @@ test('README screenshots', async ({ browser }) => {
     await flat.page.getByRole('button', { name: 'Save recurring bill' }).click();
     await expect(flat.page.getByText(`The recurring bill ${bill.title} was saved.`)).toBeVisible();
   }
+  await openTab(flat.page, 'More');
+  await flat.page.getByRole('link', { name: 'Recurring bills' }).click();
+  await expect(flat.page.getByRole('heading', { level: 1, name: 'Recurring bills' })).toBeVisible();
   await shot(flat.page, '12-recurring', { hideAddButton: true });
 });
