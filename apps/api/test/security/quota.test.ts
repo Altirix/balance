@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newId } from '@balance/schema';
+import { EVENT_ROW_OVERHEAD_BYTES, newId, PAYLOAD_STORAGE_RATIO } from '@balance/schema';
 import { groups, events } from '../../src/db/schema/index';
 import { eventStorageBytes } from '../../src/security/quota';
 import { groupCreated, memberAdded, CREATOR, openTestDb, type TestDb } from '../db/helpers';
@@ -136,5 +136,16 @@ describe('group quota', () => {
     const again = await push(app, g, [e]);
     expect(again.status).toBe(200);
     expect((await push(app, g, [oneMember(g, 'M2')])).status).toBe(413);
+  });
+});
+
+describe('event byte count', () => {
+  it('uses the shared ratio and row overhead of @balance/schema', () => {
+    const payload = { name: 'x'.repeat(300) };
+    const json = Buffer.byteLength(JSON.stringify(payload), 'utf8');
+    const [num, den] = PAYLOAD_STORAGE_RATIO;
+    expect(eventStorageBytes(payload)).toBe(
+      Math.ceil((json * num) / den) + EVENT_ROW_OVERHEAD_BYTES,
+    );
   });
 });

@@ -1,0 +1,129 @@
+import { ScanWarning } from '@balance/schema';
+import { SCAN_DRAFT_STORAGE_PREFIX, SCAN_DRAFT_VERSION } from './constants';
+import type { LineKind, LineWarningCode, ReviewLine, ReviewState } from './review';
+
+/*
+ * The review of a scan waits in the session storage of the tab, so a reload or a step back does
+ * not lose a draft that the server gave only once. It holds plain text fields only: never the
+ * image. It ends with the tab, and is removed when the expense is saved or the person discards it.
+ */
+
+const keyOf = (groupId: string): string => `${SCAN_DRAFT_STORAGE_PREFIX}${groupId}`;
+
+function storage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps the review of a group. Storage that is full or blocked is ignored. */
+export function saveReviewDraft(groupId: string, state: ReviewState): void {
+  try {
+    storage()?.setItem(keyOf(groupId), JSON.stringify({ v: SCAN_DRAFT_VERSION, state }));
+  } catch {
+    // The review still works in memory.
+  }
+}
+
+/** Removes the kept review of a group. */
+export function clearReviewDraft(groupId: string): void {
+  try {
+    storage()?.removeItem(keyOf(groupId));
+  } catch {
+    // Nothing to remove.
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === 'string';
+
+function lineOf(value: unknown): ReviewLine | null {
+  if (!isRecord(value)) return null;
+  const { key, kind, name, quantity, price, warnings } = value;
+  if (!isText(key) || !isText(name) || !isText(quantity) || !isText(price)) return null;
+  if (kind !== 'item' && kind !== 'discount') return null;
+  const known: LineWarningCode[] = ['item_price_invalid', 'item_name_missing', 'quantity_not_whole'];
+  const own = Array.isArray(warnings)
+    ? warnings.filter((w): w is LineWarningCode => known.includes(w as LineWarningCode))
+    : [];
+  return { key, kind: kind as LineKind, name, quantity, price, warnings: own };
+}
+
+/**
+ * The kept review of a group, or null. A draft that is not of this version or not the expected
+ * shape is dropped: stored text is not trusted either.
+ */
+export function loadReviewDraft(groupId: string): ReviewState | null {
+  try {
+    const raw = storage()?.getItem(keyOf(groupId));
+    if (raw === null || raw === undefined) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || parsed.v !== SCAN_DRAFT_VERSION || !isRecord(parsed.state)) {
+      return null;
+    }
+    const s = parsed.state;
+    const lines = Array.isArray(s.lines) ? s.lines.map(lineOf) : null;
+    if (lines === null || lines.some((l) => l === null)) return null;
+    const payers = s.payers;
+    if (
+      !isRecord(payers) ||
+      typeof payers.several !== 'boolean' ||
+      (payers.entry !== 'exact' && payers.entry !== 'equal') ||
+      !Array.isArray(payers.included) ||
+      !payers.included.every(isText) ||
+      !isRecord(payers.amounts) ||
+      !Object.values(payers.amounts).every(isText)
+    ) {
+      return null;
+    }
+    if (
+      typeof s.nextKey !== 'number' ||
+      !isText(s.currency) ||
+      !isText(s.tax) ||
+      typeof s.taxIncluded !== 'boolean' ||
+      !isText(s.service) ||
+      !isText(s.tip) ||
+      !isText(s.total) ||
+      !Array.isArray(s.warnings) ||
+      typeof s.scanned !== 'boolean' ||
+      !isText(s.title) ||
+      !isText(s.date) ||
+      !isText(s.categoryId) ||
+      !isText(s.payerId)
+    ) {
+      return null;
+    }
+    return {
+      lines: lines as ReviewLine[],
+      nextKey: s.nextKey,
+      currency: s.currency,
+      tax: s.tax,
+      taxIncluded: s.taxIncluded,
+      service: s.service,
+      tip: s.tip,
+      total: s.total,
+      warnings: s.warnings.flatMap((w) => {
+        const read = ScanWarning.safeParse(w);
+        return read.success ? [read.data] : [];
+      }),
+      scanned: s.scanned,
+      // The photo is not kept with the draft, so the choice is off after a reload.
+      keepPhoto: false,
+      title: s.title,
+      date: s.date,
+      categoryId: s.categoryId,
+      payerId: s.payerId,
+      payers: {
+        several: payers.several,
+        entry: payers.entry,
+        included: payers.included as string[],
+        amounts: payers.amounts as Record<string, string>,
+      },
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,6 +1,11 @@
 import type { Context } from 'hono';
 import type { LimitsConfig } from '../config';
-import { BATCH_TOO_LARGE_CODE, QUOTA_EXCEEDED_CODE } from '@balance/schema';
+import {
+  BATCH_TOO_LARGE_CODE,
+  EVENT_ROW_OVERHEAD_BYTES,
+  PAYLOAD_STORAGE_RATIO,
+  QUOTA_EXCEEDED_CODE,
+} from '@balance/schema';
 import { errorBody } from '../http/errors';
 
 /** Group quota limits from config/limits.json (D25). */
@@ -17,12 +22,11 @@ export { BATCH_TOO_LARGE_CODE, QUOTA_EXCEEDED_CODE };
  * header, about fifteen fixed columns, the payload hash, and the four index entries of an event.
  * The estimate depends only on the event, so the counter never drifts from the sum of the stored
  * events and never goes down. Groups made before this rule were counted with a lower fixed part
- * (256 bytes and the payload at 1) and are not recounted.
+ * (256 bytes and the payload at 1) and are not recounted. The two values live in
+ * `@balance/schema` (`EVENT_ROW_OVERHEAD_BYTES`, `PAYLOAD_STORAGE_RATIO`), because the web import
+ * wizard predicts the same count.
  */
-export const EVENT_ROW_OVERHEAD_BYTES = 400;
-
-/** Counted bytes of a payload: its compact JSON size times this ratio (numerator, denominator). */
-export const PAYLOAD_STORAGE_RATIO = [4, 3] as const;
+export { EVENT_ROW_OVERHEAD_BYTES, PAYLOAD_STORAGE_RATIO };
 
 /** Which limit a refused request hit. */
 export type QuotaKind =

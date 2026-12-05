@@ -1,0 +1,222 @@
+import {
+  compareMemberIds,
+  isOpenReceipt,
+  receiptAssignView,
+  type ExpenseRecord,
+  type ProjectionState,
+  type ReceiptAssignView,
+} from '@balance/core';
+import type { ItemAssignmentChange, ItemId, MemberId, Split } from '@balance/schema';
+import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/members';
+import { joinNames } from '../roster/view';
+import { t } from '../../i18n';
+
+export type ItemInputs = Extract<Split, { method: 'item' }>['inputs'];
+
+/** What the screen can show for an expense ID. */
+export type ReceiptSource =
+  | { kind: 'missing' }
+  | { kind: 'deleted'; title: string }
+  | { kind: 'not_item'; title: string }
+  | { kind: 'ready'; record: ExpenseRecord; inputs: ItemInputs };
+
+/** Looks the expense up in the state. Only a live expense with the item split is ready. */
+export function readReceipt(state: ProjectionState, expenseId: string): ReceiptSource {
+  const record = state.expenses[expenseId];
+  if (record === undefined) return { kind: 'missing' };
+  if (record.deleted) return { kind: 'deleted', title: record.data.title };
+  if (record.data.split.method !== 'item') return { kind: 'not_item', title: record.data.title };
+  return { kind: 'ready', record, inputs: record.data.split.inputs };
+}
+
+/**
+ * The lines after some taps, for the screen and for the next tap. Same rule as the fold
+ * (`applyItemAssignments`): rows apply in order, weight 0 removes a member, a row for a line that
+ * is gone changes nothing. It works on the inputs only, so it never fails.
+ */
+export function applyRowsToInputs(
+  inputs: ItemInputs,
+  rows: readonly ItemAssignmentChange[],
+): ItemInputs {
+  if (rows.length === 0) return inputs;
+  const items = inputs.items.map((line) => ({ ...line, assignees: [...line.assignees] }));
+  const index = new Map(items.map((line, i) => [line.item_id as string, i]));
+  for (const row of rows) {
+    const at = index.get(row.item_id);
+    if (at === undefined) continue;
+    const line = items[at];
+    if (line === undefined) continue;
+    const found = line.assignees.findIndex((a) => a.member_id === row.member_id);
+    if (row.weight === 0) {
+      if (found >= 0) line.assignees.splice(found, 1);
+    } else if (found >= 0) {
+      const old = line.assignees[found];
+      if (old !== undefined) line.assignees[found] = { ...old, weight: row.weight };
+    } else {
+      line.assignees.push({ member_id: row.member_id as MemberId, weight: row.weight });
+    }
+  }
+  return { ...inputs, items };
+}
+
+/** Rows that change nothing against the lines are dropped (a tap and its undo cancel out). */
+export function effectiveRows(
+  inputs: ItemInputs,
+  rows: readonly ItemAssignmentChange[],
+): ItemAssignmentChange[] {
+  const lines = new Map(inputs.items.map((l) => [l.item_id as string, l]));
+  return rows.filter((row) => {
+    const line = lines.get(row.item_id);
+    if (line === undefined) return false;
+    const have = line.assignees.find((a) => a.member_id === row.member_id)?.weight ?? 0;
+    return have !== row.weight;
+  });
+}
+
+/** One member on one line. */
+export interface LineAssignee {
+  memberId: string;
+  name: string;
+  weight: number;
+}
+
+/** One receipt line as the screens show it. */
+export interface ReceiptLineView {
+  id: ItemId;
+  label: string;
+  price: number;
+  quantity: number | null;
+  assignees: LineAssignee[];
+  /** Sum of the weights. 0 when no one is on the line. */
+  totalWeight: number;
+}
+
+/** Name of each line: the label of the stored item row, else "Item 3". */
+export function receiptLines(
+  state: ProjectionState,
+  record: ExpenseRecord,
+  inputs: ItemInputs,
+): ReceiptLineView[] {
+  const labels = new Map(
+    record.data.items.filter((i) => i.kind === 'item').map((i) => [i.id as string, i.label]),
+  );
+  return inputs.items.map((line, index) => {
+    const assignees = line.assignees
+      .filter((a) => a.weight > 0)
+      .map((a) => ({
+        memberId: a.member_id as string,
+        name: memberName(state, a.member_id),
+        weight: a.weight,
+      }));
+    const label = labels.get(line.item_id)?.trim();
+    return {
+      id: line.item_id,
+      label: label === undefined || label === '' ? `Item ${index + 1}` : label,
+      price: line.price,
+      quantity: line.quantity ?? null,
+      assignees,
+      totalWeight: assignees.reduce((sum, a) => sum + a.weight, 0),
+    };
+  });
+}
+
+/**
+ * Who is on a line as words: "no one yet", "Ana and Ben". Uneven weights are spelled out:
+ * "Ana 2 of 3 and Ben 1 of 3". Never colour alone.
+ */
+export function whoText(line: ReceiptLineView): string {
+  if (line.assignees.length === 0) return t.receipt.assign.whoNone;
+  const even = line.assignees.every((a) => a.weight === line.assignees[0]?.weight);
+  const parts = line.assignees.map((a) =>
+    even ? a.name : t.receipt.detail.memberWeight(a.name, a.weight, line.totalWeight),
+  );
+  return joinNames(parts);
+}
+
+/** A member the screen lists. */
+export interface AssignMember {
+  id: string;
+  name: string;
+}
+
+/**
+ * Members of the receipt screen: active on the expense date, and anyone already on a line.
+ * Same rule as the split editor.
+ */
+export function assignMembers(
+  state: ProjectionState,
+  record: ExpenseRecord,
+  inputs: ItemInputs,
+): AssignMember[] {
+  const onLines = inputs.items.flatMap((l) => l.assignees.map((a) => a.member_id as string));
+  const list = membersForSplit(state, record.data.expense_date, onLines);
+  const known = new Set(list.map((m) => m.id));
+  const extra = onLines
+    .filter((id, i) => onLines.indexOf(id) === i && !known.has(id))
+    .map((id) => ({ id, name: memberName(state, id) }));
+  return [...list, ...extra].sort((a, b) => compareMemberIds(a.id, b.id));
+}
+
+/** Members who get a line in "Split the rest among everyone": active on the expense date. */
+export function everyoneIds(state: ProjectionState, record: ExpenseRecord): MemberId[] {
+  const ids = defaultParticipantIds(state, record.data.expense_date);
+  const active = ids.length > 0 ? ids : record.data.payers.map((p) => p.member_id);
+  return active as MemberId[];
+}
+
+/** What the state banner says. */
+export type ReceiptStatus =
+  | { kind: 'open'; unassigned: number }
+  | { kind: 'open_subtotal' }
+  | { kind: 'open_problem' }
+  | { kind: 'counted' };
+
+export function receiptStatus(view: ReceiptAssignView): ReceiptStatus {
+  if (view.assignmentIssue === 'ITEM_SUBTOTAL_NEGATIVE') return { kind: 'open_subtotal' };
+  if (view.assignmentIssue !== null) return { kind: 'open', unassigned: view.unassigned.length };
+  if (view.counts) return { kind: 'counted' };
+  return { kind: 'open_problem' };
+}
+
+/** Text of the banner. */
+export function statusText(status: ReceiptStatus): string {
+  const s = t.receipt.assign;
+  switch (status.kind) {
+    case 'open':
+      return s.open(status.unassigned);
+    case 'open_subtotal':
+      return s.openSubtotal;
+    case 'open_problem':
+      return s.openProblem;
+    case 'counted':
+      return s.counted;
+  }
+}
+
+/** Live totals of a receipt for the given member list. Null when the inputs are malformed. */
+export function safeAssignView(
+  inputs: ItemInputs,
+  memberIds: readonly string[],
+): ReceiptAssignView | null {
+  try {
+    return receiptAssignView(inputs, memberIds as MemberId[]);
+  } catch {
+    return null;
+  }
+}
+
+/** Expenses that are open receipts, newest first as the list sorts them. */
+export function openReceiptIds(state: ProjectionState): string[] {
+  return Object.values(state.expenses)
+    .filter((e) => !e.deleted && isOpenReceipt(e.data.split))
+    .sort((a, b) =>
+      a.data.expense_date === b.data.expense_date
+        ? a.id < b.id
+          ? 1
+          : -1
+        : a.data.expense_date < b.data.expense_date
+          ? 1
+          : -1,
+    )
+    .map((e) => e.id);
+}

@@ -34,12 +34,8 @@ export const OPEN_LIMIT_CODE = 'BATCH_OPEN_LIMIT';
 export const BATCH_SIZE_CODE = 'BATCH_SIZE_LIMIT';
 
 /**
- * How the server counts the bytes of one batch event (`eventStorageBytes` in the API): the payload
- * as compact JSON times `PAYLOAD_STORAGE_RATIO`, rounded up, plus `EVENT_ROW_OVERHEAD_BYTES`.
- * The API does not export these, so they are mirrored here. The default cap is
+ * How the server counts the bytes of one batch event. The values live in `@balance/schema`, shared
+ * with the API; they are re-exported here for the files of this folder. The default cap is
  * `DEFAULT_MAX_BATCH_BYTES` of `@balance/schema`.
  */
-export const PAYLOAD_STORAGE_RATIO: readonly [number, number] = [4, 3];
-
-/** Fixed bytes that the server adds for each stored event. See `PAYLOAD_STORAGE_RATIO`. */
-export const EVENT_ROW_OVERHEAD_BYTES = 400;
+export { EVENT_ROW_OVERHEAD_BYTES, PAYLOAD_STORAGE_RATIO } from '@balance/schema';
