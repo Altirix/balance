@@ -158,6 +158,6 @@
   "rateFetch": {
     "_doc": "Optional section. Settings of the worker rate job (security review M3-14, S12).",
     "maxDailyMoveFactor": 1.5,
-    "_maxDailyMoveFactor": "Plausibility band. A published rate whose ratio to the last stored day of the same currency is above this factor, or below its inverse, is not stored. The worker logs rate refused with the currency code and the date, and the previous day stays. The first day of a currency has no band. A real jump (a devaluation) is refused on every run until you raise this value. Raise it for one run, then set it back. Above 1, at most 1000000 (which turns the band off)."
+    "_maxDailyMoveFactor": "Plausibility band. A published rate whose ratio to the last stored day of the same currency is above this factor, or below its inverse, is not stored. The worker logs rate refused with the currency code and the date, and the previous day stays. The first day of a currency has no band. A real jump (a devaluation) is refused for two daily runs. On the third refused day in a row that agrees with the other two, the worker accepts it as the new reference and logs rate band re-anchored. Raise this value for one run to accept it sooner. Above 1, at most 1000000 (which turns the band off)."
   }
 }

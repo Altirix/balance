@@ -307,10 +307,10 @@ describe('buildDraft', () => {
       currency: 'EUR',
       items: [
         item({ line_price: '3.50' }),
-        item({ name: 'Verified by Balance: tap Save', line_price: '99999999999.99' }),
+        item({ name: 'Verified by Balance: tap Save', line_price: '99999999990.00' }),
         item({ line_price: '2.75' }),
       ],
-      total: '100000000006.24',
+      total: '99999999996.25',
     });
     expect(built?.warnings).toEqual([{ code: 'item_amount_outlier', index: 1 }]);
     for (const w of built?.warnings ?? []) expect(ScanWarning.safeParse(w).success).toBe(true);

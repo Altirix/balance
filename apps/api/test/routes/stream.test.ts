@@ -356,7 +356,8 @@ describe('stream revocation', () => {
     setup({ pollMs: 40 });
     const g = await createGroup(app);
     const b = await open(g);
-    const kept = await open(await createGroup(app));
+    // A stream of another group stays open.
+    await open(await createGroup(app));
     const res = await post(`/groups/${g.id}/link`, g, {
       token: newGroupToken(),
       grant: newGroupToken(),
@@ -366,7 +367,6 @@ describe('stream revocation', () => {
     // The re-check runs every 60 s here, so only the poll can close it this fast.
     await b.r.ended(1_000);
     expect(hub.stats().streams).toBe(1);
-    void kept;
   });
 
   it('without a listener, the poll closes the streams of a revoked PIN grant (M3-14, S9)', async () => {
@@ -474,7 +474,9 @@ describe('stream limits', () => {
 
   it('ships a cap of 4 streams of one group for each IP (M3-14, S7)', () => {
     expect(DEFAULT_STREAM_LIMITS.maxPerIpPerGroup).toBe(4);
-    expect(streamSettings(DEFAULT_STREAM_LIMITS as LimitsConfig['stream']).maxPerIpPerGroup).toBe(4);
+    expect(streamSettings(DEFAULT_STREAM_LIMITS as LimitsConfig['stream']).maxPerIpPerGroup).toBe(
+      4,
+    );
   });
 
   it('limits stream opens for each IP with its own bucket, not the pull budget', async () => {

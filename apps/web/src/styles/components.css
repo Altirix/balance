@@ -247,3 +247,15 @@
   padding: var(--space-4);
   text-align: center;
 }
+
+.lazy-status {
+  min-height: 2rem;
+  padding: var(--space-4, 1rem);
+}
+
+.lazy-error {
+  padding: var(--space-4, 1rem);
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  justify-items: start;
+}

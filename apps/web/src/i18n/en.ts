@@ -50,6 +50,11 @@ export const en = {
     more: 'More',
   },
   crash: { message: 'Something went wrong.', reload: 'Reload' },
+  lazy: {
+    loading: 'Loading',
+    failed: 'This screen could not be loaded. Check your connection and try again.',
+    retry: 'Try again',
+  },
   header: { back: 'Back', menu: 'Menu' },
   sync: {
     label: 'Sync status',

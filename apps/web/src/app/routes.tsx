@@ -3,35 +3,78 @@ import { AppShell } from '../components/AppShell';
 import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';
 import {
-  Activity,
   AddExpense,
   CreateGroup,
-  DeletedView,
   EditExpense,
-  GroupDeleted,
   ExpenseDetail,
   Expenses,
   GroupHome,
   JoinLink,
   Landing,
-  Members,
   More,
   NotFound,
-  Pay,
-  PresetEditor,
-  Presets,
-  Recurring,
-  RecurringEditor,
-  Settings,
   SettleUp,
-  Summaries,
-  Unlock,
   WhoAreYou,
 } from '../screens';
-import { Export, JsonImport, PrintView } from '../screens/export';
-import { ReceiptAssign } from '../screens/receipt-assign';
-import { SplitwiseImport } from '../screens/import';
-import { ScanReceipt } from '../screens/scan';
+import { lazyScreen } from './lazy';
+
+/*
+ * Rarely used screens load on first use. Each import() below becomes its own chunk, and
+ * every chunk is in the service worker precache, so a screen never opened online still
+ * opens offline. Home, balances, and the expense screens stay in the first load.
+ */
+const Activity = lazyScreen(() =>
+  import('../screens/activity/Activity').then((m) => ({ default: m.Activity })),
+);
+const DeletedView = lazyScreen(() =>
+  import('../screens/activity/DeletedView').then((m) => ({ default: m.DeletedView })),
+);
+const GroupDeleted = lazyScreen(() =>
+  import('../screens/settings/GroupDeleted').then((m) => ({ default: m.GroupDeleted })),
+);
+const Members = lazyScreen(() =>
+  import('../screens/members').then((m) => ({ default: m.Members })),
+);
+const Pay = lazyScreen(() => import('../screens/pay').then((m) => ({ default: m.Pay })));
+const PresetEditor = lazyScreen(() =>
+  import('../screens/presets').then((m) => ({ default: m.PresetEditor })),
+);
+const Presets = lazyScreen(() =>
+  import('../screens/presets').then((m) => ({ default: m.Presets })),
+);
+const Recurring = lazyScreen(() =>
+  import('../screens/recurring').then((m) => ({ default: m.Recurring })),
+);
+const RecurringEditor = lazyScreen(() =>
+  import('../screens/recurring').then((m) => ({ default: m.RecurringEditor })),
+);
+const Settings = lazyScreen(() =>
+  import('../screens/settings/Settings').then((m) => ({ default: m.Settings })),
+);
+const Summaries = lazyScreen(() =>
+  import('../screens/summary').then((m) => ({ default: m.Summary })),
+);
+const Unlock = lazyScreen(() =>
+  import('../screens/security/Unlock').then((m) => ({ default: m.Unlock })),
+);
+const Export = lazyScreen(() =>
+  import('../screens/export/Export').then((m) => ({ default: m.Export })),
+);
+const JsonImport = lazyScreen(() =>
+  import('../screens/export/JsonImport').then((m) => ({ default: m.JsonImport })),
+);
+const PrintView = lazyScreen(() =>
+  import('../screens/export/PrintView').then((m) => ({ default: m.PrintView })),
+);
+const ReceiptAssign = lazyScreen(() =>
+  import('../screens/receipt-assign').then((m) => ({ default: m.ReceiptAssign })),
+);
+const SplitwiseImport = lazyScreen(() =>
+  import('../screens/import').then((m) => ({ default: m.SplitwiseImport })),
+);
+const ScanReceipt = lazyScreen(() =>
+  import('../screens/scan').then((m) => ({ default: m.ScanReceipt })),
+);
 
 /**
  * Route table. To add a screen: export it from src/screens, add a child route here.

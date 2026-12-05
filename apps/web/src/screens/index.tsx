@@ -6,6 +6,7 @@ import { t } from '../i18n';
  * One export per screen in the screen map (docs/05 section 2).
  * A later unit replaces the body of its screen, or moves it to its own file and
  * changes the import in app/routes.tsx. Routes stay the same.
+ * Rarely used screens are not here: app/routes.tsx loads them on first use (app/lazy.tsx).
  */
 
 export { Landing } from './landing';
@@ -13,11 +14,7 @@ export { CreateGroup } from './create-group';
 export { WhoAreYou } from './who-are-you';
 
 export { GroupHome, SettleUp } from './balances';
-export { Pay } from './pay';
-
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
-export { Activity, DeletedView } from './activity';
-export { Summary as Summaries } from './summary';
 
 export const More = () => (
   <Placeholder title={t.screens.more.title}>
@@ -38,13 +35,7 @@ export const More = () => (
   </Placeholder>
 );
 
-export { Members } from './members';
-export { PresetEditor, Presets } from './presets';
-export { Recurring, RecurringEditor } from './recurring';
-export { GroupDeleted, Settings } from './settings';
-
 export { JoinLink } from './join';
-export { Unlock } from './security';
 
 export function NotFound() {
   return (

@@ -175,7 +175,9 @@ function head(seq: number): Uint8Array {
  * `id` would mean the grant ID inside the subquery.
  */
 function grantMark() {
-  return sql<string | null>`(select max(g.id)::text from pin_grants g where g.group_id = "groups"."id")`;
+  return sql<
+    string | null
+  >`(select max(g.id)::text from pin_grants g where g.group_id = "groups"."id")`;
 }
 
 /** Builds the hub. Call `close()` on shutdown. */

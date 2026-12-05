@@ -12,7 +12,7 @@ flowchart LR
     M1 --> M2["M2 Household<br/>done"]
     M2 --> M3["M3 Travel<br/>done"]
     M3 --> M4["M4 Switch and settle<br/>done"]
-    M4 --> M5["M5 Receipt scan<br/>in progress"]
+    M4 --> M5["M5 Receipt scan<br/>done"]
 ```
 
 | Item | Value |
@@ -25,7 +25,7 @@ flowchart LR
 
 ## 2. Unit status
 
-M2, M3, and M4 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; its fix round table lists the open Low items. The M4 review (`docs/reviews/m4-13-security-review.md`) has its High and Medium findings fixed; T17 is open, T4 and T16 are accepted.
+M2, M3, M4, and M5 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; S7 and S9 are fixed too. The M4 review (`docs/reviews/m4-13-security-review.md`) has its High and Medium findings fixed; T17 has a look-alike name warning, T4 and T16 are accepted.
 
 ### M3 Travel
 
@@ -58,7 +58,7 @@ Decision O10 follows its recommendation: Ollama with an OpenAI-compatible API on
 | M5-06, M5-11, M5-12 | Scan capture, progress, review screen, failure messages, Playwright with a fake scan runtime (spec 27) | Sonnet | Done, verified | Nothing |
 | M5-07 | Tap-to-assign screen with live update, open receipt badge, activity sessions (spec 28) | Sonnet | Done, verified | Nothing |
 | M5-16 | On-device receipt reading (D33): OCR engine in the browser from the app's own origin, English only; text parser in core (`packages/core/src/receipt/text`). The owner asked for it. | Opus and Sonnet | Done, verified on a drawn receipt in the test browser (spec 29). NOT tested on real phone photos. | Try real receipts. Add languages as one table file each. |
-| M5-13 | Security review: image upload, prompt injection, GPU exhaustion, no image retention | Opus | Done | Report: `docs/reviews/m5-13-security-review.md`. 1 High (U1), 1 Medium (U2), 7 Low, 5 Info. All fixed, but U13 and U14 accepted and the U11 outlier warning left open. |
+| M5-13 | Security review: image upload, prompt injection, GPU exhaustion, no image retention | Opus | Done | Report: `docs/reviews/m5-13-security-review.md`. 1 High (U1), 1 Medium (U2), 7 Low, 5 Info. All fixed; U13 and U14 are accepted. |
 | M5-14 | Release check: privacy guard tests in `tools/ci`, schema field test, release wording lint in `tools/docs` | Sonnet | Done, verified | Nothing |
 
 ### In flight means this
@@ -147,13 +147,14 @@ M5 (receipt scan) is closed. No milestone is planned after it. Ask the owner wha
 | Equal split bills and new members | A recurring bill with an equal split keeps its member list. A member who joins later is not added to future runs. Decide: fixed list, or all active members on the run date. | Product owner |
 | Restore other version | It brings back the whole other version, so it also undoes fields that the winner changed. The dialog lists every field. | Product owner |
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
-| S7, S9 | Open Low and Info findings of the M3 review: stream caps, revocation delay with no LISTEN. S2, S12, S13 are fixed. | Any milestone |
 | Import batches | Done in M4 wave 2: several pushes, `import.committed` last, core rules and caps (03 Data model 5b). Abandoned batches stay stored and count in the quota: the log is immutable, so they are capped, not removed. The activity log and the JSON export still read raw batch events: see the web items of the wave 2 report. | Web, M4-09 |
 | Scan on one API process | Scan jobs and quotas live in the memory of one API process. Several processes need sticky routing. A restart loses jobs. | Operator note |
 | D21 wording | "Each item needs a member before save" is built as "before it counts": a receipt with open items is stored and adds 0 to balances. | Product owner |
 | Scan runtime image | `deploy/compose.scan.yaml` pins `ollama/ollama:0.12.6`. The tag was not checked against the registry and the digest is not pinned. Check both at the first deploy. | Open |
-| Scan drop race | An upload still streaming when a group delete or link rotation lands can queue one job after `dropGroup`. It runs once and nobody can read it. | Open, Low |
-| U11 outlier warning | No warning when one scan line has a huge amount and the total matches. Needs the server output and the schema. | Open, Info |
+| Stream cap per address | `stream.maxPerIpPerGroup` is 4. More than 4 devices of one group behind one shared address get 429 on the stream and pull on a timer. Stream caps key IPv6 by /56. | Operator note |
+| Archive a member | A member can be archived with a balance that is not 0: the confirm step warns only. "You cannot archive yourself" is a rule of the screen, not of core. | Product owner |
+| Outlier and look-alike limits | A receipt with one line gets no outlier warning. Members added by hand get no look-alike check. | Accepted |
+| First deploy | `deploy/README.md` has a 13-step "First deploy checklist". No step was run by the project. | Owner |
 | Staged photos before the U5 fix | A batch that already holds staged `attachment.added` events can still commit them. No such data exists in a new deploy. | Accepted |
 | Real receipts | The on-device reader and the parser were tested on drawn and synthetic receipts only. The shop name merge seen in the test is fixed. | Owner: try real receipts |
 | Instance caps | Events and files now have separate 10 GiB caps. Set both below the disk size. | Operator note |
@@ -163,11 +164,9 @@ M5 (receipt scan) is closed. No milestone is planned after it. Ask the owner wha
 | Import batch size | One import batch holds at most 32 MiB of counted event data and 10,200 events. A larger file must be split. | Product owner |
 | Batch checks at arrival | Batch events are checked at commit, not at arrival. Budgets and a memo bound the cost (T1). A staged view per open batch would remove the root cause. | Later, Opus |
 | Refused commit memo | It lives in each API process and is lost on restart. The budgets still hold. | Accepted |
-| Look-alike names (T17) | No warning for names that look the same in other scripts. | Later |
 | Settle Up format | Built from a recalled column list. Decimal commas are refused. | Owner: sample export |
 | Restore on another server | A JSON restore with provider rates fails where the server has no rate history for those dates. Fix: a larger worker `backfillDays`. | Operator note |
 | Abandoned imports | Events of a cancelled import stay in the log and count toward the quota. | Accepted |
-| Dead code | Server items are removed. Web items stay: unused Dexie projection stores, the `RateRow` type. The web photo limit constant should import `MAX_ATTACHMENTS_PER_OWNER` from schema. | Small web fix |
 | Check set and memory | Running `pnpm test` and Playwright together got the container killed. Run suites one at a time. | Orchestrator |
 | Import limits | English Splitwise exports only. A row where a member paid only for self is skipped. With several payers the paid lines can differ from Splitwise; balances are exact. | Product owner |
 | JSON export and photos | Photos are not exported or restored. After a restore, worker posts show the creator as author. | Product owner |
