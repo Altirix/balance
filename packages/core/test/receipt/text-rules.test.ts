@@ -551,3 +551,36 @@ describe('locale and review', () => {
     expect(draft).toMatchObject({ tax: 112, tip: 300, statedTotal: 1812, tax_included: false });
   });
 });
+
+describe('worked example of 04 Algorithms section 3.10', () => {
+  it('gives the draft of the doc', () => {
+    const r = parse([
+      'CORNER CAFE',
+      '12 High Street',
+      '2 x Latte              7.00',
+      'Blueberry muffin       3.25',
+      'Orange juice',
+      '  2 @ 2.50             5.00',
+      'Member discount       -1.00',
+      'Subtotal              14.25',
+      'Tax 8%                 1.14',
+      'TOTAL                 15.39',
+      'VISA                  15.39',
+    ]);
+    expect(r.draft).toEqual({
+      currency: 'USD',
+      items: [
+        { name: 'Latte', quantity: 2, unit_minor: null, line_minor: 700 },
+        { name: 'Blueberry muffin', quantity: 1, unit_minor: null, line_minor: 325 },
+        { name: 'Orange juice', quantity: 2, unit_minor: 250, line_minor: 500 },
+      ],
+      tax_minor: 114,
+      tax_included: false,
+      tip_minor: 0,
+      discount_minor: 100,
+      total_minor: 1539,
+    });
+    expect(r.warnings).toEqual([]);
+    expect(r.item_lines).toEqual([[2], [3], [4, 5]]);
+  });
+});

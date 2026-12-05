@@ -106,6 +106,7 @@ This file is the source of truth. All other documents obey it.
 | D31 | Refunds | A refund is an expense with a negative amount. One expense has no mixed signs. | A refund cancels the original expense exactly. |
 | D27 | Group delete | A member can delete the group and all its data. The app asks for confirmation. | The user controls the data. |
 | D32 | Export | CSV, the print summary, and the JSON copy are made on the device. The PDF is a print page (`/more/export/print`) that the browser prints with "Save as PDF". No PDF library is added. A JSON restore always makes a new group and sends the history through the normal push path. Photos are not in the file, only their details. | No new dependency, no request to a server, and the server stays the judge of every event. |
+| D33 | On-device receipt scan | The default scan reads the receipt on the device. An OCR engine in the browser (Tesseract compiled to WebAssembly) finds the text lines. The pure text parser in core (`parseReceiptText`) turns them into the same draft as the server scan, so the review screen is the same. English only at first; a new language is one keyword table and its tests. The server GPU scan (D20) stays optional: the app uses it when the operator enabled it. On the on-device path the image never leaves the device. One new dependency, the OCR engine, with its files served from the app's own origin. The content security policy gains `wasm-unsafe-eval`. | Every instance can scan, also without a GPU. Better privacy. No cost for each scan. |
 
 ## 6. Recommended stack
 
