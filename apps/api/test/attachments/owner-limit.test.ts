@@ -169,4 +169,72 @@ describe('photo limit of one expense (server side)', () => {
     }
     expect((await push(app, g, [first])).status).toBe(200);
   });
+
+  it('refuses an attachment.added inside an import batch (security review M5-13, U5)', async () => {
+    const g = await createGroup(app);
+    const owner = await expense(g);
+    const batchId = newId();
+    const staged = { ...(await photo(g, owner)), batch_id: batchId } as ClientEvent;
+    const before = await eventCount(g);
+    const res = await push(app, g, [staged]);
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as Rejected;
+    expect(body.results[0]).toMatchObject({
+      id: staged.id,
+      status: 'invalid',
+      code: 'BATCH_INVALID',
+    });
+    expect(await eventCount(g)).toBe(before);
+  });
+
+  it('refuses a rollback of a removal that would pass the photo limit (M5-13, U5)', async () => {
+    const g = await createGroup(app);
+    const owner = await expense(g);
+    const first = await photo(g, owner);
+    expect((await push(app, g, [first])).status).toBe(200);
+    expect((await push(app, g, [removal(g, first.entity_id)])).status).toBe(200);
+    for (let i = 0; i < MAX_ATTACHMENTS_PER_OWNER; i++) {
+      expect((await push(app, g, [await photo(g, owner)])).status).toBe(200);
+    }
+    // Undo of the removal: back to the version that `first` made, where the photo was shown.
+    const undo = rollback(g, first.entity_id, first.id, 2);
+    const before = await eventCount(g);
+    const res = await push(app, g, [undo]);
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as Rejected;
+    expect(body.results[0]).toMatchObject({
+      id: undo.id,
+      status: 'invalid',
+      code: 'ATTACHMENT_LIMIT',
+    });
+    expect(await eventCount(g)).toBe(before);
+  });
+
+  it('takes a rollback of a removal while the expense has room', async () => {
+    const g = await createGroup(app);
+    const owner = await expense(g);
+    const first = await photo(g, owner);
+    expect((await push(app, g, [first])).status).toBe(200);
+    expect((await push(app, g, [removal(g, first.entity_id)])).status).toBe(200);
+    expect((await push(app, g, [rollback(g, first.entity_id, first.id, 2)])).status).toBe(200);
+  });
 });
+
+/** `entity.rolled_back` of an attachment to the version that `targetEventId` made. */
+function rollback(g: Group, attachmentId: string, targetEventId: string, baseVersion: number) {
+  return ClientEvent.parse({
+    id: newId(),
+    group_id: g.id,
+    entity_id: attachmentId,
+    base_version: baseVersion,
+    author_kind: 'member',
+    author_member_id: CREATOR,
+    device_id: DEVICE,
+    batch_id: null,
+    client_ts: '2026-01-01T10:02:00.000Z',
+    schema_version: 1,
+    type: 'entity.rolled_back',
+    entity_type: 'attachment',
+    payload: { target_event_id: targetEventId },
+  });
+}

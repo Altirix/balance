@@ -77,7 +77,13 @@ function fillRows(): { item_id: string; member_id: string; weight: number }[][] 
 /** A log whose receipt holds exactly `MAX_RECEIPT_ASSIGNEE_ENTRIES` entries, all counted. */
 function fullReceipt(): { log: LogBuilder; ana: string } {
   const { log, ana } = bigGroup();
-  log.add(E, body('expense.created', receipt(ana, () => [])));
+  log.add(
+    E,
+    body(
+      'expense.created',
+      receipt(ana, () => []),
+    ),
+  );
   for (const assignments of fillRows()) {
     log.add(E, body('expense.items_assigned', { assignments }));
   }
@@ -155,7 +161,13 @@ describe('receipt size cap (security review M5-13, U1)', () => {
     // update: the same split as an edit of a small open receipt.
     const edited = bigGroup();
     edited.log.add(extra, body('member.added', memberPayload('Extra')), { author: edited.ana });
-    edited.log.add(E, body('expense.created', receipt(edited.ana, () => [])));
+    edited.log.add(
+      E,
+      body(
+        'expense.created',
+        receipt(edited.ana, () => []),
+      ),
+    );
     const update = edited.log.stamp(
       clientEvent(edited.log.state, E, body('expense.updated', receipt(edited.ana, over))),
     );
@@ -164,9 +176,12 @@ describe('receipt size cap (security review M5-13, U1)', () => {
 
   it('accepts a weight change on a full receipt: it adds no entry', () => {
     const { log } = fullReceipt();
-    log.add(E, body('expense.items_assigned', {
-      assignments: [{ item_id: item(0), member_id: member(0), weight: 3 }],
-    }));
+    log.add(
+      E,
+      body('expense.items_assigned', {
+        assignments: [{ item_id: item(0), member_id: member(0), weight: 3 }],
+      }),
+    );
     expect(entries(log.state)).toBe(MAX_RECEIPT_ASSIGNEE_ENTRIES);
     expect(codeOf(() => project(log.events))).toBeNull();
     expect(project(log.events)).toEqual(ref.project(log.events));

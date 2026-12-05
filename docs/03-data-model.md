@@ -456,6 +456,15 @@ Import commit work (security review M4-13, T1). Staged events are checked when t
 | `rate.batchCommitEventsPerIp` | 40,800 units an hour | 429 with `Retry-After`, nothing applied |
 | Charge order | `event_count` of every commit in a push before the transaction, the byte part just before the commit applies | A stored repeat of a commit gets its units back |
 | Commits in one push | More units than the smaller budget holds | 413 `batch_too_large`: the client splits the push |
+
+Receipt work (security review M5-13, U1). The fold derives the whole receipt for each `expense.items_assigned`, so the cost follows the receipt, not the event.
+
+| Bound | Value | Over it |
+|---|---|---|
+| Assignee entries of one item split | `MAX_RECEIPT_ASSIGNEE_ENTRIES` = 2,000, summed over all lines | The fold refuses the create, update, or assignment (`RECEIPT_TOO_LARGE`, `INVARIANT_VIOLATION`) |
+| `rate.receiptWorkPerGroup` | 40,000 units a minute | 429 with `Retry-After`, nothing applied |
+| `rate.receiptWorkPerIp` | 40,000 units a minute | 429 with `Retry-After`, nothing applied |
+| Units of one assignment | The assignee entries of its target receipt, at least 1, taken just before it applies | |
 | `quota.maxBatchBytes` | 32 MiB counted for each batch. Holds 10,000 rows with about 10 members in each row. | `BATCH_SIZE_LIMIT` on the batch event |
 | Refused commit memory | 1,000 entries for each API process. Key: group, batch, group head. Only a failure of a staged event is kept. | The same verdict at once, until the head moves |
 

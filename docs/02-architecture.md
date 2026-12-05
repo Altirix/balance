@@ -573,7 +573,7 @@ sequenceDiagram
 | Time for one scan | `SCAN_TIMEOUT_SECONDS` (90) | Job ends as `failed`, reason `timeout` |
 | Image | 2 MiB, 4096 px a side, 8 megapixels | `413 scan_image_too_large`, `422 scan_image_dimensions` |
 
-Every per IP scan budget (requests, body slots, active jobs, GPU seconds) keys IPv6 by its `/56`, not its `/64`, because a home line often gets a `/56`. Other budgets keep the `/64`.
+The scan budgets of a client are keyed by IP: requests, body slots, active jobs, and GPU seconds. They key IPv6 by its `/56`, not its `/64`. A home line often gets a `/56`. Other budgets keep the `/64`.
 
 A job that runs past the timeout ends as `failed`. The member then types items by hand. If scan is off, the app hides the scan button.
 

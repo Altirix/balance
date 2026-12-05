@@ -296,6 +296,18 @@ describe('import and rate check bounds (security review M4-13)', () => {
   });
 });
 
+describe('receipt size bound (security review M5-13, U1)', () => {
+  it('keeps the assignee entries of a receipt far below what the schema lets a split hold', () => {
+    // Every honest tap fits: one event of rows, and a busy receipt of 50 lines and 10 members.
+    expect(l.MAX_RECEIPT_ASSIGNEE_ENTRIES).toBeGreaterThanOrEqual(l.MAX_ITEM_ASSIGNMENTS_PER_EVENT);
+    expect(l.MAX_RECEIPT_ASSIGNEE_ENTRIES).toBeGreaterThanOrEqual(50 * 10);
+    // The schema alone allows 200 lines of 200 members: the cap is what bounds the work.
+    expect(l.MAX_RECEIPT_ASSIGNEE_ENTRIES * 10).toBeLessThanOrEqual(
+      l.MAX_RECEIPT_ITEMS * l.MAX_MEMBERS_PER_GROUP,
+    );
+  });
+});
+
 describe('stored event byte count (shared by the API and the import wizard)', () => {
   it('holds the ratio and the row overhead that the server counts with', () => {
     expect(l.PAYLOAD_STORAGE_RATIO).toEqual([4, 3]);

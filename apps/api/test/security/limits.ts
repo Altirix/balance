@@ -23,6 +23,8 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     groupDeletePerIp: { max: 1_000_000, windowSeconds: 1 },
     batchCommitEventsPerGroup: { max: 1_000_000, windowSeconds: 1 },
     batchCommitEventsPerIp: { max: 1_000_000, windowSeconds: 1 },
+    receiptWorkPerGroup: { max: 1_000_000, windowSeconds: 1 },
+    receiptWorkPerIp: { max: 1_000_000, windowSeconds: 1 },
   },
   quota: {
     ...DEFAULT_LIMITS.quota,

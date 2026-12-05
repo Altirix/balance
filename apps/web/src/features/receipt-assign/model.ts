@@ -72,7 +72,10 @@ export function applyRowsToInputs(
  * never sends the taps. Rows that do not add entries (a removal, a new weight) always pass, also
  * on an older receipt that is over the limit already.
  */
-export function overReceiptLimit(inputs: ItemInputs, rows: readonly ItemAssignmentChange[]): boolean {
+export function overReceiptLimit(
+  inputs: ItemInputs,
+  rows: readonly ItemAssignmentChange[],
+): boolean {
   const after = receiptAssigneeEntries(applyRowsToInputs(inputs, rows));
   return after > MAX_RECEIPT_ASSIGNEE_ENTRIES && after > receiptAssigneeEntries(inputs);
 }
