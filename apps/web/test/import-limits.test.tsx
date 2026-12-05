@@ -195,6 +195,8 @@ describe('messages of the run step', () => {
       code: NO_ROOM_CODE,
       noRoom: { fits: false, used: 99_990, adding: 40, limit: 100_000 },
     });
-    expect(screen.getByRole('alert')).toHaveTextContent(en.splitwise.run.noRoom(99_990, 40, 100_000));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      en.splitwise.run.noRoom(99_990, 40, 100_000),
+    );
   });
 });
