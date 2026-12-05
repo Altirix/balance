@@ -85,7 +85,7 @@ describe('scanModelJsonSchema', () => {
     expect(schema.type).toBe('object');
     expect(schema.additionalProperties).toBe(false);
     expect(Object.keys(schema.properties as object).sort()).toEqual(
-      ['currency', 'discount', 'items', 'tax', 'tip', 'total'].sort(),
+      ['currency', 'discount', 'items', 'service', 'tax', 'tax_included', 'tip', 'total'].sort(),
     );
     expect(schema.required).toEqual(['items']);
   });

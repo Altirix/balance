@@ -276,6 +276,41 @@ describe('buildDraft', () => {
     ]);
   });
 
+  it('tells tax_included from the sums when the model does not say', () => {
+    const base = { currency: 'EUR', items: [{ name: 'A', line_price: '10.00' }], tax: '1.90' };
+    const incl = buildDraft({ ...base, total: '10.00' }, 'EUR');
+    expect(incl?.draft.tax_included).toBe(true);
+    expect(incl?.warnings).toEqual([]);
+    const excl = buildDraft({ ...base, total: '11.90' }, 'EUR');
+    expect(excl?.draft.tax_included).toBe(false);
+    expect(excl?.warnings).toEqual([]);
+    const unknown = buildDraft({ ...base, total: '15.00' }, 'EUR');
+    expect(unknown?.draft.tax_included).toBeUndefined();
+    expect(unknown?.warnings.map((w) => w.code)).toEqual([
+      'total_mismatch',
+      'tax_included_unknown',
+    ]);
+  });
+
+  it('keeps the answer of the model about tax_included and a separate service charge', () => {
+    const out = buildDraft(
+      {
+        currency: 'EUR',
+        items: [{ name: 'A', line_price: '10.00' }],
+        tax: '1.90',
+        tax_included: true,
+        service: '1.00',
+        tip: '0.50',
+        total: '11.50',
+      },
+      'EUR',
+    );
+    expect(out?.draft.tax_included).toBe(true);
+    expect(out?.draft.service_minor).toBe(100);
+    expect(out?.draft.tip_minor).toBe(50);
+    expect(out?.warnings).toEqual([]);
+  });
+
   it('reports an unreadable total once, as amount_invalid', () => {
     const built = make({
       currency: 'EUR',

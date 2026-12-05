@@ -157,7 +157,8 @@ export interface BuiltDraft {
  * - Item line: `line_price` when it reads, else unit price times quantity, else 0 with a warning.
  * - A negative item line is a discount: it leaves the list and adds to `discount_minor`.
  * - Items over `SCAN_MAX_ITEMS` are dropped with a warning.
- * - Sum check: items plus tax plus tip minus discount against the total.
+ * - Sum check: items plus service, tip, and (unless included) tax, minus discount, against the total.
+ * - `tax_included`: the model's answer, else told by the sums, else absent with a warning.
  *
  * Returns null only when the built draft breaks the draft schema, which no input should cause.
  */
@@ -218,7 +219,7 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
   /** Tax, tip, discount: absent is 0, unreadable or negative is 0 with a warning. */
   const side = (
     value: string | number | null | undefined,
-    field: 'tax' | 'tip' | 'discount' | 'total',
+    field: 'tax' | 'service' | 'tip' | 'discount' | 'total',
     allowNegative = false,
   ): number | null => {
     const read = readAmount(value, exponent);
@@ -230,6 +231,7 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
     return read.minor;
   };
   const tax = side(output.tax, 'tax') ?? 0;
+  const service = side(output.service, 'service') ?? 0;
   const tip = side(output.tip, 'tip') ?? 0;
   // A discount may be written as a negative number. Its size is what counts.
   const discountRead = readAmount(output.discount, exponent);
@@ -237,6 +239,8 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
   else if (discountRead.kind === 'invalid')
     warnings.push({ code: 'amount_invalid', field: 'discount' });
   const total = side(output.total, 'total');
+  let taxIncluded: boolean | undefined =
+    typeof output.tax_included === 'boolean' ? output.tax_included : undefined;
 
   if (items.length === 0) warnings.push({ code: 'no_items' });
   if (total === null) {
@@ -244,14 +248,23 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
       warnings.push({ code: 'total_missing' });
     }
   } else {
-    const sum = items.reduce((n, item) => n + item.line_minor, 0) + tax + tip - discount;
+    const base = items.reduce((n, item) => n + item.line_minor, 0) + service + tip - discount;
+    // The model may say whether prices contain the tax. When it does not, the sums decide.
+    if (taxIncluded === undefined && tax > 0) {
+      if (base === total) taxIncluded = true;
+      else if (base + tax === total) taxIncluded = false;
+    }
+    const sum = taxIncluded === true ? base : base + tax;
     if (sum !== total) warnings.push({ code: 'total_mismatch', difference_minor: total - sum });
   }
+  if (taxIncluded === undefined && tax > 0) warnings.push({ code: 'tax_included_unknown' });
 
   const draft = ScanDraft.safeParse({
     currency,
     items,
     tax_minor: tax,
+    ...(taxIncluded === undefined ? {} : { tax_included: taxIncluded }),
+    ...(service > 0 ? { service_minor: service } : {}),
     tip_minor: tip,
     discount_minor: discount,
     total_minor: total,

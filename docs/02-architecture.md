@@ -569,7 +569,9 @@ The shape of the draft is in `ScanDraft` in `packages/schema/src/scan.ts`:
 |---|---|
 | `currency` | The currency of the receipt when the model named a known code, else the group currency |
 | `items[]` | `name` (cleaned), `quantity` (whole, 1 to 99), `unit_minor` (or null), `line_minor` (the amount to split, never negative) |
-| `tax_minor`, `tip_minor`, `discount_minor` | Integer minor units, 0 when the receipt has none. A tip may be a service charge. A discount is positive. |
+| `tax_minor`, `tip_minor`, `discount_minor` | Integer minor units, 0 when the receipt has none. A discount is positive. |
+| `tax_included` | True when item prices already contain the tax. The model says so, else the sum check tells. Absent when unknown (warning `tax_included_unknown`). |
+| `service_minor` | A service charge, apart from the tip. Absent when none. |
 | `total_minor` | The printed total, or null |
 | `warnings[]` | Codes such as `total_mismatch` (with `difference_minor`), `total_missing`, `item_price_invalid`, `currency_differs` |
 

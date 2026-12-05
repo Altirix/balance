@@ -23,6 +23,7 @@
       }
     ],
     "tax_minor": 56,
+    "tax_included": false,
     "tip_minor": 0,
     "discount_minor": 0,
     "total_minor": 849

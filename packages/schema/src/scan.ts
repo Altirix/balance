@@ -70,9 +70,13 @@ export const ScanModelOutput = z.strictObject({
   currency: z.string().max(SCAN_MAX_MODEL_TEXT_LENGTH, { abort: true }).nullish(),
   items: z.array(ScanModelItem).max(SCAN_MAX_MODEL_ITEMS, { abort: true }),
   tax: Amount.nullish(),
+  /** Service charge printed on the receipt, apart from a tip. */
+  service: Amount.nullish(),
   tip: Amount.nullish(),
   discount: Amount.nullish(),
   total: Amount.nullish(),
+  /** True when the item prices already contain the tax. Null or absent when the receipt does not say. */
+  tax_included: z.boolean().nullish(),
 });
 /** Model output type. */
 export type ScanModelOutput = z.infer<typeof ScanModelOutput>;
@@ -104,12 +108,17 @@ export type ScanDraftItem = z.infer<typeof ScanDraftItem>;
 /**
  * The draft that the API returns. All amounts are integer minor units of `currency`. Tax, tip,
  * and discount are 0 when the receipt has none. `total_minor` is null when it could not be read.
- * A tip here may be a service charge. `discount_minor` is positive and is a reduction.
+ * `service_minor` is a service charge and `tip_minor` a tip (absent service is 0). `tax_included`
+ * is true when the item prices already contain the tax, false when the tax is added on top, and
+ * absent when it could not be told (warning `tax_included_unknown`). `discount_minor` is positive
+ * and is a reduction. The names match `ReceiptScanInput` of core.
  */
 export const ScanDraft = z.strictObject({
   currency: CurrencyCode,
   items: z.array(ScanDraftItem).max(SCAN_MAX_ITEMS, { abort: true }),
   tax_minor: NonNegativeMinorAmount,
+  tax_included: z.boolean().optional(),
+  service_minor: NonNegativeMinorAmount.optional(),
   tip_minor: NonNegativeMinorAmount,
   discount_minor: NonNegativeMinorAmount,
   total_minor: NonNegativeMinorAmount.nullable(),
@@ -137,6 +146,8 @@ export const ScanWarningCode = z.enum([
   'currency_differs',
   /** The model gave no usable currency, so the group currency is used. */
   'currency_unknown',
+  /** Tax was printed but the receipt and the sums do not tell whether prices include it. */
+  'tax_included_unknown',
 ]);
 /** Warning code type. */
 export type ScanWarningCode = z.infer<typeof ScanWarningCode>;
@@ -148,7 +159,7 @@ export const ScanWarning = z.strictObject({
   /** `total_minor` minus the sum of the draft, for `total_mismatch`. */
   difference_minor: MinorAmount.optional(),
   /** Which field for `amount_invalid`. */
-  field: z.enum(['tax', 'tip', 'discount', 'total']).optional(),
+  field: z.enum(['tax', 'service', 'tip', 'discount', 'total']).optional(),
 });
 /** Warning type. */
 export type ScanWarning = z.infer<typeof ScanWarning>;
