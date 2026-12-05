@@ -122,8 +122,8 @@ export interface PaddleReader {
 const REC_HEIGHT = 48;
 /** Widest strip. */
 const REC_MAX_WIDTH = 1600;
-/** Narrowest batch (PaddleOCR pads to 320; narrower is faster and reads the same here). */
-const REC_MIN_WIDTH = Number(process.env.BAKEOFF_REC_MIN_WIDTH ?? 64);
+/** Narrowest batch. PaddleOCR pads to 320; 128 read the same on the test receipt and is faster. */
+const REC_MIN_WIDTH = Number(process.env.BAKEOFF_REC_MIN_WIDTH ?? 128);
 /** Gap (in character pitches) read as a dropped space; 0 keeps the recogniser's text. */
 const SPACE_FACTOR = Number(process.env.BAKEOFF_SPACE_FACTOR ?? 1.6);
 /** Strips per recogniser run. */

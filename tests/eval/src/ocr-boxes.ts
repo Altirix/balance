@@ -328,11 +328,13 @@ export function charsetOf(dictionary: string, classes: number): string[] {
 }
 
 /**
- * The PaddleOCR English dictionary (`en_dict.txt`, 95 printable ASCII characters, in its order)
- * followed by the space: the 96 classes after the blank of the English recognisers v3 and v4.
+ * The classes after the blank of the English recognisers v3 and v4 (97 outputs): the PaddleOCR
+ * English dictionary (`en_dict.txt`: 94 printable ASCII characters in its order, then a space
+ * line), then the space that the recogniser setting `use_space_char` adds. Both spaces are kept.
  */
 export const EN_CHARSET: readonly string[] = [
   ...'0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~!"#$%&\'()*+,-./',
+  ' ',
   ' ',
 ];
 
