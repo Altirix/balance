@@ -138,7 +138,7 @@ describe('add expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), '1.234');
     await userEvent.tab();
-    expect(await screen.findByText(e.form.amountPrecision(2, 'GBP'))).toBeVisible();
+    expect(await screen.findByText(e.form.errors.amountPrecision(2, 'GBP'))).toBeVisible();
   });
 
   it('saves an equal split among members active today and opens the list', async () => {

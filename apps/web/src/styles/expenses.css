@@ -965,3 +965,8 @@ form:has(:is(input, select, textarea):focus) .form-actions {
     position: static;
   }
 }
+
+/* With an action in the row, the title shrinks a step so it stays on one line at 390px. */
+.screen-top--action h1 {
+  font-size: var(--text-lg);
+}

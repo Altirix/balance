@@ -121,6 +121,17 @@
   overflow-wrap: anywhere;
 }
 
+.assign-line__note {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.assign-line__text > .assign-line__note {
+  text-align: start;
+}
+
 .assign-line__none {
   color: var(--color-error);
   font-weight: 700;

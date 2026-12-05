@@ -12,15 +12,31 @@ interface TotalsProps {
   listed: ReadonlySet<string>;
 }
 
-/** Parts of one member total that are not the items: "Tax 1.00, Tip 2.00". */
+/** Net and tax of a part, as the core view gives them (04 section 3.11). */
+interface TaxParts {
+  net: number;
+  tax: number;
+}
+
+/**
+ * Parts of one member total that are not the items: "Tax 1.00, Tip 2.00". With `taxed` (the
+ * receipt has tax codes, or its prices include tax) the tax is the exact tax of the member, which
+ * can be 0: "Net 11.70, Tax 0.00".
+ */
 function partsText(
   part: { discount: number; tax: number; service: number; tip: number },
   currency: string,
+  taxed?: TaxParts,
 ): string {
   const s = t.receipt.assign;
   return [
+    taxed !== undefined ? `${s.partNet} ${formatAmount(taxed.net, currency)}` : null,
     part.discount !== 0 ? `${s.partDiscount} ${formatAmount(part.discount, currency)}` : null,
-    part.tax !== 0 ? `${s.partTax} ${formatAmount(part.tax, currency)}` : null,
+    taxed !== undefined
+      ? `${s.partTax} ${formatAmount(taxed.tax, currency)}`
+      : part.tax !== 0
+        ? `${s.partTax} ${formatAmount(part.tax, currency)}`
+        : null,
     part.service !== 0 ? `${s.partService} ${formatAmount(part.service, currency)}` : null,
     part.tip !== 0 ? `${s.partTip} ${formatAmount(part.tip, currency)}` : null,
   ]
@@ -33,12 +49,16 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
   const s = t.receipt.assign;
   const rows = view.members.filter((m) => listed.has(m.member_id) || m.total !== 0);
   const open = view.unassigned.length;
+  // A receipt with tax codes, or with prices that include tax, shows net and tax for everyone.
+  const taxed = view.receiptTax.tax > 0 && (view.taxGroups.length > 0 || view.taxIncluded);
+  const taxOf = new Map(view.memberTaxes.map((x) => [x.member_id as string, x]));
   return (
     <section aria-labelledby="assign-totals-title" className="assign-totals">
       <h2 id="assign-totals-title">{s.totalsHeading}</h2>
       <ul className="assign-totals__list">
         {rows.map((m) => {
-          const parts = partsText(m, currency);
+          const mt = taxOf.get(m.member_id);
+          const parts = partsText(m, currency, taxed ? mt : undefined);
           return (
             <li key={m.member_id} className="assign-totals__row">
               <span className="assign-totals__who">
@@ -47,7 +67,9 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
                   <span className="assign-totals__name">{nameOf(m.member_id)}</span>
                   {parts === '' ? null : (
                     <span className="assign-totals__parts">
-                      {s.partItems} {formatAmount(m.items, currency)}, {parts}
+                      {taxed
+                        ? parts
+                        : `${s.partItems} ${formatAmount(m.items, currency)}, ${parts}`}
                     </span>
                   )}
                 </span>
@@ -63,6 +85,11 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
               <span className="assign-totals__parts">
                 {s.unassignedAmount(open, formatAmount(view.unassignedAmounts.total, currency))}
               </span>
+              {taxed ? (
+                <span className="assign-totals__parts">
+                  {partsText(view.unassignedAmounts, currency, view.unassignedTax)}
+                </span>
+              ) : null}
             </span>
             <span className="assign-totals__amount">
               {formatAmount(view.unassignedAmounts.total, currency)}
@@ -70,7 +97,14 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
           </li>
         ) : null}
         <li className="assign-totals__row assign-totals__row--total">
-          <span className="assign-totals__name">{s.receiptTotal}</span>
+          <span>
+            <span className="assign-totals__name">{s.receiptTotal}</span>
+            {taxed ? (
+              <span className="assign-totals__parts">
+                {partsText(view.receipt, currency, view.receiptTax)}
+              </span>
+            ) : null}
+          </span>
           <span className="assign-totals__amount">
             {formatAmount(view.receipt.total, currency)}
           </span>

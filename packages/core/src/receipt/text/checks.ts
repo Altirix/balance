@@ -359,11 +359,12 @@ export function checkReceiptLayout(
   // the table settles, by the shared rule of the scan (`inferTaxCodes`, 04 section 3.11).
   const groups = taxGroupsOf(totals);
   if (groups.length > 0) {
+    // A code the table does not name stays as read (the table row may be the misread part),
+    // unless the table settles the line exactly.
     const known = new Set(groups.map((g) => g.code));
-    lines = lines.map((line) =>
-      line.taxCode === null || known.has(line.taxCode) ? line : { ...line, taxCode: null },
+    const open = lines.flatMap((line, index) =>
+      line.taxCode === null || !known.has(line.taxCode) ? [index] : [],
     );
-    const open = lines.flatMap((line, index) => (line.taxCode === null ? [index] : []));
     if (open.length > 0) {
       const mode = taxMode(lines, totals);
       const asTax = lines.map((line) => ({
@@ -383,14 +384,14 @@ export function checkReceiptLayout(
         const code = first.codes[index] ?? null;
         warnings.push({
           code: 'tax_code_repaired',
-          message: `${label(line, exponent)}: no tax code was read; ${code ?? '?'} is the code that makes the tax table balance.`,
+          message: `${label(line, exponent)}: no tax code the table names was read; ${code ?? '?'} is the code that makes the tax table balance.`,
           line: index,
           ...(code === null ? {} : { taxCode: code }),
         });
         return { ...line, taxCode: code, taxCodeInferred: true };
       });
       for (const index of open) {
-        if (agreed.includes(index)) continue;
+        if (agreed.includes(index) || lines[index]?.taxCode !== null) continue;
         warnings.push({
           code: 'tax_code_missing',
           message: `${label(lines[index] as LayoutLine, exponent)}: no tax code was read, and the tax table does not settle it. Choose it.`,
