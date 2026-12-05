@@ -35,7 +35,7 @@ function warningStart(r: RetentionSettings): SQL {
 }
 
 /** The planned deletion time: the inactive limit, or warned plus `warningDays` when later. */
-function plannedAt(r: RetentionSettings): SQL {
+export function plannedAt(r: RetentionSettings): SQL {
   return sql`greatest(${inactiveLimit(r)}, coalesce(${groups.retentionWarnedAt} + make_interval(days => ${r.warningDays}::int), ${inactiveLimit(r)}))`;
 }
 

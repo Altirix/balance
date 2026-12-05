@@ -160,6 +160,35 @@ export async function deleteGroupByMember(db: Database, input: MemberDeleteInput
   });
 }
 
+/** What `deleteGroupByOperator` found. */
+export type OperatorDeleteResult = 'marked' | 'already_marked' | 'not_found';
+
+/**
+ * Step 1 for an operator delete (`balance-admin groups delete`). The operator has database
+ * access, so there is no token, grant, or name check. It takes the same row lock and writes the
+ * same mark and tombstone as a member delete (`markGroupDeleted`), so every route answers 410 and
+ * open streams close from this commit on. The tombstone holds hashes only, so the delete is
+ * recorded the same way for both: there is no actor field. `already_marked` means an earlier
+ * delete is still waiting for its purge; call `finishGroupPurge` for it. `not_found` means no
+ * group row exists (never made, or already purged).
+ */
+export async function deleteGroupByOperator(
+  db: Database,
+  groupId: string,
+): Promise<OperatorDeleteResult> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ tokenHash: groups.tokenHash, deletedAt: groups.deletedAt })
+      .from(groups)
+      .where(eq(groups.id, groupId))
+      .for('update');
+    if (row === undefined) return 'not_found';
+    if (row.deletedAt !== null) return 'already_marked';
+    await markGroupDeleted(tx, groupId, row.tokenHash);
+    return 'marked';
+  });
+}
+
 /** Deletes every row of a marked group in every table, but not the group row itself. */
 async function purgeGroupRows(tx: Transaction, groupId: string): Promise<void> {
   // The immutability trigger allows DELETE of events only for this group in this transaction.
