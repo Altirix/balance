@@ -1,5 +1,5 @@
 import type { LayoutLine, LayoutTaxGroup, LayoutTotals, ReceiptLayoutPage } from './layout-types';
-import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity, nameRatio } from './merge';
+import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity, nameRatio } from './similarity';
 
 /*
  * Readings of one photo combined (D33). OCR of a receipt photo in an unusual font misreads a

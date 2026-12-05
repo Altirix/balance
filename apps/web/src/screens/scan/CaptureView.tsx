@@ -64,26 +64,28 @@ export function CaptureView({
         {serverAvailable ? (
           <fieldset className="fieldset">
             <legend className="fieldset__legend">{c.modeLegend}</legend>
-            <div className="stack">
-              <label className="choice">
+            <div className="scan-choices">
+              <label className="scan-choice">
                 <input
                   type="radio"
+                  className="scan-choice__input"
                   name="scan-mode"
                   checked={active === 'device'}
                   onChange={() => onModeChange('device')}
-                />{' '}
-                <span>{c.modeDevice}</span>
-                <span className="field__hint"> {c.modeDeviceHint}</span>
+                />
+                <span className="scan-choice__title">{c.modeDevice}</span>{' '}
+                <span className="scan-choice__hint">{c.modeDeviceHint}</span>
               </label>
-              <label className="choice">
+              <label className="scan-choice">
                 <input
                   type="radio"
+                  className="scan-choice__input"
                   name="scan-mode"
                   checked={active === 'server'}
                   onChange={() => onModeChange('server')}
-                />{' '}
-                <span>{c.modeServer}</span>
-                <span className="field__hint"> {c.modeServerHint}</span>
+                />
+                <span className="scan-choice__title">{c.modeServer}</span>{' '}
+                <span className="scan-choice__hint">{c.modeServerHint}</span>
               </label>
             </div>
           </fieldset>

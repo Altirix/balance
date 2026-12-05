@@ -22,7 +22,9 @@ import { defaultParticipantIds } from '../../features/expenses/members';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { Avatar, MoneyField } from '../expenses/fields';
+import { MemberTools, filterMembers, needsMemberTools } from '../expenses/MemberTools';
 import { splitProblem } from '../expenses/messages';
+import '../../styles/split.css';
 import { presetIssueMessage } from './messages';
 
 type PresetMethod = 'percent' | 'weight';
@@ -75,6 +77,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
   const { state, currency } = ctx;
   const [name, setName] = useState(preset?.data.name ?? '');
   const [split, setSplit] = useState<SplitDraft>(() => initialSplit(ctx, preset));
+  const [query, setQuery] = useState('');
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -212,8 +215,25 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
         </fieldset>
 
         <h2>{f.membersHeading}</h2>
+        {needsMemberTools(members.length) ? (
+          <MemberTools
+            query={query}
+            onQuery={setQuery}
+            onEveryone={() =>
+              setSplit(
+                order.reduce(
+                  (d, id) => (d.included.includes(id) ? d : toggleIncluded(d, id, order)),
+                  split,
+                ),
+              )
+            }
+            onNoOne={() => setSplit({ ...split, included: [] })}
+            selected={split.included.length}
+            total={members.length}
+          />
+        ) : null}
         <ul className="split-rows" aria-label={f.membersList}>
-          {members.map((m) => {
+          {(needsMemberTools(members.length) ? filterMembers(members, query) : members).map((m) => {
             const included = split.included.includes(m.id);
             const fieldError = evaluation.fieldErrors[m.id];
             return (

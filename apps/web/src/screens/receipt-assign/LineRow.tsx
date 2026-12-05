@@ -54,7 +54,7 @@ export function LineRow(props: LineRowProps) {
   };
 
   return (
-    <li className={`assign-line${assigned ? '' : ' assign-line--open'}`}>
+    <li className={`assign-line${assigned ? '' : ' assign-line--free'}`}>
       <div className="assign-line__row">
         <button
           type="button"
@@ -93,22 +93,30 @@ export function LineRow(props: LineRowProps) {
                 <span className="assign-line__qty"> {s.quantityOf(line.quantity)}</span>
               ) : null}
             </span>
-            <span className="assign-line__who">
-              {assigned ? whoText(line) : <span className="assign-line__none">{s.noOne}</span>}
-            </span>
             {couponText !== null ? <span className="assign-line__note">{couponText}</span> : null}
           </span>
-          <span className="assign-line__side" aria-hidden="true">
-            <span className="assign-line__price">{price}</span>
-            {taxText !== null ? <span className="assign-line__note">{taxText}</span> : null}
-            <span className="assign-line__avatars">
-              {line.assignees.slice(0, 4).map((a) => (
-                <Avatar key={a.memberId} letter={initialOf(a.name)} />
-              ))}
-              {line.assignees.length > 4 ? (
-                <span className="assign-line__more">+{line.assignees.length - 4}</span>
-              ) : null}
+          {line.taxCode !== null ? (
+            <span className="assign-line__tax" aria-hidden="true" title={taxText ?? undefined}>
+              {line.taxCode}
+              {line.rate !== null ? <span className="assign-line__rate"> {line.rate}%</span> : null}
             </span>
+          ) : null}
+          <span className="assign-line__avatars" aria-hidden="true">
+            {assigned ? (
+              <>
+                {line.assignees.slice(0, 3).map((a) => (
+                  <Avatar key={a.memberId} letter={initialOf(a.name)} />
+                ))}
+                {line.assignees.length > 3 ? (
+                  <span className="assign-line__more">+{line.assignees.length - 3}</span>
+                ) : null}
+              </>
+            ) : (
+              <span className="assign-line__mark" title={s.noOne} />
+            )}
+          </span>
+          <span className="assign-line__price" aria-hidden="true">
+            {price}
           </span>
         </button>
         <button

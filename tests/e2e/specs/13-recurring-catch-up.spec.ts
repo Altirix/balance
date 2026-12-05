@@ -154,6 +154,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   // A pauses the bill. A later tick adds nothing, even though a run is due by then.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Recurring bills' }).click();
+  await a.page.getByRole('link', { name: /Rent/ }).click();
   await a.page.getByRole('button', { name: 'Pause Rent' }).click();
   await expect(a.page.getByText('Rent is paused.')).toBeVisible();
   await expectOnServer(apiUrl, link, 'recurring.paused');
@@ -161,6 +162,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
 
   // A resumes from the fourth run. The run in between was due while the bill was paused, so it
   // never posts. The tick one day after the fourth run posts that one run, once.
+  await a.page.getByRole('link', { name: /Rent/ }).click();
   await a.page.getByRole('button', { name: 'Resume Rent' }).click();
   await expect(
     a.page.getByText('Runs before this date are skipped.', { exact: false }),

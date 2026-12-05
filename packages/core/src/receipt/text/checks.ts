@@ -1,5 +1,6 @@
 import { currencyExponent } from '../../money/currency';
 import { inferTaxCodes, type PrintedTaxGroup } from '../tax';
+import { forcedChoices, type ForcedChoices } from './repair';
 import type {
   LayoutCheck,
   LayoutCheckResult,
@@ -18,9 +19,6 @@ import type {
  * dropped, and a second reading of an amount is taken, by what makes the count and the total
  * agree; a line without a tax code gets the code that balances the tax table (`inferTaxCodes`).
  */
-
-/** Most yes or no choices (doubtful lines, second readings) tried together: 2^12 cases. */
-const MAX_CHOICES = 12;
 
 /**
  * Characters that OCR gives for a tax code letter of a receipt, by the letter. A code read as one
@@ -218,16 +216,6 @@ function evaluate(
   return checks;
 }
 
-/** Checks that depend on which lines there are and their amounts, not on the tax codes. */
-function lineScore(checks: readonly LayoutCheck[]): number {
-  let n = 0;
-  for (const c of checks) {
-    if (c.name === 'tax_group' || c.name === 'totals' || c.name === 'payment') continue;
-    n += c.ok ? 1 : 0;
-  }
-  return n;
-}
-
 function okCount(checks: readonly LayoutCheck[]): number {
   return checks.filter((c) => c.ok).length;
 }
@@ -268,16 +256,16 @@ type Choice =
   | { readonly kind: 'doubtful'; readonly index: number }
   | { readonly kind: 'alt'; readonly index: number };
 
-/** The lines for a set of choices (bit k set: choice k taken). */
+/** The lines for a set of choices (the indexes of the choices taken). */
 function apply(
   lines: readonly LayoutLine[],
   choices: readonly Choice[],
-  mask: number,
+  taken: ReadonlySet<number>,
 ): LayoutLine[] {
   const drop = new Set<number>();
   const alt = new Set<number>();
   choices.forEach((c, k) => {
-    if ((mask & (1 << k)) === 0) return;
+    if (!taken.has(k)) return;
     if (c.kind === 'doubtful') drop.add(c.index);
     else alt.add(c.index);
   });
@@ -291,10 +279,122 @@ function apply(
   return out;
 }
 
-function bits(mask: number): number {
-  let n = 0;
-  for (let m = mask; m !== 0; m &= m - 1) n += 1;
-  return n;
+/** One printed sum that the lines must reach. */
+type Part =
+  | { readonly kind: 'total'; readonly target: number }
+  | { readonly kind: 'group'; readonly code: string; readonly target: number }
+  | { readonly kind: 'items'; readonly target: number }
+  | { readonly kind: 'coupons'; readonly target: number }
+  | { readonly kind: 'savings'; readonly target: number };
+
+/** The printed sums for a tax mode (null: the mode-free ones). */
+function partsOf(totals: LayoutTotals, included: boolean | null): Part[] {
+  const out: Part[] = [];
+  if (included !== null) {
+    const target = lineTarget(totals, included);
+    if (target !== null) out.push({ kind: 'total', target });
+    for (const [code, t] of groupTargets(totals, included)) out.push({ kind: 'group', code, target: t });
+  }
+  if (totals.itemsSold !== null) out.push({ kind: 'items', target: totals.itemsSold });
+  if (totals.couponCount !== null) out.push({ kind: 'coupons', target: totals.couponCount });
+  if (totals.savingsMinor !== null) out.push({ kind: 'savings', target: totals.savingsMinor });
+  return out;
+}
+
+/** What one line with an amount adds to a printed sum. */
+function partOf(part: Part, line: LayoutLine, amount: number): number {
+  switch (part.kind) {
+    case 'total':
+      return amount;
+    case 'group':
+      return line.taxCode === part.code ? amount : 0;
+    case 'items':
+      return amount >= 0 ? line.quantity : 0;
+    case 'coupons':
+      return amount < 0 ? 1 : 0;
+    case 'savings':
+      return amount < 0 ? -amount : 0;
+  }
+}
+
+/** What a choice changes in each printed sum. */
+function choiceDelta(lines: readonly LayoutLine[], choice: Choice, parts: readonly Part[]): number[] {
+  const line = lines[choice.index] as LayoutLine;
+  return parts.map((part) => {
+    const now = partOf(part, line, line.lineMinor);
+    if (choice.kind === 'doubtful') return -now;
+    return partOf(part, line, line.altLineMinor ?? line.lineMinor) - now;
+  });
+}
+
+/** The forced choices for some printed sums, or null when the sums settle nothing. */
+function forcedFor(
+  lines: readonly LayoutLine[],
+  choices: readonly Choice[],
+  parts: readonly Part[],
+): ForcedChoices | null {
+  if (parts.length === 0) return null;
+  const target = parts.map((part) => {
+    let sum = 0;
+    for (const line of lines) sum += partOf(part, line, line.lineMinor);
+    return part.target - sum;
+  });
+  const deltas = choices.map((c) => choiceDelta(lines, c, parts));
+  return forcedChoices(deltas, target);
+}
+
+/**
+ * The choices that the printed numbers force. First all the sums together, in each tax mode
+ * that has a total; a choice is taken when every balancing set in every mode takes it. Then the
+ * same without the sums of the tax codes. When still no set balances (a line is missing, say),
+ * each tax code, the coupons, and the item count are settled on their own, the same way.
+ */
+function settleChoices(
+  lines: readonly LayoutLine[],
+  choices: readonly Choice[],
+  totals: LayoutTotals,
+): Set<number> {
+  if (choices.length === 0) return new Set();
+  const intersect = (runs: readonly ForcedChoices[]): number[] => {
+    const first = runs[0];
+    if (first === undefined || runs.some((r) => r.open)) return [];
+    return first.forced.filter((k) => runs.every((r) => r.forced.includes(k)));
+  };
+  // All sums; then all but the sums of the tax codes (a line whose code was not read is in none
+  // of them).
+  for (const withGroups of [true, false]) {
+    const whole: ForcedChoices[] = [];
+    for (const mode of [false, true]) {
+      const parts = partsOf(totals, mode).filter((p) => withGroups || p.kind !== 'group');
+      if (!parts.some((p) => p.kind === 'total')) continue;
+      const run = forcedFor(lines, choices, parts);
+      if (run === null) continue;
+      if (run.open) return new Set();
+      if (run.solutions > 0) whole.push(run);
+    }
+    if (whole.length > 0) return new Set(intersect(whole));
+  }
+  // Each part on its own.
+  const out = new Set<number>();
+  const codes = [...new Set(totals.taxGroups.flatMap((g) => (g.code === null ? [] : [g.code])))];
+  for (const code of codes) {
+    const runs: ForcedChoices[] = [];
+    let open = false;
+    for (const mode of [false, true]) {
+      const parts = partsOf(totals, mode).filter((p) => p.kind === 'group' && p.code === code);
+      const run = forcedFor(lines, choices, parts);
+      if (run === null) continue;
+      if (run.open) open = true;
+      else if (run.solutions > 0) runs.push(run);
+    }
+    if (!open) for (const k of intersect(runs)) out.add(k);
+  }
+  const free = partsOf(totals, null);
+  for (const kinds of [['coupons', 'savings'], ['items']]) {
+    const run = forcedFor(lines, choices, free.filter((p) => kinds.includes(p.kind)));
+    if (run !== null && !run.open && run.solutions > 0) for (const k of run.forced) out.add(k);
+  }
+  return out;
 }
 
 function label(line: LayoutLine, exponent: number): string {
@@ -316,42 +416,44 @@ export function checkReceiptLayout(
   const warnings: ReceiptLayoutWarning[] = [];
   let lines = linkLayoutCoupons(input);
 
-  // 1. The line repair: doubtful lines and second readings, chosen by the count and the total.
+  // 0. A code read as a character that looks like exactly one code of the tax table is that
+  // code (`1` for `Z`, `R` for `A`). Before the amounts, so the sums of each code are right.
+  const groups = taxGroupsOf(totals);
+  const tableCodes = groups.map((g) => g.code);
+  /** Warnings of step 0, with the line index before the repair. */
+  const lookalikes: ReceiptLayoutWarning[] = [];
+  if (groups.length > 0) {
+    lines = lines.map((line, index) => {
+      if (line.taxCode === null || tableCodes.includes(line.taxCode)) return line;
+      const code = lookalikeCode(line.taxCode, tableCodes);
+      if (code === null) return line;
+      lookalikes.push({
+        code: 'tax_code_repaired',
+        message: `${label(line, exponent)}: the tax code was read as ${line.taxCode}; the tax table has ${code}, which looks like it.`,
+        line: index,
+        taxCode: code,
+      });
+      return { ...line, taxCode: code, taxCodeInferred: true };
+    });
+  }
+
+  // 1. The line repair: doubtful lines and second readings, where the printed sums leave only
+  // one way (`forcedChoices`).
   const choices: Choice[] = [];
   lines.forEach((line, index) => {
     if (line.doubtful) choices.push({ kind: 'doubtful', index });
   });
   lines.forEach((line, index) => {
-    if (line.altLineMinor !== null) choices.push({ kind: 'alt', index });
+    if (line.altLineMinor !== null && !line.doubtful) choices.push({ kind: 'alt', index });
   });
-  const used = choices.slice(0, MAX_CHOICES);
-  const modes: (boolean | null)[] = [false, true];
-  let bestMask = 0;
-  let bestScore = -1;
-  for (let mask = 0; mask < 1 << used.length; mask += 1) {
-    const candidate = apply(lines, used, mask);
-    for (const mode of modes) {
-      const score = lineScore(evaluate(candidate, totals, mode));
-      const better = score > bestScore || (score === bestScore && bits(mask) < bits(bestMask));
-      if (better) {
-        bestScore = score;
-        bestMask = mask;
-      }
-    }
-  }
-  const defaultScore = Math.max(
-    lineScore(evaluate(lines, totals, false)),
-    lineScore(evaluate(lines, totals, true)),
-  );
-  const mask = bestScore > defaultScore ? bestMask : 0;
-  const repaired = apply(lines, used, mask);
-  const confirmed = bestScore > 0;
+  const taken = settleChoices(lines, choices, totals);
+  const repaired = apply(lines, choices, taken);
   // Index of each input line in the repaired list (dropped lines have none).
   const moved: (number | undefined)[] = [];
   {
     let at = 0;
     const dropped = new Set(
-      used.filter((c, k) => c.kind === 'doubtful' && (mask & (1 << k)) !== 0).map((c) => c.index),
+      choices.filter((c, k) => c.kind === 'doubtful' && taken.has(k)).map((c) => c.index),
     );
     lines.forEach((_line, index) => {
       if (dropped.has(index)) return;
@@ -359,24 +461,29 @@ export function checkReceiptLayout(
       at += 1;
     });
   }
-  used.forEach((c, k) => {
-    const taken = (mask & (1 << k)) !== 0;
+  for (const w of lookalikes) {
+    const at = w.line === undefined ? undefined : moved[w.line];
+    const { line: _old, ...rest } = w;
+    warnings.push(at === undefined ? rest : { ...rest, line: at });
+  }
+  choices.forEach((c, k) => {
+    const take = taken.has(k);
     const line = lines[c.index] as LayoutLine;
     const at = moved[c.index];
     const where = at === undefined ? {} : { line: at };
     if (c.kind === 'doubtful') {
       warnings.push({
-        code: taken ? 'seam_line_dropped' : 'seam_line_kept',
-        message: taken
-          ? `${label(line, exponent)}: seen in only one of two overlapping photos; dropped, because the item count and the total agree without it.`
-          : `${label(line, exponent)}: seen in only one of two overlapping photos; kept${confirmed && mask !== 0 ? ', because the item count and the total agree with it' : ''}. Check it.`,
+        code: take ? 'seam_line_dropped' : 'seam_line_kept',
+        message: take
+          ? `${label(line, exponent)}: seen in only one of two overlapping photos; dropped, because the printed numbers agree only without it.`
+          : `${label(line, exponent)}: seen in only one of two overlapping photos; kept. Check it.`,
         ...where,
         pages: [line.page],
       });
-    } else if (taken && line.altLineMinor !== null) {
+    } else if (take && line.altLineMinor !== null) {
       warnings.push({
         code: 'line_amount_repaired',
-        message: `${line.name === '' ? 'A line' : line.name}: read as ${money(line.lineMinor)} and as ${money(line.altLineMinor)}; ${money(line.altLineMinor)} makes the checks agree.`,
+        message: `${line.name === '' ? 'A line' : line.name}: read as ${money(line.lineMinor)} and as ${money(line.altLineMinor)}; only ${money(line.altLineMinor)} makes the printed numbers agree.`,
         ...where,
         expected: line.altLineMinor,
         actual: line.lineMinor,
@@ -388,22 +495,7 @@ export function checkReceiptLayout(
 
   // 2. The tax codes: a line with no code (or one the table does not name) gets the code that
   // the table settles, by the shared rule of the scan (`inferTaxCodes`, 04 section 3.11).
-  const groups = taxGroupsOf(totals);
   if (groups.length > 0) {
-    // First a code read as a character that looks like exactly one code of the table.
-    const codes = groups.map((g) => g.code);
-    lines = lines.map((line, index) => {
-      if (line.taxCode === null || codes.includes(line.taxCode)) return line;
-      const code = lookalikeCode(line.taxCode, codes);
-      if (code === null) return line;
-      warnings.push({
-        code: 'tax_code_repaired',
-        message: `${label(line, exponent)}: the tax code was read as ${line.taxCode}; the tax table has ${code}, which looks like it.`,
-        line: index,
-        taxCode: code,
-      });
-      return { ...line, taxCode: code, taxCodeInferred: true };
-    });
     // A code the table does not name stays as read (the table row may be the misread part),
     // unless the table settles the line exactly.
     const known = new Set(groups.map((g) => g.code));

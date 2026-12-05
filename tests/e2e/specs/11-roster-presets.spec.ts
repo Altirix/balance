@@ -78,7 +78,11 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   const split = a.page.getByRole('list', { name: 'Shares' });
   await expect(split).toContainText('Ben');
   await expect(split).not.toContainText('Chloe');
-  await a.page.getByRole('button', { name: 'Flat 50/30/20' }).click();
+  await a.page.getByRole('button', { name: /^Preset:/ }).click();
+  await a.page
+    .getByRole('group', { name: 'Presets' })
+    .getByRole('button', { name: 'Flat 50/30/20' })
+    .click();
   const notes = a.page.getByRole('status', { name: 'Preset notes' });
   await expect(notes).toContainText('Chloe is not active on');
   await expect(notes).toContainText('The percents were scaled so that they add up to 100%.');

@@ -1,5 +1,9 @@
 import { currencyExponent } from '../../money/currency';
 import { checkReceiptLayout, formatMinor, type LayoutCheckOptions } from './checks';
+import { voteLines } from './fuse';
+import { key, LINE_MATCH_MIN, lineSimilarity } from './similarity';
+
+export { LINE_MATCH_MIN, lineSimilarity } from './similarity';
 import type {
   MergedReceipt,
   ReceiptLayoutPage,
@@ -25,8 +29,6 @@ import type {
  * only for at most `MAX_ORDER_PAGES` photos (a greedy chain past that).
  */
 
-/** Similarity of two lines needed for a match. */
-export const LINE_MATCH_MIN = 2.5;
 /** Penalty of a line that one photo has inside an overlap and the other has not. */
 const GAP = 1.5;
 /** Penalty of a line cut at the edge of a photo. */
@@ -49,119 +51,6 @@ const MAX_ORDER_PAGES = 8;
 const NAME_CUT_CHARS = 5;
 /** Score bonus of an order that ends with the photo of the totals. */
 const END_BONUS = 5;
-
-/** Letters and digits of a name, upper case. */
-export function key(text: string): string {
-  let out = '';
-  for (const ch of text.toUpperCase()) {
-    if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) out += ch;
-  }
-  return out;
-}
-
-/** Edit distance, bounded by the short strings of a receipt. */
-export function distance(a: string, b: string): number {
-  if (a === b) return 0;
-  const prev = new Array<number>(b.length + 1);
-  const cur = new Array<number>(b.length + 1);
-  for (let j = 0; j <= b.length; j += 1) prev[j] = j;
-  for (let i = 1; i <= a.length; i += 1) {
-    cur[0] = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const sub = (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1);
-      cur[j] = Math.min(sub, (prev[j] ?? 0) + 1, (cur[j - 1] ?? 0) + 1);
-    }
-    for (let j = 0; j <= b.length; j += 1) prev[j] = cur[j] ?? 0;
-  }
-  return prev[b.length] ?? 0;
-}
-
-/** Fewest edits that turn `short` into some part of `long` (a semi-global edit distance). */
-function partDistance(short: string, long: string): number {
-  const prev = new Array<number>(long.length + 1).fill(0);
-  const cur = new Array<number>(long.length + 1).fill(0);
-  for (let i = 1; i <= short.length; i += 1) {
-    cur[0] = i;
-    for (let j = 1; j <= long.length; j += 1) {
-      const sub = (prev[j - 1] ?? 0) + (short[i - 1] === long[j - 1] ? 0 : 1);
-      cur[j] = Math.min(sub, (prev[j] ?? 0) + 1, (cur[j - 1] ?? 0) + 1);
-    }
-    for (let j = 0; j <= long.length; j += 1) prev[j] = cur[j] ?? 0;
-  }
-  let best = short.length;
-  for (let j = 0; j <= long.length; j += 1) best = Math.min(best, prev[j] ?? best);
-  return best;
-}
-
-/** A name part this long or longer may stand for the whole name (noise or a cut at the edge). */
-const NAME_PART_MIN = 6;
-
-/** 0 to 1: how alike two names are. A name read with noise around it is like the clean one. */
-export function nameRatio(a: string, b: string): number {
-  const ka = key(a);
-  const kb = key(b);
-  const long = Math.max(ka.length, kb.length);
-  if (long === 0) return 0;
-  const whole = 1 - distance(ka, kb) / long;
-  const [s, l] = ka.length <= kb.length ? [ka, kb] : [kb, ka];
-  if (s.length < NAME_PART_MIN) return whole;
-  return Math.max(whole, 0.9 - partDistance(s, l) / s.length);
-}
-
-/** True when two amounts differ in one character (an OCR misread of one digit). */
-function oneDigitOff(a: number, b: number): boolean {
-  const sa = String(Math.abs(a));
-  const sb = String(Math.abs(b));
-  if (sa.length !== sb.length) return false;
-  let diff = 0;
-  for (let i = 0; i < sa.length; i += 1) if (sa[i] !== sb[i]) diff += 1;
-  return diff === 1;
-}
-
-/** The readings of the amount of a line: the amount, its second reading, quantity times unit. */
-export function amountReadings(line: LayoutLine): number[] {
-  const out = [line.lineMinor];
-  if (line.altLineMinor !== null) out.push(line.altLineMinor);
-  if (line.unitMinor !== null) {
-    const product = line.unitMinor * line.quantity * (line.lineMinor < 0 ? -1 : 1);
-    if (!out.includes(product)) out.push(product);
-  }
-  return out;
-}
-
-/** True when two amounts differ by one digit read wrong, added, or lost. */
-function nearAmount(a: number, b: number): boolean {
-  return oneDigitOff(a, b) || distance(String(Math.abs(a)), String(Math.abs(b))) <= 1;
-}
-
-/** Similarity of two lines from two photos. A match needs `LINE_MATCH_MIN`. */
-export function lineSimilarity(a: LayoutLine, b: LayoutLine): number {
-  if (a.lineMinor < 0 !== b.lineMinor < 0) return -4;
-  // Each field adds its evidence. A field that agrees is strong evidence of the same line; a
-  // field that differs is weaker evidence against, since OCR misreads one field in several.
-  let s = 0;
-  const amounts = amountReadings(a);
-  const others = amountReadings(b);
-  if (amounts.some((x) => others.includes(x))) s += 2;
-  else if (amounts.some((x) => others.some((y) => nearAmount(x, y)))) s += 0.5;
-  else s -= 2;
-  if (a.itemNumber !== null && b.itemNumber !== null) {
-    const d = distance(a.itemNumber, b.itemNumber);
-    const long = Math.max(a.itemNumber.length, b.itemNumber.length);
-    if (d === 0) s += 2;
-    else if (d <= 1) s += 1;
-    // Two digits misread in a long number: no evidence either way.
-    else if (!(d === 2 && long >= 6)) s -= 1.5;
-  }
-  if (key(a.name).length >= 3 && key(b.name).length >= 3) {
-    const r = nameRatio(a.name, b.name);
-    if (r >= 0.8) s += 1.5;
-    else if (r >= 0.6) s += 0.75;
-    else if (r < 0.4) s -= 1;
-  }
-  if (a.taxCode !== null && b.taxCode !== null) s += a.taxCode === b.taxCode ? 0.25 : -0.25;
-  return s;
-}
 
 /** One way that the bottom of photo P overlaps the top of photo Q. */
 interface Overlap {
@@ -337,34 +226,23 @@ function findOrder(
   return order;
 }
 
-/** The better of two readings of one line, with the other kept as the second reading. */
+/**
+ * One line from its readings in two photos: each field by vote (`voteLines`), and the name cut
+ * at the edge of a photo made whole.
+ */
 function combine(a: LayoutLine, b: LayoutLine): LayoutLine {
-  const ca = a.confidence ?? 0;
-  const cb = b.confidence ?? 0;
-  const main = cb > ca ? b : a;
-  const other = main === a ? b : a;
-  const alt =
-    main.lineMinor !== other.lineMinor
-      ? other.lineMinor
-      : (main.altLineMinor ?? other.altLineMinor);
+  const voted = voteLines([a, b]);
   // A name cut at the edge of a photo is a little shorter: then the longer reading wins. A much
   // longer one holds noise around the name: then the shorter one wins.
-  const km = key(main.name);
-  const ko = key(other.name);
-  let name = main.name;
-  if (km === '') name = other.name;
-  else if (ko !== '' && ko !== km && (ko.includes(km) || km.includes(ko))) {
-    const [short, long] = ko.length < km.length ? [other.name, main.name] : [main.name, other.name];
-    name = Math.abs(ko.length - km.length) <= NAME_CUT_CHARS ? long : short;
+  const ka = key(a.name);
+  const kb = key(b.name);
+  let name = voted.name;
+  if (ka === '' || kb === '') name = ka === '' ? b.name : a.name;
+  else if (ka !== kb && (ka.includes(kb) || kb.includes(ka))) {
+    const [short, long] = ka.length < kb.length ? [a.name, b.name] : [b.name, a.name];
+    name = Math.abs(ka.length - kb.length) <= NAME_CUT_CHARS ? long : short;
   }
-  return {
-    ...main,
-    name,
-    itemNumber: main.itemNumber ?? other.itemNumber,
-    unitMinor: main.unitMinor ?? other.unitMinor,
-    taxCode: main.taxCode ?? other.taxCode,
-    altLineMinor: alt,
-  };
+  return { ...voted, name, page: (a.confidence ?? 0) >= (b.confidence ?? 0) ? a.page : b.page };
 }
 
 /** The lines of the photos in an order, with one chosen overlap at each seam. */
