@@ -45,6 +45,8 @@ stdenv.mkDerivation (finalAttrs: {
     cp -r package.json pnpm-workspace.yaml tsconfig.base.json node_modules $app/
     cp -r packages/core packages/schema $app/packages/
     cp -r apps/api apps/worker $app/apps/
+    # The default limits file and the Caddy config, for the NixOS module (nix/caddy.nix).
+    install -Dm444 -t $out/share/balance config/limits.json config/Caddyfile config/security-headers.caddy
 
     wrap() {
       makeWrapper ${lib.getExe nodejs_22} "$out/bin/$1" \

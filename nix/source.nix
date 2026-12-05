@@ -57,6 +57,10 @@ in
     fileset = fs.difference (fs.unions [
       manifests
       (root + "/tsconfig.base.json")
+      # Installed as share/balance by nix/server.nix: the default limits and the Caddy site the module serves.
+      (root + "/config/limits.json")
+      (root + "/config/Caddyfile")
+      (root + "/config/security-headers.caddy")
       (root + "/apps")
       (root + "/packages")
     ]) (fs.unions (junkIn (root + "/apps") ++ junkIn (root + "/packages")));
