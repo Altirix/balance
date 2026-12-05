@@ -157,7 +157,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   await expect(pill(c.page)).toHaveText('Synced');
   await syncByReload(c.page);
   await openTab(c.page, 'Balances');
-  const after = await readBalances(c.page);
-  expect(sum(after)).toBe(0);
-  expect(after.Ana).toBe((source.Ana ?? 0) + 600);
+  // The restored balances load after the tab opens, so wait for them.
+  await expect.poll(async () => (await readBalances(c.page)).Ana).toBe((source.Ana ?? 0) + 600);
+  expect(sum(await readBalances(c.page))).toBe(0);
 });
