@@ -6,6 +6,9 @@
  * The spec gives no code for the other rules of sections 2.2 and 3, so these units name them.
  * RECEIPT_TOO_LARGE: an item split holds more assignee entries than
  * `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1).
+ * Tax groups (04 section 3.11): ITEM_TAX_GROUP_DUPLICATE (a code twice), ITEM_TAX_CODE_UNKNOWN (a
+ * line code with no group), ITEM_TAX_GROUPS_EXCEED_TAX (group amounts above the tax),
+ * ITEM_TAX_GROUP_EMPTY (a group with tax whose lines do not sum above 0).
  */
 export type SplitErrorCode =
   | 'EXPENSE_ZERO'
@@ -32,7 +35,11 @@ export type SplitErrorCode =
   | 'ITEM_DISCOUNT_EXCEEDS_ITEMS'
   | 'ITEM_REFUND_UNSUPPORTED'
   | 'ITEM_SUBTOTAL_NEGATIVE'
-  | 'RECEIPT_TOO_LARGE';
+  | 'RECEIPT_TOO_LARGE'
+  | 'ITEM_TAX_GROUP_DUPLICATE'
+  | 'ITEM_TAX_CODE_UNKNOWN'
+  | 'ITEM_TAX_GROUPS_EXCEED_TAX'
+  | 'ITEM_TAX_GROUP_EMPTY';
 
 /** Error thrown by split and payer functions. Read `code` for a stable machine-readable reason. */
 export class SplitError extends Error {

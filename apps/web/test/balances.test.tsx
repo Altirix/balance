@@ -159,7 +159,7 @@ describe('balances screen', () => {
     renderAt('/group');
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: s.emptyAction })).toHaveAttribute('href', '/group/add');
-    expect(screen.getByRole('link', { name: s.addExpense })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: s.addExpense })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: s.settleUp })).not.toBeInTheDocument();
   });
 
