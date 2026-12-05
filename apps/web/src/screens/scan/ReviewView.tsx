@@ -32,7 +32,7 @@ import {
 } from '../../features/scan/review';
 import { saveReceipt, ScanSaveError } from '../../features/scan/save';
 import { t } from '../../i18n';
-import { amountMessageFor, structureMessage, warningText } from './review-text';
+import { amountMessageFor, lineWarningText, structureMessage, warningText } from './review-text';
 import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
@@ -64,6 +64,8 @@ interface ReviewViewProps {
   restored: boolean;
   onStartOver: () => void;
   onBack: () => void;
+  /** Set when the server scan is on and the photo is still in memory. */
+  onTryServer?: (() => void) | undefined;
 }
 
 /** Warnings of the scan for one place, as plain text with a fixed sentence for each code. */
@@ -99,6 +101,7 @@ export function ReviewView({
   restored,
   onStartOver,
   onBack,
+  onTryServer,
 }: ReviewViewProps) {
   const r = t.scan.review;
   const navigate = useNavigate();
@@ -226,7 +229,56 @@ export function ReviewView({
       </div>
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
-        <p>{state.scanned ? r.introScan : r.introHand}</p>
+        <p>
+          {state.source === 'device' ? r.introDevice : state.scanned ? r.introScan : r.introHand}
+        </p>
+        {state.scanned ? (
+          <p className="field__hint" data-testid="scan-path">
+            {state.source === 'device' ? r.pathDevice : r.pathServer}
+          </p>
+        ) : null}
+        {state.source === 'device' && (state.checkLines.length > 0 || state.notes.length > 0) ? (
+          <section className="stack" aria-labelledby="scan-check-title" data-testid="scan-check">
+            <h2 id="scan-check-title" className="card__title">
+              {r.checkTitle}
+            </h2>
+            {state.notes.length > 0 ? (
+              <ul className="scan-warnings">
+                {state.notes.map((note) => (
+                  <li key={note} className="scan-warning">
+                    <span className="scan-warning__prefix">{t.scan.warningPrefixDevice}</span>{' '}
+                    {t.scan.deviceNotes[note]}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {state.checkLines.length > 0 ? (
+              <>
+                <p className="field__hint">{r.checkHint}</p>
+                <ul className="scan-warnings">
+                  {state.checkLines.map((text, i) => (
+                    <li key={`${i}-${text}`} className="scan-warning">
+                      {text}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </section>
+        ) : null}
+        {state.source === 'device' && state.suggestServer && onTryServer !== undefined ? (
+          <div className="stack" data-testid="scan-server-offer">
+            <Notice>{r.serverOffer}</Notice>
+            <button
+              type="button"
+              className="button button--secondary button--block"
+              onClick={onTryServer}
+            >
+              {r.tryServer}
+            </button>
+            <p className="field__hint">{r.tryServerHint}</p>
+          </div>
+        ) : null}
         {restored ? <Notice role="status">{r.restored}</Notice> : null}
         <Warnings items={state.warnings} place="general" currency={currency} />
 
@@ -346,8 +398,12 @@ export function ReviewView({
                     <ul className="scan-warnings">
                       {line.warnings.map((code) => (
                         <li key={code} className="scan-warning">
-                          <span className="scan-warning__prefix">{t.scan.warningPrefix}</span>{' '}
-                          {warningText({ code }, currency)}
+                          <span className="scan-warning__prefix">
+                            {state.source === 'device'
+                              ? t.scan.warningPrefixDevice
+                              : t.scan.warningPrefix}
+                          </span>{' '}
+                          {lineWarningText(code, currency)}
                         </li>
                       ))}
                     </ul>

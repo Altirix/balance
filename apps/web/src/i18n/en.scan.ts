@@ -13,7 +13,17 @@ export const scan = {
     choose: 'Choose a photo',
     byHand: 'Enter the items by hand',
     privacy: 'The photo is read by the server of this app. The server does not keep it.',
-    unavailable: 'Scanning is not available right now. You can enter the items by hand.',
+    privacyDevice: 'The photo is read on this device. It is not sent anywhere.',
+    modeLegend: 'How should we read the receipt?',
+    modeDevice: 'Read on this device',
+    modeDeviceHint: 'Private. Works offline once the reader is on this device.',
+    modeServer: 'Read on the server (better with hard receipts)',
+    modeServerHint: 'The photo goes to the server of this app. The server does not keep it.',
+    readerReady: 'The reader is on this device.',
+    readerDownload: (mb: number) => `Getting the reader ready, about ${mb} MB, once.`,
+    readerOffline:
+      'The reader is not on this device yet and you are offline. Connect once to get it, or enter the items by hand.',
+    readerChecking: 'Checking the reader.',
     inputLabel: 'Photo of the receipt',
     back: 'Back to add expense',
   },
@@ -23,13 +33,22 @@ export const scan = {
     uploading: 'Sending the photo',
     queued: 'Waiting for a free place in the line',
     running: 'Reading the items',
+    download: (mb: number, percent: number | null) =>
+      percent === null
+        ? `Getting the reader ready, about ${mb} MB, once`
+        : `Getting the reader ready, about ${mb} MB, once (${percent}%)`,
+    loading: 'Starting the reader',
+    reading: (percent: number | null) =>
+      percent === null ? 'Reading the receipt on this device' : `Reading the receipt on this device (${percent}%)`,
     note: 'This can take up to a minute. Keep this screen open.',
+    noteDevice: 'This can take up to two minutes. The photo stays on this device. Keep this screen open.',
     cancel: 'Cancel',
     label: 'Progress of the scan',
   },
   failure: {
     tryAgain: 'Try again',
     byHand: 'Enter the items by hand',
+    tryServer: 'Try the server instead',
     back: 'Back to add expense',
     quota: {
       title: 'No scans left for today',
@@ -77,6 +96,26 @@ export const scan = {
       title: 'We could not check your access',
       body: 'Open the group link again or enter the group PIN, then try again. You can also enter the items by hand.',
     },
+    reader_download: {
+      title: 'We could not get the reader',
+      body: 'The reader files did not download. Check your connection and try again, or enter the items by hand.',
+    },
+    reader_offline: {
+      title: 'The reader is not on this device yet',
+      body: 'You are offline and the reader was never downloaded. Connect once and scan again, or enter the items by hand.',
+    },
+    reader_memory: {
+      title: 'Not enough memory to read the photo',
+      body: 'This device ran out of memory. Close other apps and try again, or enter the items by hand.',
+    },
+    reader_no_text: {
+      title: 'We found no text in the photo',
+      body: 'Take the photo again in good light, with the whole receipt flat in view, or enter the items by hand.',
+    },
+    reader_timeout: {
+      title: 'Reading took too long',
+      body: 'This device was too slow for this photo. Try a closer, flatter photo, or enter the items by hand.',
+    },
     unknown: {
       title: 'The scan did not work',
       body: 'Something went wrong. Try again, or enter the items by hand.',
@@ -92,6 +131,15 @@ export const scan = {
     back: 'Back',
     introScan:
       'We read this from the photo. Check every line against the receipt and fix what is wrong.',
+    introDevice:
+      'We read this on this device. The photo was not sent anywhere. Check every line against the receipt and fix what is wrong.',
+    pathDevice: 'Read on this device',
+    pathServer: 'Read on the server',
+    checkTitle: 'Check these lines',
+    checkHint: 'The reader was not sure about these lines of the receipt:',
+    serverOffer: 'This photo was hard to read. The server may read it better.',
+    tryServer: 'Try the server instead',
+    tryServerHint: 'The photo goes to the server of this app, which does not keep it. This replaces the draft.',
     introHand: 'Enter each line of the receipt. Next you choose who had what.',
     startOver: 'Start over',
     startOverHint: 'Throw this draft away and go back to add expense.',
@@ -187,6 +235,14 @@ export const scan = {
         ? 'The scan could not read an amount. Check the receipt.'
         : `The scan could not read the ${field}. Check the receipt.`,
   } satisfies Record<ScanWarningCode, unknown>,
+  deviceNotes: {
+    low_confidence: 'The reader was not sure about some lines.',
+    line_unparsed: 'Some lines look like items but could not be read as items.',
+    amount_corrected: 'The reader fixed some letters in amounts. Check the prices.',
+    subtotal_mismatch: 'The printed subtotal differs from the sum of the items.',
+    input_truncated: 'The receipt had more text than the app reads. The rest was left out.',
+  },
+  itemCheck: 'The reader was not sure about this line. Check it against the receipt.',
   warningFields: {
     tax: 'tax',
     service: 'service charge',
@@ -195,6 +251,7 @@ export const scan = {
     total: 'total',
   } as Record<string, string>,
   warningPrefix: 'From the scan:',
+  warningPrefixDevice: 'From the reader:',
   rowLabels: {
     unnamedItem: 'Item',
     discount: 'Discount',
