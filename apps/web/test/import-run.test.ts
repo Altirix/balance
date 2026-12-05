@@ -47,11 +47,15 @@ function network(w: World) {
   return gate;
 }
 
-async function balancesOf(w: World): Promise<Map<string, number>> {
+async function balancesOf(w: World): Promise<ReadonlyMap<string, number>> {
   return computeBalances(w.server.state);
 }
 
-function change(after: Map<string, number>, before: Map<string, number>, id: string): number {
+function change(
+  after: ReadonlyMap<string, number>,
+  before: ReadonlyMap<string, number>,
+  id: string,
+): number {
   return (after.get(id) ?? 0) - (before.get(id) ?? 0);
 }
 

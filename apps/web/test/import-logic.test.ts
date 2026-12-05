@@ -12,6 +12,8 @@ import {
   handleRequest,
   membersProblem,
   parseBytes,
+  sourceFor,
+  splitwiseSource,
   reducer,
   rowsByCurrency,
   START,
@@ -260,5 +262,13 @@ describe('work of the worker (parse and plan)', () => {
     for (const event of plan.events) {
       if (event.type === 'expense.created') expect(typeof event.payload.title).toBe('string');
     }
+  });
+});
+
+describe('source adapter', () => {
+  it('serves Splitwise by default and for an unknown ID', () => {
+    expect(sourceFor()).toBe(splitwiseSource);
+    expect(sourceFor('other')).toBe(splitwiseSource);
+    expect(splitwiseSource.parse(fixtureBytes('thirds')).ok).toBe(true);
   });
 });

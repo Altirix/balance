@@ -2,7 +2,7 @@
 
 Split bills with a link. No accounts. No ads. Works offline.
 
-**Status:** planning. No application code yet.
+**Status:** milestones M0 to M3 are done. M4 (switch and settle) is in progress. M5 (receipt scan) has not started.
 
 ```mermaid
 flowchart LR
@@ -53,6 +53,7 @@ mindmap
 | 06 | [Roadmap](docs/06-roadmap.md) | In which order do we build, and who builds what? |
 | 07 | [Privacy](docs/07-privacy.md) | What do we promise, and how do we enforce it? |
 | 08 | [Orchestrator handoff](docs/08-handoff.md) | Where is the work, and how does a new orchestrator continue? |
+| 09 | [Application architecture](docs/09-application-architecture.md) | How is the application built, as the code stands today? |
 
 ## Phases
 

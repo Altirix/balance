@@ -358,7 +358,22 @@ flowchart TD
 
 Restore always makes a new group. The old group does not change. Photos are not restored. Every file is made on the device and nothing is sent.
 
-The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Confirm. The rate step appears only when the file has rows in other currencies (04 Algorithms section 10.5).
+The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Import. The rate step appears only when the file has rows in other currencies (04 Algorithms section 10.5).
+
+| Step | Screen | Notes |
+|---|---|---|
+| 1 | Choose file | Entry: Settings, Import from Splitwise, or a link on the export screen. Size limit 5 MB. The file is read on the device in a worker. |
+| 2 | Match members | Each column: new member, existing member, or leave out (only when it has no amount). |
+| 3 | Exchange rates | One rate for each other currency. Same field as "Enter my own rate" on an expense. |
+| 4 | Check | Counts, dates, one balance table for each currency (total row against the import, with the words "Matches" or "Differs"), warnings, left out rows, and problems with line numbers. Import stays off while a problem is open. |
+| 5 | Importing | Entries go in order, in several pushes. The last entry is sent only when all the others are on the server. |
+| 6 | Done | Shown only after the server accepted the last entry. Links to the activity log. |
+
+| Case | What happens |
+|---|---|
+| Connection lost or page closed | The import stops. Settings shows "An import is not finished". Opening the wizard continues it with the same entries. |
+| Server refuses an entry | The last entry is never sent, so nothing shows in the group. The member can cancel the import. |
+| Undo | Activity shows the import as one row with "Undo import". It removes every entry of the import and archives the members it added. |
 
 ### l. Conflict notice after sync (D07)
 

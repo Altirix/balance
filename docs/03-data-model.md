@@ -348,10 +348,17 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `rate_date` | Published date of the provider rate used: the expense or settled date, or the latest earlier published day (D12). Absent for a manual rate and in events from before M3-04. Optional, so old events stay valid. |
 | Settlement rate | A settlement in another currency follows the expense rule (BASE_MATCHES_RATE): `base_amount = convertMinor(amount, rate)`. In the base currency the rate is 1. |
 | `recurring` posts | Worker writes `expense.created` with `author_kind = system`. |
-| Import batch | All batch events plus `import.committed` go in one push. The server stores them in one transaction. |
-| Batch visibility | The projection ignores a batch without `import.committed`. |
+| Import batch | Batch events may come in several pushes, mixed with other events. `import.committed` comes last. Rules below and in section 5b. |
+| Batch visibility | The projection ignores a batch without `import.committed`: balances, summaries, the member list, CSV and print exports all read the projection. The events are stored and counted in the group quota. |
+| Batch commit count | `event_count` of `import.committed` must equal the stored events of the batch. Otherwise core refuses the commit (`BATCH_INVALID`), so a part of a batch never becomes visible. |
+| Batch content | Create events only: `member.added`, `expense.created`, `settlement.created`, and the other `*.created` and `attachment.added`. Never `group.created`, an update, a rate confirmation, or a rollback (`BATCH_INVALID`). |
+| Batch sender | Every batch event and the commit have the author and device of the first batch event (`BATCH_INVALID`). |
+| Batch closed | After its commit, or after a `batch.rolled_back`, a batch takes no event (`BATCH_INVALID`). A second `import.committed` with the same ID is `ENTITY_EXISTS`. A batch ID is never used again. |
+| Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). |
+| Open batches | At most `quota.maxOpenBatchesPerGroup` (default 2) batches of a group wait for a commit at once (`BATCH_OPEN_LIMIT`, API). |
 | `entity.rolled_back` | Entity state becomes the state after `target_event_id`. Version increments. |
 | `batch.rolled_back` | Entities created in the batch become deleted. Members from the batch become archived (D14). |
+| `batch.rolled_back` of an open batch | Closes the batch (an abandoned import). Its stored events never apply. The batch record gets version 1, `data` null, no entities. Send it with `base_version` 0. |
 | Rollback of a rollback | Allowed. It is an ordinary `entity.rolled_back`. |
 | Rollback to a `*.created` event | Allowed. The entity returns to its first version. To remove an entity, use delete. |
 
@@ -394,7 +401,33 @@ flowchart TB
   r --> s["E state equals v2 state, version v4, deleted false"]
 ```
 
-### 5b. Rollback of an import batch
+### 5b. Import batch over several pushes
+
+```mermaid
+sequenceDiagram
+  participant W as Wizard device
+  participant Other as Other device
+  participant S as Server append path
+  participant C as Core fold
+  W->>S: push 1: 200 batch events
+  S->>C: stage each event (hidden)
+  Note over C: checks: create only, same author and device, size, batch not closed
+  S->>S: open batches of the group at most maxOpenBatchesPerGroup
+  Other->>S: other members push as usual
+  W->>S: push 2: last batch events and import.committed
+  S->>C: commit: event_count equals staged events, same sender
+  C->>C: apply staged events in order. Batch is visible.
+```
+
+| Push code | Status | Meaning | Client action |
+|---|---|---|---|
+| `BATCH_INVALID` | 422, `invalid` | Wrong count, wrong sender, a closed batch, or an event type a batch cannot hold | Client bug. Close the batch with `batch.rolled_back` and plan again with a new batch ID. |
+| `BATCH_SIZE_LIMIT` | 422, `invalid` | The batch has `MAX_IMPORT_BATCH_EVENTS` events already | Client bug: a plan never has more. |
+| `BATCH_OPEN_LIMIT` | 422, `invalid` | The group has `quota.maxOpenBatchesPerGroup` open batches | Tell the member. Finish or roll back an open import first. |
+
+Abandoned batches are not removed. The events table is immutable by trigger (I01): only a group purge may delete rows. A clean up job would need a second delete path in the trigger. It would also make old logs differ between devices. So the bound is a cap, not a delete. A group has at most `maxOpenBatchesPerGroup` open batches of at most 10,200 events. A `batch.rolled_back` closes one. Closed events stay stored and count in the group quota (open item in 08 Handoff).
+
+### 5c. Rollback of an import batch
 
 ```mermaid
 flowchart TB
@@ -448,6 +481,8 @@ flowchart TB
 | I16 | A rollback target belongs to the same entity and group. | API |
 | I17 | The sum of all balances in a group is 0. | core property test |
 | I18 | The stored shares of an expense equal the shares that its split method and inputs produce. | core |
+| I19 | A batch becomes visible only through an `import.committed` whose `event_count` equals its stored events. A batch has one author and one device and takes no event after its commit or rollback. | core |
+| I20 | A rate stored as `provider` by a member event equals the final `lockRate` rate of the server table for its date and currency pair (M3-14 S3). Worker posts lock from the same table. | API, core `checkProviderRate` |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

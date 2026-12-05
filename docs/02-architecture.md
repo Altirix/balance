@@ -721,6 +721,10 @@ A conflict is not a rejection. The server accepts it and sets the conflict flag.
 | `413 instance_full` | The server reached its total limit. | Keep events in the outbox. Try again later. |
 | `429` | Too many requests. | Wait for the time in `Retry-After`. |
 | `422 events_rejected`, result `invalid` with `ATTACHMENT_MISSING` | The server does not hold the file of an `attachment.added` (section 5g). | The upload queue puts the photo back to `queued`, uploads it again, and sends the same event again. |
+| `422 events_rejected`, result `invalid` with `RATE_MISMATCH` | A member event claims a `provider` rate that is not the final rate of the server table for its date (04 Algorithms 4.7, M3-14 S3). | For a `*.rate_confirmed`: drop it. The record stays provisional and the next plan sends a new one. For a create or edit: the member picks a manual rate. |
+| `422 events_rejected`, result `invalid` with `RATE_UNAVAILABLE` | The server table has no final rate for that date yet. | Same as `RATE_MISMATCH`. Plan again after the next rate refresh. |
+| `422 events_rejected`, result `invalid` with `BATCH_OPEN_LIMIT` | The group has `quota.maxOpenBatchesPerGroup` import batches without a commit (03 Data model 5b). | Tell the member. Finish or roll back an open import. |
+| `422 events_rejected`, result `invalid` with `BATCH_SIZE_LIMIT` or `BATCH_INVALID` | An import batch breaks a batch rule: size, count, sender, content, or closed. | Close the batch with `batch.rolled_back` and plan again. |
 
 Answers of the attachment upload that are not in the check table of section 5g:
 
@@ -762,7 +766,7 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
 | POST | `/groups` | Create a group. Body has `group.created`. Server stores token hash. | New token, IP rate limit |
-| POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event ID. Returns seq or status for each. | Group token |
+| POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event ID. Returns seq or status for each. An import batch may span several pushes, `import.committed` last (03 Data model 5b). | Group token |
 | GET | `/groups/{id}/events?after=<seq>&limit=<n>` | Pull events after cursor. Returns `next`, `has_more`. | Group token |
 | GET | `/groups/{id}/stream` | SSE. Sends `head` with the latest seq, never event data. The device resumes from its own cursor. See section 5i. | Group token and grant, sent by fetch stream |
 | PUT | `/groups/{id}/attachments/{attId}` | Upload one WebP or JPEG file as the raw body, with `X-Attachment-Sha256`. Idempotent by ID and SHA-256. 201 new, 200 same file, 409 other file. | Group token and grant, upload rate bucket |
@@ -785,7 +789,7 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | `inserted` | New event with seq | Confirm |
 | `duplicate` | Same ID and same payload hash | Confirm with original seq |
 | `id_reuse` | Same ID, different payload hash | Reject. Client bug. |
-| `invalid` | Schema or invariant fails | Reject with reason. For `ATTACHMENT_MISSING`, upload the file again (section 5g). |
+| `invalid` | Schema or invariant fails | Reject with reason. For `ATTACHMENT_MISSING`, upload the file again (section 5g). Rate and batch codes: table in section 6a. |
 | `quota` | Group quota is full | Hold and show notice |
 
 The browser `EventSource` cannot send headers. The client reads SSE with `fetch` and a stream reader.

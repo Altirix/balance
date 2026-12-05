@@ -1,6 +1,4 @@
 import {
-  parseSplitwiseCsv,
-  planSplitwiseImport,
   type FileIssueCode,
   type ImportIssue,
   type ImportPlan,
@@ -9,6 +7,7 @@ import {
 } from '@balance/core';
 import { newId } from '@balance/schema';
 import { sha256Hex } from '../attachments/image/sha256';
+import { sourceFor } from './source';
 
 /** Everything the plan needs except the ID source, which cannot cross a worker boundary. */
 export type PlanInput = Omit<SplitwiseImportOptions, 'nextId'>;
@@ -40,15 +39,15 @@ export type WorkerResponse =
   | { readonly id: number; readonly kind: 'failed' };
 
 /** Reads and parses the bytes of a Splitwise export (04 Algorithms section 10.1). Never throws. */
-export async function parseBytes(bytes: Uint8Array): Promise<ParseOutput> {
-  const parsed = parseSplitwiseCsv(bytes);
+export async function parseBytes(bytes: Uint8Array, sourceId?: string): Promise<ParseOutput> {
+  const parsed = sourceFor(sourceId).parse(bytes);
   if (!parsed.ok) return parsed;
   return { ok: true, file: parsed.file, sha256: await sha256Hex(bytes) };
 }
 
-/** Plans the import with new UUIDv7 IDs. The same input and ID order give the same plan. */
-export function planFrom(file: SplitwiseFile, input: PlanInput): ImportPlan {
-  return planSplitwiseImport(file, { ...input, nextId: newId });
+/** Plans the import with new UUIDv7 IDs, through the source adapter. The same input and ID order give the same plan. */
+export function planFrom(file: SplitwiseFile, input: PlanInput, sourceId?: string): ImportPlan {
+  return sourceFor(sourceId).plan(file, { ...input, nextId: newId });
 }
 
 /** Does the work of one request. The worker and the fallback in the page both call this. */
