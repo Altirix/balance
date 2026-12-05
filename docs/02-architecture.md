@@ -1176,6 +1176,10 @@ Two readers make the same draft, so the review and assign screens are the same. 
 
 Tesseract compiled to WebAssembly runs in a web worker and finds text lines. `parseReceiptText` in core builds the draft ([04 Algorithms](04-algorithms.md) section 3.10). No request carries the photo. English only.
 
+The reader does more than find text. For a receipt with item codes it finds the paper in the photo and makes it straight. It removes pen strokes. It prepares the photo two ways, reads each, and lets the two readings vote on every line. The vote never invents a value: each value was read at least once. A device with 4 cores or fewer, or 4 GB of memory or less, reads once. See `SCAN_READINGS` and `readingCount` in `features/scan/`. A receipt with no item codes still goes through the plain parser.
+
+The limits are real. A long, slanted, or pen-marked receipt still needs a check line by line. The review marks what the checks doubt. It cannot see an error that every reading shares.
+
 | Part | Detail |
 |---|---|
 | Files | `/ocr/7.0.0/`: `engine.js` (63 KB loader), `worker.min.js` (111 KB), a core `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), `eng.traineddata.gz` (2.95 MB). About 7 MB on first use. |
@@ -1185,7 +1189,7 @@ Tesseract compiled to WebAssembly runs in a web worker and finds text lines. `pa
 | Integrity | `downloadReader` hashes each file and throws `integrity` before `cache.put` |
 | Offline | A `CacheFirst` route for the version folder. Later scans work offline. |
 | Worker | `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Ends after 30 s idle, on cancel, on a 2 minute timeout, and when the screen closes. |
-| Code | `features/scan/ocr/`: `constants.ts`, `assets.ts`, `prepare.ts` (grey, upscale), `engine.ts`, `run.ts` |
+| Code | `features/scan/ocr/`: `constants.ts`, `assets.ts`, `prepare.ts` (grey, upscale), `engine.ts`, `run.ts`. A one photo scan reads once as before. When that page has `SCAN_STITCH_MIN_CODED_ROWS` coded rows, the photo is read again the better way. |
 
 #### Several photos of one receipt
 
@@ -1194,8 +1198,8 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Part | Detail |
 |---|---|
 | Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or "Add another photo" in the review, run the stitch. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
-| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptImage` with a paper width of 1000, the reader (PSM 6), then `readReceiptLayout`. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
-| Keep | Each photo keeps only its text lines and its layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
+| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` (one picture for each reading), the reader (PSM 6) and `readReceiptLayout` for each picture, then `fuseReadings`. Progress still reads "Reading photo 3 of 7". If the first reading fails, the photo fails. A later reading that fails is left out. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
+| Keep | Each photo keeps only the text lines of its first reading and its fused layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
 | Bad photo | A photo that fails (no text, memory, timeout) is reported with its number and skipped. A reader that cannot be had ends the run. |
 | Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
 | Review | `ReviewState.merge` holds the photo count, the unreadable photos, and the merge messages as text. The review shows "7 photos, 45 items" and each message at the top. The draft store keeps this text. It never keeps a photo. |

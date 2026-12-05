@@ -21,7 +21,9 @@ export function readingCount(facts: DeviceFacts, wanted: number = SCAN_READINGS)
 export function deviceReadingCount(): number {
   const nav = navigator as Navigator & { deviceMemory?: number };
   return readingCount({
-    ...(nav.hardwareConcurrency === undefined ? {} : { hardwareConcurrency: nav.hardwareConcurrency }),
+    ...(nav.hardwareConcurrency === undefined
+      ? {}
+      : { hardwareConcurrency: nav.hardwareConcurrency }),
     ...(nav.deviceMemory === undefined ? {} : { deviceMemory: nav.deviceMemory }),
   });
 }

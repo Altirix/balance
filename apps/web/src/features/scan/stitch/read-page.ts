@@ -145,7 +145,10 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
       decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
       if (signal.aborted) return { kind: 'cancelled' };
       await yieldToUi();
-      const count = Math.max(1, Math.min(RECEIPT_READINGS.length, deps.readings ?? deviceReadingCount()));
+      const count = Math.max(
+        1,
+        Math.min(RECEIPT_READINGS.length, deps.readings ?? deviceReadingCount()),
+      );
       pictures = [
         ...prepareReceiptReadings(
           decoded.rgba,

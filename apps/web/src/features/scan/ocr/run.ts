@@ -55,7 +55,10 @@ export interface DeviceScanInput {
   onStage: (stage: DeviceStage, share: number | null) => void;
 }
 
-export interface DeviceScanDeps extends Pick<PageDeps, 'decode' | 'encode' | 'yieldToUi' | 'readings'> {
+export interface DeviceScanDeps extends Pick<
+  PageDeps,
+  'decode' | 'encode' | 'yieldToUi' | 'readings'
+> {
   prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
   prepareForOcr?: (image: Blob) => Promise<Blob>;
   isCached?: () => Promise<boolean>;
