@@ -263,7 +263,7 @@ The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` 
 
 `devices` stores dates only, not times or user agents. See [06 Privacy](06-privacy.md).
 
-Group delete and retention. The columns and the table below serve D27 and O3. See section 5j of [02 Architecture](02-architecture.md) for the order of the purge.
+Group delete and retention. The columns and the table below serve D27 and O3. See section 10 of [02 Architecture](02-architecture.md) for the order of the purge.
 
 | Column or table | Written by | Meaning |
 |---|---|---|

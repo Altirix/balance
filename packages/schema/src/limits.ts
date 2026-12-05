@@ -6,7 +6,7 @@
  * so a form field with the same `maxLength` never produces a value over the limit.
  */
 
-/** Largest number of events in one push (02 Architecture section 7). */
+/** Largest number of events in one push (02 Architecture section 5.6). */
 export const MAX_PUSH_EVENTS = 200;
 
 /** Largest length of the human-readable `reason` in a push result. */
@@ -65,7 +65,7 @@ export const MAX_MEMBER_PERIODS = 50;
 
 /**
  * Largest number of occurrences of one recurring bill that the worker posts in one tick
- * (02 Architecture section 5f). The rest post on the next tick.
+ * (02 Architecture section 6.2). The rest post on the next tick.
  */
 export const MAX_RECURRING_CATCH_UP = 400;
 

@@ -135,7 +135,7 @@ export interface SyncEngineOptions {
   onDeleted?: (groupId: string) => Promise<void>;
 }
 
-/** Sync engine of one group (02 Architecture section 3). Framework-free. */
+/** Sync engine of one group (02 Architecture section 7). Framework-free. */
 export interface SyncEngine {
   readonly groupId: string;
   /** Live status; `status.use()` is a React hook. */

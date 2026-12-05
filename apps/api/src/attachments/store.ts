@@ -181,11 +181,11 @@ export interface CollectResult {
   failed: number;
 }
 
-/** Default grace time: 24 hours (02 Architecture section 6b). */
+/** Default grace time: 24 hours (02 Architecture section 9). */
 export const ORPHAN_GRACE_SECONDS = 24 * 60 * 60;
 
 /**
- * Garbage collection of orphan attachment files (02 Architecture section 6b). An orphan is a
+ * Garbage collection of orphan attachment files (02 Architecture section 9). An orphan is a
  * file that is older than the grace time and that no `attachment.added` event of its group
  * names. It is a file whose event never came: the app closed after the upload, or the push was
  * refused. A file of a removed attachment has an event, so it is never collected: removal keeps

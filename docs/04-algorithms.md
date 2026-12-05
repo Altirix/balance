@@ -378,7 +378,7 @@ The scan draft input type `ReceiptScanInput` is plain data in core. It matches t
 
 ### 3.10 Receipt text parser (on-device scan, D33)
 
-The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. `parseReceiptText` in core turns the lines into the same draft as the server scan (`ScanDraft`, section 5h of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/core/src/receipt/text`. Tests: `packages/core/test/receipt/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
+The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. `parseReceiptText` in core turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/core/src/receipt/text`. Tests: `packages/core/test/receipt/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
 
 ```mermaid
 flowchart TD

@@ -63,7 +63,7 @@ function maxIndex(a: number | null, b: number | null): number | null {
  * Lists the runs that are due on `today` and not posted yet (section 8.2, catch-up).
  * A run is due when `today >= run date`, it is after `lastPosted`, on or after `nextDue` and
  * `status.resumeFrom`, and within the end conditions. A paused bill has no due runs, and runs
- * before `resumeFrom` never post (02 Architecture section 5f: no catch-up for the paused
+ * before `resumeFrom` never post (02 Architecture section 6.2: no catch-up for the paused
  * interval). Long gaps cost no extra work: the first index is computed, not searched.
  */
 export function dueOccurrencesOn(input: DueOccurrencesInput): CatchUpResult {

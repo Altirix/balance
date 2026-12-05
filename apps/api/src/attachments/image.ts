@@ -1,5 +1,5 @@
 /**
- * Server-side look at an attachment file (D19, 02 Architecture section 8): the type by magic
+ * Server-side look at an attachment file (D19, 02 Architecture section 9): the type by magic
  * bytes, the declared size, and a scan that allows picture data only. Pure functions on bytes, no
  * decoding of pixels, no I/O.
  *
