@@ -10,7 +10,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: '*.shot.ts',
   globalSetup: '../harness/global-setup.ts',
-  timeout: 300_000,
+  timeout: 90_000,
   expect: { timeout: 15_000 },
   workers: 1,
   retries: 0,

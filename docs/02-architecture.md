@@ -97,7 +97,12 @@ The repository is a pnpm workspace: `packages/*`, `apps/*`, `tools/*`, `tests/*`
 | `tests/eval` | `@balance/eval` | Scan model evaluation script for the operator (O10). Not part of the test run. | none | `api`, `schema` |
 | `tests/fixtures` | none | Sample files: `splitwise`, `settleup`, `receipts` | none | none |
 
-Other folders are not packages: `config` (env examples, `limits.json`, Caddy files), `deploy` (compose files and the operator guide), `docs`, `.github` (CI workflow, Dependabot).
+| Folder (not a package) | Content |
+|---|---|
+| `config` | Env examples, `limits.json`, Caddy files |
+| `deploy` | Compose files, Dockerfile, operator guide |
+| `docs` | This documentation |
+| `.github` | CI workflow, Dependabot |
 
 ```mermaid
 flowchart TB
@@ -380,8 +385,10 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | `quota` | Group quota is full | Hold and tell the member |
 | `aborted` | Valid alone, but another event of the push failed | Send again without the failed events |
 
-Push error codes (`PUSH_ERROR_CODES` in `packages/schema/src/sync.ts`): fold codes `WRONG_GROUP`, `GROUP_NOT_CREATED`, `SEQ_GAP`, `OPTIMISTIC_STATE`, `UNKNOWN_ENTITY`, `ENTITY_EXISTS`, `ENTITY_DELETED`, `VERSION_MISMATCH`, `UNKNOWN_REFERENCE`, `ROLLBACK_TARGET_INVALID`, `BATCH_INVALID`, `BATCH_SIZE_LIMIT`, `INVARIANT_VIOLATION`.
-API codes: `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE`.
+| Push error codes (`PUSH_ERROR_CODES` in `packages/schema/src/sync.ts`) | Source |
+|---|---|
+| `WRONG_GROUP`, `GROUP_NOT_CREATED`, `SEQ_GAP`, `OPTIMISTIC_STATE`, `UNKNOWN_ENTITY`, `ENTITY_EXISTS`, `ENTITY_DELETED`, `VERSION_MISMATCH`, `UNKNOWN_REFERENCE`, `ROLLBACK_TARGET_INVALID`, `BATCH_INVALID`, `BATCH_SIZE_LIMIT`, `INVARIANT_VIOLATION` | The fold (`ProjectionError`) |
+| `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE` | The API |
 
 | Answer | Meaning | Client action |
 |---|---|---|
@@ -623,7 +630,7 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 | Device id | `meta` key `device_id` |
 | Member selection | `groups.selected_member_id`. Author of new events. Not a login. |
 
-"Leave group on this device" deletes the group row, log, outbox, conflicts, attachments, files, and the sync lock row of that group.
+"Leave group on this device" deletes everything of that group: row, log, outbox, conflicts, attachments, files, and lock row.
 
 ## 8. Sync and conflict handling
 
