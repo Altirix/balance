@@ -1,25 +1,52 @@
-import { IsoDate, isKnownCurrency, Rate } from '@balance/schema';
-import { parseJsonKeepingNumbers } from './json-numbers';
+import { CURRENCIES, IsoDate, isKnownCurrency, Rate } from '@balance/schema';
+import { FX_BLEND_SOURCE } from '@balance/api/store';
+import { parseJsonKeepingNumbers, plainDecimal } from './json-numbers';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
 
-/** Provider name stored in `fx_rates.source`. */
+/** Default `source` of a stored rate when the provider names none; also `RateProvider.name`. */
 export const FRANKFURTER_NAME = 'frankfurter';
 
 /**
- * Default base URL of the Frankfurter API (ECB reference rates), with the API version.
- * Not exercised against the live service while this adapter was written (the build container
- * had no route to the host). The shape follows the public docs of the v1 API.
+ * Default base URL of the Frankfurter API with its version. Version 2 (`/v2`) is the current
+ * one; `/v1` is deprecated. The shape of v2 is taken from the OpenAPI document of the project
+ * (`lib/public/v2/openapi.json`, version 2.1.1 at the time of writing). The adapter has not been
+ * run against the live service: the build container had no route to the host.
  */
-export const DEFAULT_FRANKFURTER_URL = 'https://api.frankfurter.dev/v1';
+export const DEFAULT_FRANKFURTER_URL = 'https://api.frankfurter.dev/v2';
 
-/** Base currency of the ECB reference rates. */
+/** Base currency of every stored rate. */
 export const FRANKFURTER_BASE = 'EUR';
+
+/** Key of the default reference provider (European Central Bank). */
+export const DEFAULT_REFERENCE_PROVIDER = 'ECB';
+
+/** Pattern of a provider or dataset key (`ECB`, `NBP.B`). It goes into the request path. */
+export const PROVIDER_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9._-]{0,15}$/;
+
+/**
+ * What the adapter does for the currencies that the reference provider does not publish:
+ * `none` leaves them out (clients use a manual rate); `blend` asks the blended Frankfurter data
+ * for them and stores them with the source `frankfurter-blend`.
+ */
+export type RatesFallback = 'none' | 'blend';
+
+/** `source` stored with the rates of a reference provider: `frankfurter-ecb` for key `ECB`. */
+export function referenceSource(key: string): string {
+  return `${FRANKFURTER_NAME}-${key.toLowerCase()}`;
+}
+
+/** `source` stored with a rate from the blended data. */
+export const FRANKFURTER_BLEND_SOURCE = FX_BLEND_SOURCE;
 
 /** Fixed User-Agent: names the software, never the operator, a user, or a group. */
 export const RATE_USER_AGENT = 'balance-rate-fetch/1 (+https://github.com/altirix/balance)';
 
-/** Most bytes of a response body. One day is about 1 KB; 120 days about 100 KB. */
-export const MAX_RESPONSE_BYTES = 1_048_576;
+/**
+ * Most bytes of a response body. A v2 answer is a flat array with one object (about 70 bytes)
+ * for each day and quote: 60 days of the ECB is about 130 KB, 60 days of every known currency
+ * about 600 KB.
+ */
+export const MAX_RESPONSE_BYTES = 4_194_304;
 /** Milliseconds until one request is aborted. */
 export const REQUEST_TIMEOUT_MS = 10_000;
 /** Most attempts for one call (the first and the retries). */

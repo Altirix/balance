@@ -96,7 +96,7 @@ export function createRateJob(options: RateJobOptions): RateJob {
   async function store(snapshots: readonly RateSnapshot[], now: Date): Promise<number> {
     const band = await applyBand(db, snapshots, maxFactor, log, bandMemory);
     refusedRun += band.refused.length;
-    return upsertSnapshots(db, band.snapshots, provider.name, now);
+    return upsertSnapshots(db, band.snapshots, provider.name, now, provider.pinnedSources);
   }
 
   async function backfill(now: Date): Promise<number> {

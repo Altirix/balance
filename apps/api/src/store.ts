@@ -65,6 +65,7 @@ export {
   recurringOccurrences,
   events,
   fxRates,
+  FX_BLEND_SOURCE,
 } from './db/schema/index';
 export { createInstanceGuard, InstanceFullError, type InstanceGuard } from './security/instance';
 export { QuotaExceededError, type GroupQuota } from './security/quota';

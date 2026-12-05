@@ -42,6 +42,8 @@ const MAX_ITEM_NUMBER_DIGITS = 8;
 const MIN_ITEM_NUMBER_CHARS = 3;
 /** A digit run this long in a name means the row is no item name (a card or phone number). */
 const MAX_NAME_DIGIT_RUN = 8;
+/** Words at the end of a row that may follow the line amount (code, sign, junk). */
+const TAIL_WORDS = 5;
 /** Fewest letters of a name on the same row as an item number. */
 const MIN_SAME_ROW_NAME_LETTERS = 6;
 /** Rows between a name row and its code row (a stray pen stroke row may sit between). */
@@ -295,10 +297,21 @@ function nameText(text: string): string {
   if (longestDigitRun(text) > MAX_NAME_DIGIT_RUN || digitCount(text) > MAX_NAME_DIGIT_RUN) return '';
   if (masked(text)) return '';
   const words = text.split(' ').filter((w) => w !== '');
+  let upper = 0;
+  let lower = 0;
+  for (const ch of text) {
+    if (isUpper(ch)) upper += 1;
+    else if (ch >= 'a' && ch <= 'z') lower += 1;
+  }
+  // In an upper case name, a word with lower case letters at an edge is OCR noise from the table
+  // or a hand around the paper ("Ee CHICKEN THIGHS Foo").
+  const capitals = upper >= 3 * lower && upper >= 3;
+  const junk = (w: string): boolean =>
+    isPunctuation(w) || (capitals && [...w].some((ch) => ch >= 'a' && ch <= 'z'));
   let from = 0;
   let to = words.length;
-  while (from < to && isPunctuation(words[from] ?? '')) from += 1;
-  while (to > from && isPunctuation(words[to - 1] ?? '')) to -= 1;
+  while (from < to && junk(words[from] ?? '')) from += 1;
+  while (to > from && junk(words[to - 1] ?? '')) to -= 1;
   return cleanName(words.slice(from, to).join(' '));
 }
 
@@ -386,7 +399,7 @@ function taxRow(words: readonly string[], exponent: number, marks: readonly stri
   let code: string | null = null;
   for (let i = pct - 1; i >= 0 && i >= pct - 2; i -= 1) {
     const w = words[i] ?? '';
-    const c = codeWord(w.length === 1 ? w : w.length === 2 && !isUpper(w[0]) ? (w[1] ?? '') : '');
+    const c = w.length === 1 ? codeWord(w) : null;
     if (c !== null) {
       code = c;
       break;
@@ -421,6 +434,7 @@ function taxRow(words: readonly string[], exponent: number, marks: readonly stri
       net = a;
     }
   }
+  if (net === null) return null;
   return { code, rateBasisPoints: rate, netMinor: net, taxMinor: tax, grossMinor: gross };
 }
 
@@ -474,61 +488,39 @@ export function readLayoutRow(
   const group = taxRow(words, exponent, marks);
   if (group !== null) return { t: 'taxrow', group };
 
-  // The tail: junk, a code, the line amount (signed), maybe the unit price before it.
-  let j = words.length - 1;
-  for (let skipped = 0; j >= 0 && skipped < 3; skipped += 1) {
-    const w = words[j] ?? '';
-    if (isPunctuation(w) && w !== '-') {
-      j -= 1;
-      continue;
-    }
-    if (digitCount(w) === 0 && w.length >= 2 && letterCount(w) >= 2) {
-      // Background text after the code (`EEE`), but not the code itself.
-      const p = j > 0 ? readPriceWord(words[j - 1] ?? '', exponent, marks) : null;
-      const q = j > 1 ? readPriceWord(words[j - 2] ?? '', exponent, marks) : null;
-      if (p !== null || q !== null) {
-        j -= 1;
-        continue;
-      }
-    }
-    break;
-  }
+  // The tail: the line amount (signed), then maybe a code, then maybe junk from the table
+  // around the paper (`8.99 7 EEE`). The amount is the rightmost price word among the last
+  // words, with only a code, signs, and words without digits after it.
   let code: string | null = null;
   let negative = false;
   let price: PriceWord | null = null;
-  let start = j;
-  const lastWord = words[j] ?? '';
-  const asCode = codeWord(lastWord);
-  if (asCode !== null && j >= 1) {
-    let k = j - 1;
-    if (words[k] === '-') {
-      negative = true;
-      k -= 1;
-    }
-    const p = readPriceWord(words[k] ?? '', exponent, marks);
-    if (p !== null && p.code === null) {
-      code = asCode;
-      price = p;
-      start = k;
-    }
-  }
-  if (price === null) {
-    const p = readPriceWord(lastWord, exponent, marks);
+  let start = words.length;
+  for (let k = words.length - 1; k >= 0 && k >= words.length - TAIL_WORDS; k -= 1) {
+    const w = words[k] ?? '';
+    const p = readPriceWord(w, exponent, marks);
     if (p !== null) {
       price = p;
       code = p.code;
-      start = j;
-    } else if (lastWord.startsWith('-') && lastWord.length >= 2) {
-      // `-Z` as its own word after the amount.
-      const c = codeWord(lastWord.slice(1));
-      const q = readPriceWord(words[j - 1] ?? '', exponent, marks);
-      if (c !== null && q !== null) {
-        price = q;
-        code = c;
-        negative = true;
-        start = j - 1;
-      }
+      start = k;
+      break;
     }
+    const tailish = w.length === 1 || digitCount(w) === 0 || (w.length === 2 && w[0] === '-');
+    if (!tailish) break;
+  }
+  if (price !== null && code === null) {
+    let k = start + 1;
+    if (words[k] === '-') {
+      negative = true;
+      k += 1;
+    }
+    const w = words[k] ?? '';
+    if (w.length === 2 && w[0] === '-') {
+      const c = codeWord(w.slice(1));
+      if (c !== null) {
+        negative = true;
+        code = c;
+      }
+    } else code = codeWord(w);
   }
   if (price === null) {
     // No amount: a heading, a marker, a name, or a keyword without its amount.
