@@ -76,7 +76,8 @@ function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
  * group quota, a body slot of the process and of the client IP (else 429 with no
  * body read), size and the body deadline while the body streams (never trusting `Content-Length`;
  * late gives 408), magic bytes equal to the declared type, only picture data in the file, the
- * declared size within the side and pixel limits. Only then the job is queued. This is the order
+ * declared size within the side and pixel limits, and no group delete or link rotation since the
+ * request began (the drop mark, else the uniform 401). Only then the job is queued. This is the order
  * of the attachment upload, plus the queue and the quota. The image is held in memory only.
  *
  * Every scan budget of a client (requests, body slots, active jobs, GPU seconds) uses the scan IP
@@ -114,9 +115,16 @@ export function scanRoutes(
     now: options.now,
   });
 
+  /**
+   * The drop mark of each upload, taken before its auth reads the group (scan drop race, M5-13
+   * U12). Keyed by the request object, so it goes with the request.
+   */
+  const marks = new WeakMap<Request, number>();
+
   // Scan off: a plain 404 before any auth, so the route does not exist for a stranger.
   const guard = createMiddleware(async (c, next) => {
     if (!scan.enabled()) return notFound(c);
+    if (c.req.method === 'POST') marks.set(c.req.raw, scan.dropMark());
     await next();
   });
   routes.use(SCAN_PATH, guard);
@@ -132,6 +140,9 @@ export function scanRoutes(
   ): Response => c.json(errorBody(code, text), status);
 
   function refuse(c: Context, r: ScanRefusal): Response {
+    // The group was deleted or its link rotated during the upload: the same answer as a token
+    // that no longer opens the group.
+    if (r.reason === 'dropped') return unauthorized(c);
     if (r.reason === 'rate') return tooManyRequests(c, r.retryAfterSeconds);
     c.header('Retry-After', String(Math.max(1, Math.ceil(r.retryAfterSeconds))));
     return r.reason === 'quota'
@@ -231,7 +242,9 @@ export function scanRoutes(
       );
     }
 
-    const queued = scan.submit(group.id, ip, group.baseCurrency, { bytes, mime: sniffed });
+    // No mark means the guard did not run: treat the request as older than every drop.
+    const since = marks.get(c.req.raw) ?? -1;
+    const queued = scan.submit(group.id, ip, group.baseCurrency, { bytes, mime: sniffed }, since);
     if (!queued.ok) return refuse(c, queued);
     const body: Omit<ScanJobCreatedResponse, 'job_id'> & { job_id: string } = {
       job_id: queued.jobId,

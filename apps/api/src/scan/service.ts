@@ -25,8 +25,10 @@ export interface ScanRefusal {
    * `busy`: the queue or the job table is full (503 `scan_busy`). `quota`: the group used its
    * scans of the day (429 `scan_quota_exceeded`). `rate`: the IP key or the group has as many
    * jobs waiting or running as it may, or the IP key spent its GPU seconds (429 `rate_limited`).
+   * `dropped`: the jobs of the group were dropped (group delete or link rotation) after the
+   * request began, so its credentials may be gone (the uniform 401). Only `submit` gives it.
    */
-  reason: 'busy' | 'quota' | 'rate';
+  reason: 'busy' | 'quota' | 'rate' | 'dropped';
   retryAfterSeconds: number;
 }
 
@@ -88,14 +90,23 @@ export interface ScanService {
    */
   admission(groupId: string, ipKey: string): ScanRefusal | null;
   /**
+   * A mark of the drops so far. A request takes it before its auth reads the group, and gives it
+   * to `submit`. See `submit`.
+   */
+  dropMark(): number;
+  /**
    * Takes one scan of the group quota and queues the image, in one synchronous step. Returns the
-   * job ID, or the refusal (and uses no quota).
+   * job ID, or the refusal (and uses no quota). `since` is the `dropMark` the request took before
+   * its auth. When `dropGroup` ran for the group after that mark, the request is refused with
+   * `dropped`: an upload that was still streaming when a group delete or a link rotation landed
+   * must not queue a job after `dropGroup` (scan drop race, M5-13 U12).
    */
   submit(
     groupId: string,
     ipKey: string,
     baseCurrency: string,
     image: ScanImage,
+    since: number,
   ): { ok: true; jobId: string } | ScanRefusal;
   /**
    * The state of a job of this group, or null (no such job, another group's job, or expired). A
@@ -105,7 +116,9 @@ export interface ScanService {
   /**
    * Drops every job of the group, in all states: a queued job never reaches the runtime, a
    * running one is aborted, and an unread result is gone. Called after a group delete and a link
-   * rotation (M5-13 U12). The quota and GPU seconds already used stay used.
+   * rotation (M5-13 U12). The quota and GPU seconds already used stay used. It also leaves a short
+   * marker, kept for `jobTtlSeconds`, so a request that began before the drop cannot queue a job
+   * after it (see `submit`).
    */
   dropGroup(groupId: string): void;
   /** Drops the jobs that are past their time limit. Also runs on a timer. */
@@ -153,6 +166,13 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   let queued = 0;
   let running = 0;
   let closed = false;
+  /** Count of `dropGroup` calls. A request keeps the count it saw before its auth. */
+  let drops = 0;
+  /**
+   * The last drop of each group: its count and its time. Kept `jobTtlSeconds`, far longer than an
+   * upload may take (the body deadline), then swept. In drop order, so the sweep stops early.
+   */
+  const dropped = new Map<string, { mark: number; at: number }>();
 
   /** Removes a job and everything it holds. A running job is aborted. */
   function drop(job: Job): void {
@@ -198,6 +218,10 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   function sweep(): void {
     const t = now();
     for (const job of [...jobs.values()]) if (job.expiresAt <= t) drop(job);
+    for (const [groupId, d] of dropped) {
+      if (d.at + limits.jobTtlSeconds * 1000 > t) break;
+      dropped.delete(groupId);
+    }
   }
 
   function refusal(groupId: string, ipKey: string): ScanRefusal | null {
@@ -312,8 +336,15 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       return null;
     },
 
-    submit(groupId, ipKey, baseCurrency, image) {
+    dropMark: () => drops,
+
+    submit(groupId, ipKey, baseCurrency, image, since) {
       sweep();
+      // A delete or a rotation landed while this upload streamed: its auth may be stale.
+      const last = dropped.get(groupId);
+      if (last !== undefined && last.mark > since) {
+        return { ok: false, reason: 'dropped', retryAfterSeconds: 0 };
+      }
       const busy = refusal(groupId, ipKey);
       if (busy !== null) return busy;
       const q = quota.take(groupId);
@@ -355,6 +386,10 @@ export function createScanService(options: ScanServiceOptions): ScanService {
 
     dropGroup(groupId) {
       for (const job of [...jobs.values()]) if (job.groupId === groupId) drop(job);
+      drops += 1;
+      // Delete first, so the map stays in drop order for the sweep.
+      dropped.delete(groupId);
+      dropped.set(groupId, { mark: drops, at: now() });
     },
 
     sweep,
@@ -374,6 +409,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       closed = true;
       clearInterval(timer);
       for (const job of [...jobs.values()]) drop(job);
+      dropped.clear();
     },
   };
 }
