@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M5 wave 2 verified. The M5 security review is running.
+Last update: 2026-12-05, M5 closed. The M5 security review is done and every finding is fixed or accepted. No milestone is in flight.
 
 ## 1. Where the work is
 
@@ -58,7 +58,7 @@ Decision O10 follows its recommendation: Ollama with an OpenAI-compatible API on
 | M5-06, M5-11, M5-12 | Scan capture, progress, review screen, failure messages, Playwright with a fake scan runtime (spec 27) | Sonnet | Done, verified | Nothing |
 | M5-07 | Tap-to-assign screen with live update, open receipt badge, activity sessions (spec 28) | Sonnet | Done, verified | Nothing |
 | M5-16 | On-device receipt reading (D33): OCR engine in the browser from the app's own origin, English only; text parser in core (`packages/core/src/receipt/text`). The owner asked for it. | Opus and Sonnet | Done, verified on a drawn receipt in the test browser (spec 29). NOT tested on real phone photos. | Try real receipts. Add languages as one table file each. |
-| M5-13 | Security review: image upload, prompt injection, GPU exhaustion, no image retention | Opus | Not started | Last. Fix every High finding. |
+| M5-13 | Security review: image upload, prompt injection, GPU exhaustion, no image retention | Opus | Done | Report: `docs/reviews/m5-13-security-review.md`. 1 High (U1), 1 Medium (U2), 7 Low, 5 Info. All fixed, but U13 and U14 accepted and the U11 outlier warning left open. |
 | M5-14 | Release check: privacy guard tests in `tools/ci`, schema field test, release wording lint in `tools/docs` | Sonnet | Done, verified | Nothing |
 
 ### In flight means this
@@ -129,7 +129,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-05, M5 wave 2: 3234 unit tests in 231 files; 39 of 40 end-to-end in the full run, and the one failure (spec 16, offline photo) passes alone 3 of 3. |
+| Last full green run | 2026-12-05, M5 close: 3305 unit tests in 238 files; 40 of 40 end-to-end with `--workers=1`. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -137,7 +137,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 ## 5. After M4
 
-M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `06-roadmap.md`. Ask the owner before M5 starts: the standing orders end at M4.
+M5 (receipt scan) is closed. No milestone is planned after it. Ask the owner what comes next: the open items in section 6 are the candidates.
 
 ## 6. Open items
 
@@ -151,8 +151,11 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | Import batches | Done in M4 wave 2: several pushes, `import.committed` last, core rules and caps (03 Data model 5b). Abandoned batches stay stored and count in the quota: the log is immutable, so they are capped, not removed. The activity log and the JSON export still read raw batch events: see the web items of the wave 2 report. | Web, M4-09 |
 | Scan on one API process | Scan jobs and quotas live in the memory of one API process. Several processes need sticky routing. A restart loses jobs. | Operator note |
 | D21 wording | "Each item needs a member before save" is built as "before it counts": a receipt with open items is stored and adds 0 to balances. | Product owner |
-| Flaky spec 16 | The offline photo test fails now and then in the full run: "Waiting" is not shown after an offline reload. It may be a real fault in the upload queue. | In flight: investigation |
-| Real receipts | The on-device reader and the parser were tested on drawn and synthetic receipts only. The parser merged a shop name into the first item in the test. | Owner: try real receipts |
+| Scan runtime image | `deploy/compose.scan.yaml` pins `ollama/ollama:0.12.6`. The tag was not checked against the registry and the digest is not pinned. Check both at the first deploy. | Open |
+| Scan drop race | An upload still streaming when a group delete or link rotation lands can queue one job after `dropGroup`. It runs once and nobody can read it. | Open, Low |
+| U11 outlier warning | No warning when one scan line has a huge amount and the total matches. Needs the server output and the schema. | Open, Info |
+| Staged photos before the U5 fix | A batch that already holds staged `attachment.added` events can still commit them. No such data exists in a new deploy. | Accepted |
+| Real receipts | The on-device reader and the parser were tested on drawn and synthetic receipts only. The shop name merge seen in the test is fixed. | Owner: try real receipts |
 | Instance caps | Events and files now have separate 10 GiB caps. Set both below the disk size. | Operator note |
 | Rate band | A real currency move of more than 1.5 times in a day is refused until the operator raises `rateFetch.maxDailyMoveFactor`. | Operator note |
 | MinIO app user | The `minio-init` compose step was never run. Its commands assume a 2023 or later image. | First deploy |

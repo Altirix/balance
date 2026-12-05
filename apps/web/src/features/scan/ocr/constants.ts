@@ -27,18 +27,33 @@ export interface OcrAssetFile {
 /** The reader files. `core` has two builds: one with SIMD (fast) and one without. */
 export const OCR_FILES = {
   /** The small script that makes the worker (`tesseract.esm.min.js`, saved as `engine.js`). */
-  loader: { file: 'engine.js', bytes: 63_220, sha256:
-      '64871d76c75609fd5413b88a8171e2ef40deedd77d5875ba23df104b2d05eb29' },
+  loader: {
+    file: 'engine.js',
+    bytes: 63_220,
+    sha256: '64871d76c75609fd5413b88a8171e2ef40deedd77d5875ba23df104b2d05eb29',
+  },
   /** The worker script. It runs in a worker: no blob, so the worker CSP stays `'self'`. */
-  worker: { file: 'worker.min.js', bytes: 111_307, sha256:
-      '576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d' },
-  coreSimd: { file: 'tesseract-core-simd-lstm.wasm.js', bytes: 3_899_472, sha256:
-      'c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38' },
-  corePlain: { file: 'tesseract-core-lstm.wasm.js', bytes: 3_896_484, sha256:
-      'eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680' },
+  worker: {
+    file: 'worker.min.js',
+    bytes: 111_307,
+    sha256: '576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d',
+  },
+  coreSimd: {
+    file: 'tesseract-core-simd-lstm.wasm.js',
+    bytes: 3_899_472,
+    sha256: 'c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38',
+  },
+  corePlain: {
+    file: 'tesseract-core-lstm.wasm.js',
+    bytes: 3_896_484,
+    sha256: 'eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680',
+  },
   /** English, integer model, gzip. The worker unpacks it. */
-  data: { file: 'eng.traineddata.gz', bytes: 2_952_873, sha256:
-      '45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91' },
+  data: {
+    file: 'eng.traineddata.gz',
+    bytes: 2_952_873,
+    sha256: '45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91',
+  },
 } as const satisfies Record<string, OcrAssetFile>;
 
 /** The kind of core that a device uses. */

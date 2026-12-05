@@ -142,7 +142,8 @@ describe('service worker and the stream', () => {
       (r) => r.urlPattern as (o: { url: URL; sameOrigin: boolean }) => boolean,
     );
     expect(patterns).toHaveLength(1);
-    const at = (path: string) => patterns[0]?.({ url: new URL(path, 'https://app.example'), sameOrigin: true });
+    const at = (path: string) =>
+      patterns[0]?.({ url: new URL(path, 'https://app.example'), sameOrigin: true });
     expect(at('/ocr/7.0.0/worker.min.js')).toBe(true);
     expect(at('/v1/groups/x/stream')).toBe(false);
     const deny = workbox.navigateFallbackDenylist ?? [];

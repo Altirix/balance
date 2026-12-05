@@ -170,7 +170,7 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
     expect(found("new WebSocket('wss://x.example/y')")).toEqual(['wss://x.example/y']);
     expect(found("const s = 'ws://x.example'")).toEqual(['ws://x.example']);
     expect(found('<script src="//cdn.example.com/a.js">')).toEqual(['//cdn.example.com/a.js']);
-    expect(found("fetch(`//tracker.example/p`)")).toEqual(['//tracker.example/p']);
+    expect(found('fetch(`//tracker.example/p`)')).toEqual(['//tracker.example/p']);
     expect(found("const u = 'https:' + host")).toEqual(["'https:' +"]);
     // A comment, a regex, and a plain path are not addresses.
     expect(found('// see the docs.\nconst a = x / y // z.w')).toEqual([]);
