@@ -135,10 +135,11 @@ test('three overlapping photos of one receipt join into one list with the right 
   await expect(a.page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
   await expect(a.page.locator('#scan-total-check')).toContainText('matches the lines');
 
-  // Take one photo out: the list joins again from the text already read. Add it back.
+  // Photo 3 of the list is the top of the receipt. Take it out: the list joins again from the text
+  // already read. Add it back: only that photo is read.
   await a.page.getByRole('button', { name: 'Remove photo 3' }).click();
   await expect(summary).toContainText('2 photos', { timeout: 60_000 });
-  await a.page.getByTestId('scan-add-gallery-input').setInputFiles([file(3, p3)]);
+  await a.page.getByTestId('scan-add-gallery-input').setInputFiles([file(1, p1)]);
   await expect(summary).toHaveText(`3 photos, ${ITEMS.length} items`, { timeout: 200_000 });
   await expect(a.page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
 

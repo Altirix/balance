@@ -52,7 +52,7 @@ beforeEach(async () => {
   status.mockReset().mockResolvedValue({ enabled: false });
   device.mockReset();
   stitch.mockReset();
-  prepare.mockReset().mockResolvedValue(fakePrepared());
+  prepare.mockReset().mockImplementation(() => fakePrepared());
   URL.createObjectURL = vi.fn(() => 'blob:test/1');
   URL.revokeObjectURL = vi.fn();
 });
