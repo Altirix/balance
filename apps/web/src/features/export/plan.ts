@@ -84,7 +84,7 @@ export function planImport(prepared: PreparedImport, newGroupId: string): Import
   const create = prepared.create.map((e) => mapEvent(e, ids));
   const replay = prepared.replay.map((e) => mapEvent(e, ids));
   const memberIds = new Map<string, string>();
-  for (const event of prepared.file.events) {
+  for (const event of all) {
     if (event.type === 'member.added') {
       memberIds.set(event.entity_id, ids.get(event.entity_id) as string);
     }

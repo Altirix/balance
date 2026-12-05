@@ -109,7 +109,9 @@ describe('parseSettleUpCsv', () => {
   });
 
   it('stops the file on a header without the required columns, a duplicate column, or no header', () => {
-    const missing = parseSettleUpCsv('Who paid,Amount,Currency,Date & time\nAna,1.00,GBP,2026-01-01\n');
+    const missing = parseSettleUpCsv(
+      'Who paid,Amount,Currency,Date & time\nAna,1.00,GBP,2026-01-01\n',
+    );
     expect(missing.ok === false && missing.error.code).toBe('HEADER_INVALID');
     const twice = parseSettleUpCsv(`${HEADER},Amount\n`);
     expect(twice.ok === false && twice.error.code).toBe('HEADER_INVALID');
@@ -147,7 +149,14 @@ describe('settleUpDate', () => {
   });
 
   it('refuses other forms and impossible values', () => {
-    for (const bad of ['01/03/2026', '2026-02-30', '2026-03-01 24:00', '1999-01-01', '2026-03-01x', '']) {
+    for (const bad of [
+      '01/03/2026',
+      '2026-02-30',
+      '2026-03-01 24:00',
+      '1999-01-01',
+      '2026-03-01x',
+      '',
+    ]) {
       expect(settleUpDate(bad)).toBeNull();
     }
   });
@@ -192,7 +201,8 @@ describe('file rates', () => {
     expect(readFileRate('0.7891234567891')).toBe('0.7891234568');
     expect(readFileRate('0.8500')).toBe('0.85');
     expect(readFileRate('150')).toBe('150');
-    for (const bad of ['', '0', '-1', '1e3', '1,5', '=1', 'x']) expect(readFileRate(bad)).toBeNull();
+    for (const bad of ['', '0', '-1', '1e3', '1,5', '=1', 'x'])
+      expect(readFileRate(bad)).toBeNull();
   });
 
   it('uses the file rates in our direction when amount x rate gives the converted amount', () => {
@@ -269,9 +279,9 @@ describe('settleUpRowLines and settleUpRowNets', () => {
   });
 
   it('keeps split amounts that add up, and splits equally when the cell is empty', () => {
-    expect(settleUpRowLines(row({ splitAmounts: [334, 333, 333] })).owed.map((o) => o.amount)).toEqual([
-      334, 333, 333,
-    ]);
+    expect(
+      settleUpRowLines(row({ splitAmounts: [334, 333, 333] })).owed.map((o) => o.amount),
+    ).toEqual([334, 333, 333]);
     expect(settleUpRowLines(row({})).owed.map((o) => o.amount)).toEqual([334, 333, 333]);
     expect(settleUpRowLines(row({ splitAmounts: [333, 334, 333] })).adjusted).toBe(false);
   });

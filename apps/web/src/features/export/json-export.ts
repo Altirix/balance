@@ -7,6 +7,7 @@ import {
   type ExportFile,
   type StoredEvent,
 } from '@balance/schema';
+import { keepCommittedBatches } from './batches';
 
 /** What the export needs: the confirmed log and the events that wait in the outbox. */
 export interface ExportInput {
@@ -69,7 +70,8 @@ export function buildExportResult(input: ExportInput): ExportResult {
 
   const applied = new Set(view.applied);
   const included = input.pending.filter((e) => applied.has(e.id));
-  const events = [...input.confirmed, ...included].map(toExportEvent);
+  // A batch with no `import.committed` is hidden on every device, so it is not exported.
+  const events = keepCommittedBatches([...input.confirmed, ...included]).map(toExportEvent);
   const attachments = events.filter((e) => e.type === 'attachment.added').length;
   const balances = [...computeBalances(state)].map(([member_id, amount]) => ({
     member_id,

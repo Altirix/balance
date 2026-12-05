@@ -5,6 +5,7 @@ import { confirmedEvent } from '../../group/confirmed-event';
 import { loadOutbox, refreshPendingCount, saveGroup } from '../../group/local';
 import { createSyncEngine, type RunResult } from '../../sync';
 import { countWaiting } from '../../sync/outbox';
+import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import { IMPORT_BUSY_WAIT_MS, IMPORT_MAX_ROUNDS, IMPORT_PROGRESS_MS } from './constants';
 import type { ImportPlan } from './plan';
 import type { ClientEvent } from '@balance/schema';
@@ -29,6 +30,8 @@ export interface ImportOutcome {
   readonly refused: number;
   /** Events that still wait in the outbox. 0 for a clean import. */
   readonly waiting: number;
+  /** Reason code of a refused event (`RATE_UNAVAILABLE` first), or null. */
+  readonly code: string | null;
 }
 
 /** Calls that the import makes. Production values are the defaults; tests pass fakes. */
@@ -96,6 +99,8 @@ export interface OutboxTally {
   readonly refused: number;
   /** Rows in the scope that still wait for a push. */
   readonly waiting: number;
+  /** Reason code of a refused row (`RATE_UNAVAILABLE` first), or null. */
+  readonly code: string | null;
 }
 
 /**
@@ -114,9 +119,12 @@ export async function syncOutbox(
   const { db, syncRound, wait } = deps;
   const count = async () => {
     const rows = (await loadOutbox(groupId, db)).filter(scope);
+    const rejected = rows.filter((r) => r.state === 'rejected');
+    const codes = rejected.map((r) => r.error_code ?? null);
     return {
-      refused: rows.filter((r) => r.state === 'rejected').length,
+      refused: rejected.length,
       waiting: rows.filter((r) => r.state !== 'rejected' && r.state !== 'confirmed').length,
+      code: codes.includes(RATE_UNAVAILABLE_CODE) ? RATE_UNAVAILABLE_CODE : (codes[0] ?? null),
     };
   };
   const report = async () => onProgress(Math.max(0, total - (await count()).waiting), total);

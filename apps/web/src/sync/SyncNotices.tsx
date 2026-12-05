@@ -8,7 +8,7 @@ import { dismissConflicts, restoreDeletedExpense, type ConflictItem } from './no
 import { discardRejected } from './outbox';
 import { useRateNotice, useSyncEngineStatus, useSyncNotices } from './hooks';
 import { dismissRateNotice } from './rate-notice';
-import { CONFLICT_NOTICES_VISIBLE } from './constants';
+import { CONFLICT_NOTICES_VISIBLE, RATE_MISMATCH_CODE, RATE_UNAVAILABLE_CODE } from './constants';
 import { DATA_REJECTED_REJECT_CODE, EVENT_TOO_LARGE_CODE } from './push';
 import { activeEngine } from './runtime';
 import { getDb } from '../db/schema';
@@ -124,6 +124,7 @@ function rejectedText(code: string | null, title: string): string {
   if (code === ENTITY_DELETED_CODE) return s.rejectedDeleted(title);
   if (code === EVENT_TOO_LARGE_CODE) return s.rejectedTooLarge(title);
   if (code === DATA_REJECTED_REJECT_CODE) return s.rejectedData(title);
+  if (code === RATE_MISMATCH_CODE || code === RATE_UNAVAILABLE_CODE) return s.rejectedRate(title);
   return s.rejected(title);
 }
 

@@ -1,5 +1,10 @@
 import { applyEvent, emptyState, stampEvent } from '@balance/core';
-import { CreateGroupRequest, type StoredEvent } from '@balance/schema';
+import {
+  CreateGroupRequest,
+  type ClientEvent,
+  type PushErrorCode,
+  type StoredEvent,
+} from '@balance/schema';
 import { FakeServer } from './sync/fake-server';
 
 function json(body: unknown, status = 200): Response {
@@ -19,6 +24,8 @@ export class ImportServer {
   creates = 0;
   /** When set, the next create answers with this HTTP status. */
   failCreate: number | null = null;
+  /** Reason code for an event that every group of this server refuses, or null. */
+  rejectWhen: ((event: ClientEvent) => PushErrorCode | null) | null = null;
 
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(String(input instanceof Request ? input.url : input), 'http://local');
@@ -59,7 +66,9 @@ export class ImportServer {
       state = applyEvent(state, next);
       stored.push(next);
     }
-    this.groups.set(groupId, new FakeServer(groupId, token, stored));
+    const made = new FakeServer(groupId, token, stored);
+    made.rejectWhen = (event) => this.rejectWhen?.(event) ?? null;
+    this.groups.set(groupId, made);
     return json(this.answer(groupId, stored), 201);
   }
 

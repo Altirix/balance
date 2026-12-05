@@ -1,3 +1,4 @@
+export * from './capacity';
 export * from './compute';
 export * from './constants';
 export * from './job';

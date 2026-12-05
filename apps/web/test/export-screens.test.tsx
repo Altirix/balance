@@ -277,6 +277,18 @@ describe('restore screen', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it('says that the server has no rate history when replayed events get RATE_UNAVAILABLE', async () => {
+    const { log } = richLog();
+    const server = new ImportServer();
+    server.rejectWhen = (e) => (e.type === 'expense.created' ? 'RATE_UNAVAILABLE' : null);
+    vi.stubGlobal('fetch', server.fetch);
+    renderAt('/import');
+    await userEvent.upload(await screen.findByLabelText(s.import.fileLabel), fileOf(log));
+    await userEvent.click(await screen.findByRole('button', { name: s.import.confirm }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.import.refusedRates);
+    expect(screen.queryByText(/The server refused/)).toBeNull();
+  });
+
   it('makes a new group on the button and shows its link', async () => {
     const { log } = richLog();
     const server = new ImportServer();

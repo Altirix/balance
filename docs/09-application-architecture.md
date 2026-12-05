@@ -1,7 +1,7 @@
 # 09 Application architecture
 
 This document shows the application as built. It was written from the code, not from the other documents.
-[02 Architecture](02-architecture.md) is the design. Where 02 is right, this file links to it. Where the code differs, see section 13.
+[02 Architecture](02-architecture.md) is the design. Where 02 is right, this file links to it. Section 13 lists the differences that were settled on 2026-12-05.
 Related: [03 Data model](03-data-model.md), [08 Handoff](08-handoff.md), [deploy/README.md](../deploy/README.md).
 
 Status of the code at the time of writing: M0 to M3 done, M4 in progress. Two parts are in progress and are marked so.
@@ -9,9 +9,9 @@ Status of the code at the time of writing: M0 to M3 done, M4 in progress. Two pa
 | In progress | Where | Note |
 |---|---|---|
 | Splitwise import wizard | `apps/web/src/screens/import`, `apps/web/src/features/import` | Files change now. Treat the steps as not final. |
-| Import batch over several pushes | `apps/api/src/db/event-store.ts`, `packages/core/src/projection` | Open batch limit exists. The final rule is not settled. |
-| Server check of confirmed rates | `apps/api/src/sync/rate-check.ts`, `packages/core/src/projection/rate-claims.ts` | Code is in the tree. Not verified as final. |
-| Other import sources, for example Settle Up | `packages/core/src/import` | No code for it is in the tree at this time. |
+| Settle Up import | `packages/core/src/import/settleup` | Parser, plan, and `detectImportSource` are in the tree. The file format is not confirmed. The wizard does not offer the source choice yet. |
+
+Built, not yet verified as final: the import batch over several pushes (`apps/api/src/db/event-store.ts`, `packages/core/src/projection`). Also built: the server check of provider rates (`apps/api/src/sync/rate-check.ts`, `packages/core/src/projection/rate-claims.ts`).
 
 ## 1. Overview
 
@@ -47,7 +47,7 @@ flowchart LR
 | Worker | `apps/worker/src/main.ts` | PostgreSQL, object storage, rate provider | SQL, S3 API, HTTPS |
 | PostgreSQL | Container | API, worker | SQL. The API also uses `LISTEN` and `NOTIFY`. |
 | Object storage | Container or folder | API, worker | S3 API, or the local file system |
-| Reverse proxy | Caddy | Static files, API | Config in `config/Caddyfile`. No compose service yet. |
+| Reverse proxy | Caddy, compose service `web` | Static files, API | Config in `config/Caddyfile`. Never run. |
 | Rate provider | External | Worker only | HTTPS. The API never calls it. |
 
 The API and the worker never call each other. They share the database and one append path.
@@ -63,7 +63,7 @@ The API and the worker never call each other. They share the database and one ap
 | `apps/web` | PWA (no `exports`, built by Vite) | none | `core`, `schema` |
 | `tools/docs` | Docs linter (`lint:docs`) | none | none |
 | `tools/ci` | Request audit of the built web app | none | none |
-| `tests/e2e` | Playwright harness and specs | none | `api`, PGlite (dev) |
+| `tests/e2e` | Playwright harness and specs | none | `api`, `core`, `schema`, PGlite (dev) |
 | `tests/fixtures` | Splitwise sample files | none | none |
 
 Other folders are not packages: `config` (env examples, `limits.json`, Caddy files), `deploy` (compose and the operator guide), `docs`.
@@ -92,17 +92,17 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | Layering rule | Detail |
 |---|---|
 | `schema` imports no workspace package | True. It imports `zod` and `uuidv7` only. |
-| `core` imports `schema` only | True. All 102 workspace imports in `core/src` are `@balance/schema`. |
+| `core` imports `schema` only | True. Every workspace import in `core/src` is `@balance/schema`. |
 | `core` has no I/O, no clock, no random | True in `src`. No `node:` import. No `Date.now` or `Math.random`. |
 | Apps do not import apps | One exception: `worker` imports `@balance/api/store`. That entry has no HTTP code. |
-| Tests may import more | Worker tests import `@balance/api`. The e2e harness imports the worker source by path. |
+| Tests may import more | Worker tests import `@balance/api`. The e2e harness imports two worker source files by path (`apps/worker/src/index.ts`, `apps/worker/src/rates/index.ts`). |
 
 | Enforcement | State |
 |---|---|
 | `package.json` dependencies | pnpm resolves only declared packages. An undeclared import fails to resolve. |
-| `eslint.config.js` | Recommended rules, plus Prettier, plus layering rules for each `src` folder: `no-restricted-imports` (workspace packages), `no-restricted-globals` and `no-restricted-syntax` (no I/O, clock, or random in `core`), and a local rule that bans a relative import across package roots. One path is allowed by name: the e2e harness reads the worker source. |
+| `eslint.config.js` | Recommended rules, plus Prettier, plus layering rules for each `src` folder: `no-restricted-imports` (workspace packages), `no-restricted-globals` and `no-restricted-syntax` (no I/O, clock, or random in `core`), and a local rule that bans a relative import across package roots. Two paths are allowed by name: the e2e harness reads two worker source files. |
 | `tsconfig` | Each package extends `tsconfig.base.json`. There are no project references. |
-| `tools/ci` | Checks requests of the built web app. `test/layering.test.ts` reads each `package.json` and asserts the allowed workspace dependency graph. |
+| `tools/ci` | Checks requests of the built web app. `test/layering.test.ts` reads each `package.json` and asserts the allowed workspace dependency graph (`@balance/e2e` may use `api`, `core`, `schema`). |
 | Tests | The purity of `core` is enforced by the ESLint rules above, not by a test. Test folders are not covered by those rules. |
 
 ## 3. packages/schema
@@ -122,6 +122,7 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | `attachment-upload.ts` | Upload header, error codes, size side limit |
 | `categories.ts`, `currencies.ts` | Fixed category list, currency list |
 | `export.ts` | Export file format `balance-export`, version 1 |
+| `zod-config.ts` | Turns off the Zod code generation path, so a strict CSP sees no `new Function` (D24). Loaded first by `index.ts`. |
 
 ## 4. packages/core
 
@@ -129,7 +130,7 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 |---|---|---|
 | `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
 | `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `splitAmongPayers` |
-| `projection` | Fold of events into state | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
+| `projection` | Fold of events into state, rollback plan, rate claim and confirm helpers | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
 | `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
 | `simplify` | Fewest transfers | `simplifyDebts`, `greedyTransfers`, `exactTransfers` |
 | `roster` | Member active periods | `leavePeriods`, `rejoinPeriods`, `activeMemberIds`, `defaultParticipants`, `periodChangeImpact` |
@@ -138,7 +139,7 @@ The graph comes from the `dependencies` of each `package.json`. Imports in `src`
 | `summary` | Spend by member, category, month | `summarize` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
 | `payment` | Payment links and handles | `buildPayment`, `paymentOptions`, `epcPayload`, `normalizeHandle` |
-| `import` | Splitwise parse and plan | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseCsv`, `rebuildExpense` (in progress) |
+| `import` | Splitwise and Settle Up parse and plan (both in progress) | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseCsv`, `rebuildExpense`, `parseSettleUpCsv`, `planSettleUpImport`, `detectImportSource` |
 
 ```mermaid
 flowchart LR
@@ -175,6 +176,7 @@ flowchart LR
 | Database | `db` | Drizzle schema, client, event store, group security, delete, retention, recurring |
 | Attachments | `attachments` | Image checks, ledger store, presence check |
 | Storage | `storage` | Port with S3 (SigV4), filesystem, and memory drivers |
+| HTTP | `http` | JSON error body, safe JSON body parse |
 | Config | `config.ts`, `constants.ts` | Env and `limits.json` parsing, fixed constants |
 
 The route table is in [02 section 7](02-architecture.md#7-api-surface).
@@ -184,7 +186,7 @@ The route table is in [02 section 7](02-architecture.md#7-api-surface).
 ```mermaid
 flowchart TB
   r["Request"] --> c["CORS<br/>same origin by default"]
-  c --> h["Header hook<br/>nosniff, no-referrer, no-store after next"]
+  c --> h["Header hook<br/>nosniff, no-referrer, no-store after next unless the route set a cache rule"]
   h --> b["Body limit<br/>skipped for attachment PUT"]
   b --> a["groupAuth<br/>token hash, delete mark, PIN grant"]
   a --> l["Route rate limit<br/>push, pull, upload, delete"]
@@ -211,16 +213,18 @@ sequenceDiagram
   R->>E: events, credentials
   E->>DB: SELECT group FOR UPDATE
   E->>E: group deleted? credentials still valid?
-  E->>DB: read known ids, run dates, files, rate table
+  E->>DB: read known ids, run dates, files
   E->>F: load state at head seq
   loop each new event
-    E->>E: hash, envelope, file, batch, rate claim, run date
+    E->>E: hash, duplicate, storable, envelope, file, batch limit
+    E->>DB: rate claim check (client callers only, per claim)
+    E->>E: run date
     E->>F: stampEvent then apply
   end
   E->>DB: quota and instance caps
   E->>DB: INSERT events with gapless seq
-  E->>DB: update head, bytes, activity, recurring tables
-  E->>DB: NOTIFY new head
+  E->>DB: recurring tables, then head, bytes, activity
+  E->>DB: NOTIFY new head (only when events were stored)
   E-->>R: results per event
 ```
 
@@ -501,17 +505,17 @@ Read [deploy/README.md](../deploy/README.md) for the operator steps.
 
 | Item | Design | State in code |
 |---|---|---|
-| Receipt scan (M5, F14) | 02 sections 5h, 7 | No `/scan` route. No scan code. Not started. |
-| Second rate provider (O5, M3-02) | 02 section 1 | One adapter: `rates/frankfurter.ts`. |
-| Image builds | 02 section 9 | `deploy/Dockerfile` and the services exist. Never built or started. MinIO image has no digest. |
-| Caddy | 02 section 9 | Service exists. Config never run. |
-| `compose.scan.yaml`, `config/scan.env` | 02 section 9 | Missing. |
-| `config/rates.yaml` | 02 section 9 | Missing. Rate settings are in `worker.env`. |
+| Receipt scan (M5, F14) | 02 sections 5h, 7, 9 | No `/scan` route. No scan code. No scan config or quota. Not started. |
+| Second rate provider (O5, M3-02) | 02 section 1 | One adapter: `apps/worker/src/rates/frankfurter.ts`. |
+| Image builds | 02 section 9 | `deploy/Dockerfile` and all compose services exist. Never built or started. MinIO image has no digest. |
+| Caddy | 02 section 9 | `web` service and `config/Caddyfile` exist. Never run. |
+| `compose.scan.yaml`, `config/scan.env`, `config/rates.yaml` | 02 section 9 | Missing. Rate settings are in `worker.env`. |
 | Server `/export` | 02 section 7 | Not built. Export is made on the device. |
 | UPI handle | 08 section 6 | Needs a schema change. |
 | Recurrence interval and count | 08 section 6 | In `core` only. Not in the event schema. |
-| Persisted projection stores | 03 section 6 | Stores are declared. Nothing writes them. |
-| Import over several pushes, rate check | 08 section 6 | In progress. |
+| Persisted projection stores | 02 section 3, 03 section 6 | Stores are declared in Dexie. Nothing writes them. State is folded in memory with a cache of 4 groups. |
+| Settle Up source choice in the import wizard | 08 section 2, M4-15 | Core parser and plan exist. The wizard has no source choice yet. |
+| Activity log and JSON export of import batches | 08 section 6 | Web items. They still read raw batch events. |
 
 ## 12. Notes for readers
 
@@ -519,28 +523,43 @@ Read [deploy/README.md](../deploy/README.md) for the operator steps.
 |---|---|
 | Version of facts | Read from the tree on 2026-12-05. |
 | Not run | Test suites were not run for this document. |
-| Not verified | Caddy config, payment link formats, and live provider calls. |
+| Not verified | Caddy config, Docker images and compose stack, payment link formats, and live provider calls. |
 
-## 13. Differences found
+## 13. Settled on 2026-12-05
 
-| # | Topic | 02 or other doc says | Code does |
+These were differences between the design (02) or the handoff (08) and the code. Each is now fixed in the document named. Nothing is open.
+
+| # | Topic | Settled how |
+|---|---|---|
+| 1 | API and rate provider | 02 section 1 no longer draws the API call. Only the worker calls the provider. |
+| 2 | Projection stores | 02 section 3 and 03 section 6 say the stores are declared, never written. Persisted stores are kept as "Planned, not built". |
+| 3 | Command layer | 02 section 3 says it writes the outbox only. |
+| 4 | Service worker cache | 02 section 3 says shell precache only. Files live in the Dexie `blobs` store. |
+| 5 | Local store names | 02 section 3 lists `fx_rates`. |
+| 6 | Compose services | 02 section 9 lists `preflight`, `postgres`, `minio`, `migrate`, `api`, `worker`, `web`. The old list was out of date (the compose file has since gained `migrate`, `api`, `web`). |
+| 7 | Compose location | 02 section 9 names `deploy/compose.yaml` and `deploy/Dockerfile`. |
+| 8 | Env examples | 02 section 9 lists the `config/*.env.example` files, including `web.env.example`. |
+| 9 | Scan config | 02 section 9 marks `scan.env`, `compose.scan.yaml`, and the scan quota as planned, M5, not built. |
+| 10 | Scan routes | 02 sections 5h and 7 mark `/scan` routes as planned, M5, not built. |
+| 11 | Schema content | 02 section 2 says schema also holds limits, id and text helpers, and lists. |
+| 12 | App imports | 02 section 2 states the worker exception and the test exceptions. |
+| 13 | Layering check | Now enforced by `eslint.config.js` and `tools/ci/test/layering.test.ts`. 02 section 2 says so. |
+| 14 | Worker image | 08 section 2 now says the images exist and were never built or run. |
+| 15 | Migrations | 08 section 2 now says 0000 to 0007. |
+| 16 | Where things are | 08 section 7 lists all core modules and the API `attachments` and `storage`. |
+| 17 | Web service worker | Not a doc difference. The 08 open item "decide in M3" stays with the orchestrator. The config is `clientsClaim: false`, `skipWaiting: false`, as 02 and 09 say. |
+| 18 | S3 rate check | Built. 08 section 6 already says fixed. 02 section 6a lists `RATE_MISMATCH` and `RATE_UNAVAILABLE`. |
+| 19 | Settle Up import | The path exists now. Parser and plan are in the tree. In progress. |
+
+## 14. Unused or dead code found
+
+For the orchestrator. Nothing was deleted. Each item was checked with a search of `apps` and `packages`.
+
+| Where | What | Evidence | Suggested action |
 |---|---|---|---|
-| 1 | API and rate provider | 02 section 1 draws `api` to rates on cache miss | The API never calls the provider. `/rates` reads `fx_rates`. |
-| 2 | Projection stores | 02 section 3 and 03 section 6: stores hold the projection, command layer writes them | Stores are declared. No code writes them. State is folded in memory. |
-| 3 | Command layer | 02 section 3: writes outbox and projection in one transaction | Writes the outbox only. |
-| 4 | Service worker cache | 02 section 3: caches attachment files | Precache of the shell only. Files are cached in the Dexie `blobs` store. |
-| 5 | Local store names | 02 section 3 lists `rates` | The store is `fx_rates`. 03 section 6 has it right. |
-| 6 | Compose services | 02 section 9: `caddy`, `api`, `worker`, `postgres`, `minio` | Compose has `preflight`, `postgres`, `minio`, `worker`. |
-| 7 | Compose location | 02 section 9: `compose.yaml` | The file is `deploy/compose.yaml`. |
-| 8 | Env examples | 02 section 9: `.env.example`, `config/api.env` | Files are `config/*.env.example`. Real files are ignored. |
-| 9 | Scan config | 02 section 9: `scan.env`, `compose.scan.yaml`, scan quota in `limits.json` | None exist. |
-| 10 | Scan routes | 02 section 7: `POST /scan`, `GET /scan/{job}` | Not built. |
-| 11 | Schema content | 02 section 2: types plus Zod only | Also holds runtime helpers, limits, id and text functions, lists. |
-| 12 | App imports | 02 section 2: only the worker imports `@balance/api/store` | Also true in `src`. Worker tests import `@balance/api`. The e2e harness imports worker source by path. |
-| 13 | Layering check | 02 section 2 states rules | No lint or test enforces them. Only `package.json` dependencies. |
-| 14 | Worker image | 08 section 2: compose worker has no image yet | It uses `node:22-alpine` and a mounted source tree. No project image. |
-| 15 | Migrations | 08 section 2: 0001 to 0007 | Files are 0000 to 0007. |
-| 16 | Where things are | 08 section 7 lists 9 core modules | Core also has `fx`, `payment`, `import`. API also has `attachments`, `storage`. |
-| 17 | Web service worker | 08 section 6: `clientsClaim` open item | Config sets `clientsClaim: false` and `skipWaiting: false`. |
-| 18 | S3 rate check | 08 section 6: forged rate confirmation open | Server check exists in the tree. In progress. |
-| 19 | Settle Up import | Coordinator note: in core under `import/settleup` | Path does not exist in the tree. |
+| `apps/web/src/db/schema.ts` | Dexie stores `members`, `expenses`, `settlements`, `presets`, `recurring`, `categories` and their row types | Declared in version 1. Nothing writes them. Only the group delete and leave code (`group/security.ts`) clears them. | Either build the persisted projection (02 section 3, planned) or drop the stores in a version 5 upgrade. |
+| `apps/web/src/db/schema.ts` | `RateRow` interface | The `rates` store was dropped in version 4. No code uses the type. | Delete the type. |
+| `apps/web/src/db/schema.ts` | `OutboxState` value `error` | Legacy from version 1. The version 2 upgrade maps it to `pending`. | Keep until old devices are gone. |
+| `apps/api/src/config.ts`, `apps/api/src/app.ts` | `trustProxy` option | Old name for one proxy hop. `trustedProxyHops` replaces it. Config still fills it. | Remove when no caller needs it. |
+| `apps/worker/src/index.ts` | Re-export of `activeDaysIn` from `@balance/core` | Only `src/roster.ts` uses it, and it imports from core. | Delete the re-export. |
+| `index.ts` of `schema`, `core`, `api`, `worker` | `PACKAGE` constant | Used only by the smoke tests of `schema`, `core`, and `api`. The worker one has no user. | Keep or drop with the smoke tests. |

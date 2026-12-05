@@ -29,3 +29,6 @@ export const PREVIEW_LIST_LIMIT = 100;
 
 /** Push reason code when the group already has the most open import batches. */
 export const OPEN_LIMIT_CODE = 'BATCH_OPEN_LIMIT';
+
+/** Push reason code when a batch has more events than `MAX_IMPORT_BATCH_EVENTS`. */
+export const BATCH_SIZE_CODE = 'BATCH_SIZE_LIMIT';

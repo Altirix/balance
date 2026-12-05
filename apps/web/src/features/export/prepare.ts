@@ -8,6 +8,7 @@ import {
   type ClientEvent,
   type ExportEvent,
 } from '@balance/schema';
+import { keepCommittedBatches } from './batches';
 
 /** Why a file was refused. The screen turns each code into a sentence. */
 export type ImportErrorCode =
@@ -96,7 +97,8 @@ export function prepareImport(
 
 /** Checks a parsed file against the rules of the log and the balances it states. */
 export function prepareFile(file: ExportFile, deviceId: string): PreparedImport | ImportRefusal {
-  const log = file.events;
+  // An older file can hold the events of a batch that never committed. They are left out.
+  const log = keepCommittedBatches(file.events);
   const first = log[0];
   if (
     first === undefined ||
@@ -201,7 +203,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     creatorId,
     create: ordered,
     replay,
-    preview: buildPreview(file, state, balances, photoCount, systemCount),
+    preview: buildPreview(file, log.length, state, balances, photoCount, systemCount),
   };
 }
 
@@ -220,6 +222,7 @@ function sameBalances(
 
 function buildPreview(
   file: ExportFile,
+  eventCount: number,
   state: ProjectionState,
   balances: ReadonlyMap<string, number>,
   photoCount: number,
@@ -237,7 +240,7 @@ function buildPreview(
     memberCount: Object.keys(state.members).length,
     expenseCount: expenses.length,
     paymentCount: payments.length,
-    eventCount: file.events.length,
+    eventCount,
     firstDate: dates[0] ?? null,
     lastDate: dates[dates.length - 1] ?? null,
     photoCount,

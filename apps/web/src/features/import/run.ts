@@ -13,7 +13,11 @@ import {
   syncOutbox,
   type ImportDeps,
 } from '../export/run-import';
+import { checkImportCapacity, type ImportCapacity } from './capacity';
 import { clearJob, loadJob, saveJob, type ImportJob } from './job';
+
+/** Reason code of a run that was stopped before it began, because the group has no room. */
+export const NO_ROOM_CODE = 'IMPORT_NO_ROOM';
 
 /** How a run ended. Only `done` means that the server accepted `import.committed`. */
 export type RunOutcome =
@@ -36,6 +40,8 @@ export interface RunResult {
   /** Reason code that the server gave for the first refused event, or null. */
   readonly code: string | null;
   readonly job: ImportJob;
+  /** Set when the import was stopped before the first push because it cannot fit in the group. */
+  readonly noRoom: ImportCapacity | null;
 }
 
 /** Calls that the import makes. Production values are the defaults; tests pass fakes. */
@@ -147,6 +153,19 @@ export async function startImport(
     settlements: plan.counts.settlements,
     members: plan.counts.membersCreated,
   };
+  // Before anything is saved or sent: an import that cannot fit would stop part way with 413.
+  const capacity = await checkImportCapacity(job.groupId, plan.events.length, db);
+  if (!capacity.fits) {
+    return {
+      outcome: 'refused',
+      sent: 0,
+      total: plan.events.length,
+      refused: 0,
+      code: NO_ROOM_CODE,
+      job,
+      noRoom: capacity,
+    };
+  }
   await saveJob(job, db);
   await queueOutbox(db, job.groupId, body);
   await refreshPendingCount(db);
@@ -184,6 +203,7 @@ export async function continueImport(
       refused: seen.refused + (seen.commit === 'refused' ? 1 : 0),
       code: seen.code,
       job,
+      noRoom: null,
     };
   };
   const pump = async (): Promise<boolean> => {

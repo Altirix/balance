@@ -18,6 +18,7 @@ All worked examples are machine-verified with a reference script.
 8. [Recurring schedule maths](#8-recurring-schedule-maths)
 9. [Property tests](#9-property-tests)
 10. [Splitwise import](#10-splitwise-import)
+11. [Settle Up import](#11-settle-up-import)
 
 ### Global rules
 
@@ -1055,3 +1056,273 @@ stateDiagram-v2
 |---|---|
 | Header language | Only the English export is read. Other languages give `HEADER_INVALID`. |
 | Real payers | See the limits in 10.3. |
+
+## 11. Settle Up import
+
+F13, unit M4-15. Code: `packages/core/src/import/settleup`. Tests: `packages/core/test/import/settleup*`. Sample files: `tests/fixtures/settleup`.
+
+> The file format was not checked against a real Settle Up export. No public sample or converter was found. The reader follows the expected format below and is tolerant. Ask the owner for a sample export before release.
+
+### 11.1 Pipeline
+
+```mermaid
+flowchart TD
+  A["File bytes or text"] --> D0["detectImportSource: splitwise, settleup, or unknown"]
+  D0 --> B["parseCsv: same strict reader and limits as Splitwise"]
+  B -->|"file error"| X["Stop: one issue with line and column"]
+  B --> C["parseSettleUpCsv: header by name, one row per transaction"]
+  C -->|"bad row"| R["Row error with line. Row left out."]
+  C --> D["suggestMemberMapping on the union of names"]
+  D --> E["Wizard: user maps members. Rates only where the file has none."]
+  E --> F["planSettleUpImport"]
+  R --> F
+  F --> G{"Any blocker?"}
+  G -->|"yes"| H["Plan for preview. No events."]
+  G -->|"no"| I["Same ImportPlan as Splitwise. import.committed last, source settleup."]
+```
+
+### 11.2 File shape
+
+| Column | Required | Content |
+|---|---|---|
+| `Who paid` | yes | One name, or several names separated by `;` |
+| `Amount` | yes | One amount for each payer, separated by `;`, same order |
+| `Currency` | yes | ISO 4217 code |
+| `For whom` | yes | One or more names separated by `;` |
+| `Split amounts` | no | One amount for each name in `For whom`. Empty means an equal split. |
+| `Purpose` | no | Title text |
+| `Category` | no | Often one emoji (11.8) |
+| `Date & time` | yes | Date and optional time (below) |
+| `Exchange rate` | no | Rate to the main currency of the Settle Up group (11.5) |
+| `Converted amount` | no | Amount in the main currency. Used only to find the rate direction. |
+| `Type` | no | `expense`, `transfer`, or `income`. Empty means `expense`. |
+| `Receipt` | no | A URL. Never opened, never stored (11.10). |
+
+| Header rule | Detail |
+|---|---|
+| Matching | Lower case, `&` read as "and", only letters and digits kept. `Date & time`, `date and time`, and `DATE_AND_TIME` are the same. |
+| Other names | `Paid by` for Who paid, `Paid for` for For whom, `Description` for Purpose, `Date` for Date & time. |
+| Order | Any order. Each known column at most once, or `HEADER_INVALID`. |
+| Unknown columns | Ignored. Warning `COLUMN_IGNORED` with the column number. |
+| Short rows | A row may leave out trailing optional cells. More cells than the header is `COLUMN_COUNT`. |
+
+| Cell rule | Detail |
+|---|---|
+| Amounts | Same digit by digit reader as Splitwise (10.2). Minor units by the currency exponent. No floats. |
+| Names | Trimmed, NFC. Compared exactly, so `Ana` and `ana` are two people. A name cannot hold `;`. |
+| Dates | `YYYY-MM-DD`, `YYYY-MM-DD HH:mm`, `YYYY-MM-DD HH:mm:ss`, or ISO with `T`, fractions, and `Z` or an offset. |
+| Date kept | The written date. The time and offset are dropped, with no shift to another day. |
+| Text cells | Plain text, never evaluated. |
+| Members | Union of names in `Who paid` and `For whom`, in order of first use. At most 200 (`TOO_MANY_MEMBERS`). |
+
+| Row error | When |
+|---|---|
+| `DATE_INVALID` | Date not in a form above, or not a real date |
+| `TYPE_UNKNOWN` | Type is not `expense`, `transfer`, or `income` |
+| `CURRENCY_UNKNOWN` | Not an ISO 4217 code |
+| `LIST_INVALID` | No name, an empty item, a name twice in one list, or a count that does not match its names |
+| `AMOUNT_INVALID`, `AMOUNT_TOO_PRECISE`, `AMOUNT_TOO_LARGE` | As in Splitwise |
+| `AMOUNT_SIGNS_MIXED` | Positive and negative amounts in one row |
+| `SPLIT_INVALID` | Every split amount is 0, but the amount is not |
+
+### 11.3 Lines rule: who paid and who owes
+
+Unlike Splitwise, the file names the payers and the shares. So the lines come straight from the file.
+
+```mermaid
+flowchart TD
+  A["Row: payers p(i), participants, split amounts or empty"] --> B["T = sum of p(i)"]
+  B --> C{"T == 0?"}
+  C -->|"yes"| S["Skip: ZERO_COST"]
+  C -->|"no"| D["weights = split amounts by size, or 1 each when empty"]
+  D --> E["owed = allocate(T, participants, weights)"]
+  E --> F{"Split amounts sum to T?"}
+  F -->|"yes"| G["owed equals the split amounts exactly"]
+  F -->|"no"| H["owed is the split scaled to T. Warning SPLIT_ADJUSTED"]
+  G --> I["Income with T > 0: every value times -1"]
+  H --> I
+```
+
+| Rule | Value |
+|---|---|
+| Paid | The payer amounts, as written. They are the money that was paid, so they decide the total. |
+| Owed | `allocate(T, participants, weights)`. Ties go to the earlier name in the cell (G4). |
+| Split sums to T | `allocate` gives the split amounts back unchanged. |
+| Split does not sum to T | Scaled to T with a warning. This also reads split weights such as `1;1;2`. |
+| Split method | Equal when our equal split (2.1) gives the same shares. Otherwise exact. |
+| Payers | Every member with a non-zero paid amount (multi-payer model, 2.5). |
+| Self only | "Ana paid for Ana" is imported as an expense. Splitwise had to skip it. |
+
+| Worked example (EUR) | Paid | Split amounts | Owed | Split |
+|---|---|---|---|---|
+| Two payers | A 60.00, B 30.00 | A, B, C 30.00 each | A, B, C 30.00 each | equal |
+| Split too large | B 10.00, C 5.00 | A, B, C, D 5.00 each (sum 20.00) | 3.75 each, warning | equal |
+| Weights | A 1.00 | A, B, C `1;1;1` | A 0.34, B 0.33, C 0.33 | equal (A has the lowest ID) |
+| Thirds | A 10.00 | A 3.34, B 3.33, C 3.33 | as written | equal when A has the lowest ID, else exact |
+
+### 11.4 Row types
+
+| Type | Shape | Result |
+|---|---|---|
+| `expense` | Any | `expense.created` with the lines of 11.3 |
+| `expense`, negative amounts | All values 0 or negative | Refund: negative expense (2.6) |
+| `transfer` | One payer, one other receiver | `settlement.created` from the payer to the receiver, amount T, method `manual` |
+| `transfer`, T < 0 | One payer, one receiver | Settlement the other way, amount `-T` |
+| `transfer`, split amount differs | One payer, one receiver | Settlement of T. Warning `PAYMENT_AMOUNT_DIFFERS`. |
+| `transfer` to oneself | Payer is the receiver | Skip: `ZERO_NET` |
+| `transfer`, other shape | Several payers or receivers | Expense with the 11.3 rule. Warning `PAYMENT_AS_EXPENSE`. |
+| `transfer`, foreign, worth less than 1 base unit | One payer, one receiver | Expense. Warning `PAYMENT_TOO_SMALL`. |
+| `income` | Any | Negative expense: every paid and owed value times -1 |
+| `income`, negative amounts in the file | Any | Read by size: the same negative expense |
+
+Why income is a negative expense: the person in `Who paid` received money that belongs to the group. Their balance goes down by the amount and each participant's balance goes up by their share. That is exactly a refund (2.6) with that person as the payer.
+
+| Worked example (GBP) | Row | Balance change |
+|---|---|---|
+| Income | A received 30.00 for A, B, C | A -20.00, B +10.00, C +10.00 |
+| Refund row | B, -6.00, for A, B, C | A +2.00, B -4.00, C +2.00 |
+| Transfer | B paid A 15.00 | B +15.00, A -15.00 |
+
+### 11.5 Foreign currency rule
+
+```mermaid
+flowchart TD
+  A["Row in currency C"] --> B{"C is the group base currency?"}
+  B -->|"yes"| R1["rate 1, rate_source provider"]
+  B -->|"no"| M{"Manual rate for C in the wizard?"}
+  M -->|"yes"| R2["Manual rate for every row in C"]
+  M -->|"no"| F{"File rates usable and this row has a valid rate?"}
+  F -->|"yes"| R3["File rate of the row, in our direction"]
+  F -->|"no"| X["Blocker RATE_MISSING for C"]
+```
+
+| Rule | Value |
+|---|---|
+| Our direction | Base units for 1 unit of the row currency (4.2) |
+| File direction | Found per file. "Direct" when `amount x rate` gives the converted amount. "Inverse" when `amount / rate` does. |
+| Choice | The direction that more rows confirm. Direct on a tie, or when no row has a converted amount. |
+| Match | Within 1 base minor unit, or 0.1 % of the converted amount if larger |
+| Inverse rate | `invertRate`, rounded once to 10 significant digits (4.6) |
+| Long rates | A file rate with more than 10 significant digits is rounded once, half to even |
+| Stored fields | `rate_source: manual`, no `rate_date`, base amounts from `convertExpenseLines` (4.3) |
+| Main currency check | A base currency row with a rate other than 1, or a converted amount other than its amount, means the file's main currency is not the group base. Then no file rate is used. Warning `FILE_RATES_IGNORED`. |
+| Turn off | Option `useFileRates: false` asks for one manual rate per foreign currency |
+| Converted amount does not fit | The rate is used. Warning `RATE_CONVERTED_DIFFERS`. |
+| Bad rate cell | Ignored. Warning `FILE_RATE_INVALID`. The row needs a manual rate. |
+| Several rates in one currency | Each row keeps its own rate. Warning `RATES_VARY_BY_ROW`. The table shows the first one. |
+| Rates to ask for | `requiredSettleUpRates(file, base)`: currencies with a row that has no usable file rate |
+
+| Worked example, group in GBP | Exchange rate | Converted | Our rate |
+|---|---|---|---|
+| EUR 200.00, direct file | 0.85 | 170.00 | 0.85 |
+| EUR 200.00, inverse file | 1.176470588 | 170.00 | 0.8500000002 |
+| USD 10.00, long rate | 0.7891234567891 | 7.89 | 0.7891234568 |
+| KWD 50.000, no rate | | | Manual rate from the wizard |
+
+Gap: when the file has no row in the base currency, the main currency check cannot run. The wizard shows each currency's rate; the user can type a manual rate to replace it.
+
+### 11.6 Balance check
+
+The file has no total row. So the check compares the planned events with nets computed straight from the rows.
+
+| Check | For each currency and member | Blocker when it fails |
+|---|---|---|
+| Rows against the plan | `settleUpRowNets` summed over the rows == balance change of the planned lines | `BALANCE_MISMATCH` |
+| Rows against the events | Same sums == paid minus owed, and settlement plus and minus, read from the built events | `BALANCE_MISMATCH` |
+
+| `settleUpRowNets` | Detail |
+|---|---|
+| Independent | Its own small largest remainder split with `bigint`. It does not use the planner, `allocate`, or the event builder. |
+| Formula | `paid - owed`, times -1 for income with T > 0 |
+| In the plan | `columnSum` holds it. `totalRow` is null and `totalRowPresent` is false. |
+
+After the import, `balancesByCurrency(state)` gives the same numbers from the projection.
+
+### 11.7 Events and IDs
+
+| Event | Count | Notes |
+|---|---|---|
+| `member.added` | One for each member mapped "new" | Join date = earliest row date (D14). |
+| `expense.created` | One for each expense, income, or transfer that is not clean | Title from Purpose, or `Settle Up expense`. Note null. Items empty. |
+| `settlement.created` | One for each clean transfer | Note null |
+| `import.committed` | One, last | `source: settleup`, `file_sha256`, `event_count` = the other events |
+
+IDs, batch fields, author, and push rules are the ones of 10.7 and 10.10. The plan takes IDs in the same order: batch, new members, rows, then each event.
+
+### 11.8 Categories
+
+| Settle Up category | Seed category |
+|---|---|
+| 🍔 🍕 🍽 🍴 🍝 🍜 🍣 🌮 🍟 🍺 🍻 🍷 🍸 🍹 ☕ | eating-out |
+| 🛒 🥦 🍎 🥖 🧀 | food |
+| 🏠 🏡 | rent |
+| 🛋 🧹 🧺 🧻 🔧 🐶 🐱 | household |
+| 💡 ⚡ 🔥 💧 | utilities |
+| 📱 📶 🌐 💻 📺 | internet |
+| 🚗 🚕 🚖 🚌 🚆 🚇 🚊 🚋 🚲 🛴 ⛴ 🅿 | transport |
+| ⛽ | fuel |
+| ✈ 🛫 🧳 | travel |
+| 🏨 🛏 ⛺ 🏕 | accommodation |
+| 🎉 🎬 🎮 🎵 🎤 🎳 🎟 🎫 🎭 ⚽ ⛷ 🏊 | entertainment |
+| 💊 🏥 🩺 ⚕ | health |
+| 🎁 | gifts |
+| 👕 👗 👟 👖 | clothing |
+| An emoji followed by a word, such as `🍔 Food` | The emoji decides |
+| A word | English words such as `Food`, `Transport`, `Accommodation`, then the Splitwise names (10.8) |
+| Anything else, or empty | other |
+
+Variation selectors, joiners, and skin tones are removed before the lookup. The table is in `settleup/categories.ts`.
+
+### 11.9 API for the wizard
+
+| Function | Input | Output |
+|---|---|---|
+| `detectImportSource(input)` | File text or bytes | `'splitwise'`, `'settleup'`, or `'unknown'`, from the first non-blank record |
+| `parseSettleUpCsv(input, limits?)` | File text or bytes | `{ ok: true, file: SettleUpFile }` or `{ ok: false, error }` |
+| `suggestMemberMapping(file, existingMembers)` | Parsed file | `MemberMapping[]`, one for each name |
+| `requiredSettleUpRates(file, base, useFileRates?)` | Parsed file | Currency codes that need a manual rate |
+| `planSettleUpImport(file, options)` | `SettleUpImportOptions`: the Splitwise options plus `useFileRates` | `ImportPlan`, the same type as Splitwise |
+
+| `ImportPlan` field | Settle Up meaning |
+|---|---|
+| `members[].column` | CSV column where the name was first seen (Who paid or For whom) |
+| `currencies[].rate` | `1`, the manual rate, the file rate (the first one if they vary), or null when missing |
+| `currencies[].members[].totalRow` | Always null: the file has no total row |
+| `rows[].split` | `equal` or `exact`, as in Splitwise |
+
+### 11.10 Security and privacy notes
+
+| Risk | Rule |
+|---|---|
+| Huge or deep input | The CSV limits of 10.2. A list cell is bounded by the cell length. At most 200 names. |
+| Formula text | Kept as text, never evaluated. The CSV export neutralises it (10.11). |
+| Receipt URL | Never fetched, never stored, never shown. Warning `RECEIPTS_NOT_IMPORTED` gives only a count. No third-party request. |
+| Messages | Fixed texts with numbers, codes, and currency codes only. No text from the file. |
+| Money | No floats. `bigint` for sums, rates, and the independent check. |
+
+### 11.11 Sample files and tests
+
+| File in `tests/fixtures/settleup` | Covers |
+|---|---|
+| `simple.csv` | Equal splits, thirds, ISO and space date forms, all columns |
+| `several-payers.csv` | Two payers, split that does not add up, split weights, a self only expense |
+| `transfers.csv` | Settlements, part payment, self transfer, transfer to two, split differs, negative transfer |
+| `income.csv` | Income, refund row, negative income |
+| `multi-currency.csv` | EUR, JPY, KWD, USD; file rates, a missing rate, a long rate, receipts |
+| `emoji-categories.csv` | Emoji, emoji with skin tone and variation selector, emoji with a word, words, unknown |
+| `names-and-formulas.csv` | BOM, CRLF, loose header, unknown column, commas and quotes in names, formula text, line break in a cell |
+| `malformed.csv` | One row for each row error |
+
+| Test | Covers |
+|---|---|
+| `settleup.test.ts` | Reader, dates, detection, categories, file rates in both directions, lines and nets |
+| `settleup-plan.test.ts` | Plans of every sample file folded with the real projection, mapping, options |
+| `settleup-properties.test.ts` | Random ledger written as a Settle Up file: balances equal the ledger, zero sum, idempotent plan |
+
+| Known gap | Detail |
+|---|---|
+| Format not confirmed | Column names, list separator, number format, date form, type words, and rate direction are expected values. A sample export is needed. |
+| Decimal comma | Amounts like `12,50` are `AMOUNT_INVALID`. A localized export would need a reader option. |
+| Several payers with one amount | `LIST_INVALID`. The real export may write one total; then the rule needs the sample. |
+| Main currency | Not in the file. The check in 11.5 needs a base currency row. |
+| Wizard | The web wizard does not yet offer the Settle Up source (`apps` not changed). |

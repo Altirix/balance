@@ -95,3 +95,19 @@ export async function loadRateTable(db: BalanceDb): Promise<RateTable> {
   }
   return { pivot, days };
 }
+
+/**
+ * A short text that changes when the cached rates change (a new day, a new quote, a different
+ * rate). Used to see if a refresh brought new data. It is not a security hash.
+ */
+export async function rateCacheSignature(db: BalanceDb): Promise<string> {
+  const rows = await db.fx_rates.orderBy('[date+quote]').toArray();
+  let hash = 0x811c9dc5;
+  for (const row of rows) {
+    const text = `${row.date}|${row.quote}|${row.base}|${row.rate};`;
+    for (let i = 0; i < text.length; i += 1) {
+      hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    }
+  }
+  return `${rows.length}:${hash.toString(16)}`;
+}
