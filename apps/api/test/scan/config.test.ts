@@ -143,8 +143,12 @@ describe('parseScanConfig, provider choice', () => {
   });
 
   it('refuses an unknown provider, and ollama with no URL', () => {
-    expect(read({ SCAN_PROVIDER: 'openai' }).issues.join()).toContain('SCAN_PROVIDER must be one of');
-    expect(read({ SCAN_PROVIDER: 'ollama' }).issues.join()).toContain('SCAN_RUNTIME_URL is required');
+    expect(read({ SCAN_PROVIDER: 'openai' }).issues.join()).toContain(
+      'SCAN_PROVIDER must be one of',
+    );
+    expect(read({ SCAN_PROVIDER: 'ollama' }).issues.join()).toContain(
+      'SCAN_RUNTIME_URL is required',
+    );
   });
 
   it('reads the hosted provider with its defaults', () => {
@@ -209,13 +213,14 @@ describe('parseScanConfig, provider choice', () => {
   });
 
   it('refuses hosted values out of range', () => {
-    for (const patch of [
+    const patches: Record<string, string>[] = [
       { SCAN_ANTHROPIC_MAX_TOKENS: '100' },
       { SCAN_ANTHROPIC_MAX_TOKENS: '64001' },
       { SCAN_ANTHROPIC_TIMEOUT_SECONDS: '0' },
       { SCAN_ANTHROPIC_MODEL: 'claude haiku' },
       { SCAN_ANTHROPIC_MODEL: 'm'.repeat(201) },
-    ]) {
+    ];
+    for (const patch of patches) {
       const r = read({ ...HOSTED, ...patch });
       expect(r.config, JSON.stringify(patch)).toBeNull();
       expect(r.issues.length).toBeGreaterThan(0);
@@ -305,7 +310,12 @@ describe('loadConfig, hosted provider', () => {
       /ANTHROPIC_API_KEY is required/,
     );
     try {
-      loadConfig({ ...base, ...HOSTED, SCAN_ANTHROPIC_MAX_TOKENS: 'x', SCAN_RUNTIME_URL: 'http://a' });
+      loadConfig({
+        ...base,
+        ...HOSTED,
+        SCAN_ANTHROPIC_MAX_TOKENS: 'x',
+        SCAN_RUNTIME_URL: 'http://a',
+      });
       throw new Error('expected a failure');
     } catch (err) {
       expect(String((err as Error).message)).not.toContain(KEY);

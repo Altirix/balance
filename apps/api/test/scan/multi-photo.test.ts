@@ -98,7 +98,12 @@ function form(parts: Part[]): FormData {
   return fd;
 }
 
-function postForm(a: Hono, g: Group, body: FormData | string, headers: Record<string, string> = {}) {
+function postForm(
+  a: Hono,
+  g: Group,
+  body: FormData | string,
+  headers: Record<string, string> = {},
+) {
   return a.request(
     `/v1/groups/${g.id}/scan`,
     { method: 'POST', headers: { authorization: `Bearer ${g.token}`, ...headers }, body },
@@ -145,17 +150,17 @@ const three = (): Part[] => [
 describe('GET /v1/scan/status, provider and photos', () => {
   it('says which provider reads and how many photos one scan takes', async () => {
     const hosted = build(recordingRuntime(SCAN_MAX_PHOTOS).runtime, { provider: 'anthropic' });
-    expect(ScanStatusResponse.parse(await (await hosted.request('/v1/scan/status')).json())).toEqual(
-      {
-        enabled: true,
-        max_image_bytes: PERMISSIVE_TEST_LIMITS.scan.maxImageBytes,
-        max_image_side: PERMISSIVE_TEST_LIMITS.scan.maxImageSide,
-        scans_per_group_per_day: PERMISSIVE_TEST_LIMITS.scan.perGroupPerDay,
-        provider: 'anthropic',
-        max_photos: SCAN_MAX_PHOTOS,
-        max_total_image_bytes: PERMISSIVE_TEST_LIMITS.scan.maxTotalImageBytes,
-      },
-    );
+    expect(
+      ScanStatusResponse.parse(await (await hosted.request('/v1/scan/status')).json()),
+    ).toEqual({
+      enabled: true,
+      max_image_bytes: PERMISSIVE_TEST_LIMITS.scan.maxImageBytes,
+      max_image_side: PERMISSIVE_TEST_LIMITS.scan.maxImageSide,
+      scans_per_group_per_day: PERMISSIVE_TEST_LIMITS.scan.perGroupPerDay,
+      provider: 'anthropic',
+      max_photos: SCAN_MAX_PHOTOS,
+      max_total_image_bytes: PERMISSIVE_TEST_LIMITS.scan.maxTotalImageBytes,
+    });
     const fewer = build(recordingRuntime(SCAN_MAX_PHOTOS).runtime, {
       provider: 'anthropic',
       scan: { maxPhotos: 3 },

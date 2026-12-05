@@ -213,7 +213,11 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
-        return { status: response.status, retryAfter: response.headers.get('retry-after'), text: null };
+        return {
+          status: response.status,
+          retryAfter: response.headers.get('retry-after'),
+          text: null,
+        };
       }
       const text = await readText(response, maxResponseBytes);
       return { status: response.status, retryAfter: null, text };

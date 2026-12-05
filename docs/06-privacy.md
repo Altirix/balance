@@ -12,7 +12,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. |
 | No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. |
 | Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files come from the app's own origin (about 7 MB, once). No third party is contacted. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved, the member starts over, the member leaves the group on this device, or the group is deleted. "Back" keeps it until the tab closes. |
-| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code has a closed security review. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. |
+| Receipt images stay on operator hardware, by default | The server scan is off by default. With the local provider it uses a vision model on the operator's GPU (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code has a closed security review. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. The operator can choose the hosted provider instead. Then the photos of a server scan go to Anthropic (section 3). |
 | No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. |
 | Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. |
 | Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. |
@@ -34,23 +34,32 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
 | Attachments | Object storage, and a row for each file in the database (size, hash, type, pixel size, upload time) | Keep receipts, count the quota | Same as group. A file that never got its event is deleted after 24 hours. | Link holders, server operator |
 | Exchange rates | Server database and device cache | Convert currencies | Kept with the expenses that use them | Everyone (public data) |
-| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. Never the database, object storage, or a log. | Read items (D20) | The image is dropped when the inference ends. The draft is deleted at its first read, or 10 minutes after the job was made. A group delete or a link rotation drops the jobs of the group at once. An upload that was still arriving then queues no job. A restart drops all of it. | Server process, scan runtime. Nobody outside the operator hardware. |
+| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network, or with the hosted provider the Claude API of Anthropic. Never the database, object storage, or a log. | Read items (D20) | The image is dropped when the inference ends. The draft is deleted at its first read, or 10 minutes after the job was made. A group delete or a link rotation drops the jobs of the group at once. An upload that was still arriving then queues no job. A restart drops all of it. What Anthropic keeps is set by its own terms. | Server process, scan runtime. With the hosted provider also Anthropic. |
+| Hosted scan key | `config/api.env` on the server, and the API process memory | Call the hosted provider | Until the operator removes it | Server operator. Never logged, never sent to a device. |
 | IP address | Rate-limit memory only | Stop abuse (D25) | Short window. Never written to disk. | Server process |
 
 ## 3. Data flows that leave the server
 
-The receipt scan is not in this list. The default scan (D33) reads the photo on the device and sends nothing. The server scan, when the operator turns it on, uses a local vision model on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.
+The default scan (D33) reads the photo on the device and sends nothing. The server scan is off by default. The operator can turn it on with one of two providers:
+
+- The local provider uses a vision model on the operator's own GPU. The photo never leaves the operator's hardware (D20).
+- The hosted provider sends the photos to the Claude API of Anthropic. This is the one scan flow that leaves the server. It is in the table below.
+
+Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.
 
 ```mermaid
 flowchart LR
     DEV["Device (browser)"]
     SRV["Balance server"]
     RATE["Rate provider (Frankfurter)"]
+    CLAUDE["Claude API (Anthropic), hosted scan only"]
     PAY["Payment app on the device"]
 
     DEV <-->|"Group data over HTTPS"| SRV
     SRV -->|"Date and currency codes only. No personal data."| RATE
     RATE -->|"Public rates"| SRV
+    SRV -.->|"Receipt photos of one scan. Off by default."| CLAUDE
+    CLAUDE -.->|"Items and totals as JSON"| SRV
     DEV -->|"Deep link: handle and amount. Opened on the device."| PAY
 ```
 
@@ -58,6 +67,7 @@ flowchart LR
 |---|---|---|---|---|
 | Rate fetch | Worker | Date, base currency code, the provider key (`ECB`), and with `RATES_FALLBACK=blend` a list of currency codes; a fixed User-Agent. The provider also sees the server's own IP address. | Group data, IP of users, cookies | Worker only. Browsers never call the provider; they read the server's `GET /v1/rates`. `RATES_ENABLED=false` turns it off. |
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
+| Hosted receipt scan | API, for one scan job | The photos of that scan, in order, and fixed reading instructions. The operator's API key. The provider also sees the server's own IP address. A receipt photo can show personal data: the shop and its address, the date and time, what was bought, and often the last digits of a card or a loyalty number. | Group name, member names, the group link, other events, user IP addresses, device IDs | Only with `SCAN_PROVIDER=anthropic` in the operator's `config/api.env`. Off by default. Each scan is a choice of the member in the app: "Read on the server". The on-device reader is the default and sends nothing. The server does not store the photos after the job. Anthropic's own terms set what it keeps. Photo budgets per IP and per group cap the volume. |
 
 ## 3a. Group delete and inactive groups
 
@@ -117,7 +127,7 @@ flowchart TD
 
 ## 6. Draft user-facing privacy statement
 
-> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. The scan runs on the operator's own hardware. The image never goes to a third party. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
+> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "Read on the server", the photo goes to our server. The operator chooses where it is read: on the operator's own hardware, or by the Claude API of Anthropic. In the second case the photo leaves our server. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
 
 ## 7. Honest limits
 
@@ -131,9 +141,10 @@ flowchart TD
 | Wrong PINs can block new devices for a while | A holder of a leaked link can use up the group PIN budgets (wrong PINs and PIN checks). Devices that already entered the PIN are not affected. | A member with a grant rotates the link. That refills the group budgets. |
 | Grant device ID is a claim | The server keeps the device ID of a grant as information only. Grants are keyed by their hash, so a claimed device ID cannot replace another device's grant. At the grant cap a PIN holder can push out the oldest grants, slowly, under the PIN check budget. | A member changes the PIN or rotates the link. |
 | Link exposure outside our control | Chat apps, browser history, and screenshots can expose a link. | `Referrer-Policy: no-referrer`. User advice in the app. |
-| Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). Both readers flag a line far above the others, also when the total matches it. |
+| Accuracy of the server scan | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). Both readers flag a line far above the others, also when the total matches it. |
 | Look-alike member names | An import file can add a member whose name looks like another ("Аlice" with a Cyrillic letter). | The import wizard warns with `LOOKALIKE_NAME` before Confirm. A short table of common look-alikes, not the full Unicode list. Members added by hand get no such check. |
 | Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime port is not published. The runtime needs outbound access only to pull the model. |
+| Hosted scan sends photos to a third party | With `SCAN_PROVIDER=anthropic`, the photos of each server scan go to Anthropic. A receipt can show personal data, such as partial card numbers. The app cannot tell which provider the operator chose until the client reads `provider` from `/v1/scan/status`. | Off by default. The member starts each server scan. The on-device reader is the default. The operator should tell the members before turning it on. |
 | Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
 | Delete is for everyone | Any link holder can delete the group for all members. A leaked link with no PIN can do it too. | Set a PIN. Export often. The typed name stops mistakes, not attacks. |
 | Unsent changes are lost on delete | A device that was offline loses its pending changes when it learns of the delete. | The delete dialog counts the unsent changes of the deleting device and offers the export. |
