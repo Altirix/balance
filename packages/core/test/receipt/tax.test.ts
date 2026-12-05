@@ -166,6 +166,8 @@ describe('Costco UK receipt: prices before VAT, codes A and Z, coupons (04 secti
   });
 
   it('checks the scan draft against the VAT summary', () => {
+    const A_ROW = { code: 'A', rate: '20', net_minor: 16374, tax_minor: 3274 };
+    const Z_ROW = { code: 'Z', rate: '0', net_minor: 25827, tax_minor: 0 };
     const scanDraft: ScanDraft = {
       currency: 'GBP',
       items: draft.lines.map((l) => ({
@@ -181,10 +183,7 @@ describe('Costco UK receipt: prices before VAT, codes A and Z, coupons (04 secti
       tip_minor: 0,
       discount_minor: 0,
       total_minor: 45475,
-      tax_groups: [
-        { code: 'A', rate: '20', net_minor: 16374, tax_minor: 3274 },
-        { code: 'Z', rate: '0', net_minor: 25827, tax_minor: 0 },
-      ],
+      tax_groups: [A_ROW, Z_ROW],
       item_count: 45,
       savings_minor: 5000,
     };
@@ -203,7 +202,7 @@ describe('Costco UK receipt: prices before VAT, codes A and Z, coupons (04 secti
     const onlyA = scanTaxWarnings({
       ...fixed,
       tax_minor: 3300,
-      tax_groups: [fixed.tax_groups[0]!],
+      tax_groups: [A_ROW],
     });
     const zLines = fixed.items.filter((i) => i.tax_code === 'Z').length;
     expect(onlyA.filter((w) => w.code === 'tax_code_unknown')).toHaveLength(zLines);
@@ -213,7 +212,7 @@ describe('Costco UK receipt: prices before VAT, codes A and Z, coupons (04 secti
         ...fixed,
         tax_groups: [
           { code: 'A', rate: '20', net_minor: 16374, tax_minor: 3000 },
-          fixed.tax_groups[1]!,
+          Z_ROW,
         ],
         tax_minor: 3000,
       }).map((w) => w.code),

@@ -1,7 +1,19 @@
-import type { Split } from '@balance/schema';
 import { allocate } from '../../../src/money/allocate';
 
-type ItemInputs = Extract<Split, { method: 'item' }>['inputs'];
+/** Item split inputs, as plain data (the schema type fits). */
+interface ItemInputs {
+  readonly items: readonly {
+    readonly price: number;
+    readonly tax_code?: string | undefined;
+    readonly assignees: readonly { readonly member_id: string; readonly weight: number }[];
+  }[];
+  readonly discount: number;
+  readonly tax: number;
+  readonly tax_included: boolean;
+  readonly tax_groups?: readonly { readonly code: string; readonly amount: number }[] | undefined;
+  readonly service?: number | undefined;
+  readonly tip: number;
+}
 
 /*
  * The item split with tax groups (04 Algorithms sections 3 and 3.11), written out plainly for the

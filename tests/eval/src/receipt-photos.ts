@@ -7,7 +7,8 @@
  *   pnpm --filter @balance/eval receipt-photos -- \
  *     --dir tests/eval/local-receipts/costco-uk \
  *     --truth packages/core/test/receipt/fixtures/uk-warehouse.truth.json \
- *     [--mode grey|prepared|both] [--psm 6] [--dump out-folder]
+ *     [--mode grey|prepared|both] [--psm 6] [--width 1400] [--contrast off] [--crop off]
+ *     [--dump out-folder]
  *
  * The photos hold personal data and stay in the git-ignored tests/eval/local-receipts folder.
  * With no such folder the script prints a note and ends with code 0, so CI is not affected.
@@ -176,6 +177,9 @@ async function main(): Promise<void> {
   const mode = option(args, '--mode') ?? 'both';
   const psm = option(args, '--psm') ?? '6';
   const dump = option(args, '--dump');
+  const width = option(args, '--width');
+  const contrast = option(args, '--contrast') !== 'off';
+  const crop = option(args, '--crop') !== 'off';
   if (!existsSync(dir)) {
     console.log(`skipped: no photo folder at ${dir} (local photos are not in the repository)`);
     return;
@@ -219,7 +223,11 @@ async function main(): Promise<void> {
         const image =
           m === 'grey'
             ? greyFromRgba(photo.rgba, photo.width, photo.height)
-            : prepareReceiptImage(photo.rgba, photo.width, photo.height).image;
+            : prepareReceiptImage(photo.rgba, photo.width, photo.height, {
+                contrast,
+                crop,
+                ...(width === undefined ? {} : { paperWidth: Number(width) }),
+              }).image;
         const png = encodeGreyPng(image);
         const started = Date.now();
         const result = await worker.recognize(png, {}, { blocks: true, text: false });

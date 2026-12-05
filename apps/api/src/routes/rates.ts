@@ -3,7 +3,7 @@ import { and, asc, between, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { RATES_MAX_AGE_SECONDS, RatesQuery, type RatesResponse } from '@balance/schema';
 import type { Database } from '../db/client';
-import { fxRates } from '../db/schema/fx-rates';
+import { FX_BLEND_SOURCE, fxRates } from '../db/schema/fx-rates';
 import { errorBody } from '../http/errors';
 import { toIssues } from '../http/request';
 import type { RateLimits } from '../security/rate-limit';
@@ -63,7 +63,12 @@ export function rateRoutes(db: Database, limits: Pick<RateLimits, 'rates'>): Hon
     for (const row of rows) (days[row.date] ??= {})[row.quote] = row.rate;
     const body: RatesResponse = {
       base: RATES_BASE,
-      source: rows[0]?.source ?? DEFAULT_RATES_SOURCE,
+      // One name for the answer: the reference source. A quote that came from the blend has its
+      // own source in the table, but the answer names the reference one.
+      source:
+        rows.find((r) => r.source !== FX_BLEND_SOURCE)?.source ??
+        rows[0]?.source ??
+        DEFAULT_RATES_SOURCE,
       from,
       to,
       rates: days,

@@ -30,5 +30,12 @@ export const fxRates = pgTable(
   ],
 );
 
+/**
+ * `source` of a rate that came from the wider, blended Frankfurter data and not from the named
+ * reference provider (ECB). The worker stores such a rate once and never replaces it, and the
+ * public rates answer names the reference source, not this one.
+ */
+export const FX_BLEND_SOURCE = 'frankfurter-blend';
+
 /** Row read from `fx_rates`. */
 export type FxRateRow = typeof fxRates.$inferSelect;

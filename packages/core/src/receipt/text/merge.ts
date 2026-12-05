@@ -44,6 +44,8 @@ const ALTERNATIVE_MARGIN = 4;
 const MAX_COMBINATIONS = 32;
 /** Every order is tried up to this many photos with lines. */
 const MAX_ORDER_PAGES = 8;
+/** Most characters that the edge of a photo cuts off a name. */
+const NAME_CUT_CHARS = 5;
 /** Score bonus of an order that ends with the photo of the totals. */
 const END_BONUS = 5;
 
@@ -297,8 +299,16 @@ function combine(a: LayoutLine, b: LayoutLine): LayoutLine {
   const other = main === a ? b : a;
   const alt =
     main.lineMinor !== other.lineMinor ? other.lineMinor : (main.altLineMinor ?? other.altLineMinor);
-  // A name cut at the edge of a photo is shorter: the longer reading wins.
-  const name = key(other.name).length > key(main.name).length ? other.name : main.name;
+  // A name cut at the edge of a photo is a little shorter: then the longer reading wins. A much
+  // longer one holds noise around the name: then the shorter one wins.
+  const km = key(main.name);
+  const ko = key(other.name);
+  let name = main.name;
+  if (km === '') name = other.name;
+  else if (ko !== '' && ko !== km && (ko.includes(km) || km.includes(ko))) {
+    const [short, long] = ko.length < km.length ? [other.name, main.name] : [main.name, other.name];
+    name = Math.abs(ko.length - km.length) <= NAME_CUT_CHARS ? long : short;
+  }
   return {
     ...main,
     name,

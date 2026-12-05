@@ -11,6 +11,12 @@ export interface RateSnapshot {
   /** The day the provider published the rates for. It can be before the day asked for. */
   date: string;
   rates: Record<string, string>;
+  /**
+   * Source of the quotes that did not come from the provider's own reference source, by quote
+   * code. A quote not named here has the `source` of the provider. Stored with each rate so
+   * that a day can be traced to where each of its rates came from.
+   */
+  sources?: Record<string, string>;
 }
 
 /** A source of daily rates. */
@@ -19,6 +25,12 @@ export interface RateProvider {
   readonly name: string;
   /** Base currency of every rate the provider returns. */
   readonly base: string;
+  /**
+   * Sources whose rates are kept as first stored: a later answer never replaces a stored rate of
+   * the day, because the source can change its answer for a past day (a blend of many providers
+   * moves when one of them is late). Optional; none by default.
+   */
+  readonly pinnedSources?: readonly string[];
   /**
    * Rates of a day, or the latest published ones. For a day with no publication (weekend,
    * holiday) a provider may answer with the last earlier day: `date` of the result says which.
