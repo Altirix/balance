@@ -133,6 +133,45 @@ describe('upload queue', () => {
     expect((await outboxTypes()).filter((t) => t === 'attachment.added')).toHaveLength(1);
   });
 
+  it('uploads again and queues the same event when the server says the file is missing (S5)', async () => {
+    const expenseId = await pendingExpense(g);
+    const photo = await photoFor(expenseId);
+    await runUploadQueue(g.groupId, { upload: ok, scheduleRetry });
+    // The push of attachment.added came back `invalid` with ATTACHMENT_MISSING.
+    await getDb().outbox.update(photo.data.event_id, {
+      state: 'rejected',
+      error: 'The server does not hold this file.',
+      error_code: 'ATTACHMENT_MISSING',
+    });
+    const upload = vi.fn(ok);
+    const result = await runUploadQueue(g.groupId, { upload, scheduleRetry });
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(result.uploaded).toBe(1);
+    const row = await getDb().outbox.get(photo.data.event_id);
+    expect(row).toMatchObject({ state: 'pending', error: null });
+    expect(row?.event.type).toBe('attachment.added');
+    expect((await outboxTypes()).filter((t) => t === 'attachment.added')).toHaveLength(1);
+    expect((await stateOf(photo.id))?.state).toBe('uploaded');
+    expect((await getDb().blobs.get(photo.id))?.state).toBe('uploaded');
+  });
+
+  it('leaves an attachment.added refused for another reason as it is', async () => {
+    const expenseId = await pendingExpense(g);
+    const photo = await photoFor(expenseId);
+    await runUploadQueue(g.groupId, { upload: ok, scheduleRetry });
+    await getDb().outbox.update(photo.data.event_id, {
+      state: 'rejected',
+      error: 'x',
+      error_code: 'UNKNOWN_REFERENCE',
+    });
+    const upload = vi.fn(ok);
+    await runUploadQueue(g.groupId, { upload, scheduleRetry });
+    expect(upload).not.toHaveBeenCalled();
+    expect((await getDb().outbox.get(photo.data.event_id))?.state).toBe('rejected');
+    expect((await stateOf(photo.id))?.state).toBe('uploaded');
+  });
+
   it('keeps the same event ID when the upload is retried', async () => {
     const expenseId = await pendingExpense(g);
     const photo = await photoFor(expenseId);

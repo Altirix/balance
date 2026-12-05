@@ -132,3 +132,25 @@ Fix for S4. Verify the working tree change: core and reference model tests, the 
 | `rate-confirm-head.mts` | The same on the core of commit `3cf5e54`. |
 
 The scripts are not in the repository. They ran with `tsx` from `apps/api` and `packages/core`.
+
+## 7. Fix round
+
+Date: 2026-12-04. State of every finding after the fix round. Test names are the `it` names. Not committed yet.
+
+| ID | State | Change | Regression test |
+|---|---|---|---|
+| S1 | Fixed | New `upload` section in `config/limits.json` (`maxInFlight` 8, `maxInFlightPerIp` 2, `bodyDeadlineSeconds` 20, `busyRetrySeconds` 3), defaults in `packages/schema/src/limits.ts`. `security/upload-slots.ts` (a work gate with no queue, plus a count for each IP key) gives a slot before `readCapped`. No slot: 429 `rate_limited` with `Retry-After`, no body read. `readCapped` has a deadline (408 `attachment_timeout`) and reads into one array when `Content-Length` is at most 2 MiB. | `apps/api/test/routes/attachments.test.ts`: "answers 429 with Retry-After and reads no body byte when the process slots are full", "answers 429 for a second body of one IP, while another IP still uploads", "answers 408 for a body slower than the deadline, stores nothing, and frees the slot", "stores exactly the bytes that arrived when Content-Length is right or wrong". `limits-config.test.ts` keeps the file and the defaults in step. |
+| S2 | Open | Attachment bytes and event bytes still share `maxInstanceStorageBytes`. | None |
+| S3 | Open | For a later unit (section 3). | None |
+| S4 | Open here | The working tree change in core is owned by another unit. | None |
+| S5 | Fixed | The append path refuses an `attachment.added` with no ledger row of the same attachment ID and SHA-256 (`attachments/presence.ts`, under the group row lock). See the note below for the code. The web upload queue removes such a rejected event and puts the photo and its file back to `queued`. Then it uploads again and queues the same event. | `apps/api/test/attachments/gc.test.ts`: "refuses an event whose file was never uploaded, and stores nothing of the push", "refuses an event whose hash is not the one of the stored file", "refuses an event after the orphan clean up took the file, and takes it after a new upload", "answers a repeat of a stored event as a duplicate, even when the file is gone". `apps/web/test/attachments-queue.test.ts`: "uploads again and queues the same event when the server says the file is missing (S5)", "leaves an attachment.added refused for another reason as it is". |
+| S6 | Fixed | Download sends `Cache-Control: no-store`. The client download fetch has `cache: 'no-store'`. | `attachments.test.ts`: "streams the file with the safe headers". `attachments-api.test.ts`: "downloadAttachment sends the token in a header, never in the URL". |
+| S7 | Open | Accepted for now (sync is not stopped, F3). | None |
+| S8 | Fixed | The stream route gives the open token back only for `instance` and `closing`. | `apps/api/test/routes/stream.test.ts`: "keeps the open token used for a full group cap, so retries spend the IP budget", "keeps the open token used for a full IP cap", "gives the open token back for a full process". |
+| S9 | Open | Accepted, bounded by `recheckSeconds`. | None |
+| S10 | Fixed | The repeat path calls `attachmentRowExists` after its put too, and deletes the object when the row is gone. | `attachments.test.ts`: "deletes the healed object when the row went away during the put". |
+| S11 | Fixed | The S3 adapter clears its timer when the headers of a `get` arrive. The other calls keep the whole-request timeout. | `apps/api/test/storage/s3.test.ts`: "lets a download body run longer than the timeout once the headers are in", "still ends a request whose headers do not arrive in time". |
+| S12 | Open | Worker, owned by another unit. | None |
+| S13 | Open | Deploy docs and examples. | None |
+
+Note on S5. The review proposed a 409 `attachment_missing` for the whole push. The fix uses the existing push contract instead: the event gets result `invalid` with the new push code `ATTACHMENT_MISSING`, so the push is a 422 `events_rejected`. Reason: a whole-request 409 is not a per-event verdict. The sync engine would keep the push pending and retry it, and the outbox of the group would stop. With a per-event result the engine marks only that event `rejected`, pushes the other events again, and the upload queue can find the event by its code.

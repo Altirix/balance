@@ -81,10 +81,11 @@ export type DownloadFn = (
 
 /**
  * `GET /v1/groups/{id}/attachments/{attId}` with headers (never a token in the URL). The app
- * shows the result from a blob URL.
+ * shows the result from a blob URL. `cache: 'no-store'` keeps the photo out of the HTTP cache of
+ * the browser, which "Leave group" cannot clear (S6). The app keeps its own copy in IndexedDB.
  */
 export const downloadAttachment: DownloadFn = async (groupId, attachmentId, auth, signal) => {
-  const init: RequestInit = { method: 'GET', headers: authHeaders(auth) };
+  const init: RequestInit = { method: 'GET', headers: authHeaders(auth), cache: 'no-store' };
   if (signal) init.signal = signal;
   let response: Response;
   try {

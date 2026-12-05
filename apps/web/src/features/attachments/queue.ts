@@ -1,4 +1,5 @@
 import {
+  ATTACHMENT_MISSING_CODE,
   ATTACHMENT_TOO_LARGE_CODE,
   ClientEvent,
   INSTANCE_FULL_CODE,
@@ -150,6 +151,45 @@ async function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<
   });
 }
 
+/**
+ * Puts photos back in the upload queue whose `attachment.added` the server refused with
+ * `ATTACHMENT_MISSING` (security review M3-14, S5): the server does not hold the file, for
+ * example because the event went out more than a day after the upload and the orphan clean up
+ * took the file. In one transaction, for each such outbox row of the group: the row leaves the
+ * outbox, and the photo and its file go back to `queued`. The next upload sends the file again
+ * and `release` queues the same event (same ID) again. A photo without its file on this device
+ * then fails as `missing_file`, as any queued photo does. Returns the photos put back.
+ */
+export async function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<number> {
+  return db.transaction('rw', db.outbox, db.attachments, db.blobs, async () => {
+    const refused = await db.outbox
+      .where('[group_id+local_order]')
+      .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
+      .filter(
+        (r) =>
+          r.state === 'rejected' &&
+          r.error_code === ATTACHMENT_MISSING_CODE &&
+          r.event.type === 'attachment.added',
+      )
+      .toArray();
+    let count = 0;
+    for (const row of refused) {
+      await db.outbox.delete(row.id);
+      const photo = asPhotoRow(await db.attachments.get(row.event.entity_id));
+      if (photo === null || photo.state !== 'uploaded' || photo.data.event_id !== row.id) continue;
+      await db.attachments.put({
+        ...photo,
+        state: 'queued',
+        data: { ...photo.data, retry_at: null, notice: null, failure: null },
+      });
+      const blob = await db.blobs.get(photo.id);
+      if (blob !== undefined) await db.blobs.put({ ...blob, state: 'queued' });
+      count += 1;
+    }
+    return count;
+  });
+}
+
 async function update(
   db: BalanceDb,
   id: string,
@@ -166,7 +206,8 @@ async function update(
 
 /**
  * Runs the upload queue of one group once (02 Architecture 5g). For each stored photo that waits:
- * PUT the file, and only after 200 or 201 queue `attachment.added` through the outbox. Network
+ * PUT the file, and only after 200 or 201 queue `attachment.added` through the outbox. An event
+ * the server refused because it does not hold the file puts its photo back first (S5). Network
  * errors, 5xx and 429 keep the photo queued with a backoff; 413, 415, 422 and 409 fail it for
  * good; a full instance keeps it queued with a notice; 401 and 403 leave it queued (the sync
  * engine finds out the same and stops, and its Held and PIN handling decides what comes next).
@@ -197,6 +238,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
   const auth: GroupAuth = { token: group.token, grant: group.grant ?? null };
 
   await purgeOldDrafts(db, groupId, now());
+  await requeueMissingFiles(db, groupId);
   // Nothing else holds the lock now, so a photo in `uploading` is a leftover of a closed tab.
   await db.attachments
     .where('group_id')

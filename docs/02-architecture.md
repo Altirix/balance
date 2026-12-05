@@ -402,7 +402,8 @@ sequenceDiagram
   Note over App: Offline. Blob and event wait.
   App->>API: PUT /v1/groups/{id}/attachments/{attId}, raw body, X-Attachment-Sha256
   API->>API: Auth and PIN grant, upload rate bucket
-  API->>API: Read body in chunks, stop at 2 MiB
+  API->>API: Take a body slot of the process and of the IP, else 429
+  API->>API: Read body in chunks, stop at 2 MiB or at the deadline (408)
   API->>API: Magic bytes, SHA-256, no metadata, size at most 1600
   API->>API: Short transaction: lock group, recheck token, quota, ledger row
   API->>S3: Put object under group id and attachment id
@@ -410,10 +411,21 @@ sequenceDiagram
   App->>DB: Blob state uploaded
   App->>DB: Release attachment.added
   App->>API: POST /v1/groups/{id}/events
-  API-->>App: Accepted with seq
+  API->>API: Ledger row with the same attachment ID and SHA-256 exists
+  API-->>App: Accepted with seq, or invalid ATTACHMENT_MISSING
 ```
 
 **Order: upload first, then the event.** The event `attachment.added` names the attachment ID. A member who reads the event must be able to download the file. The app releases the event only after the upload returned 200 or 201. If the app closes between the two steps, the file has no event. That file is an orphan. The worker function `collectOrphanAttachments` deletes an orphan after a grace time of 24 hours. The grace time is long on purpose. A device that was offline may push its event much later.
+
+**File check on push (M3-14 S5).** A push refuses an `attachment.added` when the server does not hold its file. That is: no ledger row of the group has its attachment ID and its SHA-256. This happens when the event comes more than 24 hours after the upload. The clean up has then taken the file. The check runs under the group row lock, the same lock the clean up takes.
+
+| Step | What happens |
+|---|---|
+| Push | The event gets result `invalid` with code `ATTACHMENT_MISSING`. The push is atomic, so it is a 422 `events_rejected` and the other events are `aborted`. The sync engine pushes them again without this event. |
+| Outbox | The event becomes `rejected` with code `ATTACHMENT_MISSING`. |
+| Upload queue | On its next run (after the pull), the queue removes that outbox row and puts the photo and its file back to `queued`. |
+| Upload again | The file goes up again. Then the queue adds the same event (same ID) to the outbox again. |
+| No file on the device | The photo fails as `missing_file`, as any queued photo without a file does. |
 
 **Removal rule.** `attachment.removed` does not delete the object. The log keeps the event, and a rollback can bring the attachment back (6b). The object goes only when the group is deleted (delete by prefix `<groupId>/`). A removed attachment still counts in the group quota.
 
@@ -426,21 +438,23 @@ sequenceDiagram
 | Attachment ID | Lower-case UUIDv7. | 400 |
 | Type | `Content-Type` is `image/webp` or `image/jpeg`. Nothing else. | 415 `unsupported_media_type` |
 | Hash header | `X-Attachment-Sha256` is 64 lower-case hex digits. | 400 |
-| Size | At most 2 MiB (`MAX_ATTACHMENT_BYTES`). Counted while the body streams. `Content-Length` is not trusted. | 413 `attachment_too_large` |
+| Body slot | One slot of the process (`upload.maxInFlight`) and one slot of the client IP (`upload.maxInFlightPerIp`). With no free slot the body is not read at all. The slots are given back when the request ends (M3-14 S1). | 429 `rate_limited` with `Retry-After` |
+| Size | At most 2 MiB (`MAX_ATTACHMENT_BYTES`). Counted while the body streams. `Content-Length` is a hint only. When it is at most 2 MiB, the body goes into one array of that size, so there is no second copy. | 413 `attachment_too_large` |
+| Deadline | The whole body arrives within `upload.bodyDeadlineSeconds`. A slower body is cancelled and frees its slot. | 408 `attachment_timeout` |
 | Magic bytes | The first bytes match the declared type. | 422 `attachment_invalid` |
 | Hash | The SHA-256 the server computes equals the header. | 422 `attachment_hash_mismatch` |
 | Metadata | An allowlist scan: the file may hold picture data only. EXIF, XMP, ICC, comments, thumbnails, other chunks, and bytes after the end are refused. | 422 `attachment_has_metadata` |
 | Structure and size | The file is whole. The width and height read from its header are at most 1600. | 422 `attachment_invalid`, `attachment_dimensions` |
 | Recheck | Under the group row lock: the token, and the PIN grant, still open the group. The body can arrive after a link rotation or a PIN change (M2-14 R2). | 401, 403 |
-| Same ID | Same hash: nothing changes, answer 200 (a missing object is put again). Other hash: the first file stays. | 200, 409 `attachment_conflict` |
+| Same ID | Same hash: nothing changes, answer 200 (a missing object is put again, then the row is checked as on a new upload). Other hash: the first file stays. | 200, 409 `attachment_conflict` |
 | Quota | Per group: file count and bytes. Instance: total bytes. | 413 `quota_exceeded`, 413 `instance_full` |
-| Store | Put the object. If this fails, the ledger row is deleted again. | 503 `storage_unavailable` |
+| Store | Put the object. If this fails, the ledger row is deleted again. If the row is gone after the put (group deleted, clean up), the object is deleted again (M3-14 S10). | 503 `storage_unavailable`, 401 |
 
 The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, never user text. Every storage adapter also refuses any key that is not letters, digits, `_`, `-`, and `/`.
 
-**Storage port.** A small interface (`put`, `get` as a stream, `head`, `delete`, `deleteByPrefix`) with three adapters. S3 compatible: MinIO, signed with SigV4 by the API itself (`node:crypto` and `fetch`, no dependency). Filesystem: single box self-hosting. Memory: tests and development. The ledger table `attachment_objects` (one row for each file) is where quota is counted. It is written before the object and deleted again if the put fails. So two uploads of one ID never both write the object. The object store is never called while the group row is locked.
+**Storage port.** A small interface (`put`, `get` as a stream, `head`, `delete`, `deleteByPrefix`) with three adapters. S3 compatible: MinIO, signed with SigV4 by the API itself (`node:crypto` and `fetch`, no dependency). For `get`, its 30 second timer stops when the response headers arrive. So a slow reader of a download is not cut. The client abort ends that body (M3-14 S11). Filesystem: single box self-hosting. Memory: tests and development. The ledger table `attachment_objects` (one row for each file) is where quota is counted. It is written before the object and deleted again if the put fails. So two uploads of one ID never both write the object. The object store is never called while the group row is locked.
 
-**Download.** `GET /v1/groups/{id}/attachments/{attId}` streams the object. The group comes from the token, so a file of another group cannot be reached. Headers: the stored `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline; filename="attachment.webp"` (a fixed name), `Cache-Control: private, immutable`, and `Content-Security-Policy: default-src 'none'; sandbox`. The token is never in the URL. The app fetches with headers and shows a blob URL.
+**Download.** `GET /v1/groups/{id}/attachments/{attId}` streams the object. The group comes from the token, so a file of another group cannot be reached. Headers: the stored `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline; filename="attachment.webp"` (a fixed name), `Cache-Control: no-store`, and `Content-Security-Policy: default-src 'none'; sandbox`. The token is never in the URL. The app fetches with headers and `cache: 'no-store'`, and shows a blob URL. No HTTP cache keeps the photo, because "Leave group" cannot clear that cache (M3-14 S6). The app keeps its own copy in IndexedDB.
 
 **Limits** (`config/limits.json`):
 
@@ -450,6 +464,10 @@ The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, ne
 | `quota.maxAttachmentBytesPerGroup` | 52428800 | Attachment bytes in one group (50 MiB). Apart from `maxGroupStorageBytes`, which counts events. |
 | `quota.maxInstanceStorageBytes` | 10 GiB | Events and attachment files together. Approximate. |
 | `rate.uploadPerGroup`, `rate.uploadPerIp` | 30 and 60 for each minute | Upload buckets. Downloads use the pull budgets in their own group bucket. |
+| `upload.maxInFlight` | 8 | Bodies read at once in one API process. With 2 MiB each, about 16 MiB. |
+| `upload.maxInFlightPerIp` | 2 | Bodies read at once for one client IP (an IPv4 address or an IPv6 /64). |
+| `upload.bodyDeadlineSeconds` | 20 | Most seconds for one body. Then 408. |
+| `upload.busyRetrySeconds` | 3 | `Retry-After` of the 429 for a full slot. |
 
 ### 5h. Receipt scan (D20)
 
@@ -615,6 +633,14 @@ A conflict is not a rejection. The server accepts it and sets the conflict flag.
 | `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
 | `413 instance_full` | The server reached its total limit. | Keep events in the outbox. Try again later. |
 | `429` | Too many requests. | Wait for the time in `Retry-After`. |
+| `422 events_rejected`, result `invalid` with `ATTACHMENT_MISSING` | The server does not hold the file of an `attachment.added` (section 5g). | The upload queue puts the photo back to `queued`, uploads it again, and sends the same event again. |
+
+Answers of the attachment upload that are not in the check table of section 5g:
+
+| Server answer | Meaning | Client action |
+|---|---|---|
+| `429 rate_limited` from a full body slot | The process or the IP has the most bodies in flight. No body byte was read. | Keep the photo queued. Wait for `Retry-After`. |
+| `408 attachment_timeout` | The body did not arrive within `upload.bodyDeadlineSeconds`. Nothing was stored. | Keep the photo queued. Try again with backoff. |
 
 The limits are in `config/limits.json`. The operator guide is `deploy/README.md`.
 
@@ -630,6 +656,7 @@ stateDiagram-v2
   Uploading --> Failed : quota or type error
   Uploading --> Uploaded : API stored object
   Uploaded --> Linked : attachment.added confirmed
+  Uploaded --> Queued : event refused, file missing on server
   Uploaded --> Orphan : no event after 24 hours
   Orphan --> Purged : worker deletes object
   Linked --> Removed : attachment.removed
@@ -668,7 +695,7 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | `inserted` | New event with seq | Confirm |
 | `duplicate` | Same ID and same payload hash | Confirm with original seq |
 | `id_reuse` | Same ID, different payload hash | Reject. Client bug. |
-| `invalid` | Schema or invariant fails | Reject with reason |
+| `invalid` | Schema or invariant fails | Reject with reason. For `ATTACHMENT_MISSING`, upload the file again (section 5g). |
 | `quota` | Group quota is full | Hold and show notice |
 
 The browser `EventSource` cannot send headers. The client reads SSE with `fetch` and a stream reader.
@@ -682,7 +709,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Token leak by URL path, query, or Referer | Token only in the fragment. `Referrer-Policy: no-referrer`. Fragment removed after load. API reads token only from header. Logs redact `Authorization`. |
 | Token brute force | 128-bit random token. Rate limit on failed auth for each IP. Same 401 for all failures. |
 | PIN brute force and hash load | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP. Every PIN check also uses a budget that is never given back, and a few hashes run at once (`config/limits.json`, section 4a). The PIN budgets fail closed. A device with a grant never needs them, so a stranger cannot lock it out. Rotation refills the group budgets. PIN hash with scrypt and a salt, off the main thread. Constant-time compares. |
-| Upload abuse | Max 2 MiB for each file, counted while the body streams (not from `Content-Length`). Magic byte check for WebP and JPEG, SHA-256 check, allowlist scan that refuses EXIF, XMP, and ICC, size at most 1600 px. Group quota for files and bytes, and an instance cap (D25). Own rate buckets. Credentials checked again after the body is read. Object key built from two UUIDs only. Download: `nosniff`, `Content-Disposition: inline` with a fixed name, CSP `default-src 'none'; sandbox`, `Cache-Control: private, immutable`. |
+| Upload abuse | Max 2 MiB for each file, counted while the body streams (not from `Content-Length`). Magic byte check for WebP and JPEG, SHA-256 check, allowlist scan that refuses EXIF, XMP, and ICC, size at most 1600 px. Group quota for files and bytes, and an instance cap (D25). Own rate buckets. Body slots for each process and each IP before any body byte is read, and a body deadline, so stalled uploads cannot fill the memory. Credentials checked again after the body is read. Object key built from two UUIDs only. Download: `nosniff`, `Content-Disposition: inline` with a fixed name, CSP `default-src 'none'; sandbox`, `Cache-Control: no-store`. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Cells that start with `=`, `+`, `-`, `@` get a leading quote. |
 | Prompt injection from receipt text | Model has no tools. Output must match a strict schema. Numbers checked. Text shown as plain text. Member reviews before save. |

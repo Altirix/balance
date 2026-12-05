@@ -37,7 +37,9 @@ export async function missingAttachmentEvents(
   const rows = await tx
     .select({ id: attachmentObjects.attachmentId, sha256: attachmentObjects.sha256 })
     .from(attachmentObjects)
-    .where(and(eq(attachmentObjects.groupId, groupId), inArray(attachmentObjects.attachmentId, ids)));
+    .where(
+      and(eq(attachmentObjects.groupId, groupId), inArray(attachmentObjects.attachmentId, ids)),
+    );
   const stored = new Map(rows.map((r) => [r.id, r.sha256]));
   for (const [eventId, file] of wanted) {
     const sha = stored.get(file.id);

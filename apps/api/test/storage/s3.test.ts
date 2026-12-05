@@ -239,3 +239,57 @@ describe('S3 adapter against a fake server', () => {
     });
   });
 });
+
+describe('S3 adapter timeout (S11)', () => {
+  /** A fetch that answers at once and sends the body slowly. It ends the body on abort, as fetch does. */
+  function slowBodyFetch(delayMs: number): typeof fetch {
+    return (async (_url: unknown, init?: RequestInit) => {
+      const signal = init?.signal ?? undefined;
+      let sent = 0;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          signal?.addEventListener('abort', () => controller.error(new Error('aborted')));
+        },
+        async pull(controller) {
+          sent += 1;
+          if (sent > 1) await new Promise((r) => setTimeout(r, delayMs));
+          if (signal?.aborted) return;
+          if (sent <= 3) controller.enqueue(new TextEncoder().encode(`part${sent};`));
+          else controller.close();
+        },
+      });
+      return new Response(body, {
+        status: 200,
+        headers: { 'content-type': 'image/webp', 'content-length': '18' },
+      });
+    }) as typeof fetch;
+  }
+
+  function adapter(doFetch: typeof fetch, timeoutMs: number): S3Storage {
+    return createS3Storage({
+      endpoint: 'http://store.test',
+      bucket: BUCKET,
+      region: REGION,
+      accessKey: ACCESS,
+      secretKey: SECRET,
+      fetch: doFetch,
+      timeoutMs,
+    });
+  }
+
+  it('lets a download body run longer than the timeout once the headers are in', async () => {
+    const s = adapter(slowBodyFetch(80), 50);
+    const got = await s.get(`${G}/${A1}`);
+    expect(await readAll(got!.body)).toBe('part1;part2;part3;');
+  });
+
+  it('still ends a request whose headers do not arrive in time', async () => {
+    const hang = ((_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })) as typeof fetch;
+    const s = adapter(hang, 50);
+    await expect(s.get(`${G}/${A1}`)).rejects.toBeInstanceOf(StorageError);
+    await expect(s.head(`${G}/${A1}`)).rejects.toBeInstanceOf(StorageError);
+  });
+});
