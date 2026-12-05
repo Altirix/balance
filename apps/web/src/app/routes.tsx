@@ -29,6 +29,7 @@ import {
   WhoAreYou,
 } from '../screens';
 import { Export, JsonImport, PrintView } from '../screens/export';
+import { ReceiptAssign } from '../screens/receipt-assign';
 import { SplitwiseImport } from '../screens/import';
 
 /**
@@ -64,6 +65,7 @@ export const routes: RouteObject[] = [
           { path: '/group/add', element: <AddExpense /> },
           { path: '/group/settle', element: <SettleUp /> },
           { path: '/group/pay', element: <Pay /> },
+          { path: '/group/expenses/:expenseId/assign', element: <ReceiptAssign /> },
           { path: '/expenses', element: <Expenses /> },
           { path: '/expenses/:expenseId', element: <ExpenseDetail /> },
           { path: '/expenses/:expenseId/edit', element: <EditExpense /> },

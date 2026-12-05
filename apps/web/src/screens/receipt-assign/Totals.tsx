@@ -1,0 +1,80 @@
+import type { ReceiptAssignView } from '@balance/core';
+import { t } from '../../i18n';
+import { formatAmount } from '../../features/expenses/format';
+import { initialOf } from '../../features/expenses/members';
+import { Avatar } from '../expenses/fields';
+
+interface TotalsProps {
+  view: ReceiptAssignView;
+  currency: string;
+  nameOf: (memberId: string) => string;
+  /** Members shown even with a total of 0. */
+  listed: ReadonlySet<string>;
+}
+
+/** Parts of one member total that are not the items: "Tax 1.00, Tip 2.00". */
+function partsText(
+  part: { discount: number; tax: number; service: number; tip: number },
+  currency: string,
+): string {
+  const s = t.receipt.assign;
+  return [
+    part.discount !== 0 ? `${s.partDiscount} ${formatAmount(part.discount, currency)}` : null,
+    part.tax !== 0 ? `${s.partTax} ${formatAmount(part.tax, currency)}` : null,
+    part.service !== 0 ? `${s.partService} ${formatAmount(part.service, currency)}` : null,
+    part.tip !== 0 ? `${s.partTip} ${formatAmount(part.tip, currency)}` : null,
+  ]
+    .filter((x): x is string => x !== null)
+    .join(', ');
+}
+
+/** Each member total, the part nobody has yet, and the receipt total. All from core. */
+export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
+  const s = t.receipt.assign;
+  const rows = view.members.filter((m) => listed.has(m.member_id) || m.total !== 0);
+  const open = view.unassigned.length;
+  return (
+    <section aria-labelledby="assign-totals-title" className="assign-totals">
+      <h2 id="assign-totals-title">{s.totalsHeading}</h2>
+      <ul className="assign-totals__list">
+        {rows.map((m) => {
+          const parts = partsText(m, currency);
+          return (
+            <li key={m.member_id} className="assign-totals__row">
+              <span className="assign-totals__who">
+                <Avatar letter={initialOf(nameOf(m.member_id))} />
+                <span>
+                  <span className="assign-totals__name">{nameOf(m.member_id)}</span>
+                  {parts === '' ? null : (
+                    <span className="assign-totals__parts">
+                      {s.partItems} {formatAmount(m.items, currency)}, {parts}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <span className="assign-totals__amount">{formatAmount(m.total, currency)}</span>
+            </li>
+          );
+        })}
+        {open > 0 ? (
+          <li className="assign-totals__row assign-totals__row--open">
+            <span>
+              <span className="assign-totals__name">{s.notAssigned}</span>
+              <span className="assign-totals__parts">
+                {s.unassignedAmount(open, formatAmount(view.unassignedAmounts.total, currency))}
+              </span>
+            </span>
+            <span className="assign-totals__amount">
+              {formatAmount(view.unassignedAmounts.total, currency)}
+            </span>
+          </li>
+        ) : null}
+        <li className="assign-totals__row assign-totals__row--total">
+          <span className="assign-totals__name">{s.receiptTotal}</span>
+          <span className="assign-totals__amount">{formatAmount(view.receipt.total, currency)}</span>
+        </li>
+      </ul>
+    </section>
+  );
+}
+

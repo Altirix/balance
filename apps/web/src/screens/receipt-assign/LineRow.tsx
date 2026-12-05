@@ -1,0 +1,161 @@
+import { useRef } from 'react';
+import { t } from '../../i18n';
+import { formatAmount } from '../../features/expenses/format';
+import { initialOf } from '../../features/expenses/members';
+import { LONG_PRESS_MS, WEIGHT_UI_MAX } from '../../features/receipt-assign/constants';
+import { whoText, type AssignMember, type ReceiptLineView } from '../../features/receipt-assign/model';
+import { Avatar } from '../expenses/fields';
+
+interface LineRowProps {
+  line: ReceiptLineView;
+  currency: string;
+  /** The member that a tap adds or removes. */
+  chosen: AssignMember;
+  members: readonly AssignMember[];
+  open: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  onOpenChange: (open: boolean) => void;
+  onWeight: (memberId: string, weight: number) => void;
+}
+
+/**
+ * One receipt line: a large toggle button for the chosen member, and a Shares button that opens
+ * the weights. A long press on the line opens the weights too. The label says who is on the line
+ * in words, so colour is never the only sign.
+ */
+export function LineRow(props: LineRowProps) {
+  const { line, currency, chosen, members, open, disabled } = props;
+  const s = t.receipt.assign;
+  const timer = useRef<number | null>(null);
+  const longPressed = useRef(false);
+  const price = formatAmount(line.price, currency);
+  const on = line.assignees.some((a) => a.memberId === chosen.id);
+  const assigned = line.assignees.length > 0;
+  const panelId = `assign-shares-${line.id}`;
+  const hintId = `assign-hint-${line.id}`;
+
+  const stop = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+
+  return (
+    <li className={`assign-line${assigned ? '' : ' assign-line--open'}`}>
+      <div className="assign-line__row">
+        <button
+          type="button"
+          className="assign-line__toggle"
+          aria-pressed={on}
+          aria-label={s.lineLabel(line.label, price, whoText(line))}
+          aria-describedby={hintId}
+          disabled={disabled}
+          onPointerDown={() => {
+            longPressed.current = false;
+            stop();
+            timer.current = window.setTimeout(() => {
+              longPressed.current = true;
+              timer.current = null;
+              props.onOpenChange(true);
+            }, LONG_PRESS_MS);
+          }}
+          onPointerUp={stop}
+          onPointerCancel={stop}
+          onPointerLeave={stop}
+          onContextMenu={(e) => {
+            if (longPressed.current) e.preventDefault();
+          }}
+          onClick={() => {
+            if (longPressed.current) {
+              longPressed.current = false;
+              return;
+            }
+            props.onToggle();
+          }}
+        >
+          <span className="assign-line__text" aria-hidden="true">
+            <span className="assign-line__name">
+              {line.label}
+              {line.quantity !== null && line.quantity > 1 ? (
+                <span className="assign-line__qty"> {s.quantityOf(line.quantity)}</span>
+              ) : null}
+            </span>
+            <span className="assign-line__who">
+              {assigned ? whoText(line) : <span className="assign-line__none">{s.noOne}</span>}
+            </span>
+          </span>
+          <span className="assign-line__side" aria-hidden="true">
+            <span className="assign-line__price">{price}</span>
+            <span className="assign-line__avatars">
+              {line.assignees.slice(0, 4).map((a) => (
+                <Avatar key={a.memberId} letter={initialOf(a.name)} />
+              ))}
+              {line.assignees.length > 4 ? (
+                <span className="assign-line__more">+{line.assignees.length - 4}</span>
+              ) : null}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="button button--secondary assign-line__shares"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          aria-label={s.sharesButton(line.label)}
+          disabled={disabled}
+          onClick={() => props.onOpenChange(!open)}
+        >
+          <span aria-hidden="true">{open ? '✓' : '⚖'}</span>
+        </button>
+      </div>
+      <span id={hintId} className="sr-only">
+        {on ? s.tapRemove(chosen.name) : s.tapAdd(chosen.name)}
+      </span>
+      {open ? (
+        <div id={panelId} role="group" aria-label={s.sharesGroup(line.label)} className="assign-shares">
+          <p className="field__hint">{s.sharesHint}</p>
+          <ul className="assign-shares__list">
+            {members.map((m) => {
+              const weight = line.assignees.find((a) => a.memberId === m.id)?.weight ?? 0;
+              return (
+                <li key={m.id} className="assign-shares__row">
+                  <span className="assign-shares__who">
+                    <Avatar letter={initialOf(m.name)} />
+                    <span>{m.name}</span>
+                  </span>
+                  <span className="assign-shares__stepper">
+                    <button
+                      type="button"
+                      className="button button--secondary assign-shares__step"
+                      aria-label={s.fewer(m.name, line.label)}
+                      disabled={disabled || weight === 0}
+                      onClick={() => props.onWeight(m.id, weight - 1)}
+                    >
+                      <span aria-hidden="true">−</span>
+                    </button>
+                    <span
+                      className="assign-shares__value"
+                      role="status"
+                      aria-label={s.shareValue(m.name, weight, line.totalWeight)}
+                    >
+                      {s.shareShort(weight, line.totalWeight)}
+                    </span>
+                    <button
+                      type="button"
+                      className="button button--secondary assign-shares__step"
+                      aria-label={s.more(m.name, line.label)}
+                      disabled={disabled || weight >= WEIGHT_UI_MAX}
+                      onClick={() => props.onWeight(m.id, weight + 1)}
+                    >
+                      <span aria-hidden="true">+</span>
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </li>
+  );
+}

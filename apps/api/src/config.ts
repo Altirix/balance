@@ -86,8 +86,6 @@ export interface ApiConfig {
    * The shipped Caddyfile is one hop.
    */
   trustedProxyHops: number;
-  /** True when `trustedProxyHops` is above 0. Kept for callers that only need the yes or no. */
-  trustProxy: boolean;
   /** Operator confirmed that clients reach a non-loopback API directly, with no proxy. */
   ackNoProxy: boolean;
   /** `development` allows the placeholder passwords of the example env files. */
@@ -150,6 +148,43 @@ function parseInteger(raw: string, min: number, max: number): number | undefined
   if (!/^\d+$/.test(raw)) return undefined;
   const n = Number(raw);
   return n >= min && n <= max ? n : undefined;
+}
+
+/** What the migration job needs: the database address and nothing else. */
+export interface MigrateConfig {
+  databaseUrl: string;
+}
+
+/**
+ * Reads the settings of the migration job (`db/migrate.ts`): `DATABASE_URL`, and `API_ENV` for the
+ * placeholder password rule. It never reads the other API settings, so the `migrate` service
+ * needs no filler values and holds no object storage secret. Throws ConfigError.
+ */
+export function loadMigrateConfig(env: Env = process.env): MigrateConfig {
+  const issues: string[] = [];
+  const get = (key: string): string | undefined => {
+    const v = env[key]?.trim();
+    return v === undefined || v === '' ? undefined : v;
+  };
+  const databaseUrl = get('DATABASE_URL');
+  if (databaseUrl === undefined) issues.push('DATABASE_URL is required');
+  else if (!parseUrl(databaseUrl, ['postgres:', 'postgresql:'])) {
+    issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
+  }
+  const appEnvRaw = (get('API_ENV') ?? 'production').toLowerCase();
+  const appEnv = APP_ENVS.find((e) => e === appEnvRaw);
+  if (appEnv === undefined) issues.push(`API_ENV must be one of: ${APP_ENVS.join(', ')}`);
+  if (appEnv !== 'development' && databaseUrl !== undefined) {
+    const password = urlPassword(databaseUrl);
+    if (password !== null && password.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
+      issues.push(
+        'DATABASE_URL still holds a placeholder password from the example file. Set a real one ' +
+          '(for example: openssl rand -base64 24), or set API_ENV=development for local work',
+      );
+    }
+  }
+  if (issues.length > 0 || databaseUrl === undefined) throw new ConfigError(issues);
+  return { databaseUrl };
 }
 
 /** Reads and validates configuration. Throws ConfigError listing every problem. */
@@ -292,7 +327,6 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     version,
     host,
     trustedProxyHops,
-    trustProxy: trustedProxyHops > 0,
     ackNoProxy,
     appEnv,
     limitsFile,

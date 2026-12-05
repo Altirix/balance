@@ -53,7 +53,7 @@ Please run the build and the start below once, and report what failed.
 | Source is part of the image | A code change needs `docker compose build`. The old setup mounted the checkout. |
 | Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
 | Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. |
-| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret. The script reads the whole API configuration, so compose sets harmless values for `API_PORT` and the storage driver. |
+| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret and no other API setting. The script reads `DATABASE_URL` only (`loadMigrateConfig`), and refuses a placeholder password. |
 | Caddy admin | The admin API is off (`admin off`). The health check asks `http://127.0.0.1:8080/healthz`. |
 | Request size | Caddy refuses a `/v1` body over 3 MB (the largest API body is a 2 MiB photo). |
 
