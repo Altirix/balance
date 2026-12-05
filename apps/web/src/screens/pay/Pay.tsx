@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PROVIDER_ORDER, paymentOptions, type PaymentResult } from '@balance/core';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import type { GroupRow } from '../../db/schema';
 import { formatAmount as formatMoneyText } from '../../features/currency/format';
 import { useGroupState } from '../../features/expenses/state';
 import { copyText } from '../../features/pay/copy';
+import { handleChangeNeedsNotice, lastHandleChange } from '../../features/pay/provenance';
 import { useForeignPayment } from '../../features/settlements/foreign';
 import { recordSettlement, todayOf } from '../../features/settlements/actions';
 import { amountFieldText, formatAmount, parseAmountField } from '../../features/settlements/money';
 import { previewPayment } from '../../features/settlements/preview';
 import { buildBalanceView, type BalanceView } from '../../features/settlements/view';
+import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
+import { loadEvents, loadOutbox } from '../../group/local';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { AmountField } from '../balances/AmountField';
@@ -103,6 +108,19 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
   }, [asking]);
 
   const today = todayOf(state);
+  // Who last changed the payee's payment details, and when (security review T2). Undefined while
+  // the log is read; the payment options wait for it, so the notice is never missed.
+  const history = useLiveQuery(
+    async () => {
+      const [events, outbox] = await Promise.all([
+        loadEvents(group.group_id),
+        loadOutbox(group.group_id),
+      ]);
+      return { events, outbox };
+    },
+    [group.group_id],
+    undefined,
+  );
   const { rate, rateReady, foreign, baseMinor, rateBlocked } = useForeignPayment({
     minor: paid.ok ? paid.minor : null,
     currency,
@@ -134,6 +152,21 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
         payeeName: nameOf(to),
       })
     : [];
+  const change =
+    history && handles.length > 0 ? lastHandleChange(history.events, history.outbox, to) : null;
+  const changeNotice =
+    change && handleChangeNeedsNotice(change, to, new Date())
+      ? s.handlesChanged(
+          change.authorMemberId === null
+            ? s.handlesChangedUnknown
+            : (state.members[change.authorMemberId]?.data.name ?? s.handlesChangedUnknown),
+          formatShortDate(
+            dateInZone(state.group?.data.time_zone ?? 'UTC', new Date(change.at)),
+            today,
+          ),
+          nameOf(to),
+        )
+      : null;
   const sendError = sendTyped !== null ? amountError(send, currency) : null;
   const paidError = attempted || paidTyped !== null ? amountError(paid, currency) : null;
 
@@ -227,7 +260,12 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
       <section aria-labelledby="pay-ways-title" className="card stack">
         <h2 id="pay-ways-title">{s.waysTitle(nameOf(to))}</h2>
         {handles.length === 0 ? <p className="notice">{s.noHandles(nameOf(to))}</p> : null}
-        {send.ok ? (
+        {changeNotice !== null ? (
+          <div role="alert" className="notice notice--error pay__changed">
+            <strong>{s.handlesChangedLabel}</strong> <span>{changeNotice}</span>
+          </div>
+        ) : null}
+        {send.ok && history ? (
           <ul className="pay__ways">
             {PROVIDER_ORDER.flatMap((provider) => {
               const option = options.find((o) => o.provider === provider);

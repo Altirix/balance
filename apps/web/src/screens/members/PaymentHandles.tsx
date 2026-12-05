@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { PROVIDER_ORDER, type MemberRecord } from '@balance/core';
 import type { PaymentProvider } from '@balance/schema';
 import { MAX_PAYMENT_HANDLE_LENGTH } from '@balance/schema';
@@ -39,8 +39,10 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const other = authorId !== member.id;
 
-  async function submit(event: FormEvent) {
+  async function submit(event: { preventDefault(): void }, confirmed = false) {
     event.preventDefault();
     setDone(false);
     setFailed(false);
@@ -52,6 +54,12 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
       return;
     }
     setProblems({});
+    // Another member's details move money outside the app: ask once more (security review T2).
+    if (other && !confirmed) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
     setBusy(true);
     try {
       await saveHandles({ groupId, memberId: authorId }, member, checked.handles);
@@ -73,6 +81,11 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
     >
       <h2 id="handles-title">{h.heading}</h2>
       <p className="field__hint">{h.hint}</p>
+      {other ? (
+        <p className="notice notice--error">
+          <strong>{h.otherWarning(member.data.name)}</strong> {h.otherHint}
+        </p>
+      ) : null}
       {PROVIDER_ORDER.map((provider) => {
         const problem = problems[provider];
         const id = `handle-${provider}`;
@@ -92,6 +105,7 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
               onChange={(e) => {
                 setValues({ ...values, [provider]: e.target.value });
                 setDone(false);
+                setConfirming(false);
               }}
               aria-invalid={problem ? true : undefined}
               aria-describedby={`${id}-hint${problem ? ` ${id}-error` : ''}`}
@@ -117,9 +131,32 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
           {h.saved}
         </p>
       ) : null}
-      <button type="submit" className="button button--secondary" disabled={busy}>
-        {h.save}
-      </button>
+      {confirming ? (
+        <div role="alert" className="stack">
+          <p>{h.otherQuestion(member.data.name)}</p>
+          <div className="button-row">
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => setConfirming(false)}
+            >
+              {h.otherCancel}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={(e) => void submit(e, true)}
+            >
+              {h.otherConfirm}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="submit" className="button button--secondary" disabled={busy}>
+          {h.save}
+        </button>
+      )}
     </form>
   );
 }
