@@ -60,7 +60,7 @@ const tap = (d: Device, who: string, item: string) =>
     d.db,
   );
 
-describe('items_assigned never makes a conflict notice (D07, M5-05)', () => {
+describe('items_assigned never makes a conflict notice (D07)', () => {
   it('taps on the same line from two phones keep the flag off and leave no notice', async () => {
     expect(await engineFor(w, a).syncNow()).toBe('done');
     expect(await engineFor(w, b).syncNow()).toBe('done');

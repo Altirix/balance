@@ -1,6 +1,6 @@
 import type { ScanWarningCode } from '@balance/schema';
 
-/** Strings of the receipt scan (M5-06, F14). Merged into `en` as `scan`. */
+/** Strings of the receipt scan (F14). Merged into `en` as `scan`. */
 export const scan = {
   entry: {
     button: 'Scan receipt',

@@ -23,7 +23,7 @@ export interface ItemAmounts {
   readonly discount: number;
   /** Part of the tax. Always 0 when the tax is included in the prices. */
   readonly tax: number;
-  /** Part of the service charge (M5-04). 0 when the receipt has none. */
+  /** Part of the service charge. 0 when the receipt has none. */
   readonly service: number;
   /** Part of the tip. */
   readonly tip: number;
@@ -32,7 +32,7 @@ export interface ItemAmounts {
 }
 
 /**
- * Why the assignment of an item split is not complete (M5-04, M5-05). An item split with one of
+ * Why the assignment of an item split is not complete. An item split with one of
  * these is an open receipt: it is stored, but its shares equal its payer lines, so it does not
  * count in balances until every line has a member (I21).
  * - `ITEM_UNASSIGNED`: a line has no assignee.
@@ -124,7 +124,7 @@ function assertSumInRange(sum: bigint, what: string): void {
   }
 }
 
-/** Assignee entries of an item split: the sum of `assignees.length` over all lines (M5-13 U1). */
+/** Assignee entries of an item split: the sum of `assignees.length` over all lines (M5 review, U1). */
 export function receiptAssigneeEntries(inputs: Pick<ItemSplitInputs, 'items'>): number {
   let entries = 0;
   for (const item of inputs.items) entries += item.assignees.length;
@@ -133,7 +133,7 @@ export function receiptAssigneeEntries(inputs: Pick<ItemSplitInputs, 'items'>): 
 
 /**
  * Throws RECEIPT_TOO_LARGE when an item split holds more than `MAX_RECEIPT_ASSIGNEE_ENTRIES`
- * assignee entries (security review M5-13, U1). The cost of a breakdown follows this number, so
+ * assignee entries (M5 security review, U1). The cost of a breakdown follows this number, so
  * the check runs first, before any allocation.
  */
 export function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void {
@@ -149,7 +149,7 @@ export function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void 
 /**
  * Section 3 steps 1 to 3 without the save rules. Throws SplitError on malformed input.
  * Unassigned lines go to one extra allocation key, so parts always sum to the receipt.
- * A negative price is a discount line: it lowers the subtotal of its assignees (M5-04).
+ * A negative price is a discount line: it lowers the subtotal of its assignees.
  * Proportional lines use max(0, s(m)) as weights, so a member whose subtotal is below 0 (an
  * assignment issue) gets none of them; the save rules refuse that state.
  */
@@ -356,7 +356,7 @@ export function itemSplitPreview(
 
 /**
  * The assignment issue of an item split, or null when every line has a member and no member's
- * item subtotal is below 0 (M5-05). An item split with an issue is an open receipt (I21).
+ * item subtotal is below 0. An item split with an issue is an open receipt (I21).
  * Throws SplitError only for malformed input (bad amounts, weights, or duplicate assignees).
  */
 export function itemAssignmentIssue(inputs: ItemSplitInputs): ItemAssignmentIssue | null {
@@ -378,7 +378,7 @@ export function openReceiptError(total: number, inputs: ItemSplitInputs): SplitE
 }
 
 /**
- * What the fold needs of one item split at one total, from one breakdown (security review M5-13,
+ * What the fold needs of one item split at one total, from one breakdown (M5 security review,
  * U1). Each field equals what the separate functions give for the same inputs and total:
  * - `issue`: `itemAssignmentIssue(inputs)`. Not null for an open receipt (I21).
  * - `receiptError`: the error of the receipt rules that do not depend on the assignment
@@ -393,7 +393,7 @@ export interface ItemSplitFacts {
 }
 
 /**
- * One breakdown of an item split at `total`, for the fold (M5-13 U1). The breakdown checks the
+ * One breakdown of an item split at `total`, for the fold (M5 review, U1). The breakdown checks the
  * assignees against `context` like `computeShares` does, so a malformed split throws the same
  * SplitError as `computeShares(total, split, context)`.
  */

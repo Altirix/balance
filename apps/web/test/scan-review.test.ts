@@ -100,7 +100,7 @@ describe('reviewFromScan', () => {
     expect(editLine(s, key, { price: '2.00' }).lines[1]?.warnings).toEqual([]);
   });
 
-  it('puts the outlier warning on its line, with its text, and clears it on a price edit (M5-13 U11)', () => {
+  it('puts the outlier warning on its line, with its text, and clears it on a price edit (M5 review, U11)', () => {
     const s = reviewFromScan(gbpDraft(), [{ code: 'item_amount_outlier', index: 1 }], defaults());
     expect(s.lines[1]?.warnings).toEqual(['item_amount_outlier']);
     expect(s.warnings).toEqual([]);

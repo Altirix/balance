@@ -36,14 +36,14 @@ export interface AssignController {
   failed: boolean;
   /**
    * True when the last tap was not sent because the receipt would hold more than
-   * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries (M5-13 U1). `failed` is true too, so the screen
+   * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries (M5 review, U1). `failed` is true too, so the screen
    * shows its alert. Reset by the next tap that is sent.
    */
   tooLarge: boolean;
 }
 
 /**
- * Taps of the assign screen (M5-07). The screen reads `inputs`: the state with the taps that wait
+ * Taps of the assign screen. The screen reads `inputs`: the state with the taps that wait
  * on top. Taps are batched by `TapQueue` and saved as `expense.items_assigned` events.
  */
 export function useAssignController(options: AssignControllerOptions): AssignController {

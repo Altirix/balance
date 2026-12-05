@@ -4,12 +4,12 @@ import { bytea } from './bytea';
 import { groups } from './groups';
 
 /**
- * PIN grants (D03, M2-14). One row for each grant a device made after it entered the group PIN.
+ * PIN grants (D03). One row for each grant a device made after it entered the group PIN.
  * `grant_hash` is SHA-256 of the 128-bit grant; the grant itself is never stored. Rows are keyed
  * by (group, grant hash) (review R4, R7): an unlock adds its own grant and can never replace the
  * grant of another device. `id` only orders the rows, so the oldest grant is dropped first at the
  * cap (R5). A PIN change, a PIN removal, and a link rotation delete every row of the group.
- * Dates only, no times (07 Privacy). The device ID is a claim by the device, kept as information
+ * Dates only, no times (06 Privacy). The device ID is a claim by the device, kept as information
  * only, like in the event log (F7).
  */
 export const pinGrants = pgTable(

@@ -629,7 +629,7 @@ function stalledPush(a: Hono, g: Group, c: Creds, name: string) {
   return { pending, release };
 }
 
-describe('security review M2-14', () => {
+describe('PIN review', () => {
   it('R1: right-PIN unlocks use a budget that nothing gives back', async () => {
     const limited = makeApp(t, DEFAULT_LIMITS);
     const { g, grantA } = await groupWithPin(limited);

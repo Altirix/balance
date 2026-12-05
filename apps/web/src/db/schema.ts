@@ -19,7 +19,7 @@ export interface GroupRow {
   cursor_seq: number;
   /**
    * PIN grant of this device (secret, D03), or null when the group has no PIN or this device has
-   * not entered it. Sent as `X-Pin-Grant`. Optional, so rows from before M2-14 stay valid.
+   * not entered it. Sent as `X-Pin-Grant`. Optional, so rows from before PIN grants existed stay valid.
    */
   grant?: string | null;
   /** True when the group has a PIN, as last seen from the server. */
@@ -34,7 +34,7 @@ export interface GroupRow {
   /**
    * Epoch milliseconds until which the call that sends `next_token` / `next_grant` may still
    * reach the server, or null once it has finished. While it may, a refusal of the new pair does
-   * not prove the server never took it, so the pair is kept (security review M2-14 R8).
+   * not prove the server never took it, so the pair is kept (PIN review, R8).
    */
   next_call_until?: number | null;
   /**
@@ -167,7 +167,7 @@ export class BalanceDb extends Dexie {
             row.error_code ??= null;
           }),
       );
-    // Version 3: attachments and blobs gain an indexed `group_id` (security review M2-14 R6).
+    // Version 3: attachments and blobs gain an indexed `group_id` (PIN review, R6).
     // Old rows take it from their expense, and blobs from their attachment. A row whose owner is
     // not on this device keeps no group ID; no code writes attachments before version 3.
     this.version(3)
@@ -200,7 +200,7 @@ export class BalanceDb extends Dexie {
           if (g !== undefined) b.group_id = g;
         });
       });
-    // Version 4: the rate cache of M3-04 (D13). `fx_rates` is keyed by date and quote, with the
+    // Version 4: the rate cache (D13). `fx_rates` is keyed by date and quote, with the
     // provider base on each row, and indexed by date for the refresh window and pruning. The
     // unused `rates` store of version 1 is dropped.
     this.version(4).stores({

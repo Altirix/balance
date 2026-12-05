@@ -31,7 +31,7 @@ export interface StreamRoutesOptions {
 }
 
 /**
- * `GET /groups/:id/stream`: Server-Sent Events of one group (D08, M3-06), behind `groupAuth`.
+ * `GET /groups/:id/stream`: Server-Sent Events of one group (D08), behind `groupAuth`.
  * The token comes only from `Authorization` and the grant only from `X-Pin-Grant`, never from the
  * URL, so the client reads the stream with `fetch`, not `EventSource`.
  *

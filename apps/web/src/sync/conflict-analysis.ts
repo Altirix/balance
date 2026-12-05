@@ -45,8 +45,8 @@ const RATE_CONFIRMATIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Events that merge by rows and never replace another change, so they never make a notice (D07,
- * M5-05). The server never sets their conflict flag; a flagged one would be a fault, not a
+ * Events that merge by rows and never replace another change, so they never make a notice (D07).
+ * The server never sets their conflict flag; a flagged one would be a fault, not a
  * conflict, and is ignored here and when the pull stores the page.
  */
 export const MERGING_EVENT_TYPES: ReadonlySet<string> = new Set(['expense.items_assigned']);

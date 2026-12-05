@@ -5,7 +5,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
-// Layering rules (docs/02-architecture.md section 2, docs/09-application-architecture.md section 2).
+// Layering rules (docs/02-architecture.md section 2).
 // The allowed workspace dependency graph is also checked by tools/ci/test/layering.test.ts.
 //
 //   schema  imports no workspace package

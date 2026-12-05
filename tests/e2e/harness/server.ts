@@ -40,7 +40,7 @@ const EMPTY_SCAN_ANSWER =
   '{"currency":null,"items":[],"tax":null,"tip":null,"discount":null,"total":null}';
 
 /**
- * The fake scan runtime of the harness (M5). No model and no network. The scan is OFF until a
+ * The fake scan runtime of the harness. No model and no network. The scan is OFF until a
  * test turns it on through the control server (`POST /scan`), so the routes answer 404 and
  * `GET /v1/scan/status` says `enabled: false` in every other test.
  */

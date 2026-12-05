@@ -11,7 +11,7 @@ interface Entry extends RefusedCommit {
 }
 
 /**
- * Refused import commits of this API process (security review M4-13, T1). Key: group ID and batch
+ * Refused import commits of this API process (M4 security review, T1). Key: group ID and batch
  * ID, with the group head seq at the refusal. A commit applies every staged event of its batch,
  * so a refusal costs real work. A later commit of the same batch at the same head gets the stored
  * verdict at once, without that work. A new head (anything stored in the group) makes the entry

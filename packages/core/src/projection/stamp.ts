@@ -59,7 +59,7 @@ export function currentEntityVersion(state: ProjectionState, event: VersionKey):
  * Conflict flag for a new event (D07): the base version differs from the current version.
  * `expense.rate_confirmed`, `settlement.rate_confirmed`, and `expense.items_assigned` never
  * conflict: the first two are planned on the current version, and assignment rows merge per
- * line and member (M5-05). `expense.updated` on a deleted expense always does.
+ * line and member. `expense.updated` on a deleted expense always does.
  */
 export function conflictFlag(state: ProjectionState, event: VersionKey): boolean {
   if (

@@ -331,7 +331,7 @@ describe('stream revocation', () => {
     await b.r.ended(1_000);
   });
 
-  it('a group delete closes its streams at once, and a new open gets 410 (M4-10)', async () => {
+  it('a group delete closes its streams at once, and a new open gets 410', async () => {
     setup({}, true);
     await waitFor(() => hub.stats().listening);
     const g = await createGroup(app);
@@ -352,7 +352,7 @@ describe('stream revocation', () => {
     await b.r.ended(1_000);
   });
 
-  it('without a listener, the poll closes a stream of a rotated link before the re-check (M3-14, S9)', async () => {
+  it('without a listener, the poll closes a stream of a rotated link before the re-check (M3 review, S9)', async () => {
     setup({ pollMs: 40 });
     const g = await createGroup(app);
     const b = await open(g);
@@ -369,7 +369,7 @@ describe('stream revocation', () => {
     expect(hub.stats().streams).toBe(1);
   });
 
-  it('without a listener, the poll closes the streams of a revoked PIN grant (M3-14, S9)', async () => {
+  it('without a listener, the poll closes the streams of a revoked PIN grant (M3 review, S9)', async () => {
     setup({ pollMs: 40 });
     const g = await createGroup(app);
     const grantA = await setPin(g, g, PIN, null);
@@ -385,7 +385,7 @@ describe('stream revocation', () => {
     await b.r.ended(1_000);
   });
 
-  it('without a listener, the poll closes the stream whose grant an unlock at the cap dropped (M3-14, S9)', async () => {
+  it('without a listener, the poll closes the stream whose grant an unlock at the cap dropped (M3 review, S9)', async () => {
     const base = limits();
     setup({ pollMs: 40 }, false, { ...base, quota: { ...base.quota, maxPinGrantsPerGroup: 1 } });
     const g = await createGroup(app);
@@ -401,7 +401,7 @@ describe('stream revocation', () => {
     await a.r.ended(1_000);
   });
 
-  it('without a listener, the poll leaves a stream open when nothing changed (M3-14, S9)', async () => {
+  it('without a listener, the poll leaves a stream open when nothing changed (M3 review, S9)', async () => {
     setup({ pollMs: 20, heartbeatMs: 30 });
     const g = await createGroup(app);
     const { r } = await open(g);
@@ -443,7 +443,7 @@ describe('stream limits', () => {
     expect((await pull(app, g, '198.51.100.7')).status).toBe(200);
   });
 
-  it('caps the streams of one IP inside one group, and other IPs and groups still open (M3-14, S7)', async () => {
+  it('caps the streams of one IP inside one group, and other IPs and groups still open (M3 review, S7)', async () => {
     setup({ maxPerIpPerGroup: 2 }, false, limits({ busyRetrySeconds: 30 }));
     const g = await createGroup(app);
     const h = await createGroup(app);
@@ -461,7 +461,7 @@ describe('stream limits', () => {
     await open(g, g, '198.51.100.7');
   });
 
-  it('counts IPv6 streams by the /56 for the stream caps (M3-14, S7)', async () => {
+  it('counts IPv6 streams by the /56 for the stream caps (M3 review, S7)', async () => {
     setup({ maxPerIpPerGroup: 2 });
     const g = await createGroup(app);
     await open(g, g, '2001:db8:0:100::1');
@@ -472,7 +472,7 @@ describe('stream limits', () => {
     await open(g, g, '2001:db8:0:200::1');
   });
 
-  it('ships a cap of 4 streams of one group for each IP (M3-14, S7)', () => {
+  it('ships a cap of 4 streams of one group for each IP (M3 review, S7)', () => {
     expect(DEFAULT_STREAM_LIMITS.maxPerIpPerGroup).toBe(4);
     expect(streamSettings(DEFAULT_STREAM_LIMITS as LimitsConfig['stream']).maxPerIpPerGroup).toBe(
       4,

@@ -183,7 +183,7 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 ## 3. Item split with tax, tip, discount
 
-Units M1-04 (item split), M5-04 (tax and tip in proportion, receipt rules), M5-05 (tap-to-assign events), M5-08 (property tests). Section 3.10: on-device scan. Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
+Features F03 and F14: item split, tax and tip in proportion, receipt rules, tap-to-assign events, and on-device scan (section 3.10). Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
 
 ### 3.1 Flow
 
@@ -208,14 +208,14 @@ flowchart TD
 
 | Input | Type | Rule |
 |---|---|---|
-| Line price | Integer minor units | Price of the whole line (all units), after any line discount. A negative price is a discount line (M5-04). |
+| Line price | Integer minor units | Price of the whole line (all units), after any line discount. A negative price is a discount line. |
 | Quantity | Integer 1 to 9,999, optional | Display only. Weights carry who had how many. |
 | Assignees | Member list, may be empty | Empty while members still assign: the expense is an open receipt (section 3.5). |
 | Assignment weight | Integer, default 1 | A member who had 2 of 3 beers gets weight 2. |
 | Discount | Integer >= 0 | Receipt-level discount. Spread in proportion to `s(m)`. |
 | Tax | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
 | Tax included | Boolean | If true, prices already contain tax. The tax line is shown, not added, not spread. |
-| Service | Integer >= 0, optional | Service charge. Spread in proportion to `s(m)`. Absent in events from before M5-04 means 0. |
+| Service | Integer >= 0, optional | Service charge. Spread in proportion to `s(m)`. Absent in events from before the service field existed means 0. |
 | Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
 | Total | Integer > 0 | `sum(prices) - discount + tax + service + tip` (tax term is 0 if tax included) (I14). |
 
@@ -255,7 +255,7 @@ Adjustments (weights 2050, 2775, 1800):
 
 Check: 6625 - 500 + 490 + 1200 = 7815.
 
-### 3.4 Worked receipt with weights, a discount line, and a service charge (EUR, M5-04)
+### 3.4 Worked receipt with weights, a discount line, and a service charge (EUR)
 
 Items:
 
@@ -325,7 +325,7 @@ The printed total and the line sum can differ (a missed line, a misread price).
 | Payer and share base amounts | `allocate(base_amount)` in proportion to the original lines. Lines are never converted one by one. |
 | After a tap | The fold allocates the share base amounts again from the stored `base_amount`. The rate and the base amount never change. |
 
-### 3.8 Tap-to-assign events (M5-05)
+### 3.8 Tap-to-assign events
 
 ```mermaid
 sequenceDiagram
@@ -570,7 +570,7 @@ flowchart TD
 | Event ID | A new UUIDv7 for each event (D06). An ID derived from the expense does not work: the server compares the whole event (I03), and two devices have other device and author fields. |
 | Two devices | Both can send a confirmation. The first by seq applies. The second finds `rateSource = provider` and changes nothing. No conflict (data model section 4). |
 | Stale confirmation | A confirmation applies only when its `base_version` is the current version of the entry. A confirmation planned before another change (a new date, an edit on another device) changes nothing and raises no conflict. The next plan on the newer state confirms the entry again. |
-| Rate date window | A confirmation that applies must have a `rate_date` from the entry date back to `MAX_RATE_LOOKBACK_DAYS` (7) days before it, as `lockRate` gives (D12). Otherwise core rejects it (`RATE_DATE_IN_WINDOW`). A confirmation without `rate_date` (before M3-04) skips this check. |
+| Rate date window | A confirmation that applies must have a `rate_date` from the entry date back to `MAX_RATE_LOOKBACK_DAYS` (7) days before it, as `lockRate` gives (D12). Otherwise core rejects it (`RATE_DATE_IN_WINDOW`). A confirmation without `rate_date` (before rate dates existed) skips this check. |
 | No member | A device with no chosen member sends no confirmation. Another device does. |
 | Notice | When a confirmation changes a base amount, the app tells the member that balances changed (05 User flows section 5). |
 | Settlements | Same rules with `settlement.rate_confirmed` (section 5.1). |
@@ -604,7 +604,7 @@ Conversion with the cross rate: JPY 4800 (exponent 0) to GBP (exponent 2).
 
 ---
 
-### 4.7 Server check of provider rates (M3-14 S3)
+### 4.7 Server check of provider rates (M3 security review, S3)
 
 A member could send a confirmation with a made-up rate and get the label `provider`. The append path now checks every new claim of a provider rate. It uses the server table `fx_rates` and the same rule as a device.
 
@@ -632,7 +632,7 @@ flowchart TD
 | Rule | Value |
 |---|---|
 | Comparison | Exact decimals with `ratesEqual` (`parseRate`), so `0.86` equals `0.8600`. A text that is not a rate is a mismatch. |
-| Rate date | When the event names one, it must be the day of the lock. No rate date (events from before M3-04) checks the rate only. |
+| Rate date | When the event names one, it must be the day of the lock. No rate date (events from before rate dates existed) checks the rate only. |
 | Look-back | `lockRate` with `FX_LOOKBACK_DAYS` (7), the device default. |
 | Final | The table must have a day on or after the date with both currencies (`rateIsFinal`), as the device planner needs. The server looks for it up to `RATE_FINAL_SEARCH_DAYS` (14) days after the date, so both reads are bounded date ranges. |
 | Unknown currency | A currency that `fx_rates` never held gets `RATE_UNAVAILABLE` with no window read. The API keeps the list of held currencies for `RATE_QUOTES_REFRESH_SECONDS` (600). |
@@ -1034,7 +1034,7 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 
 ## 10. Splitwise import
 
-F13, units M4-07, M4-08, M4-11, M4-14. Code: `packages/core/src/import`. Tests: `packages/core/test/import`. Sample files: `tests/fixtures/splitwise`.
+F13. Code: `packages/core/src/import`. Tests: `packages/core/test/import`. Sample files: `tests/fixtures/splitwise`.
 
 ### 10.1 Pipeline
 
@@ -1219,7 +1219,7 @@ Every event has `batch_id` = the batch ID, `base_version` 0, and the importing m
 | Clothing | clothing |
 | Anything else, empty, or another language | other |
 
-### 10.9 API for the wizard (M4-09)
+### 10.9 API for the wizard
 
 | Function | Input | Output |
 |---|---|---|
@@ -1288,7 +1288,7 @@ stateDiagram-v2
 | Risk | Rule |
 |---|---|
 | Huge or deep input | Byte, record, column, cell, and error limits stop the file early. The reader is linear. |
-| CSV formula injection | Import keeps `=`, `+`, `-`, `@` as text and never evaluates. The CSV export (M4-04) must neutralise cells that start with these characters (or tab, CR) before it writes them, because imported titles and names reach spreadsheets through export. |
+| CSV formula injection | Import keeps `=`, `+`, `-`, `@` as text and never evaluates. The CSV export must neutralise cells that start with these characters (or tab, CR) before it writes them, because imported titles and names reach spreadsheets through export. |
 | Invalid text | Titles and names pass the schema `label` rule. A title that fails is replaced; a name that fails is a blocker. |
 | Money | No floats. Amounts are read with `bigint` and checked against the money limit. |
 
@@ -1312,9 +1312,9 @@ stateDiagram-v2
 
 ## 11. Settle Up import
 
-F13, unit M4-15. Code: `packages/core/src/import/settleup`. Tests: `packages/core/test/import/settleup*`. Sample files: `tests/fixtures/settleup`.
+F13. Code: `packages/core/src/import/settleup`. Tests: `packages/core/test/import/settleup*`. Sample files: `tests/fixtures/settleup`.
 
-> The file format was not checked against a real Settle Up export. No public sample or converter was found. The reader follows the expected format below and is tolerant. Ask the owner for a sample export before release.
+> The file format was not checked against a real Settle Up export. No public sample or converter was found. The reader follows the expected format below and is tolerant. Test the reader on a real export before you rely on it.
 
 ### 11.1 Pipeline
 

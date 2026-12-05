@@ -1,5 +1,5 @@
 /**
- * Size limits of every string and list in the schemas (security review M1-15, F1).
+ * Size limits of every string and list in the schemas (M1 security review, F1).
  * Each string has a largest length and each list a largest item count, so no refinement,
  * pattern, or transform ever runs on input of attacker-chosen size. Zod counts string lengths in
  * code points (a surrogate pair counts once). The HTML `maxLength` attribute counts UTF-16 units,
@@ -41,20 +41,20 @@ export const MAX_RECEIPT_ITEMS = 200;
 export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 4;
 
 /**
- * Largest quantity of one receipt line (M5-04). Display only; above `SCAN_MAX_QUANTITY`, so every
+ * Largest quantity of one receipt line. Display only; above `SCAN_MAX_QUANTITY`, so every
  * scan draft fits. A chosen guard.
  */
 export const MAX_ITEM_QUANTITY = 9_999;
 
 /**
- * Most (item, member) rows in one `expense.items_assigned` event (M5-05). A tap sends 1 row. A
+ * Most (item, member) rows in one `expense.items_assigned` event. A tap sends 1 row. A
  * "split the rest among everyone" action on a large receipt sends several events. A chosen guard.
  */
 export const MAX_ITEM_ASSIGNMENTS_PER_EVENT = 400;
 
 /**
  * Most assignee entries of one item split: the sum of `assignees.length` over all receipt lines
- * (M5-13 U1). The cost of deriving a receipt follows this number, so the fold refuses a split over
+ * (M5 review, U1). The cost of deriving a receipt follows this number, so the fold refuses a split over
  * it (`RECEIPT_TOO_LARGE`) on create, update, and assignment. A busy receipt of 50 lines shared by
  * 10 members holds 500 entries. A chosen guard.
  */
@@ -160,7 +160,7 @@ export const MIN_PIN_LENGTH = 6;
 export const MAX_PIN_LENGTH = 12;
 
 /**
- * Largest Splitwise CSV file that the importer reads, in UTF-8 bytes (F13, M4-07). A chosen
+ * Largest Splitwise CSV file that the importer reads, in UTF-8 bytes (F13). A chosen
  * guard: a group with 10,000 rows and 20 members is about 2 MiB.
  */
 export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
@@ -201,7 +201,7 @@ export const DEFAULT_MAX_OPEN_BATCHES_PER_GROUP = 2;
 export const MAX_OPEN_BATCHES_PER_GROUP = 20;
 
 /**
- * Default of `quota.openBatchMaxAgeDays` (security review M4-13, T3): an open import batch whose
+ * Default of `quota.openBatchMaxAgeDays` (M4 security review, T3): an open import batch whose
  * newest event is older than this many days no longer counts toward
  * `quota.maxOpenBatchesPerGroup`. Abandoned imports then never block new ones for good.
  */
@@ -267,7 +267,7 @@ export const RATE_FINAL_SEARCH_DAYS = 14;
 export const RATE_QUOTES_REFRESH_SECONDS = 600;
 
 /**
- * Default of `quota.maxInstanceAttachmentBytes` (security review M3-14, S2): most attachment file
+ * Default of `quota.maxInstanceAttachmentBytes` (M3 security review, S2): most attachment file
  * bytes on the whole instance, 10 GiB. It is a cap of its own, apart from
  * `quota.maxInstanceStorageBytes` (event bytes). A full file store then refuses only new uploads
  * (413 `instance_full`), and every push of events still works. Set the two caps below the disk
@@ -284,7 +284,7 @@ export const DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES = 10_737_418_240;
 export const MAX_ATTACHMENTS_PER_OWNER = 5;
 
 /**
- * Default of `rateFetch.maxDailyMoveFactor` (security review M3-14, S12): the plausibility band of
+ * Default of `rateFetch.maxDailyMoveFactor` (M3 security review, S12): the plausibility band of
  * the worker rate job. A published rate whose ratio to the last stored day of the same currency
  * is above this factor, or below its inverse, is not stored. 1.5 lets a rate move up by 50
  * percent or down by a third in one step. Real daily moves are far smaller, so a hit is a
@@ -297,7 +297,7 @@ export const MIN_RATE_MAX_DAILY_MOVE_FACTOR = 1;
 export const MAX_RATE_MAX_DAILY_MOVE_FACTOR = 1_000_000;
 
 /**
- * Default of `upload.maxInFlight` in config/limits.json (security review M3-14, S1): attachment
+ * Default of `upload.maxInFlight` in config/limits.json (M3 security review, S1): attachment
  * bodies that one API process reads and holds at once. Each holds up to `MAX_ATTACHMENT_BYTES`,
  * so the default caps upload memory at about 16 MiB. Over it the upload gets 429 before any body
  * byte is read.
@@ -363,7 +363,7 @@ export const DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS = 300;
 export const MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS = 86_400;
 
 /**
- * Default of `retention.maxDueSharePercent` (security review M4-13, T8): when more than this
+ * Default of `retention.maxDueSharePercent` (M4 security review, T8): when more than this
  * percent of the live groups are due for deletion at once, the worker deletes none in that tick
  * and logs `due_share`. A clock that jumped ahead makes many groups due together. 100 turns the
  * check off.
@@ -377,26 +377,26 @@ export const DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT = 10;
 export const RETENTION_DUE_SHARE_MIN_GROUPS = 5;
 
 /**
- * Largest JSON export file that the client reads for a re-import (F13, M4-06): 64 MiB. A group at
+ * Largest JSON export file that the client reads for a re-import (F13): 64 MiB. A group at
  * its event quota (`maxEventsPerGroup`) has a log of about this size. The client checks the file
  * size before it reads the text, so a huge file never fills the memory.
  */
 export const MAX_EXPORT_FILE_BYTES = 64 * 1024 * 1024;
 
 /**
- * Largest number of events in a JSON export file (M4-06). Same value as `quota.maxEventsPerGroup`
+ * Largest number of events in a JSON export file. Same value as `quota.maxEventsPerGroup`
  * in config/limits.json, so a file never holds more events than a group may store.
  */
 export const MAX_EXPORT_EVENTS = 100_000;
 
 /**
- * Most replay events that the client writes to the outbox in one step when it imports a JSON file
- * (M4-06). The sync engine then sends them in pushes of at most `MAX_PUSH_EVENTS`.
+ * Most replay events that the client writes to the outbox in one step when it imports a JSON file.
+ * The sync engine then sends them in pushes of at most `MAX_PUSH_EVENTS`.
  */
 export const IMPORT_QUEUE_CHUNK = 2_000;
 
 /*
- * Receipt scan (M5, D20). Shape limits are fixed here. The defaults of the operator limits are
+ * Receipt scan (D20). Shape limits are fixed here. The defaults of the operator limits are
  * the values of the optional `scan` section of config/limits.json, which a test keeps in step.
  */
 
@@ -457,10 +457,10 @@ export const DEFAULT_SCAN_BUSY_RETRY_SECONDS = 5;
 export const DEFAULT_SCAN_QUEUE_RETRY_SECONDS = 15;
 export const DEFAULT_SCAN_JOB_TTL_SECONDS = 600;
 export const DEFAULT_SCAN_MAX_RETAINED_JOBS = 200;
-/** Jobs that wait or run for each client IP key, and for each group (M5-13 U2). */
+/** Jobs that wait or run for each client IP key, and for each group (M5 review, U2). */
 export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP = 1;
 export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP = 2;
-/** GPU seconds for each client IP key in one window (M5-13 U2). */
+/** GPU seconds for each client IP key in one window (M5 review, U2). */
 export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX = 600;
 export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS = 3_600;
 

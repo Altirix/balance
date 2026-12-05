@@ -1,5 +1,5 @@
 /**
- * Look-alike names (security review M4-13, T17). A hostile import file can add a member whose
+ * Look-alike names (M4 security review, T17). A hostile import file can add a member whose
  * name looks like the name of another member but uses letters of another script ("Аlice" with a
  * Cyrillic А). The exact name check (`DUPLICATE_NAME`) does not see it. `nameSkeleton` maps such
  * names to one key, so the planner can warn with `LOOKALIKE_NAME`.

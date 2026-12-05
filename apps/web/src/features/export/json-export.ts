@@ -48,7 +48,7 @@ export function toExportEvent(event: StoredEvent | ClientEvent): ExportEvent {
 }
 
 /**
- * Builds the JSON export (F13-A3, M4-06): group metadata, the balances as a check value, and the
+ * Builds the JSON export (F13-A3): group metadata, the balances as a check value, and the
  * full event log, oldest first. Waiting events that apply on the confirmed log come after it, so
  * the file matches the balances on screen. Photos are metadata only (`attachments.mode`).
  * Throws when the log has no `group.created`.

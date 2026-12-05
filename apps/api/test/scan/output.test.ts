@@ -276,7 +276,7 @@ describe('buildDraft', () => {
     ]);
   });
 
-  it('leaves out difference_minor when the difference is out of the money range (M5-13 U10)', () => {
+  it('leaves out difference_minor when the difference is out of the money range (M5 review, U10)', () => {
     // The proof of the review: lines at the top of the range and a tiny total.
     const huge = make({
       currency: 'EUR',
@@ -302,7 +302,7 @@ describe('buildDraft', () => {
     ]);
   });
 
-  it('warns about one line far above the others, even when the total matches (M5-13 U11)', () => {
+  it('warns about one line far above the others, even when the total matches (M5 review, U11)', () => {
     const built = make({
       currency: 'EUR',
       items: [

@@ -344,7 +344,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
       </section>
 
       <div className="settle__actions">
-        {/* Payment buttons (PayPal, Monzo, ...) arrive in phase M4. They go above this button. */}
+        {/* Payment links (PayPal, Monzo, ...) live on the Pay screen. This button records the payment. */}
         <button type="button" className="button button--block" disabled={busy} onClick={markPaid}>
           {s.markPaid}
         </button>

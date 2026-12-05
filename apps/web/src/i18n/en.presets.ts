@@ -1,4 +1,4 @@
-/** Strings of the preset screens and the preset parts of the expense form (F07, unit M2-09). */
+/** Strings of the preset screens and the preset parts of the expense form (F07). */
 export const presets = {
   title: 'Presets',
   loading: 'Loading presets.',

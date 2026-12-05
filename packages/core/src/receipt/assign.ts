@@ -25,7 +25,7 @@ export interface AppliedItemAssignments {
   readonly stale: readonly ItemAssignmentChange[];
   /**
    * The item split outcome that gave the new shares (`itemShareOutcome` of `data.split` at
-   * `data.amount`), so the fold checks the result without a second breakdown (M5-13 U1). Null
+   * `data.amount`), so the fold checks the result without a second breakdown (M5 review, U1). Null
    * when nothing changed.
    */
   readonly outcome: ItemShareOutcome | null;
@@ -77,11 +77,11 @@ function setWeight(line: ItemLine, memberId: string, weight: number): ItemLine |
 }
 
 /**
- * The shares of an item-split expense after its inputs changed (M5-05). Open receipt (I21): the
+ * The shares of an item-split expense after its inputs changed. Open receipt (I21): the
  * payer lines. Otherwise `computeShares`, with base amounts from `allocateBaseLines` over the
  * stored base amount, so the receipt converts once for the total (04 section 4.3). Throws
  * SplitError when the split cannot give shares (the fold turns this into a rejection), also
- * RECEIPT_TOO_LARGE over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5-13 U1). One breakdown in all.
+ * RECEIPT_TOO_LARGE over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1). One breakdown in all.
  */
 export function deriveReceiptShares(
   data: Pick<ExpenseCreatedPayload, 'amount' | 'base_amount' | 'payers'>,
@@ -91,7 +91,7 @@ export function deriveReceiptShares(
 }
 
 /**
- * Applies the rows of one `expense.items_assigned` to an expense (M5-05). This is the fold rule:
+ * Applies the rows of one `expense.items_assigned` to an expense. This is the fold rule:
  * - The expense must use the item split; otherwise every row is stale and nothing changes.
  * - Rows apply in order. Each sets the weight of one member on the line with that `item_id`
  *   (0 removes). A row for a line that does not exist is stale and changes nothing.
@@ -146,7 +146,7 @@ export interface ItemsAssignedBody {
 }
 
 /**
- * Event bodies for assignment rows (M5-05). A later row for the same item and member replaces an
+ * Event bodies for assignment rows. A later row for the same item and member replaces an
  * earlier one. Rows are cut into events of at most `MAX_ITEM_ASSIGNMENTS_PER_EVENT`. No rows give
  * no events.
  */

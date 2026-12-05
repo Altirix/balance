@@ -71,7 +71,7 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       break;
     }
     case 'item': {
-      // M5-13 U1: at most MAX_RECEIPT_ASSIGNEE_ENTRIES assignee entries over all lines.
+      // M5 review, U1: at most MAX_RECEIPT_ASSIGNEE_ENTRIES assignee entries over all lines.
       const entries = split.inputs.items.reduce((n, i) => n + i.assignees.length, 0);
       if (entries > MAX_RECEIPT_ASSIGNEE_ENTRIES) {
         out.push({ invariant: 'SHARES_MATCH_SPLIT', message: 'RECEIPT_TOO_LARGE' });
@@ -212,7 +212,7 @@ export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantVi
 
 /**
  * Checks SHARES_MATCH_SPLIT: the stored shares equal `computeShares` of the amount and split,
- * member by member, in any order. Only original amounts; base amounts come with M3.
+ * member by member, in any order. Only original amounts; base amounts come with the currency step.
  * Group membership (I06) is checked by the caller, and active periods never are (D14).
  */
 export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): InvariantViolation[] {

@@ -127,7 +127,7 @@ describe('privacy guard: no analytics, ads, tracking, or error reporting depende
   });
 });
 
-describe('privacy guard: no third-party origin in the web source or the shipped config (M5-14)', () => {
+describe('privacy guard: no third-party origin in the web source or the shipped config', () => {
   it('finds only allowed http and https texts', async () => {
     const config = await privacyConfig();
     const { findings, filesScanned } = await scanRepositoryOrigins(REPO_ROOT, config.originScan);

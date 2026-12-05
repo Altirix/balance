@@ -2,7 +2,7 @@ import { SCAN_IMAGE_MIME_TYPES, type ScanImageMime } from '@balance/schema';
 import { inspectImage, mimeOf, sniffImage } from '../attachments/image';
 
 /**
- * Checks of a scan image (M5-03): the type by magic bytes, the declared size, and a scan for
+ * Checks of a scan image: the type by magic bytes, the declared size, and a scan for
  * parts that are not picture data. Pure functions on bytes, no decoding of pixels. The WebP and
  * JPEG rules are the ones of the attachment upload (`attachments/image.ts`); PNG has its own
  * allowlist here. A file that carries EXIF, XMP, an ICC profile, text chunks, or bytes after its

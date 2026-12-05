@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// The allowed workspace dependency graph (docs/09-application-architecture.md section 2).
+// The allowed workspace dependency graph (docs/02-architecture.md section 2).
 // Imports in `src` are checked by the layering rules in eslint.config.js. This test checks the
 // package.json files, so a new dependency edge needs a change here, in review.
 const ALLOWED: Record<string, string[]> = {

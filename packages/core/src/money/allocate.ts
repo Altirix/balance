@@ -21,7 +21,7 @@ function compareCodePoints(a: string, b: string): number {
  * Compares two member IDs byte-wise on their UTF-8 encoding (G5).
  * UTF-8 byte order equals Unicode code point order, so this compares code points.
  * Returns a negative number, 0, or a positive number.
- * Fast path (security review M5-13, U1): the first UTF-16 unit that differs decides when neither
+ * Fast path (M5 security review, U1): the first UTF-16 unit that differs decides when neither
  * unit is a surrogate, because a unit outside the surrogate range is a whole code point, and the
  * equal units before it are the same code points. UUIDs never hold a surrogate. Otherwise the
  * slow code point compare runs, so the order is exactly the same.

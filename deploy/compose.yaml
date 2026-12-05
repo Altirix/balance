@@ -57,7 +57,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # F9 open item: this tag has no digest yet. See "Update the pinned images" in deploy/README.md.
+  # This tag has no digest yet (F9). See "Update the pinned images" in deploy/README.md.
   minio:
     image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
     command: server /data --console-address ":9001"
@@ -85,7 +85,7 @@ services:
       dockerfile: deploy/Dockerfile
       target: api
     # The script reads DATABASE_URL only (config/migrate.env). The object storage secret and the
-    # other API settings never reach this service (security review T14).
+    # other API settings never reach this service (M4 security review, T14).
     env_file: ../config/migrate.env
     command: ['node', '--import', 'tsx', 'src/db/migrate.ts']
     restart: 'no'
@@ -102,12 +102,12 @@ services:
       postgres:
         condition: service_healthy
 
-  # Runs once and exits (security review M3-14, S13). With the MinIO root login it makes the
+  # Runs once and exits (M3 security review, S13). With the MinIO root login it makes the
   # attachment bucket, a policy that allows only that bucket, and the user MINIO_APP_USER with the
   # policy. The API and the worker use that user, never the root user. It is safe to run again:
   # the bucket is kept, the policy is replaced, and the user gets the password of the file.
   # It uses the MinIO image, which holds the `mc` client (the health check of minio needs it too).
-  # NEVER RUN: written on a machine with no Docker daemon and no MinIO. Check the `mc` commands
+  # NEVER RUN: no Docker daemon and no MinIO were available when it was written. Check the `mc` commands
   # against the image you use (`mc admin policy create` and `attach` are the names of 2023 and later).
   minio-init:
     image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
@@ -193,8 +193,8 @@ services:
       start_period: 30s
 
   # Recurring bill worker (D18). Posts due bills as author "system" through the API append path.
-  # It also fetches exchange rates (D12) and deletes orphan attachment files in object storage
-  # (M3-09), with the OBJECT_STORAGE_* settings of config/worker.env (copy them from api.env).
+  # It also fetches exchange rates (D12) and deletes orphan attachment files in object storage,
+  # with the OBJECT_STORAGE_* settings of config/worker.env (copy them from api.env).
   # No port. Health: the file it writes after each tick must be younger than two ticks.
   worker:
     <<: *hardened

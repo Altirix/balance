@@ -423,7 +423,7 @@ describe('scan service time limit and shutdown', () => {
   });
 });
 
-describe('scan service fair share (M5-13 U2)', () => {
+describe('scan service fair share (M5 review, U2)', () => {
   it('refuses a second active job of the same IP key with 429', async () => {
     const { runtime, calls } = manualRuntime();
     const s = make({
@@ -541,7 +541,7 @@ describe('scan service fair share (M5-13 U2)', () => {
   });
 });
 
-describe('scan service dropGroup (M5-13 U12)', () => {
+describe('scan service dropGroup (M5 review, U12)', () => {
   it('drops the running, queued, and finished jobs of the group, and no other', async () => {
     const { runtime, calls } = manualRuntime();
     const s = make({ runtime, queueLength: 10 });
@@ -579,7 +579,7 @@ describe('scan service dropGroup (M5-13 U12)', () => {
   });
 });
 
-describe('scan service drop mark (scan drop race, M5-13 U12)', () => {
+describe('scan service drop mark (scan drop race, M5 review, U12)', () => {
   it('refuses a submit whose request began before a drop of its group, and uses no quota', () => {
     const { runtime } = manualRuntime();
     const s = make({ runtime, limits: { perGroupPerDay: 1 } });
@@ -624,7 +624,7 @@ describe('scan service drop mark (scan drop race, M5-13 U12)', () => {
   });
 });
 
-describe('scan service answer check (M5-13 U10)', () => {
+describe('scan service answer check (M5 review, U10)', () => {
   it('stores a total_mismatch without difference_minor when the difference leaves the range', async () => {
     const { runtime, calls } = manualRuntime();
     const s = make({ runtime });

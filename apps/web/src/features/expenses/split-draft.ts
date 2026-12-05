@@ -266,7 +266,7 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
   const itemErrors: ItemFieldErrors = { lines: {}, discount: false, tax: false, tip: false };
   const prices: Record<string, number> = {};
   for (const line of lines) {
-    // A negative price is a discount line (M5-04).
+    // A negative price is a discount line.
     const price = parseAmountText(line.price, ctx.currency, { allowNegative: true });
     if (price.ok) prices[line.id] = price.amount;
     itemErrors.lines[line.id] = {

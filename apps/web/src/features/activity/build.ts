@@ -513,7 +513,7 @@ function sessionChanges(
 }
 
 /**
- * One entry for a tapping session (M5-05, M5-07): the `expense.items_assigned` events of one
+ * One entry for a tapping session: the `expense.items_assigned` events of one
  * author on one expense, with pauses under ten minutes. The sentence counts the lines that were
  * added, the lines name who got or lost which item. Taps that cancel out leave "changed items".
  * Undo is not offered: it would restore the whole receipt and drop the taps of other members.

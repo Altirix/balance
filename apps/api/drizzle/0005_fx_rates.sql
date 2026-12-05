@@ -1,4 +1,4 @@
--- Cache of public exchange rates (M3-01, D12). Rates are decimal text exactly as published; no group or user data.
+-- Cache of public exchange rates (D12). Rates are decimal text exactly as published; no group or user data.
 CREATE TABLE "fx_rates" (
 	"date" date NOT NULL,
 	"base" text NOT NULL,

@@ -1,5 +1,5 @@
 # Weekly update pull requests for every kind of dependency (F9). Nothing is merged on its own.
-# GitHub Actions are pinned by commit SHA once the SHAs can be read (see docs/09 section 14), and
+# GitHub Actions are pinned by commit SHA once the SHAs can be read (see deploy/README.md), and
 # Dependabot then keeps the SHA and the version comment current.
 version: 2
 updates:

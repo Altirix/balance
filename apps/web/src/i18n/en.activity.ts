@@ -1,4 +1,4 @@
-/** Strings of the Activity screen (F08, M1: view only). */
+/** Strings of the Activity screen (F08). */
 export const activity = {
   title: 'Activity',
   listLabel: 'Activity, newest first',

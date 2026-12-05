@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nameSkeleton } from '../../src/index';
 
-describe('nameSkeleton (security review M4-13, T17)', () => {
+describe('nameSkeleton (M4 security review, T17)', () => {
   it.each([
     ['Аlice', 'Alice', 'Cyrillic capital A'],
     ['аlice', 'alice', 'Cyrillic small a'],

@@ -233,7 +233,7 @@ async function appendRuns(
           pending.map((r) => r.event),
           {
             loader: deps.loader,
-            // The worker is the server itself: no client credential to check (M2-14 R2).
+            // The worker is the server itself: no client credential to check (PIN review, R2).
             caller: SERVER_CALLER,
             allowSystemAuthor: true,
             quota: deps.quota,

@@ -61,7 +61,7 @@ function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
 }
 
 /**
- * Receipt scan routes under the API prefix (M5, D20):
+ * Receipt scan routes under the API prefix (D20):
  * - `GET /scan/status`: no auth. Says whether this server scans, so the app can hide the button.
  * - `POST /groups/:id/scan`: the image as the raw body. Answers 202 with a job ID.
  * - `GET /groups/:id/scan/:jobId`: the job state. A finished job answers once.
@@ -81,7 +81,7 @@ function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
  * of the attachment upload, plus the queue and the quota. The image is held in memory only.
  *
  * Every scan budget of a client (requests, body slots, active jobs, GPU seconds) uses the scan IP
- * key: IPv4 as is, IPv6 by its `/56` (`scanIpKey`, M5-13 U2).
+ * key: IPv4 as is, IPv6 by its `/56` (`scanIpKey`, M5 review, U2).
  */
 export function scanRoutes(
   db: Database,
@@ -116,7 +116,7 @@ export function scanRoutes(
   });
 
   /**
-   * The drop mark of each upload, taken before its auth reads the group (scan drop race, M5-13
+   * The drop mark of each upload, taken before its auth reads the group (scan drop race, M5 review,
    * U12). Keyed by the request object, so it goes with the request.
    */
   const marks = new WeakMap<Request, number>();

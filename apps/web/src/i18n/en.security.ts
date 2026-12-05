@@ -1,7 +1,7 @@
 import { MAX_PIN_LENGTH, MIN_PIN_LENGTH } from '@balance/schema';
 
 /**
- * Strings for the group PIN, link rotation, and leaving a group (unit M2-14). Merged into `en` as
+ * Strings for the group PIN, link rotation, and leaving a group. Merged into `en` as
  * `security`. Honest wording: a PIN is a guard, not encryption.
  */
 export const security = {

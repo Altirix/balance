@@ -9,7 +9,7 @@ import { effectiveRows, overReceiptLimit, readReceipt } from './model';
 
 /**
  * Why a tap was not saved. `too_large`: the taps would put more than
- * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries on the receipt (M5-13 U1).
+ * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries on the receipt (M5 review, U1).
  */
 export type AssignErrorCode = 'gone' | 'not_item' | 'rejected' | 'too_large';
 

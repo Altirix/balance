@@ -108,7 +108,7 @@ export async function markGroupDeleted(
     .set({ deletedAt: sql`now()` })
     .where(and(eq(groups.id, groupId), sql`${groups.deletedAt} is null`));
   const groupIdHash = hashGroupId(groupId);
-  // A group made before the M4-13 fix may hold the last token of an older deleted group. That
+  // A group made before the M4 review fix may hold the last token of an older deleted group. That
   // token already answers 410 through the older tombstone, so this one keeps the group ID hash
   // with a stand-in token hash that no token can have (T6).
   const tokenTaken = await isDeletedGroupToken(tx, tokenHash);
@@ -131,7 +131,7 @@ export interface MemberDeleteInput {
 
 /**
  * Step 1 for a member delete (D27). Under the group row lock it checks again that the token and,
- * when the group has a PIN, the grant of the request still open the group (M2-14 R2), compares the
+ * when the group has a PIN, the grant of the request still open the group (PIN review, R2), compares the
  * typed name with the current group name, and marks the group. Throws `CredentialsChangedError`,
  * `GrantRevokedError`, `GroupDeletedError`, or `ConfirmationMismatchError`; then nothing changed.
  */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SCAN_OUTLIER_FACTOR } from '@balance/schema';
 import { outlierItemIndexes } from '../../src/index';
 
-describe('outlierItemIndexes (security review M5-13, U11)', () => {
+describe('outlierItemIndexes (M5 security review, U11)', () => {
   it('finds one huge line among normal lines', () => {
     expect(outlierItemIndexes([350, 275, 9_999_999_999_999, 895])).toEqual([2]);
   });

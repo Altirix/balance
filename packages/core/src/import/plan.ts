@@ -312,7 +312,7 @@ function validContext(options: SplitwiseImportOptions): boolean {
 }
 
 /**
- * Builds the import plan of a parsed Splitwise file (F13, M4-08, 04 Algorithms section 10).
+ * Builds the import plan of a parsed Splitwise file (F13, 04 Algorithms section 10).
  *
  * - Members: each column is created, mapped to an existing member, or skipped (`mapping`).
  * - Rows: an expense row becomes `expense.created` with payers and shares rebuilt from the nets
@@ -401,7 +401,7 @@ export function planSplitwiseImport(
             issue('DUPLICATE_NAME', 'Two members will have the same name', null, m.column),
           );
         } else if (takenSkeletons.has(skeleton)) {
-          // Another script or a digit for a letter (security review M4-13, T17).
+          // Another script or a digit for a letter (M4 security review, T17).
           warnings.push(
             issue('LOOKALIKE_NAME', 'Two members will have names that look alike', null, m.column),
           );

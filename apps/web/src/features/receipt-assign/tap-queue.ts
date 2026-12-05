@@ -35,7 +35,7 @@ interface Written {
 }
 
 /**
- * The taps of one assign screen that the state does not show yet (M5-07).
+ * The taps of one assign screen that the state does not show yet.
  *
  * A tap goes into a buffer and shows at once. A short pause after the last tap, the buffer is
  * written as one event with several rows (`itemsAssignedBodies` cuts it at the row limit). A

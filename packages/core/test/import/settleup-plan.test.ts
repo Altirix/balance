@@ -307,7 +307,7 @@ describe('planSettleUpImport members and options', () => {
     expect(plan.counts).toMatchObject({ membersCreated: 2, membersMapped: 1 });
   });
 
-  it('warns about new names that look alike, and keeps the exact duplicate warning (M4-13, T17)', () => {
+  it('warns about new names that look alike, and keeps the exact duplicate warning (M4 review, T17)', () => {
     const file = load('simple.csv');
     const existing = [{ id: AUTHOR_ID, name: 'Importer' }];
     const plan = planSettleUpImport(

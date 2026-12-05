@@ -1,4 +1,4 @@
-/* Currency picker, rate line, and own-rate field (unit M3-05). */
+/* Currency picker, rate line, and own-rate field. */
 .currency-picker {
   position: relative;
   display: grid;

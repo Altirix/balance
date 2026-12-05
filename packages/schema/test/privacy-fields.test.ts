@@ -4,7 +4,7 @@ import { z } from 'zod';
 import * as schemas from '../src/index';
 
 /**
- * Privacy guard (F12, D01, 07 Privacy section 1): no event or API schema has a field named like an
+ * Privacy guard (F12, D01, 06 Privacy section 1): no event or API schema has a field named like an
  * email, a phone number, or an address. The word list is in tools/ci/privacy-guards.config.json.
  */
 const config = JSON.parse(

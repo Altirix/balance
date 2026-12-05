@@ -13,7 +13,7 @@ import {
 import { CurrencyCode, MinorAmount, NonNegativeMinorAmount } from './primitives';
 
 /*
- * Receipt scan (D20, M5). Two shapes live here.
+ * Receipt scan (D20). Two shapes live here.
  *
  * 1. `ScanModelOutput`: what the local vision model must return. It is hostile text: the receipt
  *    can carry prompt injection. It is validated strictly and only ever becomes a draft.
@@ -128,7 +128,7 @@ export type ScanDraft = z.infer<typeof ScanDraft>;
 
 /**
  * A scan line at or above this many times the median price of the other lines of the draft gets
- * the warning `item_amount_outlier` (M5-13 U11). A fixed rule of the readers, not a limit.
+ * the warning `item_amount_outlier` (M5 review, U11). A fixed rule of the readers, not a limit.
  */
 export const SCAN_OUTLIER_FACTOR = 100;
 
@@ -159,7 +159,7 @@ export const ScanWarningCode = z.enum([
   'tax_included_unknown',
   /**
    * The item at `index` costs at least `SCAN_OUTLIER_FACTOR` times the middle price of the other
-   * lines (security review M5-13, U11). A wrong or hostile amount can come with a total that
+   * lines (M5 security review, U11). A wrong or hostile amount can come with a total that
    * matches it, so the sum check alone does not catch it. Only a hint: the review stays the control.
    */
   'item_amount_outlier',

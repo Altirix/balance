@@ -34,7 +34,7 @@ export interface RateLimiterOptions {
   budget: RateBudget;
   maxKeys: number;
   /**
-   * At the key cap, refuse a new key instead of dropping the least recently used one (M2-14 R3).
+   * At the key cap, refuse a new key instead of dropping the least recently used one (PIN review, R3).
    * A bucket that is still in use is then never forgotten, so filling the map cannot refill it.
    * For budgets that guard secrets (the PIN budgets). Default false.
    */
@@ -273,13 +273,13 @@ export interface RateLimits {
    */
   chargeAuthFailure(c: Context): TakeResult;
   /**
-   * Reads the failed-auth budget of the request IP without using a token (security review M4-13,
+   * Reads the failed-auth budget of the request IP without using a token (M4 security review,
    * T9). A request whose IP has spent it gets 429 before any further database read.
    */
   checkAuthFailure(c: Context): TakeResult;
   /**
    * Takes `units` of import commit work from the IP and the group budgets
-   * (`batchCommitEventsPerIp`, `batchCommitEventsPerGroup`), in one step, or none (M4-13, T1).
+   * (`batchCommitEventsPerIp`, `batchCommitEventsPerGroup`), in one step, or none (M4 review, T1).
    * Buckets of their own, never the push buckets.
    */
   takeCommitWork(c: Context, groupId: string, units: number): TakeResult;
@@ -289,12 +289,12 @@ export interface RateLimits {
   commitWorkCapacity: number;
   /**
    * Takes `units` of receipt work from the IP and the group budgets (`receiptWorkPerIp`,
-   * `receiptWorkPerGroup`), in one step, or none (security review M5-13, U1). Buckets of their
+   * `receiptWorkPerGroup`), in one step, or none (M5 security review, U1). Buckets of their
    * own, never the push buckets.
    */
   takeReceiptWork(c: Context, groupId: string, units: number): TakeResult;
   /**
-   * Holds what a PIN request needs before its slow scrypt work, in this order (M2-14 R1):
+   * Holds what a PIN request needs before its slow scrypt work, in this order (PIN review, R1):
    *
    * | Step | Refused with |
    * |---|---|
@@ -335,7 +335,7 @@ export interface RateLimits {
   /** Budget of the public rate table (`GET /v1/rates`), for each client IP. No group, no auth. */
   rates: MiddlewareHandler;
   /**
-   * Group delete budgets (M4-10): buckets of their own (`groupDeletePerIp`,
+   * Group delete budgets: buckets of their own (`groupDeletePerIp`,
    * `groupDeletePerGroup`), never the push buckets. Mount after `groupAuth`.
    */
   groupDelete: MiddlewareHandler<GroupAuthEnv>;

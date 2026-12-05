@@ -64,7 +64,7 @@ function foreignExpense(amount: number, payer: string, ids: readonly string[], r
 }
 
 /**
- * Item-split receipt (M5-05) of 1 to 3 lines. Lines are assigned to `ids` by `mask` (bit i set:
+ * Item-split receipt of 1 to 3 lines. Lines are assigned to `ids` by `mask` (bit i set:
  * line i has member i), so some lines may be open. Open receipt: shares are the payer line (I21).
  * With `rate`, the receipt is in USD with a provisional integer rate.
  */
@@ -351,7 +351,7 @@ export function runProgram(
         break;
       }
       case 16: {
-        // A receipt for tap-to-assign (M5-05): amount above 0, some lines may be open.
+        // A receipt for tap-to-assign: amount above 0, some lines may be open.
         const count = 1 + (s.a % 3);
         const total = Math.max(Math.abs(amount), count);
         const itemIds = Array.from({ length: count }, () => fresh(KIND.item));

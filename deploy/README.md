@@ -28,10 +28,10 @@
 
 | Fact | Detail |
 |---|---|
-| Images | Never built. The machine that wrote `deploy/Dockerfile` has no Docker daemon. |
+| Images | Never built. No Docker daemon was available when `deploy/Dockerfile` was written. |
 | Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. The stack was never built or run, also after the port change below. |
-| Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary on the machine). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
-| Scan overlay | `deploy/compose.scan.yaml` was never started. The machine has no GPU. `docker compose config` parses it. The GPU reservation, the Ollama health check, the model pull, and the scan itself are untested. See the section "Receipt scan". |
+| Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary was available). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
+| Scan overlay | `deploy/compose.scan.yaml` was never started. No GPU was available. `docker compose config` parses it. The GPU reservation, the Ollama health check, the model pull, and the scan itself are untested. See the section "Receipt scan". |
 | What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
 | What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
 
@@ -110,7 +110,7 @@ docker compose -f deploy/compose.yaml ps -a
 
 `postgres`, `minio`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, and `minio-init` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
 
-**Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables of the section "Database tables" in `docs/09-application-architecture.md`.
+**Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables of the section "Database tables" in `docs/02-architecture.md`.
 
 ```bash
 docker compose -f deploy/compose.yaml logs --no-log-pipe migrate
@@ -337,7 +337,7 @@ For a local run without a domain, leave `SITE_ADDRESS=localhost` (Caddy makes a 
 
 ### The attachment bucket and its user
 
-The API and the worker must not hold the MinIO root login (security review M3-14, S13). The one-shot `minio-init` service makes a user for them.
+The API and the worker must not hold the MinIO root login (M3 security review, S13). The one-shot `minio-init` service makes a user for them.
 
 | Step | What `minio-init` does, with the root login of `config/minio.env` |
 |---|---|
@@ -352,7 +352,7 @@ The API and the worker must not hold the MinIO root login (security review M3-14
 
 The API still asks for the bucket at its start. The policy allows that request, and an existing bucket answers with a conflict, which the API accepts. To change the app password, edit `minio.env`, `api.env`, and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d minio-init api worker`. The init service sets the new password.
 
-**Never run.** The work container has no Docker daemon and no MinIO, so `minio-init` was never started. `docker compose config -q` passes. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
+**Never run.** No Docker daemon and no MinIO were available, so `minio-init` was never started. `docker compose config -q` passes. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
 
 ## Update the pinned images
 
@@ -630,7 +630,7 @@ flowchart LR
 
 | Fact | Detail |
 |---|---|
-| Status | **Never run.** The machine that wrote the overlay has no GPU and no Docker daemon. `docker compose config` parses it. The scan code ran only against fake runtimes. |
+| Status | **Never run.** No GPU and no Docker daemon were available when the overlay was written. `docker compose config` parses it. The scan code ran only against fake runtimes. |
 | Model | `config/scan.env.example` names `qwen2.5vl:7b` as a starting point for a consumer GPU. It was not chosen by a test. Run the evaluation below on your own receipts and change `SCAN_MODEL`. |
 | Off by default | No `SCAN_RUNTIME_URL` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the button. |
 | Where jobs live | In the memory of the API process. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |

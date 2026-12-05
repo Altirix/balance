@@ -82,7 +82,7 @@ export interface AppendResult {
 }
 
 /**
- * Who asks for an append (M2-14 R2). Required, so no caller skips the credential check by leaving
+ * Who asks for an append (PIN review, R2). Required, so no caller skips the credential check by leaving
  * something out.
  *
  * | Kind | Used by | Under the group row lock |
@@ -110,9 +110,9 @@ interface AppendBase {
    * out, the instance is not limited.
    */
   instance?: InstanceGuard;
-  /** Refused import commits of this process (M4-13, T1). Left out, nothing is remembered. */
+  /** Refused import commits of this process (M4 review, T1). Left out, nothing is remembered. */
   refusedCommits?: RefusedCommits;
-  /** Currencies the rate table ever held (M4-13, T5). Left out, every claim reads its window. */
+  /** Currencies the rate table ever held (M4 review, T5). Left out, every claim reads its window. */
   rateQuotes?: RateQuoteDirectory;
   /** Most rate table window reads for one push (`sync.maxRateLookupsPerPush`). */
   maxRateLookups?: number;
@@ -128,13 +128,13 @@ export type AppendOptions = AppendBase &
         caller: Extract<AppendCaller, { kind: 'client' }>;
         allowSystemAuthor?: false;
         /**
-         * Takes extra units of import commit work (M4-13, T1). The route takes `event_count` for
+         * Takes extra units of import commit work (M4 review, T1). The route takes `event_count` for
          * each commit before the transaction. Just before a commit applies, the store asks here for
          * what its staged bytes cost on top (`commitWorkUnits`). Refused: `CommitWorkRefusedError`.
          */
         commitWork?: (units: number) => TakeResult;
         /**
-         * Takes units of receipt work (security review M5-13, U1): just before an
+         * Takes units of receipt work (M5 security review, U1): just before an
          * `expense.items_assigned` applies, the assignee entries of its target receipt in the
          * working state, at least 1 (`receiptWorkUnits`). Refused: `ReceiptWorkRefusedError`.
          */
@@ -186,7 +186,7 @@ export class GroupNotFoundError extends Error {
 
 /**
  * Thrown inside the append transaction when the batch commit budgets cannot pay for the staged
- * bytes of a commit (M4-13, T1). Nothing was applied; the route answers 429 with `Retry-After`.
+ * bytes of a commit (M4 review, T1). Nothing was applied; the route answers 429 with `Retry-After`.
  */
 export class CommitWorkRefusedError extends Error {
   readonly retryAfterSeconds: number;
@@ -199,7 +199,7 @@ export class CommitWorkRefusedError extends Error {
 
 /**
  * Thrown inside the append transaction when the receipt work budgets cannot pay for an
- * `expense.items_assigned` (security review M5-13, U1). Nothing was applied; the route answers
+ * `expense.items_assigned` (M5 security review, U1). Nothing was applied; the route answers
  * 429 with `Retry-After`.
  */
 export class ReceiptWorkRefusedError extends Error {
@@ -308,7 +308,7 @@ function stagedAt(event: AppliedEvent | undefined): number | null {
 /**
  * True when `e` opens a new import batch and the group already has `maxOpen` open batches
  * (batches with staged events and no `import.committed` yet). An open batch whose newest event
- * was stored before `staleBefore` (milliseconds) does not count (M4-13, T3): an abandoned import
+ * was stored before `staleBefore` (milliseconds) does not count (M4 review, T3): an abandoned import
  * never blocks the group for good. Core refuses an event of a closed batch itself
  * (`BATCH_INVALID`).
  */
@@ -348,7 +348,7 @@ function stagedBatchBytes(staged: readonly AppliedEvent[] | undefined): number {
 }
 
 /**
- * Work units of one import commit (M4-13, T1): one for each staged event, or one for each
+ * Work units of one import commit (M4 review, T1): one for each staged event, or one for each
  * `BATCH_COMMIT_UNIT_BYTES` counted bytes when that is more, at most `MAX_IMPORT_BATCH_EVENTS`.
  */
 export function commitWorkUnits(eventCount: number, stagedBytes: number): number {
@@ -357,7 +357,7 @@ export function commitWorkUnits(eventCount: number, stagedBytes: number): number
 }
 
 /**
- * Units that a push route takes for its commits before any database work (M4-13, T1): the
+ * Units that a push route takes for its commits before any database work (M4 review, T1): the
  * `event_count` of every `import.committed`, each at most `MAX_IMPORT_BATCH_EVENTS`. Core refuses
  * a commit whose count is not the staged count before any staged event applies, so a commit
  * with a larger count costs nothing more.
@@ -368,7 +368,7 @@ export function commitEventUnits(event: ClientEvent): number {
 }
 
 /**
- * Work units of one `expense.items_assigned` (security review M5-13, U1): the assignee entries of
+ * Work units of one `expense.items_assigned` (M5 security review, U1): the assignee entries of
  * its target receipt in `state`, at least 1. The fold derives the whole receipt for each such
  * event, so its cost follows the receipt, not the event. Any other event costs 0.
  */
@@ -478,7 +478,7 @@ export async function appendInTransaction(
   // A group delete in progress (D27, O3): nothing more is stored, also not by the worker.
   if (group.deletedAt !== null) throw new GroupDeletedError();
   // A push whose headers passed auth before a rotation or a PIN change committed must not store
-  // anything after it (M2-14 R2): the body can arrive long after `groupAuth` ran.
+  // anything after it (PIN review, R2): the body can arrive long after `groupAuth` ran.
   if (options.caller.kind === 'client') {
     await assertCredentials(tx, groupId, group, options.caller.credentials);
   }
@@ -608,7 +608,7 @@ export async function appendInTransaction(
       results.push(failure(e.id, 'invalid', 'BATCH_SIZE_LIMIT', BATCH_BYTES_LIMIT_REASON));
       continue;
     }
-    // Once the push has failed it stores nothing, so no rate claim is read any more (M4-13, T5).
+    // Once the push has failed it stores nothing, so no rate claim is read any more (M4 review, T5).
     // The event still gets its own verdict from the fold.
     const rateClaim = rateCheck === null || failed ? null : providerRateClaim(builder.state, e);
     if (rateCheck !== null && rateClaim !== null) {
@@ -629,7 +629,7 @@ export async function appendInTransaction(
     }
     const stored = stampEvent(builder.state, e, { seq: head + 1, serverTs });
     if (stored.type === 'import.committed') {
-      // A commit applies every staged event of its batch (M4-13, T1). A refusal of this batch at
+      // A commit applies every staged event of its batch (M4 review, T1). A refusal of this batch at
       // this head is answered from memory; the cheap checks run before the work is charged.
       const known = options.refusedCommits?.get(groupId, stored.entity_id, group.headSeq);
       if (known !== undefined && known !== null) {
@@ -652,7 +652,7 @@ export async function appendInTransaction(
         if (!paid.allowed) throw new CommitWorkRefusedError(paid.retryAfterSeconds);
       }
     }
-    // An assignment derives its whole receipt (M5-13, U1): its work is charged before it applies.
+    // An assignment derives its whole receipt (M5 review, U1): its work is charged before it applies.
     const receiptUnits = receiptWorkUnits(builder.state, e);
     if (receiptUnits > 0 && options.receiptWork !== undefined) {
       const paid = options.receiptWork(receiptUnits);
@@ -804,7 +804,7 @@ export async function appendEvents(
   }
 }
 
-/** Device row written with a new group (data model `devices`). Dates only (07 Privacy). */
+/** Device row written with a new group (data model `devices`). Dates only (06 Privacy). */
 export interface CreateGroupDevice {
   deviceId: string;
   memberId: string;
@@ -861,7 +861,7 @@ export async function createGroupWithEvents(
   const out = await db.transaction(async (tx) => {
     // The ID and the last token of a deleted group are never used again (D27): a late device of
     // that group must get 410, never a new group. The create gets the 409 of an ID in use, so it
-    // does not tell that the group was deleted (security review M4-13, T6, T10).
+    // does not tell that the group was deleted (M4 security review, T6, T10).
     if (
       (await isDeletedGroupId(tx, event.group_id)) ||
       (await isDeletedGroupToken(tx, tokenHash))

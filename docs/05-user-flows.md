@@ -271,7 +271,7 @@ flowchart TD
 
 The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its image goes to the operator's own GPU. The app asks for no consent. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
-#### g1. Scan and review (M5-06, M5-11)
+#### g1. Scan and review
 
 The scan screen is at `/group/scan`. The review screen is the last view of the same route. Saving the review makes the open receipt and goes to the assign screen (g2).
 
@@ -338,7 +338,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | 6 | Totals | Each member total. Sum equals the receipt total. |
 | 7 | Save | Saves the expense with item shares. |
 
-#### g2. Assign items (M5-07)
+#### g2. Assign items
 
 The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. There is no Save button on this screen: each tap is saved on the device at once.
 

@@ -90,7 +90,7 @@ export type SyncTrigger =
   | 'notice';
 
 /**
- * Opens the live update stream of a group (D08, M3-06). The API client's `openGroupStream` fits.
+ * Opens the live update stream of a group (D08). The API client's `openGroupStream` fits.
  * The messages end when the server closes the stream and throw when it breaks or `signal` aborts.
  */
 export type StreamFn = (

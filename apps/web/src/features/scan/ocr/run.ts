@@ -153,7 +153,7 @@ export async function runOnDevice(
         notes.add(w.code as DeviceNote);
       }
     }
-    // The parser does not judge line sizes: the same outlier rule as the server scan (M5-13 U11).
+    // The parser does not judge line sizes: the same outlier rule as the server scan (M5 review, U11).
     for (const index of outlierItemIndexes(result.draft.items.map((item) => item.line_minor))) {
       warnings.push({ code: 'item_amount_outlier', index });
     }

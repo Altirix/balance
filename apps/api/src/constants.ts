@@ -44,7 +44,7 @@ export const STATE_CACHE_PAYLOAD_HEAP_FACTOR = 3;
 export const STATE_LOAD_PAGE_EVENTS = 5_000;
 
 /**
- * Chunks an event stream may have waiting for a client that does not read (M3-06). Past it the
+ * Chunks an event stream may have waiting for a client that does not read. Past it the
  * stream is closed: a stuck client must not grow server memory. A notice or heartbeat is one
  * chunk of a few bytes.
  */
