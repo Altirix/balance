@@ -4,6 +4,7 @@ import { IsoDate } from '@balance/schema';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { EXPORT_PATH, PRINT_QUERY, buildPrintModel } from '../../features/export';
 import { todayOf } from '../../features/settlements/actions';
+import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
 import '../../styles/export.css';
 
@@ -72,24 +73,26 @@ export function PrintView() {
 
       <section aria-labelledby="print-balances" className="print__block">
         <h2 id="print-balances">{s.balancesTitle}</h2>
-        <table className="print__table">
-          <thead>
-            <tr>
-              <th scope="col">{s.columnMember}</th>
-              <th scope="col" className="print__num">
-                {s.columnBalance}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {model.balances.map((row) => (
-              <tr key={row.name}>
-                <th scope="row">{row.name}</th>
-                <td className="print__num">{row.text}</td>
+        <TableScroll label={s.balancesTitle}>
+          <table className="print__table">
+            <thead>
+              <tr>
+                <th scope="col">{s.columnMember}</th>
+                <th scope="col" className="print__num">
+                  {s.columnBalance}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {model.balances.map((row) => (
+                <tr key={row.name}>
+                  <th scope="row">{row.name}</th>
+                  <td className="print__num">{row.text}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
         <p className="print__note">{s.balancesNote}</p>
       </section>
 
@@ -111,38 +114,44 @@ export function PrintView() {
         {model.expenses.length === 0 ? (
           <p>{s.noExpenses}</p>
         ) : (
-          <table className="print__table">
-            <thead>
-              <tr>
-                <th scope="col">{s.columnDate}</th>
-                <th scope="col">{s.columnDescription}</th>
-                <th scope="col">{s.columnCategory}</th>
-                <th scope="col">{s.columnPaidBy}</th>
-                <th scope="col" className="print__num">
-                  {s.columnAmount}
-                </th>
-                <th scope="col" className="print__num">
-                  {s.columnBase}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {model.expenses.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.date}</td>
-                  <td>
-                    {row.title}
-                    {row.refund ? ` (${s.refund})` : ''}
-                    {row.provisional ? ` (${s.provisional})` : ''}
-                  </td>
-                  <td>{row.category}</td>
-                  <td>{row.paidBy}</td>
-                  <td className="print__num">{row.amountText}</td>
-                  <td className="print__num">{row.baseText}</td>
+          <TableScroll label={s.expensesTitle}>
+            <table className="print__table print__table--stack">
+              <thead>
+                <tr>
+                  <th scope="col">{s.columnDate}</th>
+                  <th scope="col">{s.columnDescription}</th>
+                  <th scope="col">{s.columnCategory}</th>
+                  <th scope="col">{s.columnPaidBy}</th>
+                  <th scope="col" className="print__num">
+                    {s.columnAmount}
+                  </th>
+                  <th scope="col" className="print__num">
+                    {s.columnBase}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {model.expenses.map((row) => (
+                  <tr key={row.id}>
+                    <td data-label={s.columnDate}>{row.date}</td>
+                    <td data-label={s.columnDescription} className="print__main">
+                      {row.title}
+                      {row.refund ? ` (${s.refund})` : ''}
+                      {row.provisional ? ` (${s.provisional})` : ''}
+                    </td>
+                    <td data-label={s.columnCategory}>{row.category}</td>
+                    <td data-label={s.columnPaidBy}>{row.paidBy}</td>
+                    <td data-label={s.columnAmount} className="print__num">
+                      {row.amountText}
+                    </td>
+                    <td data-label={s.columnBase} className="print__num">
+                      {row.baseText}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         )}
       </section>
 
@@ -151,40 +160,42 @@ export function PrintView() {
         {model.categories.length === 0 ? (
           <p>{s.noExpenses}</p>
         ) : (
-          <table className="print__table">
-            <thead>
-              <tr>
-                <th scope="col">{s.columnCategory}</th>
-                <th scope="col" className="print__num">
-                  {s.columnCount}
-                </th>
-                <th scope="col" className="print__num">
-                  {s.columnAmount}
-                </th>
-                <th scope="col" className="print__num">
-                  {s.columnShare}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {model.categories.map((row, i) => (
-                <tr key={i}>
-                  <th scope="row">{row.name}</th>
-                  <td className="print__num">{row.count}</td>
-                  <td className="print__num">{row.totalText}</td>
-                  <td className="print__num">{row.percentText}</td>
+          <TableScroll label={s.categoriesTitle}>
+            <table className="print__table">
+              <thead>
+                <tr>
+                  <th scope="col">{s.columnCategory}</th>
+                  <th scope="col" className="print__num">
+                    {s.columnCount}
+                  </th>
+                  <th scope="col" className="print__num">
+                    {s.columnAmount}
+                  </th>
+                  <th scope="col" className="print__num">
+                    {s.columnShare}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row">{s.totalRow}</th>
-                <td className="print__num">{model.expenseCount}</td>
-                <td className="print__num">{model.totalText}</td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                {model.categories.map((row, i) => (
+                  <tr key={i}>
+                    <th scope="row">{row.name}</th>
+                    <td className="print__num">{row.count}</td>
+                    <td className="print__num">{row.totalText}</td>
+                    <td className="print__num">{row.percentText}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">{s.totalRow}</th>
+                  <td className="print__num">{model.expenseCount}</td>
+                  <td className="print__num">{model.totalText}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </TableScroll>
         )}
       </section>
     </section>

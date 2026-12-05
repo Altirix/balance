@@ -29,34 +29,6 @@
   width: 100%;
 }
 
-.export__ranges {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.export__range:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.export__range {
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.export__range[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 700;
-}
-
 .export__custom {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -76,7 +48,7 @@
 
 .export__facts dd {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .export__balances {
@@ -109,7 +81,7 @@
 .print__title {
   margin: 0;
   font-size: var(--text-xl);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .print__sub,
@@ -141,12 +113,51 @@
   border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .print__table .print__num {
   text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow screens: each expense is a small stacked block, a label in front of each value. */
+@media screen and (max-width: 520px) {
+  .print__table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .print__table--stack,
+  .print__table--stack tbody {
+    display: block;
+  }
+
+  .print__table--stack tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .print__table--stack td {
+    display: contents;
+  }
+
+  .print__table--stack td::before {
+    content: attr(data-label);
+    padding: var(--space-1) 0;
+    color: var(--color-text-muted);
+  }
+
+  .print__table--stack td > * {
+    min-width: 0;
+  }
 }
 
 .print__list {

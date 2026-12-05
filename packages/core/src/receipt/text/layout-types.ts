@@ -121,7 +121,14 @@ export type ReceiptLayoutWarningCode =
   /** The numbers do not tell whether the prices include the tax. */
   | 'tax_mode_unknown'
   /** A coupon has no item above it. */
-  | 'coupon_unlinked';
+  | 'coupon_unlinked'
+  /**
+   * The printed total was not read (or not readably): it is the total before tax plus the tax,
+   * which the payment or the tax table confirms.
+   */
+  | 'total_derived'
+  /** A code of the tax table was read as a letter no line has; it is the code the lines have. */
+  | 'tax_table_code_repaired';
 
 /** One warning, with the exact numbers. `message` is plain English for the review screen. */
 export interface ReceiptLayoutWarning {

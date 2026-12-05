@@ -72,6 +72,8 @@ describe('photos in the settle up form', () => {
     upload.mockResolvedValue(undefined);
     const router = renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await screen.findByLabelText(g.amountLabel);
+    // Photos sit in an optional disclosure, closed until the member opens it.
+    await userEvent.click(screen.getByText(g.photosToggle));
     await pick();
 
     await screen.findByRole('button', { name: a.section.open(1, 1) });
@@ -135,11 +137,13 @@ describe('photos on a payment in the history', () => {
     upload.mockResolvedValue(undefined);
     renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await userEvent.click(await screen.findByRole('button', { name: g.markPaid }));
-    const paymentRow = async () => {
-      const lines = await screen.findAllByText(/Ben/, { selector: '.payment-row__line' });
-      return lines[0]?.closest('li') as HTMLElement;
-    };
-    await pick('receipt', await paymentRow());
+    // The payment is a compact row. Photos are on the payment itself.
+    await userEvent.click(await screen.findByRole('link', { name: /^Open Ben paid Ana/ }));
+    const detail = async () =>
+      (await screen.findByRole('heading', { name: en.balances.paymentTitle })).closest(
+        'section',
+      ) as HTMLElement;
+    await pick('receipt', await detail());
 
     await waitFor(async () =>
       expect(await outboxTypes()).toEqual(['settlement.created', 'attachment.added']),
@@ -149,13 +153,12 @@ describe('photos on a payment in the history', () => {
       owner_type: 'settlement',
       owner_id: created?.entity_id,
     });
-    // The row may render again when the event is saved, so ask for it anew.
     await waitFor(async () =>
       expect(
-        within(await paymentRow()).getByRole('button', { name: a.section.open(1, 1) }),
+        within(await detail()).getByRole('button', { name: a.section.open(1, 1) }),
       ).toBeVisible(),
     );
-    // Saved photos are not drafts, so no draft note shows on the row.
-    expect(within(await paymentRow()).queryByText(a.section.draftNoteSettlement)).toBeNull();
+    // Saved photos are not drafts, so no draft note shows.
+    expect(within(await detail()).queryByText(a.section.draftNoteSettlement)).toBeNull();
   });
 });

@@ -568,3 +568,71 @@ export function shearGrey(image: GreyImage, slope: number): GreyImage {
   }
   return { width, height, data: out };
 }
+
+/** Height of a band for the local row slope, in text-free terms: pixels of the result. */
+const BAND = 240;
+
+/**
+ * The slope of the printed rows in each band of rows (`band` pixels high, half overlapping),
+ * as one slope for each pixel row, read between the band middles. A receipt that bends or a
+ * photo that is not flat has rows that slope differently at the top and at the bottom.
+ */
+export function rowSlopes(image: GreyImage, band = BAND, max = 0.06): Float64Array {
+  const { width, height } = image;
+  const slopes = new Float64Array(height);
+  if (height <= band) {
+    slopes.fill(deskewAngle(image, max, 49));
+    return slopes;
+  }
+  const step = Math.max(1, Math.floor(band / 2));
+  const mids: number[] = [];
+  const values: number[] = [];
+  for (let y0 = 0; y0 + band <= height || mids.length === 0; y0 += step) {
+    const y1 = Math.min(height, y0 + band);
+    const part: GreyImage = {
+      width,
+      height: y1 - y0,
+      data: image.data.subarray(y0 * width, y1 * width),
+    };
+    mids.push((y0 + y1) / 2);
+    values.push(deskewAngle(part, max, 49));
+    if (y1 === height) break;
+  }
+  // A band with little print gives a poor slope: each slope is the median of it and its
+  // neighbours.
+  const smooth = values.map((_v, i) =>
+    median(values.slice(Math.max(0, i - 1), Math.min(values.length, i + 2))),
+  );
+  for (let y = 0; y < height; y += 1) {
+    let k = 0;
+    while (k + 1 < mids.length && (mids[k + 1] ?? 0) < y) k += 1;
+    const ya = mids[k] ?? 0;
+    const yb = mids[k + 1];
+    const a = smooth[k] ?? 0;
+    if (yb === undefined || y <= ya) {
+      slopes[y] = a;
+      continue;
+    }
+    const t = Math.min(1, (y - ya) / (yb - ya));
+    slopes[y] = a * (1 - t) + (smooth[k + 1] ?? a) * t;
+  }
+  return slopes;
+}
+
+/** Undoes a row slope that changes from row to row (`slopes` has one per row). White fill. */
+export function shearRows(image: GreyImage, slopes: ArrayLike<number>): GreyImage {
+  const { width, height, data } = image;
+  const out = new Uint8Array(width * height).fill(255);
+  for (let y = 0; y < height; y += 1) {
+    const slope = slopes[y] ?? 0;
+    for (let x = 0; x < width; x += 1) {
+      const sy = y + slope * (x - width / 2);
+      const base = Math.floor(sy);
+      const t = sy - base;
+      const a = base >= 0 && base < height ? (data[base * width + x] ?? 255) : 255;
+      const b = base + 1 >= 0 && base + 1 < height ? (data[(base + 1) * width + x] ?? 255) : 255;
+      out[y * width + x] = Math.round(a * (1 - t) + b * t);
+    }
+  }
+  return { width, height, data: out };
+}

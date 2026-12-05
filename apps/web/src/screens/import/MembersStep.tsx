@@ -1,5 +1,6 @@
 import type { ExistingMember, MemberMapping } from '@balance/core';
 import { columnIsEmpty, duplicateColumns, type ImportFile } from '../../features/import';
+import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
 
@@ -44,51 +45,53 @@ export function MembersStep({ file, mapping, existing, onChange }: Props) {
     <section aria-labelledby="import-step-title" className="stack">
       <StepHeading id="import-step-title">{s.title}</StepHeading>
       <p>{s.about}</p>
-      <table className="import__table">
-        <caption className="sr-only">{s.tableLabel}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{s.colName}</th>
-            <th scope="col">{s.colChoice}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {file.members.map((member, index) => {
-            const empty = columnIsEmpty(file, index);
-            return (
-              <tr key={member.index}>
-                <th scope="row" className="import__name">
-                  {member.name}
-                </th>
-                <td>
-                  <select
-                    className="input"
-                    aria-label={s.choiceLabel(member.name)}
-                    aria-invalid={twice.has(index) ? true : undefined}
-                    value={valueOf(mapping[index])}
-                    onChange={(e) => choose(index, e.target.value)}
-                  >
-                    <option value={NEW}>{s.optionNew(member.name)}</option>
-                    {existing.map((m) => {
-                      const owner = taken.get(m.id);
-                      const used = owner !== undefined && owner !== index;
-                      return (
-                        <option key={m.id} value={`${MEMBER_PREFIX}${m.id}`}>
-                          {used ? s.optionTaken(m.name) : m.name}
-                        </option>
-                      );
-                    })}
-                    <option value={SKIP} disabled={!empty}>
-                      {s.optionSkip}
-                    </option>
-                  </select>
-                  {empty ? null : <p className="field__hint">{s.skipDisabled}</p>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <TableScroll label={s.tableLabel}>
+        <table className="import__table">
+          <caption className="sr-only">{s.tableLabel}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{s.colName}</th>
+              <th scope="col">{s.colChoice}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {file.members.map((member, index) => {
+              const empty = columnIsEmpty(file, index);
+              return (
+                <tr key={member.index}>
+                  <th scope="row" className="import__name">
+                    {member.name}
+                  </th>
+                  <td>
+                    <select
+                      className="input"
+                      aria-label={s.choiceLabel(member.name)}
+                      aria-invalid={twice.has(index) ? true : undefined}
+                      value={valueOf(mapping[index])}
+                      onChange={(e) => choose(index, e.target.value)}
+                    >
+                      <option value={NEW}>{s.optionNew(member.name)}</option>
+                      {existing.map((m) => {
+                        const owner = taken.get(m.id);
+                        const used = owner !== undefined && owner !== index;
+                        return (
+                          <option key={m.id} value={`${MEMBER_PREFIX}${m.id}`}>
+                            {used ? s.optionTaken(m.name) : m.name}
+                          </option>
+                        );
+                      })}
+                      <option value={SKIP} disabled={!empty}>
+                        {s.optionSkip}
+                      </option>
+                    </select>
+                    {empty ? null : <p className="field__hint">{s.skipDisabled}</p>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableScroll>
       {twice.size > 0 ? (
         <p role="alert" className="field__error">
           {s.twice}

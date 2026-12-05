@@ -81,8 +81,8 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   await openTab(b.page, 'More');
   await b.page.getByRole('link', { name: 'Members' }).click();
   await b.page.getByRole('button', { name: 'Manage Ana' }).click();
-  await expect(b.page.getByText('You are changing the payment details of Ana.')).toBeVisible();
   await b.page.getByLabel('Monzo.me name').fill('ben-was-here');
+  await expect(b.page.getByText('You are changing the payment details of Ana.')).toBeVisible();
   await b.page.getByRole('button', { name: 'Save payment details' }).click();
   await expect(b.page.getByText('Save these changes to the payment details of Ana?')).toBeVisible();
   await b.page.getByRole('button', { name: 'Yes, change them' }).click();

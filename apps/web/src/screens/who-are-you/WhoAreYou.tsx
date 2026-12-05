@@ -9,7 +9,9 @@ import { formatShortDate } from '../../group/format';
 import { activeMembers, addMeToGroup, loadState, type MemberChoice } from '../../group/local';
 import { nameProblem } from '../../group/name-check';
 import { useGroupSession } from '../../group/session';
+import { ChevronRightIcon } from '../../components/icons';
 import { t } from '../../i18n';
+import { filterByName, FILTER_FROM } from '../members/filter';
 import './who-are-you.css';
 
 /** Route state that Settings sets so a device with a chosen member can pick again. */
@@ -50,6 +52,7 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
   const s = t.screens.whoAreYou;
   useEffect(() => {
@@ -95,9 +98,29 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
       <h1 id="screen-title">{s.title}</h1>
       <p>{s.hint}</p>
 
+      {list && list.members.length > FILTER_FROM ? (
+        <div className="field who__filter">
+          <label className="field__label" htmlFor="who-filter">
+            {s.filterLabel}
+          </label>
+          <input
+            id="who-filter"
+            className="input"
+            type="search"
+            value={query}
+            autoComplete="off"
+            placeholder={s.filterPlaceholder}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      ) : null}
+
       {list ? (
         <ul className="member-list" aria-label={s.listLabel}>
-          {list.members.map((m) => {
+          {(list.members.length > FILTER_FROM
+            ? filterByName(list.members, query, (x) => x.name)
+            : list.members
+          ).map((m) => {
             const since = formatShortDate(m.since, list.today);
             return (
               <li key={m.id}>
@@ -115,14 +138,19 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
                     <span className="member-button__name">{m.name}</span>
                     <span className="member-button__since">{s.memberSince(since)}</span>
                   </span>
-                  <span className="member-button__chevron" aria-hidden="true">
-                    &gt;
-                  </span>
+                  <ChevronRightIcon className="member-button__chevron" />
                 </button>
               </li>
             );
           })}
         </ul>
+      ) : null}
+      {list &&
+      list.members.length > FILTER_FROM &&
+      filterByName(list.members, query, (x) => x.name).length === 0 ? (
+        <p role="status" className="field__hint">
+          {s.filterNone}
+        </p>
       ) : null}
 
       {adding ? (

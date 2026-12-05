@@ -173,9 +173,24 @@ describe('balances screen', () => {
     });
     renderAt('/group');
     expect(await screen.findByText(s.youAreSettled)).toBeInTheDocument();
+    // One positive state, no "Suggested transfers (0)" heading and no empty card.
     expect(screen.getByText(s.settledTitle)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: s.transfersTitle(0) })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Suggested transfers/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: s.settleUp })).not.toBeInTheDocument();
+  });
+
+  it('writes my balance with words and no sign', async () => {
+    await seedBalancesGroup(FLAT);
+    renderAt('/group');
+    const status = (await screen.findByText(s.youOwe)).closest('p') as HTMLElement;
+    expect(status).toHaveTextContent('You owe £40.00');
+  });
+
+  it('writes what I am owed with words and no sign', async () => {
+    await seedBalancesGroup({ ...FLAT, me: 'Ana' });
+    renderAt('/group');
+    const status = (await screen.findByText(s.youAreOwed)).closest('p') as HTMLElement;
+    expect(status).toHaveTextContent('You are owed £80.00');
   });
 
   it('shows the latest expense line', async () => {
@@ -316,6 +331,8 @@ describe('payments', () => {
     const heading = await screen.findByRole('heading', { name: s.paymentsTitle });
     const section = heading.closest('section') as HTMLElement;
     expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£25.00'))).toBeInTheDocument();
+    // A compact row: no photos, Edit or Delete here. They are on the payment.
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
     expect(
       within(section).getByText(formatShortDate('2025-09-03', dateInZone('Europe/London'))),
     ).toBeInTheDocument();
@@ -326,6 +343,7 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£25.00');
+    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
     await user.click(await screen.findByRole('button', { name: s.editLabel(line) }));
     const field = screen.getByLabelText(s.editAmount);
     expect(field).toHaveValue('25.00');
@@ -349,6 +367,7 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£25.00');
+    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
     await user.click(await screen.findByRole('button', { name: s.deleteLabel(line) }));
     expect(await outboxEvents()).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: s.deleteKeep }));
@@ -363,8 +382,141 @@ describe('payments', () => {
       base_version: 1,
       payload: {},
     });
-    expect(await screen.findByText(s.noPayments)).toBeInTheDocument();
+    // Back on the home screen, and with no payments the section is gone.
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: s.paymentsTitle })).not.toBeInTheDocument(),
+    );
     // The transfer is back to the full 40.00.
-    expect(screen.getByRole('link', { name: /Ben pays Ana£40.00/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Ben pays Ana£40.00/ })).toBeInTheDocument();
+  });
+});
+
+/** M1 paid 70.00. M4 (this device) owes 5.00. Eight members, so lists collapse. */
+const BIG: SeedOptions = {
+  names: ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8'],
+  me: 'M4',
+  expenses: [
+    {
+      title: 'Cabin',
+      payers: { M1: 7000 },
+      shares: { M2: 1000, M3: 2000, M4: 500, M5: 500, M6: 1500, M7: 1000, M8: 500 },
+    },
+  ],
+};
+
+describe('big groups', () => {
+  it('shows the five largest balances, the rest behind Show all', async () => {
+    await seedBalancesGroup(BIG);
+    const user = userEvent.setup();
+    renderAt('/group');
+    const heading = await screen.findByRole('heading', { name: s.balancesIn('GBP') });
+    const section = heading.closest('section') as HTMLElement;
+    const names = () =>
+      within(section)
+        .getAllByRole('listitem')
+        .map((row) => row.querySelector('.balance-row__name')?.textContent);
+    expect(names()).toEqual(['M1', 'M3', 'M6', 'M2', 'M7']);
+    await user.click(within(section).getByRole('button', { name: s.showAll(8) }));
+    expect(names()).toEqual(['M1', 'M3', 'M6', 'M2', 'M7', 'M4 (you)', 'M5', 'M8']);
+    await user.click(within(section).getByRole('button', { name: s.showFewer }));
+    expect(names()).toHaveLength(5);
+  });
+
+  it('puts my transfers first and the others behind Show all', async () => {
+    await seedBalancesGroup(BIG);
+    const user = userEvent.setup();
+    renderAt('/group');
+    const heading = await screen.findByRole('heading', { name: s.transfersTitle(7) });
+    const section = heading.closest('section') as HTMLElement;
+    // Your balance, then your transfers, then everyone's balances.
+    const balances = screen.getByRole('heading', { name: s.balancesIn('GBP') });
+    expect(
+      heading.compareDocumentPosition(balances) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(section).getAllByRole('link', { name: /pays/ })).toHaveLength(1);
+    expect(within(section).getByRole('link', { name: /M4 pays M1/ })).toBeInTheDocument();
+    await user.click(within(section).getByRole('button', { name: s.showAll(7) }));
+    expect(within(section).getAllByRole('link', { name: /pays/ })).toHaveLength(7);
+  });
+
+  it('shows no Show all button for a group of five or fewer', async () => {
+    await seedBalancesGroup(SECTION_7_5);
+    renderAt('/group');
+    await screen.findByRole('heading', { name: s.transfersTitle(3) });
+    expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /pays/ })).toHaveLength(3);
+  });
+});
+
+describe('payments list', () => {
+  const settlements = ['01', '02', '03', '04', '05'].map((day) => ({
+    from: 'Ben',
+    to: 'Ana',
+    amount: 100 * Number(day),
+    date: `2025-09-${day}`,
+  }));
+
+  it('shows the latest three and a link to all payments', async () => {
+    await seedBalancesGroup({ ...FLAT, settlements });
+    const user = userEvent.setup();
+    renderAt('/group');
+    const heading = await screen.findByRole('heading', { name: s.paymentsTitle });
+    const section = heading.closest('section') as HTMLElement;
+    expect(within(section).getAllByRole('link', { name: /^Open/ })).toHaveLength(3);
+    expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£5.00'))).toBeInTheDocument();
+    await user.click(within(section).getByRole('link', { name: s.allPayments(5) }));
+    const all = (await screen.findByRole('heading', { name: s.paymentsTitle, level: 1 })).closest(
+      'section',
+    ) as HTMLElement;
+    expect(within(all).getAllByRole('link', { name: /^Open/ })).toHaveLength(5);
+  });
+
+  it('has no All payments link for three payments or fewer', async () => {
+    await seedBalancesGroup({ ...FLAT, settlements: settlements.slice(0, 3) });
+    renderAt('/group');
+    await screen.findByRole('heading', { name: s.paymentsTitle });
+    expect(screen.queryByRole('link', { name: /^All payments/ })).not.toBeInTheDocument();
+  });
+
+  it('opens one payment and goes back to the list it came from', async () => {
+    await seedBalancesGroup({ ...FLAT, settlements });
+    const user = userEvent.setup();
+    renderAt('/group?payments=all');
+    await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana £1.00/ }));
+    expect(await screen.findByRole('heading', { name: s.paymentTitle })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: s.paymentsBack }));
+    expect(
+      await screen.findByRole('heading', { name: s.paymentsTitle, level: 1 }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('settle up when everyone is settled', () => {
+  it('shows one positive state and a link to payments, with no form', async () => {
+    await seedBalancesGroup({
+      ...FLAT,
+      settlements: [
+        { from: 'Ben', to: 'Ana', amount: 4000 },
+        { from: 'Chloe', to: 'Ana', amount: 4000 },
+      ],
+    });
+    renderAt('/group/settle');
+    expect(await screen.findByText(g.settledTitle)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: g.viewPayments })).toHaveAttribute(
+      'href',
+      '/group?payments=all',
+    );
+    expect(screen.queryByRole('button', { name: g.markPaid })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(g.amountLabel)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: g.back })).toHaveAttribute('href', '/group');
+  });
+
+  it('has a back control and an action bar on the form', async () => {
+    await seedBalancesGroup(FLAT);
+    renderAt('/group/settle');
+    await screen.findByLabelText(g.amountLabel);
+    expect(screen.getByRole('link', { name: g.back })).toHaveAttribute('href', '/group');
+    const bar = screen.getByRole('button', { name: g.markPaid }).closest('.form-actions');
+    expect(bar).not.toBeNull();
   });
 });

@@ -9,31 +9,6 @@
   font-size: var(--text-lg);
 }
 
-.summary__ranges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.summary__range {
-  flex: 1 1 auto;
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.summary__range[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 700;
-}
-
 .summary__custom {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -71,7 +46,52 @@
 }
 
 .chart--months {
-  max-width: 100%;
+  display: block;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.chart__month {
+  cursor: pointer;
+}
+
+.chart__hit {
+  fill: transparent;
+}
+
+.chart__month:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.chart__label--year {
+  font-weight: 700;
+}
+
+.summary__figure {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.summary__picked {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.chart-legend__item {
+  display: inline-flex;
+  align-items: center;
 }
 
 .chart__track {
@@ -123,7 +143,13 @@
   padding: var(--space-2);
   border-bottom: 1px solid var(--color-border);
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* Amounts and percents stay on one line. */
+.summary-table td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-table th:first-child,
@@ -144,6 +170,12 @@
   display: flex;
   align-items: center;
   cursor: pointer;
+}
+
+.budget__heading {
+  display: inline;
+  margin: 0;
+  font-size: var(--text-md);
 }
 
 /* Monthly budget (F15-A4). The bar has words beside it, so colour is never the only signal. */
@@ -168,7 +200,7 @@
 .budget-line__numbers,
 .budget-line__state {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .budget-line__name {

@@ -45,6 +45,11 @@ async function manage(name: string) {
   await userEvent.click(await screen.findByRole('button', { name: m.manage(name) }));
 }
 
+/** The add form is closed until "Add a member" at the top is pressed. */
+async function openAdd() {
+  await userEvent.click(await screen.findByRole('button', { name: m.add.open }));
+}
+
 function setDate(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
@@ -65,6 +70,7 @@ describe('members screen', () => {
   it('adds a member who moves in on a chosen date', async () => {
     await seedFlat();
     renderMembers();
+    await openAdd();
     await userEvent.type(await screen.findByLabelText(m.add.name), 'Dan');
     setDate(m.add.moveIn, '2025-11-16');
     await userEvent.click(screen.getByRole('button', { name: m.add.submit }));
@@ -85,6 +91,7 @@ describe('members screen', () => {
   it('refuses an empty name and a name that a member already has', async () => {
     await seedFlat();
     renderMembers();
+    await openAdd();
     await userEvent.click(await screen.findByRole('button', { name: m.add.submit }));
     const field = screen.getByLabelText(m.add.name);
     expect(field).toHaveAttribute('aria-invalid', 'true');
@@ -243,5 +250,74 @@ describe('members screen', () => {
     });
     await manage('Chloe');
     expect(screen.queryByLabelText(m.detail.editLeaveLabel)).toBeNull();
+  });
+});
+
+describe('a big roster', () => {
+  const names = Array.from({ length: 14 }, (_, i) => `Member${String(i + 1).padStart(2, '0')}`);
+
+  it('opens a member with one tap on the row and keeps Add a member at the top', async () => {
+    await seedFlat();
+    renderMembers();
+    const add = await screen.findByRole('button', { name: m.add.open });
+    const list = screen.getByRole('list', { name: m.listLabel });
+    expect(add.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The row is the button: no second Manage button inside it.
+    const row = within(list).getAllByRole('listitem')[1]!;
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByLabelText(m.filterLabel)).not.toBeInTheDocument();
+  });
+
+  it('filters by name when there are more than twelve members', async () => {
+    await seedBalancesGroup({ names });
+    renderMembers();
+    const filter = await screen.findByLabelText(m.filterLabel);
+    const list = screen.getByRole('list', { name: m.listLabel });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(14);
+    await userEvent.type(filter, ' member1 ');
+    // Member10 to Member14, and Member01 does not match.
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    await userEvent.clear(filter);
+    await userEvent.type(filter, 'nobody');
+    expect(within(list).queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByText(m.filterNone)).toBeVisible();
+  });
+
+  it('has no filter for twelve members', async () => {
+    await seedBalancesGroup({ names: names.slice(0, 12) });
+    renderMembers();
+    await screen.findByRole('button', { name: m.add.open });
+    expect(screen.queryByLabelText(m.filterLabel)).not.toBeInTheDocument();
+  });
+});
+
+describe('Who are you with a big group', () => {
+  const names = Array.from({ length: 14 }, (_, i) => `Member${String(i + 1).padStart(2, '0')}`);
+  const w = en.screens.whoAreYou;
+
+  function renderWho() {
+    const router = createMemoryRouter(routes, {
+      initialEntries: [{ pathname: '/who', state: { change: true } }],
+    });
+    render(<App router={router} />);
+  }
+
+  it('filters the member list by name, and shows the chevron icon, not a ">"', async () => {
+    await seedBalancesGroup({ names });
+    renderWho();
+    const filter = await screen.findByLabelText(w.filterLabel);
+    const list = screen.getByRole('list', { name: w.listLabel });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(14);
+    expect(list).not.toHaveTextContent('>');
+    expect(list.querySelector('svg.member-button__chevron')).not.toBeNull();
+    await userEvent.type(filter, 'member07');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('has no filter for a small group', async () => {
+    await seedBalancesGroup({ names: names.slice(0, 3) });
+    renderWho();
+    await screen.findByRole('list', { name: w.listLabel });
+    expect(screen.queryByLabelText(w.filterLabel)).not.toBeInTheDocument();
   });
 });

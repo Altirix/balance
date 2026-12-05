@@ -1,6 +1,9 @@
 /** Strings of the monthly budget (F15-A4) on the Summaries screen. Merged as `budget`. */
 export const budget = {
   heading: 'Budget',
+  /** Closed section line: "Budgets (10), 2 over". */
+  summaryLine: (count: number, over: number) =>
+    count === 0 ? 'Budget' : `Budgets (${count})${over > 0 ? `, ${over} over` : ''}`,
   intro: 'One budget applies to every month.',
   needMonth: 'Choose This month or Last month to compare spending with the budget.',
   none: 'No budget set.',

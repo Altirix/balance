@@ -137,7 +137,7 @@ const KEYWORD_START_WORDS = 3;
 /** Folded words this long (keyword and label) may differ by one letter. */
 const FUZZY_MIN_LENGTH = 6;
 
-function wordMatches(keyword: string, word: string): boolean {
+export function wordMatches(keyword: string, word: string): boolean {
   if (keyword === word) return true;
   return (
     keyword.length >= FUZZY_MIN_LENGTH &&

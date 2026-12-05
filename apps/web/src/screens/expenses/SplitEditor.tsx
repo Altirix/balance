@@ -135,15 +135,15 @@ export function SplitEditor(props: SplitEditorProps) {
   const statusText = idle
     ? s.itemStart
     : (problem ??
-    (evaluation.balance.unit === 'percent'
-      ? s.balancedPercent
-      : evaluation.method === 'exact' && total !== null
-        ? s.balancedExact(formatAmount(total, currency))
-        : evaluation.method === 'equal'
-          ? s.balancedEqual(draft.included.length)
-          : evaluation.method === 'item' && evaluation.receiptTotal !== null
-            ? t.expenses.items.receiptBalanced
-            : s.balancedWeight));
+      (evaluation.balance.unit === 'percent'
+        ? s.balancedPercent
+        : evaluation.method === 'exact' && total !== null
+          ? s.balancedExact(formatAmount(total, currency))
+          : evaluation.method === 'equal'
+            ? s.balancedEqual(draft.included.length)
+            : evaluation.method === 'item' && evaluation.receiptTotal !== null
+              ? t.expenses.items.receiptBalanced
+              : s.balancedWeight));
   const balanced = problem === null && !idle;
 
   return (
@@ -304,20 +304,20 @@ export function SplitEditor(props: SplitEditorProps) {
       </div>
 
       <div className="split-bar">
-      <div
-        id="split-status"
-        role="status"
-        aria-label={s.totalCheck}
-        className={`totals-bar${idle ? ' totals-bar--idle' : balanced ? ' totals-bar--ok' : ' totals-bar--bad'}`}
-      >
-        <span className="totals-bar__icon" aria-hidden="true">
-          {idle ? 'i' : balanced ? '✓' : '!'}
-        </span>
-        <span>
-          {balanced ? `${s.balanced}. ` : ''}
-          {statusText}
-        </span>
-      </div>
+        <div
+          id="split-status"
+          role="status"
+          aria-label={s.totalCheck}
+          className={`totals-bar${idle ? ' totals-bar--idle' : balanced ? ' totals-bar--ok' : ' totals-bar--bad'}`}
+        >
+          <span className="totals-bar__icon" aria-hidden="true">
+            {idle ? 'i' : balanced ? '✓' : '!'}
+          </span>
+          <span>
+            {balanced ? `${s.balanced}. ` : ''}
+            {statusText}
+          </span>
+        </div>
 
         <div className="split-actions__main">
           <button type="button" className="button button--secondary" onClick={props.onCancel}>

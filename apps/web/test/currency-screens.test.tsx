@@ -295,6 +295,7 @@ describe('expense form in another currency', () => {
     const ana = screen.getByLabelText(e.form.payers.amountLabel('Ana'));
     await user.clear(ana);
     await user.type(ana, '30');
+    await user.click(screen.getByRole('checkbox', { name: e.form.payers.include('Ben') }));
     await user.type(screen.getByLabelText(e.form.payers.amountLabel('Ben')), '10');
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));

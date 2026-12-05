@@ -103,9 +103,7 @@ export function PayersField(props: PayersFieldProps) {
       <p className="payers__strip-label" id="expense-payers-pick">
         {p.pick}
       </p>
-      {tools ? (
-        <MemberTools query={query} onQuery={setQuery} total={members.length} />
-      ) : null}
+      {tools ? <MemberTools query={query} onQuery={setQuery} total={members.length} /> : null}
       <div role="group" aria-labelledby="expense-payers-pick" className="chip-strip">
         {strip.map((m) => (
           <label key={m.id} className="chip chip--choice" title={m.name}>
