@@ -15,6 +15,12 @@ export {
   type PrepareOptions,
   type PreparedReceiptImage,
 } from './image';
+export {
+  layoutScanDraft,
+  type LayoutReading,
+  type LayoutScanDraft,
+  type LayoutScanDraftOptions,
+} from './scan-draft';
 export { checkReceiptLayout, linkLayoutCoupons, type LayoutCheckOptions } from './checks';
 export type {
   MergedReceipt,

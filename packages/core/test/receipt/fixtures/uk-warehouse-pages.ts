@@ -73,7 +73,8 @@ export function printedRows(truth: Truth = TRUTH): PrintedRow[] {
       right: `${money(line.lineMinor)}${line.lineMinor < 0 ? '-' : ' '}${line.taxCode}`,
     });
     for (const m of truth.markers) {
-      if (m.afterLine === i) rows.push({ key: `m${i}`, left: `**********${m.text}**********`, right: '' });
+      if (m.afterLine === i)
+        rows.push({ key: `m${i}`, left: `**********${m.text}**********`, right: '' });
     }
   });
   const t = truth.totals;
@@ -229,7 +230,12 @@ export function syntheticPages(truth: Truth = TRUTH): OcrPage[] {
         lines.push({
           text: right,
           confidence: conf,
-          bbox: { x0: 640 + jitter(), y0: y + jitter(), x1: 640 + right.length * 18, y1: y + height },
+          bbox: {
+            x0: 640 + jitter(),
+            y0: y + jitter(),
+            x1: 640 + right.length * 18,
+            y1: y + height,
+          },
         });
       }
       y += 44 + Math.round(random() * 4);

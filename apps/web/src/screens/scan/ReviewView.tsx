@@ -11,19 +11,26 @@ import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { baseTotalOf } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { selectableMembers } from '../../features/expenses/members';
 import { newPayersDraft, type PayersDraft } from '../../features/expenses/payers-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { receiptAssignPath, SCAN_QUANTITY_TEXT_LENGTH } from '../../features/scan/constants';
 import {
+  LIVE_TAX_WARNINGS,
+  addTaxGroup,
   applyTotalFix,
   canAddLine,
+  canAddTaxGroup,
   deleteLine,
+  deleteTaxGroup,
   editLine,
+  editTaxGroup,
   evaluateReview,
   newLine,
+  nextTaxCode,
   startSeveralPayers,
+  taxCodesOf,
   warningPlace,
   type FieldIssue,
   type ReviewLine,
@@ -32,7 +39,14 @@ import {
 } from '../../features/scan/review';
 import { saveReceipt, ScanSaveError } from '../../features/scan/save';
 import { t } from '../../i18n';
-import { amountMessageFor, lineWarningText, structureMessage, warningText } from './review-text';
+import {
+  amountMessageFor,
+  checkTexts,
+  groupIssueText,
+  lineWarningText,
+  structureMessage,
+  warningText,
+} from './review-text';
 import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
@@ -53,6 +67,8 @@ const IDS = {
   service: 'scan-service',
   tip: 'scan-tip',
   addLine: 'scan-add-line',
+  taxTable: 'scan-tax-table',
+  addTaxGroup: 'scan-add-tax-group',
 } as const;
 
 interface ReviewViewProps {
@@ -78,7 +94,10 @@ function Warnings({
   place: WarningPlace;
   currency: string;
 }) {
-  const shown = items.filter((w) => warningPlace(w) === place);
+  // The tax and count checks are run again on every edit and shown from there.
+  const shown = items.filter(
+    (w) => warningPlace(w) === place && !(LIVE_TAX_WARNINGS as readonly string[]).includes(w.code),
+  );
   if (shown.length === 0) return null;
   return (
     <ul className="scan-warnings">
@@ -111,6 +130,8 @@ export function ReviewView({
   const [fixNote, setFixNote] = useState<string | null>(null);
   const [manual, setManual] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
+  // Null until the person opens or closes the tax table. Then it opens by itself when a check fails.
+  const [taxOpen, setTaxOpen] = useState<boolean | null>(null);
 
   const baseCurrency = ctx.currency;
   const { currency } = state;
@@ -121,7 +142,17 @@ export function ReviewView({
     () => evaluateReview(state, { groupMemberIds }),
     [state, groupMemberIds],
   );
-  const { check, computed } = evaluation;
+  const { check, computed, totals } = evaluation;
+  const codes = taxCodesOf(state);
+  const taxRowWarnings = evaluation.taxWarnings.filter((w) => w.code.startsWith('tax_'));
+  const countWarnings = evaluation.taxWarnings.filter((w) => !w.code.startsWith('tax_'));
+  const taxHasIssue = taxRowWarnings.length > 0 || Object.keys(evaluation.groupIssues).length > 0;
+  const allAgree = check?.kind !== 'mismatch' && evaluation.taxWarnings.length === 0;
+  const facts = {
+    items: totals?.itemCount ?? 0,
+    printedItems: state.printedItemCount,
+    savings: (totals?.coupons ?? 0) + (totals?.discount ?? 0),
+  };
   const today = dateInZone(ctx.timeZone);
   const rate = useDraftRate({ date: state.date, currency, baseCurrency, manual });
   const rateReady = rate.status === 'ready' ? rate : null;
@@ -314,10 +345,53 @@ export function ReviewView({
               const issue = evaluation.lineIssues[line.key];
               const base = `scan-line-${line.key}`;
               const priceError = issueText(issue?.price, 'price');
+              const couponIssue = issue?.coupon;
+              const couponError =
+                couponIssue === undefined
+                  ? null
+                  : couponIssue === true
+                    ? r.couponTooBig
+                    : r.couponInvalid;
+              const isItem = line.kind === 'item';
+              const showChip = isItem && (codes.length > 0 || line.taxCode !== '');
               return (
                 <li key={line.key} className="scan-line" data-kind={line.kind}>
-                  <div className="scan-line__head">
-                    <span className="scan-line__label">{lineLabel(line, i + 1)}</span>
+                  <div className="scan-line__main">
+                    {isItem ? (
+                      <span className="sr-only">{lineLabel(line, i + 1)}</span>
+                    ) : (
+                      <span className="scan-line__label">{lineLabel(line, i + 1)}</span>
+                    )}
+                    <div className="field scan-line__name">
+                      <label className="sr-only" htmlFor={`${base}-name`}>
+                        {r.itemName}
+                      </label>
+                      <input
+                        id={`${base}-name`}
+                        className="input"
+                        value={line.name}
+                        placeholder={r.itemName}
+                        maxLength={MAX_ITEM_LABEL_LENGTH}
+                        autoComplete="off"
+                        onChange={(e) =>
+                          onChange((s) => editLine(s, line.key, { name: e.target.value }))
+                        }
+                        aria-invalid={issue?.name ? true : undefined}
+                        aria-describedby={issue?.name ? `${base}-name-error` : undefined}
+                      />
+                    </div>
+                    <div className="scan-line__price">
+                      <MoneyField
+                        id={`${base}-price`}
+                        label={r.itemPrice}
+                        hideLabel
+                        unit={currency}
+                        value={line.price}
+                        onChange={(price) => onChange((s) => editLine(s, line.key, { price }))}
+                        error={priceError}
+                        hint={line.kind === 'discount' ? r.discountHint : undefined}
+                      />
+                    </div>
                     <button
                       type="button"
                       className="button button--secondary scan-line__delete"
@@ -330,37 +404,37 @@ export function ReviewView({
                       {'×'}
                     </button>
                   </div>
-                  <div className="field">
-                    <label className="field__label" htmlFor={`${base}-name`}>
-                      {r.itemName}
-                    </label>
-                    <input
-                      id={`${base}-name`}
-                      className="input"
-                      value={line.name}
-                      maxLength={MAX_ITEM_LABEL_LENGTH}
-                      autoComplete="off"
-                      onChange={(e) =>
-                        onChange((s) => editLine(s, line.key, { name: e.target.value }))
-                      }
-                      aria-invalid={issue?.name ? true : undefined}
-                      aria-describedby={issue?.name ? `${base}-name-error` : undefined}
-                    />
-                    {issue?.name ? (
-                      <p id={`${base}-name-error`} className="field__error">
-                        {r.nameInvalid}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="scan-line__numbers">
-                    {line.kind === 'item' ? (
-                      <div className="field scan-line__qty">
-                        <label className="field__label" htmlFor={`${base}-qty`}>
-                          {r.itemQuantity}
-                        </label>
+                  {issue?.name ? (
+                    <p id={`${base}-name-error`} className="field__error">
+                      {r.nameInvalid}
+                    </p>
+                  ) : null}
+                  {isItem ? (
+                    <div className="scan-line__meta">
+                      {showChip ? (
+                        <button
+                          type="button"
+                          className="chip scan-chip"
+                          data-code={line.taxCode === '' ? 'none' : line.taxCode}
+                          aria-label={r.taxChipLabel(
+                            lineName(line),
+                            line.taxCode === '' ? null : line.taxCode,
+                          )}
+                          title={r.taxChipTitle}
+                          onClick={() =>
+                            onChange((s) =>
+                              editLine(s, line.key, { taxCode: nextTaxCode(s, line.taxCode) }),
+                            )
+                          }
+                        >
+                          {line.taxCode === '' ? '-' : line.taxCode}
+                        </button>
+                      ) : null}
+                      <span className="scan-line__tag">
+                        <label htmlFor={`${base}-qty`}>{r.itemQuantity}</label>
                         <input
                           id={`${base}-qty`}
-                          className="input"
+                          className="input scan-line__qty"
                           inputMode="numeric"
                           autoComplete="off"
                           maxLength={SCAN_QUANTITY_TEXT_LENGTH}
@@ -375,20 +449,21 @@ export function ReviewView({
                           aria-invalid={issue?.quantity ? true : undefined}
                           aria-describedby={issue?.quantity ? `${base}-qty-error` : undefined}
                         />
-                      </div>
-                    ) : null}
-                    <div className="scan-line__price">
-                      <MoneyField
-                        id={`${base}-price`}
-                        label={r.itemPrice}
-                        unit={currency}
-                        value={line.price}
-                        onChange={(price) => onChange((s) => editLine(s, line.key, { price }))}
-                        error={priceError}
-                        hint={line.kind === 'discount' ? r.discountHint : undefined}
-                      />
+                      </span>
+                      <span className="scan-line__tag scan-line__coupon">
+                        <span aria-hidden="true">{r.itemCoupon}</span>
+                        <MoneyField
+                          id={`${base}-coupon`}
+                          label={r.itemCoupon}
+                          hideLabel
+                          unit=""
+                          value={line.coupon}
+                          onChange={(coupon) => onChange((s) => editLine(s, line.key, { coupon }))}
+                          error={couponError}
+                        />
+                      </span>
                     </div>
-                  </div>
+                  ) : null}
                   {issue?.quantity ? (
                     <p id={`${base}-qty-error`} className="field__error">
                       {r.quantityInvalid}
@@ -455,6 +530,135 @@ export function ReviewView({
             checked={state.taxIncluded}
             onChange={(taxIncluded) => set({ taxIncluded })}
           />
+          <p className="field__hint" data-testid="scan-tax-mode">
+            {state.taxIncluded ? r.taxModeIncluded : r.taxModeOnTop}
+          </p>
+          <details
+            className="scan-tax"
+            data-testid="scan-tax"
+            open={taxOpen ?? taxHasIssue}
+            onToggle={(e) => setTaxOpen(e.currentTarget.open)}
+          >
+            <summary className="scan-tax__summary">
+              {r.taxTable}: {r.taxTableSummary(state.taxGroups.length, !taxHasIssue)}
+            </summary>
+            <div className="stack">
+              <p className="field__hint">{r.taxTableHint}</p>
+              {state.taxGroups.length > 0 ? (
+                <ul className="scan-groups" id={IDS.taxTable} aria-label={r.taxTable}>
+                  <li className="scan-group scan-group__head" aria-hidden="true">
+                    <span>{r.taxGroupCode}</span>
+                    <span>{r.taxGroupRate}</span>
+                    <span>{r.taxGroupTax}</span>
+                    <span />
+                  </li>
+                  {state.taxGroups.map((g, n) => {
+                    const gi = evaluation.groupIssues[g.key];
+                    const row = totals?.groups.find((x) => x.code === g.code);
+                    const lineCount = state.lines.filter(
+                      (l) => g.code !== '' && l.taxCode === g.code,
+                    ).length;
+                    const gid = `scan-group-${g.key}`;
+                    return (
+                      <li key={g.key} className="scan-group">
+                        <div className="scan-group__row">
+                          <input
+                            id={`${gid}-code`}
+                            className="input scan-group__code"
+                            value={g.code}
+                            maxLength={4}
+                            autoCapitalize="characters"
+                            autoComplete="off"
+                            aria-label={r.taxGroupCodeFor(n + 1)}
+                            aria-invalid={gi?.code ? true : undefined}
+                            onChange={(e) =>
+                              onChange((s) => editTaxGroup(s, g.key, { code: e.target.value }))
+                            }
+                          />
+                          <input
+                            id={`${gid}-rate`}
+                            className="input scan-group__rate"
+                            inputMode="decimal"
+                            value={g.rate}
+                            maxLength={8}
+                            autoComplete="off"
+                            aria-label={r.taxGroupRateFor(n + 1)}
+                            aria-invalid={gi?.rate ? true : undefined}
+                            onChange={(e) =>
+                              onChange((s) =>
+                                editTaxGroup(s, g.key, {
+                                  rate: e.target.value.replace(/[^0-9.,]/g, ''),
+                                }),
+                              )
+                            }
+                          />
+                          <MoneyField
+                            id={`${gid}-tax`}
+                            label={r.taxGroupTaxFor(n + 1)}
+                            hideLabel
+                            unit=""
+                            value={g.tax}
+                            onChange={(tax) => onChange((s) => editTaxGroup(s, g.key, { tax }))}
+                            error={gi?.tax ? groupIssueText('tax', gi.tax, currency) : null}
+                          />
+                          <button
+                            type="button"
+                            className="button button--secondary scan-line__delete"
+                            aria-label={r.deleteTaxGroup(g.code)}
+                            onClick={() => {
+                              onChange((s) => deleteTaxGroup(s, g.key));
+                              document.getElementById(IDS.addTaxGroup)?.focus();
+                            }}
+                          >
+                            {'×'}
+                          </button>
+                        </div>
+                        {row !== undefined ? (
+                          <p className="field__hint scan-group__net">
+                            {r.taxGroupNet(formatAmount(row.net, currency), lineCount)}
+                          </p>
+                        ) : null}
+                        {gi?.code ? (
+                          <p className="field__error">
+                            {groupIssueText('code', undefined, currency)}
+                          </p>
+                        ) : null}
+                        {gi?.rate ? (
+                          <p className="field__error">
+                            {groupIssueText('rate', undefined, currency)}
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+              {totals !== null && totals.groups.length > 0 ? (
+                <p className="field__hint" data-testid="scan-untyped-tax">
+                  {r.untypedTax(
+                    formatAmount(
+                      totals.tax - totals.groups.reduce((n, g) => n + g.tax, 0),
+                      currency,
+                    ),
+                  )}
+                </p>
+              ) : null}
+              {canAddTaxGroup(state) ? (
+                <div className="button-row">
+                  <button
+                    id={IDS.addTaxGroup}
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() => onChange((s) => addTaxGroup(s))}
+                  >
+                    {r.addTaxGroup}
+                  </button>
+                </div>
+              ) : (
+                <p className="field__hint">{r.maxTaxGroups}</p>
+              )}
+            </div>
+          </details>
           <MoneyField
             id={IDS.service}
             label={r.service}
@@ -479,6 +683,48 @@ export function ReviewView({
           <h2 id="scan-total-title" className="card__title">
             {r.sectionTotal}
           </h2>
+          {totals !== null ? (
+            <ul className="scan-totals" aria-label={r.totalsHeading} data-testid="scan-totals">
+              <li className="scan-totals__row">
+                <span>{r.totalsItems(totals.itemCount)}</span>
+                <span>{formatAmount(totals.items, currency)}</span>
+              </li>
+              {totals.coupons > 0 ? (
+                <li className="scan-totals__row">
+                  <span>{r.totalsCoupons}</span>
+                  <span>{formatDeduction(totals.coupons, currency)}</span>
+                </li>
+              ) : null}
+              {totals.discount > 0 ? (
+                <li className="scan-totals__row">
+                  <span>{r.totalsDiscount}</span>
+                  <span>{formatDeduction(totals.discount, currency)}</span>
+                </li>
+              ) : null}
+              {totals.tax > 0 ? (
+                <li className="scan-totals__row">
+                  <span>{totals.taxIncluded ? r.totalsTaxIncluded : r.totalsTaxOnTop}</span>
+                  <span>{formatAmount(totals.tax, currency)}</span>
+                </li>
+              ) : null}
+              {totals.service > 0 ? (
+                <li className="scan-totals__row">
+                  <span>{r.totalsService}</span>
+                  <span>{formatAmount(totals.service, currency)}</span>
+                </li>
+              ) : null}
+              {totals.tip > 0 ? (
+                <li className="scan-totals__row">
+                  <span>{r.totalsTip}</span>
+                  <span>{formatAmount(totals.tip, currency)}</span>
+                </li>
+              ) : null}
+              <li className="scan-totals__row scan-totals__row--total">
+                <span>{r.totalsToPay}</span>
+                <span>{formatAmount(totals.toPay, currency)}</span>
+              </li>
+            </ul>
+          ) : null}
           <MoneyField
             id={IDS.total}
             label={r.total}
@@ -515,6 +761,23 @@ export function ReviewView({
           </div>
           {check !== null ? (
             <p className="field__hint">{r.linesSum(formatAmount(check.computed, currency))}</p>
+          ) : null}
+          {check?.kind === 'match' && allAgree ? (
+            <p role="status" className="field__hint scan-agree" data-testid="scan-checks">
+              {r.checksAgree}
+            </p>
+          ) : null}
+          {evaluation.taxWarnings.length > 0 ? (
+            <div className="stack" data-testid="scan-checks">
+              <p className="field__hint">{r.checksOff}</p>
+              <ul className="scan-warnings">
+                {evaluation.taxWarnings.map((w, i) => (
+                  <li key={`${w.code}-${w.tax_code ?? ''}-${i}`} className="scan-warning">
+                    {checkTexts(w, currency, facts).join(' ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
           {check?.kind === 'mismatch' ? (
             <div className="stack">

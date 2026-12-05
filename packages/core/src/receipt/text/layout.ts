@@ -6,12 +6,7 @@ import { parseAmountWord } from './amount';
 import { cleanName } from './clean';
 import type { ReceiptLayoutWords } from './locale';
 import { localeTable } from './locale';
-import type {
-  ReceiptLayoutPage,
-  LayoutLine,
-  LayoutTotals,
-  LayoutTaxGroup,
-} from './layout-types';
+import type { ReceiptLayoutPage, LayoutLine, LayoutTotals, LayoutTaxGroup } from './layout-types';
 import { buildRows, readSource, type Row } from './rows';
 import type { OcrPage, ReceiptTextOptions } from './types';
 import { digitCount, foldWords, letterCount, splitWords } from './words';
@@ -158,7 +153,11 @@ interface PriceWord {
  * Reads one word as a price with an optional trailing minus and tax code: `8.99`, `8.99Z`,
  * `4.50-Z`, `4.50-`, and the OCR forms `4.50-7` and `5.99.7` (a Z read as 7). Null otherwise.
  */
-export function readPriceWord(word: string, exponent: number, marks: readonly string[]): PriceWord | null {
+export function readPriceWord(
+  word: string,
+  exponent: number,
+  marks: readonly string[],
+): PriceWord | null {
   if (word.length === 0 || word.length > 24) return null;
   let s = word;
   let code: string | null = null;
@@ -224,7 +223,10 @@ function isPunctuation(word: string): boolean {
 }
 
 /** A quantity word: `1x`, `Ix`, `2X`, or a count followed by an `x` word. */
-function quantityAt(words: readonly string[], at: number): { quantity: number; width: number } | null {
+function quantityAt(
+  words: readonly string[],
+  at: number,
+): { quantity: number; width: number } | null {
   const w = words[at] ?? '';
   const next = words[at + 1] ?? '';
   const count = (text: string): number | null => {
@@ -300,7 +302,8 @@ function masked(text: string): boolean {
 
 /** Name text of a name row: junk words at the edges dropped, cleaned. Empty when unsafe. */
 function nameText(text: string): string {
-  if (longestDigitRun(text) > MAX_NAME_DIGIT_RUN || digitCount(text) > MAX_NAME_DIGIT_RUN) return '';
+  if (longestDigitRun(text) > MAX_NAME_DIGIT_RUN || digitCount(text) > MAX_NAME_DIGIT_RUN)
+    return '';
   if (masked(text)) return '';
   const words = text.split(' ').filter((w) => w !== '');
   let upper = 0;
@@ -383,7 +386,11 @@ function near(a: number, values: readonly number[], slack: number): boolean {
 }
 
 /** A tax table row: a code, a rate, and the amounts after it. */
-function taxRow(words: readonly string[], exponent: number, marks: readonly string[]): LayoutTaxGroup | null {
+function taxRow(
+  words: readonly string[],
+  exponent: number,
+  marks: readonly string[],
+): LayoutTaxGroup | null {
   let pct = -1;
   let rate: number | null = null;
   for (let i = 0; i < words.length; i += 1) {
@@ -456,11 +463,7 @@ function countIn(words: readonly string[]): number | null {
 }
 
 /** Reads one row. `inTable` is true after a tax table header. */
-export function readLayoutRow(
-  text: string,
-  exponent: number,
-  layout: PreparedLayout,
-): LayoutRow {
+export function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
   if (text.trim() === '') return { t: 'skip' };
   const marks = layout.base.table.decimalMarks;
   const words = splitWords(text);
@@ -581,7 +584,8 @@ export function readLayoutRow(
     if (kw === 'payment') return { t: 'payment', minor: price.minor };
     if (kw === 'subtotal') return { t: 'excl', minor: price.minor };
     if (kw === 'total') {
-      if (labelFolded.some((w) => layout.exclWords.has(w))) return { t: 'excl', minor: price.minor };
+      if (labelFolded.some((w) => layout.exclWords.has(w)))
+        return { t: 'excl', minor: price.minor };
       return { t: 'total', minor: price.minor };
     }
     if (kw === 'tax') return { t: 'tax', minor: price.minor };
@@ -601,11 +605,31 @@ export function readLayoutRow(
   // Letters left of an item number are a name only when there are enough of them: short ones
   // are OCR noise from the table or a finger at the edge of the photo.
   if (coded && nameLetters < MIN_SAME_ROW_NAME_LETTERS) {
-    return { t: 'line', name: null, itemNumber, quantity, unit, line: lineMinor, alt, code, coded: true };
+    return {
+      t: 'line',
+      name: null,
+      itemNumber,
+      quantity,
+      unit,
+      line: lineMinor,
+      alt,
+      code,
+      coded: true,
+    };
   }
   if (!coded && nameLetters < 2) {
     // Only an amount: a line whose name is on the row above.
-    return { t: 'line', name: null, itemNumber: null, quantity: 1, unit: null, line: lineMinor, alt: null, code, coded: false };
+    return {
+      t: 'line',
+      name: null,
+      itemNumber: null,
+      quantity: 1,
+      unit: null,
+      line: lineMinor,
+      alt: null,
+      code,
+      coded: false,
+    };
   }
   const before = form.before;
   // One row: the name and its amount.
@@ -647,7 +671,11 @@ function trimWord(word: string): string {
  * Reads `[item number] [quantity] [unit price]` in the label of a row, with OCR noise between
  * the parts. The item number is one of the first words; the unit price is the last price word.
  */
-function codedLabel(label: readonly string[], exponent: number, marks: readonly string[]): CodedLabel {
+function codedLabel(
+  label: readonly string[],
+  exponent: number,
+  marks: readonly string[],
+): CodedLabel {
   const words = label.map(trimWord);
   let numberAt = -1;
   let itemNumber: string | null = null;
@@ -746,8 +774,12 @@ export function readReceiptLayout(
   let hasEnd = false;
   let codedRows = 0;
   /** The last name row not yet used, and its row index. */
-  let pendingName: { name: string; row: number; lines: readonly number[]; confidence: number | null } | null =
-    null;
+  let pendingName: {
+    name: string;
+    row: number;
+    lines: readonly number[];
+    confidence: number | null;
+  } | null = null;
   let lastItem = -1;
   let pendingKw: { kw: 'total' | 'excl' | 'tax' | 'payment'; row: number } | null = null;
 
@@ -783,7 +815,8 @@ export function readReceiptLayout(
         pendingName = null;
         break;
       case 'name':
-        if (!closed) pendingName = { name: read.name, row: r, lines: row.lines, confidence: row.confidence };
+        if (!closed)
+          pendingName = { name: read.name, row: r, lines: row.lines, confidence: row.confidence };
         break;
       case 'taxhead':
         hasEnd = true;
@@ -798,7 +831,8 @@ export function readReceiptLayout(
         hasEnd = true;
         closed = true;
         // The largest total, the last of equals: a card slip may repeat it.
-        if (totals.totalMinor === null || read.minor >= totals.totalMinor) totals.totalMinor = read.minor;
+        if (totals.totalMinor === null || read.minor >= totals.totalMinor)
+          totals.totalMinor = read.minor;
         break;
       case 'excl':
         hasEnd = true;

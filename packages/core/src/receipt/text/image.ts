@@ -249,7 +249,10 @@ export function cropGrey(image: GreyImage, box: PixelBox): GreyImage {
   const height = y1 - y0;
   const data = new Uint8Array(width * height);
   for (let y = 0; y < height; y += 1) {
-    data.set(image.data.subarray((y0 + y) * image.width + x0, (y0 + y) * image.width + x1), y * width);
+    data.set(
+      image.data.subarray((y0 + y) * image.width + x0, (y0 + y) * image.width + x1),
+      y * width,
+    );
   }
   return { width, height, data };
 }

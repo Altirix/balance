@@ -8,6 +8,7 @@ import {
   type ReviewNote,
   type ReviewSource,
   type ReviewState,
+  type ReviewTaxGroup,
 } from './review';
 
 /*
@@ -70,8 +71,34 @@ function lineOf(value: unknown): ReviewLine | null {
   const own = Array.isArray(warnings)
     ? warnings.filter((w): w is LineWarningCode => known.includes(w as LineWarningCode))
     : [];
-  return { key, kind: kind as LineKind, name, quantity, price, warnings: own };
+  return {
+    key,
+    kind: kind as LineKind,
+    name,
+    quantity,
+    price,
+    coupon: isText(value.coupon) ? value.coupon : '',
+    taxCode: isText(value.taxCode) ? value.taxCode : '',
+    warnings: own,
+  };
 }
+
+function groupOf(value: unknown): ReviewTaxGroup | null {
+  if (!isRecord(value)) return null;
+  const { key, code, rate, tax, printedNet } = value;
+  if (!isText(key) || !isText(code) || !isText(rate) || !isText(tax)) return null;
+  return {
+    key,
+    code,
+    rate,
+    tax,
+    printedNet:
+      typeof printedNet === 'number' && Number.isSafeInteger(printedNet) ? printedNet : null,
+  };
+}
+
+const wholeOrNull = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null;
 
 /**
  * The kept review of a group, or null. A draft that is not of this version or not the expected
@@ -88,6 +115,9 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
     const s = parsed.state;
     const lines = Array.isArray(s.lines) ? s.lines.map(lineOf) : null;
     if (lines === null || lines.some((l) => l === null)) return null;
+    // A draft kept before tax codes has no tax table: it reads as an empty one.
+    const groups = Array.isArray(s.taxGroups) ? s.taxGroups.map(groupOf) : [];
+    if (groups.some((g) => g === null)) return null;
     const payers = s.payers;
     if (
       !isRecord(payers) ||
@@ -123,6 +153,10 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
       currency: s.currency,
       tax: s.tax,
       taxIncluded: s.taxIncluded,
+      taxGroups: groups as ReviewTaxGroup[],
+      nextGroupKey: typeof s.nextGroupKey === 'number' ? s.nextGroupKey : groups.length + 1,
+      printedItemCount: wholeOrNull(s.printedItemCount),
+      printedSavings: wholeOrNull(s.printedSavings),
       service: s.service,
       tip: s.tip,
       total: s.total,

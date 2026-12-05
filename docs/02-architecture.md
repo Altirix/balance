@@ -494,11 +494,11 @@ sequenceDiagram
 
 The worker fetches public daily rates from Frankfurter (API version 2) once a day. The API serves them at `/v1/rates`. Clients never call the provider.
 
-The server compares a claimed rate with the stored one, so a stored rate must be the same every time for a date. Frankfurter v2 blends many central banks when no provider is named, and a blend can change for a past day when one source is late. So the adapter names one reference provider (default `ECB`) and calls its own route, `GET /v2/providers/ECB/rates?base=EUR` (with `date`, or `from` and `to`), which returns that provider's rates as published. The answer is a flat array of `{date, base, quote, rate}`. The row where `base` equals `quote` (rate 1) is skipped.
+The server compares a claimed rate with the stored one, so a date must always have the same stored rate. Frankfurter v2 blends many central banks when no provider is named. A blend can change for a past day when one source is late. So the adapter names one reference provider (default `ECB`). It calls the route of that provider, `GET /v2/providers/ECB/rates?base=EUR`, with `date`, or `from` and `to`. The route returns the rates as published. The answer is a flat array of `{date, base, quote, rate}`. The row where `base` equals `quote` (rate 1) is skipped.
 
-For the known currencies that the reference provider does not publish, `RATES_FALLBACK=blend` adds one more call, `GET /v2/rates?base=EUR&quotes=...&date=...` (the blended data, no provider named). Such a rate is stored with `source = frankfurter-blend`, only for a day on which the reference provider published, and is insert only: a later blend never replaces it. A reference rate does replace a stored blend rate for the same date and quote. The default is `none`: those currencies have no stored rate and clients use a manual rate, as with version 1. `fx_rates.source` holds the source of each rate (`frankfurter-ecb`, `frankfurter-blend`; rows from before version 2 hold `frankfurter` and stay valid). No migration is needed. The public answer of `/v1/rates` names the reference source in its `source` field.
+Some known currencies are not published by the reference provider. For these, `RATES_FALLBACK=blend` adds one more call, `GET /v2/rates?base=EUR&quotes=...&date=...`, which asks the blended data. Such a rate is stored with `source = frankfurter-blend`. It is stored only for a day on which the reference provider published. It is insert only, so a later blend never replaces it. A reference rate does replace a stored blend rate for the same date and quote. The default is `none`: those currencies have no stored rate, and clients use a manual rate, as with version 1. `fx_rates.source` holds the source of each rate (`frankfurter-ecb`, `frankfurter-blend`). Rows from before version 2 hold `frankfurter` and stay valid. No migration is needed. The public answer of `/v1/rates` names the reference source in its `source` field.
 
-Rates are read from the JSON text, never through a binary float (`json-numbers.ts`). A rate in exponent form (`3.8749e-05`) is written out as a plain decimal by moving digits. A rate with more than 10 significant digits, a zero, or a negative one is dropped, not rounded.
+Rates are read from the JSON text, never through a binary float (`json-numbers.ts`). A rate in exponent form (`3.8749e-05`) is written as a plain decimal by moving digits. A rate with more than 10 significant digits, a zero, or a negative one is dropped, not rounded.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -509,7 +509,7 @@ Rates are read from the JSON text, never through a binary float (`json-numbers.t
 | `RATES_PUBLISH_UTC` | `16:30` | Time after which the day is fetched |
 | `rateFetch.maxDailyMoveFactor` | 1.5 | Plausibility band in `limits.json` |
 
-The band (`rates/band.ts`) checks every quote before it is stored, for each currency pair on its own, whatever the source of the rate. A blend quote that jumps is refused and re-anchored by the same rule as an ECB quote.
+The band (`rates/band.ts`) checks every quote before it is stored, for each currency pair on its own, whatever the source. A blend quote that jumps is refused and re-anchored by the same rule as an ECB quote.
 
 | Question | Answer |
 |---|---|

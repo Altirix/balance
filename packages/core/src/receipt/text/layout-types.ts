@@ -143,13 +143,7 @@ export interface ReceiptLayoutWarning {
 /** One check of the lines against the printed numbers. */
 export interface LayoutCheck {
   readonly name:
-    | 'items_sold'
-    | 'total'
-    | 'totals'
-    | 'payment'
-    | 'tax_group'
-    | 'coupon_count'
-    | 'savings';
+    'items_sold' | 'total' | 'totals' | 'payment' | 'tax_group' | 'coupon_count' | 'savings';
   readonly taxCode?: string;
   readonly expected: number;
   readonly actual: number;

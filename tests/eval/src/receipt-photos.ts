@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import {
   greyFromRgba,
+  layoutScanDraft,
   mergeReceiptPages,
   prepareReceiptImage,
   readReceiptLayout,
@@ -146,25 +147,40 @@ async function decode(
   bytes: Buffer,
 ): Promise<{ width: number; height: number; rgba: Uint8Array }> {
   const page = await browser.newPage();
-  const out = await page.evaluate(
-    async (data: string) => {
-      const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([raw]));
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const ctx = canvas.getContext('2d');
-      if (ctx === null) throw new Error('no canvas');
-      ctx.drawImage(bitmap, 0, 0);
-      const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
-      let text = '';
-      const step = 0x8000;
-      for (let k = 0; k < pixels.length; k += step) {
-        text += String.fromCharCode(...pixels.subarray(k, k + step));
-      }
-      return { width: bitmap.width, height: bitmap.height, b64: btoa(text) };
-    },
-    bytes.toString('base64'),
-  );
-  return { width: out.width, height: out.height, rgba: new Uint8Array(Buffer.from(out.b64, 'base64')) };
+  const out = await page.evaluate(async (data: string) => {
+    // Runs in the browser page; the eval package has no DOM types, so the two browser APIs are
+    // typed here.
+    const web = globalThis as unknown as {
+      createImageBitmap(blob: Blob): Promise<{ width: number; height: number }>;
+      OffscreenCanvas: new (
+        w: number,
+        h: number,
+      ) => {
+        getContext(kind: '2d'): {
+          drawImage(image: unknown, x: number, y: number): void;
+          getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+        } | null;
+      };
+    };
+    const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const bitmap = await web.createImageBitmap(new Blob([raw]));
+    const canvas = new web.OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) throw new Error('no canvas');
+    ctx.drawImage(bitmap, 0, 0);
+    const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    let text = '';
+    const step = 0x8000;
+    for (let k = 0; k < pixels.length; k += step) {
+      text += String.fromCharCode(...pixels.subarray(k, k + step));
+    }
+    return { width: bitmap.width, height: bitmap.height, b64: btoa(text) };
+  }, bytes.toString('base64'));
+  return {
+    width: out.width,
+    height: out.height,
+    rgba: new Uint8Array(Buffer.from(out.b64, 'base64')),
+  };
 }
 
 async function main(): Promise<void> {
@@ -192,7 +208,10 @@ async function main(): Promise<void> {
     return;
   }
   const tesseract = load<Tesseract>('apps/web', 'tesseract.js');
-  const playwright = load<{ chromium: { launch(): Promise<Browser> } }>('tests/e2e', '@playwright/test');
+  const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
+    'tests/e2e',
+    '@playwright/test',
+  );
   if (tesseract === null || playwright === null) {
     console.log('skipped: tesseract.js (apps/web) or Playwright (tests/e2e) is not installed');
     return;
@@ -202,7 +221,11 @@ async function main(): Promise<void> {
     dirname(createRequire(join(ROOT, 'apps/web/package.json')).resolve('@tesseract.js-data/eng')),
     '4.0.0_best_int',
   );
-  const worker = await tesseract.createWorker('eng', 1, { langPath, cacheMethod: 'none', gzip: true });
+  const worker = await tesseract.createWorker('eng', 1, {
+    langPath,
+    cacheMethod: 'none',
+    gzip: true,
+  });
   // The app's settings (apps/web/src/features/scan/ocr/constants.ts).
   await worker.setParameters({
     tessedit_pageseg_mode: psm,
@@ -216,7 +239,9 @@ async function main(): Promise<void> {
     const decoded = [];
     for (const file of files) decoded.push(await decode(browser, readFileSync(join(dir, file))));
     for (const m of modes) {
-      console.log(`\n== ${m === 'grey' ? 'grey only (the app today)' : 'prepared (crop, scale, contrast)'}, psm ${psm}`);
+      console.log(
+        `\n== ${m === 'grey' ? 'grey only (the app today)' : 'prepared (crop, scale, contrast)'}, psm ${psm}`,
+      );
       const pages: ReceiptLayoutPage[] = [];
       for (let i = 0; i < files.length; i += 1) {
         const photo = decoded[i] as (typeof decoded)[number];
@@ -236,7 +261,8 @@ async function main(): Promise<void> {
           for (const para of block.paragraphs) {
             for (const line of para.lines) {
               const text = line.text.replace(/\s+$/, '');
-              if (text !== '') lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
+              if (text !== '')
+                lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
             }
           }
         }
@@ -249,20 +275,30 @@ async function main(): Promise<void> {
         const page = readReceiptLayout(ocr, options, i);
         pages.push(page);
         const ms = Date.now() - started;
-        console.log(`${formatScore(files[i] ?? '', scoreLines(page.lines, truth.lines, true))}  ${ms} ms`);
+        console.log(
+          `${formatScore(files[i] ?? '', scoreLines(page.lines, truth.lines, true))}  ${ms} ms`,
+        );
       }
       const merged = mergeReceiptPages(pages, { currency: truth.currency });
       console.log(formatScore('merged', scoreLines(merged.lines, truth.lines)));
-      console.log(`order ${merged.order.map((k) => k + 1).join(' ')}; seams ${merged.seams.map((s) => s.matched).join(' ')}`);
+      console.log(
+        `order ${merged.order.map((k) => k + 1).join(' ')}; seams ${merged.seams.map((s) => s.matched).join(' ')}`,
+      );
       const totals = scoreTotals(merged.totals, truth.totals);
       console.log(
         `totals: ${Object.entries(totals)
           .map(([k, v]) => `${k} ${v ? 'ok' : 'wrong'}`)
           .join(', ')}`,
       );
-      console.log(`prices include tax: ${String(merged.pricesIncludeTax)} (truth ${String(truth.totals.pricesIncludeTax)})`);
+      console.log(
+        `prices include tax: ${String(merged.pricesIncludeTax)} (truth ${String(truth.totals.pricesIncludeTax)})`,
+      );
       console.log(`checks: ${formatChecks(merged.checks)}`);
       for (const w of merged.warnings) console.log(`  ${w.code}: ${w.message}`);
+      const scan = layoutScanDraft(merged, { currency: truth.currency });
+      console.log(
+        `draft: ${scan.draft.items.length} items, total ${String(scan.draft.total_minor)}, tax included ${String(scan.draft.tax_included)}; warnings ${scan.warnings.map((w) => w.code).join(' ') || 'none'}`,
+      );
     }
   } finally {
     await browser.close();
