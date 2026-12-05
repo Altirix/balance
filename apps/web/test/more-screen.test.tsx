@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ describe('More screen', () => {
     ).toBeVisible();
     const m = en.screens.more;
     // The group name is in the app bar and under the title.
-    expect((await screen.findAllByText('Flat 12')).length).toBeGreaterThanOrEqual(2);
+    await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(2));
     for (const heading of [m.groupHeading, m.dataHeading, m.settingsHeading]) {
       expect(screen.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
