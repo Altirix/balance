@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import type { ReceiptAssignView } from '@balance/core';
 import { t } from '../../i18n';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
@@ -115,6 +116,16 @@ function AssignScreen(props: {
     if (chosen !== undefined && chosen.id !== chosenId) setChosenId(chosen.id);
   }, [chosen, chosenId]);
 
+  // The strip scrolls sideways: the chosen member always sits in view, in the middle if it can.
+  const strip = useRef<HTMLDivElement>(null);
+  const chosenKey = chosen?.id;
+  useEffect(() => {
+    const row = strip.current;
+    const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row === null || row === undefined || on === null || on === undefined) return;
+    row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }, [chosenKey, members.length]);
+
   if (source.kind === 'missing') {
     return (
       <Gone title={s.notFoundTitle} body={s.notFoundBody} link={s.notFoundLink} to="/expenses" />
@@ -201,20 +212,31 @@ function AssignScreen(props: {
         </Notice>
       ) : null}
 
-      <div role="group" aria-label={s.chooserLabel} className="chip-row assign-chooser">
-        {members.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            className="chip"
-            aria-pressed={m.id === chosen.id}
-            aria-label={s.chooserMember(m.name, m.id === ctx.memberId)}
-            onClick={() => setChosenId(m.id)}
-          >
-            <Avatar letter={initialOf(m.name)} />
-            <span aria-hidden="true">{m.name}</span>
-          </button>
-        ))}
+      <div className="assign-sticky">
+        <div
+          ref={strip}
+          role="group"
+          aria-label={s.chooserLabel}
+          className="assign-strip"
+          data-testid="assign-strip"
+        >
+          {members.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="chip assign-chip"
+              aria-pressed={m.id === chosen.id}
+              aria-label={s.chooserMember(m.name, m.id === ctx.memberId)}
+              title={m.name}
+              onClick={() => setChosenId(m.id)}
+            >
+              <Avatar letter={initialOf(m.name)} />
+              <span className="assign-chip__name" aria-hidden="true" dir="auto">
+                {m.name}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
       <p className="assign__mode">{mine ? s.modeMine : s.modeFor(chosen.name)}</p>
       <p className="field__hint">{s.modeHint}</p>
@@ -236,33 +258,23 @@ function AssignScreen(props: {
         ))}
       </ul>
 
-      <Extras inputs={inputs} currency={currency} />
+      <Extras inputs={inputs} view={view} currency={currency} />
 
       <Totals view={view} currency={currency} nameOf={nameOf} listed={listed} />
 
       <div className="assign-actions">
-        <div className="button-row">
-          <button
-            type="button"
-            className="button"
-            disabled={unassignedCount === 0}
-            onClick={() => applySplit(everyone)}
-          >
-            {s.splitRest}
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={unassignedCount === 0}
-            aria-expanded={choosing}
-            onClick={() => {
-              setPicked(new Set(everyone));
-              setChoosing(!choosing);
-            }}
-          >
-            {s.splitRestChoose}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="button button--secondary"
+          disabled={unassignedCount === 0}
+          aria-expanded={choosing}
+          onClick={() => {
+            setPicked(new Set(everyone));
+            setChoosing(!choosing);
+          }}
+        >
+          {s.splitRestChoose}
+        </button>
         {unassignedCount === 0 ? <p className="field__hint">{s.splitRestNone}</p> : null}
         {choosing ? (
           <SplitPicker
@@ -289,14 +301,33 @@ function AssignScreen(props: {
         </p>
       </div>
       <p className="field__hint">{s.offlineHint}</p>
+
+      <div className="assign-bar">
+        <span className="assign-bar__left" data-testid="assign-left">
+          {unassignedCount === 0 ? s.allAssigned : s.leftCount(unassignedCount)}
+        </span>
+        <button
+          type="button"
+          className="button button--secondary assign-bar__split"
+          aria-label={s.splitRest}
+          disabled={unassignedCount === 0}
+          onClick={() => applySplit(everyone)}
+        >
+          {s.splitRestShort}
+        </button>
+        <Link className="button assign-bar__done" to={`/expenses/${expenseId}`}>
+          {s.done}
+        </Link>
+      </div>
     </section>
   );
 }
 
 /** Discount, tax, service, and tip of the receipt. They are shared in proportion to the items. */
-function Extras({ inputs, currency }: { inputs: ItemInputs; currency: string }) {
+function Extras(props: { inputs: ItemInputs; view: ReceiptAssignView; currency: string }) {
+  const { inputs, view, currency } = props;
   const s = t.receipt.assign;
-  const rows = extraRows(inputs, currency, s);
+  const rows = extraRows(inputs, currency, s, view.taxGroups);
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="assign-extras-title" className="assign-extras">

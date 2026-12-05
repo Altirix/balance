@@ -27,6 +27,7 @@ import {
   editLine,
   editTaxGroup,
   evaluateReview,
+  type ReviewEvaluation,
   newLine,
   nextTaxCode,
   startSeveralPayers,
@@ -52,6 +53,7 @@ import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
 import { RateSection } from '../expenses/RateSection';
 import { MergeSummary } from './MergeSummary';
+import { lineDetailsNeeded, totalsBarView } from './review-lines';
 import { dateInZone } from '../../group/events';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -114,6 +116,24 @@ function Warnings({
   );
 }
 
+/** What the lines add up to against the printed total, in a bar that stays in view. */
+function TotalsBar({ check, currency }: { check: ReviewEvaluation['check']; currency: string }) {
+  const view = totalsBarView(check, currency);
+  return (
+    <div
+      className="scan-totals-bar"
+      data-state={view.state}
+      data-testid="scan-totals-bar"
+      aria-hidden="true"
+    >
+      <span className="scan-totals-bar__icon">
+        {view.state === 'bad' ? '!' : view.state === 'ok' ? '\u2713' : '\u2022'}
+      </span>
+      <span className="scan-totals-bar__text">{view.text}</span>
+    </div>
+  );
+}
+
 /** The review of a receipt: edit the lines, check the total, then save and assign. */
 export function ReviewView({
   ctx,
@@ -136,6 +156,8 @@ export function ReviewView({
   const [manualOpen, setManualOpen] = useState(false);
   // Null until the person opens or closes the tax table. Then it opens by itself when a check fails.
   const [taxOpen, setTaxOpen] = useState<boolean | null>(null);
+  // Quantity and coupon of a line: shut until the person opens them, unless they hold a value.
+  const [detailChoice, setDetailChoice] = useState<Readonly<Record<string, boolean>>>({});
 
   const baseCurrency = ctx.currency;
   const { currency } = state;
@@ -196,19 +218,25 @@ export function ReviewView({
     return null;
   })();
 
+  /** Focuses the first field with a problem: the lines come first, then the rest of the form. */
+  function focusFirstProblem() {
+    const first = [
+      document.querySelector<HTMLElement>('.scan-lines [aria-invalid="true"]')?.id ?? null,
+      evaluation.titleError ? IDS.title : null,
+      evaluation.dateError ? IDS.date : null,
+      evaluation.payerError ? IDS.payer : null,
+      document.querySelector<HTMLElement>('[aria-invalid="true"]')?.id ?? null,
+      IDS.total,
+    ].find((id) => id !== null && id !== '' && document.getElementById(id) !== null);
+    if (first !== undefined && first !== null) document.getElementById(first)?.focus();
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     setAttempted(true);
     setFailed(false);
     if (!evaluation.ready) {
-      const first = [
-        evaluation.titleError ? IDS.title : null,
-        evaluation.dateError ? IDS.date : null,
-        evaluation.payerError ? IDS.payer : null,
-        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.id ?? null,
-        IDS.total,
-      ].find((id) => id !== null && document.getElementById(id) !== null);
-      if (first !== undefined && first !== null) document.getElementById(first)?.focus();
+      focusFirstProblem();
       return;
     }
     if (rateBlocked) {
@@ -355,6 +383,7 @@ export function ReviewView({
           <h2 id="scan-items-title" className="card__title">
             {r.sectionItems}
           </h2>
+          <p className="field__hint">{r.linesCurrency(currency)}</p>
           <ul className="scan-lines">
             {state.lines.map((line, i) => {
               const issue = evaluation.lineIssues[line.key];
@@ -369,6 +398,10 @@ export function ReviewView({
                     : r.couponInvalid;
               const isItem = line.kind === 'item';
               const showChip = isItem && (codes.length > 0 || line.taxCode !== '');
+              const hasDetail = lineDetailsNeeded(line, issue);
+              const hasProblem = issue?.quantity !== undefined || issue?.coupon !== undefined;
+              const detailsOpen = hasProblem ? true : (detailChoice[line.key] ?? hasDetail);
+              const detailsId = `${base}-more`;
               return (
                 <li key={line.key} className="scan-line" data-kind={line.kind}>
                   <div className="scan-line__main">
@@ -385,6 +418,7 @@ export function ReviewView({
                         id={`${base}-name`}
                         className="input"
                         value={line.name}
+                        title={line.name === '' ? undefined : line.name}
                         placeholder={r.itemName}
                         maxLength={MAX_ITEM_LABEL_LENGTH}
                         autoComplete="off"
@@ -400,13 +434,46 @@ export function ReviewView({
                         id={`${base}-price`}
                         label={r.itemPrice}
                         hideLabel
-                        unit={currency}
+                        unit=""
                         value={line.price}
                         onChange={(price) => onChange((s) => editLine(s, line.key, { price }))}
                         error={priceError}
                         hint={line.kind === 'discount' ? r.discountHint : undefined}
                       />
                     </div>
+                    {showChip ? (
+                      <button
+                        type="button"
+                        className="chip scan-chip"
+                        data-code={line.taxCode === '' ? 'none' : line.taxCode}
+                        aria-label={r.taxChipLabel(
+                          lineName(line),
+                          line.taxCode === '' ? null : line.taxCode,
+                        )}
+                        title={r.taxChipTitle}
+                        onClick={() =>
+                          onChange((s) =>
+                            editLine(s, line.key, { taxCode: nextTaxCode(s, line.taxCode) }),
+                          )
+                        }
+                      >
+                        {line.taxCode === '' ? '-' : line.taxCode}
+                      </button>
+                    ) : null}
+                    {isItem ? (
+                      <button
+                        type="button"
+                        className="button button--secondary scan-line__more"
+                        data-filled={hasDetail ? 'true' : undefined}
+                        aria-expanded={detailsOpen}
+                        aria-controls={detailsId}
+                        aria-label={r.lineDetails(lineName(line))}
+                        disabled={hasProblem}
+                        onClick={() => setDetailChoice((c) => ({ ...c, [line.key]: !detailsOpen }))}
+                      >
+                        <span aria-hidden="true">{detailsOpen ? '\u25B4' : '\u25BE'}</span>
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="button button--secondary scan-line__delete"
@@ -425,26 +492,7 @@ export function ReviewView({
                     </p>
                   ) : null}
                   {isItem ? (
-                    <div className="scan-line__meta">
-                      {showChip ? (
-                        <button
-                          type="button"
-                          className="chip scan-chip"
-                          data-code={line.taxCode === '' ? 'none' : line.taxCode}
-                          aria-label={r.taxChipLabel(
-                            lineName(line),
-                            line.taxCode === '' ? null : line.taxCode,
-                          )}
-                          title={r.taxChipTitle}
-                          onClick={() =>
-                            onChange((s) =>
-                              editLine(s, line.key, { taxCode: nextTaxCode(s, line.taxCode) }),
-                            )
-                          }
-                        >
-                          {line.taxCode === '' ? '-' : line.taxCode}
-                        </button>
-                      ) : null}
+                    <div id={detailsId} className="scan-line__meta" hidden={!detailsOpen}>
                       <span className="scan-line__tag">
                         <label htmlFor={`${base}-qty`}>{r.itemQuantity}</label>
                         <input
@@ -525,6 +573,9 @@ export function ReviewView({
             <p className="field__hint">{r.maxLines}</p>
           )}
         </section>
+
+        {/* Sticky while the lines scroll. The total check below has the same words for readers. */}
+        <TotalsBar check={check} currency={currency} />
 
         <section className="card scan-card" aria-labelledby="scan-extras-title">
           <h2 id="scan-extras-title" className="card__title">
@@ -921,7 +972,15 @@ export function ReviewView({
 
         {attempted && !evaluation.ready ? (
           <Notice tone="error" role="alert">
-            {r.fixErrors}
+            {r.fixErrors}{' '}
+            <button
+              type="button"
+              className="button button--ghost scan-fix-link"
+              data-testid="scan-fix-link"
+              onClick={focusFirstProblem}
+            >
+              {r.fixErrorsGo}
+            </button>
           </Notice>
         ) : null}
         {failed ? (

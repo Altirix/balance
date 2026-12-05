@@ -72,6 +72,9 @@ export const receipt = {
     discount: 'Discount',
     tax: 'Tax',
     taxIncluded: 'Tax (in the prices)',
+    taxGroup: (code: string, rate: string | null, included: boolean) =>
+      `Tax ${code}${rate === null ? '' : `, ${rate}%`}${included ? ' (in the prices)' : ''}`,
+    taxUntyped: 'Tax with no code',
     service: 'Service charge',
     tip: 'Tip',
     open: (n: number) =>
@@ -83,6 +86,10 @@ export const receipt = {
     unassignedAmount: (count: number, amount: string) =>
       `${itemsPhrase(count)} with no one yet, ${amount}`,
     splitRest: 'Split the rest among everyone',
+    splitRestShort: 'Split the rest',
+    leftCount: (n: number) => `${n} left`,
+    allAssigned: 'All assigned',
+    done: 'Done',
     splitRestChoose: 'Split the rest among some members',
     splitRestGroup: 'Split the rest among',
     splitRestApply: 'Split the rest',

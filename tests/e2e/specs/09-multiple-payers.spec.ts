@@ -25,6 +25,7 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   // Save stays off until the payers add up to the amount.
   await expect(a.page.getByRole('button', { name: 'Save expense' })).toBeDisabled();
   await expect(a.page.getByText('£20.00 left to assign').first()).toBeVisible();
+  await a.page.getByRole('checkbox', { name: 'Ben paid' }).check();
   await a.page.getByLabel('Ben: amount paid').fill('20.00');
   await expect(
     a.page.getByRole('status').filter({ hasText: 'Paid so far £60.00 of £60.00' }),

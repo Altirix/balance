@@ -658,6 +658,9 @@ describe('the review screen', () => {
     await user.click(screen.getByRole('switch', { name: en.expenses.form.payers.several }));
     const fields = await screen.findAllByLabelText(/paid/i);
     expect(fields.length).toBeGreaterThan(0);
+    await user.click(
+      screen.getByRole('checkbox', { name: en.expenses.form.payers.include('Ben') }),
+    );
     const ana = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ben'));
     await user.type(ana, '3.40');
     const own = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ana'));
