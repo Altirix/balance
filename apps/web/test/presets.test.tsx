@@ -240,7 +240,7 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '10.00');
     setDate('2025-11-20');
-    await userEvent.click(screen.getByRole('button', { name: 'Chloe only' }));
+    await choosePreset('Chloe only');
     expect(screen.getByRole('status', { name: p.picker.warningsLabel })).toHaveTextContent(
       p.picker.fallbackEqual,
     );
