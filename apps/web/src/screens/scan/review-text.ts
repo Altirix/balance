@@ -2,7 +2,7 @@ import type { ReceiptErrorCode } from '@balance/core';
 import type { ScanWarning } from '@balance/schema';
 import { formatAmount } from '../../features/expenses/format';
 import type { AmountError } from '../../features/expenses/money-input';
-import type { FieldIssue } from '../../features/scan/review';
+import type { FieldIssue, LineWarningCode } from '../../features/scan/review';
 import { t } from '../../i18n';
 
 /** Message of a money field problem. `price` is a line price (above 0), `field` is tax and the like. */
@@ -61,4 +61,9 @@ export function warningText(
     default:
       return w[warning.code];
   }
+}
+
+/** The sentence for a warning of one line, including the on-device "check this line" mark. */
+export function lineWarningText(code: LineWarningCode, currency: string): string {
+  return code === 'item_check' ? t.scan.itemCheck : warningText({ code }, currency);
 }
