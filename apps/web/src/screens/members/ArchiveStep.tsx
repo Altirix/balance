@@ -3,6 +3,7 @@ import type { MemberRecord } from '@balance/core';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { archiveMember, memberBalance } from '../../features/roster';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 
 interface ArchiveStepProps {
@@ -40,9 +41,7 @@ export function ArchiveStep({ ctx, member, onBack, onSaved }: ArchiveStepProps) 
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <h1 id="screen-title" tabIndex={-1} ref={headingRef}>
-        {a.title}
-      </h1>
+      <PageHeader title={a.title} titleRef={headingRef} onBack={onBack} />
       <p>{a.summary(name)}</p>
       <ul className="stack">
         <li>{a.keepsBalance}</li>
@@ -50,7 +49,7 @@ export function ArchiveStep({ ctx, member, onBack, onSaved }: ArchiveStepProps) 
         <li>{a.restoreNote}</li>
       </ul>
       {balance !== 0 ? (
-        <p role="status" className="notice notice--warn">
+        <p role="status" className="notice notice--warning">
           {balance < 0
             ? a.owes(name, formatAmount(-balance, ctx.currency))
             : a.owed(name, formatAmount(balance, ctx.currency))}
@@ -62,7 +61,12 @@ export function ArchiveStep({ ctx, member, onBack, onSaved }: ArchiveStepProps) 
         </p>
       ) : null}
       <div className="button-row">
-        <button type="button" className="button" disabled={busy} onClick={() => void save()}>
+        <button
+          type="button"
+          className="button button--danger"
+          disabled={busy}
+          onClick={() => void save()}
+        >
           {busy ? a.saving : a.confirm}
         </button>
         <button type="button" className="button button--secondary" disabled={busy} onClick={onBack}>

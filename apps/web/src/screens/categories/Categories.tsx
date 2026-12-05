@@ -18,6 +18,7 @@ import {
   updateCategory,
 } from '../../features/categories';
 import { useExpenseScreenContext } from '../../features/expenses/state';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import '../../styles/categories.css';
 import '../../styles/compact-list.css';
@@ -43,7 +44,7 @@ export function Categories() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{c.title}</h1>
+        <PageHeader title={c.title} backTo="/more" />
         <p role="status" className="field__hint">
           {c.loading}
         </p>
@@ -182,11 +183,11 @@ export function Categories() {
 
   return (
     <section aria-labelledby="screen-title" className="stack categories">
-      <h1 id="screen-title">{c.title}</h1>
+      <PageHeader title={c.title} backTo="/more" />
       <p className="field__hint">{c.intro}</p>
 
       {notice !== null ? (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice--success">
           {notice}
         </p>
       ) : null}
@@ -218,7 +219,7 @@ export function Categories() {
                     <div className="button-row">
                       <button
                         type="button"
-                        className="button"
+                        className="button button--danger"
                         onClick={() => void archive(category)}
                       >
                         {c.confirmYes}

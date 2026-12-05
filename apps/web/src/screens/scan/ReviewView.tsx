@@ -39,6 +39,7 @@ import {
   type WarningPlace,
 } from '../../features/scan/review';
 import { saveReceipt, ScanSaveError } from '../../features/scan/save';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import {
   amountMessageFor,
@@ -82,7 +83,6 @@ interface ReviewViewProps {
   photo: File | null;
   restored: boolean;
   onStartOver: () => void;
-  onBack: () => void;
   /** Set when the server scan is on and the photo is still in memory. */
   onTryServer?: (() => void) | undefined;
   /** The photos of the receipt with their buttons (on-device scan). Null when none is in memory. */
@@ -142,7 +142,6 @@ export function ReviewView({
   photo,
   restored,
   onStartOver,
-  onBack,
   onTryServer,
   photos = null,
 }: ReviewViewProps) {
@@ -280,19 +279,13 @@ export function ReviewView({
 
   return (
     <section aria-labelledby="scan-title" className="scan">
-      <div className="screen-top">
-        <button
-          type="button"
-          className="button button--secondary screen-top__back"
-          aria-label={r.back}
-          onClick={onBack}
-        >
-          {'‹'}
-        </button>
-        <h1 id="scan-title" tabIndex={-1}>
-          {r.heading}
-        </h1>
-      </div>
+      <PageHeader
+        title={r.heading}
+        titleId="scan-title"
+        titleFocusable
+        backTo="/group/add"
+        backLabel={r.back}
+      />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <p>
@@ -816,7 +809,7 @@ export function ReviewView({
             role="status"
             id="scan-total-check"
             data-check={check === null ? 'none' : check.kind}
-            className={`totals-bar${check?.kind === 'mismatch' ? ' totals-bar--bad' : ' totals-bar--ok'}`}
+            className={`notice totals-bar ${check?.kind === 'mismatch' ? 'notice--error totals-bar--bad' : 'notice--success totals-bar--ok'}`}
           >
             <span className="totals-bar__icon" aria-hidden="true">
               {check?.kind === 'mismatch' ? '!' : '✓'}

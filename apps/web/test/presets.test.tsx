@@ -176,7 +176,8 @@ describe('preset screens', () => {
       payload: { name: 'Rent now' },
     });
 
-    await userEvent.click(screen.getByRole('button', { name: p.remove('Rent now') }));
+    await userEvent.click(screen.getByRole('link', { name: p.edit('Rent now') }));
+    await userEvent.click(await screen.findByRole('button', { name: p.remove('Rent now') }));
     expect(screen.getByText(p.confirmDelete('Rent now'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: p.confirmYes }));
     expect(await screen.findByText(p.empty)).toBeVisible();

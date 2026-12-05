@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ImportPlan } from '@balance/core';
 import { suggestMemberMapping } from '@balance/core';
 import { getDeviceId } from '../../db/identity';
@@ -26,6 +25,7 @@ import {
   type RunResult,
 } from '../../features/import';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { OpenBatchNotice } from './OpenBatchNotice';
 import { DoneStep } from './DoneStep';
@@ -54,7 +54,7 @@ export function SplitwiseImport() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title" className="import stack">
-        <h1 id="screen-title">{s.title}</h1>
+        <PageHeader title={s.title} backTo={SETTINGS_PATH} backLabel={s.back} />
         <p role="status" className="field__hint">
           {t.exportData.screen.loading}
         </p>
@@ -224,7 +224,7 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
 
   return (
     <section aria-labelledby="screen-title" className="import stack">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} backTo={SETTINGS_PATH} backLabel={s.back} />
 
       {phase.name === 'wizard' && deviceId !== null ? (
         <OpenBatchNotice
@@ -343,12 +343,6 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
           settlements={phase.job.settlements}
           members={phase.job.members}
         />
-      ) : null}
-
-      {phase.name === 'wizard' ? (
-        <p>
-          <Link to={SETTINGS_PATH}>{s.back}</Link>
-        </p>
       ) : null}
     </section>
   );

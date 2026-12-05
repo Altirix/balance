@@ -364,7 +364,6 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         photo={photo}
         restored={restored !== null && photo === null && review.scanned && list.photos.length === 0}
         onStartOver={startOver}
-        onBack={back}
         onTryServer={tryServer}
         photos={
           review.source === 'device' && list.photos.length > 0 ? (
@@ -399,7 +398,6 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       online={online}
       onPick={onPick}
       onByHand={byHand}
-      onBack={back}
     />
   );
 }

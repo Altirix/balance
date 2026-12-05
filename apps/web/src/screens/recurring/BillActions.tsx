@@ -78,7 +78,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           <div className="button-row">
             <button
               type="button"
-              className="button"
+              className="button button--danger"
               onClick={() => void run(() => deleteRecurring(who, bill), r.deleted(title))}
             >
               {r.confirmYes}
@@ -159,7 +159,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           )}
           <button
             type="button"
-            className="button button--secondary"
+            className="button button--danger"
             aria-label={r.row.remove(title)}
             onClick={() => openPanel('delete')}
           >

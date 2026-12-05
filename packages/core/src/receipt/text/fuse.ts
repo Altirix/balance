@@ -83,7 +83,9 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
   const altLineMinor =
     second !== undefined && second.value !== top.value ? sign * second.value : null;
   const numbers = vote(
-    lines.flatMap((l) => (l.itemNumber === null ? [] : [{ value: l.itemNumber, weight: weight(l) }])),
+    lines.flatMap((l) =>
+      l.itemNumber === null ? [] : [{ value: l.itemNumber, weight: weight(l) }],
+    ),
     (a, b) => a === b,
   );
   const codes = vote(
@@ -103,9 +105,9 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
   let name = best.name;
   if (names.length > 0) {
     let bestScore = -1;
-    for (const n of names) {
+    for (const [i, n] of names.entries()) {
       let score = 0;
-      for (const m of names) if (m !== n) score += nameRatio(n, m);
+      for (const [j, m] of names.entries()) if (j !== i) score += nameRatio(n, m);
       if (score > bestScore || (score === bestScore && key(n).length > key(name).length)) {
         bestScore = score;
         name = n;
@@ -141,7 +143,8 @@ function pairLines(a: readonly LayoutLine[], b: readonly LayoutLine[]): number[]
   const sim: Float64Array[] = [];
   for (let i = 0; i < n; i += 1) {
     const row = new Float64Array(m);
-    for (let j = 0; j < m; j += 1) row[j] = readingSimilarity(a[i] as LayoutLine, b[j] as LayoutLine);
+    for (let j = 0; j < m; j += 1)
+      row[j] = readingSimilarity(a[i] as LayoutLine, b[j] as LayoutLine);
     sim.push(row);
   }
   for (let i = 1; i <= n; i += 1) {
@@ -186,14 +189,18 @@ const MAX_COLUMN_TRIES = 64;
  * One value for each cell of a column (each cell's readings, most voted first): the most voted,
  * unless they do not add up to `sum` and exactly one combination of the readings does.
  */
-function settleColumn(cells: readonly (readonly number[])[], sum: number | null): (number | null)[] {
+function settleColumn(
+  cells: readonly (readonly number[])[],
+  sum: number | null,
+): (number | null)[] {
   const top = cells.map((c) => c[0] ?? null);
   if (sum === null || top.some((v) => v === null)) return top;
   if ((top as number[]).reduce((a, b) => a + b, 0) === sum) return top;
   let combos: number[][] = [[]];
   for (const c of cells) {
     const next: number[][] = [];
-    for (const combo of combos) for (const v of c) if (next.length < MAX_COLUMN_TRIES) next.push([...combo, v]);
+    for (const combo of combos)
+      for (const v of c) if (next.length < MAX_COLUMN_TRIES) next.push([...combo, v]);
     combos = next;
   }
   const fits = combos.filter((combo) => combo.reduce((a, b) => a + b, 0) === sum);

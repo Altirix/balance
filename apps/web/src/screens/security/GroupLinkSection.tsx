@@ -100,7 +100,9 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
       ) : null}
       {step === 'done' && link !== null ? (
         <div className="stack">
-          <p role="status">{s.done}</p>
+          <p role="status" className="notice notice--success">
+            {s.done}
+          </p>
           <div className="field">
             <label className="field__label" htmlFor="new-link">
               {s.newLinkLabel}

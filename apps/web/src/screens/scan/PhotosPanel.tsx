@@ -93,7 +93,7 @@ export function PhotosPanel({
                 </button>
                 <button
                   type="button"
-                  className="button button--secondary"
+                  className="button button--danger"
                   onClick={() => guard(() => onRemove(photo.id))}
                 >
                   {s.remove(i + 1)}

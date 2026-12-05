@@ -41,7 +41,7 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
       {view.kind === 'running' ? (
         <>
           {view.resumed ? <p className="field__hint">{s.resuming}</p> : null}
-          <p className="notice">{s.keepOpen}</p>
+          <p className="notice notice--info">{s.keepOpen}</p>
           <progress
             className="import__progress"
             aria-label={s.progressLabel}
@@ -71,7 +71,7 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
                 {s.retry}
               </button>
             ) : (
-              <button type="button" className="button" onClick={onDiscard}>
+              <button type="button" className="button button--danger" onClick={onDiscard}>
                 {s.discard}
               </button>
             )}

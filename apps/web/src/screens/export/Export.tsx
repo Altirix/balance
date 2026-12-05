@@ -19,6 +19,7 @@ import {
 } from '../../features/export';
 import { todayOf } from '../../features/settlements/actions';
 import { isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { PageHeader } from '../../components/PageHeader';
 import { PeriodControl } from '../../components/PeriodControl';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
 import { countWaiting } from '../../sync/outbox';
@@ -46,7 +47,7 @@ export function Export() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title" className="export stack">
-        <h1 id="screen-title">{s.title}</h1>
+        <PageHeader title={s.title} backTo="/more/settings" backLabel={s.back} />
         <p role="status" className="field__hint">
           {s.loading}
         </p>
@@ -78,7 +79,7 @@ export function Export() {
 
   return (
     <section aria-labelledby="screen-title" className="export stack">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} backTo="/more/settings" backLabel={s.back} />
       <p className="field__hint">{s.intro}</p>
       {error === null ? null : (
         <p role="alert" className="field__error">
@@ -156,7 +157,7 @@ export function Export() {
       <section aria-labelledby="export-json-title" className="stack">
         <h2 id="export-json-title">{s.jsonTitle}</h2>
         <p className="field__hint">{s.jsonAbout}</p>
-        <p className="notice">{s.jsonPhotos}</p>
+        <p className="notice notice--info">{s.jsonPhotos}</p>
         {waiting > 0 ? <p className="field__hint">{s.jsonWaiting(waiting)}</p> : null}
         <p>
           <button
@@ -198,9 +199,6 @@ export function Export() {
           </Link>
         </p>
       </section>
-      <p>
-        <Link to="/more/settings">{s.back}</Link>
-      </p>
     </section>
   );
 }

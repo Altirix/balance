@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PROVIDER_ORDER, paymentOptions, type PaymentResult } from '@balance/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import type { GroupRow } from '../../db/schema';
 import { formatAmount as formatMoneyText } from '../../features/currency/format';
@@ -17,6 +17,7 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { loadEvents, loadOutbox } from '../../group/local';
 import { useGroupSession } from '../../group/session';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { AmountField } from '../balances/AmountField';
 import { amountError } from '../balances/amount-error';
@@ -34,7 +35,7 @@ export function Pay() {
 function Loading() {
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">{t.pay.screen.title}</h1>
+      <PageHeader title={t.pay.screen.title} backTo="/group" backLabel={t.pay.screen.back} />
     </section>
   );
 }
@@ -132,11 +133,8 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
   if (!known) {
     return (
       <section aria-labelledby="screen-title" className="settle pay">
-        <h1 id="screen-title">{s.title}</h1>
-        <p className="notice">{s.noTransfer}</p>
-        <Link className="button button--secondary" to="/group">
-          {s.back}
-        </Link>
+        <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
+        <p className="notice notice--info">{s.noTransfer}</p>
       </section>
     );
   }
@@ -219,7 +217,7 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
 
   return (
     <section aria-labelledby="screen-title" className="settle pay">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
 
       <div className="card stack">
         <div>

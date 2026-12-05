@@ -305,7 +305,7 @@ export function PhotoSection(props: Props) {
           <div className="button-row">
             <button
               type="button"
-              className="button"
+              className="button button--danger"
               disabled={busy}
               onClick={() => void confirmRemove(removingItem)}
             >

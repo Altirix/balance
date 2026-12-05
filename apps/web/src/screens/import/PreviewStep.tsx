@@ -204,7 +204,9 @@ function CurrencyTable({
           </tbody>
         </table>
       </TableScroll>
-      <p className="field__hint">{check.matches ? s.currencyOk : s.currencyBad}</p>
+      <p className={`notice ${check.matches ? 'notice--success' : 'notice--warning'}`}>
+        {check.matches ? s.currencyOk : s.currencyBad}
+      </p>
     </section>
   );
 }

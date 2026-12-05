@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import type { DeviceStage } from '../../features/scan/ocr/run';
 import { readerDownloadMb } from '../../features/scan/ocr/reader-state';
@@ -40,9 +41,7 @@ export function ProgressView({
   const percent = share === null ? null : Math.round(share * 100);
   return (
     <section aria-labelledby="scan-title" className="scan">
-      <h1 id="scan-title" tabIndex={-1}>
-        {p.title}
-      </h1>
+      <PageHeader title={p.title} titleId="scan-title" titleFocusable />
       <div className="stack">
         {percent === null ? (
           <progress className="scan-progress" aria-label={p.label} />

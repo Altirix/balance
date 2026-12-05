@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
 import { Notice } from '../expenses/fields';
@@ -16,7 +17,6 @@ interface CaptureViewProps {
   /** One photo from the camera, or one or more from the gallery. */
   onPick: (files: File[]) => void;
   onByHand: () => void;
-  onBack: () => void;
 }
 
 /** First view: take or choose a photo of the receipt, or enter the items by hand. */
@@ -28,7 +28,6 @@ export function CaptureView({
   online,
   onPick,
   onByHand,
-  onBack,
 }: CaptureViewProps) {
   const c = t.scan.capture;
   const camera = useRef<HTMLInputElement>(null);
@@ -46,19 +45,13 @@ export function CaptureView({
 
   return (
     <section aria-labelledby="scan-title" className="scan">
-      <div className="screen-top">
-        <button
-          type="button"
-          className="button button--secondary screen-top__back"
-          aria-label={c.back}
-          onClick={onBack}
-        >
-          {'‹'}
-        </button>
-        <h1 id="scan-title" tabIndex={-1}>
-          {c.title}
-        </h1>
-      </div>
+      <PageHeader
+        title={c.title}
+        titleId="scan-title"
+        titleFocusable
+        backTo="/group/add"
+        backLabel={c.back}
+      />
       <div className="stack">
         <p>{c.intro}</p>
         {serverAvailable ? (

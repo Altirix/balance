@@ -40,7 +40,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
       {status !== null ? (
         <p
           role="status"
-          className={`assign-status assign-status--${status.kind === 'counted' ? 'counted' : 'open'}`}
+          className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
         >
           {status.kind === 'open'
             ? d.openNotice(status.unassigned)

@@ -1,27 +1,33 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { PresetRecord } from '@balance/core';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { deletePreset, livePresets, presetRows } from '../../features/presets';
+import { PageHeader } from '../../components/PageHeader';
+import { livePresets, presetRows } from '../../features/presets';
 import { t } from '../../i18n';
 import { sortPresets } from './sort';
 import '../../styles/compact-list.css';
 
-/** Preset list (F07): saved percent and weight splits, with edit and delete. */
+/** Preset list (F07): saved percent and weight splits. A row opens the editor, where Delete is. */
 export function Presets() {
   const ctx = useExpenseScreenContext();
   const location = useLocation();
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(
+  const navigate = useNavigate();
+  const [notice] = useState<string | null>(
     (location.state as { notice?: string } | null)?.notice ?? null,
   );
-  const [failed, setFailed] = useState(false);
+  const arrivedWithNotice = (location.state as { notice?: string } | null)?.notice !== undefined;
+
+  // Show the "saved" or "deleted" notice once: drop it from the history entry.
+  useEffect(() => {
+    if (arrivedWithNotice) navigate(location.pathname + location.search, { replace: true });
+  }, [arrivedWithNotice, location.pathname, location.search, navigate]);
   const p = t.presets;
 
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{p.title}</h1>
+        <PageHeader title={p.title} backTo="/more" />
         <p role="status" className="field__hint">
           {p.loading}
         </p>
@@ -42,29 +48,13 @@ export function Presets() {
       .join(', ');
   }
 
-  async function remove(preset: PresetRecord) {
-    setFailed(false);
-    try {
-      await deletePreset({ groupId: ctx?.groupId ?? '', memberId: ctx?.memberId ?? '' }, preset);
-      setNotice(p.deleted(preset.data.name));
-      setConfirmId(null);
-    } catch {
-      setFailed(true);
-    }
-  }
-
   return (
     <section aria-labelledby="screen-title" className="stack presets">
-      <h1 id="screen-title">{p.title}</h1>
+      <PageHeader title={p.title} backTo="/more" />
 
       {notice !== null ? (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice--success">
           {notice}
-        </p>
-      ) : null}
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {p.errorFailed}
         </p>
       ) : null}
 
@@ -77,58 +67,22 @@ export function Presets() {
           </Link>
         </div>
       ) : (
-        <ul className="preset-list compact-list" aria-label={p.listLabel}>
+        <ul className="bill-list" aria-label={p.listLabel}>
           {presets.map((preset) => (
-            <li key={preset.id} className="preset-row">
-              <span className="preset-row__main">
-                <span className="preset-row__name">{preset.data.name}</span>
-                <span className="field__hint">
+            <li key={preset.id}>
+              <Link
+                className="bill-link"
+                to={`/more/presets/${preset.id}`}
+                aria-label={p.edit(preset.data.name)}
+              >
+                <span className="bill-link__title" title={preset.data.name}>
+                  {preset.data.name}
+                </span>
+                <span className="bill-link__amount">
                   {preset.data.split.method === 'percent' ? p.methodPercent : p.methodWeight}
                 </span>
-                <span className="preset-row__rows">{summary(preset)}</span>
-              </span>
-              {confirmId === preset.id ? (
-                <div
-                  className="stack preset-row__actions"
-                  role="group"
-                  aria-label={p.confirmDelete(preset.data.name)}
-                >
-                  <p>{p.confirmDelete(preset.data.name)}</p>
-                  <div className="button-row">
-                    <button type="button" className="button" onClick={() => void remove(preset)}>
-                      {p.confirmYes}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--secondary"
-                      onClick={() => setConfirmId(null)}
-                    >
-                      {p.confirmNo}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="preset-row__actions">
-                  <Link
-                    className="button button--secondary"
-                    to={`/more/presets/${preset.id}`}
-                    aria-label={p.edit(preset.data.name)}
-                  >
-                    {p.editShort}
-                  </Link>
-                  <button
-                    type="button"
-                    className="button button--secondary"
-                    aria-label={p.remove(preset.data.name)}
-                    onClick={() => {
-                      setNotice(null);
-                      setConfirmId(preset.id);
-                    }}
-                  >
-                    {p.removeShort}
-                  </button>
-                </div>
-              )}
+                <span className="bill-link__meta">{summary(preset)}</span>
+              </Link>
             </li>
           ))}
         </ul>

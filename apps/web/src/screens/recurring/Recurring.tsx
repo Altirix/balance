@@ -5,6 +5,7 @@ import { useExpenseScreenContext } from '../../features/expenses/state';
 import { billSchedule, liveBills } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 
 import '../../styles/compact-list.css';
@@ -32,7 +33,7 @@ export function Recurring() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{r.title}</h1>
+        <PageHeader title={r.title} backTo="/more" />
         <p role="status" className="field__hint">
           {r.loading}
         </p>
@@ -45,14 +46,14 @@ export function Recurring() {
 
   return (
     <section aria-labelledby="screen-title" className="stack presets">
-      <h1 id="screen-title">{r.title}</h1>
+      <PageHeader title={r.title} backTo="/more" />
 
       <Link className="button" to="/more/recurring/new">
         {r.create}
       </Link>
 
       {notice !== null ? (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice--success">
           {notice}
         </p>
       ) : null}

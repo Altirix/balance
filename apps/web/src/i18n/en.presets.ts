@@ -11,6 +11,7 @@ export const presets = {
   editShort: 'Edit',
   remove: (name: string) => `Delete ${name}`,
   removeShort: 'Delete',
+  manage: 'Manage this preset',
   methodPercent: 'Percent',
   methodWeight: 'Weight',
   percentRow: (name: string, percent: string) => `${name} ${percent}%`,

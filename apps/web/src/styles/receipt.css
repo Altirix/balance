@@ -7,21 +7,7 @@
 
 .assign-status {
   margin: 0 0 var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
   font-weight: 700;
-}
-
-.assign-status--open {
-  border-style: dashed;
-  border-color: var(--color-error);
-}
-
-.assign-status--counted {
-  border-color: var(--color-primary);
-  background: var(--color-note-bg);
 }
 
 .assign-edited {

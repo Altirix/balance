@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { IsoDate } from '@balance/schema';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { EXPORT_PATH, PRINT_QUERY, buildPrintModel } from '../../features/export';
 import { todayOf } from '../../features/settlements/actions';
+import { PageHeader } from '../../components/PageHeader';
 import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
 import '../../styles/export.css';
@@ -42,7 +43,7 @@ export function PrintView() {
   if (model === null) {
     return (
       <section aria-labelledby="screen-title" className="print stack">
-        <h1 id="screen-title">{s.title}</h1>
+        <PageHeader title={s.title} backTo={EXPORT_PATH} backLabel={s.back} />
         <p role="status" className="field__hint">
           {s.loading}
         </p>
@@ -53,7 +54,7 @@ export function PrintView() {
   return (
     <section aria-labelledby="screen-title" className="print">
       <div className="print__toolbar">
-        <Link to={EXPORT_PATH}>{s.back}</Link>
+        <PageHeader title={model.groupName} backTo={EXPORT_PATH} backLabel={s.back} />
         <button type="button" className="button" onClick={() => window.print()}>
           {s.printButton}
         </button>
@@ -61,9 +62,7 @@ export function PrintView() {
       </div>
 
       <header className="print__head">
-        <h1 id="screen-title" className="print__title">
-          {model.groupName}
-        </h1>
+        <p className="print__title">{model.groupName}</p>
         <p className="print__sub">{s.title}</p>
         <p className="print__meta">
           {s.period}: {model.periodText}

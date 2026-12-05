@@ -147,7 +147,7 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
           </button>
           <button
             type="button"
-            className="button button--secondary"
+            className="button button--danger"
             aria-label={s.deleteLabel(line)}
             onClick={() => {
               setFailed(false);
@@ -207,7 +207,7 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
             </button>
             <button
               type="button"
-              className="button"
+              className="button button--danger"
               disabled={busy}
               onClick={() => void confirmDelete()}
             >

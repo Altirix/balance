@@ -1,27 +1,4 @@
 /* Expense screens: list, form, split editor, item assignment, detail. Tokens from tokens.css. */
-.screen-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.screen-top h1 {
-  flex: 1 1 8rem;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-xl);
-  overflow-wrap: break-word;
-}
-
-.screen-top__back {
-  flex: none;
-  padding: 0;
-  font-size: var(--text-xl);
-  line-height: 1;
-}
-
 /* Money field */
 .money-field {
   position: relative;
@@ -365,27 +342,19 @@ select.input {
   align-self: center;
 }
 
-/* Totals bar */
+/* Totals bar: a notice (info, success or error) with a mark at the start. */
 .totals-bar {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
   margin: var(--space-3) 0;
-  padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
   font-weight: 700;
-}
-
-.totals-bar--bad {
-  border-color: var(--color-error);
-  color: var(--color-error);
 }
 
 .totals-bar__icon {
   flex: none;
   width: 1.5em;
+  color: var(--notice-color, currentColor);
   text-align: center;
 }
 
@@ -966,15 +935,6 @@ select.input {
   outline-offset: 2px;
 }
 
-/* Compact action in the header row of a form (Scan receipt). */
-.screen-top__action {
-  flex: none;
-  margin-left: auto;
-  min-height: var(--size-touch);
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--text-sm);
-}
-
 /* "More options": one row that opens the rarely used switches. */
 .more-options {
   display: grid;
@@ -1067,11 +1027,6 @@ form:has(:is(input, select, textarea):focus) .form-actions {
   .form-actions {
     position: static;
   }
-}
-
-/* With an action in the row, the title shrinks a step so it stays on one line at 390px. */
-.screen-top--action h1 {
-  font-size: var(--text-lg);
 }
 
 /* Focus and scrolling into view keep clear of the save bar and the navigation under it. */

@@ -7,9 +7,11 @@ import { cleanLine } from './clean';
 import type { OcrBox, OcrPage } from './types';
 
 /*
- * From the OCR input to visual rows. With a box on every line, lines that overlap in height are
- * one row (a name on the left and its price on the right, read by the OCR as two lines). Without
- * boxes, each line is a row, in text order.
+ * From the OCR input to visual rows. With a box on every line, lines that overlap in height and
+ * sit side by side are one row (a name on the left and its price on the right, read by the OCR
+ * as two lines). Lines that share their width are one over the other, so two rows, even when
+ * their boxes share height (the box of a sloped line is tall). Without boxes, each line is a
+ * row, in text order.
  */
 
 /** One input line after clean up. */

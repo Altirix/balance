@@ -19,7 +19,7 @@ export function ImportSection({ groupId }: { groupId: string }) {
     <section aria-labelledby="splitwise-section-title" className="stack">
       <h2 id="splitwise-section-title">{s.title}</h2>
       <p className="field__hint">{s.about}</p>
-      {unfinished ? <p className="notice">{s.unfinished}</p> : null}
+      {unfinished ? <p className="notice notice--warning">{s.unfinished}</p> : null}
       <p>
         <Link className="button button--secondary" to={SPLITWISE_IMPORT_PATH}>
           {unfinished ? s.continue : s.open}

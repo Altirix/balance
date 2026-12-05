@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -64,17 +65,12 @@ export function ExpenseDetail() {
 
   return (
     <section aria-labelledby="screen-title">
-      <div className="screen-top">
-        <Link
-          className="button button--secondary screen-top__back"
-          to="/expenses"
-          state={RESTORE_LIST}
-          aria-label={t.expenses.common.back}
-        >
-          {'‹'}
-        </Link>
-        <h1 id="screen-title">{data.title}</h1>
-      </div>
+      <PageHeader
+        title={data.title}
+        backTo="/expenses"
+        backState={RESTORE_LIST}
+        backLabel={t.expenses.common.back}
+      />
 
       <p className="detail-amount">
         {both(data.amount, data.base_amount)}
@@ -205,7 +201,12 @@ export function ExpenseDetail() {
             </Notice>
           ) : null}
           <div className="button-row">
-            <button type="button" className="button" disabled={busy} onClick={() => void remove()}>
+            <button
+              type="button"
+              className="button button--danger"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
               {d.confirmYes}
             </button>
             <button
@@ -226,7 +227,7 @@ export function ExpenseDetail() {
           </Link>
           <button
             type="button"
-            className="button button--secondary"
+            className="button button--danger"
             onClick={() => setConfirming(true)}
           >
             {d.delete}

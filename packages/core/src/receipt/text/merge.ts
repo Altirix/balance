@@ -245,14 +245,45 @@ function combine(a: LayoutLine, b: LayoutLine): LayoutLine {
   return { ...voted, name, page: (a.confidence ?? 0) >= (b.confidence ?? 0) ? a.page : b.page };
 }
 
-/** The lines of the photos in an order, with one chosen overlap at each seam. */
+/** Share of lines with an item number from which a receipt counts as one that numbers its lines. */
+export const NUMBERED_SHARE = 0.7;
+/** Fewest lines read before the share of numbered lines is trusted. */
+const NUMBERED_MIN_LINES = 10;
+
+/** True when at least `NUMBERED_SHARE` of the lines read (and enough of them) carry a number. */
+function numbersItsLines(pages: readonly ReceiptLayoutPage[]): boolean {
+  const all = pages.flatMap((p) => p.lines);
+  const numbered = all.filter((l) => l.itemNumber !== null).length;
+  return all.length >= NUMBERED_MIN_LINES && numbered >= NUMBERED_SHARE * all.length;
+}
+
+/** Lines this close to the top or bottom of a photo lie at its edge, where print is least sharp. */
+const EDGE_LINES = 2;
+
+/** The lines of a join, and the lines it left out (seen only at the edge of one photo). */
+interface Joined {
+  readonly lines: LayoutLine[];
+  readonly dropped: LayoutLine[];
+  /** Lines that two photos both have. */
+  readonly twice: Set<LayoutLine>;
+}
+
+/**
+ * The lines of the photos in an order, with one chosen overlap at each seam. A line inside an
+ * overlap that only one photo has is doubtful (the checks keep or drop it); when that photo has
+ * it at its edge (the last `EDGE_LINES` lines of the upper photo, the first of the lower one)
+ * and the other photo has the place well inside it, the line is left out: it is most likely a
+ * neighbour read twice or noise at the edge of the paper.
+ */
 function joinLines(
   order: readonly number[],
   pages: readonly ReceiptLayoutPage[],
   seams: readonly (Overlap | null)[],
-): LayoutLine[] {
+): Joined {
   const first = order[0];
-  if (first === undefined) return [];
+  const dropped: LayoutLine[] = [];
+  const twice = new Set<LayoutLine>();
+  if (first === undefined) return { lines: [], dropped, twice };
   let out: LayoutLine[] = (pages[first]?.lines ?? []).map((l) => ({ ...l, page: first }));
   /** Index in `out` of each line of the previous photo. */
   let where: number[] = out.map((_l, i) => i);
@@ -272,19 +303,35 @@ function joinLines(
     const startAt = where[firstPair[0]] ?? out.length;
     const next: LayoutLine[] = out.slice(0, startAt);
     const qIndex = new Array<number>(q.length).fill(-1);
+    // The index in the upper photo of each place in `out`, for the edge rule.
+    const upperCount = where.length;
+    const upperAt = new Map<number, number>();
+    where.forEach((pos, i) => upperAt.set(pos, i));
     let pos = startAt;
     let qi = firstPair[1];
     for (const [pa, qa] of pairs) {
       const target = where[pa] ?? pos;
       // Lines of the upper photo inside the overlap that the lower one has not: doubtful.
-      for (; pos < target; pos += 1) next.push({ ...(out[pos] as LayoutLine), doubtful: true });
+      for (; pos < target; pos += 1) {
+        const line = out[pos] as LayoutLine;
+        const i = upperAt.get(pos);
+        if (i !== undefined && i >= upperCount - EDGE_LINES && qa >= EDGE_LINES) dropped.push(line);
+        else next.push({ ...line, doubtful: true });
+      }
       // Lines of the lower photo inside the overlap that the upper one has not: doubtful.
       for (; qi < qa; qi += 1) {
+        const line = q[qi] as LayoutLine;
+        if (qi < EDGE_LINES && pa < upperCount - EDGE_LINES) {
+          dropped.push(line);
+          continue;
+        }
         qIndex[qi] = next.length;
-        next.push({ ...(q[qi] as LayoutLine), doubtful: true });
+        next.push({ ...line, doubtful: true });
       }
       qIndex[qa] = next.length;
-      next.push(combine(out[target] as LayoutLine, q[qa] as LayoutLine));
+      const both = combine(out[target] as LayoutLine, q[qa] as LayoutLine);
+      twice.add(both);
+      next.push(both);
       pos = target + 1;
       qi = qa + 1;
     }
@@ -299,7 +346,7 @@ function joinLines(
     out = next;
     where = qIndex.map((x) => (x < 0 ? top : x));
   }
-  return out;
+  return { lines: out, dropped, twice };
 }
 
 /** Totals of the photos: for each field the value most photos read, the lower photo on a tie. */
@@ -380,8 +427,11 @@ export function settleTotals(
     if (l.taxCode !== null) counts.set(l.taxCode, (counts.get(l.taxCode) ?? 0) + 1);
   }
   const tableCodes = out.taxGroups.flatMap((g) => (g.code === null ? [] : [g.code]));
-  // A table code on fewer than two lines is no proof: one line may carry the same misread.
-  const lonelyTable = tableCodes.filter((c) => (counts.get(c) ?? 0) < TABLE_CODE_LINES);
+  // The table code that no line has; else the one on fewer than two lines (one line may carry
+  // the same misread as the table).
+  const unused = tableCodes.filter((c) => !counts.has(c));
+  const lonelyTable =
+    unused.length > 0 ? unused : tableCodes.filter((c) => (counts.get(c) ?? 0) < TABLE_CODE_LINES);
   const lonelyLines = [...counts.entries()]
     // A digit is a letter read wrong (`7` for `Z`), never a code of its own here.
     .filter(([c, n]) => n >= TABLE_CODE_LINES && !tableCodes.includes(c) && c >= 'A' && c <= 'Z')
@@ -431,6 +481,7 @@ export function mergeReceiptPages(
   options: LayoutCheckOptions,
 ): MergedReceipt {
   const warnings: ReceiptLayoutWarning[] = [];
+  const numbered = numbersItsLines(pages);
   const withLines: number[] = [];
   const empty: number[] = [];
   pages.forEach((page, id) => {
@@ -506,6 +557,8 @@ export function mergeReceiptPages(
   // Try the combinations of seam alternatives; keep the one the checks like best.
   let best: {
     result: ReturnType<typeof checkReceiptLayout>;
+    dropped: LayoutLine[];
+    unnumbered: LayoutLine[];
     ok: number;
     score: number;
     pick: number[];
@@ -522,16 +575,25 @@ export function mergeReceiptPages(
   }
   for (const pick of combos) {
     const chosen = pick.map((x, k) => seamOptions[k]?.[x] ?? null);
-    const lines = joinLines(lineOrder, pages, chosen);
+    const joined = joinLines(lineOrder, pages, chosen);
+    // On a receipt that numbers its lines, a line with no number that only one photo has is
+    // most likely noise, a size or weight row read as a price, or half of a line read twice.
+    const unnumbered = numbered
+      ? joined.lines.filter((l) => l.itemNumber === null && !joined.twice.has(l))
+      : [];
+    const lines =
+      unnumbered.length === 0 ? joined.lines : joined.lines.filter((l) => !unnumbered.includes(l));
     const result = checkReceiptLayout(lines, totals, options);
     const ok = result.checks.filter((c) => c.ok).length;
     const score = chosen.reduce((n, o) => n + (o?.score ?? 0), 0);
     if (best === null || ok > best.ok || (ok === best.ok && score > best.score)) {
-      best = { result, ok, score, pick };
+      best = { result, dropped: joined.dropped, unnumbered, ok, score, pick };
     }
   }
   const final = best ?? {
     result: checkReceiptLayout([], totals, options),
+    dropped: [],
+    unnumbered: [],
     ok: 0,
     score: 0,
     pick: [],
@@ -549,6 +611,23 @@ export function mergeReceiptPages(
       });
     }
   });
+  const exponent = currencyExponent(options.currency);
+  for (const line of final.dropped) {
+    const name = line.name === '' ? 'no name' : line.name;
+    warnings.push({
+      code: 'seam_line_dropped',
+      message: `${name} ${formatMinor(line.lineMinor, exponent)}: seen only at the edge of one photo, where the other photo shows the same place without it; left out. Check it.`,
+      pages: [line.page],
+    });
+  }
+  for (const line of final.unnumbered) {
+    const name = line.name === '' ? 'no name' : line.name;
+    warnings.push({
+      code: 'line_unnumbered_dropped',
+      message: `${name} ${formatMinor(line.lineMinor, exponent)}: read in one photo only and with no item number, where the other lines have one; left out. Add it if it is an item.`,
+      pages: [line.page],
+    });
+  }
   return {
     ...final.result,
     warnings: [...warnings, ...final.result.warnings],

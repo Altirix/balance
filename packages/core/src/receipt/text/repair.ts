@@ -83,7 +83,8 @@ export function forcedChoices(
         if ((mask & (1 << b)) !== 0) set.push(k);
       });
       solutions.push(set);
-      if (solutions.length > MAX_SOLUTIONS) return { solutions: solutions.length, open: true, forced: [] };
+      if (solutions.length > MAX_SOLUTIONS)
+        return { solutions: solutions.length, open: true, forced: [] };
     }
   }
   if (solutions.length === 0) return { solutions: 0, open: false, forced: [] };

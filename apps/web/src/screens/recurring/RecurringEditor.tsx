@@ -11,6 +11,7 @@ import {
 } from '@balance/schema';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { PageHeader } from '../../components/PageHeader';
 import { formatAmount } from '../../features/currency/format';
 import {
   defaultParticipantIds,
@@ -72,13 +73,14 @@ export function RecurringEditor() {
   if (record === undefined || record.deleted) {
     return (
       <section aria-labelledby="screen-title" className="stack">
-        <h1 id="screen-title">{t.recurring.form.titleEdit}</h1>
-        <p role="alert" className="notice">
+        <PageHeader
+          title={t.recurring.form.titleEdit}
+          backTo="/more/recurring"
+          backLabel={t.recurring.back}
+        />
+        <p role="alert" className="notice notice--warning">
           {t.recurring.form.notFound}
         </p>
-        <Link className="button button--secondary" to="/more/recurring">
-          {t.recurring.back}
-        </Link>
       </section>
     );
   }
@@ -258,16 +260,11 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
   return (
     <section aria-labelledby="screen-title" className="stack recurring-form">
-      <div className="screen-top">
-        <Link
-          className="button button--secondary screen-top__back"
-          to="/more/recurring"
-          aria-label={t.recurring.back}
-        >
-          {'‹'}
-        </Link>
-        <h1 id="screen-title">{bill ? f.titleEdit : f.titleNew}</h1>
-      </div>
+      <PageHeader
+        title={bill ? f.titleEdit : f.titleNew}
+        backTo="/more/recurring"
+        backLabel={t.recurring.back}
+      />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <div className="amount-row">

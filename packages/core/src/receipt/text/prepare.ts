@@ -37,7 +37,7 @@ import {
  * of one preparation are not those of another, and `fuseReadings` lets the readings vote.
  * `prepareReceiptReadings` makes them with the shared steps done once.
  *
- * With no paper found (a photo of something else, or paper over the whole picture), the earlier
+ * With no paper found (a photo of something else, or no paper edge in the picture), the earlier
  * preparation is used: crop the sides to the paper box, scale, contrast.
  */
 
@@ -109,8 +109,7 @@ function straighten(
   reading: ReceiptReadingOptions,
 ): { image: GreyImage; scale: number } {
   const mid = (edges.y0 + edges.y1) / 2;
-  const paperMid =
-    edges.right.a + edges.right.b * mid - (edges.left.a + edges.left.b * mid);
+  const paperMid = edges.right.a + edges.right.b * mid - (edges.left.a + edges.left.b * mid);
   const target =
     reading.paperWidth === null
       ? Math.round(paperMid)
@@ -147,8 +146,12 @@ export function prepareReceiptReadings(
     return {
       images: readings.map(
         (r) =>
-          legacy(rgba, width, height, r.paperWidth === undefined ? {} : { paperWidth: r.paperWidth })
-            .image,
+          legacy(
+            rgba,
+            width,
+            height,
+            r.paperWidth === undefined ? {} : { paperWidth: r.paperWidth },
+          ).image,
       ),
       edges: null,
     };

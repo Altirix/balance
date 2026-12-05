@@ -1,5 +1,6 @@
 import { revisionsOf, type ExpenseRecord } from '@balance/core';
 import { Link, useParams } from 'react-router-dom';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { useGroupSession } from '../../group/session';
@@ -40,16 +41,7 @@ export function DeletedView() {
 
   return (
     <section aria-labelledby="screen-title" className="activity">
-      <div className="screen-top">
-        <Link
-          className="button button--secondary screen-top__back"
-          to="/activity"
-          aria-label={d.back}
-        >
-          {'‹'}
-        </Link>
-        <h1 id="screen-title">{d.title(name)}</h1>
-      </div>
+      <PageHeader title={d.title(name)} backTo="/activity" backLabel={d.back} />
       <p className="activity-deleted__kind">{kind}</p>
       <p className="activity-deleted__note">{d.readOnly}</p>
       {deleter === undefined ? null : (

@@ -128,7 +128,12 @@ export type ReceiptLayoutWarningCode =
    */
   | 'total_derived'
   /** A code of the tax table was read as a letter no line has; it is the code the lines have. */
-  | 'tax_table_code_repaired';
+  | 'tax_table_code_repaired'
+  /**
+   * On a receipt that prints an item number on its lines, a line read with no number in one
+   * photo only was left out: most likely noise, a size or weight row, or half of a line.
+   */
+  | 'line_unnumbered_dropped';
 
 /** One warning, with the exact numbers. `message` is plain English for the review screen. */
 export interface ReceiptLayoutWarning {
