@@ -13,7 +13,8 @@ interface CaptureViewProps {
   onModeChange: (mode: ScanMode) => void;
   reader: ReaderState;
   online: boolean;
-  onPick: (file: File) => void;
+  /** One photo from the camera, or one or more from the gallery. */
+  onPick: (files: File[]) => void;
   onByHand: () => void;
   onBack: () => void;
 }
@@ -37,10 +38,10 @@ export function CaptureView({
   const blocked = active === 'device' && reader === 'missing' && !online;
 
   const picked = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     // The same photo can be picked twice in a row.
     event.target.value = '';
-    if (file !== undefined) onPick(file);
+    if (files.length > 0) onPick(files);
   };
 
   return (
@@ -108,6 +109,13 @@ export function CaptureView({
           </>
         )}
         <p className="field__hint">{active === 'device' ? c.privacyDevice : c.privacy}</p>
+        {blocked ? null : (
+          <p className="field__hint" data-testid="scan-stitch-tip">
+            {active === 'device'
+              ? `${c.longReceipt} ${t.scan.stitch.tip}`
+              : t.scan.stitch.serverOne}
+          </p>
+        )}
         {active === 'device' && !blocked ? (
           <p className="field__hint" data-testid="scan-reader-state">
             {reader === 'ready'
@@ -131,8 +139,9 @@ export function CaptureView({
           ref={gallery}
           type="file"
           accept="image/*"
+          multiple={active === 'device'}
           hidden
-          aria-label={c.inputLabel}
+          aria-label={active === 'device' ? c.inputLabelMany : c.inputLabel}
           data-testid="scan-file-input"
           onChange={picked}
         />

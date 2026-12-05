@@ -14,6 +14,17 @@ import type { ScanFailure } from '../../features/scan/failure';
 import { deviceEngine } from '../../features/scan/ocr/engine';
 import { useReaderState } from '../../features/scan/ocr/reader-state';
 import { runOnDevice, type DeviceStage } from '../../features/scan/ocr/run';
+import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
+import {
+  addPhotos,
+  emptyPhotoList,
+  removePhoto,
+  retakePhoto,
+  withRead,
+  type PhotoList,
+} from '../../features/scan/stitch/photos';
+import { runStitch } from '../../features/scan/stitch/run';
+import { t } from '../../i18n';
 import { runScan, type ScanStage } from '../../features/scan/run';
 import {
   emptyReview,
@@ -26,11 +37,20 @@ import { syncInputs } from '../../state/sync-status';
 import { CaptureView, type ScanMode } from './CaptureView';
 import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
+import { PhotosPanel } from './PhotosPanel';
 import { ReviewView } from './ReviewView';
+import { usePhotoThumbs } from './usePhotoThumbs';
 
 type Phase =
   | { kind: 'capture' }
-  | { kind: 'working'; path: ScanMode; stage: ScanStage | DeviceStage; share: number | null }
+  | {
+      kind: 'working';
+      path: ScanMode;
+      stage: ScanStage | DeviceStage;
+      share: number | null;
+      /** Which photo of several is being read, or null. */
+      photo: { index: number; count: number } | null;
+    }
   | { kind: 'failed'; failure: ScanFailure; path: ScanMode }
   | { kind: 'review' };
 
@@ -46,6 +66,19 @@ export function ScanReceipt() {
 interface FlowProps {
   ctx: ExpenseScreenContext;
   auth: { token: string; grant: string | null };
+}
+
+/** What the member edited in the lines and totals: the part that reading again would replace. */
+function linesPrint(state: ReviewState): string {
+  const { lines, tax, taxIncluded, taxGroups, service, tip, total } = state;
+  return JSON.stringify({ lines, tax, taxIncluded, taxGroups, service, tip, total });
+}
+
+/** A failure of a photo run as one sentence for the review, which stays where it is. */
+function failureSentence(failure: ScanFailure): string {
+  const kind = failure.kind === 'quota' || failure.kind === 'busy' ? 'unknown' : failure.kind;
+  const text = t.scan.failure[kind];
+  return `${text.title}. ${text.body}`;
 }
 
 function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults {
@@ -78,6 +111,15 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const [photo, setPhoto] = useState<File | null>(null);
   const abort = useRef<AbortController | null>(null);
   const { groupId } = ctx;
+  // The photos of the receipt, in memory only. Each keeps the text its read left, so a photo is
+  // read once. Nothing here is stored.
+  const [list, setList] = useState<PhotoList>(emptyPhotoList);
+  const thumbs = usePhotoThumbs(list.photos);
+  const [stitchNotice, setStitchNotice] = useState<string | null>(null);
+  // The lines as the scan made them, to tell whether the member edited them.
+  const fresh = useRef<string | null>(null);
+  // Where to go back to when a read of the photos is cancelled or fails.
+  const before = useRef<{ list: PhotoList; review: ReviewState | null } | null>(null);
 
   // A draft that waits in the tab session is kept up to date while the member edits it.
   useEffect(() => {
@@ -99,6 +141,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   }, [phase.kind]);
 
   const startReview = useCallback((state: ReviewState, file: File | null) => {
+    fresh.current = linesPrint(state);
     setPhoto(file);
     setReview(state);
     setPhase({ kind: 'review' });
@@ -129,7 +172,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     const controller = new AbortController();
     abort.current = controller;
     setLastFile(file);
-    setPhase({ kind: 'working', path, stage: 'preparing', share: null });
+    before.current = null;
+    setStitchNotice(null);
+    setPhase({ kind: 'working', path, stage: 'preparing', share: null, photo: null });
     if (path === 'server') {
       if (limits === null) {
         abort.current = null;
@@ -143,7 +188,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         limits,
         signal: controller.signal,
         onStage: (stage) => {
-          if (!controller.signal.aborted) setPhase({ kind: 'working', path, stage, share: null });
+          if (!controller.signal.aborted) {
+            setPhase({ kind: 'working', path, stage, share: null, photo: null });
+          }
         },
       }).then(finish(controller, file, path));
       return;
@@ -153,23 +200,121 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       currency: ctx.currency,
       signal: controller.signal,
       onStage: (stage, share) => {
-        if (!controller.signal.aborted) setPhase({ kind: 'working', path, stage, share });
+        if (!controller.signal.aborted) {
+          setPhase({ kind: 'working', path, stage, share, photo: null });
+        }
       },
     }).then(finish(controller, file, path));
   };
 
-  const onPick = (file: File) => scanFile(file, serverAvailable ? mode : 'device');
+  /**
+   * Reads the photos of the list that no read has seen, then joins them all into one draft. Each
+   * photo is read once and keeps its text, so adding one photo reads one photo. A cancel or a
+   * failure with a review on screen goes back to that review as it was.
+   */
+  const stitch = (next: PhotoList, dropped = 0) => {
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    const previous = { list, review };
+    before.current = previous;
+    // The server takes one photo: after photos were joined it has nothing to retry with.
+    setLastFile(null);
+    setStitchNotice(null);
+    setList(next);
+    setPhase({ kind: 'working', path: 'device', stage: 'preparing', share: null, photo: null });
+    void runStitch({
+      photos: next.photos,
+      currency: ctx.currency,
+      signal: controller.signal,
+      onStage: (stage, share, at) => {
+        if (!controller.signal.aborted) {
+          setPhase({ kind: 'working', path: 'device', stage, share, photo: at });
+        }
+      },
+      onRead: (id, read) => {
+        if (!controller.signal.aborted) setList((l) => withRead(l, id, read));
+      },
+    }).then((outcome) => {
+      if (abort.current !== controller) return;
+      abort.current = null;
+      if (outcome.kind === 'cancelled') return;
+      if (outcome.kind === 'failed') {
+        if (previous.review === null) {
+          setPhase({ kind: 'failed', failure: outcome.failure, path: 'device' });
+          return;
+        }
+        // The review stays as it was; the reason shows above the photos.
+        setList(previous.list);
+        setStitchNotice(failureSentence(outcome.failure));
+        setPhase({ kind: 'review' });
+        return;
+      }
+      const made = reviewFromScan(outcome.draft, outcome.warnings, defaultsFor(ctx, false), {
+        ...outcome.info,
+        merge: outcome.merge,
+      });
+      // What the member typed about the expense stays; the lines are the new reading.
+      const old = previous.review;
+      const state =
+        old === null
+          ? made
+          : {
+              ...made,
+              title: old.title,
+              date: old.date,
+              categoryId: old.categoryId,
+              payerId: old.payerId,
+            };
+      startReview(state, null);
+      setStitchNotice(
+        dropped > 0 ? t.scan.stitch.limitDropped(next.photos.length, SCAN_MAX_PHOTOS) : null,
+      );
+    });
+  };
+
+  const onPick = (files: File[]) => {
+    const path = serverAvailable ? mode : 'device';
+    if (path === 'server') {
+      // Reading on the server takes one photo.
+      setList(emptyPhotoList);
+      const [file] = files;
+      if (file !== undefined) scanFile(file, 'server');
+      return;
+    }
+    const { list: first, dropped } = addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS);
+    const [only] = first.photos;
+    if (first.photos.length === 1 && only !== undefined) {
+      // One photo works as it always did.
+      setList(first);
+      scanFile(only.file, 'device');
+      return;
+    }
+    before.current = null;
+    stitch(first, dropped);
+  };
 
   const onCancel = () => {
     abort.current?.abort();
     abort.current = null;
     // The reader worker stops with the cancel. Its memory goes back at once.
     void deviceEngine.terminate();
+    const back = before.current;
+    before.current = null;
+    if (back !== null && back.review !== null) {
+      setList(back.list);
+      setReview(back.review);
+      setPhase({ kind: 'review' });
+      return;
+    }
+    setList(emptyPhotoList);
     setPhase({ kind: 'capture' });
   };
 
   const tryServer =
-    serverAvailable && lastFile !== null ? () => scanFile(lastFile, 'server') : undefined;
+    serverAvailable && lastFile !== null && list.photos.length <= 1
+      ? () => scanFile(lastFile, 'server')
+      : undefined;
 
   const byHand = () => startReview(emptyReview(defaultsFor(ctx, true)), null);
 
@@ -177,6 +322,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     clearReviewDraft(groupId);
     setReview(null);
     setPhoto(null);
+    setList(emptyPhotoList);
+    setStitchNotice(null);
+    fresh.current = null;
     setPhase({ kind: 'capture' });
   };
 
@@ -184,14 +332,23 @@ function ScanFlow({ ctx, auth }: FlowProps) {
 
   if (phase.kind === 'working') {
     return (
-      <ProgressView stage={phase.stage} path={phase.path} share={phase.share} onCancel={onCancel} />
+      <ProgressView
+        stage={phase.stage}
+        path={phase.path}
+        share={phase.share}
+        photo={phase.photo}
+        onCancel={onCancel}
+      />
     );
   }
   if (phase.kind === 'failed') {
     return (
       <FailureView
         failure={phase.failure}
-        onTryAgain={() => setPhase({ kind: 'capture' })}
+        onTryAgain={() => {
+          setList(emptyPhotoList);
+          setPhase({ kind: 'capture' });
+        }}
         onByHand={byHand}
         onBack={back}
         onServer={phase.path === 'device' ? tryServer : undefined}
@@ -205,10 +362,31 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         state={review}
         onChange={(update) => setReview((s) => (s === null ? s : update(s)))}
         photo={photo}
-        restored={restored !== null && photo === null && review.scanned}
+        restored={restored !== null && photo === null && review.scanned && list.photos.length === 0}
         onStartOver={startOver}
         onBack={back}
         onTryServer={tryServer}
+        photos={
+          review.source === 'device' && list.photos.length > 0 ? (
+            <PhotosPanel
+              photos={list.photos}
+              thumbs={thumbs}
+              max={SCAN_MAX_PHOTOS}
+              edited={fresh.current !== null && linesPrint(review) !== fresh.current}
+              notice={stitchNotice}
+              onAdd={(files) => {
+                const { list: next, dropped } = addPhotos(list, files, SCAN_MAX_PHOTOS);
+                if (next.photos.length > list.photos.length) stitch(next, dropped);
+              }}
+              onRetake={(id, file) => stitch(retakePhoto(list, id, file))}
+              onRemove={(id) => {
+                const next = removePhoto(list, id);
+                if (next.photos.length === 0) startOver();
+                else stitch(next);
+              }}
+            />
+          ) : null
+        }
       />
     );
   }

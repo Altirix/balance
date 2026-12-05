@@ -58,12 +58,33 @@ export type ReviewSource = 'device' | 'server' | 'hand';
 export type ReviewNote =
   'low_confidence' | 'line_unparsed' | 'amount_corrected' | 'subtotal_mismatch' | 'input_truncated';
 
+/** A photo of a stitched receipt that could not be read: its number in the list and why. */
+export interface ReviewUnreadable {
+  /** 1-based number of the photo, as the list shows it. */
+  photo: number;
+  /** The kind of the failure (`failure.ts`), for its title. */
+  reason: string;
+}
+
+/**
+ * What a stitch of several photos tells the review (04 Algorithms 3.10): how many photos, the
+ * photos that failed, and the plain English messages of the merge. Text and numbers only, so
+ * the draft store can keep it. Never the photos.
+ */
+export interface ReviewMerge {
+  photos: number;
+  unreadable: ReviewUnreadable[];
+  messages: string[];
+}
+
 /** Extra facts of an on-device draft. */
 export interface DeviceReviewExtras {
   checkItems: readonly number[];
   checkLines: readonly string[];
   notes: readonly ReviewNote[];
   suggestServer: boolean;
+  /** Set when several photos were stitched. */
+  merge?: ReviewMerge | null;
 }
 
 /** One line of the review as the person sees it: text fields. */
@@ -129,6 +150,8 @@ export interface ReviewState {
   notes: ReviewNote[];
   /** True when the app should offer "Try the server instead". */
   suggestServer: boolean;
+  /** Set when the lines came from several photos of one receipt. Null otherwise. */
+  merge: ReviewMerge | null;
   keepPhoto: boolean;
   title: string;
   date: string;
@@ -174,6 +197,7 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     checkLines: [],
     notes: [],
     suggestServer: false,
+    merge: null,
     keepPhoto: false,
     title: '',
     date: defaults.date,
@@ -227,6 +251,7 @@ export function reviewFromScan(
     checkLines: device === undefined ? [] : [...device.checkLines],
     notes: device === undefined ? [] : [...device.notes],
     suggestServer: device?.suggestServer ?? false,
+    merge: device?.merge ?? null,
   };
   for (const [i, item] of draft.items.entries()) {
     state = newLine(state);
