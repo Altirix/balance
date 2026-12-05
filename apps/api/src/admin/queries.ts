@@ -76,8 +76,7 @@ async function rows<T>(db: Execute, query: SQL): Promise<T[]> {
 }
 
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
-const isoUtc = (column: SQL): SQL =>
-  sql`to_char(${column} at time zone 'UTC', ${sql.raw(ISO)})`;
+const isoUtc = (column: SQL): SQL => sql`to_char(${column} at time zone 'UTC', ${sql.raw(ISO)})`;
 
 const ORDER: Record<SortKey, SQL> = {
   // Newest first.
@@ -198,10 +197,7 @@ async function lifecycleCounts(
   return out;
 }
 
-async function toSummaries(
-  db: Execute,
-  page: readonly SummaryRow[],
-): Promise<GroupSummary[]> {
+async function toSummaries(db: Execute, page: readonly SummaryRow[]): Promise<GroupSummary[]> {
   const ids = page.map((r) => r.id);
   const members = await lifecycleCounts(
     db,
@@ -240,10 +236,7 @@ async function toSummaries(
  * Streams groups in pages of `PAGE_SIZE`, so memory holds one page. A group that changes while
  * the listing runs can be missed or seen twice: it is a view for a person, not a snapshot.
  */
-export async function* listGroups(
-  db: Execute,
-  options: ListOptions,
-): AsyncGenerator<GroupSummary> {
+export async function* listGroups(db: Execute, options: ListOptions): AsyncGenerator<GroupSummary> {
   const where =
     options.inactiveDays === null
       ? sql`true`
@@ -289,7 +282,14 @@ export async function showGroup(
   id: string,
   retention: RetentionSettings,
 ): Promise<GroupDetail | DeletedGroup | null> {
-  const [row] = await summaryRows(db, sql`${groups.id} = ${id}::uuid`, sql`${groups.id}`, 1, 0, retention);
+  const [row] = await summaryRows(
+    db,
+    sql`${groups.id} = ${id}::uuid`,
+    sql`${groups.id}`,
+    1,
+    0,
+    retention,
+  );
   if (row === undefined) {
     const [tomb] = await rows<{ one: number }>(
       db,
@@ -414,7 +414,10 @@ export async function instanceStats(
         coalesce(sum(groups.storage_bytes), 0)::text as bytes
       from groups`,
   );
-  const [tombs] = await rows<{ n: string }>(db, sql`select count(*)::text as n from deleted_groups`);
+  const [tombs] = await rows<{ n: string }>(
+    db,
+    sql`select count(*)::text as n from deleted_groups`,
+  );
   const [files] = await rows<{ n: string; bytes: string }>(
     db,
     sql`select count(*)::text as n, coalesce(sum(bytes), 0)::text as bytes from attachment_objects`,

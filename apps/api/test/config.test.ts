@@ -22,6 +22,19 @@ describe('loadConfig', () => {
     expect(c.headersTimeoutMs).toBe(30_000);
   });
 
+  it('reads GROUP_CREATION: open by default, operator on request, nothing else', () => {
+    expect(loadConfig(good).groupCreation).toBe('open');
+    expect(loadConfig({ ...good, GROUP_CREATION: 'operator' }).groupCreation).toBe('operator');
+    expect(loadConfig({ ...good, GROUP_CREATION: ' Open ' }).groupCreation).toBe('open');
+    try {
+      loadConfig({ ...good, GROUP_CREATION: 'closed' });
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConfigError);
+      expect((err as ConfigError).issues).toEqual(['GROUP_CREATION must be one of: open, operator']);
+    }
+  });
+
   it('reads the request timeouts and refuses bad ones', () => {
     const c = loadConfig({
       ...good,

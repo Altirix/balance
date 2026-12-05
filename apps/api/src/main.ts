@@ -43,6 +43,7 @@ async function main(): Promise<void> {
   // Migrations are idempotent; applying them at start keeps the schema in step with the code.
   await runMigrations(dbClient.db);
   log('info', 'migrations applied');
+  log('info', `group creation: ${config.groupCreation}`);
   // The object store for attachment files. For S3 this also makes the bucket when it is missing.
   const storage = await createObjectStorage(config.objectStorage);
   log('info', `object storage ready (${config.objectStorage.driver})`);
