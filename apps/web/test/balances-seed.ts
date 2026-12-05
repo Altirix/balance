@@ -33,6 +33,10 @@ export interface SeedOptions {
   settlements?: readonly SeedSettlement[];
   /** Payment handles by member name, saved with `member.updated`. */
   handles?: Readonly<Record<string, readonly PaymentHandle[]>>;
+  /** Who wrote the handle events, by member name. Default: the creator. */
+  handlesBy?: string;
+  /** Time of the handle events. Default: 2025-09-02. */
+  handlesAt?: string;
 }
 
 export interface Seeded {
@@ -84,7 +88,12 @@ export async function seedBalancesGroup(options: SeedOptions): Promise<Seeded> {
   for (const [name, list] of Object.entries(options.handles ?? {})) {
     events.push(
       ClientEvent.parse({
-        ...envelope(built.groupId, author, id(name)),
+        ...envelope(
+          built.groupId,
+          options.handlesBy === undefined ? author : id(options.handlesBy),
+          id(name),
+        ),
+        ...(options.handlesAt === undefined ? {} : { client_ts: options.handlesAt }),
         base_version: 1,
         type: 'member.updated',
         entity_type: 'member',

@@ -149,6 +149,17 @@ export default tseslint.config(
           'document',
           'window',
           'console',
+          // Other ways to reach the same globals, and timers (security review T12).
+          'globalThis',
+          'self',
+          'global',
+          'setTimeout',
+          'setInterval',
+          'setImmediate',
+          'clearTimeout',
+          'clearInterval',
+          'clearImmediate',
+          'queueMicrotask',
         ].map((name) => ({
           name,
           message: 'packages/core is pure: no I/O, no clock, no random. Pass values in.',
@@ -167,6 +178,16 @@ export default tseslint.config(
         {
           selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']",
           message: 'packages/core has no random. Pass ids and random values in.',
+        },
+        {
+          // `import('node:fs')` skips the static import rules above.
+          selector: 'ImportExpression',
+          message: 'packages/core has no dynamic import. Import statically from @balance/schema.',
+        },
+        {
+          // `Date['now']()` and `Math['random']()` skip the member rules above.
+          selector: "MemberExpression[computed=true][object.name=/^(Date|Math)$/]",
+          message: 'packages/core reads no clock and no random. Do not index Date or Math.',
         },
       ],
     },

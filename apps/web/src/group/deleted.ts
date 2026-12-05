@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { deleteGroupOnServer } from '../api/group-delete';
 import { ApiError } from '../api/client';
-import { getDb, type BalanceDb } from '../db/schema';
+import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 import { forgetLastCurrency } from '../features/currency/last';
+import { countWaiting } from '../sync/outbox';
 import { leaveGroupOnDevice } from './security';
 
 /**
@@ -21,6 +22,11 @@ import { leaveGroupOnDevice } from './security';
  * | Last currency used | `localStorage` |
  *
  * The rate cache is shared by all groups (public data), so it stays.
+ *
+ * Unsent changes (security review T7): when this device still has changes the server never took,
+ * a 410 does not wipe at once. The group row gets `deleted_held`, sync stays stopped for it, and
+ * the deleted screen shows the count, "Export my copy", and "Remove from this device". Only that
+ * button wipes. With no unsent change the wipe is at once, as before.
  */
 
 /** Key in `meta`: show "This group was deleted" once. The value is `true`, never a name. */
@@ -30,10 +36,37 @@ export const DELETED_NOTICE_KEY = 'group_deleted_notice';
  * Removes a deleted group from this device and sets the notice. The notice is set first, so the
  * screen that sees the group vanish shows the notice, not the start screen. Safe to call twice.
  */
-export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
+export async function wipeDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
   await db.meta.put({ key: DELETED_NOTICE_KEY, value: true });
   await leaveGroupOnDevice(groupId, db);
   forgetLastCurrency(groupId);
+}
+
+/**
+ * The server said the group was deleted. With no unsent change, remove it from this device. With
+ * unsent changes, keep everything and mark the group as held, so the member can export a copy
+ * first (T7). Safe to call twice.
+ */
+export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
+  if ((await countWaiting(db, groupId)) > 0) {
+    await db.groups.update(groupId, { deleted_held: true });
+    return;
+  }
+  await wipeDeletedGroup(groupId, db);
+}
+
+/** The group on this device that the server deleted and that still holds unsent changes. */
+export function useHeldGroup(): GroupRow | null | undefined {
+  return useLiveQuery(
+    async () => (await getDb().groups.filter((g) => g.deleted_held === true).first()) ?? null,
+    [],
+    undefined,
+  );
+}
+
+/** Number of unsent changes of a group, live. Undefined for the first moment. */
+export function useUnsentCount(groupId: string): number | undefined {
+  return useLiveQuery(async () => countWaiting(getDb(), groupId), [groupId], undefined);
 }
 
 /** Hides the notice. */
@@ -91,6 +124,7 @@ export async function deleteGroup(
       return 'failed';
     }
   }
-  await forgetDeletedGroup(groupId, db);
+  // The member saw the unsent-changes warning before the delete, so there is no hold here.
+  await wipeDeletedGroup(groupId, db);
   return 'deleted';
 }
