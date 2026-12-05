@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M4 closed. The owner said to continue: M5 wave 1 is running.
+Last update: 2026-12-05, M5 wave 1 verified. Wave 2 running.
 
 ## 1. Where the work is
 
@@ -53,9 +53,10 @@ Decision O10 follows its recommendation: Ollama with an OpenAI-compatible API on
 
 | Unit | Work | Model | State | What to do |
 |---|---|---|---|---|
-| M5-04, M5-05, M5-08 | Tax and tip in proportion, assignment events for tap-to-assign, property tests | Opus | In flight, wave 1 | Verify or redo |
-| M5-01, M5-02, M5-03, M5-09, M5-10, M5-15 | Scan job endpoints, runtime adapter, output schema and prompt, GPU budget, fixtures, evaluation harness, scan compose file | Sonnet | In flight, wave 1 | Verify or redo |
-| M5-06, M5-07, M5-11, M5-12 | Scan capture and review screen, tap-to-assign screen, quota messages, Playwright with a mock scan | Sonnet | Not started, wave 2 | After wave 1 |
+| M5-04, M5-05, M5-08 | Tax, tip, service, and discount in proportion; `expense.items_assigned` event for tap-to-assign; open receipts; property tests | Opus | Done, verified | Nothing |
+| M5-01, M5-02, M5-03, M5-09, M5-10, M5-15 | Scan job routes, runtime adapter, output schema and prompt, GPU budget, fixtures, evaluation harness (`tests/eval`), `deploy/compose.scan.yaml` | Sonnet | Done, verified against a fake runtime. NEVER run against a model, a GPU, or Ollama. The model tag in the example config is not confirmed. | Run the evaluation on the operator's GPU and choose the model |
+| M5-06, M5-11, M5-12 | Scan capture, progress, review screen, quota and scan-off states, Playwright with a mock scan | Sonnet | In flight, wave 2 | Verify or redo |
+| M5-07 | Tap-to-assign screen with live update, open receipt badge, activity sessions | Sonnet | In flight, wave 2 | Verify or redo |
 | M5-13 | Security review: image upload, prompt injection, GPU exhaustion, no image retention | Opus | Not started | Last. Fix every High finding. |
 | M5-14 | Release check: third-party request audit and doc text lint | Haiku | Not started | Last |
 
@@ -127,7 +128,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-05, M4 close: 2581 unit tests in 193 files, 34 of 34 end-to-end. |
+| Last full green run | 2026-12-05, M5 wave 1: 2805 unit tests in 206 files, 34 of 34 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -148,6 +149,8 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
 | S2, S7, S9, S12, S13 | Open Low and Info findings of the M3 review: shared instance quota, stream caps, revocation delay with no LISTEN, rate plausibility band, MinIO root user in examples. | Any milestone |
 | Import batches | Done in M4 wave 2: several pushes, `import.committed` last, core rules and caps (03 Data model 5b). Abandoned batches stay stored and count in the quota: the log is immutable, so they are capped, not removed. The activity log and the JSON export still read raw batch events: see the web items of the wave 2 report. | Web, M4-09 |
+| Scan on one API process | Scan jobs and quotas live in the memory of one API process. Several processes need sticky routing. A restart loses jobs. | Operator note |
+| D21 wording | "Each item needs a member before save" is built as "before it counts": a receipt with open items is stored and adds 0 to balances. | Product owner |
 | First real deploy | The images, the compose stack, and the Caddy config were never built, run, or loaded. The MinIO image tag is not confirmed. Check: https redirect, certificate issue, `/healthz`, migrations, worker start. | Operator, first |
 | Import batch size | One import batch holds at most 32 MiB of counted event data and 10,200 events. A larger file must be split. | Product owner |
 | Batch checks at arrival | Batch events are checked at commit, not at arrival. Budgets and a memo bound the cost (T1). A staged view per open batch would remove the root cause. | Later, Opus |
