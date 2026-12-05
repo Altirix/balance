@@ -133,9 +133,9 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | Photo limits | The per-expense photo limit (5) is a web constant only. The server has no such limit. The client cannot read the group photo quota, so settings show no counter. | Small schema and API change |
 | Restore other version | It brings back the whole other version, so it also undoes fields that the winner changed. The dialog lists every field. | Product owner |
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
-| S3: forged rate confirmation | A member can confirm any rate whose base values agree. Inside the trust model. Fix: the server checks the rate against its own `fx_rates` table. | Opus, M4 wave 2 |
+| S3: forged rate confirmation | Fixed in M4 wave 2: the server checks provider rates against `fx_rates` (04 Algorithms 4.7). A JSON restore on another server, or of days before its rate history, stops with `RATE_UNAVAILABLE`. | Operator, or product owner |
 | S2, S7, S9, S12, S13 | Open Low and Info findings of the M3 review: shared instance quota, stream caps, revocation delay with no LISTEN, rate plausibility band, MinIO root user in examples. | Any milestone |
-| Import push size | The data model says one push per import. A push holds 200 events. Wave 2 changes the rule: several pushes, `import.committed` last. | M4 wave 2 |
+| Import batches | Done in M4 wave 2: several pushes, `import.committed` last, core rules and caps (03 Data model 5b). Abandoned batches stay stored and count in the quota: the log is immutable, so they are capped, not removed. The activity log and the JSON export still read raw batch events: see the web items of the wave 2 report. | Web, M4-09 |
 | Import limits | English Splitwise exports only. A row where a member paid only for self is skipped. With several payers the paid lines can differ from Splitwise; balances are exact. | Product owner |
 | JSON export and photos | Photos are not exported or restored. After a restore, worker posts show the creator as author. | Product owner |
 | Payment providers | No UPI (needs a schema change). Revolut link format and currency lists need a live check. | Before release |
@@ -164,3 +164,4 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | End-to-end harness | `tests/e2e` (real API on PGlite, real security headers) |
 | Security review and fix round | `docs/reviews/m1-security-review.md` |
 | Operator guide | `deploy/README.md` |
+| Application architecture as built | `docs/09-application-architecture.md` |

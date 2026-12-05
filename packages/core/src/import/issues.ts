@@ -1,5 +1,5 @@
 /**
- * Problems that the Splitwise importer reports (F13). The importer never throws on bad input:
+ * Problems that the Splitwise and Settle Up importers report (F13). The importer never throws on bad input:
  * each problem is a value with a fixed message. A message never contains text from the file, so
  * the wizard can show it as is.
  */
@@ -18,7 +18,8 @@ export type FileIssueCode =
   | 'BARE_CR'
   | 'HEADER_INVALID'
   | 'MEMBER_NAME_EMPTY'
-  | 'TOO_MANY_ROW_ERRORS';
+  | 'TOO_MANY_ROW_ERRORS'
+  | 'TOO_MANY_MEMBERS';
 
 /** Problems with one data row. The row is left out of the parsed file. */
 export type RowIssueCode =
@@ -29,7 +30,11 @@ export type RowIssueCode =
   | 'AMOUNT_TOO_PRECISE'
   | 'AMOUNT_TOO_LARGE'
   | 'NETS_NOT_ZERO_SUM'
-  | 'DUPLICATE_TOTAL';
+  | 'DUPLICATE_TOTAL'
+  | 'TYPE_UNKNOWN'
+  | 'LIST_INVALID'
+  | 'AMOUNT_SIGNS_MIXED'
+  | 'SPLIT_INVALID';
 
 /** Problems that stop an import plan: the plan has no events until they are fixed. */
 export type BlockerCode =
@@ -59,7 +64,14 @@ export type WarningCode =
   | 'TITLE_REPLACED'
   | 'NAME_SHORTENED'
   | 'DUPLICATE_NAME'
-  | 'MEMBER_ARCHIVED';
+  | 'MEMBER_ARCHIVED'
+  | 'COLUMN_IGNORED'
+  | 'SPLIT_ADJUSTED'
+  | 'RECEIPTS_NOT_IMPORTED'
+  | 'FILE_RATE_INVALID'
+  | 'FILE_RATES_IGNORED'
+  | 'RATE_CONVERTED_DIFFERS'
+  | 'RATES_VARY_BY_ROW';
 
 /** Reasons a parsed row creates no event. */
 export type SkipReason = 'ZERO_NET' | 'ZERO_COST';

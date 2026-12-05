@@ -332,6 +332,7 @@ flowchart TD
 | No member | A device with no chosen member sends no confirmation. Another device does. |
 | Notice | When a confirmation changes a base amount, the app tells the member that balances changed (05 User flows section 5). |
 | Settlements | Same rules with `settlement.rate_confirmed` (section 5.1). |
+| Server check | See section 4.7. A confirmation with a rate that the server table does not give is refused. |
 
 Example: the offline client used cached rate 0.8600. Sync gets 0.8571.
 
@@ -360,6 +361,48 @@ Conversion with the cross rate: JPY 4800 (exponent 0) to GBP (exponent 2).
 4800 x 0.005276084949 x 100 = 2532.52. Rounded: 2533 pence (GBP 25.33).
 
 ---
+
+### 4.7 Server check of provider rates (M3-14 S3)
+
+A member could send a confirmation with a made-up rate and get the label `provider`. The append path now checks every new claim of a provider rate. It uses the server table `fx_rates` and the same rule as a device.
+
+```mermaid
+flowchart TD
+  A["Pushed event, client caller"] --> B{"providerRateClaim on the state before it"}
+  B -- "no claim" --> OK["Go on: core checks"]
+  B -- "claim: date, currency pair, rate, rate date" --> C["Read fx_rates: date - 7 days to the first later day with both currencies"]
+  C --> D{"lockRate locked and rateIsFinal?"}
+  D -- "no" --> U["422, result invalid, RATE_UNAVAILABLE"]
+  D -- "yes" --> E{"ratesEqual(rate, lock) and rate date equal when given?"}
+  E -- "no" --> M["422, result invalid, RATE_MISMATCH"]
+  E -- "yes" --> OK
+```
+
+| Event | Is a claim when | Date used |
+|---|---|---|
+| `expense.rate_confirmed`, `settlement.rate_confirmed` | It applies: the record is `provisional` and `base_version` is its version. A stale one changes nothing, so it is not checked. | Date of the record |
+| `expense.created`, `settlement.created` | `rate_source: provider` and the currency is not the base currency | Date in the payload |
+| `expense.updated`, `settlement.updated` | Same, unless the currency, the date, `rate`, `rate_source`, and `rate_date` all equal the record (an edit of the title keeps an old rate) | Date in the payload |
+| Any event with `provisional` or `manual`, or in the base currency | Never | |
+
+| Rule | Value |
+|---|---|
+| Comparison | Exact decimals with `ratesEqual` (`parseRate`), so `0.86` equals `0.8600`. A text that is not a rate is a mismatch. |
+| Rate date | When the event names one, it must be the day of the lock. No rate date (events from before M3-04) checks the rate only. |
+| Look-back | `lockRate` with `FX_LOOKBACK_DAYS` (7), the device default. |
+| Final | The table must have a day on or after the date with both currencies (`rateIsFinal`), as the device planner needs. |
+| Who is checked | Client pushes and group creates. Worker posts (`SERVER_CALLER`) are not checked: the worker locks from the same table. |
+| Batch | A batch holds create events only (data model section 4), so a confirmation never hides in a batch. A provider claim in a batch is checked when it is pushed. |
+| Where | Core: `providerRateClaim` and `checkProviderRate` (pure, also usable by a device). API: `sync/rate-check.ts` reads the table, one read for each date and pair in a push. The decision runs inside the append transaction, because it needs the record (date, version, source) under the group row lock. The table read takes no lock. |
+| Rejected push | Atomic, like `ATTACHMENT_MISSING`: the other events are `aborted`. |
+
+| Case | Result |
+|---|---|
+| Device confirmed from `GET /v1/rates` of this server | Passes. The server table holds every day it served. |
+| JSON restore on the same server | Passes while the server table still has the days of the old provider rates. |
+| JSON restore on another server, or of days before its rate history | `RATE_UNAVAILABLE`. The restore stops. The operator can load more history (worker `backfillDays`). The restore cannot change a rate source. |
+| Splitwise import | Not checked: base currency rows are rate 1, other rows are `manual` (section 10.5). |
+| A day that the worker filled in later | A confirmation planned on the older table can get `RATE_MISMATCH`. The record stays provisional, and the next plan on the new table confirms it. |
 
 ## 5. Balance computation
 
@@ -758,7 +801,7 @@ flowchart TD
   F --> G{"Any blocker?"}
   G -->|"yes"| H["Plan for preview. No events."]
   G -->|"no"| I["Plan with events: members, expenses, settlements, import.committed"]
-  I --> J["Push the batch. The projection applies it on import.committed."]
+  I --> J["Push the batch in pushes of at most 200 events, import.committed last. The projection applies it on import.committed."]
 ```
 
 ### 10.2 File shape
@@ -888,9 +931,13 @@ sequenceDiagram
   W->>P: file, mapping, rates, context, nextId
   P->>P: nextId: batch, new members, rows, then each event
   P-->>W: plan (ready, tables, events)
-  W->>S: push all events of the batch
-  S-->>W: stored events
-  Note over S: The projection stages batch events and applies them on import.committed
+  loop Pushes of at most 200 events, in plan order
+    W->>S: push a part of the batch
+    S-->>W: stored, hidden (staged)
+  end
+  W->>S: push import.committed with event_count
+  S-->>W: stored. The batch is visible.
+  Note over S: Core stages batch events and applies them on import.committed
 ```
 
 | Event | Count | Notes |
@@ -946,7 +993,43 @@ Every event has `batch_id` = the batch ID, `base_version` 0, and the importing m
 
 All issue messages are fixed texts. They never contain text from the file, so the wizard can show them as plain text.
 
-### 10.10 Security notes
+### 10.10 Pushing a batch
+
+A push holds at most `MAX_PUSH_EVENTS` (200) events. A batch can hold more, so it goes in several pushes. Data model section 4 has the rules. This is what the wizard does.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open : first batch event stored
+  Open --> Open : more batch events, any push
+  Open --> Committed : import.committed, event_count right
+  Open --> Closed : batch.rolled_back (abandoned)
+  Committed --> RolledBack : batch.rolled_back
+  Committed --> [*]
+  Closed --> [*]
+  RolledBack --> [*]
+```
+
+| Step | Wizard |
+|---|---|
+| Before the first push | Check `head_seq` (`GET /v1/groups/{id}`) plus the plan events against the event quota. The client cannot read the quota; `MAX_EXPORT_EVENTS` (100,000) is the default of `quota.maxEventsPerGroup`. Stop with a message when the plan does not fit. |
+| Push | Put every plan event in the outbox in plan order, `import.committed` last. The sync engine sends them in pushes of 200. All events have the same author and device. |
+| Crash or offline | The outbox keeps the rest. The same event IDs go again. A stored event is `duplicate`. |
+| A refused part | The commit cannot pass (count). Send `batch.rolled_back` with `base_version` 0 to close the batch, then plan again with a new batch ID. |
+| Undo after the commit | `batch.rolled_back` with the batch version as `base_version` (section 5c of the data model). |
+
+| Limit | Value | Push code |
+|---|---|---|
+| Events in one batch, commit not counted | `MAX_IMPORT_BATCH_EVENTS` = `MAX_IMPORT_ROWS` + `MAX_MEMBERS_PER_GROUP` = 10,200. A Splitwise file gives at most 9,999 rows plus 200 new members, so a legal import always fits. | `BATCH_SIZE_LIMIT` |
+| Open batches in one group | `quota.maxOpenBatchesPerGroup`, default 2 | `BATCH_OPEN_LIMIT` |
+| Group events | `quota.maxEventsPerGroup` (100,000) counts hidden events too | 413 `quota_exceeded` |
+
+| Check of the limits | Result |
+|---|---|
+| Largest import against the group quota | 10,201 events is about 10 % of 100,000. An import into a group with more than about 89,800 events can stop part way with 413. The pre-check above finds this before the first push with the default quota. An operator with a lower quota is not seen by the client. |
+| Largest import against the storage quota | About 1 KiB of counted bytes for each event, so about 10 MiB of the 100 MiB group limit. |
+| Hidden events in memory | At most 2 open batches of 10,200 events for each group, on every device and in the server cache. |
+
+### 10.11 Security notes
 
 | Risk | Rule |
 |---|---|
@@ -955,7 +1038,7 @@ All issue messages are fixed texts. They never contain text from the file, so th
 | Invalid text | Titles and names pass the schema `label` rule. A title that fails is replaced; a name that fails is a blocker. |
 | Money | No floats. Amounts are read with `bigint` and checked against the money limit. |
 
-### 10.11 Sample files and tests
+### 10.12 Sample files and tests
 
 | File in `tests/fixtures/splitwise` | Covers |
 |---|---|
@@ -970,6 +1053,5 @@ All issue messages are fixed texts. They never contain text from the file, so th
 
 | Known gap | Detail |
 |---|---|
-| Push size | The data model puts a whole batch in one push, but a push holds at most `MAX_PUSH_EVENTS` (200). An import with more events needs a batch-aware push in the API (M4-09 or M4-13). |
 | Header language | Only the English export is read. Other languages give `HEADER_INVALID`. |
 | Real payers | See the limits in 10.3. |

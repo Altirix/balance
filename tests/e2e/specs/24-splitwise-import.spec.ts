@@ -1,0 +1,82 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { expect, test } from '../support/fixtures.ts';
+import {
+  expectBalances,
+  openTab,
+  pill,
+  serverLog,
+  startFlat,
+  syncByReload,
+} from '../support/app.ts';
+
+const FIXTURE = resolve(import.meta.dirname, '../../fixtures/splitwise/payments.csv');
+
+test('phone A imports a Splitwise file, phone B sees the balances of the file, and A undoes it', async ({
+  newDevice,
+  watch,
+  apiUrl,
+}) => {
+  const { a, b, link } = await startFlat(newDevice, watch);
+  const buffer = await readFile(FIXTURE);
+
+  // Step 1: the entry is in Settings. Choose the file.
+  await openTab(a.page, 'More');
+  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
+  await a.page.getByRole('link', { name: 'Import from Splitwise' }).click();
+  await expect(
+    a.page.getByRole('heading', { level: 1, name: 'Import from Splitwise' }),
+  ).toBeVisible();
+  await a.page.getByLabel('Splitwise file (CSV)').setInputFiles({
+    name: 'payments.csv',
+    mimeType: 'text/csv',
+    buffer,
+  });
+
+  // Step 2: Ana and Ben match by name. Cleo is mapped to the existing member Chloe.
+  await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
+  await expect(a.page.getByLabel('Match for Ana')).toHaveValue(/^member:/);
+  await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await a.page.getByRole('button', { name: 'Next' }).click();
+
+  // Step 4: the preview. The total row of the file matches, and the mark has words.
+  await expect(a.page.getByText('The check passed. The balances match the file.')).toBeVisible();
+  const table = a.page.getByRole('table', { name: 'Balances in GBP', exact: true });
+  await expect(table.getByRole('row', { name: /Ana/ })).toContainText('+£130.00');
+  await expect(table.getByRole('row', { name: /Cleo/ })).toContainText('-£180.00');
+  await expect(table.getByText('Matches')).toHaveCount(3);
+
+  // Step 5 and 6: import. The done screen shows after the commit event is accepted.
+  await a.page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(a.page.getByRole('heading', { name: 'Import finished' })).toBeVisible();
+  const log = await serverLog(apiUrl, link);
+  expect(log.at(-1)?.type).toBe('import.committed');
+
+  const imported = { Ana: 13000, Ben: 5000, Chloe: -18000 };
+  await openTab(a.page, 'Balances');
+  await expectBalances(a.page, imported);
+
+  // Phone B pulls the batch and shows the same balances.
+  await syncByReload(b.page);
+  await openTab(b.page, 'Balances');
+  await expectBalances(b.page, imported);
+
+  // Phone A undoes the whole import from the activity log, as one row.
+  await openTab(a.page, 'Activity');
+  const row = a.page.getByText('Ana imported from Splitwise');
+  await expect(row).toHaveCount(1);
+  await a.page.getByRole('button', { name: /^Undo import/ }).click();
+  const dialog = a.page.getByRole('dialog', { name: 'Undo this import?' });
+  await dialog.getByRole('button', { name: 'Undo import' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(pill(a.page)).toHaveText('Synced');
+
+  await syncByReload(b.page);
+  for (const device of [a, b]) {
+    await openTab(device.page, 'Balances');
+    await expect(device.page.getByText('Ana imported from Splitwise')).toHaveCount(0);
+  }
+  // With nothing owed, the list of balances is empty.
+  await expectBalances(a.page, {});
+  await expectBalances(b.page, {});
+});

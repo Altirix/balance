@@ -7,3 +7,4 @@ export * from './runner';
 export * from './wizard';
 export * from './plan-input';
 export * from './read-file';
+export * from './source';

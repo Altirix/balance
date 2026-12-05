@@ -3,9 +3,12 @@ import { BatchId, EventId } from '../ids';
 import { Sha256Hex } from '../primitives';
 import { ENTITY_TYPES, eventBody } from './common';
 
+/** Files that the importer reads (F13): a Splitwise or a Settle Up CSV export. */
+export const IMPORT_SOURCES = ['splitwise', 'settleup'] as const;
+
 /** Payload of `import.committed`. The event's `entity_id` is the batch ID. */
 export const ImportCommittedPayload = z.strictObject({
-  source: z.literal('splitwise'),
+  source: z.enum(IMPORT_SOURCES),
   file_sha256: Sha256Hex,
   event_count: z.int().min(1),
 });

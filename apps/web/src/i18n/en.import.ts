@@ -121,7 +121,7 @@ export const splitwise = {
     currencyOk: 'All balances in this currency match.',
     currencyBad: 'Some balances in this currency do not match.',
     baseTitle: (base: string) => `Balances in ${base} after import`,
-    baseLabel: (base: string) => `Balances in ${base}`,
+    baseLabel: (base: string) => `Balances in ${base} after the import`,
     baseNote: 'Each row is rounded once, so a balance can differ from the total by a few cents.',
     warningsTitle: 'Warnings',
     warningsAbout: 'You can still import. Read these first.',
