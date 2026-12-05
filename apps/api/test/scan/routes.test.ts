@@ -10,7 +10,7 @@ import {
   ScanStatusResponse,
 } from '@balance/schema';
 import { newGroupToken } from '../../src/auth/token';
-import type { LimitsConfig } from '../../src/config';
+import { DEFAULT_SCAN_LIMITS, type LimitsConfig } from '../../src/config';
 import { createOpenAiRuntime, ScanRuntimeError, type ScanRuntime } from '../../src/scan/runtime';
 import { createScanService, type ScanService } from '../../src/scan/service';
 import { openTestDb, type TestDb } from '../db/helpers';
@@ -690,6 +690,149 @@ describe('budget', () => {
     open();
     expect((await finished(app, g, first)).status).toBe('done');
     expect((await finished(app, g, second)).status).toBe('done');
+  });
+});
+
+describe('fair share (M5-13 U2)', () => {
+  it('refuses a second active job of the same IP key with 429 before reading the body', async () => {
+    const { runtime, open } = gatedRuntime();
+    const { app } = build(runtime, {
+      queueLength: 10,
+      scan: { maxActiveJobsPerIp: 1, maxActiveJobsPerGroup: 2, bodyDeadlineSeconds: 5 },
+    });
+    const a = await createGroup(app, '198.51.100.1');
+    const b = await createGroup(app, '198.51.100.2');
+    await start(app, a);
+    // A body that never ends: the answer comes at once, so the body was not read.
+    const started = Date.now();
+    const second = await post(app, b, png(), {
+      body: new ReadableStream<Uint8Array>({ start: () => undefined }),
+    });
+    expect(second.status).toBe(429);
+    expect(await code(second)).toBe('rate_limited');
+    expect(Number(second.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    // Another IP key is not touched.
+    await start(app, b, { ip: '198.51.100.70' });
+    open();
+  });
+
+  it('refuses a third active job of the same group with 429, from any IP key', async () => {
+    const { runtime, open } = gatedRuntime();
+    const { app } = build(runtime, {
+      queueLength: 10,
+      scan: { maxActiveJobsPerIp: 1, maxActiveJobsPerGroup: 2 },
+    });
+    const g = await createGroup(app);
+    await start(app, g, { ip: '198.51.100.71' });
+    await start(app, g, { ip: '198.51.100.72' });
+    const over = await post(app, g, png(), { ip: '198.51.100.73' });
+    expect(over.status).toBe(429);
+    expect(await code(over)).toBe('rate_limited');
+    open();
+  });
+
+  it('with the default limits, one group from one IP cannot fill the queue', async () => {
+    const { runtime, open } = gatedRuntime();
+    const { app, service } = build(runtime, {
+      queueLength: 8,
+      scan: {
+        maxActiveJobsPerIp: DEFAULT_SCAN_LIMITS.maxActiveJobsPerIp,
+        maxActiveJobsPerGroup: DEFAULT_SCAN_LIMITS.maxActiveJobsPerGroup,
+      },
+    });
+    const attacker = await createGroup(app, '198.51.100.1');
+    const victim = await createGroup(app, '198.51.100.2');
+    const answers: number[] = [];
+    for (let i = 0; i < 9; i += 1) answers.push((await post(app, attacker, png())).status);
+    expect(answers.filter((s) => s === 202)).toHaveLength(1);
+    expect(service.stats().jobs).toBe(1);
+    await start(app, victim, { ip: '198.51.100.80' });
+    open();
+  });
+
+  it('refuses an IP key whose GPU seconds are spent', async () => {
+    let t = 1_000_000;
+    let release!: () => void;
+    const runtime: ScanRuntime = {
+      infer: () =>
+        new Promise<string>((ok) => {
+          release = () => ok(GOOD);
+        }),
+    };
+    const { app } = build(runtime, {
+      now: () => t,
+      timeoutMs: 600_000,
+      scan: { gpuSecondsPerIp: { max: 60, windowSeconds: 3_600 } },
+    });
+    const g = await createGroup(app);
+    const id = await start(app, g);
+    await new Promise((ok) => setTimeout(ok, 10));
+    t += 90_000; // the job ran 90 seconds
+    release();
+    expect((await finished(app, g, id)).status).toBe('done');
+    const over = await post(app, g, png());
+    expect(over.status).toBe(429);
+    expect(await code(over)).toBe('rate_limited');
+    expect(Number(over.headers.get('retry-after'))).toBeGreaterThanOrEqual(1_799);
+    expect((await post(app, g, png(), { ip: '198.51.100.90' })).status).toBe(202);
+  });
+
+  it('keys IPv6 by /56 for the scan', async () => {
+    const { runtime, open } = gatedRuntime();
+    const { app } = build(runtime, { queueLength: 10, scan: { maxActiveJobsPerIp: 1 } });
+    const g = await createGroup(app);
+    await start(app, g, { ip: '2001:db8:5:100::1' });
+    // Another /64 of the same /56 is the same client.
+    const same = await post(app, g, png(), { ip: '2001:db8:5:1ff::2' });
+    expect(same.status).toBe(429);
+    expect(await code(same)).toBe('rate_limited');
+    // The next /56 is another client.
+    await start(app, g, { ip: '2001:db8:5:200::1' });
+    open();
+  });
+});
+
+describe('dropGroup (M5-13 U12)', () => {
+  it('drops the scan jobs of a group when the group is deleted', async () => {
+    const { runtime, open } = gatedRuntime();
+    const { app, service } = build(runtime, { queueLength: 10 });
+    const g = await createGroup(app);
+    const other = await createGroup(app, '198.51.100.30');
+    await start(app, g);
+    await start(app, g, { ip: '198.51.100.31' });
+    const kept = await start(app, other, { ip: '198.51.100.32' });
+    expect(service.stats().jobs).toBe(3);
+    const del = await app.request(`/v1/groups/${g.id}/delete`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${g.token}` },
+      body: JSON.stringify({ confirm_name: 'Flat 3' }),
+    });
+    expect(del.status).toBe(200);
+    expect(service.stats()).toMatchObject({ jobs: 1 });
+    open();
+    expect((await finished(app, other, kept)).status).toBe('done');
+  });
+
+  it('drops the scan jobs of a group when its link is rotated', async () => {
+    const { runtime, open } = gatedRuntime();
+    const { app, service } = build(runtime, { queueLength: 10 });
+    const g = await createGroup(app);
+    const first = await start(app, g);
+    const second = await start(app, g, { ip: '198.51.100.33' });
+    const newToken = newGroupToken();
+    const res = await app.request(`/v1/groups/${g.id}/link`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${g.token}` },
+      body: JSON.stringify({ token: newToken, grant: newGroupToken(), device_id: 'device-a-0001' }),
+    });
+    expect(res.status).toBe(200);
+    expect(service.stats().jobs).toBe(0);
+    open();
+    // The new link does not see the jobs of the old one.
+    const rotated = { ...g, token: newToken };
+    expect((await getJob(app, rotated, first)).status).toBe(404);
+    expect((await getJob(app, rotated, second)).status).toBe(404);
   });
 });
 

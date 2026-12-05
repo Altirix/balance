@@ -20,6 +20,7 @@ import {
   commitEventUnits,
   CommitWorkRefusedError,
   GroupNotFoundError,
+  ReceiptWorkRefusedError,
   readEvents,
   toStoredEventJson,
 } from '../db/event-store';
@@ -129,6 +130,7 @@ export function eventRoutes(
     | 'takeCommitWork'
     | 'refundCommitWork'
     | 'commitWorkCapacity'
+    | 'takeReceiptWork'
   >,
   options: EventRoutesOptions,
 ): Hono<GroupAuthEnv> {
@@ -188,9 +190,11 @@ export function eventRoutes(
         maxRateLookups: options.maxRateLookups,
         caller: { kind: 'client', credentials: { tokenHash, grantHash } },
         commitWork: (units) => limits.takeCommitWork(c, group.id, units),
+        receiptWork: (units) => limits.takeReceiptWork(c, group.id, units),
       });
     } catch (err) {
       if (err instanceof CommitWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
+      if (err instanceof ReceiptWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
       if (err instanceof QuotaExceededError) return quotaResponse(c, err);
       if (err instanceof InstanceFullError) return instanceFullResponse(c);
       // The group was deleted after auth (D27, O3): only a purge removes a group row.

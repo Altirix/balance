@@ -112,6 +112,41 @@ describe('compareMemberIds', () => {
   });
 });
 
+describe('compareMemberIds fast path (security review M5-13, U1)', () => {
+  /** The compare before the fast path: arrays of code points. */
+  const codePointCompare = (a: string, b: string): number => {
+    const x = Array.from(a, (ch) => ch.codePointAt(0) as number);
+    const y = Array.from(b, (ch) => ch.codePointAt(0) as number);
+    for (let i = 0; i < Math.min(x.length, y.length); i += 1) {
+      const diff = (x[i] as number) - (y[i] as number);
+      if (diff !== 0) return diff;
+    }
+    return x.length - y.length;
+  };
+
+  it('keeps the exact order of the code point compare, lone surrogates included', () => {
+    const unit = fc.oneof(
+      fc.constantFrom('a', 'z', '\uffff', '\ud800', '\udbff', '\udc00', '\udfff', '\ue000'),
+      fc.string({ unit: 'binary', maxLength: 1 }),
+    );
+    const text = fc.array(unit, { maxLength: 8 }).map((parts) => parts.join(''));
+    fc.assert(
+      fc.property(text, text, (a, b) => {
+        expect(Math.sign(compareMemberIds(a, b))).toBe(Math.sign(codePointCompare(a, b)));
+        expect(Math.sign(compareMemberIds(a + b, a))).toBe(Math.sign(codePointCompare(a + b, a)));
+      }),
+    );
+  });
+
+  it('orders UUIDs like the code point compare', () => {
+    fc.assert(
+      fc.property(fc.uuid(), fc.uuid(), (a, b) => {
+        expect(Math.sign(compareMemberIds(a, b))).toBe(Math.sign(codePointCompare(a, b)));
+      }),
+    );
+  });
+});
+
 describe('allocate properties (section 9)', () => {
   const total = fc.integer({ min: -MONEY_MAX_ABS, max: MONEY_MAX_ABS });
   const weight = fc.oneof(

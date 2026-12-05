@@ -34,7 +34,10 @@
     "_groupDelete": "Optional. Group delete requests (POST /v1/groups/{id}/delete), counted for each group and for each client IP, in buckets of their own. A wrong confirmation name uses a token too. Only requests with a valid token count.",
     "batchCommitEventsPerGroup": { "max": 20400, "windowSeconds": 3600 },
     "batchCommitEventsPerIp": { "max": 40800, "windowSeconds": 3600 },
-    "_batchCommitEvents": "Optional. Work of import commits (import.committed), counted for each group and for each client IP, in buckets of their own. A commit costs one unit for each staged event, or one unit for each 4096 counted bytes of staged events when that is more, at most 10,200. The event_count of every commit in a push is taken before any database work; the byte part is taken just before the commit applies. Over the budget gives 429 with Retry-After. A repeat of a stored commit gives its units back. max must be at least 10,200, the largest batch."
+    "_batchCommitEvents": "Optional. Work of import commits (import.committed), counted for each group and for each client IP, in buckets of their own. A commit costs one unit for each staged event, or one unit for each 4096 counted bytes of staged events when that is more, at most 10,200. The event_count of every commit in a push is taken before any database work; the byte part is taken just before the commit applies. Over the budget gives 429 with Retry-After. A repeat of a stored commit gives its units back. max must be at least 10,200, the largest batch.",
+    "receiptWorkPerGroup": { "max": 40000, "windowSeconds": 60 },
+    "receiptWorkPerIp": { "max": 40000, "windowSeconds": 60 },
+    "_receiptWork": "Optional. Work of receipt item assignment (expense.items_assigned), counted for each group and for each client IP, in buckets of their own. An assignment costs one unit for each member entry of its receipt (at least 1), taken just before it applies. A receipt holds at most 2,000 entries, so max must be at least 2,000. Over the budget gives 429 with Retry-After, and nothing of the push is applied. A tap on a receipt of 20 lines shared by two members costs about 40 units."
   },
   "quota": {
     "_doc": "Storage limits. The group limits are checked inside the push transaction. Counted bytes are an estimate of disk use (payload at 4/3 plus 400 bytes for each event).",

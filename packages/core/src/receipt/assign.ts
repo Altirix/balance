@@ -8,9 +8,8 @@ import {
   type Split,
 } from '@balance/schema';
 import { allocateBaseLines } from '../fx/lines';
-import { computeShares } from '../split/compute';
+import { itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import type { ItemSplitInputs } from '../split/item';
-import { itemAssignmentIssue } from '../split/item';
 import { ReceiptError } from './errors';
 
 type ItemLine = ItemSplitInputs['items'][number];
@@ -24,6 +23,38 @@ export interface AppliedItemAssignments {
   readonly applied: readonly ItemAssignmentChange[];
   /** Rows whose line does not exist (a stale tap after an edit), in event order. */
   readonly stale: readonly ItemAssignmentChange[];
+  /**
+   * The item split outcome that gave the new shares (`itemShareOutcome` of `data.split` at
+   * `data.amount`), so the fold checks the result without a second breakdown (M5-13 U1). Null
+   * when nothing changed.
+   */
+  readonly outcome: ItemShareOutcome | null;
+}
+
+type ItemSplit = Extract<Split, { method: 'item' }>;
+
+/** The shares of an item-split expense and the outcome they come from. Throws SplitError. */
+function deriveReceipt(
+  data: Pick<ExpenseCreatedPayload, 'amount' | 'base_amount' | 'payers'>,
+  split: ItemSplit,
+): { shares: ExpenseCreatedPayload['shares']; outcome: ItemShareOutcome } {
+  const memberIds = split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
+  const outcome = itemShareOutcome(data.amount, split.inputs, { memberIds });
+  if (outcome.kind === 'invalid') throw outcome.error;
+  if (outcome.kind === 'open') {
+    const shares = data.payers.map((p) => ({
+      member_id: p.member_id,
+      amount: p.amount,
+      base_amount: p.base_amount,
+    }));
+    return { shares, outcome };
+  }
+  const shares = allocateBaseLines(data.amount, data.base_amount, outcome.lines).map((l) => ({
+    member_id: l.member_id as MemberId,
+    amount: l.amount,
+    base_amount: l.base_amount,
+  }));
+  return { shares, outcome };
 }
 
 /**
@@ -49,26 +80,14 @@ function setWeight(line: ItemLine, memberId: string, weight: number): ItemLine |
  * The shares of an item-split expense after its inputs changed (M5-05). Open receipt (I21): the
  * payer lines. Otherwise `computeShares`, with base amounts from `allocateBaseLines` over the
  * stored base amount, so the receipt converts once for the total (04 section 4.3). Throws
- * SplitError when the split cannot give shares (the fold turns this into a rejection).
+ * SplitError when the split cannot give shares (the fold turns this into a rejection), also
+ * RECEIPT_TOO_LARGE over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5-13 U1). One breakdown in all.
  */
 export function deriveReceiptShares(
   data: Pick<ExpenseCreatedPayload, 'amount' | 'base_amount' | 'payers'>,
-  split: Extract<Split, { method: 'item' }>,
+  split: ItemSplit,
 ): ExpenseCreatedPayload['shares'] {
-  if (itemAssignmentIssue(split.inputs) !== null) {
-    return data.payers.map((p) => ({
-      member_id: p.member_id,
-      amount: p.amount,
-      base_amount: p.base_amount,
-    }));
-  }
-  const memberIds = split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
-  const lines = computeShares(data.amount, split, { memberIds });
-  return allocateBaseLines(data.amount, data.base_amount, lines).map((l) => ({
-    member_id: l.member_id as MemberId,
-    amount: l.amount,
-    base_amount: l.base_amount,
-  }));
+  return deriveReceipt(data, split).shares;
 }
 
 /**
@@ -85,7 +104,9 @@ export function applyItemAssignments(
   data: ExpenseCreatedPayload,
   assignments: readonly ItemAssignmentChange[],
 ): AppliedItemAssignments {
-  if (data.split.method !== 'item') return { data, applied: [], stale: [...assignments] };
+  if (data.split.method !== 'item') {
+    return { data, applied: [], stale: [...assignments], outcome: null };
+  }
   const lines = [...data.split.inputs.items];
   const indexById = new Map<string, number>(lines.map((l, i) => [l.item_id, i]));
   const applied: ItemAssignmentChange[] = [];
@@ -101,7 +122,7 @@ export function applyItemAssignments(
     lines[index] = next;
     applied.push(row);
   }
-  if (applied.length === 0) return { data, applied, stale };
+  if (applied.length === 0) return { data, applied, stale, outcome: null };
   const split = { method: 'item' as const, inputs: { ...data.split.inputs, items: lines } };
   const changed = new Set(applied.map((r) => r.item_id));
   const byId = new Map<string, ItemLine>(lines.map((l) => [l.item_id, l]));
@@ -110,8 +131,8 @@ export function applyItemAssignments(
     if (row.kind !== 'item' || line === undefined || !changed.has(row.id)) return row;
     return { ...row, assignee_ids: line.assignees.map((a) => a.member_id) };
   });
-  const shares = deriveReceiptShares(data, split);
-  return { data: { ...data, split, shares, items }, applied, stale };
+  const { shares, outcome } = deriveReceipt(data, split);
+  return { data: { ...data, split, shares, items }, applied, stale, outcome };
 }
 
 /** Body of an `expense.items_assigned` to send. The caller adds the envelope (ID, author). */

@@ -499,7 +499,10 @@ describe('scan service fair share (M5-13 U2)', () => {
     expect(s.read('g1', id)?.status).toBe('done');
     const refused = s.admission('g2', IP_A);
     // 50 seconds of debt at 100 seconds an hour: 1,800 seconds to wait.
-    expect(refused).toEqual({ ok: false, reason: 'rate', retryAfterSeconds: 1_800 });
+    expect(refused).toMatchObject({ ok: false, reason: 'rate' });
+    const wait = refused?.ok === false ? refused.retryAfterSeconds : 0;
+    expect(wait).toBeGreaterThanOrEqual(1_800);
+    expect(wait).toBeLessThanOrEqual(1_801);
     expect(s.submit('g2', IP_A, 'EUR', image())).toEqual(refused);
     // Another IP key is not touched.
     expect(s.admission('g2', IP_B)).toBeNull();

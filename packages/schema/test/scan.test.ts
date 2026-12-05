@@ -142,6 +142,26 @@ describe('scan responses', () => {
     ).toBe(true);
   });
 
+  it('takes a total_mismatch with no difference, and refuses a difference out of range (M5-13 U10)', () => {
+    const job = (warning: object) =>
+      ScanJobResponse.safeParse({
+        job_id: ID,
+        status: 'done',
+        draft: {
+          currency: 'EUR',
+          items: [],
+          tax_minor: 0,
+          tip_minor: 0,
+          discount_minor: 0,
+          total_minor: 1,
+        },
+        warnings: [warning],
+      }).success;
+    expect(job({ code: 'total_mismatch' })).toBe(true);
+    expect(job({ code: 'total_mismatch', difference_minor: -MAX_MINOR_AMOUNT })).toBe(true);
+    expect(job({ code: 'total_mismatch', difference_minor: -1_999_999_999_999_799 })).toBe(false);
+  });
+
   it('refuses a failed job with free text and an unknown reason', () => {
     expect(
       ScanJobResponse.safeParse({ job_id: ID, status: 'failed', reason: 'because' }).success,

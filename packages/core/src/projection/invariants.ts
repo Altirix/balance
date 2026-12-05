@@ -11,16 +11,31 @@ import { FxError } from '../fx/errors';
 import { allocateBaseLines } from '../fx/lines';
 import { formatRate, parseRate, type DecimalRate } from '../fx/rate';
 import { isCurrencyCode } from '../money/currency';
-import { computeShares } from '../split/compute';
-import { SplitError } from '../split/errors';
+import { computeShares, itemShareOutcome, type ItemShareOutcome } from '../split/compute';
+import { SplitError, type SplitErrorCode } from '../split/errors';
 import { itemAssignmentIssue, openReceiptError } from '../split/item';
 import { PERCENT_SPLIT_TOTAL } from './constants';
 import type { InvariantViolation } from './errors';
+
+/** What `itemShareOutcome` gave for one item split at one amount (security review M5-13, U1). */
+export interface KnownItemShareOutcome {
+  /** The split object the outcome is for. Used only when it is the very split of the expense. */
+  readonly split: Split;
+  /** The amount the outcome is for. Used only when it equals the amount of the expense. */
+  readonly amount: number;
+  readonly outcome: ItemShareOutcome;
+}
 
 /** Options for expense checks that need group context. */
 export interface ExpenseInvariantOptions {
   /** Group base currency. When it equals the expense currency, base amounts equal amounts (I12). */
   readonly baseCurrency?: string;
+  /**
+   * The outcome of the item split of this expense, when the caller just derived it (M5-13 U1:
+   * one breakdown for each event). Ignored unless its split is the same object and its amount
+   * the same number as the expense's.
+   */
+  readonly itemOutcome?: KnownItemShareOutcome;
 }
 
 function total(values: readonly number[]): bigint {
@@ -155,10 +170,39 @@ export function validateExpenseInvariants(
   const splitViolations = validateSplitInvariants(expense.split, expense.amount);
   out.push(...splitViolations);
   if (expense.amount !== 0 && splitViolations.length === 0) {
-    if (isOpenReceipt(expense.split)) out.push(...validateOpenReceipt(expense));
-    else out.push(...validateSharesMatchSplit(expense));
+    if (expense.split.method === 'item') {
+      out.push(...validateItemSplit(expense, expense.split, options.itemOutcome));
+    } else out.push(...validateSharesMatchSplit(expense));
   }
   return out;
+}
+
+/**
+ * I21 or SHARES_MATCH_SPLIT for an item split, from one breakdown (M5-13 U1): the same verdicts
+ * as `isOpenReceipt`, then `validateOpenReceipt` or `validateSharesMatchSplit`.
+ */
+function validateItemSplit(
+  expense: ExpenseCreatedPayload,
+  split: Extract<Split, { method: 'item' }>,
+  known: KnownItemShareOutcome | undefined,
+): InvariantViolation[] {
+  const outcome =
+    known !== undefined && known.split === split && known.amount === expense.amount
+      ? known.outcome
+      : itemShareOutcome(expense.amount, split.inputs, { memberIds: splitMemberIds(split) });
+  switch (outcome.kind) {
+    case 'open':
+      return openReceiptViolations(expense, outcome.receiptError);
+    case 'invalid':
+      return [
+        {
+          invariant: 'SHARES_MATCH_SPLIT',
+          message: `split is invalid: ${outcome.error.message}`,
+        },
+      ];
+    case 'counted':
+      return sharesMismatch(expense, outcome.lines);
+  }
 }
 
 /**
@@ -184,7 +228,14 @@ export function isOpenReceipt(split: Split): boolean {
  */
 export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantViolation[] {
   if (expense.split.method !== 'item') return [];
-  const code = openReceiptError(expense.amount, expense.split.inputs);
+  return openReceiptViolations(expense, openReceiptError(expense.amount, expense.split.inputs));
+}
+
+/** `validateOpenReceipt` with the receipt rule code already known. */
+function openReceiptViolations(
+  expense: ExpenseCreatedPayload,
+  code: SplitErrorCode | null,
+): InvariantViolation[] {
   if (code !== null) {
     return [{ invariant: 'I21', message: `open receipt breaks the receipt rules: ${code}` }];
   }
@@ -214,6 +265,14 @@ export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): Invari
     if (!(error instanceof SplitError)) throw error;
     return [{ invariant: 'SHARES_MATCH_SPLIT', message: `split is invalid: ${error.message}` }];
   }
+  return sharesMismatch(expense, expected);
+}
+
+/** SHARES_MATCH_SPLIT: the stored shares against the expected lines, member by member. */
+function sharesMismatch(
+  expense: ExpenseCreatedPayload,
+  expected: readonly { member_id: string; amount: number }[],
+): InvariantViolation[] {
   const stored = new Map<string, number>(expense.shares.map((s) => [s.member_id, s.amount]));
   const wrong = expected.filter((e) => stored.get(e.member_id) !== e.amount);
   const extra = expense.shares.filter((s) => !expected.some((e) => e.member_id === s.member_id));

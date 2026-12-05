@@ -35,6 +35,7 @@ import {
   DEFAULT_UPLOAD_MAX_IN_FLIGHT,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
   MAX_IMPORT_BATCH_EVENTS,
+  MAX_RECEIPT_ASSIGNEE_ENTRIES,
   MAX_OPEN_BATCH_MAX_AGE_DAYS,
   MAX_OPEN_BATCHES_PER_GROUP,
   MAX_PUSH_EVENTS,
@@ -427,6 +428,22 @@ export const DEFAULT_BATCH_COMMIT_EVENTS_PER_IP = {
 const CommitBudget = Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
   message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
 });
+/**
+ * Defaults of the receipt work budgets (security review M5-13, U1), in work units: an
+ * `expense.items_assigned` costs the assignee entries of its target receipt (at least 1), taken
+ * just before it applies. Optional in the file. A tap on a receipt of 20 lines shared by two
+ * members costs about 40 units. Buckets of their own, never the push buckets.
+ */
+export const DEFAULT_RECEIPT_WORK_PER_GROUP = { max: 40_000, windowSeconds: 60 } as const;
+/** Default of `rate.receiptWorkPerIp`. */
+export const DEFAULT_RECEIPT_WORK_PER_IP = { max: 40_000, windowSeconds: 60 } as const;
+/**
+ * A receipt work budget must hold one event on the largest receipt
+ * (`MAX_RECEIPT_ASSIGNEE_ENTRIES`), or a legal tap could never apply.
+ */
+const ReceiptWorkBudget = Budget.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENTRIES, {
+  message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
+});
 /** Default of `sync.maxClientClockAheadSeconds`: one day. */
 export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
 
@@ -609,6 +626,8 @@ const LimitsSchema = z.strictObject({
     groupDeletePerIp: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_IP }),
     batchCommitEventsPerGroup: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP }),
     batchCommitEventsPerIp: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP }),
+    receiptWorkPerGroup: ReceiptWorkBudget.default({ ...DEFAULT_RECEIPT_WORK_PER_GROUP }),
+    receiptWorkPerIp: ReceiptWorkBudget.default({ ...DEFAULT_RECEIPT_WORK_PER_IP }),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
@@ -677,6 +696,8 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     groupDeletePerIp: { ...DEFAULT_GROUP_DELETE_PER_IP },
     batchCommitEventsPerGroup: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP },
     batchCommitEventsPerIp: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP },
+    receiptWorkPerGroup: { ...DEFAULT_RECEIPT_WORK_PER_GROUP },
+    receiptWorkPerIp: { ...DEFAULT_RECEIPT_WORK_PER_IP },
   },
   quota: {
     maxEventsPerGroup: 100_000,

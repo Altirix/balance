@@ -4,7 +4,7 @@ import { getDb, type BalanceDb } from '../db/schema';
 import { createStore } from '../state/create-store';
 import { setRetryHandler } from '../state/sync-status';
 import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from './engine';
-import { withUploads } from '../features/attachments/queue';
+import { kickUploads, withUploads } from '../features/attachments/queue';
 import { createRateHook } from './rates';
 
 /** What restarts the engine when it changes: the group, its token, or its PIN grant. */
@@ -28,6 +28,8 @@ export function startSync(
 ): () => void {
   let engine: SyncEngine | null = null;
   let key: Key | null = null;
+  /** Groups whose photo queue was started by this call (once each, at the first engine). */
+  const kicked = new Set<string>();
 
   const replace = (next: Key | null) => {
     if (
@@ -48,6 +50,12 @@ export function startSync(
         db,
       });
       engine.start();
+      // A photo left `uploading` by a closed tab is reset by the queue. Start it once here, so
+      // that happens on any screen and before the first pull (which may never end offline).
+      if (!kicked.has(next.groupId)) {
+        kicked.add(next.groupId);
+        kickUploads(next.groupId, { db });
+      }
     }
     const current = engine;
     setRetryHandler(current === null ? undefined : () => current.requestSync('retry'));

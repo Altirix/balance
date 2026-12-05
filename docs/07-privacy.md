@@ -34,7 +34,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
 | Attachments | Object storage, and a row for each file in the database (size, hash, type, pixel size, upload time) | Keep receipts, count the quota | Same as group. A file that never got its event is deleted after 24 hours. | Link holders, server operator |
 | Exchange rates | Server database and device cache | Convert currencies | Kept with the expenses that use them | Everyone (public data) |
-| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. Never the database, object storage, or a log. | Read items (D20) | The image is dropped when the inference ends. The draft is deleted at its first read, or 10 minutes after the job was made. A restart drops all of it. | Server process, scan runtime. Nobody outside the operator hardware. |
+| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. Never the database, object storage, or a log. | Read items (D20) | The image is dropped when the inference ends. The draft is deleted at its first read, or 10 minutes after the job was made. A group delete or a link rotation drops the jobs of the group at once. A restart drops all of it. | Server process, scan runtime. Nobody outside the operator hardware. |
 | IP address | Rate-limit memory only | Stop abuse (D25) | Short window. Never written to disk. | Server process |
 
 ## 3. Data flows that leave the server

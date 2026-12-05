@@ -1,4 +1,11 @@
-import type { ExpenseCreatedPayload, MemberPeriod, Payer, Share, Split } from '@balance/schema';
+import {
+  MAX_RECEIPT_ASSIGNEE_ENTRIES,
+  type ExpenseCreatedPayload,
+  type MemberPeriod,
+  type Payer,
+  type Share,
+  type Split,
+} from '@balance/schema';
 import { allocate } from '../../../src/money/allocate';
 import { isCurrencyCode } from '../../../src/money/currency';
 import { validateBaseMatchesRate } from '../../../src/projection/invariants';
@@ -64,6 +71,12 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       break;
     }
     case 'item': {
+      // M5-13 U1: at most MAX_RECEIPT_ASSIGNEE_ENTRIES assignee entries over all lines.
+      const entries = split.inputs.items.reduce((n, i) => n + i.assignees.length, 0);
+      if (entries > MAX_RECEIPT_ASSIGNEE_ENTRIES) {
+        out.push({ invariant: 'SHARES_MATCH_SPLIT', message: 'RECEIPT_TOO_LARGE' });
+        break;
+      }
       if (amount !== undefined) {
         const { items, discount, tax, tax_included, tip } = split.inputs;
         const receipt =
