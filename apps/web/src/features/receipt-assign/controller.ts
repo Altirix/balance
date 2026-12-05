@@ -3,7 +3,7 @@ import { splitUnassignedAmong, toggleItemMember } from '@balance/core';
 import type { ItemAssignmentChange, ItemId, MemberId } from '@balance/schema';
 import { saveAssignments } from './actions';
 import { WEIGHT_UI_MAX } from './constants';
-import { applyRowsToInputs, type ItemInputs } from './model';
+import { applyRowsToInputs, overReceiptLimit, type ItemInputs } from './model';
 import { TapQueue, type QueueClock } from './tap-queue';
 
 export interface AssignControllerOptions {
@@ -34,6 +34,12 @@ export interface AssignController {
   splitRest: (memberIds: readonly string[]) => number;
   /** True when a tap was refused by the database. Reset by the next tap. */
   failed: boolean;
+  /**
+   * True when the last tap was not sent because the receipt would hold more than
+   * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries (M5-13 U1). `failed` is true too, so the screen
+   * shows its alert. Reset by the next tap that is sent.
+   */
+  tooLarge: boolean;
 }
 
 /**
@@ -43,6 +49,7 @@ export interface AssignController {
 export function useAssignController(options: AssignControllerOptions): AssignController {
   const { groupId, authorId, expenseId, enabled, windowMs, clock } = options;
   const [failed, setFailed] = useState(false);
+  const [tooLarge, setTooLarge] = useState(false);
   const base = useRef<ItemInputs | null>(options.inputs);
   base.current = options.inputs;
 
@@ -94,10 +101,18 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
   const send = useCallback(
     (rows: readonly ItemAssignmentChange[]) => {
       if (!enabled || rows.length === 0) return;
+      const now = current();
+      // Every device and the server refuse a receipt over the entry limit: never queue such taps.
+      if (now !== null && overReceiptLimit(now, rows)) {
+        setTooLarge(true);
+        setFailed(true);
+        return;
+      }
+      setTooLarge(false);
       setFailed(false);
       queue.tap(rows);
     },
-    [enabled, queue],
+    [enabled, queue, current],
   );
 
   const toggle = useCallback(
@@ -136,10 +151,12 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
       if (now === null) return 0;
       const rows = splitUnassignedAmong(now, memberIds as MemberId[]);
       send(rows);
+      // Refused over the entry limit: no line was split.
+      if (overReceiptLimit(now, rows)) return 0;
       return new Set(rows.map((r) => r.item_id)).size;
     },
     [current, send],
   );
 
-  return { inputs, toggle, setWeight, clearMember, splitRest, failed };
+  return { inputs, toggle, setWeight, clearMember, splitRest, failed, tooLarge };
 }

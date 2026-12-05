@@ -276,6 +276,30 @@ describe('buildDraft', () => {
     ]);
   });
 
+  it('leaves out difference_minor when the difference is out of the money range (M5-13 U10)', () => {
+    // The proof of the review: lines at the top of the range and a tiny total.
+    const huge = make({
+      currency: 'EUR',
+      items: [
+        item({ line_price: '99999999999.99' }),
+        item({ line_price: '99999999999.99' }),
+        item({ line_price: '99999999999.99' }),
+      ],
+      tip: '99999999999.99',
+      total: '0.01',
+    });
+    expect(huge).not.toBeNull();
+    expect(huge?.warnings).toEqual([{ code: 'total_mismatch' }]);
+    for (const w of huge?.warnings ?? []) expect(ScanWarning.safeParse(w).success).toBe(true);
+    // At the edge of the range the number stays.
+    const edge = make({
+      currency: 'EUR',
+      items: [item({ line_price: '0.00' })],
+      total: '99999999999.99',
+    });
+    expect(edge?.warnings).toEqual([{ code: 'total_mismatch', difference_minor: 9_999_999_999_999 }]);
+  });
+
   it('tells tax_included from the sums when the model does not say', () => {
     const base = { currency: 'EUR', items: [{ name: 'A', line_price: '10.00' }], tax: '1.90' };
     const incl = buildDraft({ ...base, total: '10.00' }, 'EUR');

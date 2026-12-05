@@ -519,7 +519,7 @@ The content security policy, set once in `config/security-headers.caddy` (read b
 
 **Server scan (D20, optional).** The rest of this section.
 
-Built in M5 (units M5-01, M5-02, M5-03, M5-09, M5-10, M5-15) for the API and the operator files. **Never run against a real model**: the work machine has no GPU. The web screens and item assignment are not built yet.
+Built in M5 (units M5-01, M5-02, M5-03, M5-09, M5-10, M5-15) for the API and the operator files. **Never run against a real model**: the work machine has no GPU. The web scan screens (capture, progress, review, failure messages) and item assignment are built in `apps/web`. The on-device reader (D33) is the default path. The server scan is optional.
 
 The scan is a job. The client polls the job status. The API holds no request open during inference.
 
@@ -556,20 +556,24 @@ sequenceDiagram
 | Config | `config/scan.env` (process env), `scan` section of `config/limits.json` | `SCAN_RUNTIME_URL` set means on. No default runtime. Only the operator sets the URL. |
 | Routes | `apps/api/src/routes/scan.ts` | Section 7 has the table. With scan off, the job routes do not exist and answer 404. |
 | Upload checks | `scan/image.ts`, `http/capped-body.ts` | Same order as an attachment upload. JPEG, PNG, or WebP by magic bytes. No metadata. Size counted while the body streams. Body slots and a deadline. |
-| Job table | `scan/service.ts` | Memory only. One queue, `SCAN_CONCURRENCY` runs at once, `SCAN_QUEUE_LENGTH` wait. A timer ends a job at `SCAN_TIMEOUT_SECONDS`. |
-| Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with an image part. No redirect. Response read up to 256 KiB. |
+| Job table | `scan/service.ts` | Memory only. A fair queue: one list for each client IP key, taken in turn, so a new client waits behind at most one job of each other client. `SCAN_CONCURRENCY` runs at once, `SCAN_QUEUE_LENGTH` wait. A timer ends a job at `SCAN_TIMEOUT_SECONDS`. A group delete or a link rotation drops every job of the group at once (`dropGroup`). |
+| Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with an image part. No redirect. Response read up to 256 KiB. A 400, 415, or 422 to the JSON schema `response_format` gets one retry without it, for that call only. The adapter keeps the switch for later calls only when the error body names `response_format` or `json_schema`. |
 | Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds the image only. Output checked by a strict Zod schema. |
-| Draft | `scan/output.ts` | Integer minor units through `parseDecimalMinor`. Text cleaned. Sum check gives warnings, never a failure. |
+| Draft | `scan/output.ts` | Integer minor units through `parseDecimalMinor`. Text cleaned. Sum check gives warnings, never a failure. A difference out of the money range gives the warning without `difference_minor`. The service parses the whole job answer with `ScanJobResponse` before it stores it; a failed parse is `bad_output`. |
 
 | Budget | Value | Answer when it is hit |
 |---|---|---|
 | Per group, per day | `scan.perGroupPerDay` (20) | `429 scan_quota_exceeded` with `Retry-After` |
 | Per IP | `scan.perIp` (20 each hour) | `429 rate_limited` with `Retry-After` |
+| Jobs that wait or run | `scan.maxActiveJobsPerIp` (1), `scan.maxActiveJobsPerGroup` (2) | `429 rate_limited` with `Retry-After`, before the body is read |
+| GPU time per IP | `scan.gpuSecondsPerIp` (600 seconds each hour). Each job takes the seconds it ran when it ends. | `429 rate_limited` with `Retry-After`, before the body is read |
 | Image bodies at once | `scan.maxInFlight` (4), `maxInFlightPerIp` (1) | `429 rate_limited`, before the body is read |
 | Queue | `SCAN_QUEUE_LENGTH` (8) and `scan.maxRetainedJobs` (200) | `503 scan_busy` with `Retry-After` |
 | Inferences at once | `SCAN_CONCURRENCY` (1) | Jobs wait in the queue |
 | Time for one scan | `SCAN_TIMEOUT_SECONDS` (90) | Job ends as `failed`, reason `timeout` |
 | Image | 2 MiB, 4096 px a side, 8 megapixels | `413 scan_image_too_large`, `422 scan_image_dimensions` |
+
+Every per IP scan budget (requests, body slots, active jobs, GPU seconds) keys IPv6 by its `/56`, not its `/64`, because a home line often gets a `/56`. Other budgets keep the `/64`.
 
 A job that runs past the timeout ends as `failed`. The member then types items by hand. If scan is off, the app hides the scan button.
 
@@ -880,7 +884,7 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | GET | `/groups/{id}/attachments/{attId}` | Download one file. | Group token and grant |
 | GET | `/rates?from=&to=` | Cached public rates against the provider base, as decimal strings by date. Reads the table the worker fills; the API never calls the provider. Range up to 120 days, `ETag` and `max-age`. | None. Budget for each IP |
 | GET | `/scan/status` | Whether this server scans: `enabled` and the public image limits. | None. Budget for each IP |
-| POST | `/groups/{id}/scan` | Receipt image as the raw body (`image/jpeg`, `image/png`, or `image/webp`). Returns 202 `{job_id, status: queued}`. The image stays in memory only. 404 when the scan is off. Section 5h has the refusals. | Group token and grant, IP budget, group quota |
+| POST | `/groups/{id}/scan` | Receipt image as the raw body (`image/jpeg`, `image/png`, or `image/webp`). Returns 202 `{job_id, status: queued}`. The image stays in memory only. 404 when the scan is off. Section 5h has the refusals. | Group token and grant, IP budget, active jobs of the IP key and the group, GPU seconds of the IP key, group quota |
 | GET | `/groups/{id}/scan/{jobId}` | Job status: `queued`, `running`, `done` (with `draft` and `warnings`), or `failed` (with `reason`). A `done` or `failed` job answers once. Then 404. | Group token and grant, pull budget |
 | GET | `/export?format=json\|csv` | Not built. CSV, print summary, and JSON are all made on the device. | Group token |
 | POST | `/groups/{id}/unlock` | Body: PIN, new grant, device ID. A right PIN stores the grant. | Group token, PIN budget |
@@ -914,7 +918,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Upload abuse | Max 2 MiB for each file, counted while the body streams (not from `Content-Length`). Magic byte check for WebP and JPEG, SHA-256 check, allowlist scan that refuses EXIF, XMP, and ICC, size at most 1600 px. Group quota for files and bytes, and an instance cap (D25). Own rate buckets. Body slots for each process and each IP before any body byte is read, and a body deadline, so stalled uploads cannot fill the memory. Credentials checked again after the body is read. Object key built from two UUIDs only. Download: `nosniff`, `Content-Disposition: inline` with a fixed name, CSP `default-src 'none'; sandbox`, `Cache-Control: no-store`. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Text cells that start with `=`, `+`, `-`, `@`, tab, or carriage return get a leading apostrophe. Amount cells that the app formats itself are plain decimals and are left as they are. |
-| GPU exhaustion by scan abuse | Scan quota for each group each day and a budget for each IP (`scan` in `config/limits.json`). Body slots and a body deadline before any image is read. Image size and pixel limits. `SCAN_CONCURRENCY` jobs at once, a bounded queue (`SCAN_QUEUE_LENGTH`), a cap on held jobs, and a job timeout. A full queue gives 503 `scan_busy`, a spent quota gives 429. Never run on a real GPU. |
+| GPU exhaustion by scan abuse | Scan quota for each group each day and a budget for each IP (`scan` in `config/limits.json`). At most 1 job that waits or runs for each IP key and 2 for each group, a fair queue across IP keys, and 600 GPU seconds an hour for each IP key. IPv6 is keyed by `/56` for the scan. Body slots and a body deadline before any image is read. Image size and pixel limits. `SCAN_CONCURRENCY` jobs at once, a bounded queue (`SCAN_QUEUE_LENGTH`), a cap on held jobs, and a job timeout. A full queue gives 503 `scan_busy`, a spent quota gives 429. Never run on a real GPU. |
 | Prompt injection by a receipt | Rules in the system message, the image alone in the user message, a strict output schema, integer money, cleaned text, and a draft that the user reviews. The answer is never run or fetched. No redirect, response size cap, and a runtime URL that only the operator sets (no SSRF). Section 5h. |
 | Image kept after the scan | Image and draft live in process memory only. The image is dropped when the inference ends. The job is dropped at its first read or after `jobTtlSeconds`. Nothing in the database, in object storage, or in a log. |
 | Scan runtime exposed to the internet | `compose.scan.yaml` publishes no port. The runtime listens on the internal `backend` network only. Caddy has no route to it. The URL is set by the operator only. Never run. |

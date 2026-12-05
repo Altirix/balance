@@ -2,11 +2,18 @@ import {
   compareMemberIds,
   isOpenReceipt,
   receiptAssignView,
+  receiptAssigneeEntries,
   type ExpenseRecord,
   type ProjectionState,
   type ReceiptAssignView,
 } from '@balance/core';
-import type { ItemAssignmentChange, ItemId, MemberId, Split } from '@balance/schema';
+import {
+  MAX_RECEIPT_ASSIGNEE_ENTRIES,
+  type ItemAssignmentChange,
+  type ItemId,
+  type MemberId,
+  type Split,
+} from '@balance/schema';
 import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/members';
 import { joinNames } from '../roster/view';
 import { t } from '../../i18n';
@@ -57,6 +64,17 @@ export function applyRowsToInputs(
     }
   }
   return { ...inputs, items };
+}
+
+/**
+ * True when `rows` would take the receipt over `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries
+ * (security review M5-13, U1): the server and every device refuse such a receipt, so the screen
+ * never sends the taps. Rows that do not add entries (a removal, a new weight) always pass, also
+ * on an older receipt that is over the limit already.
+ */
+export function overReceiptLimit(inputs: ItemInputs, rows: readonly ItemAssignmentChange[]): boolean {
+  const after = receiptAssigneeEntries(applyRowsToInputs(inputs, rows));
+  return after > MAX_RECEIPT_ASSIGNEE_ENTRIES && after > receiptAssigneeEntries(inputs);
 }
 
 /**

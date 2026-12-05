@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   SplitError,
   computeShares,
+  isOpenReceipt,
+  itemShareOutcome,
   itemSplitPreview,
+  openReceiptError,
   splitAmongPayers,
   validateExpenseInvariants,
   validateSplitInvariants,
@@ -199,6 +202,40 @@ describe('item split properties', () => {
           expect(validateExpenseInvariants(expense, { baseCurrency: 'EUR' })).toEqual([]);
         },
       ),
+      fcParams(),
+    );
+  });
+
+  it('itemShareOutcome gives what isOpenReceipt, openReceiptError, and computeShares give (M5-13 U1)', () => {
+    const anyReceipt = fc.oneof(itemReceipt, partialItemReceipt);
+    const delta = fc.oneof(fc.constant(0), fc.integer({ min: -5_000, max: 5_000 }));
+    fc.assert(
+      fc.property(anyReceipt, delta, (r, d) => {
+        const total = r.total + d;
+        const split = itemSplit(r.inputs);
+        const memberIds = r.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
+        const outcome = itemShareOutcome(total, r.inputs, { memberIds });
+        if (isOpenReceipt(split)) {
+          expect(outcome).toMatchObject({
+            kind: 'open',
+            receiptError: openReceiptError(total, r.inputs),
+          });
+          return;
+        }
+        let expected: ReturnType<typeof computeShares> | SplitError;
+        try {
+          expected = computeShares(total, split, { memberIds });
+        } catch (error) {
+          if (!(error instanceof SplitError)) throw error;
+          expected = error;
+        }
+        if (expected instanceof SplitError) {
+          expect(outcome.kind).toBe('invalid');
+          if (outcome.kind === 'invalid') expect(outcome.error.message).toBe(expected.message);
+        } else {
+          expect(outcome).toEqual({ kind: 'counted', lines: expected });
+        }
+      }),
       fcParams(),
     );
   });

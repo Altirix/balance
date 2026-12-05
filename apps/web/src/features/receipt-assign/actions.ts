@@ -5,10 +5,13 @@ import { getDb, type BalanceDb } from '../../db/schema';
 import { buildEnvelope } from '../../group/envelope';
 import { loadState } from '../../group/local';
 import { saveEvent } from '../expenses/save';
-import { effectiveRows, readReceipt } from './model';
+import { effectiveRows, overReceiptLimit, readReceipt } from './model';
 
-/** Why a tap was not saved. */
-export type AssignErrorCode = 'gone' | 'not_item' | 'rejected';
+/**
+ * Why a tap was not saved. `too_large`: the taps would put more than
+ * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries on the receipt (M5-13 U1).
+ */
+export type AssignErrorCode = 'gone' | 'not_item' | 'rejected' | 'too_large';
 
 export class ReceiptAssignError extends Error {
   constructor(
@@ -46,6 +49,9 @@ export async function saveAssignments(
   }
   const wanted = effectiveRows(source.inputs, rows);
   if (wanted.length === 0) return [];
+  if (overReceiptLimit(source.inputs, wanted)) {
+    throw new ReceiptAssignError('too_large', 'The receipt would hold too many member entries');
+  }
   const bodies = itemsAssignedBodies({ id: expenseId, version: source.record.version }, wanted);
   const author = { groupId: who.groupId, deviceId, authorMemberId: who.memberId };
   const ids: string[] = [];

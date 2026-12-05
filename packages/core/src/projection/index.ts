@@ -47,6 +47,7 @@ export {
   validateSharesMatchSplit,
   validateSplitInvariants,
   type ExpenseInvariantOptions,
+  type KnownItemShareOutcome,
 } from './invariants';
 export { validateStateInvariants } from './state-invariants';
 export { applyEvent, applyEvents, project, ProjectionBuilder } from './project';
