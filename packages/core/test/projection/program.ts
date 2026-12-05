@@ -13,6 +13,7 @@ import {
   uid,
 } from './builders';
 import { presetPayload } from './fixture';
+import { referenceReceipt } from './reference/item-split';
 
 /** One random step. The interpreter maps it to a valid event, or skips it. */
 export interface Step {
@@ -68,39 +69,63 @@ function foreignExpense(amount: number, payer: string, ids: readonly string[], r
  * Item-split receipt of 1 to 3 lines. Lines are assigned to `ids` by `mask` (bit i set:
  * line i has member i), so some lines may be open. Open receipt: shares are the payer line (I21).
  * With `rate`, the receipt is in USD with a provisional integer rate.
+ * `taxed` (04 section 3.11): 0 no tax fields (the old shape), 1 lines coded A (20%) and Z (0%)
+ * with tax on top, 2 the same plus untyped tax, 3 the same with prices that include the tax.
+ * Shares of a complete receipt come from the plain reference, so both folds check them.
  */
 function receiptExpense(
-  amount: number,
+  itemsTotal: number,
   payer: string,
   ids: readonly string[],
   itemIds: readonly string[],
   mask: number,
   rate: number | null,
+  taxed: number,
 ) {
   const prices = allocate(
-    amount,
+    itemsTotal,
     itemIds.map((id) => id),
     itemIds.map((_, i) => i + 1),
   );
+  const codes = itemIds.map((_, i) => (i % 2 === 0 ? 'A' : 'Z'));
   const items = itemIds.map((item_id, i) => {
     const member = ids[i % Math.max(ids.length, 1)];
     const on = (mask >> i) % 2 === 1 && member !== undefined;
     return {
       item_id,
       price: prices[i] as number,
+      ...(taxed === 0 ? {} : { tax_code: codes[i] as string }),
       assignees: on ? [{ member_id: member, weight: 1 }] : [],
     };
   });
+  const sumA = items.reduce((n, l, i) => n + (codes[i] === 'A' ? l.price : 0), 0);
+  const groupA = taxed === 0 || sumA <= 0 ? 0 : Math.floor((sumA * 20) / 100);
+  const untyped = taxed === 2 ? 1 + (mask % 5) : 0;
+  const tax = groupA + untyped;
+  const included = taxed === 3;
+  const amount = itemsTotal + (included ? 0 : tax);
+  const inputs = {
+    items,
+    discount: 0,
+    tax,
+    tax_included: included,
+    ...(taxed === 0
+      ? {}
+      : {
+          tax_groups: [
+            { code: 'A', rate: '20', amount: groupA },
+            { code: 'Z', rate: '0', amount: 0 },
+          ],
+        }),
+    tip: 0,
+  };
   const open = items.some((l) => l.assignees.length === 0);
-  const subtotal = new Map<string, number>();
-  for (const l of items) {
-    for (const a of l.assignees)
-      subtotal.set(a.member_id, (subtotal.get(a.member_id) ?? 0) + l.price);
-  }
-  const shares: [string, number][] = open ? [[payer, amount]] : [...subtotal.entries()];
+  const shares: [string, number][] = open
+    ? [[payer, amount]]
+    : referenceReceipt(inputs).shares.map((l) => [l.member_id, l.amount]);
   const f = rate ?? 1;
   return expensePayload(amount, payer, shares, {
-    split: { method: 'item', inputs: { items, discount: 0, tax: 0, tax_included: false, tip: 0 } },
+    split: { method: 'item', inputs },
     shares: shares.map(([member_id, a]) => ({ member_id, amount: a, base_amount: a * f })),
     ...(rate === null
       ? {}
@@ -370,7 +395,15 @@ export function runProgram(
           fresh(KIND.entity),
           body(
             'expense.created',
-            receiptExpense(total, payer, participants, itemIds, s.b, s.flag ? 2 : null),
+            receiptExpense(
+              total,
+              payer,
+              participants,
+              itemIds,
+              s.b,
+              s.flag ? 2 : null,
+              (s.a >> 2) % 4,
+            ),
           ),
         );
         break;

@@ -6,12 +6,12 @@ import {
   type Share,
   type Split,
 } from '@balance/schema';
-import { allocate } from '../../../src/money/allocate';
 import { isCurrencyCode } from '../../../src/money/currency';
 import { validateBaseMatchesRate } from '../../../src/projection/invariants';
 import { computeShares } from '../../../src/split/compute';
 import { SplitError } from '../../../src/split/errors';
 import { PERCENT_SPLIT_TOTAL } from './constants';
+import { referenceReceipt, taxRuleViolation } from './item-split';
 import type { InvariantViolation } from './errors';
 
 /** Options for expense checks that need group context. */
@@ -87,6 +87,9 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
           out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });
         }
       }
+      // Tax groups (04 section 3.11): checked before any share.
+      const taxRule = taxRuleViolation(split.inputs);
+      if (taxRule !== null) out.push({ invariant: 'SHARES_MATCH_SPLIT', message: taxRule });
       break;
     }
     case 'equal':
@@ -166,24 +169,11 @@ export function validateExpenseInvariants(
 
 /**
  * Open receipt (I21): an item split with a line that has no member (or weights that sum to 0), or
- * a member whose item subtotal is below 0. Written out plainly: one allocate for each line.
+ * a member whose item subtotal or share is below 0. Written out plainly in `item-split.ts`.
  */
 export function isOpenReceipt(split: Split): boolean {
   if (split.method !== 'item') return false;
-  const subtotal = new Map<string, number>();
-  for (const line of split.inputs.items) {
-    const weights = line.assignees.map((a) => a.weight);
-    if (weights.reduce((a, b) => a + b, 0) <= 0) return true;
-    const parts = allocate(
-      line.price,
-      line.assignees.map((a) => a.member_id),
-      weights,
-    );
-    line.assignees.forEach((a, i) => {
-      subtotal.set(a.member_id, (subtotal.get(a.member_id) ?? 0) + (parts[i] ?? 0));
-    });
-  }
-  return [...subtotal.values()].some((v) => v < 0);
+  return referenceReceipt(split.inputs).open;
 }
 
 /** I21: receipt rules without the assignment, and shares equal to the payer lines. */
@@ -225,6 +215,8 @@ export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): Invari
     if (!(error instanceof SplitError)) throw error;
     return [{ invariant: 'SHARES_MATCH_SPLIT', message: `split is invalid: ${error.message}` }];
   }
+  // The item split amounts come from the plain reference, not from `src`.
+  if (expense.split.method === 'item') expected = referenceReceipt(expense.split.inputs).shares;
   const stored = new Map<string, number>(expense.shares.map((s) => [s.member_id, s.amount]));
   const wrong = expected.filter((e) => stored.get(e.member_id) !== e.amount);
   const extra = expense.shares.filter((s) => !expected.some((e) => e.member_id === s.member_id));
