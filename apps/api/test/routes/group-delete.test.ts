@@ -23,7 +23,15 @@ import { createMemoryStorage, type MemoryStorage } from '../../src/storage/memor
 import { StorageError, type ObjectStorage } from '../../src/storage/types';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
 import * as f from '../attachments/fixtures';
-import { CREATOR, DEVICE, groupCreated, groupUpdated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
+import {
+  CREATOR,
+  DEVICE,
+  groupCreated,
+  groupUpdated,
+  memberAdded,
+  openTestDb,
+  type TestDb,
+} from '../db/helpers';
 import {
   createGroup,
   expectRateLimited,
@@ -319,22 +327,21 @@ describe('POST /groups/:id/delete', () => {
   });
 
   it('has its own rate budget', async () => {
-    const limited = makeApp(t, limitsWith({ groupDeletePerGroup: { max: 1, windowSeconds: 3600 } }), {
-      storage,
-    });
+    const limited = makeApp(
+      t,
+      limitsWith({ groupDeletePerGroup: { max: 1, windowSeconds: 3600 } }),
+      {
+        storage,
+      },
+    );
     const g = await createGroup(limited);
     await expectCode(await del(g, g, 'wrong', limited), 422, 'confirmation_mismatch');
     await expectRateLimited(await del(g, g, NAME, limited));
     expect((await rowCounts(g.id)).groups).toBe(1);
     // Sync is not affected.
     expect(
-      (
-        await limited.request(
-          `/v1/groups/${g.id}/events`,
-          { headers: headers(g) },
-          socket(IP),
-        )
-      ).status,
+      (await limited.request(`/v1/groups/${g.id}/events`, { headers: headers(g) }, socket(IP)))
+        .status,
     ).toBe(200);
   });
 });
@@ -551,7 +558,11 @@ describe('retention date and "Keep group" (O3)', () => {
 
   it('"Keep group" needs the token and the PIN grant', async () => {
     const g = await createGroup(app);
-    await expectCode(await post(app, `/groups/${g.id}/keep`, { token: newGroupToken() }), 401, 'unauthorized');
+    await expectCode(
+      await post(app, `/groups/${g.id}/keep`, { token: newGroupToken() }),
+      401,
+      'unauthorized',
+    );
     await setPin(g, newGroupToken());
     await expectCode(await post(app, `/groups/${g.id}/keep`, g), 403, 'pin_required');
   });

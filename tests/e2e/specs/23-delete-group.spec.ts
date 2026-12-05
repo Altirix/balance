@@ -76,24 +76,28 @@ test('a member deletes the group: online and offline phones land on the deleted 
 
   // B is online: the live stream closes and B lands on the deleted screen without a reload.
   await expect(b.page.getByRole('heading', { name: DELETED })).toBeVisible();
-  await expect.poll(() => localGroupRows(b.page)).toEqual({
-    groups: 0,
-    events: 0,
-    outbox: 0,
-    members: 0,
-    expenses: 0,
-  });
+  await expect
+    .poll(() => localGroupRows(b.page))
+    .toEqual({
+      groups: 0,
+      events: 0,
+      outbox: 0,
+      members: 0,
+      expenses: 0,
+    });
 
   // C comes back online: its push gets 410, the pending expense is dropped with the group.
   await c.context.setOffline(false);
   await expect(c.page.getByRole('heading', { name: DELETED })).toBeVisible();
-  await expect.poll(() => localGroupRows(c.page)).toEqual({
-    groups: 0,
-    events: 0,
-    outbox: 0,
-    members: 0,
-    expenses: 0,
-  });
+  await expect
+    .poll(() => localGroupRows(c.page))
+    .toEqual({
+      groups: 0,
+      events: 0,
+      outbox: 0,
+      members: 0,
+      expenses: 0,
+    });
 
   // OK leads to the start screen, which offers no group to open.
   await c.page.getByRole('button', { name: 'OK' }).click();

@@ -14,6 +14,8 @@ export async function readPlannedDeletion(
   groupId: string,
   db: BalanceDb = getDb(),
 ): Promise<string | null> {
+  // Offline there is nothing to read: no request, no banner. The next open reads again.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
   const group = await db.groups.get(groupId);
   if (group === undefined) return null;
   try {
