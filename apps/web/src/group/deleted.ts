@@ -76,7 +76,11 @@ export async function deleteGroup(
   const group = await db.groups.get(groupId);
   if (group === undefined) return 'failed';
   try {
-    await deleteGroupOnServer(groupId, { token: group.token, grant: group.grant ?? null }, confirmName);
+    await deleteGroupOnServer(
+      groupId,
+      { token: group.token, grant: group.grant ?? null },
+      confirmName,
+    );
   } catch (err) {
     if (!(err instanceof ApiError)) return 'failed';
     if (!err.isGroupDeleted) {

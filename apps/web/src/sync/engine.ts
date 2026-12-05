@@ -152,9 +152,7 @@ export interface SyncEngine {
   dismissClockNotice(): Promise<void>;
 }
 
-function classify(
-  err: unknown,
-): SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | 'deleted' | null {
+function classify(err: unknown): SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | 'deleted' | null {
   if (err instanceof ApiError) {
     if (err.kind === 'network') return 'network';
     if (err.kind === 'response') return 'response';

@@ -162,14 +162,16 @@ describe('retention job (O3)', () => {
   it('removes rows and files, keeps a tombstone, and answers 410 after', async () => {
     const g = await seedGroup(t.db);
     await createBill(t.db, g);
-    await storage.put(`${g.groupId}/${newId()}`, new Uint8Array([1]));
+    await storage.put(`${g.groupId}/${newId()}`, new Uint8Array([1]), 'image/webp');
     const other = await seedGroup(t.db);
     const keep = `${other.groupId}/${newId()}`;
-    await storage.put(keep, new Uint8Array([1]));
+    await storage.put(keep, new Uint8Array([1]), 'image/webp');
     await state(g, '3 years', '31 days');
     expect((await job().run(new Date())).deleted).toBe(1);
     expect(await exists(g)).toBe(false);
-    expect(await t.db.select().from(recurringBills).where(eq(recurringBills.groupId, g.groupId))).toEqual([]);
+    expect(
+      await t.db.select().from(recurringBills).where(eq(recurringBills.groupId, g.groupId)),
+    ).toEqual([]);
     expect(storage.keys()).toEqual([keep]);
     const tombs = await t.db.select().from(deletedGroups);
     expect(tombs).toHaveLength(1);
@@ -261,7 +263,7 @@ describe('retention job (O3)', () => {
   it('finishes a purge that a crash or a store failure left', async () => {
     const g = await seedGroup(t.db);
     const key = `${g.groupId}/${newId()}`;
-    await storage.put(key, new Uint8Array([1]));
+    await storage.put(key, new Uint8Array([1]), 'image/webp');
     await t.db.transaction(async (tx) => {
       const [r] = await tx
         .select({ tokenHash: groups.tokenHash })

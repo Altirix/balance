@@ -108,9 +108,9 @@ describe('a 410 group_deleted removes the group from the device', () => {
     const engine = engineFor(w, dev);
     expect(await engine.syncNow('online')).toBe('deleted');
     await expectGone(dev.db, w.groupId);
-    expect(w.server.log.some((e) => e.type === 'expense.created' && e.payload.title === 'Taxi')).toBe(
-      false,
-    );
+    expect(
+      w.server.log.some((e) => e.type === 'expense.created' && e.payload.title === 'Taxi'),
+    ).toBe(false);
   });
 
   it('when the stream is refused with 410', async () => {

@@ -194,11 +194,31 @@ describe('attachment clean up settings', () => {
     ).toEqual({ driver: 'memory' });
   });
 
-  it('needs no storage settings when the clean up is off', () => {
+  it('needs no storage settings when the clean up and the retention job are off', () => {
     const c = loadWorkerConfig({
       DATABASE_URL: 'postgres://u:p@localhost:5432/db',
       ATTACHMENT_GC_ENABLED: 'false',
+      GROUP_RETENTION_ENABLED: 'false',
     });
     expect(c.attachmentGc).toBeNull();
+    expect(c.retention).toBeNull();
+  });
+
+  it('runs the retention job by default, which needs the storage settings too (O3)', () => {
+    expect(() =>
+      loadWorkerConfig({
+        DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+        ATTACHMENT_GC_ENABLED: 'false',
+      }),
+    ).toThrow(WorkerConfigError);
+    const c = loadWorkerConfig({ ...good, ATTACHMENT_GC_ENABLED: 'false' });
+    expect(c.attachmentGc).toBeNull();
+    expect(c.retention).toEqual({
+      objectStorage: { driver: 'filesystem', path: '/var/lib/balance/files' },
+    });
+    expect(loadWorkerConfig({ ...good, GROUP_RETENTION_ENABLED: 'false' }).retention).toBeNull();
+    expect(() => loadWorkerConfig({ ...good, GROUP_RETENTION_ENABLED: 'yes' })).toThrow(
+      WorkerConfigError,
+    );
   });
 });

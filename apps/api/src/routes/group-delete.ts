@@ -90,10 +90,7 @@ export function groupDeleteRoutes(
       });
     } catch (err) {
       if (err instanceof ConfirmationMismatchError) {
-        return c.json(
-          errorBody(CONFIRMATION_MISMATCH_CODE, 'The group name does not match.'),
-          422,
-        );
+        return c.json(errorBody(CONFIRMATION_MISMATCH_CODE, 'The group name does not match.'), 422);
       }
       return errorResponse(c, err);
     }

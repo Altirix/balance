@@ -25,6 +25,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   await resetAll();
 });
 
@@ -243,6 +244,7 @@ describe('undo in the activity log', () => {
   it('works offline: no request is made and the entry waits to sync', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { log } = dinnerLog();
     await log.save();
     renderActivity();
