@@ -339,14 +339,15 @@ flowchart TD
   A["More: Export and import"] --> B{"Choose"}
   B -->|"Import"| C["Pick Splitwise file"]
   C --> D["Map members: Splitwise name to member or new"]
-  D --> E["Preview: counts, totals, warnings"]
+  D --> R["Rate for each currency other than the group currency"]
+  R --> E["Preview: counts, totals, warnings"]
   E -->|"Confirm"| F["Events created. Group home."]
   E -->|"Back"| D
   B -->|"Export"| G["Choose CSV, PDF, or JSON"]
   G --> H["File downloads"]
 ```
 
-The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Confirm.
+The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Confirm. The rate step appears only when the file has rows in other currencies (04 Algorithms section 10.5).
 
 ### l. Conflict notice after sync (D07)
 

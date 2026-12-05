@@ -1,5 +1,5 @@
 import type { ClientEvent } from '@balance/schema';
-import { IdMap } from './ids';
+import { buildIdMap, type IdMapping } from './ids';
 import type { PreparedImport } from './prepare';
 
 /**
@@ -28,22 +28,33 @@ const ID_KEYS: ReadonlySet<string> = new Set([
 /** Keys that hold a list of IDs. */
 const ID_LIST_KEYS: ReadonlySet<string> = new Set(['assignee_ids']);
 
-function mapValue(value: unknown, ids: IdMap): unknown {
-  if (Array.isArray(value)) return value.map((item) => mapValue(item, ids));
+/** Calls `visit` for every ID of a value and returns the value with each ID replaced. */
+function walk(value: unknown, visit: (id: string) => string): unknown {
+  if (Array.isArray(value)) return value.map((item) => walk(item, visit));
   if (typeof value !== 'object' || value === null) return value;
   const out: Record<string, unknown> = {};
   for (const [key, inner] of Object.entries(value)) {
-    if (ID_KEYS.has(key) && typeof inner === 'string') out[key] = ids.map(inner);
+    if (ID_KEYS.has(key) && typeof inner === 'string') out[key] = visit(inner);
     else if (ID_LIST_KEYS.has(key) && Array.isArray(inner)) {
-      out[key] = inner.map((item) => (typeof item === 'string' ? ids.map(item) : item));
-    } else out[key] = mapValue(inner, ids);
+      out[key] = inner.map((item) => (typeof item === 'string' ? visit(item) : item));
+    } else out[key] = walk(inner, visit);
   }
   return out;
 }
 
-/** One event with every ID mapped. */
-export function mapEvent(event: ClientEvent, ids: IdMap): ClientEvent {
-  return mapValue(event, ids) as ClientEvent;
+/** Every ID that an event holds, in the places where the schema keeps IDs. */
+export function idsOf(event: ClientEvent): string[] {
+  const found: string[] = [];
+  walk(event, (id) => {
+    found.push(id);
+    return id;
+  });
+  return found;
+}
+
+/** One event with every ID replaced through `map`. */
+export function mapEvent(event: ClientEvent, map: IdMapping): ClientEvent {
+  return walk(event, (id) => map.get(id) ?? id) as ClientEvent;
 }
 
 /** The new group, ready to send. */
@@ -64,16 +75,23 @@ export interface ImportPlan {
  * retry after a lost answer sends the same event IDs and the server treats them as duplicates.
  */
 export function planImport(prepared: PreparedImport, newGroupId: string): ImportPlan {
-  const ids = new IdMap(newGroupId, prepared.file.group.id);
+  const all = [...prepared.create, ...prepared.replay];
+  const ids = buildIdMap(
+    all.flatMap((event) => idsOf(event)),
+    prepared.file.group.id,
+    newGroupId,
+  );
   const create = prepared.create.map((e) => mapEvent(e, ids));
   const replay = prepared.replay.map((e) => mapEvent(e, ids));
   const memberIds = new Map<string, string>();
   for (const event of prepared.file.events) {
-    if (event.type === 'member.added') memberIds.set(event.entity_id, ids.map(event.entity_id));
+    if (event.type === 'member.added') {
+      memberIds.set(event.entity_id, ids.get(event.entity_id) as string);
+    }
   }
   return {
     groupId: newGroupId,
-    creatorId: ids.map(prepared.creatorId),
+    creatorId: ids.get(prepared.creatorId) as string,
     create,
     replay,
     memberIds,

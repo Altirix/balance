@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react';
+import { ApiError, getGroup } from '../../api/client';
+import { keepGroupOnServer } from '../../api/group-delete';
+import { getDb, type BalanceDb } from '../../db/schema';
+import { forgetDeletedGroup } from '../../group/deleted';
+
+/**
+ * The planned deletion date of an inactive group (O3), read from `GET /v1/groups/{id}`. The API
+ * sends a date only in the warning period. The app reads it once each time a group opens: the
+ * warning period is weeks long, so that is often enough. Offline, or on any error, there is no
+ * banner.
+ */
+export async function readPlannedDeletion(
+  groupId: string,
+  db: BalanceDb = getDb(),
+): Promise<string | null> {
+  const group = await db.groups.get(groupId);
+  if (group === undefined) return null;
+  try {
+    const info = await getGroup(groupId, { token: group.token, grant: group.grant ?? null });
+    return info.deletion_planned_on;
+  } catch (err) {
+    // The group is gone: the same clean up as a sync that hears 410.
+    if (err instanceof ApiError && err.isGroupDeleted) await forgetDeletedGroup(groupId, db);
+    return null;
+  }
+}
+
+/** "Keep group": returns true when the server kept the group. */
+export async function keepGroup(groupId: string, db: BalanceDb = getDb()): Promise<boolean> {
+  const group = await db.groups.get(groupId);
+  if (group === undefined) return false;
+  try {
+    await keepGroupOnServer(groupId, { token: group.token, grant: group.grant ?? null });
+    return true;
+  } catch (err) {
+    if (err instanceof ApiError && err.isGroupDeleted) await forgetDeletedGroup(groupId, db);
+    return false;
+  }
+}
+
+/** The planned date of a group, or null. Read once for each group ID. */
+export function usePlannedDeletion(groupId: string | null): {
+  date: string | null;
+  clear: () => void;
+} {
+  const [date, setDate] = useState<string | null>(null);
+  useEffect(() => {
+    setDate(null);
+    if (groupId === null) return;
+    let cancelled = false;
+    void readPlannedDeletion(groupId).then((d) => {
+      if (!cancelled) setDate(d);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [groupId]);
+  return { date, clear: () => setDate(null) };
+}
+
+/** A UTC date `YYYY-MM-DD` as a long date in the language of the app, for example "5 January 2027". */
+export function formatPlannedDate(isoDate: string, locale?: string): string {
+  const at = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(at.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(at);
+}

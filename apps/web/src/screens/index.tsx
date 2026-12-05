@@ -41,7 +41,7 @@ export const More = () => (
 export { Members } from './members';
 export { PresetEditor, Presets } from './presets';
 export { Recurring, RecurringEditor } from './recurring';
-export { Settings } from './settings';
+export { GroupDeleted, Settings } from './settings';
 
 export { JoinLink } from './join';
 export { Unlock } from './security';
