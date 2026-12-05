@@ -1,0 +1,130 @@
+import type { Split } from '@balance/schema';
+import { allocate } from '../../../src/money/allocate';
+
+type ItemInputs = Extract<Split, { method: 'item' }>['inputs'];
+
+/*
+ * The item split with tax groups (04 Algorithms sections 3 and 3.11), written out plainly for the
+ * reference fold. It does not call the item split code of `src`; only `allocate`.
+ */
+
+function sum(values: readonly number[]): bigint {
+  return values.reduce((acc, v) => acc + BigInt(v), 0n);
+}
+
+function byId(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The broken tax group rule of a receipt, or null when every rule holds. */
+export function taxRuleViolation(inputs: ItemInputs): string | null {
+  const groups = inputs.tax_groups ?? [];
+  const codes = groups.map((g) => g.code);
+  if (new Set(codes).size !== codes.length) return 'a tax code appears twice';
+  if (sum(groups.map((g) => g.amount)) > BigInt(inputs.tax)) return 'tax groups exceed the tax';
+  for (const line of inputs.items) {
+    if (line.tax_code !== undefined && !codes.includes(line.tax_code)) {
+      return `line code ${line.tax_code} names no group`;
+    }
+  }
+  for (const g of groups) {
+    const prices = inputs.items.filter((l) => l.tax_code === g.code).map((l) => l.price);
+    if (g.amount > 0 && sum(prices) <= 0n) return `group ${g.code} has tax but no value`;
+  }
+  return null;
+}
+
+/** Tax of each line from its group: the group amount shared by signed price. */
+function lineTaxes(inputs: ItemInputs): number[] {
+  const out = inputs.items.map(() => 0);
+  for (const g of inputs.tax_groups ?? []) {
+    if (g.amount === 0) continue;
+    const at: number[] = [];
+    inputs.items.forEach((l, i) => {
+      if (l.tax_code === g.code) at.push(i);
+    });
+    const prices = at.map((i) => inputs.items[i]?.price ?? 0);
+    const keys = at.map((_, k) => String(k).padStart(4, '0'));
+    let parts: number[];
+    if (prices.every((p) => p >= 0)) {
+      parts = allocate(g.amount, keys, prices);
+    } else {
+      const n = sum(prices);
+      const q = sum(prices.map((p) => (p < 0 ? -p : 0)));
+      const negTotal = (2n * BigInt(g.amount) * q + n) / (2n * n);
+      const up = allocate(
+        g.amount + Number(negTotal),
+        keys,
+        prices.map((p) => (p > 0 ? p : 0)),
+      );
+      const down = allocate(
+        Number(negTotal),
+        keys,
+        prices.map((p) => (p < 0 ? -p : 0)),
+      );
+      parts = up.map((v, k) => v - (down[k] ?? 0));
+    }
+    at.forEach((i, k) => {
+      out[i] = parts[k] ?? 0;
+    });
+  }
+  return out;
+}
+
+/** Spreads `amount` over members by `weights`, or gives 0 to all when no weight is above 0. */
+function spread(amount: number, ids: readonly string[], weights: readonly number[]): number[] {
+  if (!weights.some((w) => w > 0)) return ids.map(() => 0);
+  return allocate(amount, ids, weights);
+}
+
+/** Result of `referenceReceipt`. */
+export interface ReferenceReceipt {
+  /** Open receipt (I21): a line with no member, or a member below 0. */
+  readonly open: boolean;
+  /** Share of each member in member ID order, for a complete receipt. */
+  readonly shares: { member_id: string; amount: number }[];
+}
+
+/**
+ * The shares of an item split whose tax rules hold: each line by its weights, the tax of a line
+ * with a code by the same weights, then discount, untyped tax (over lines with no code, or all
+ * lines when those carry no value), service, and tip over the subtotals.
+ */
+export function referenceReceipt(inputs: ItemInputs): ReferenceReceipt {
+  const taxes = lineTaxes(inputs);
+  const subtotal = new Map<string, number>();
+  const untyped = new Map<string, number>();
+  const coded = new Map<string, number>();
+  for (const [i, line] of inputs.items.entries()) {
+    const ids = line.assignees.map((a) => a.member_id);
+    const weights = line.assignees.map((a) => a.weight);
+    if (ids.length === 0 || sum(weights) === 0n) return { open: true, shares: [] };
+    const parts = allocate(line.price, ids, weights);
+    const tax = taxes[i] ?? 0;
+    const taxParts = tax === 0 ? ids.map(() => 0) : allocate(tax, ids, weights);
+    ids.forEach((id, k) => {
+      subtotal.set(id, (subtotal.get(id) ?? 0) + (parts[k] ?? 0));
+      if (line.tax_code === undefined) {
+        untyped.set(id, (untyped.get(id) ?? 0) + (parts[k] ?? 0));
+      }
+      coded.set(id, (coded.get(id) ?? 0) + (taxParts[k] ?? 0));
+    });
+  }
+  const ids = [...subtotal.keys()].sort(byId);
+  const s = ids.map((id) => subtotal.get(id) ?? 0);
+  if (s.some((v) => v < 0)) return { open: true, shares: [] };
+  const groupSum = (inputs.tax_groups ?? []).reduce((n, g) => n + g.amount, 0);
+  const u = ids.map((id) => Math.max(untyped.get(id) ?? 0, 0));
+  const discount = spread(-inputs.discount, ids, s);
+  const rest = spread(inputs.tax - groupSum, ids, u.some((w) => w > 0) ? u : s);
+  const service = spread(inputs.service ?? 0, ids, s);
+  const tip = spread(inputs.tip, ids, s);
+  const shares = ids.map((member_id, k) => {
+    const tax = inputs.tax_included ? 0 : (coded.get(member_id) ?? 0) + (rest[k] ?? 0);
+    const amount =
+      (s[k] ?? 0) + (discount[k] ?? 0) + tax + (service[k] ?? 0) + (tip[k] ?? 0);
+    return { member_id, amount: amount === 0 ? 0 : amount };
+  });
+  if (shares.some((l) => l.amount < 0)) return { open: true, shares: [] };
+  return { open: false, shares };
+}

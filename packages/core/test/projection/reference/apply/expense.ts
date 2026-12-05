@@ -5,6 +5,7 @@ import { SplitError } from '../../../../src/split/errors';
 import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
 import { expenseMemberIds, isOpenReceipt, validateExpenseInvariants } from '../invariants';
+import { referenceReceipt } from '../item-split';
 import { createdMeta, putRecord, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ExpenseRecord, ProjectionState } from '../state';
 import { baseCurrency, current, requireMembers } from './common';
@@ -128,9 +129,11 @@ function assignItems(
     shares = data.payers.map((p) => ({ ...p }));
   } else {
     try {
-      const lines = computeShares(data.amount, split, {
+      // `computeShares` only tells whether the split is valid; the amounts are the reference's.
+      computeShares(data.amount, split, {
         memberIds: items.flatMap((l) => l.assignees.map((a) => a.member_id)),
       });
+      const lines = referenceReceipt(split.inputs).shares;
       shares = allocateBaseLines(data.amount, data.base_amount, lines) as typeof data.shares;
     } catch (error) {
       if (!(error instanceof SplitError)) throw error;

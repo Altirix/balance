@@ -7,7 +7,8 @@
         "name": "Sandwich",
         "quantity": 1,
         "unit_minor": null,
-        "line_minor": 450
+        "line_minor": 450,
+        "coupon_minor": 100
       },
       {
         "name": "Crisps",
@@ -18,8 +19,8 @@
     ],
     "tax_minor": 0,
     "tip_minor": 0,
-    "discount_minor": 150,
+    "discount_minor": 50,
     "total_minor": 420
   },
-  "warnings": ["item_negative_as_discount"]
+  "warnings": []
 }
