@@ -284,7 +284,7 @@ Every group table has a foreign key to `groups` with `on delete cascade`. The pu
 | `group_id` | UUID | Server | From the token hash. Client value must match. |
 | `seq` | bigint | Server | Gap-free order in the group. Starts at 1. |
 | `type` | text | Client | Event type from the catalogue. |
-| `entity_type` | text | Client | `group`, `member`, `expense`, `settlement`, `preset`, `recurring`, `category`, `attachment`, `batch`. |
+| `entity_type` | text | Client | `group`, `member`, `expense`, `settlement`, `preset`, `recurring`, `category`, `attachment`, `batch`, `budget`. |
 | `entity_id` | UUID | Client | Entity that the event changes. |
 | `base_version` | int | Client | Entity version the author saw. 0 for create. |
 | `entity_version` | int | Server | New entity version. Current version plus 1. |
@@ -337,6 +337,8 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `category.archived` | none | F15 |
 | `attachment.added` | owner_type, owner_id, mime, bytes, width, height, sha256 | F09 |
 | `attachment.removed` | none | F09 |
+| `budget.set` | category_id (null for the whole group), amount | F15 |
+| `budget.cleared` | none | F15 |
 | `import.committed` | source (`splitwise` or `settleup`), file_sha256, event_count | F13 |
 | `entity.rolled_back` | target_event_id | F08 (D05) |
 | `batch.rolled_back` | target_batch_id | F08, F13 |
@@ -362,6 +364,11 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). At most `quota.maxBatchBytes` (default 32 MiB) counted bytes (`BATCH_SIZE_LIMIT`, API). |
 | Open batches | At most `quota.maxOpenBatchesPerGroup` (default 2) batches of a group wait for a commit at once (`BATCH_OPEN_LIMIT`, API). A batch whose newest event is older than `quota.openBatchMaxAgeDays` (default 7) does not count. It can still commit or be closed. |
 | Who closes an open batch | Any member, on any device, with `batch.rolled_back`. Same trust as a rollback of a committed batch: any link holder can undo any change, and the log shows who did it. |
+| Custom category | `category.created` adds one. `category.updated` renames it or changes the icon. `category.archived` takes it out of the pickers. Expenses keep an archived category, and summaries and the activity log still show its name. |
+| `budget.set` | The monthly budget of the group (`category_id` null) or of one category, default or custom. `amount` is in minor units of the base currency, above 0. It applies to every calendar month. The first `budget.set` of a scope creates the budget at version 1. A later one replaces the amount and clears the tombstone. Last writer wins (D07). |
+| Budget entity ID | Derived from the group ID and the scope (core `budgetEntityId`), so two devices that set the same budget offline write to one entity. The second first set gets version 2 and the conflict flag. A group restored from a JSON export keeps its mapped IDs, so a device uses the budget the state already has for the scope (`budgetIdFor`). |
+| `budget.cleared` | Sets the tombstone `cleared`. The scope has no budget until the next `budget.set`. A rollback can bring the amount back. |
+| Budget scope (I22) | One budget entity for each scope. The scope of a budget never changes. A custom category scope must exist (`UNKNOWN_REFERENCE`); an archived one is allowed. A batch cannot hold a budget event (`BATCH_INVALID`). |
 | `entity.rolled_back` | Entity state becomes the state after `target_event_id`. Version increments. |
 | `batch.rolled_back` | Entities created in the batch become deleted. Members from the batch become archived (D14). |
 | `batch.rolled_back` of an open batch | Closes the batch (an abandoned import). Its stored events never apply. The batch record gets version 1, `data` null, no entities. Send it with `base_version` 0. |
@@ -542,6 +549,7 @@ flowchart TB
 | I19 | A batch becomes visible only through an `import.committed` whose `event_count` equals its stored events. A batch has one author and one device and takes no event after its commit or rollback. | core |
 | I20 | A rate stored as `provider` by a member event equals the final `lockRate` rate of the server table for its date and currency pair (M3 security review, S3). Worker posts lock from the same table. | API, core `checkProviderRate` |
 | I21 | An open receipt (an item split with a line that has no member, or a member below 0) keeps the receipt rules of I14, and its shares equal its payer lines, member by member, amounts and base amounts. A complete item split follows I18. | core (D21) |
+| I22 | A group has at most one budget entity for each scope (the whole group, or one category). The scope of a budget never changes. A budget amount is above 0. | schema, core |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

@@ -153,7 +153,7 @@ Zod schemas and their types, plus small runtime helpers. `index.ts` loads `zod-c
 | `primitives.ts` | Currency code, minor amount, date, timestamp, time zone, rate, split inputs |
 | `text.ts` | Label and note normalisation, forbidden characters |
 | `ids.ts` | UUIDv7 brands, `newId`, device id, `SYSTEM_DEVICE_ID` |
-| `events/*` | Event bodies by area: group, member, expense, settlement, preset, recurring, category, attachment, log |
+| `events/*` | Event bodies by area: group, member, expense, settlement, preset, recurring, category, attachment, budget, log |
 | `envelope.ts` | Client and stored envelope, `EventBody` union, `EVENT_TYPES`, envelope checks |
 | `sync.ts` | Push request, push status, push error codes, pull query and response |
 | `groups.ts` | Create group, token and PIN formats, unlock, set PIN, rotate link |
@@ -181,6 +181,7 @@ Pure functions only. The client and the server share them.
 | `recurrence` | Recurring schedule and catch-up | `nextOccurrence`, `dueOccurrences`, `buildOccurrenceExpense`, `occurrenceEventId` |
 | `preset` | Split presets | `validatePreset`, `applyPreset` |
 | `summary` | Spend by member, category, month | `summarize` |
+| `budget` | Monthly budget IDs and spend against a budget (F15-A4) | `budgetEntityId`, `budgetIdFor`, `budgetReport`, `budgetProgress` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
 | `payment` | Payment links and handles | `buildPayment`, `paymentOptions`, `epcPayload`, `normalizeHandle` |
 | `import` | Splitwise and Settle Up parse and plan | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseSettleUpCsv`, `planSettleUpImport`, `detectImportSource` |
@@ -307,13 +308,13 @@ sequenceDiagram
 
 ### 5.4 Database tables
 
-Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0007` are in `apps/api/drizzle`.
+Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0008` are in `apps/api/drizzle`.
 
 | Table | Role | Migration |
 |---|---|---|
 | `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks | 0000, 0007 |
 | `devices` | Device row of the creator, written when the group is created. Dates only. | 0000 |
-| `events` | The immutable log. All other state derives from it. | 0000, 0001 |
+| `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`. | 0000, 0001, 0008 |
 | `pin_grants` | Grant hashes, keyed by group and grant hash | 0002, 0004 |
 | `recurring_bills` | Next due date per bill, for the worker query | 0003 |
 | `recurring_occurrences` | Run dates already posted (one expense per run) | 0003 |
@@ -536,7 +537,7 @@ The band (`rates/band.ts`) checks every quote before it is stored.
 |---|---|
 | `app` | Shell, route table, guards, lazy loader, link token reader, service worker registration |
 | `screens` | One folder per screen group, wired in `screens/index.tsx` |
-| `features` | Logic per area: activity, attachments, currency, expenses, export, import, pay, presets, receipt-assign, recurring, retention, roster, scan, settlements, summary |
+| `features` | Logic per area: activity, attachments, budget, categories, currency, expenses, export, import, pay, presets, receipt-assign, recurring, retention, roster, scan, settlements, summary |
 | `components` | Shared parts: shell, bottom nav, sync pill, update banner |
 | `sync` | Engine, push, pull, outbox, lock, backoff, notices, conflict analysis, rate hook |
 | `group` | Group on this device: session, local store access, security, join, delete |
@@ -611,7 +612,7 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 | No API cache | `/v1/` is denied in the navigate fallback. The service worker never answers `/v1` and never sees the token. Fetches use `cache: 'no-store'`. |
 | Only runtime cache | The on-device reader: same origin, path under `/ocr/7.0.0/`, `CacheFirst` (section 13.1) |
 | Photos | Kept in the Dexie `blobs` store, not by the service worker |
-| Code splitting | `lazyScreen` (`app/lazy.tsx`) loads rare screens: activity, members, presets, recurring, settings, summaries, pay, unlock, export and print, JSON import, Splitwise import, scan, receipt assign. |
+| Code splitting | `lazyScreen` (`app/lazy.tsx`) loads rare screens: activity, members, presets, categories, recurring, settings, summaries, pay, unlock, export and print, JSON import, Splitwise import, scan, receipt assign. |
 | First load | Home, balances, and the expense screens. `@balance/core` is marked free of side effects. |
 | Offline chunks | Every chunk is precached. A chunk that fails shows a retry (`LazyBoundary`). |
 | New screens | Use `lazyScreen` unless first-load. Import by file, not through `screens/index.tsx`. |
@@ -1099,6 +1100,8 @@ Budgets are token buckets in memory. They reset on restart. The client IP comes 
 | `MAX_MEMBERS_PER_GROUP`, `MAX_INITIAL_MEMBERS` | 200, 50 |
 | `MIN_PIN_LENGTH`, `MAX_PIN_LENGTH` | 6, 12 |
 | `MAX_GROUP_NAME_LENGTH`, `MAX_MEMBER_NAME_LENGTH`, `MAX_TITLE_LENGTH`, `MAX_NOTE_LENGTH` | 100, 100, 200, 2000 |
+| `MAX_CATEGORY_NAME_LENGTH`, `MAX_CATEGORY_ICON_LENGTH` | 60, 32 |
+| `MAX_CUSTOM_CATEGORIES` | 30 custom categories that are not archived. The categories screen stops there. The fold does not check it. |
 | `MAX_RECEIPT_ITEMS`, `MAX_RECEIPT_ASSIGNEE_ENTRIES` | 200 lines, 2,000 member entries (`RECEIPT_TOO_LARGE`) |
 | `MAX_ITEM_ASSIGNMENTS_PER_EVENT` | 400 |
 | `MAX_RECURRING_CATCH_UP` | 400 runs per bill per tick |
@@ -1372,5 +1375,5 @@ Key: X = main work, o = supporting work. Feature cards are in [01 Features](01-f
 | F12 Partial settlements | X | X | X | o | | o | | X | | | |
 | F13 Export and import | o | X | X | X | | X | | X | | | |
 | F14 Receipt scan | X | X | X | | X | X | | | | | X |
-| F15 Summaries | X | o | X | o | | | | o | | | |
+| F15 Summaries | X | X | X | o | | o | | o | | | |
 | F16 Privacy | | | X | o | X | X | | o | | | o |
