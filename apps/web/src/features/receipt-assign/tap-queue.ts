@@ -53,7 +53,6 @@ export class TapQueue {
   private readonly windowMs: number;
   private readonly echoMs: number;
   private readonly clock: QueueClock;
-  private disposed = false;
 
   constructor(private readonly options: TapQueueOptions) {
     this.windowMs = options.windowMs ?? TAP_WINDOW_MS;
@@ -86,7 +85,7 @@ export class TapQueue {
 
   /** Adds the rows of one tap and starts or restarts the pause. */
   tap(rows: readonly ItemAssignmentChange[]): void {
-    if (this.disposed || rows.length === 0) return;
+    if (rows.length === 0) return;
     this.buffer.push(...rows);
     this.changed();
     if (this.timer !== null) this.clock.clearTimeout(this.timer);
@@ -156,10 +155,8 @@ export class TapQueue {
     }
   }
 
-  /** Writes what is left and stops. */
-  async dispose(): Promise<void> {
-    await this.flush();
-    this.disposed = true;
-    this.listeners.clear();
+  /** Writes what is left. The screen calls it when it goes away. */
+  dispose(): Promise<void> {
+    return this.flush();
   }
 }

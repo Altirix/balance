@@ -30,7 +30,7 @@ export type { ErrorBody } from './http/errors';
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
   config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
-    Partial<Pick<ApiConfig, 'trustProxy' | 'trustedProxyHops'>> & {
+    Partial<Pick<ApiConfig, 'trustedProxyHops'>> & {
       /** Origins that may call from another origin. Tests only: the shipped config is same-origin. */
       corsAllowedOrigins?: string[];
     };
@@ -72,8 +72,7 @@ export function createApp(deps: AppDeps): Hono {
   const { config, db } = deps;
   const loader = deps.stateLoader ?? createFoldingStateLoader();
   const limits = deps.limits ?? DEFAULT_LIMITS;
-  // Proxy hops: the explicit count wins. `trustProxy: true` is the old name for one hop.
-  const hops = config.trustedProxyHops ?? (config.trustProxy === true ? 1 : 0);
+  const hops = config.trustedProxyHops ?? 0;
   const rate = createRateLimits({ limits: limits.rate, trustedProxyHops: hops, now: deps.now });
   const instance = createInstanceGuard({ quota: limits.quota, now: deps.now });
   const streams =

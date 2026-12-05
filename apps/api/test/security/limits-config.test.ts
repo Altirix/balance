@@ -115,7 +115,6 @@ describe('security env keys', () => {
     const c = loadConfig(good);
     expect(c.host).toBe('127.0.0.1');
     expect(c.trustedProxyHops).toBe(0);
-    expect(c.trustProxy).toBe(false);
     expect(c.appEnv).toBe('production');
     expect(c.limitsFile).toBe('config/limits.json');
   });
@@ -124,7 +123,6 @@ describe('security env keys', () => {
     expect(loadConfig({ ...good, TRUSTED_PROXY_HOPS: '2' }).trustedProxyHops).toBe(2);
     const old = loadConfig({ ...good, TRUST_PROXY: 'true' });
     expect(old.trustedProxyHops).toBe(1);
-    expect(old.trustProxy).toBe(true);
   });
 
   it('rejects a bad or conflicting proxy setting', () => {

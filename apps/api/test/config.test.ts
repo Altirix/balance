@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from '../src/config';
+import { ConfigError, loadConfig, loadMigrateConfig } from '../src/config';
 
 const good = {
   API_PORT: '8787',
@@ -51,5 +51,31 @@ describe('loadConfig', () => {
 
   it('rejects missing required keys', () => {
     expect(() => loadConfig({})).toThrow(ConfigError);
+  });
+});
+
+describe('loadMigrateConfig', () => {
+  it('needs DATABASE_URL only, and nothing of the API settings', () => {
+    expect(loadMigrateConfig({ DATABASE_URL: 'postgres://u:p@postgres:5432/db' })).toEqual({
+      databaseUrl: 'postgres://u:p@postgres:5432/db',
+    });
+  });
+
+  it('refuses a missing or non-postgres address', () => {
+    expect(() => loadMigrateConfig({})).toThrow(ConfigError);
+    expect(() => loadMigrateConfig({ DATABASE_URL: 'http://x/db' })).toThrow(ConfigError);
+  });
+
+  it('refuses a placeholder password unless API_ENV is development, without printing it', () => {
+    const env = { DATABASE_URL: 'postgres://u:change-me-1234@postgres:5432/db' };
+    expect(() => loadMigrateConfig(env)).toThrow(/placeholder password/);
+    try {
+      loadMigrateConfig(env);
+    } catch (err) {
+      expect(String(err)).not.toContain('change-me-1234');
+    }
+    expect(loadMigrateConfig({ ...env, API_ENV: 'development' }).databaseUrl).toBe(
+      env.DATABASE_URL,
+    );
   });
 });

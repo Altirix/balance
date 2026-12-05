@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import {
-  setItemMembers,
-  splitUnassignedAmong,
-  toggleItemMember,
-} from '@balance/core';
+import { splitUnassignedAmong, toggleItemMember } from '@balance/core';
 import type { ItemAssignmentChange, ItemId, MemberId } from '@balance/schema';
 import { saveAssignments } from './actions';
 import { WEIGHT_UI_MAX } from './constants';
@@ -131,15 +127,9 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
     (memberId: string) => {
       const now = current();
       if (now === null) return 0;
-      const rows = now.items.flatMap((line) =>
-        line.assignees.some((a) => a.member_id === memberId)
-          ? setItemMembers(
-              now,
-              line.item_id,
-              line.assignees.map((a) => a.member_id).filter((id) => id !== memberId),
-            ).filter((r) => r.weight === 0)
-          : [],
-      );
+      const rows = now.items
+        .filter((line) => line.assignees.some((a) => a.member_id === memberId))
+        .map((line) => ({ item_id: line.item_id, member_id: memberId as MemberId, weight: 0 }));
       send(rows);
       return rows.length;
     },

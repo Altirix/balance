@@ -1,0 +1,371 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { t } from '../../i18n';
+import { formatAmount, formatDeduction } from '../../features/expenses/format';
+import { initialOf, memberName } from '../../features/expenses/members';
+import {
+  useExpenseScreenContext,
+  type ExpenseScreenContext,
+} from '../../features/expenses/state';
+import { useAssignController } from '../../features/receipt-assign/controller';
+import {
+  assignMembers,
+  everyoneIds,
+  readReceipt,
+  receiptLines,
+  receiptStatus,
+  safeAssignView,
+  statusText,
+  type ItemInputs,
+} from '../../features/receipt-assign/model';
+import { Avatar, Notice } from '../expenses/fields';
+import { LineRow } from './LineRow';
+import { Totals } from './Totals';
+
+/** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */
+const EDIT_TYPES: ReadonlySet<string> = new Set([
+  'expense.updated',
+  'expense.restored',
+  'entity.rolled_back',
+]);
+
+/**
+ * Assign items (M5-07): tap the lines a member had. Any member can choose for any member (D21).
+ * Taps queue as `expense.items_assigned` events and show at once, offline too. The screen reads
+ * the live state, so taps of other members arrive with no reload.
+ */
+export function ReceiptAssign(props: { tapWindowMs?: number }) {
+  const { expenseId = '' } = useParams();
+  const ctx = useExpenseScreenContext();
+  if (ctx === null) {
+    return (
+      <section aria-labelledby="screen-title">
+        <h1 id="screen-title">{t.receipt.assign.title}</h1>
+        <p role="status" className="field__hint">
+          {t.receipt.assign.loading}
+        </p>
+      </section>
+    );
+  }
+  return <AssignScreen ctx={ctx} expenseId={expenseId} tapWindowMs={props.tapWindowMs} />;
+}
+
+function Gone(props: { title: string; body: string; link: string; to: string; alert?: boolean }) {
+  return (
+    <section aria-labelledby="screen-title">
+      <h1 id="screen-title">{props.title}</h1>
+      <p role={props.alert ? 'alert' : undefined}>{props.body}</p>
+      <Link className="button" to={props.to}>
+        {props.link}
+      </Link>
+    </section>
+  );
+}
+
+function AssignScreen(props: {
+  ctx: ExpenseScreenContext;
+  expenseId: string;
+  tapWindowMs: number | undefined;
+}) {
+  const { ctx, expenseId } = props;
+  const s = t.receipt.assign;
+  const source = readReceipt(ctx.state, expenseId);
+  const ready = source.kind === 'ready';
+  const controller = useAssignController({
+    groupId: ctx.groupId,
+    authorId: ctx.memberId,
+    expenseId,
+    inputs: source.kind === 'ready' ? source.inputs : null,
+    pendingEventIds: ctx.state.pendingEventIds,
+    enabled: ready,
+    windowMs: props.tapWindowMs,
+  });
+
+  const [chosenId, setChosenId] = useState(ctx.memberId);
+  const [openLine, setOpenLine] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [note, setNote] = useState('');
+
+  // The receipt as it was when the screen opened, to tell a later edit from a tap.
+  const history = ctx.state.history[expenseId] ?? [];
+  const opened = useRef<number | null>(null);
+  const [acknowledged, setAcknowledged] = useState(0);
+  if (ready && opened.current === null) opened.current = history.length;
+  const since = Math.max(opened.current ?? history.length, acknowledged);
+  const edited = history.slice(since).some((r) => EDIT_TYPES.has(r.eventType));
+
+  const record = source.kind === 'ready' ? source.record : undefined;
+  const inputs = controller.inputs;
+  const members = useMemo(
+    () =>
+      record === undefined || inputs === null ? [] : assignMembers(ctx.state, record, inputs),
+    [ctx.state, record, inputs],
+  );
+  const view = useMemo(
+    () => (inputs === null ? null : safeAssignView(inputs, members.map((m) => m.id))),
+    [inputs, members],
+  );
+
+  // A tap on the chosen member that leaves them out of the list falls back to the first member.
+  const chosen = members.find((m) => m.id === chosenId) ?? members[0];
+  useEffect(() => {
+    if (chosen !== undefined && chosen.id !== chosenId) setChosenId(chosen.id);
+  }, [chosen, chosenId]);
+
+  if (source.kind === 'missing') {
+    return (
+      <Gone
+        title={s.notFoundTitle}
+        body={s.notFoundBody}
+        link={s.notFoundLink}
+        to="/expenses"
+      />
+    );
+  }
+  if (source.kind === 'deleted') {
+    return (
+      <Gone title={s.deletedTitle} body={s.deletedBody} link={s.deletedLink} to="/expenses" alert />
+    );
+  }
+  if (source.kind === 'not_item') {
+    return (
+      <Gone
+        title={s.notItemTitle}
+        body={s.notItemBody}
+        link={s.notItemLink}
+        to={`/expenses/${expenseId}`}
+      />
+    );
+  }
+  if (record === undefined || inputs === null || view === null || chosen === undefined) {
+    return (
+      <section aria-labelledby="screen-title">
+        <h1 id="screen-title">{s.title}</h1>
+        <p role="alert">{s.openProblem}</p>
+        <Link className="button" to={`/expenses/${expenseId}`}>
+          {s.notItemLink}
+        </Link>
+      </section>
+    );
+  }
+
+  const { currency } = record.data;
+  const lines = receiptLines(ctx.state, record, inputs);
+  const status = receiptStatus(view);
+  const mine = chosen.id === ctx.memberId;
+  const everyone = everyoneIds(ctx.state, record);
+  const nameOf = (id: string) => memberName(ctx.state, id);
+  const listed = new Set(members.map((m) => m.id));
+  const unassignedCount = view.unassigned.length;
+  const onChosen = lines.filter((l) => l.assignees.some((a) => a.memberId === chosen.id)).length;
+
+  const applySplit = (ids: readonly string[]) => {
+    const n = controller.splitRest(ids);
+    setNote(s.splitDone(n, ids.length));
+    setChoosing(false);
+  };
+
+  return (
+    <section aria-labelledby="screen-title" className="assign">
+      <div className="screen-top">
+        <Link
+          className="button button--secondary screen-top__back"
+          to={`/expenses/${expenseId}`}
+          aria-label={s.back}
+        >
+          {'‹'}
+        </Link>
+        <h1 id="screen-title">{s.title}</h1>
+      </div>
+      <p className="assign__subtitle">{record.data.title}</p>
+
+      <p
+        role="status"
+        className={`assign-status assign-status--${status.kind === 'counted' ? 'counted' : 'open'}`}
+      >
+        {statusText(status)}
+      </p>
+      {edited ? (
+        <div className="notice assign-edited" role="status">
+          <span>{s.editedNotice}</span>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => setAcknowledged(history.length)}
+          >
+            {s.editedOk}
+          </button>
+        </div>
+      ) : null}
+      {controller.failed ? <Notice tone="error" role="alert">{s.tapFailed}</Notice> : null}
+
+      <div role="group" aria-label={s.chooserLabel} className="chip-row assign-chooser">
+        {members.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            className="chip"
+            aria-pressed={m.id === chosen.id}
+            aria-label={s.chooserMember(m.name, m.id === ctx.memberId)}
+            onClick={() => setChosenId(m.id)}
+          >
+            <Avatar letter={initialOf(m.name)} />
+            <span aria-hidden="true">{m.name}</span>
+          </button>
+        ))}
+      </div>
+      <p className="assign__mode">{mine ? s.modeMine : s.modeFor(chosen.name)}</p>
+      <p className="field__hint">{s.modeHint}</p>
+
+      <ul className="assign-lines" aria-label={s.itemsLabel}>
+        {lines.map((line) => (
+          <LineRow
+            key={line.id}
+            line={line}
+            currency={currency}
+            chosen={chosen}
+            members={members}
+            open={openLine === line.id}
+            disabled={false}
+            onToggle={() => controller.toggle(line.id, chosen.id)}
+            onOpenChange={(open) => setOpenLine(open ? line.id : null)}
+            onWeight={(memberId, weight) => controller.setWeight(line.id, memberId, weight)}
+          />
+        ))}
+      </ul>
+
+      <Extras inputs={inputs} currency={currency} />
+
+      <Totals view={view} currency={currency} nameOf={nameOf} listed={listed} />
+
+      <div className="assign-actions">
+        <div className="button-row">
+          <button
+            type="button"
+            className="button"
+            disabled={unassignedCount === 0}
+            onClick={() => applySplit(everyone)}
+          >
+            {s.splitRest}
+          </button>
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={unassignedCount === 0}
+            aria-expanded={choosing}
+            onClick={() => {
+              setPicked(new Set(everyone));
+              setChoosing(!choosing);
+            }}
+          >
+            {s.splitRestChoose}
+          </button>
+        </div>
+        {unassignedCount === 0 ? <p className="field__hint">{s.splitRestNone}</p> : null}
+        {choosing ? (
+          <SplitPicker
+            members={members}
+            picked={picked ?? new Set()}
+            onChange={setPicked}
+            onApply={() => applySplit([...(picked ?? [])])}
+            onCancel={() => setChoosing(false)}
+          />
+        ) : null}
+        <button
+          type="button"
+          className="button button--secondary"
+          disabled={onChosen === 0}
+          onClick={() => {
+            const n = controller.clearMember(chosen.id);
+            setNote(s.clearDone(chosen.name, n));
+          }}
+        >
+          {mine ? s.clearMine : s.clearFor(chosen.name)}
+        </button>
+        <p role="status" className="field__hint">
+          {note}
+        </p>
+      </div>
+      <p className="field__hint">{s.offlineHint}</p>
+    </section>
+  );
+}
+
+/** Discount, tax, service, and tip of the receipt. They are shared in proportion to the items. */
+function Extras({ inputs, currency }: { inputs: ItemInputs; currency: string }) {
+  const s = t.receipt.assign;
+  const rows: { label: string; text: string }[] = [
+    inputs.discount > 0
+      ? { label: s.discount, text: formatDeduction(inputs.discount, currency) }
+      : null,
+    inputs.tax > 0
+      ? {
+          label: inputs.tax_included ? s.taxIncluded : s.tax,
+          text: formatAmount(inputs.tax, currency),
+        }
+      : null,
+    (inputs.service ?? 0) > 0
+      ? { label: s.service, text: formatAmount(inputs.service ?? 0, currency) }
+      : null,
+    inputs.tip > 0 ? { label: s.tip, text: formatAmount(inputs.tip, currency) } : null,
+  ].filter((r): r is { label: string; text: string } => r !== null);
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="assign-extras-title" className="assign-extras">
+      <h2 id="assign-extras-title">{s.extrasHeading}</h2>
+      <ul className="assign-extras__list">
+        {rows.map((r) => (
+          <li key={r.label} className="assign-extras__row">
+            <span>{r.label}</span>
+            <span>{r.text}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SplitPicker(props: {
+  members: readonly { id: string; name: string }[];
+  picked: ReadonlySet<string>;
+  onChange: (next: ReadonlySet<string>) => void;
+  onApply: () => void;
+  onCancel: () => void;
+}) {
+  const s = t.receipt.assign;
+  return (
+    <div role="group" aria-label={s.splitRestGroup} className="assign-picker">
+      {props.members.map((m) => (
+        <label key={m.id} className="assign-picker__row">
+          <input
+            type="checkbox"
+            checked={props.picked.has(m.id)}
+            onChange={(e) => {
+              const next = new Set(props.picked);
+              if (e.target.checked) next.add(m.id);
+              else next.delete(m.id);
+              props.onChange(next);
+            }}
+          />
+          <span>{m.name}</span>
+        </label>
+      ))}
+      {props.picked.size === 0 ? <p className="field__error">{s.splitRestMemberNeeded}</p> : null}
+      <div className="button-row">
+        <button
+          type="button"
+          className="button"
+          disabled={props.picked.size === 0}
+          onClick={props.onApply}
+        >
+          {s.splitRestApply}
+        </button>
+        <button type="button" className="button button--secondary" onClick={props.onCancel}>
+          {s.splitRestCancel}
+        </button>
+      </div>
+    </div>
+  );
+}
+

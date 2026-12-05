@@ -98,7 +98,7 @@ describe('logging', () => {
           groupCreate: { max: 1, windowSeconds: 60 },
         }),
         {
-          config: { maxBodyBytes: 1_048_576, version: 'test', trustProxy: true },
+          config: { maxBodyBytes: 1_048_576, version: 'test', trustedProxyHops: 1 },
           onUnhandledError: (e) => unhandled.push(e),
         },
       );

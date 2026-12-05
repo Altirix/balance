@@ -1,0 +1,325 @@
+/* Receipt assign screen and open receipt marks (M5-07). Tokens from tokens.css. */
+.assign__subtitle {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.assign-status {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: 700;
+}
+
+.assign-status--open {
+  border-style: dashed;
+  border-color: var(--color-error);
+}
+
+.assign-status--counted {
+  border-color: var(--color-primary);
+  background: var(--color-note-bg);
+}
+
+.assign-edited {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.assign-chooser {
+  margin-bottom: var(--space-2);
+}
+
+.assign__mode {
+  margin: 0;
+  font-weight: 700;
+}
+
+.assign-lines {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.assign-line {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  padding: var(--space-1);
+}
+
+.assign-line--open {
+  border-style: dashed;
+  border-color: var(--color-error);
+}
+
+.assign-line__row {
+  display: flex;
+  gap: var(--space-1);
+  align-items: stretch;
+}
+
+.assign-line__toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-3);
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.assign-line__toggle[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-note-bg);
+}
+
+.assign-line__toggle:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.assign-line__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.assign-line__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.assign-line__qty {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.assign-line__who {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.assign-line__none {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.assign-line__side {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.assign-line__price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.assign-line__avatars {
+  display: flex;
+  gap: 2px;
+  justify-content: flex-end;
+}
+
+.assign-line__more {
+  align-self: center;
+  font-size: var(--text-sm);
+}
+
+.assign-line__shares {
+  flex: none;
+  min-width: var(--size-touch);
+  padding: 0;
+}
+
+.assign-shares {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.assign-shares__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.assign-shares__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.assign-shares__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assign-shares__stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.assign-shares__step {
+  min-width: var(--size-touch);
+  padding: 0;
+  font-size: var(--text-lg);
+}
+
+.assign-shares__value {
+  min-width: 4.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.assign-extras,
+.assign-totals {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.assign-extras h2,
+.assign-totals h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.assign-extras__list,
+.assign-totals__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.assign-extras__row,
+.assign-totals__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.assign-totals__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.assign-totals__name {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.assign-totals__parts {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.assign-totals__amount {
+  font-weight: 700;
+  flex: none;
+}
+
+.assign-totals__row--open {
+  color: var(--color-error);
+}
+
+.assign-totals__row--total {
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.assign-actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.assign-picker {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.assign-picker__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+}
+
+.assign-picker__row input {
+  width: 22px;
+  height: 22px;
+}
+
+/* Detail, list, and home */
+.receipt-open-note {
+  margin: var(--space-3) 0;
+}
+
+.receipt-home-notice {
+  display: block;
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 2px dashed var(--color-error);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.receipt-open-badge {
+  border: 1px dashed var(--color-error);
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assign-line__toggle {
+    transition: none;
+  }
+}

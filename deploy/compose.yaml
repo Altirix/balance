@@ -84,14 +84,9 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: api
-    # Only DATABASE_URL is a secret here (config/migrate.env). The script reads the whole API
-    # configuration, so the other values only have to be valid. The object storage secret and the
+    # The script reads DATABASE_URL only (config/migrate.env). The object storage secret and the
     # other API settings never reach this service (security review T14).
     env_file: ../config/migrate.env
-    environment:
-      API_PORT: '8787'
-      OBJECT_STORAGE_DRIVER: filesystem
-      OBJECT_STORAGE_PATH: /tmp
     command: ['node', '--import', 'tsx', 'src/db/migrate.ts']
     restart: 'no'
     init: true

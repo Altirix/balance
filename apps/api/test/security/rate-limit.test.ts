@@ -301,7 +301,7 @@ describe('F3 regression: a stranger cannot lock out members behind the proxy', (
   const call = (app: ReturnType<typeof makeApp>, path: string, init: RequestInit = {}) =>
     app.request(path, init, socket(caddy));
 
-  const run = async (config: { trustedProxyHops?: number; trustProxy?: boolean }) => {
+  const run = async (config: { trustedProxyHops?: number }) => {
     const app = makeApp(t, DEFAULT_LIMITS, {
       config: { maxBodyBytes: 1_048_576, version: 'test', ...config },
     });
@@ -505,9 +505,9 @@ describe('proxy header', () => {
       socket(ip),
     );
 
-  it('is ignored unless TRUST_PROXY is on', async () => {
+  it('is ignored unless TRUSTED_PROXY_HOPS is above 0', async () => {
     const app = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 60 } }), {
-      config: { maxBodyBytes: 1_048_576, version: 'test', trustProxy: false },
+      config: { maxBodyBytes: 1_048_576, version: 'test', trustedProxyHops: 0 },
     });
     expect((await failing(app, '203.0.113.20', '192.0.2.1')).status).toBe(401);
     // A new forwarded address does not help: the socket address is the key.
@@ -516,9 +516,9 @@ describe('proxy header', () => {
     expect((await failing(app, '203.0.113.21', '192.0.2.1')).status).toBe(401);
   });
 
-  it('is used when TRUST_PROXY is on, and only its last entry counts', async () => {
+  it('is used with one trusted hop, and only its last entry counts', async () => {
     const app = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 60 } }), {
-      config: { maxBodyBytes: 1_048_576, version: 'test', trustProxy: true },
+      config: { maxBodyBytes: 1_048_576, version: 'test', trustedProxyHops: 1 },
     });
     const proxy = '10.0.0.2';
     expect((await failing(app, proxy, '198.51.100.9')).status).toBe(401);
@@ -542,17 +542,9 @@ describe('proxy header', () => {
     await expectRateLimited(await failing(app, proxy, '198.51.100.12'));
   });
 
-  it('prefers TRUSTED_PROXY_HOPS over the old boolean', async () => {
-    const app = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 60 } }), {
-      config: { maxBodyBytes: 1_048_576, version: 'test', trustedProxyHops: 0, trustProxy: true },
-    });
-    expect((await failing(app, '203.0.113.40', '192.0.2.1')).status).toBe(401);
-    await expectRateLimited(await failing(app, '203.0.113.40', '192.0.2.2'));
-  });
-
   it('falls back to the socket address on a bad header', async () => {
     const app = makeApp(t, limitsWith({ authFailure: { max: 1, windowSeconds: 60 } }), {
-      config: { maxBodyBytes: 1_048_576, version: 'test', trustProxy: true },
+      config: { maxBodyBytes: 1_048_576, version: 'test', trustedProxyHops: 1 },
     });
     expect((await failing(app, '203.0.113.30', 'garbage')).status).toBe(401);
     await expectRateLimited(await failing(app, '203.0.113.30', 'other garbage'));

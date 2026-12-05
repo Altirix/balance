@@ -1,7 +1,7 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { ConfigError, loadConfig } from '../config';
+import { ConfigError, loadMigrateConfig } from '../config';
 import { safeErrorLabel } from '../security/safe-error';
 import { createDbClient, type DbSchema } from './client';
 
@@ -16,7 +16,7 @@ export async function runMigrations(db: NodePgDatabase<DbSchema>): Promise<void>
 async function main(): Promise<void> {
   let config;
   try {
-    config = loadConfig();
+    config = loadMigrateConfig();
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(err.message);
