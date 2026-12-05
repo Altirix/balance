@@ -25,7 +25,10 @@ export const scan = {
       'The reader is not on this device yet and you are offline. Connect once to get it, or enter the items by hand.',
     readerChecking: 'Checking the reader.',
     inputLabel: 'Photo of the receipt',
+    inputLabelMany: 'Photos of the receipt',
     back: 'Back to add expense',
+    longReceipt:
+      'Long receipt? Read one photo, then add more. You can also choose several at once.',
   },
   progress: {
     title: 'Reading the receipt',
@@ -47,6 +50,34 @@ export const scan = {
       'This can take up to two minutes. The photo stays on this device. Keep this screen open.',
     cancel: 'Cancel',
     label: 'Progress of the scan',
+    photo: (index: number, count: number) => `Reading photo ${index} of ${count}`,
+  },
+  stitch: {
+    tip: 'Overlap each photo with the last by a few lines. Any order works.',
+    serverOne: 'Reading on the server takes one photo. Read on this device to join several photos.',
+    heading: 'Photos of this receipt',
+    summary: (photos: number, items: number) =>
+      `${photos} ${photos === 1 ? 'photo' : 'photos'}, ${items} ${items === 1 ? 'item' : 'items'}`,
+    unreadable: (photo: number, why: string) => `Photo ${photo} could not be read: ${why}`,
+    mergeHeading: 'What we saw when joining the photos',
+    mergeNone: 'The photos joined with no problem.',
+    joinedNote:
+      'This receipt has no item codes, so the photos were joined in the order they are listed. A line that two photos share can show twice. Check the items.',
+    photoLabel: (n: number) => `Photo ${n}`,
+    thumbAlt: (n: number) => `Photo ${n} of the receipt`,
+    addCamera: 'Add another photo',
+    addGallery: 'Add photos from the gallery',
+    retake: (n: number) => `Retake photo ${n}`,
+    remove: (n: number) => `Remove photo ${n}`,
+    couldNotRead: 'Could not be read',
+    limit: (max: number) => `A receipt can have up to ${max} photos.`,
+    limitDropped: (kept: number, max: number) =>
+      `Only ${kept} of the photos were added. A receipt can have up to ${max} photos.`,
+    editsWarning:
+      'Reading again replaces the lines you see now, so your edits to the lines are lost. The description, date, category, and payer stay.',
+    editsConfirm: 'Read again',
+    editsCancel: 'Keep my edits',
+    gone: 'The photos are not kept after you leave this screen, so you cannot add one to this draft. Start over to scan again.',
   },
   failure: {
     tryAgain: 'Try again',

@@ -26,6 +26,21 @@ export const SCAN_SIDE_STEP = 0.75;
 /** Below this side the receipt text is not readable, so the photo counts as too large. */
 export const SCAN_MIN_SIDE = 900;
 
+/** Most photos of one receipt that the reader on this device stitches together (F14). */
+export const SCAN_MAX_PHOTOS = 12;
+
+/**
+ * Photos stitch as text when they hold at least this many coded item rows together. Fewer rows
+ * mean a receipt with no item codes, which the plain reader handles.
+ */
+export const SCAN_STITCH_MIN_CODED_ROWS = 3;
+
+/** Width of the paper in pixels after `prepareReceiptImage`, for the reader of a stitched photo. */
+export const SCAN_STITCH_PAPER_WIDTH = 1_000;
+
+/** Longest side of the small picture of a photo in the list. */
+export const SCAN_THUMB_SIDE = 160;
+
 /** Where the review draft waits in the session of the tab (never the image). */
 export const SCAN_DRAFT_STORAGE_PREFIX = 'balance:scan-review:';
 

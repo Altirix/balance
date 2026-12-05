@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MAX_ITEM_LABEL_LENGTH,
@@ -51,6 +51,7 @@ import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
 import { RateSection } from '../expenses/RateSection';
+import { MergeSummary } from './MergeSummary';
 import { dateInZone } from '../../group/events';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -82,6 +83,8 @@ interface ReviewViewProps {
   onBack: () => void;
   /** Set when the server scan is on and the photo is still in memory. */
   onTryServer?: (() => void) | undefined;
+  /** The photos of the receipt with their buttons (on-device scan). Null when none is in memory. */
+  photos?: ReactNode;
 }
 
 /** Warnings of the scan for one place, as plain text with a fixed sentence for each code. */
@@ -121,6 +124,7 @@ export function ReviewView({
   onStartOver,
   onBack,
   onTryServer,
+  photos = null,
 }: ReviewViewProps) {
   const r = t.scan.review;
   const navigate = useNavigate();
@@ -265,6 +269,18 @@ export function ReviewView({
         {state.scanned ? (
           <p className="field__hint" data-testid="scan-path">
             {state.source === 'device' ? r.pathDevice : r.pathServer}
+          </p>
+        ) : null}
+        {state.merge !== null ? (
+          <MergeSummary
+            merge={state.merge}
+            items={state.lines.filter((l) => l.kind === 'item').length}
+          />
+        ) : null}
+        {photos}
+        {state.merge !== null && photos === null ? (
+          <p className="field__hint" data-testid="scan-photos-gone">
+            {t.scan.stitch.gone}
           </p>
         ) : null}
         {state.source === 'device' && (state.checkLines.length > 0 || state.notes.length > 0) ? (

@@ -1187,6 +1187,22 @@ Tesseract compiled to WebAssembly runs in a web worker and finds text lines. `pa
 | Worker | `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Ends after 30 s idle, on cancel, on a 2 minute timeout, and when the screen closes. |
 | Code | `features/scan/ocr/`: `constants.ts`, `assets.ts`, `prepare.ts` (grey, upscale), `engine.ts`, `run.ts` |
 
+#### Several photos of one receipt
+
+A long receipt takes several photos. They are joined as text, not as pictures ([04 Algorithms](04-algorithms.md) section 3.10). The photos stay on the device on this path.
+
+| Part | Detail |
+|---|---|
+| Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or "Add another photo" in the review, run the stitch. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
+| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptImage` with a paper width of 1000, the reader (PSM 6), then `readReceiptLayout`. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
+| Keep | Each photo keeps only its text lines and its layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
+| Bad photo | A photo that fails (no text, memory, timeout) is reported with its number and skipped. A reader that cannot be had ends the run. |
+| Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
+| Review | `ReviewState.merge` holds the photo count, the unreadable photos, and the merge messages as text. The review shows "7 photos, 45 items" and each message at the top. The draft store keeps this text. It never keeps a photo. |
+| Change | Add, retake, and remove run the join again and replace the lines. When the member edited the lines, the screen asks first. The description, date, category, and payer stay. Cancel or a failure goes back to the review as it was. |
+| Server | The server scan takes one photo. The capture view says so, and the gallery picks one. The server drafts are not merged: a draft has no lines to align. |
+| Code | `features/scan/stitch/`: `photos.ts` (the list), `read-page.ts` (one photo), `run.ts` (the run and `assembleStitch`). `screens/scan/`: `PhotosPanel.tsx`, `MergeSummary.tsx`, `usePhotoThumbs.ts`. |
+
 ### 13.2 Server scan (D20, optional)
 
 On only when `SCAN_RUNTIME_URL` is set in `config/scan.env`. There is no default runtime. The scan is a job: the client polls, and the API holds no request open during inference.

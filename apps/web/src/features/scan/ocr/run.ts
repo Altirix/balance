@@ -1,4 +1,9 @@
-import { outlierItemIndexes, parseReceiptText } from '@balance/core';
+import {
+  outlierItemIndexes,
+  parseReceiptText,
+  type OcrPage,
+  type ReceiptTextWarning,
+} from '@balance/core';
 import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
 import { failureFromImageError, type ScanFailure } from '../failure';
@@ -66,6 +71,68 @@ const NOTES: readonly DeviceNote[] = [
 function cut(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > OCR_CHECK_LINE_CHARS ? `${flat.slice(0, OCR_CHECK_LINE_CHARS)}...` : flat;
+}
+
+/** What the review needs from one reading of text. */
+export interface DeviceDraft {
+  draft: ScanDraft;
+  warnings: ScanWarning[];
+  info: DeviceReviewInfo;
+}
+
+/** Warnings of the server list and the parser notes, split. */
+function splitWarnings(source: readonly ReceiptTextWarning[]): {
+  warnings: ScanWarning[];
+  notes: Set<DeviceNote>;
+} {
+  const warnings: ScanWarning[] = [];
+  const notes = new Set<DeviceNote>();
+  for (const w of source) {
+    if (ScanWarningCode.safeParse(w.code).success) {
+      warnings.push({
+        code: w.code as ScanWarning['code'],
+        ...(w.index === undefined ? {} : { index: w.index }),
+        ...(w.difference_minor === undefined ? {} : { difference_minor: w.difference_minor }),
+        ...(w.field === undefined ? {} : { field: w.field }),
+      });
+    } else if ((NOTES as readonly string[]).includes(w.code)) {
+      notes.add(w.code as DeviceNote);
+    }
+  }
+  return { warnings, notes };
+}
+
+/**
+ * The draft and the review info of one page of text: the core text parser, the outlier rule of
+ * the server scan, and the lines to check. Null when the text holds no item. Pure.
+ */
+export function draftFromPage(page: OcrPage, currency: string): DeviceDraft | null {
+  const result = parseReceiptText(page, { currency, locale: 'en' });
+  if (result.draft.items.length === 0) return null;
+  const { warnings, notes } = splitWarnings(result.warnings);
+  // The parser does not judge line sizes: the same outlier rule as the server scan (M5 review, U11).
+  for (const index of outlierItemIndexes(result.draft.items.map((item) => item.line_minor))) {
+    warnings.push({ code: 'item_amount_outlier', index });
+  }
+  const checkLines = result.confidence.check_lines.slice(0, OCR_CHECK_LINES_MAX).flatMap((i) => {
+    const text = cut(page.lines[i]?.text ?? '');
+    return text === '' ? [] : [text];
+  });
+  const items = result.draft.items.length;
+  const mean = result.confidence.mean;
+  const lowShare = (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
+  const suggestServer =
+    items < OCR_FEW_ITEMS || (mean !== null && mean < OCR_LOW_MEAN_CONFIDENCE) || lowShare;
+  return {
+    draft: result.draft,
+    warnings,
+    info: {
+      checkItems: [...result.confidence.check_items],
+      checkLines,
+      notes: [...notes],
+      suggestServer,
+    },
+  };
 }
 
 /**
@@ -136,48 +203,9 @@ export async function runOnDevice(
     }
     if (page.lines.length === 0) return failed({ kind: 'reader_no_text' });
 
-    const result = parseReceiptText(page, { currency: input.currency, locale: 'en' });
-    if (result.draft.items.length === 0) return failed({ kind: 'not_receipt' });
-
-    const warnings: ScanWarning[] = [];
-    const notes = new Set<DeviceNote>();
-    for (const w of result.warnings) {
-      if (ScanWarningCode.safeParse(w.code).success) {
-        warnings.push({
-          code: w.code as ScanWarning['code'],
-          ...(w.index === undefined ? {} : { index: w.index }),
-          ...(w.difference_minor === undefined ? {} : { difference_minor: w.difference_minor }),
-          ...(w.field === undefined ? {} : { field: w.field }),
-        });
-      } else if ((NOTES as readonly string[]).includes(w.code)) {
-        notes.add(w.code as DeviceNote);
-      }
-    }
-    // The parser does not judge line sizes: the same outlier rule as the server scan (M5 review, U11).
-    for (const index of outlierItemIndexes(result.draft.items.map((item) => item.line_minor))) {
-      warnings.push({ code: 'item_amount_outlier', index });
-    }
-    const checkLines = result.confidence.check_lines.slice(0, OCR_CHECK_LINES_MAX).flatMap((i) => {
-      const text = cut(page.lines[i]?.text ?? '');
-      return text === '' ? [] : [text];
-    });
-    const items = result.draft.items.length;
-    const mean = result.confidence.mean;
-    const lowShare =
-      (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
-    const suggestServer =
-      items < OCR_FEW_ITEMS || (mean !== null && mean < OCR_LOW_MEAN_CONFIDENCE) || lowShare;
-    return {
-      kind: 'done',
-      draft: result.draft,
-      warnings,
-      info: {
-        checkItems: [...result.confidence.check_items],
-        checkLines,
-        notes: [...notes],
-        suggestServer,
-      },
-    };
+    const read = draftFromPage(page, input.currency);
+    if (read === null) return failed({ kind: 'not_receipt' });
+    return { kind: 'done', ...read };
   } catch {
     return signal.aborted ? { kind: 'cancelled' } : failed({ kind: 'unknown' });
   }

@@ -5,6 +5,7 @@ import {
   type LineKind,
   type LineWarningCode,
   type ReviewLine,
+  type ReviewMerge,
   type ReviewNote,
   type ReviewSource,
   type ReviewState,
@@ -100,6 +101,20 @@ function groupOf(value: unknown): ReviewTaxGroup | null {
 const wholeOrNull = (v: unknown): number | null =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null;
 
+function mergeOf(value: unknown): ReviewMerge | null {
+  if (!isRecord(value)) return null;
+  const { photos, unreadable, messages } = value;
+  if (typeof photos !== 'number' || !Number.isSafeInteger(photos) || photos < 1) return null;
+  if (!Array.isArray(messages) || !messages.every(isText)) return null;
+  if (!Array.isArray(unreadable)) return null;
+  const bad: ReviewMerge['unreadable'] = [];
+  for (const u of unreadable) {
+    if (!isRecord(u) || typeof u.photo !== 'number' || !isText(u.reason)) return null;
+    bad.push({ photo: u.photo, reason: u.reason });
+  }
+  return { photos, unreadable: bad, messages: [...messages] };
+}
+
 /**
  * The kept review of a group, or null. A draft that is not of this version or not the expected
  * shape is dropped: stored text is not trusted either.
@@ -171,6 +186,7 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
         ? s.notes.filter((n): n is ReviewNote => NOTES.includes(n as ReviewNote))
         : [],
       suggestServer: s.suggestServer === true,
+      merge: mergeOf(s.merge),
       // The photo is not kept with the draft, so the choice is off after a reload.
       keepPhoto: false,
       title: s.title,

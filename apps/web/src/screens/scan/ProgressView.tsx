@@ -9,6 +9,8 @@ interface ProgressViewProps {
   path?: 'device' | 'server';
   /** Share from 0 to 1 of the download or the reading, when known. */
   share?: number | null;
+  /** Which photo of several is being read (1-based), or null for one photo. */
+  photo?: { index: number; count: number } | null;
   onCancel: () => void;
 }
 
@@ -31,6 +33,7 @@ export function ProgressView({
   stage,
   path = 'server',
   share = null,
+  photo = null,
   onCancel,
 }: ProgressViewProps) {
   const p = t.scan.progress;
@@ -46,6 +49,11 @@ export function ProgressView({
         ) : (
           <progress className="scan-progress" aria-label={p.label} max={100} value={percent} />
         )}
+        {photo !== null && photo.count > 1 ? (
+          <p role="status" className="scan-stage" data-testid="scan-photo-progress">
+            {p.photo(photo.index, photo.count)}
+          </p>
+        ) : null}
         <p role="status" className="scan-stage" data-stage={stage}>
           {stageText(stage, percent)}
         </p>
