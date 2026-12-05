@@ -47,11 +47,12 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 - **Recurring bills (F05).** Set rent or the internet once. It posts every week, month, or year. If the server was down, the missed runs post when it is back.
 - **Dynamic roster (F06).** People move in and out. Give a member a last day, archive them, or let them move back in. Old bills and old balances stay as they were.
 - **Presets (F07).** Save a split such as 40/60 and apply it in one tap.
-- **Summaries (F15).** See where the money goes by category, by month, and by member, for any date range.
+- **Summaries (F15).** See where the money goes by category, by month, and by member, for any date range. Add your own categories, such as Surf lessons. Set a monthly budget for the group or one category.
 
 <p align="center">
   <img src="docs/img/screens/12-recurring.png" width="200" alt="Recurring bills for a flat">
   <img src="docs/img/screens/06-summaries.png" width="200" alt="Spending by category">
+  <img src="docs/img/screens/13-budget.png" width="200" alt="Monthly budget bars for the group and one category">
 </p>
 
 ### Travel
@@ -67,7 +68,7 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 ### Trust
 
 - **Activity log and undo (F08).** See who changed what, and when. Undo a change with one tap. The undo is a new entry, so the history is never rewritten. If two people edit the same thing offline, the log shows both and says so.
-- **Export and import (F13).** Take your data out at any time as a spreadsheet (CSV), a printable summary (PDF), or a full copy (JSON) that restores to a new group. Bring in a Splitwise or Settle Up export, with a preview before anything is saved.
+- **Export and import (F13).** Export as a spreadsheet (CSV), a printable summary (PDF), or a full copy (JSON). The full copy restores to a new group. Bring in a Splitwise or Settle Up export. You see a preview before anything is saved.
 
 <p align="center">
   <img src="docs/img/screens/05-activity.png" width="200" alt="The activity log with undo">
@@ -76,12 +77,12 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 
 ### Privacy
 
-- **Group link, no accounts (F01).** A random 128-bit token in the link is the only key. The server stores only its hash, and the token never appears in a request address. Add a PIN to guard against a leaked link, and make a new link at any time to cut off the old one.
+- **Group link, no accounts (F01).** A random 128-bit token in the link is the only key. The server stores only its hash, and the token never appears in a request address. Add a PIN to guard against a leaked link. Make a new link at any time to cut off the old one.
 - **Privacy and ad-free guarantee (F16).** No email, no analytics, no ads, and no paywall on daily use. Delete a group whenever you like, and everything goes.
 
 ### Good to know
 
-- **Receipt scanning** reads the photo on your own device and works in English only for now. If the person who runs your server has a GPU, they can turn on an optional server scan that runs on their own hardware. No outside service ever sees a receipt.
+- **Receipt scanning** reads the photo on your own device and works in English only for now. If the person who runs your server has a GPU, they can turn on an optional server scan. It runs on their own hardware. No outside service ever sees a receipt.
 - **The Docker deploy files** have not been run by the project yet. They are checked and documented, but expect to fix small things on the first build. See [deploy/README.md](deploy/README.md).
 - **Not end-to-end encrypted.** The server holds the group data so that phones can sync. Members of a group and the person who runs the server can read it. [Privacy](docs/06-privacy.md) lists exactly what is stored.
 
@@ -95,11 +96,11 @@ flowchart LR
     D -->|"live update"| E["Other phones"]
 ```
 
-One idea holds it together: every change is an event, and events are never edited or deleted. A new expense, an edit, a payment, a member leaving, and an undo are all events, each with its own ID made on the phone. Balances come from replaying the log. That one log gives three features:
+One idea holds it together: every change is an event, and events are never edited or deleted. A new expense, an edit, a payment, a member leaving, and an undo are all events. Each has its own ID made on the phone. Balances come from replaying the log. That one log gives three features:
 
 - **Activity log with undo.** The log is the history. Undo adds a new event that restores the earlier state.
 - **Offline sync.** A phone keeps its events and sends them later. Sending the same event twice makes one copy, so a lost connection never doubles a bill.
-- **Correct history.** Roster changes are events with dates, so a flatmate who leaves in May does not change the bills of March.
+- **Correct history.** Roster changes are dated events. A flatmate who leaves in May does not change the bills of March.
 
 ## Run it
 
@@ -143,7 +144,9 @@ pnpm screenshots
 
 ### Host it yourself
 
-The operator guide in [deploy/README.md](deploy/README.md) has the full checklist: env files, passwords, backups, limits, and the optional receipt scan on your own GPU. In short, copy each `config/*.env.example` file to `config/*.env`, set real passwords, then build and start the stack:
+The operator guide in [deploy/README.md](deploy/README.md) has the full checklist. It covers env files, passwords, backups, limits, and the optional receipt scan.
+
+In short, copy each `config/*.env.example` file to `config/*.env` and set real passwords. Then build and start the stack:
 
 ```bash
 docker compose -f deploy/compose.yaml build
@@ -171,7 +174,7 @@ Start at [docs/README.md](docs/README.md). The main documents:
 
 ## Tech stack
 
-TypeScript in a pnpm workspace. React and Vite for the installable web app, with Dexie (IndexedDB) for the on-device store and Tesseract.js (WebAssembly) for reading receipts. Hono on Node for the API, PostgreSQL with Drizzle for events, S3-compatible storage for photos, and a small worker for recurring bills and exchange rates. Caddy serves it all. Tests run on Vitest and Playwright.
+TypeScript in a pnpm workspace. React and Vite for the installable web app. Dexie (IndexedDB) is the on-device store, and Tesseract.js (WebAssembly) reads receipts. Hono on Node is the API. PostgreSQL with Drizzle holds events, S3-compatible storage holds photos, and a small worker handles recurring bills and exchange rates. Caddy serves it all. Tests run on Vitest and Playwright.
 
 ## License
 

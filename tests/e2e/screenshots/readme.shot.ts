@@ -226,6 +226,15 @@ test('README screenshots', async ({ browser }) => {
   });
   await dismissHint(page);
 
+  // One custom category of the group, used by one expense below.
+  await openTab(page, 'More');
+  await page.getByRole('link', { name: 'Categories' }).click();
+  await page.getByRole('button', { name: 'Add category' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Surf lessons');
+  await page.getByLabel('Icon', { exact: true }).fill('🏄');
+  await page.getByRole('button', { name: 'Save category' }).click();
+  await expect(page.getByText('The category Surf lessons was added.')).toBeVisible();
+
   const expenses: Expense[] = [
     {
       title: 'Flights',
@@ -289,6 +298,13 @@ test('README screenshots', async ({ browser }) => {
       day: day(5),
     },
     { title: 'Beach lunch', amount: '74.20', paidBy: 'Marta', category: 'Eating out', day: day(5) },
+    {
+      title: 'Surf lesson in Cascais',
+      amount: '60.00',
+      paidBy: 'Tiago',
+      category: 'Surf lessons',
+      day: day(5),
+    },
   ];
   for (const e of expenses) await addExpense(marta, e);
 
@@ -395,14 +411,33 @@ test('README screenshots', async ({ browser }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
   await expect(page.getByText('Marta paid Ines')).toBeVisible();
 
-  await shot(page, '01-group-home', { scrollTo: 'Your balance', offset: 66 });
+  await shot(page, '01-group-home');
   await openTab(page, 'Expenses');
   await shot(page, '09-expenses', { scrollToEnd: true });
   await openTab(page, 'Activity');
   await shot(page, '05-activity');
   await openTab(page, 'Summaries');
-  await page.getByRole('button', { name: 'All time' }).click();
-  await shot(page, '06-summaries', { scrollTo: 'By category' });
+  await page.getByRole('button', { name: 'This month' }).click();
+  const budget = page.getByRole('region', { name: 'Budget' });
+  for (const [scope, amount] of [
+    ['Whole group', '900.00'],
+    ['🏄 Surf lessons', '100.00'],
+  ] as const) {
+    await budget.getByRole('button', { name: /^Set a budget$/ }).click();
+    await page.getByLabel('Budget for', { exact: true }).selectOption({ label: scope });
+    await page.getByLabel('Amount per month').fill(amount);
+    await page.getByRole('button', { name: 'Save budget' }).click();
+    await expect(
+      page.getByText(`The budget for ${scope.replace('🏄 ', '')} was saved.`),
+    ).toBeVisible();
+  }
+  await shot(page, '06-summaries', { scrollTo: 'By category', offset: 70 });
+  // Leave and come back, so the "budget saved" notice is gone from the picture.
+  await openTab(page, 'Activity');
+  await openTab(page, 'Summaries');
+  await page.getByRole('button', { name: 'This month' }).click();
+  await expect(budget.getByRole('img', { name: /^Whole group: / })).toBeVisible();
+  await shot(page, '13-budget', { scrollTo: 'Budget', offset: 70 });
 
   await openTab(page, 'More');
   await page.getByRole('link', { name: 'Settings and privacy' }).click();

@@ -16,6 +16,7 @@ import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
 import { runScan, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
+import { createCategory } from '../src/features/categories';
 import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
@@ -432,6 +433,18 @@ describe('the review screen', () => {
     expect(screen.getAllByLabelText(r.itemQuantity)[0]).toHaveValue('2');
     expect(totalCheck()).toHaveTextContent(r.totalMatch('£8.40'));
     expect(screen.getByText(r.introScan)).toBeVisible();
+  });
+
+  it('offers the custom categories of the group next to the default ones', async () => {
+    await createCategory(
+      { groupId: world.groupId, memberId: world.ana },
+      { name: 'Surf lessons', icon: '🏄' },
+    );
+    await openReview();
+    expect(await screen.findByRole('radio', { name: 'Surf lessons' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Food' })).toBeVisible();
+    await userEvent.click(screen.getByRole('radio', { name: 'Surf lessons' }));
+    expect(screen.getByRole('radio', { name: 'Surf lessons' })).toBeChecked();
   });
 
   it('edits a line and updates the total check live', async () => {
