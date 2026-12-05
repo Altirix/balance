@@ -39,9 +39,12 @@ export const scan = {
         : `Getting the reader ready, about ${mb} MB, once (${percent}%)`,
     loading: 'Starting the reader',
     reading: (percent: number | null) =>
-      percent === null ? 'Reading the receipt on this device' : `Reading the receipt on this device (${percent}%)`,
+      percent === null
+        ? 'Reading the receipt on this device'
+        : `Reading the receipt on this device (${percent}%)`,
     note: 'This can take up to a minute. Keep this screen open.',
-    noteDevice: 'This can take up to two minutes. The photo stays on this device. Keep this screen open.',
+    noteDevice:
+      'This can take up to two minutes. The photo stays on this device. Keep this screen open.',
     cancel: 'Cancel',
     label: 'Progress of the scan',
   },
@@ -139,7 +142,8 @@ export const scan = {
     checkHint: 'The reader was not sure about these lines of the receipt:',
     serverOffer: 'This photo was hard to read. The server may read it better.',
     tryServer: 'Try the server instead',
-    tryServerHint: 'The photo goes to the server of this app, which does not keep it. This replaces the draft.',
+    tryServerHint:
+      'The photo goes to the server of this app, which does not keep it. This replaces the draft.',
     introHand: 'Enter each line of the receipt. Next you choose who had what.',
     startOver: 'Start over',
     startOverHint: 'Throw this draft away and go back to add expense.',

@@ -115,7 +115,8 @@
     "_paymentHosts": "Hosts that the payment link builders may open on the device (D22). Never contacted by the server. A host in the payment config that is not here fails the test."
   },
   "cspFile": "config/security-headers.caddy",
-  "cspAllowedSources": ["'self'", "'none'", "data:", "blob:"],
+  "cspAllowedSources": ["'self'", "'none'", "data:", "blob:", "'wasm-unsafe-eval'"],
+  "_cspAllowedSources": "'wasm-unsafe-eval' is for the on-device receipt reader (D33): it compiles WebAssembly and allows no eval().",
   "forbiddenFieldWords": {
     "_doc": "Words that no event or API schema field name may contain, after the name is split at underscores, hyphens, and capital letters (D01: no email, no phone, no address). A field named handle is allowed: a payment handle is chosen by the member.",
     "words": [

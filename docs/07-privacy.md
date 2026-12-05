@@ -11,6 +11,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. | M1 |
 | No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. | M0 |
 | No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. | M1 |
+| Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files come from the app's own origin (about 7 MB, once). No third party is contacted. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved or the member starts over. | M5 |
 | Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code is built. It was never run on a real GPU. | M5 |
 | No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. | M1 |
 | Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. | M4 |
@@ -38,7 +39,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 
 ## 3. Data flows that leave the server
 
-The receipt scan is not in this list. The local vision model runs on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.
+The receipt scan is not in this list. The default scan (D33) reads the photo on the device and sends nothing. The server scan, when the operator turns it on, uses a local vision model. runs on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.
 
 ```mermaid
 flowchart LR

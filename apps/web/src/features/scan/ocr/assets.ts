@@ -56,7 +56,10 @@ export function readerUrls(origin: string, simd: boolean = supportsSimd()): Read
 /** Bytes of the first download for a device with this core. */
 export function readerBytes(coreKind: OcrCoreKind): number {
   return (
-    OCR_FILES.loader.bytes + OCR_FILES.worker.bytes + OCR_FILES[coreKind].bytes + OCR_FILES.data.bytes
+    OCR_FILES.loader.bytes +
+    OCR_FILES.worker.bytes +
+    OCR_FILES[coreKind].bytes +
+    OCR_FILES.data.bytes
   );
 }
 

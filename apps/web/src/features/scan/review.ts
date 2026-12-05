@@ -47,11 +47,7 @@ export type ReviewSource = 'device' | 'server' | 'hand';
 
 /** Parser warnings of the on-device reader that are not item or field warnings. */
 export type ReviewNote =
-  | 'low_confidence'
-  | 'line_unparsed'
-  | 'amount_corrected'
-  | 'subtotal_mismatch'
-  | 'input_truncated';
+  'low_confidence' | 'line_unparsed' | 'amount_corrected' | 'subtotal_mismatch' | 'input_truncated';
 
 /** Extra facts of an on-device draft. */
 export interface DeviceReviewExtras {

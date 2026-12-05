@@ -1,20 +1,40 @@
 import { useRef, type ChangeEvent } from 'react';
 import { t } from '../../i18n';
+import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
 import { Notice } from '../expenses/fields';
 
+/** Which reader the member chose. */
+export type ScanMode = 'device' | 'server';
+
 interface CaptureViewProps {
-  /** True when the scan is on and this device is online. Else only "by hand" shows. */
-  canScan: boolean;
+  /** True when the server scan is on and this device is online: then the member can choose. */
+  serverAvailable: boolean;
+  mode: ScanMode;
+  onModeChange: (mode: ScanMode) => void;
+  reader: ReaderState;
+  online: boolean;
   onPick: (file: File) => void;
   onByHand: () => void;
   onBack: () => void;
 }
 
 /** First view: take or choose a photo of the receipt, or enter the items by hand. */
-export function CaptureView({ canScan, onPick, onByHand, onBack }: CaptureViewProps) {
+export function CaptureView({
+  serverAvailable,
+  mode,
+  onModeChange,
+  reader,
+  online,
+  onPick,
+  onByHand,
+  onBack,
+}: CaptureViewProps) {
   const c = t.scan.capture;
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
+  const active: ScanMode = serverAvailable ? mode : 'device';
+  // On this device with no reader and no connection, a photo cannot be read.
+  const blocked = active === 'device' && reader === 'missing' && !online;
 
   const picked = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -38,49 +58,85 @@ export function CaptureView({ canScan, onPick, onByHand, onBack }: CaptureViewPr
           {c.title}
         </h1>
       </div>
-      {canScan ? (
-        <div className="stack">
-          <p>{c.intro}</p>
-          <button
-            type="button"
-            className="button button--block"
-            onClick={() => camera.current?.click()}
-          >
-            {c.take}
-          </button>
-          <button
-            type="button"
-            className="button button--secondary button--block"
-            onClick={() => gallery.current?.click()}
-          >
-            {c.choose}
-          </button>
-          <p className="field__hint">{c.privacy}</p>
-          <input
-            ref={camera}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            hidden
-            aria-label={c.inputLabel}
-            data-testid="scan-camera-input"
-            onChange={picked}
-          />
-          <input
-            ref={gallery}
-            type="file"
-            accept="image/*"
-            hidden
-            aria-label={c.inputLabel}
-            data-testid="scan-file-input"
-            onChange={picked}
-          />
-        </div>
-      ) : (
-        <div className="stack">
-          <Notice>{c.unavailable}</Notice>
-        </div>
-      )}
+      <div className="stack">
+        <p>{c.intro}</p>
+        {serverAvailable ? (
+          <fieldset className="fieldset">
+            <legend className="fieldset__legend">{c.modeLegend}</legend>
+            <div className="stack">
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="scan-mode"
+                  checked={active === 'device'}
+                  onChange={() => onModeChange('device')}
+                />{' '}
+                <span>{c.modeDevice}</span>
+                <span className="field__hint"> {c.modeDeviceHint}</span>
+              </label>
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="scan-mode"
+                  checked={active === 'server'}
+                  onChange={() => onModeChange('server')}
+                />{' '}
+                <span>{c.modeServer}</span>
+                <span className="field__hint"> {c.modeServerHint}</span>
+              </label>
+            </div>
+          </fieldset>
+        ) : null}
+        {blocked ? (
+          <Notice role="status">{c.readerOffline}</Notice>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="button button--block"
+              onClick={() => camera.current?.click()}
+            >
+              {c.take}
+            </button>
+            <button
+              type="button"
+              className="button button--secondary button--block"
+              onClick={() => gallery.current?.click()}
+            >
+              {c.choose}
+            </button>
+          </>
+        )}
+        <p className="field__hint">{active === 'device' ? c.privacyDevice : c.privacy}</p>
+        {active === 'device' && !blocked ? (
+          <p className="field__hint" data-testid="scan-reader-state">
+            {reader === 'ready'
+              ? c.readerReady
+              : reader === 'missing'
+                ? c.readerDownload(readerDownloadMb())
+                : c.readerChecking}
+          </p>
+        ) : null}
+        <input
+          ref={camera}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          aria-label={c.inputLabel}
+          data-testid="scan-camera-input"
+          onChange={picked}
+        />
+        <input
+          ref={gallery}
+          type="file"
+          accept="image/*"
+          hidden
+          aria-label={c.inputLabel}
+          data-testid="scan-file-input"
+          onChange={picked}
+        />
+      </div>
       <div className="stack scan__alt">
         <button type="button" className="button button--secondary button--block" onClick={onByHand}>
           {c.byHand}

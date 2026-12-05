@@ -44,9 +44,16 @@ export const OCR_CONTENT_TYPES: Readonly<Record<string, string>> = {
 export const OCR_LANGUAGE = 'eng';
 export const OCR_ENGINE_MODE = 1;
 
-/** Page segmentation mode "single column" (4) fits a receipt. Keep the spaces between words. */
-export const OCR_PAGE_SEGMENTATION_MODE = '4';
+/**
+ * Page segmentation mode "single uniform block" (6) fits a receipt: a name and its right aligned
+ * price stay on one line. (Mode 4 split the prices off the names in the e2e picture.) Keep the
+ * spaces between words.
+ */
+export const OCR_PAGE_SEGMENTATION_MODE = '6';
 export const OCR_PRESERVE_SPACES = '1';
+
+/** The resolution that the reader assumes. It stops a guess (and a console note) per photo. */
+export const OCR_USER_DPI = '300';
 
 /** Cache Storage: name prefix, and the full name of this version. Other prefixed caches go. */
 export const OCR_CACHE_PREFIX = 'balance-ocr-';

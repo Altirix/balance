@@ -19,11 +19,7 @@ export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
 
 /** Warnings that only the text parser gives (the five new codes). */
 export type DeviceNote =
-  | 'low_confidence'
-  | 'line_unparsed'
-  | 'amount_corrected'
-  | 'subtotal_mismatch'
-  | 'input_truncated';
+  'low_confidence' | 'line_unparsed' | 'amount_corrected' | 'subtotal_mismatch' | 'input_truncated';
 
 /** What the review shows beside the draft of an on-device scan. */
 export interface DeviceReviewInfo {
@@ -115,7 +111,8 @@ export async function runOnDevice(
         if (signal.aborted) return { kind: 'cancelled' };
         const offline = !(deps.online ?? (() => navigator.onLine))();
         return failed({
-          kind: offline && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
+          kind:
+            offline && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
         });
       }
     }
@@ -156,15 +153,14 @@ export async function runOnDevice(
         notes.add(w.code as DeviceNote);
       }
     }
-    const checkLines = result.confidence.check_lines
-      .slice(0, OCR_CHECK_LINES_MAX)
-      .flatMap((i) => {
-        const text = cut(page.lines[i]?.text ?? '');
-        return text === '' ? [] : [text];
-      });
+    const checkLines = result.confidence.check_lines.slice(0, OCR_CHECK_LINES_MAX).flatMap((i) => {
+      const text = cut(page.lines[i]?.text ?? '');
+      return text === '' ? [] : [text];
+    });
     const items = result.draft.items.length;
     const mean = result.confidence.mean;
-    const lowShare = (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
+    const lowShare =
+      (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
     const suggestServer =
       items < OCR_FEW_ITEMS || (mean !== null && mean < OCR_LOW_MEAN_CONFIDENCE) || lowShare;
     return {

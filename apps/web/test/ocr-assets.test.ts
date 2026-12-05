@@ -1,0 +1,190 @@
+// @vitest-environment node
+import { readFileSync, statSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { ocrSourceFiles } from '../ocr-assets';
+import {
+  downloadReader,
+  isReaderCached,
+  pruneReaderCaches,
+  readerBytes,
+  readerUrls,
+  ReaderDownloadError,
+} from '../src/features/scan/ocr/assets';
+import {
+  OCR_BASE_PATH,
+  OCR_CACHE_NAME,
+  OCR_CACHE_PREFIX,
+  OCR_FILES,
+  OCR_VERSION,
+} from '../src/features/scan/ocr/constants';
+import { ocrScale, toGrey } from '../src/features/scan/ocr/prepare';
+
+const ORIGIN = 'https://balance.example';
+
+describe('the reader files', () => {
+  it('exist in node_modules with the sizes of the constants (a package update must update them)', () => {
+    const sources = ocrSourceFiles();
+    for (const { file, bytes } of Object.values(OCR_FILES)) {
+      const source = sources[file];
+      expect(source, file).toBeDefined();
+      expect(statSync(source as string).size, file).toBe(bytes);
+    }
+  });
+
+  it('the data file is the gzip of the integer English model, and the loader has no import', () => {
+    const data = readFileSync(ocrSourceFiles()[OCR_FILES.data.file] as string);
+    expect([data[0], data[1]]).toEqual([0x1f, 0x8b]);
+    const loader = readFileSync(ocrSourceFiles()[OCR_FILES.loader.file] as string, 'utf8');
+    expect(loader).not.toMatch(/^import /m);
+  });
+
+  it('the version folder is the version of the package', () => {
+    expect(OCR_BASE_PATH).toBe(`/ocr/${OCR_VERSION}`);
+    expect(OCR_CACHE_NAME.startsWith(OCR_CACHE_PREFIX)).toBe(true);
+  });
+
+  it('every URL is on the page origin, under the versioned folder', () => {
+    for (const simd of [true, false]) {
+      const urls = readerUrls(ORIGIN, simd);
+      for (const url of [...urls.all, urls.langPath]) {
+        expect(new URL(url).origin).toBe(ORIGIN);
+        expect(new URL(url).pathname.startsWith(`${OCR_BASE_PATH}`)).toBe(true);
+      }
+      expect(urls.core.endsWith(OCR_FILES[simd ? 'coreSimd' : 'corePlain'].file)).toBe(true);
+    }
+  });
+
+  it('the first download is about 7 MB', () => {
+    expect(readerBytes('coreSimd')).toBeGreaterThan(6_500_000);
+    expect(readerBytes('coreSimd')).toBeLessThan(7_500_000);
+  });
+});
+
+/** An in-memory Cache Storage. */
+function fakeCaches() {
+  const stores = new Map<string, Map<string, Response>>();
+  const storage = {
+    open: (name: string) => {
+      const store = stores.get(name) ?? new Map<string, Response>();
+      stores.set(name, store);
+      return Promise.resolve({
+        match: (url: string) => Promise.resolve(store.get(url)?.clone()),
+        put: (url: string, response: Response) => {
+          store.set(url, response);
+          return Promise.resolve();
+        },
+      });
+    },
+    keys: () => Promise.resolve([...stores.keys()]),
+    delete: (name: string) => Promise.resolve(stores.delete(name)),
+  };
+  return { stores, storage: storage as unknown as CacheStorage };
+}
+
+/** A fetch that answers every reader file with its real size in zero bytes, in two chunks. */
+function fakeFetch() {
+  return vi.fn((input: RequestInfo | URL) => {
+    const url = String(input);
+    const entry = Object.values(OCR_FILES).find((f) => url.endsWith(f.file));
+    if (entry === undefined) return Promise.resolve(new Response('no', { status: 404 }));
+    const half = Math.floor(entry.bytes / 2);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(half));
+        controller.enqueue(new Uint8Array(entry.bytes - half));
+        controller.close();
+      },
+    });
+    return Promise.resolve(new Response(body, { headers: { 'Content-Type': 'text/javascript' } }));
+  });
+}
+
+describe('the first download', () => {
+  it('gets the files once, with growing progress up to 1, and keeps them in the cache', async () => {
+    const { storage, stores } = fakeCaches();
+    const fetcher = fakeFetch();
+    const shares: number[] = [];
+    const deps = {
+      caches: storage,
+      fetch: fetcher as unknown as typeof fetch,
+      origin: ORIGIN,
+      simd: true,
+    };
+    expect(await isReaderCached(deps)).toBe(false);
+    await downloadReader({ onProgress: (s) => shares.push(s) }, deps);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    for (const call of fetcher.mock.calls) expect(String(call[0]).startsWith(ORIGIN)).toBe(true);
+    expect(shares[0]).toBe(0);
+    expect(shares.at(-1)).toBe(1);
+    expect([...shares].sort((a, b) => a - b)).toEqual(shares);
+    expect(await isReaderCached(deps)).toBe(true);
+    expect(stores.get(OCR_CACHE_NAME)?.size).toBe(4);
+
+    // A second download needs no request: it works offline.
+    fetcher.mockClear();
+    await downloadReader({}, deps);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('a network failure and a bad status are download errors', async () => {
+    const { storage } = fakeCaches();
+    const base = { caches: storage, origin: ORIGIN, simd: true };
+    await expect(
+      downloadReader(
+        {},
+        { ...base, fetch: (() => Promise.reject(new TypeError('x'))) as unknown as typeof fetch },
+      ),
+    ).rejects.toMatchObject({ reason: 'network' });
+    await expect(
+      downloadReader(
+        {},
+        {
+          ...base,
+          fetch: (() =>
+            Promise.resolve(new Response('', { status: 500 }))) as unknown as typeof fetch,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ReaderDownloadError);
+  });
+
+  it('removes the caches of other reader versions only', async () => {
+    const { storage, stores } = fakeCaches();
+    stores.set(`${OCR_CACHE_PREFIX}6.0.0`, new Map());
+    stores.set(OCR_CACHE_NAME, new Map());
+    stores.set('other-cache', new Map());
+    await pruneReaderCaches({ caches: storage });
+    expect([...stores.keys()].sort()).toEqual([OCR_CACHE_NAME, 'other-cache'].sort());
+  });
+
+  it('with no Cache Storage the reader counts as not cached', async () => {
+    expect(await isReaderCached({ caches: undefined, origin: ORIGIN })).toBe(false);
+  });
+});
+
+describe('picture preparation', () => {
+  it('grows small pictures up to the minimum side, never past the cap, and leaves big ones', () => {
+    expect(ocrScale(2000, 1000)).toBe(1);
+    expect(ocrScale(800, 400)).toBe(2);
+    expect(ocrScale(100, 50)).toBe(3);
+  });
+
+  it('turns pixels grey and keeps alpha', () => {
+    const data = new Uint8ClampedArray([255, 0, 0, 200, 0, 0, 255, 100]);
+    toGrey(data);
+    expect([...data]).toEqual([76, 76, 76, 200, 29, 29, 29, 100]);
+  });
+});
+
+describe('the service worker settings', () => {
+  it('keeps the reader out of the precache and caches it at runtime under the versioned name', async () => {
+    const { pwaOptions } = await import('../pwa.config');
+    expect(pwaOptions.workbox?.globIgnores).toContain('ocr/**');
+    const route = pwaOptions.workbox?.runtimeCaching?.[0];
+    expect(route?.handler).toBe('CacheFirst');
+    expect(route?.options?.cacheName).toBe(OCR_CACHE_NAME);
+    expect((route?.urlPattern as RegExp).test(`${ORIGIN}${OCR_BASE_PATH}/worker.min.js`)).toBe(
+      true,
+    );
+    expect((route?.urlPattern as RegExp).test(`${ORIGIN}/v1/scan/status`)).toBe(false);
+  });
+});

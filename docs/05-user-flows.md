@@ -255,20 +255,21 @@ Payment details move real money, and any member can edit them. Two rules protect
 
 ```mermaid
 flowchart TD
-  A["Add expense: Scan receipt"] --> S{"Scan on?"}
-  S -->|"No"| M["Scan button hidden. Member types items by hand"]
-  S -->|"Yes"| C["Photo resized, EXIF removed"]
-  C --> D["Upload. Server queues a scan job"]
-  D --> P["Progress screen. App polls job status"]
+  A["Add expense: Scan receipt"] --> C["Photo resized, EXIF removed"]
+  C --> S{"Which reader?"}
+  S -->|"On this device (default)"| R["OCR in the browser, then the text parser"]
+  S -->|"Server (when on)"| D["Upload. Server queues a scan job"]
+  R --> P["Progress screen"]
+  D --> P
   P -->|"Done"| E["Review: fix names and prices"]
-  P -->|"Failed or timeout"| M
+  P -->|"Failed or timeout"| M["Member types items by hand"]
   E --> F["Item assignment: tap name, tap items"]
   M --> F
   F --> G["Service shared in proportion"]
   G --> H["Save expense with receipt attached"]
 ```
 
-Scan needs a connection. Offline, the member types items by hand and attaches the photo. The image goes to the operator's own GPU. The app asks for no consent (D20). A scan takes several seconds. The app shows progress and polls the job status. If the operator turns scan off, the app hides the scan button. Any member can assign items for any member (D21).
+The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its image goes to the operator's own GPU. The app asks for no consent. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
 #### g1. Scan and review (M5-06, M5-11)
 
@@ -276,17 +277,22 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 
 | Step | What the member sees and does |
 |---|---|
-| Entry | "Scan receipt" on the Add expense screen. It shows only when `GET /v1/scan/status` says `enabled: true` and the device is online. The answer is kept for the session. Scan off, offline, or no answer: no button and no error. |
+| Entry | "Scan receipt" on the Add expense screen. It always shows, also offline, because the default reader runs on the device. `GET /v1/scan/status` only decides if the server choice is offered. The answer is kept for the session. |
+| Choice | With the server scan off or not reachable: no choice, the photo is read on the device. With the server scan on: "Read on this device" (default, private, works offline once the reader is downloaded) and "Read on the server (better with hard receipts)". |
+| First use | The first time, the reader files (about 7 MB) come from the app's own origin. The capture view says "Getting the reader ready, about N MB, once". The progress view shows the percent. Later scans use the copy on the device, also offline. Offline with no copy: the screen says so and offers "Enter the items by hand". |
 | Capture | "Take a photo" opens the camera. "Choose a photo" opens the gallery. "Enter the items by hand" opens the review with no lines filled. |
-| Prepare | The app resizes the photo and removes EXIF and other metadata, within the size and side limits that the status answer gives. |
-| Progress | A moving bar and the stage in words: preparing, sending, waiting in line, reading. The app reads the job every 2 seconds. "Cancel" stops the wait and goes back to the camera view. |
+| Prepare | The app resizes the photo and removes EXIF and other metadata. For the server, within the limits that the status answer gives. For the device reader, the photo is also made grey and, if small, larger. |
+| Progress | A bar and the stage in words. Device: getting the reader ready (with percent), starting the reader, reading. Server: preparing, sending, waiting in line, reading (the app reads the job every 2 seconds). "Cancel" stops the run, ends the reader worker, and goes back to the camera view. A device run stops by itself after 2 minutes. |
 | Review | The draft as a list the member can edit. See the table below. |
 | Save | "Save and choose who had what". The expense is queued like any expense and the assign screen opens for it. |
 
 | Review part | What the member can do |
 |---|---|
 | Lines | Edit the name, the quantity, and the price of each line. Delete a line. "Add line". "Add discount line" (enter the discount as a positive amount). |
-| Warnings | Each warning of the scan is plain text with the words "From the scan". A warning about one line sits under that line and goes away when the member edits that field. The other warnings sit beside their field. |
+| Path | A line under the heading says "Read on this device" or "Read on the server". |
+| Check these lines | Device path only. The lines of the receipt that the reader was not sure about, as plain text, and the parser notes (for example "The printed subtotal differs from the sum of the items"). An item that was read with low confidence also has a note under it. |
+| Try the server instead | Device path only, when the server scan is on and the photo is still in memory, and the result is weak (low confidence, or fewer than 2 items). It replaces the draft. Also offered after a device failure. |
+| Warnings | Each warning of the scan is plain text with the words "From the scan" ("From the reader" on the device path). A warning about one line sits under that line and goes away when the member edits that field. The other warnings sit beside their field. |
 | Tax | An amount and the switch "Prices include tax". The switch starts from what the scan read. On: the tax is shown, not added. |
 | Service charge and tip | An amount each. Empty is 0. |
 | Currency | The currency picker of the expense form. A foreign currency shows the rate section of the expense form (provider rate, or "Enter my own rate"). |
@@ -305,12 +311,17 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Scan service not working | The same. |
 | Answer could not be used | The same. |
 | No items found (not a receipt) | The same. |
-| Offline | "Enter the items by hand". It saves on the device. |
-| Scan off or no access | "Enter the items by hand". |
+| Offline (server path) | "Enter the items by hand". It saves on the device. |
+| Server scan off or no access | "Enter the items by hand". |
+| Reader could not be downloaded | "Try again", "Try the server instead" (when on), or "Enter the items by hand". |
+| Offline and no reader on the device | "Enter the items by hand". |
+| Not enough memory | Close other apps and "Try again", or "Enter the items by hand". |
+| No text found | A better photo, or "Enter the items by hand". |
+| Reading took too long | A closer, flatter photo, or "Enter the items by hand". |
 
 | Question | Answer |
 |---|---|
-| Does the photo go to the server? | Yes, to the scan only, and the server drops it when the scan ends. The photo is stored as an attachment only when the member turns on "Keep the photo". |
+| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. The photo is stored as an attachment only when the member turns on "Keep the photo". |
 | A finished job answers once. What if the member leaves the review? | The draft waits in the session storage of the tab, as text fields only (never the image). A reload or a step back shows it again with a note. It is removed on save or "Start over". |
 | Are scanned words safe? | They are shown as text in fields and lines. They never run as markup. The member checks them before saving. |
 | Does the scan change balances? | No. Only the saved expense does, and an open receipt adds 0 until every line has a member. |
