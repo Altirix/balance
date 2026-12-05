@@ -3,13 +3,14 @@ import {
   OCR_CACHE_NAME,
   OCR_CACHE_PREFIX,
   OCR_FILES,
+  type OcrAssetFile,
   type OcrCoreKind,
 } from './constants';
 
 /*
  * The reader files (D33): where they are, whether this device has them, and the first download
  * with progress. They are fetched from the app's own origin, put in Cache Storage, and served
- * from there later (also by the service worker, which has a `CacheFirst` route for `/ocr/`).
+ * from there later (also by the service worker, which has a `CacheFirst` route for the same origin folder `/ocr/<version>/`).
  */
 
 /** WebAssembly module that only validates when the device runs SIMD. */
@@ -106,12 +107,18 @@ export async function pruneReaderCaches(deps: ReaderDeps = {}): Promise<void> {
 /** Why a download failed. */
 export class ReaderDownloadError extends Error {
   constructor(
-    readonly reason: 'network' | 'status' | 'aborted',
+    readonly reason: 'network' | 'status' | 'aborted' | 'integrity',
     options?: ErrorOptions,
   ) {
     super(`reader download: ${reason}`, options);
     this.name = 'ReaderDownloadError';
   }
+}
+
+/** SHA-256 of the bytes as lower case hex. */
+export async function sha256Hex(blob: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 async function readBody(
@@ -151,11 +158,11 @@ export async function downloadReader(
 ): Promise<void> {
   const doFetch = deps.fetch ?? fetch;
   const urls = readerUrls(deps.origin ?? location.origin, deps.simd);
-  const sizes = new Map<string, number>([
-    [urls.loader, OCR_FILES.loader.bytes],
-    [urls.worker, OCR_FILES.worker.bytes],
-    [urls.core, OCR_FILES[urls.coreKind].bytes],
-    [urls.data, OCR_FILES.data.bytes],
+  const files = new Map<string, OcrAssetFile>([
+    [urls.loader, OCR_FILES.loader],
+    [urls.worker, OCR_FILES.worker],
+    [urls.core, OCR_FILES[urls.coreKind]],
+    [urls.data, OCR_FILES.data],
   ]);
   const total = readerBytes(urls.coreKind);
   const storage = cachesOf(deps);
@@ -169,7 +176,8 @@ export async function downloadReader(
   const report = () => options.onProgress?.(Math.min(1, done / total));
   report();
   for (const url of urls.all) {
-    const size = sizes.get(url) ?? 0;
+    const expected = files.get(url);
+    const size = expected?.bytes ?? 0;
     if (cache !== undefined && (await cache.match(url)) !== undefined) {
       done += size;
       report();
@@ -194,6 +202,10 @@ export async function downloadReader(
       throw new ReaderDownloadError(options.signal?.aborted ? 'aborted' : 'network', {
         cause: error,
       });
+    }
+    // A file with another hash is never kept: it would stay in the cache for the life of the version.
+    if (expected === undefined || (await sha256Hex(blob)) !== expected.sha256) {
+      throw new ReaderDownloadError('integrity');
     }
     if (cache !== undefined) {
       try {

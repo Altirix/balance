@@ -19,6 +19,12 @@ export interface PrivacyConfig {
     paymentConfigFile: string;
     paymentHosts: string[];
   };
+  /** Built output of the web app. Optional so an older config still loads. */
+  builtOutputScan?: {
+    path: string;
+    extensions: string[];
+    allowedPrefixes: AllowedPrefix[];
+  };
   cspFile: string;
   cspAllowedSources: string[];
   forbiddenFieldWords: { words: string[] };
@@ -124,17 +130,26 @@ export async function scanManifests(
   return found;
 }
 
-const ANY_URL = /https?:\/\/[^\s'"`)<>\\]*/g;
+/*
+ * What counts as an address: http(s):// and ws(s):// texts, a protocol relative `//host.tld`
+ * right after a quote, bracket, or equals sign (so a `//` comment or a regex is not read as one),
+ * and a scheme in a string that is joined to a host later (`'https:' + host`).
+ */
+const SCHEME_URL = /(?:https?|wss?):\/\/[^\s'"`)<>\\]*/g;
+const RELATIVE_URL = /(?<=['"`(=,])\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s'"`)<>\\]*/gi;
+const JOINED_SCHEME = /['"`](?:https?|wss?):['"`]\s*\+/g;
 
-/** Every http:// or https:// text in `text` that no allowed prefix covers. */
+/** Every http(s)://, ws(s)://, `//host`, or joined scheme text in `text` that no allowed prefix covers. */
 export function scanOrigins(text: string, file: string, allowed: AllowedPrefix[]): OriginFinding[] {
   const findings: OriginFinding[] = [];
   const prefixes = allowed.filter((a) => a.onlyIn === undefined || a.onlyIn.includes(file));
   text.split(/\r?\n/).forEach((lineText, i) => {
-    for (const m of lineText.matchAll(ANY_URL)) {
-      const url = m[0];
-      if (!prefixes.some((a) => url.startsWith(a.prefix))) {
-        findings.push({ file, line: i + 1, url });
+    for (const pattern of [SCHEME_URL, RELATIVE_URL, JOINED_SCHEME]) {
+      for (const m of lineText.matchAll(pattern)) {
+        const url = m[0];
+        if (!prefixes.some((a) => url.startsWith(a.prefix))) {
+          findings.push({ file, line: i + 1, url });
+        }
       }
     }
   });
@@ -177,6 +192,70 @@ export async function scanRepositoryOrigins(
     findings.push(...scanOrigins(text, relative(root, file), config.allowedPrefixes));
   }
   return { findings, filesScanned: files.length };
+}
+
+/**
+ * Scans the built web app (with the `ocr/` reader files) for addresses that are not allowed.
+ * `scanned` is false when the folder does not exist (no build yet), so a test can skip.
+ */
+export async function scanBuiltOutput(
+  root: string,
+  config: NonNullable<PrivacyConfig['builtOutputScan']>,
+): Promise<{ findings: OriginFinding[]; filesScanned: number; scanned: boolean }> {
+  const base = resolve(root, config.path);
+  try {
+    await stat(base);
+  } catch {
+    return { findings: [], filesScanned: 0, scanned: false };
+  }
+  const files: string[] = [];
+  await collectFiles(base, config.extensions, files);
+  const findings: OriginFinding[] = [];
+  for (const file of files.sort()) {
+    const text = await readFile(file, 'utf8');
+    findings.push(...scanOrigins(text, relative(root, file), config.allowedPrefixes));
+  }
+  return { findings, filesScanned: files.length, scanned: true };
+}
+
+/**
+ * Package names in the text of a pnpm lockfile (v9): the keys of `packages:` and `snapshots:`,
+ * and the names under `importers:` (the resolved name of an alias is in `packages:`). Versions
+ * and peer suffixes are cut off.
+ */
+export function lockfilePackageNames(lockfileText: string): string[] {
+  const names = new Set<string>();
+  let section = '';
+  for (const line of lockfileText.split(/\r?\n/)) {
+    const top = /^([a-z]+):/.exec(line);
+    if (top !== null) {
+      section = top[1] ?? '';
+      continue;
+    }
+    if (section === 'packages' || section === 'snapshots') {
+      const key = /^ {2}'?(@?[^@'\s:()]+(?:\/[^@'\s:()]+)?)@/.exec(line);
+      if (key !== null && key[1] !== undefined) names.add(key[1]);
+    } else if (section === 'importers') {
+      const dep = /^ {6}'?(@?[^'\s:]+)'?:\s*$/.exec(line);
+      if (dep !== null && dep[1] !== undefined) names.add(dep[1]);
+    }
+  }
+  return [...names].sort();
+}
+
+/** Denied package names anywhere in the lockfile, direct or not. */
+export function deniedLockfilePackages(
+  lockfileText: string,
+  deny: Record<string, string[]>,
+): { name: string; group: string }[] {
+  const found: { name: string; group: string }[] = [];
+  for (const name of lockfilePackageNames(lockfileText)) {
+    for (const [group, denied] of Object.entries(deny)) {
+      if (group.startsWith('_') || !Array.isArray(denied)) continue;
+      if (denied.some((d) => matchesDeniedName(name, d))) found.push({ name, group });
+    }
+  }
+  return found;
 }
 
 /** Hosts written as `host: 'name'` in the payment provider table. */

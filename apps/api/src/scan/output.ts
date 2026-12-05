@@ -255,7 +255,16 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
       else if (base + tax === total) taxIncluded = false;
     }
     const sum = taxIncluded === true ? base : base + tax;
-    if (sum !== total) warnings.push({ code: 'total_mismatch', difference_minor: total - sum });
+    if (sum !== total) {
+      // A hostile receipt can push the difference past the money range (M5-13 U10). The warning
+      // stays, without the number, so the job answer still passes `ScanJobResponse`.
+      const difference = total - sum;
+      warnings.push(
+        Number.isSafeInteger(difference) && Math.abs(difference) <= MAX_MINOR_AMOUNT
+          ? { code: 'total_mismatch', difference_minor: difference }
+          : { code: 'total_mismatch' },
+      );
+    }
   }
   if (taxIncluded === undefined && tax > 0) warnings.push({ code: 'tax_included_unknown' });
 

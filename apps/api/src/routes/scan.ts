@@ -18,6 +18,7 @@ import type { Database } from '../db/client';
 import { readCapped } from '../http/capped-body';
 import { errorBody } from '../http/errors';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
+import { scanIpKey } from '../scan/ip-key';
 import type { ScanJobView, ScanRefusal, ScanService } from '../scan/service';
 import {
   clientIpKey,
@@ -70,12 +71,16 @@ function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
  * nothing about it. With a service whose `enabled()` is false (the e2e switch) they answer 404 too.
  *
  * Upload rules, in order: group (token, PIN grant, path ID), the IP budget, `Content-Type` (one of
- * the three image types), `Content-Length` hint, an early refusal for a full queue or a spent
- * group quota (no body read), a body slot of the process and of the client IP (else 429 with no
+ * the three image types), `Content-Length` hint, an early refusal (no body read) for too many
+ * jobs of the IP key or the group, spent GPU seconds of the IP key, a full queue, or a spent
+ * group quota, a body slot of the process and of the client IP (else 429 with no
  * body read), size and the body deadline while the body streams (never trusting `Content-Length`;
  * late gives 408), magic bytes equal to the declared type, only picture data in the file, the
  * declared size within the side and pixel limits. Only then the job is queued. This is the order
  * of the attachment upload, plus the queue and the quota. The image is held in memory only.
+ *
+ * Every scan budget of a client (requests, body slots, active jobs, GPU seconds) uses the scan IP
+ * key: IPv4 as is, IPv6 by its `/56` (`scanIpKey`, M5-13 U2).
  */
 export function scanRoutes(
   db: Database,
@@ -127,6 +132,7 @@ export function scanRoutes(
   ): Response => c.json(errorBody(code, text), status);
 
   function refuse(c: Context, r: ScanRefusal): Response {
+    if (r.reason === 'rate') return tooManyRequests(c, r.retryAfterSeconds);
     c.header('Retry-After', String(Math.max(1, Math.ceil(r.retryAfterSeconds))));
     return r.reason === 'quota'
       ? c.json(
@@ -142,7 +148,7 @@ export function scanRoutes(
 
     // The IP budget is first and is used even when the request fails a later check, so a client
     // cannot probe the checks for free.
-    const ip = clientIpKey(c, options.trustedProxyHops);
+    const ip = scanIpKey(clientIpKey(c, options.trustedProxyHops));
     const budget = byIp.take(ip);
     if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
 
@@ -164,8 +170,9 @@ export function scanRoutes(
       return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
     }
 
-    // A full queue or a spent quota refuses before any body byte is read.
-    const early = scan.admission(group.id);
+    // Too many jobs of the client or the group, spent GPU seconds, a full queue, or a spent quota
+    // refuses before any body byte is read.
+    const early = scan.admission(group.id, ip);
     if (early !== null) return refuse(c, early);
 
     // A slot for the body, before any body byte is read. With no slot the body stays unread, so
@@ -224,7 +231,7 @@ export function scanRoutes(
       );
     }
 
-    const queued = scan.submit(group.id, group.baseCurrency, { bytes, mime: sniffed });
+    const queued = scan.submit(group.id, ip, group.baseCurrency, { bytes, mime: sniffed });
     if (!queued.ok) return refuse(c, queued);
     const body: Omit<ScanJobCreatedResponse, 'job_id'> & { job_id: string } = {
       job_id: queued.jobId,

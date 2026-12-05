@@ -39,6 +39,9 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     perIp: { max: 1_000_000, windowSeconds: 1 },
     maxInFlight: 1000,
     maxInFlightPerIp: 1000,
+    maxActiveJobsPerIp: 100,
+    maxActiveJobsPerGroup: 100,
+    gpuSecondsPerIp: { max: 1_000_000, windowSeconds: 1 },
   },
   rateFetch: DEFAULT_LIMITS.rateFetch,
 };

@@ -117,6 +117,53 @@ describe('R2 rows and names', () => {
     ]);
   });
 
+  it('does not join an all capitals shop name to the first item when their boxes line up', () => {
+    const line = (text: string, x0: number, y0: number): OcrLine => ({
+      text,
+      confidence: 90,
+      bbox: { x0, y0, x1: x0 + 10 * text.length, y1: y0 + 56 },
+    });
+    const r = parseReceiptText(
+      {
+        lines: [
+          line('CORNER CAFE', 50, 50),
+          line('Latte', 50, 180),
+          line('3.50', 800, 180),
+          line('Croissant', 50, 280),
+          line('2.75', 800, 280),
+          line('TOTAL', 50, 400),
+          line('6.25', 800, 400),
+        ],
+      },
+      { currency: 'USD', locale: 'en' },
+    );
+    expect(items(r)).toEqual([
+      ['Latte', 1, null, 350],
+      ['Croissant', 1, null, 275],
+    ]);
+  });
+
+  it('still joins a wrapped name that keeps one style, also before the first item', () => {
+    const line = (text: string, x0: number, y0: number): OcrLine => ({
+      text,
+      confidence: 90,
+      bbox: { x0, y0, x1: x0 + 10 * text.length, y1: y0 + 56 },
+    });
+    const r = parseReceiptText(
+      {
+        lines: [
+          line('CHICKEN CAESAR', 50, 50),
+          line('SALAD', 50, 110),
+          line('12.50', 800, 110),
+          line('TOTAL', 50, 300),
+          line('12.50', 800, 300),
+        ],
+      },
+      { currency: 'USD', locale: 'en' },
+    );
+    expect(items(r)).toEqual([['CHICKEN CAESAR SALAD', 1, null, 1250]]);
+  });
+
   it('falls back to text order when a line has no box', () => {
     const r = parseReceiptText(
       {

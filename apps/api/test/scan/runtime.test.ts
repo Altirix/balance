@@ -91,8 +91,9 @@ describe('createOpenAiRuntime request', () => {
     expect(calls[0]?.body.response_format).toBeUndefined();
   });
 
-  it('retries once without response_format when the runtime refuses it, and remembers', async () => {
-    const refused = () => new Response('{"error":"unsupported"}', { status: 400 });
+  it('retries once without response_format when the runtime names it, and remembers', async () => {
+    const refused = () =>
+      new Response('{"error":"unknown field: response_format"}', { status: 400 });
     const { fn, calls } = fakeFetch([refused(), completion('{"a":1}'), completion('{"a":2}')]);
     const runtime = createOpenAiRuntime({ config: CONFIG, fetch: fn });
     expect(await runtime.infer(IMAGE, signal())).toBe('{"a":1}');
@@ -101,7 +102,56 @@ describe('createOpenAiRuntime request', () => {
     expect(calls[1]?.body.response_format).toBeUndefined();
     // The next scan does not ask again.
     expect(await runtime.infer(IMAGE, signal())).toBe('{"a":2}');
+    expect(calls).toHaveLength(3);
     expect(calls[2]?.body.response_format).toBeUndefined();
+  });
+
+  it('remembers the switch when a 422 body names json_schema', async () => {
+    const refused = new Response('{"detail":"json_schema is not supported"}', { status: 422 });
+    const { fn, calls } = fakeFetch([refused, completion('{}'), completion('{}')]);
+    const runtime = createOpenAiRuntime({ config: CONFIG, fetch: fn });
+    await runtime.infer(IMAGE, signal());
+    await runtime.infer(IMAGE, signal());
+    expect(calls.map((c) => c.body.response_format === undefined)).toEqual([false, true, true]);
+  });
+
+  it('falls back for that call only when the error body does not name the format', async () => {
+    // A runtime that cannot decode one image answers 400. Later scans still ask for the format.
+    const bad = (text: string, status = 400) => new Response(text, { status });
+    const { fn, calls } = fakeFetch([
+      bad('{"error":"image could not be decoded"}'),
+      completion('{"a":1}'),
+      completion('{"a":2}'),
+      bad('', 415),
+      completion('{"a":3}'),
+      completion('{"a":4}'),
+    ]);
+    const runtime = createOpenAiRuntime({ config: CONFIG, fetch: fn });
+    expect(await runtime.infer(IMAGE, signal())).toBe('{"a":1}');
+    expect(await runtime.infer(IMAGE, signal())).toBe('{"a":2}');
+    expect(await runtime.infer(IMAGE, signal())).toBe('{"a":3}');
+    expect(await runtime.infer(IMAGE, signal())).toBe('{"a":4}');
+    expect(calls.map((c) => c.body.response_format === undefined)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it('does not remember the switch when the error body is too long to read', async () => {
+    const long = `${'x'.repeat(8_192)} response_format`;
+    const { fn, calls } = fakeFetch([
+      new Response(long, { status: 400 }),
+      completion('{}'),
+      completion('{}'),
+    ]);
+    const runtime = createOpenAiRuntime({ config: CONFIG, fetch: fn });
+    await runtime.infer(IMAGE, signal());
+    await runtime.infer(IMAGE, signal());
+    expect(calls.map((c) => c.body.response_format === undefined)).toEqual([false, true, false]);
   });
 
   it('reads an answer that is a list of text parts', async () => {

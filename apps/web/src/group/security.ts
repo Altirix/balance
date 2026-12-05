@@ -11,6 +11,7 @@ import { PENDING_GRANT_KEY, PENDING_GROUP_KEY, PENDING_TOKEN_KEY } from '../app/
 import { ACTIVE_GROUP_KEY, getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 import { IMPORT_JOB_KEY_PREFIX } from '../features/import/constants';
+import { clearReviewDraft } from '../features/scan/draft-store';
 import { LOCK_NAME_PREFIX } from '../sync/constants';
 import { isWaiting, loadGroupOutbox } from '../sync/outbox';
 import { rateRefusedKey } from '../sync/outbox';
@@ -402,4 +403,6 @@ export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb(
       await db.meta.bulkDelete([PENDING_TOKEN_KEY, PENDING_GROUP_KEY, PENDING_GRANT_KEY]);
     }
   });
+  // The scan review draft (item names, amounts) lives in session storage, outside the database.
+  clearReviewDraft(groupId);
 }

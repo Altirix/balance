@@ -42,8 +42,14 @@ export interface OpenAiRuntimeOptions {
   maxResponseBytes?: number;
 }
 
-/** Status codes of a runtime that does not know `response_format` with a JSON schema. */
+/** Status codes of a runtime that may not know `response_format` with a JSON schema. */
 const FORMAT_REFUSED = new Set([400, 415, 422]);
+
+/** Most bytes of an error body read to look for the name of the format field. */
+const ERROR_BODY_BYTES = 4_096;
+
+/** Words in an error body that say the runtime does not know the format field itself. */
+const FORMAT_WORDS = /response_format|json_schema/i;
 
 /** Text of the answer in a chat completions body, or null. */
 function answerText(body: unknown): string | null {
@@ -90,6 +96,21 @@ async function readText(response: Response, max: number): Promise<string> {
 }
 
 /**
+ * Reads at most `ERROR_BODY_BYTES` of an error body and tells whether it names the format field.
+ * The text is only tested here: it is never kept, logged, or put in an error.
+ */
+async function namesFormat(response: Response): Promise<boolean> {
+  try {
+    const text = await readText(response, ERROR_BODY_BYTES);
+    return FORMAT_WORDS.test(text);
+  } catch {
+    // Too long or cut off: not a proof that the format is unknown.
+    await response.body?.cancel().catch(() => undefined);
+    return false;
+  }
+}
+
+/**
  * Adapter for an OpenAI-compatible chat completions API with an image part. Ollama serves this at
  * `/v1/chat/completions`. The rules:
  * - The URL is the operator's `SCAN_RUNTIME_URL` plus a fixed path. No request data builds it.
@@ -97,9 +118,12 @@ async function readText(response: Response, max: number): Promise<string> {
  * - The response is read up to a byte cap and then cancelled.
  * - The instructions are the system message. The user message holds the image part and nothing
  *   else, so no text of ours sits next to the text on the receipt.
- * - It asks for JSON with a JSON schema `response_format`. A runtime that refuses it (400, 415,
- *   422) gets the same call once more with no `response_format`, and the adapter remembers it.
- *   The text of the answer is checked in any case (`parseModelOutput`).
+ * - It asks for JSON with a JSON schema `response_format`. A runtime that answers 400, 415, or
+ *   422 gets the same call once more with no `response_format`, for that call only. The adapter
+ *   remembers the switch for later calls only when the error body names `response_format` or
+ *   `json_schema`: a runtime can also answer 400 for an image it cannot decode, and one hostile
+ *   upload must not turn the format off for every later scan (M5-13 U3). The text of the answer
+ *   is checked in any case (`parseModelOutput`).
  * - The image, the key, and the answer are never logged and never put in an error.
  */
 export function createOpenAiRuntime(options: OpenAiRuntimeOptions): ScanRuntime {
@@ -154,8 +178,7 @@ export function createOpenAiRuntime(options: OpenAiRuntimeOptions): ScanRuntime 
     async infer(image, signal) {
       let response = await call(image, !formatUnsupported, signal);
       if (!formatUnsupported && FORMAT_REFUSED.has(response.status)) {
-        await response.body?.cancel().catch(() => undefined);
-        formatUnsupported = true;
+        if (await namesFormat(response)) formatUnsupported = true;
         response = await call(image, false, signal);
       }
       if (!response.ok) {

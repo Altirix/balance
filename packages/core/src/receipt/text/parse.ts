@@ -69,6 +69,16 @@ function aligned(a: Row, b: Row): boolean {
   return Math.abs(a.x0 - b.x0) <= Math.max(a.height, b.height);
 }
 
+/**
+ * A shop name or a heading is often all capitals, while the item under it is not ("CORNER CAFE",
+ * then "Latte 3.50"). A wrapped item name keeps one style. So an all capitals row above a row
+ * with lower case letters is not the start of that item name.
+ */
+function headingAbove(above: string, item: string): boolean {
+  const lower = (text: string): boolean => text !== text.toUpperCase();
+  return !lower(above) && lower(item);
+}
+
 function indented(child: Row, parent: Row): boolean {
   if (child.x0 === null || parent.x0 === null || parent.height === null) return false;
   return child.x0 - parent.x0 > parent.height / 2;
@@ -379,7 +389,8 @@ export function parseReceiptText(
           const inList = header || items.length > 0;
           const joinable =
             inList ||
-            aligned(rows[lastName] as Row, row) ||
+            (aligned(rows[lastName] as Row, row) &&
+              !headingAbove((rows[lastName] as Row).text, shape.name)) ||
             (shape.name[0] !== undefined &&
               shape.name[0] >= 'a' &&
               shape.name[0] <= 'z' &&

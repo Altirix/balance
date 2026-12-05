@@ -1,11 +1,12 @@
 import { MoneyError } from './errors';
 
-/**
- * Compares two member IDs byte-wise on their UTF-8 encoding (G5).
- * UTF-8 byte order equals Unicode code point order, so this compares code points.
- * Returns a negative number, 0, or a positive number.
- */
-export function compareMemberIds(a: string, b: string): number {
+/** True for a UTF-16 surrogate code unit (half of a code point above U+FFFF). */
+function isSurrogate(unit: number): boolean {
+  return unit >= 0xd800 && unit <= 0xdfff;
+}
+
+/** Code point order of two strings, the slow way: arrays of code points. */
+function compareCodePoints(a: string, b: string): number {
   const aPoints = Array.from(a, (ch) => ch.codePointAt(0) as number);
   const bPoints = Array.from(b, (ch) => ch.codePointAt(0) as number);
   const length = Math.min(aPoints.length, bPoints.length);
@@ -14,6 +15,27 @@ export function compareMemberIds(a: string, b: string): number {
     if (diff !== 0) return diff;
   }
   return aPoints.length - bPoints.length;
+}
+
+/**
+ * Compares two member IDs byte-wise on their UTF-8 encoding (G5).
+ * UTF-8 byte order equals Unicode code point order, so this compares code points.
+ * Returns a negative number, 0, or a positive number.
+ * Fast path (security review M5-13, U1): the first UTF-16 unit that differs decides when neither
+ * unit is a surrogate, because a unit outside the surrogate range is a whole code point, and the
+ * equal units before it are the same code points. UUIDs never hold a surrogate. Otherwise the
+ * slow code point compare runs, so the order is exactly the same.
+ */
+export function compareMemberIds(a: string, b: string): number {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i += 1) {
+    const x = a.charCodeAt(i);
+    const y = b.charCodeAt(i);
+    if (x === y) continue;
+    if (isSurrogate(x) || isSurrogate(y)) return compareCodePoints(a, b);
+    return x - y;
+  }
+  return a.length - b.length;
 }
 
 function invalid(message: string): MoneyError {
@@ -67,16 +89,20 @@ export function allocate(
   }
 
   const leftover = Number(absTotal - allocated);
-  const order = members.map((_, i) => i);
-  order.sort((i, j) => {
-    const ri = remainders[i] as bigint;
-    const rj = remainders[j] as bigint;
-    if (ri !== rj) return ri > rj ? -1 : 1;
-    return compareMemberIds(members[i] as string, members[j] as string);
-  });
-  for (let k = 0; k < leftover; k += 1) {
-    const index = order[k] as number;
-    quotients[index] = (quotients[index] as bigint) + 1n;
+  if (leftover > 0) {
+    // One sort of the indexes: larger remainder first, then lower member ID (G5). No leftover
+    // (an even split) needs no order at all.
+    const order = members.map((_, i) => i);
+    order.sort((i, j) => {
+      const ri = remainders[i] as bigint;
+      const rj = remainders[j] as bigint;
+      if (ri !== rj) return ri > rj ? -1 : 1;
+      return compareMemberIds(members[i] as string, members[j] as string);
+    });
+    for (let k = 0; k < leftover; k += 1) {
+      const index = order[k] as number;
+      quotients[index] = (quotients[index] as bigint) + 1n;
+    }
   }
 
   return quotients.map((q) => {

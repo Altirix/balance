@@ -15,6 +15,10 @@ import {
   DEFAULT_RETENTION_WARNING_DAYS,
   DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
   DEFAULT_SCAN_BUSY_RETRY_SECONDS,
+  DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
+  DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS,
+  DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
+  DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
   DEFAULT_SCAN_JOB_TTL_SECONDS,
   DEFAULT_SCAN_MAX_IMAGE_BYTES,
   DEFAULT_SCAN_MAX_IMAGE_PIXELS,
@@ -38,6 +42,7 @@ import {
   MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   MAX_RETENTION_MAX_DELETES_PER_TICK,
   MAX_RETENTION_WARNING_DAYS,
+  MAX_SCAN_ACTIVE_JOBS,
   MAX_SCAN_IMAGE_BYTES,
   MAX_SCAN_IMAGE_PIXELS,
   MAX_SCAN_IMAGE_SIDE,
@@ -549,6 +554,12 @@ export const DEFAULT_SCAN_LIMITS = {
   queueRetrySeconds: DEFAULT_SCAN_QUEUE_RETRY_SECONDS,
   jobTtlSeconds: DEFAULT_SCAN_JOB_TTL_SECONDS,
   maxRetainedJobs: DEFAULT_SCAN_MAX_RETAINED_JOBS,
+  maxActiveJobsPerIp: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
+  maxActiveJobsPerGroup: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
+  gpuSecondsPerIp: {
+    max: DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
+    windowSeconds: DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS,
+  },
 } as const;
 const SC = DEFAULT_SCAN_LIMITS;
 /** The `scan` section. */
@@ -570,6 +581,9 @@ const ScanLimitsSchema = z.strictObject({
     .max(MAX_SCAN_JOB_TTL_SECONDS)
     .default(SC.jobTtlSeconds),
   maxRetainedJobs: positiveInt.max(MAX_SCAN_RETAINED_JOBS).default(SC.maxRetainedJobs),
+  maxActiveJobsPerIp: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerIp),
+  maxActiveJobsPerGroup: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerGroup),
+  gpuSecondsPerIp: Budget.default({ ...SC.gpuSecondsPerIp }),
 });
 
 /** Schema of config/limits.json. Keys that start with an underscore are comments. */

@@ -78,7 +78,7 @@ export function LineRow(props: LineRowProps) {
           }}
         >
           <span className="assign-line__text" aria-hidden="true">
-            <span className="assign-line__name">
+            <span className="assign-line__name" dir="auto">
               {line.label}
               {line.quantity !== null && line.quantity > 1 ? (
                 <span className="assign-line__qty"> {s.quantityOf(line.quantity)}</span>

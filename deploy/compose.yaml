@@ -272,6 +272,8 @@ services:
 networks:
   edge:
   backend:
+  # The optional scan overlay (compose.scan.yaml) adds a "scan" network that only api and
+  # scan-runtime join. Nothing else in this file may join it.
 
 volumes:
   pgdata:

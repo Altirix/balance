@@ -52,6 +52,14 @@ export const MAX_ITEM_QUANTITY = 9_999;
  */
 export const MAX_ITEM_ASSIGNMENTS_PER_EVENT = 400;
 
+/**
+ * Most assignee entries of one item split: the sum of `assignees.length` over all receipt lines
+ * (M5-13 U1). The cost of deriving a receipt follows this number, so the fold refuses a split over
+ * it (`RECEIPT_TOO_LARGE`) on create, update, and assignment. A busy receipt of 50 lines shared by
+ * 10 members holds 500 entries. A chosen guard.
+ */
+export const MAX_RECEIPT_ASSIGNEE_ENTRIES = 2_000;
+
 /** Largest number of active periods of one member (D14). A chosen guard. */
 export const MAX_MEMBER_PERIODS = 50;
 
@@ -449,6 +457,12 @@ export const DEFAULT_SCAN_BUSY_RETRY_SECONDS = 5;
 export const DEFAULT_SCAN_QUEUE_RETRY_SECONDS = 15;
 export const DEFAULT_SCAN_JOB_TTL_SECONDS = 600;
 export const DEFAULT_SCAN_MAX_RETAINED_JOBS = 200;
+/** Jobs that wait or run for each client IP key, and for each group (M5-13 U2). */
+export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP = 1;
+export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP = 2;
+/** GPU seconds for each client IP key in one window (M5-13 U2). */
+export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX = 600;
+export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS = 3_600;
 
 /** Largest allowed values of the `scan` section, against a typing mistake. */
 export const MAX_SCAN_PER_GROUP_PER_DAY = 10_000;
@@ -456,6 +470,7 @@ export const MAX_SCAN_RETRY_SECONDS = 3_600;
 export const MIN_SCAN_JOB_TTL_SECONDS = 30;
 export const MAX_SCAN_JOB_TTL_SECONDS = 3_600;
 export const MAX_SCAN_RETAINED_JOBS = 10_000;
+export const MAX_SCAN_ACTIVE_JOBS = 100;
 
 /** Most tokens that the scan asks the model to write. A receipt answer is far shorter. */
 export const SCAN_MAX_OUTPUT_TOKENS = 4_096;

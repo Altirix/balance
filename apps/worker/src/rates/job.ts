@@ -2,7 +2,7 @@ import { safeErrorLabel, type Database } from '@balance/api/store';
 import type { Log } from '../log';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
 import { DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR } from '@balance/schema';
-import { applyBand } from './band';
+import { applyBand, type BandMemory } from './band';
 import { storedDates, upsertSnapshots } from './store';
 
 /** Most days one range request covers. Time series over 90 days may be thinned by the provider. */
@@ -90,10 +90,11 @@ export function createRateJob(options: RateJobOptions): RateJob {
   let latestDoneFor: string | null = null;
   const maxFactor = options.maxDailyMoveFactor ?? DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR;
   let refusedRun = 0;
+  const bandMemory: BandMemory = new Map();
 
   /** Stores the snapshots that pass the band. Returns the rows stored. */
   async function store(snapshots: readonly RateSnapshot[], now: Date): Promise<number> {
-    const band = await applyBand(db, snapshots, maxFactor, log);
+    const band = await applyBand(db, snapshots, maxFactor, log, bandMemory);
     refusedRun += band.refused.length;
     return upsertSnapshots(db, band.snapshots, provider.name, now);
   }
