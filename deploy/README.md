@@ -2,7 +2,9 @@
 
 | File | Purpose |
 |---|---|
-| `deploy/compose.yaml` | Services, volumes, ports. No secrets. Has a check for placeholder passwords. |
+| `deploy/compose.yaml` | Services, networks, volumes, ports. No secrets. Has a check for placeholder passwords. |
+| `deploy/Dockerfile` | One file, three image targets: `api`, `worker`, `web`. |
+| `.dockerignore` | Keeps tests, docs, and `config/*.env` out of the build context. |
 | `config/postgres.env.example` | Template for database settings. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |
 | `config/security-headers.caddy` | Strict CSP and other security headers. Imported by the Caddyfile. |
@@ -10,24 +12,147 @@
 | `config/api.env.example` | Template for API settings, including the proxy hop count. |
 | `config/minio.env.example` | Template for object storage settings. |
 | `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch, attachment clean up. |
+| `config/web.env.example` | Template for Caddy: the site address (your domain) and the API upstream. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
 | `config/worker.env` | Real worker settings. Not committed. |
+| `config/api.env` | Real API settings. Not committed. |
+| `config/web.env` | Real Caddy settings. Not committed. |
+
+## Not tested
+
+| Fact | Detail |
+|---|---|
+| Images | Never built. The machine that wrote `deploy/Dockerfile` has no Docker daemon. |
+| Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. |
+| What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
+| What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
+
+Please run the build and the start below once, and report what failed.
+
+## Images
+
+| Service | Image | What it holds | Runs as |
+|---|---|---|---|
+| `api` and `migrate` | `balance-api` (target `api`) | Node 22 and the TypeScript source. Started with `node --import tsx`. | user `node`, read-only root, `/tmp` in memory |
+| `worker` | `balance-worker` (target `worker`) | Same, plus the API source (it imports `@balance/api/store`). | user `node`, read-only root, `/tmp` in memory |
+| `web` | `balance-web` (target `web`) | Caddy, the built app in `/srv/web`, `config/Caddyfile`. | user `balance` (10001), read-only root, volumes for `/data` and `/config` |
+
+| Topic | Detail |
+|---|---|
+| No JavaScript build | The API and worker have no build step. The images run TypeScript through `tsx`, which is a dev dependency, so the install keeps dev dependencies. The images are larger than a compiled build would be. |
+| pnpm | The build runs `corepack enable`. Corepack takes the pnpm version from `packageManager` in the root `package.json` (10.28.0). The install uses `--frozen-lockfile`. |
+| Node | `node:22-alpine`, pinned by digest. Same major version as `.nvmrc`. |
+| Source is part of the image | A code change needs `docker compose build`. The old setup mounted the checkout. |
+| Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
+| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. Caddy keeps only `NET_BIND_SERVICE`. |
 
 ## Start
 
-Copy each template to its real name, then edit the passwords. Run these commands from the repository root:
+You need Docker with Compose v2. Run these commands from the repository root. Copy each template to its real name, then edit the passwords:
 
-```sh
+```bash
 cp config/postgres.env.example config/postgres.env
 cp config/minio.env.example config/minio.env
+cp config/api.env.example config/api.env
 cp config/worker.env.example config/worker.env
-pnpm install
+cp config/web.env.example config/web.env
+```
+
+Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env` and `worker.env`, and the same MinIO password in both `OBJECT_STORAGE_SECRET_KEY` lines. Then build the images:
+
+```bash
+docker compose -f deploy/compose.yaml build
+```
+
+Start the stack:
+
+```bash
 docker compose -f deploy/compose.yaml up -d
+```
+
+Check it:
+
+```bash
+docker compose -f deploy/compose.yaml ps
+```
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe migrate api
+```
+
+Stop it (data stays in the volumes):
+
+```bash
 docker compose -f deploy/compose.yaml down
 ```
 
-Ports bind to 127.0.0.1 only.
+| Order | Service | Waits for |
+|---|---|---|
+| 1 | `preflight` | nothing. Fails when an env file has a placeholder password. |
+| 2 | `postgres`, `minio` | `preflight` finished |
+| 3 | `migrate` | `postgres` healthy. Runs once, then exits. |
+| 4 | `api` | `migrate` finished, `postgres` and `minio` healthy |
+| 4 | `worker` | `migrate` finished, `postgres` healthy, `minio` started |
+| 5 | `web` | `api` healthy |
+
+| Port | Service | Published |
+|---|---|---|
+| 80, 443, 443/udp | `web` (Caddy) | Yes, on all addresses |
+| 8787 | `api` | No. Only Caddy reaches it. |
+| 5432 | `postgres` | No |
+| 9000, 9001 | `minio` | No |
+
+Postgres and MinIO have no published port. To open a database shell:
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+For a local run without a domain, leave `SITE_ADDRESS=localhost` (Caddy makes a test certificate) and set `API_ENV=development`, `WORKER_ENV=development`, and `BALANCE_ENV=development` for compose. Never do that on a server.
+
+### Migrations
+
+| Question | Answer |
+|---|---|
+| Who runs them? | The one-shot `migrate` service: `node --import tsx src/db/migrate.ts` in the API image. |
+| When? | Before `api` and `worker` start. Both wait for `migrate` to finish without error. |
+| Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. A race is only possible on a start that has a pending migration, and `migrate` has applied it by then. |
+| After an upgrade | `docker compose build`, then `up -d`. Compose runs `migrate` again before the new `api`. |
+
+### The attachment bucket
+
+The API makes the bucket named by `OBJECT_STORAGE_BUCKET` when it is missing, at its start. MinIO buckets are private until a policy is set, and nothing here sets one. So the stack needs no extra bucket step.
+
+## Update the pinned images
+
+F9 asks for images pinned by digest. This is the state:
+
+| Image | Where | Pin | Digest |
+|---|---|---|---|
+| `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
+| `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
+| `postgres:17-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:f9cf3e1f...` read on 2026-12-05 |
+| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`) | exact release tag only | Open. Could not be read. |
+
+Notes:
+
+- The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
+- The tags `22-alpine`, `2-alpine`, `17-alpine` move to new minor versions. The digest does not. Docker uses the digest.
+- The MinIO tag and the registry `quay.io` come from memory of the last public release. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
+- Dependabot or Renovate can update the digests. Neither is set up yet.
+
+To read a digest and pin it:
+
+```bash
+docker buildx imagetools inspect node:22-alpine
+```
+
+```bash
+docker buildx imagetools inspect minio/minio:RELEASE.2025-09-07T16-13-09Z
+```
+
+Copy the line `Digest:` into the `image:` or `ARG` line after `@`.
 
 ## Passwords
 
@@ -46,7 +171,7 @@ For local work only, set `API_ENV=development` for the API and `BALANCE_ENV=deve
 
 ## Recurring bill worker
 
-The `worker` service posts recurring bills (D18). It runs the TypeScript source of this checkout, so run `pnpm install` before the first start. It applies the database migrations at start, like the API.
+The `worker` service posts recurring bills (D18). It runs from the `balance-worker` image (build it first). It applies the database migrations at start, like the API, after the `migrate` service did.
 
 | Setting in `config/worker.env` | Default | Meaning |
 |---|---|---|
@@ -163,7 +288,7 @@ How it works. Each proxy adds the address of the peer it saw. With N hops, the A
 
 Rules that keep this safe:
 
-- The API must be reachable only through the proxy. Do not publish the API port. If a client can reach the API directly, it can write any address in the header and dodge the per-IP limits.
+- The API must be reachable only through the proxy. Do not publish the API port (compose does not). If a client can reach the API directly, it can write any address in the header and dodge the per-IP limits.
 - A wrong number gives wrong limits. Too low: users get the address of a proxy and share limits. Too high: the API reads an entry that the client wrote.
 - If the header has fewer entries than the hop count, the API falls back to the socket address.
 

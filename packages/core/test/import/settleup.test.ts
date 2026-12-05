@@ -219,21 +219,20 @@ describe('file rates', () => {
     ].join('\n');
     const rates = resolveFileRates(parseSettleUp(text), 'GBP');
     expect(rates.direction).toBe('inverse');
-    expect(rates.byLine.get(2)).toBe('0.85');
+    // 1 / 1.176470588 rounded once to 10 significant digits.
+    expect(rates.byLine.get(2)).toBe('0.8500000002');
     expect(rates.byLine.get(3)).toBe('0.0052');
-    expect(rates.byLine.get(4)).toBe('0.85');
+    expect(rates.byLine.get(4)).toBe('0.8500000002');
+    expect(rates.convertedDiffers).toEqual([]);
   });
 
   it('does not use file rates whose main currency is not the group currency', () => {
     const file = parseSettleUp(settleUpFixture('multi-currency.csv'));
-    // The file has a GBP row with rate 1, so in a EUR group GBP needs a rate other than 1.
-    const text = settleUpFixture('multi-currency.csv').replace(
-      'Ben,30.00,GBP,Ana,30.00,Ben pays Ana,,2026-07-04,1,30.00',
-      'Ben,30.00,EUR,Ana,30.00,Ben pays Ana,,2026-07-04,1.17,35.10',
-    );
-    const eur = resolveFileRates(parseSettleUp(text), 'EUR');
+    // In a EUR group, the EUR row has rate 0.85, not 1: the file's main currency is not EUR.
+    const eur = resolveFileRates(file, 'EUR');
     expect(eur.usable).toBe(false);
     expect(eur.byLine.size).toBe(0);
+    expect(requiredSettleUpRates(file, 'EUR')).toEqual(['GBP', 'JPY', 'KWD', 'USD']);
     expect(resolveFileRates(file, 'GBP', false).byLine.size).toBe(0);
   });
 
