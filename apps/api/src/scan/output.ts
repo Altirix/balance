@@ -1,12 +1,20 @@
 import {
+  attachCoupon,
   currencyExponent,
+  inferTaxCodes,
+  inferTaxMode,
   isCurrencyCode,
+  normalizeTaxCode,
+  normalizeTaxRate,
   outlierItemIndexes,
   parseDecimalMinor,
+  scanTaxWarnings,
 } from '@balance/core';
 import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_MINOR_AMOUNT,
+  MAX_RECEIPT_TAX_GROUPS,
+  SCAN_MAX_ITEM_COUNT,
   SCAN_MAX_ITEMS,
   SCAN_MAX_QUANTITY,
   SCAN_MAX_WARNINGS,
@@ -15,6 +23,8 @@ import {
   hasForbiddenChars,
   normalizeLabel,
   type ScanDraftItem,
+  type ScanDraftTaxGroup,
+  type ScanModelTaxRow,
   type ScanWarning,
 } from '@balance/schema';
 
@@ -148,6 +158,53 @@ function readQuantity(value: string | number | null | undefined): number | null 
   return Number.isInteger(n) && n >= 1 && n <= SCAN_MAX_QUANTITY ? n : null;
 }
 
+/** A printed count of items, 0 to `SCAN_MAX_ITEM_COUNT`, or null. */
+function readCount(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const text = typeof value === 'number' ? String(value) : value.trim();
+  if (!/^\d{1,5}$/.test(text)) return null;
+  const n = Number(text);
+  return n <= SCAN_MAX_ITEM_COUNT ? n : null;
+}
+
+/**
+ * The tax summary rows of the model as draft groups (04 section 3.11): clean code and rate,
+ * amounts read like the others, net told from gross minus tax when only those are printed. A row
+ * with no usable code, or with neither rate nor tax, is dropped. Each code once, at most
+ * `MAX_RECEIPT_TAX_GROUPS`.
+ */
+function readTaxRows(
+  rows: readonly ScanModelTaxRow[],
+  exponent: number,
+  warnings: ScanWarning[],
+): ScanDraftTaxGroup[] {
+  const groups: ScanDraftTaxGroup[] = [];
+  const amount = (value: string | number | null | undefined): number | null => {
+    const read = readAmount(value, exponent);
+    if (read.kind === 'ok' && read.minor >= 0) return read.minor;
+    if (read.kind !== 'absent') warnings.push({ code: 'amount_invalid', field: 'tax' });
+    return null;
+  };
+  for (const row of rows) {
+    if (groups.length >= MAX_RECEIPT_TAX_GROUPS) break;
+    const code = normalizeTaxCode(row.code ?? null);
+    if (code === null || groups.some((g) => g.code === code)) continue;
+    const rate = normalizeTaxRate(row.rate ?? null);
+    const tax = amount(row.tax);
+    const gross = amount(row.gross);
+    let net = amount(row.net);
+    if (net === null && gross !== null && tax !== null && gross >= tax) net = gross - tax;
+    if (rate === null && tax === null) continue;
+    groups.push({
+      code,
+      ...(rate === null ? {} : { rate }),
+      ...(net === null ? {} : { net_minor: net }),
+      ...(tax === null ? {} : { tax_minor: tax }),
+    });
+  }
+  return groups;
+}
+
 /** The draft and the warnings of one scan. */
 export interface BuiltDraft {
   draft: ScanDraft;
@@ -160,11 +217,16 @@ export interface BuiltDraft {
  *
  * - Currency: the guess of the model when it is a known code, else the group currency.
  * - Item line: `line_price` when it reads, else unit price times quantity, else 0 with a warning.
- * - A negative item line is a discount: it leaves the list and adds to `discount_minor`.
+ * - A negative item line right after an item is a coupon of that item (`coupon_minor`) when it
+ *   fits (`attachCoupon`); any other negative line leaves the list and adds to `discount_minor`.
  * - Items over `SCAN_MAX_ITEMS` are dropped with a warning.
  * - A line at least `SCAN_OUTLIER_FACTOR` times the median of the other lines gets a warning.
  * - Sum check: items plus service, tip, and (unless included) tax, minus discount, against the total.
- * - `tax_included`: the model's answer, else told by the sums, else absent with a warning.
+ * - `tax_included`: told by the sums (`inferTaxMode`), else the model's answer, else absent with a
+ *   warning. A total that is the total before tax becomes that total plus the tax.
+ * - Tax data (04 section 3.11): line codes, the summary as `tax_groups`, a coupon line put on the
+ *   item just before it, a missing code told from the summary, then the checks of
+ *   `scanTaxWarnings`. Printed item count and savings are kept for the checks.
  *
  * Returns null only when the built draft breaks the draft schema, which no input should cause.
  */
@@ -184,6 +246,8 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
   const items: ScanDraftItem[] = [];
   let discount = 0;
   let truncated = false;
+  /** True while the last model line was a kept item or a coupon put on it. */
+  let lastWasItem = false;
   for (const raw of output.items) {
     if (items.length >= SCAN_MAX_ITEMS) {
       truncated = true;
@@ -209,16 +273,37 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
       unitMinor = null;
     }
 
+    const code = normalizeTaxCode(raw.tax_code ?? null);
     if (lineMinor !== null && lineMinor < 0) {
-      // Refunds and coupons print as negative lines. They reduce the bill, like a discount.
+      // A coupon prints as a negative line right after its item: it goes with that item, so
+      // whoever takes the item gets it. Other negative lines reduce the bill, like a discount.
+      const last = items[items.length - 1];
+      const attached =
+        lastWasItem && last !== undefined ? attachCoupon(last, -lineMinor, code) : null;
+      if (attached !== null) {
+        const { tax_code: lastCode, ...rest } = attached;
+        items[items.length - 1] = {
+          ...rest,
+          ...(lastCode === null || lastCode === undefined ? {} : { tax_code: lastCode }),
+        };
+        continue;
+      }
       discount += -lineMinor;
       warnings.push({ code: 'item_negative_as_discount' });
+      lastWasItem = false;
       continue;
     }
     if (lineMinor === null) warnings.push({ code: 'item_price_invalid', index: at });
     const name = cleanText(raw.name);
     if (name === '') warnings.push({ code: 'item_name_missing', index: at });
-    items.push({ name, quantity, unit_minor: unitMinor, line_minor: lineMinor ?? 0 });
+    items.push({
+      name,
+      quantity,
+      unit_minor: unitMinor,
+      line_minor: lineMinor ?? 0,
+      ...(code === null ? {} : { tax_code: code }),
+    });
+    lastWasItem = true;
   }
   if (truncated) warnings.push({ code: 'items_truncated' });
   // One line far above the others is a hint to check it, even when the total matches (M5 review, U11).
@@ -240,7 +325,9 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
     }
     return read.minor;
   };
-  const tax = side(output.tax, 'tax') ?? 0;
+  const taxGroups = readTaxRows(output.tax_summary ?? [], exponent, warnings);
+  const groupTax = taxGroups.reduce((n, g) => n + (g.tax_minor ?? 0), 0);
+  const tax = side(output.tax, 'tax') ?? (groupTax <= MAX_MINOR_AMOUNT ? groupTax : 0);
   const service = side(output.service, 'service') ?? 0;
   const tip = side(output.tip, 'tip') ?? 0;
   // A discount may be written as a negative number. Its size is what counts.
@@ -248,22 +335,44 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
   if (discountRead.kind === 'ok') discount += Math.abs(discountRead.minor);
   else if (discountRead.kind === 'invalid')
     warnings.push({ code: 'amount_invalid', field: 'discount' });
-  const total = side(output.total, 'total');
-  let taxIncluded: boolean | undefined =
-    typeof output.tax_included === 'boolean' ? output.tax_included : undefined;
+  const totalRead = side(output.total, 'total');
+  const itemCount = readCount(output.item_count ?? null);
+  const savingsRead = readAmount(output.savings, exponent);
+  const savings = savingsRead.kind === 'ok' ? Math.abs(savingsRead.minor) : null;
 
   if (items.length === 0) warnings.push({ code: 'no_items' });
+  // The sums decide whether the prices hold the tax, then the model (04 section 3.11).
+  const lines = items.reduce((n, item) => n + item.line_minor - (item.coupon_minor ?? 0), 0);
+  const base = lines + service + tip - discount;
+  const nets = taxGroups.every((g) => g.net_minor !== undefined)
+    ? taxGroups.map((g) => g.net_minor ?? 0)
+    : null;
+  const mode = inferTaxMode({
+    lines,
+    base,
+    tax,
+    total: totalRead,
+    groupNets: nets,
+    stated: output.tax_included,
+  });
+  const taxIncluded = mode.taxIncluded;
+  const total = mode.total;
+  if (mode.totalExcludesTax) warnings.push({ code: 'total_excludes_tax' });
+  if (taxGroups.length > 0) {
+    const { codes, inferred } = inferTaxCodes(items, taxGroups, taxIncluded === true);
+    for (const index of inferred) {
+      const code = codes[index];
+      const item = items[index];
+      if (code === null || code === undefined || item === undefined) continue;
+      items[index] = { ...item, tax_code: code };
+      warnings.push({ code: 'tax_code_inferred', index });
+    }
+  }
   if (total === null) {
     if (!warnings.some((w) => w.code === 'amount_invalid' && w.field === 'total')) {
       warnings.push({ code: 'total_missing' });
     }
   } else {
-    const base = items.reduce((n, item) => n + item.line_minor, 0) + service + tip - discount;
-    // The model may say whether prices contain the tax. When it does not, the sums decide.
-    if (taxIncluded === undefined && tax > 0) {
-      if (base === total) taxIncluded = true;
-      else if (base + tax === total) taxIncluded = false;
-    }
     const sum = taxIncluded === true ? base : base + tax;
     if (sum !== total) {
       // A hostile receipt can push the difference past the money range (M5 review, U10). The warning
@@ -287,8 +396,11 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
     tip_minor: tip,
     discount_minor: discount,
     total_minor: total,
+    ...(taxGroups.length > 0 ? { tax_groups: taxGroups } : {}),
+    ...(itemCount === null ? {} : { item_count: itemCount }),
+    ...(savings === null || savings > MAX_MINOR_AMOUNT ? {} : { savings_minor: savings }),
   });
-  return draft.success
-    ? { draft: draft.data, warnings: warnings.slice(0, SCAN_MAX_WARNINGS) }
-    : null;
+  if (!draft.success) return null;
+  warnings.push(...scanTaxWarnings(draft.data));
+  return { draft: draft.data, warnings: warnings.slice(0, SCAN_MAX_WARNINGS) };
 }
