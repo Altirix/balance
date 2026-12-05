@@ -118,6 +118,16 @@ function lowest(values: readonly (number | null)[]): number | null {
   return low;
 }
 
+/** Share of the narrower box that two boxes may share across and still sit side by side. */
+const SIDE_OVERLAP = 0.25;
+
+/** True when two boxes share more than a little of their width (one is over the other). */
+function overlapsAcross(a: OcrBox, b: OcrBox): boolean {
+  const shared = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const narrow = Math.min(a.x1 - a.x0, b.x1 - b.x0);
+  return shared > narrow * SIDE_OVERLAP;
+}
+
 /**
  * Builds the visual rows. When every line with text has a box, the lines are sorted by the middle
  * of their box (top to bottom) and a line joins the current row when the height they share is at
@@ -149,7 +159,10 @@ export function buildRows(source: readonly SourceLine[]): Row[] {
     if (anchor !== null) {
       const shared = Math.min(anchor.y1, box.y1) - Math.max(anchor.y0, box.y0);
       const lower = Math.min(anchor.y1 - anchor.y0, box.y1 - box.y0);
-      if (shared * 2 >= lower) {
+      // Two lines side by side are one row; two lines one over the other are two rows, also
+      // when their boxes share height (a sloped line has a tall box).
+      const beside = current.every((l) => !overlapsAcross(l.box as OcrBox, box));
+      if (shared * 2 >= lower && beside) {
         current.push(line);
         continue;
       }
