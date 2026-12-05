@@ -188,7 +188,7 @@ describe('capture and progress', () => {
     expect(await screen.findByRole('heading', { name: s.progress.title })).toBeVisible();
     await waitFor(() => expect(screen.getByText(s.progress.running)).toBeVisible());
     expect(scan).toHaveBeenCalledWith(
-      expect.objectContaining({ groupId: world.groupId, file, limits: ENABLED }),
+      expect.objectContaining({ groupId: world.groupId, files: [file], limits: ENABLED }),
     );
     expect(screen.getByRole('progressbar', { name: s.progress.label })).toBeInTheDocument();
     finish({ kind: 'done', draft: gbpDraft(), warnings: [] });
@@ -302,7 +302,9 @@ describe('the reader on the device', () => {
     await pickPhoto(file, 'device');
     expect(await screen.findByText(r.serverOffer)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: r.tryServer }));
-    await waitFor(() => expect(scan).toHaveBeenCalledWith(expect.objectContaining({ file })));
+    await waitFor(() =>
+      expect(scan).toHaveBeenCalledWith(expect.objectContaining({ files: [file] })),
+    );
     await waitFor(() => expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathServer));
     expect(screen.queryByText(r.serverOffer)).toBeNull();
   });
@@ -355,6 +357,8 @@ describe('messages for every refusal and failure', () => {
     [{ kind: 'quota', retryAfterSeconds: null, limit: null }, /Try again tomorrow/],
     [{ kind: 'busy', retryAfterSeconds: 15 }, /Try again in about 15 seconds/],
     [{ kind: 'too_large' }, s.failure.too_large.body],
+    [{ kind: 'photos_too_large' }, s.failure.photos_too_large.body],
+    [{ kind: 'too_many_photos' }, s.failure.too_many_photos.body],
     [{ kind: 'not_image' }, s.failure.not_image.body],
     [{ kind: 'timeout' }, s.failure.timeout.body],
     [{ kind: 'runtime_unavailable' }, s.failure.runtime_unavailable.body],

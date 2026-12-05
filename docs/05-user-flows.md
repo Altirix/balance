@@ -269,7 +269,7 @@ flowchart TD
   G --> H["Save expense with receipt attached"]
 ```
 
-The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server. There they are read by the operator's own GPU, or sent on to the Claude API of Anthropic when the operator chose that. Before the member sends, the app says which one. With the hosted runtime it also says that receipts can show personal details, such as part of a card number, and that reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
+The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server. There the operator's own GPU reads them. Or the server sends them on to the Claude API of Anthropic, when the operator chose that. Before the member sends, the app says which one. With the hosted runtime it also says two things. Receipts can show personal details, such as part of a card number. Reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
 #### g1. Scan and review
 

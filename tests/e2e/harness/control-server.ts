@@ -19,6 +19,16 @@ export interface ScanControl {
   failure?: string | null;
   /** Milliseconds that the fake runtime waits before it answers, to keep a job running. */
   delayMs?: number;
+  /** Who the status says reads the photos. Default `ollama`. */
+  provider?: 'ollama' | 'anthropic';
+  /** Photos that one scan takes, as the status says (1 to 12). Default 1. */
+  maxPhotos?: number;
+}
+
+/** What the fake runtime saw of one scan: only counts and types, never the picture. */
+export interface ScanCall {
+  mimes: string[];
+  sizes: number[];
 }
 
 /**
@@ -33,12 +43,16 @@ export interface ScanControl {
  *   POST /scan    body {"on": true, "answer": "<model text>", "failure": null, "delayMs": 0}
  *                 sets the fake scan runtime. The scan is OFF until a test turns it on, and
  *                 no real model is ever called. A body of {} changes nothing; {"on": false}
- *                 turns the scan off and clears the canned answer.
+ *                 turns the scan off and clears the canned answer. `provider` and `maxPhotos`
+ *                 change what the status says (the defaults are `ollama` and 1).
+ *   GET /scan     the photos of each scan that the fake runtime read since the scan was last
+ *                 set: {"calls": [{"mimes": [...], "sizes": [...]}]}.
  */
 export async function startControlServer(
   tick: (now: Date) => Promise<TickResult>,
   seedRates?: (days: Record<string, Record<string, string>>) => Promise<number>,
   setScan?: (control: ScanControl) => void,
+  scanCalls?: () => ScanCall[],
 ): Promise<{ server: Server; port: number }> {
   const server = createServer((req, res) => {
     void (async () => {
@@ -54,6 +68,11 @@ export async function startControlServer(
           const rows = await seedRates(days);
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ rows }));
+          return;
+        }
+        if (req.method === 'GET' && url.pathname === '/scan' && scanCalls !== undefined) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ calls: scanCalls() }));
           return;
         }
         if (req.method === 'POST' && url.pathname === '/scan' && setScan !== undefined) {

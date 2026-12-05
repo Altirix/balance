@@ -8,6 +8,7 @@ import { getScanStatus } from '../src/api/scan';
 import { prepareImage } from '../src/features/attachments/image';
 import type { CameraSource } from '../src/features/scan/camera/source';
 import { runOnDevice } from '../src/features/scan/ocr/run';
+import { runScan } from '../src/features/scan/run';
 import { runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
@@ -43,6 +44,10 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
 vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
   runOnDevice: vi.fn(),
+}));
+vi.mock('../src/features/scan/run', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
+  runScan: vi.fn(),
 }));
 vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
@@ -140,6 +145,42 @@ describe('entry', () => {
       expect(screen.getByRole('button', { name: cap.choose })).toBeVisible();
     },
   );
+});
+
+describe('guided capture for the server scan', () => {
+  it('hands its stills to the server as ordinary photos, and counts to the server limit', async () => {
+    vi.mocked(getScanStatus).mockResolvedValue({
+      enabled: true,
+      max_image_bytes: 2_097_152,
+      max_image_side: 4096,
+      scans_per_group_per_day: 20,
+      provider: 'anthropic',
+      max_photos: 5,
+      max_total_image_bytes: 8_000_000,
+    });
+    vi.mocked(runScan)
+      .mockReset()
+      .mockResolvedValue({ kind: 'done', draft: gbpDraft(), warnings: [] });
+    renderScan();
+    await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+    expect(screen.getByText(cap.cameraHintServer)).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: cap.camera }));
+    await waitFor(
+      () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),
+      WAIT,
+    );
+    expect(screen.getByTestId('camera-count')).toHaveTextContent(c.count(1, 5));
+    await userEvent.click(screen.getByRole('button', { name: c.done }));
+    await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
+    ).toBeVisible();
+    expect(stitch).not.toHaveBeenCalled();
+    expect(device).not.toHaveBeenCalled();
+    const files = vi.mocked(runScan).mock.calls[0]?.[0].files ?? [];
+    expect(files.map((f) => (f as File).name)).toEqual(['receipt-camera-1.jpg']);
+    expect((files[0] as File).type).toBe('image/jpeg');
+  }, 30_000);
 });
 
 describe('guided capture', () => {

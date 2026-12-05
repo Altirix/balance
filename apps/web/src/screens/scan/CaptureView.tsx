@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
+import type { ScanProvider } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
@@ -21,6 +22,10 @@ interface CaptureViewProps {
   camera: CameraEntry;
   /** True when the server scan is on and this device is online: then the member can choose. */
   serverAvailable: boolean;
+  /** Who reads a photo on the server. `anthropic`: the photos go on to a third party. */
+  provider?: ScanProvider;
+  /** Photos of one receipt that the server reads in one scan. 1 or absent: one photo. */
+  serverMaxPhotos?: number;
   mode: ScanMode;
   onModeChange: (mode: ScanMode) => void;
   reader: ReaderState;
@@ -34,6 +39,8 @@ interface CaptureViewProps {
 export function CaptureView({
   camera: cameraEntry,
   serverAvailable,
+  provider = 'ollama',
+  serverMaxPhotos = 1,
   mode,
   onModeChange,
   reader,
@@ -45,6 +52,10 @@ export function CaptureView({
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const active: ScanMode = serverAvailable ? mode : 'device';
+  const hosted = provider === 'anthropic';
+  // Reading on the server takes several photos when the server says so.
+  const manyOnServer = active === 'server' && serverMaxPhotos > 1;
+  const several = active === 'device' || manyOnServer;
   // On this device with no reader and no connection, a photo cannot be read.
   const blocked = active === 'device' && reader === 'missing' && !online;
 
@@ -90,7 +101,9 @@ export function CaptureView({
                   onChange={() => onModeChange('server')}
                 />
                 <span className="scan-choice__title">{c.modeServer}</span>{' '}
-                <span className="scan-choice__hint">{c.modeServerHint}</span>
+                <span className="scan-choice__hint">
+                  {hosted ? c.modeServerHintHosted : c.modeServerHint}
+                </span>
               </label>
             </div>
           </fieldset>
@@ -99,7 +112,7 @@ export function CaptureView({
           <Notice role="status">{c.readerOffline}</Notice>
         ) : (
           <>
-            {active === 'device' && cameraEntry.problem !== null ? (
+            {several && cameraEntry.problem !== null ? (
               <Notice role="alert">
                 {cameraEntry.problem === 'refused'
                   ? c.cameraRefused
@@ -108,7 +121,7 @@ export function CaptureView({
                     : c.cameraFailed}
               </Notice>
             ) : null}
-            {active === 'device' && cameraEntry.available ? (
+            {several && cameraEntry.available ? (
               <>
                 <button
                   type="button"
@@ -118,10 +131,12 @@ export function CaptureView({
                 >
                   {c.camera}
                 </button>
-                <p className="field__hint">{c.cameraHint}</p>
+                <p className="field__hint">
+                  {active === 'device' ? c.cameraHint : c.cameraHintServer}
+                </p>
               </>
             ) : null}
-            {active === 'device' && !cameraEntry.available && cameraEntry.problem === null ? (
+            {several && !cameraEntry.available && cameraEntry.problem === null ? (
               <p className="field__hint" data-testid="scan-camera-missing">
                 {c.cameraMissing}
               </p>
@@ -142,12 +157,16 @@ export function CaptureView({
             </button>
           </>
         )}
-        <p className="field__hint">{active === 'device' ? c.privacyDevice : c.privacy}</p>
+        <p className="field__hint" data-testid="scan-privacy">
+          {active === 'device' ? c.privacyDevice : hosted ? c.privacyHosted : c.privacy}
+        </p>
         {blocked ? null : (
           <p className="field__hint" data-testid="scan-stitch-tip">
             {active === 'device'
               ? `${c.longReceipt} ${t.scan.stitch.tip}`
-              : t.scan.stitch.serverOne}
+              : manyOnServer
+                ? t.scan.stitch.serverMany(serverMaxPhotos)
+                : t.scan.stitch.serverOne}
           </p>
         )}
         {active === 'device' && !blocked ? (
@@ -173,9 +192,9 @@ export function CaptureView({
           ref={gallery}
           type="file"
           accept="image/*"
-          multiple={active === 'device'}
+          multiple={several}
           hidden
-          aria-label={active === 'device' ? c.inputLabelMany : c.inputLabel}
+          aria-label={several ? c.inputLabelMany : c.inputLabel}
           data-testid="scan-file-input"
           onChange={picked}
         />

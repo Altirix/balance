@@ -25,7 +25,7 @@ import {
 } from '../../features/scan/stitch/photos';
 import { runStitch } from '../../features/scan/stitch/run';
 import { t } from '../../i18n';
-import { runScan, type ScanStage } from '../../features/scan/run';
+import { runScan, scanMaxPhotos, type ScanStage } from '../../features/scan/run';
 import {
   emptyReview,
   reviewFromScan,
@@ -55,6 +55,8 @@ type Phase =
       share: number | null;
       /** Which photo of several is being read, or null. */
       photo: { index: number; count: number } | null;
+      /** Photos of this scan on the server path, when there are several. */
+      photos?: number;
     }
   | { kind: 'failed'; failure: ScanFailure; path: ScanMode }
   | { kind: 'review' };
@@ -104,6 +106,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const online = syncInputs.use().online;
   const reader = useReaderState();
   const serverAvailable = limits !== null;
+  // Photos of one receipt that the server reads in one scan. 1 keeps the one photo path.
+  const serverMax = limits === null ? 1 : scanMaxPhotos(limits);
+  const hosted = limits?.provider === 'anthropic';
   const [mode, setMode] = useState<ScanMode>('device');
   // The last picked photo stays in memory, so "Try the server instead" needs no new pick.
   const [lastFile, setLastFile] = useState<File | null>(null);
@@ -191,7 +196,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       void runScan({
         groupId,
         auth,
-        file,
+        files: [file],
         limits,
         signal: controller.signal,
         onStage: (stage) => {
@@ -280,10 +285,96 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     });
   };
 
+  /**
+   * Sends the photos of the list to the server in one scan, in the order of the list. The scan
+   * keeps no photo on the server, so every change of the list sends all of them again. A cancel or
+   * a failure with a review on screen goes back to that review as it was.
+   */
+  const sendToServer = (next: PhotoList, dropped = 0) => {
+    if (limits === null) {
+      const failure: ScanFailure = { kind: online ? 'unavailable' : 'offline' };
+      if (review !== null && phase.kind === 'review') setStitchNotice(failureSentence(failure));
+      else setPhase({ kind: 'failed', failure, path: 'server' });
+      return;
+    }
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    const previous = { list, review };
+    before.current = previous;
+    setLastFile(null);
+    setStitchNotice(null);
+    setList(next);
+    const count = next.photos.length;
+    const working = (stage: ScanStage) =>
+      setPhase({ kind: 'working', path: 'server', stage, share: null, photo: null, photos: count });
+    working('preparing');
+    void runScan({
+      groupId,
+      auth,
+      files: next.photos.map((p) => p.file),
+      limits,
+      signal: controller.signal,
+      onStage: (stage) => {
+        if (!controller.signal.aborted) working(stage);
+      },
+    }).then((outcome) => {
+      if (abort.current !== controller) return;
+      abort.current = null;
+      if (outcome.kind === 'cancelled') return;
+      if (outcome.kind === 'failed') {
+        if (previous.review === null) {
+          setPhase({ kind: 'failed', failure: outcome.failure, path: 'server' });
+          return;
+        }
+        // The review stays as it was; the reason shows above the photos.
+        setList(previous.list);
+        setStitchNotice(failureSentence(outcome.failure));
+        setPhase({ kind: 'review' });
+        return;
+      }
+      const made: ReviewState = {
+        ...reviewFromScan(outcome.draft, outcome.warnings, defaultsFor(ctx, false)),
+        serverPhotos: count,
+      };
+      // What the member typed about the expense stays; the lines are the new reading.
+      const old = previous.review;
+      const state =
+        old === null
+          ? made
+          : {
+              ...made,
+              title: old.title,
+              date: old.date,
+              categoryId: old.categoryId,
+              payerId: old.payerId,
+            };
+      const [only] = next.photos;
+      startReview(state, count === 1 && only !== undefined ? only.file : null);
+      // Never silent: say when photos were left out or made smaller.
+      const notes = [
+        dropped > 0 ? t.scan.stitch.limitDropped(count, serverMax) : null,
+        outcome.shrunk === true ? t.scan.stitch.shrunk : null,
+      ].filter((n): n is string => n !== null);
+      setStitchNotice(notes.length > 0 ? notes.join(' ') : null);
+    });
+  };
+
+  /** Photos from the gallery or the guided camera, read on the server. */
+  const readOnServer = (files: File[]) => {
+    const { list: first, dropped } = addPhotos(emptyPhotoList, files, serverMax);
+    before.current = null;
+    sendToServer(first, dropped);
+  };
+
   const onPick = (files: File[]) => {
     const path = serverAvailable ? mode : 'device';
     if (path === 'server') {
-      // Reading on the server takes one photo.
+      if (serverMax > 1) {
+        readOnServer(files);
+        return;
+      }
+      // This server reads one photo.
       setList(emptyPhotoList);
       const [file] = files;
       if (file !== undefined) scanFile(file, 'server');
@@ -325,7 +416,12 @@ function ScanFlow({ ctx, auth }: FlowProps) {
 
   const tryServer =
     serverAvailable && lastFile !== null && list.photos.length <= 1
-      ? () => scanFile(lastFile, 'server')
+      ? () => {
+          // A server that reads several photos keeps the photo in the list, so "Add another
+          // photo" works on the new draft.
+          if (serverMax > 1 && list.photos.length === 1) sendToServer(list);
+          else scanFile(lastFile, 'server');
+        }
       : undefined;
 
   const byHand = () => startReview(emptyReview(defaultsFor(ctx, true)), null);
@@ -349,6 +445,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         path={phase.path}
         share={phase.share}
         photo={phase.photo}
+        photos={phase.photos ?? 1}
+        provider={limits?.provider ?? 'ollama'}
         onCancel={onCancel}
       />
     );
@@ -364,10 +462,13 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         onByHand={byHand}
         onBack={back}
         onServer={phase.path === 'device' ? tryServer : undefined}
+        hosted={hosted}
       />
     );
   }
   if (phase.kind === 'review' && review !== null) {
+    // A change of the photos reads the receipt again, on the path that made the draft.
+    const change = review.source === 'server' ? sendToServer : stitch;
     return (
       <ReviewView
         ctx={ctx}
@@ -377,23 +478,27 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         restored={restored !== null && photo === null && review.scanned && list.photos.length === 0}
         onStartOver={startOver}
         onTryServer={tryServer}
+        hosted={hosted}
         photos={
-          review.source === 'device' && list.photos.length > 0 ? (
+          (review.source === 'device' || (review.source === 'server' && serverMax > 1)) &&
+          list.photos.length > 0 ? (
             <PhotosPanel
               photos={list.photos}
               thumbs={thumbs}
-              max={SCAN_MAX_PHOTOS}
+              max={review.source === 'server' ? serverMax : SCAN_MAX_PHOTOS}
               edited={fresh.current !== null && linesPrint(review) !== fresh.current}
               notice={stitchNotice}
+              {...(review.source === 'server' ? { server: { hosted } } : {})}
               onAdd={(files) => {
-                const { list: next, dropped } = addPhotos(list, files, SCAN_MAX_PHOTOS);
-                if (next.photos.length > list.photos.length) stitch(next, dropped);
+                const cap = review.source === 'server' ? serverMax : SCAN_MAX_PHOTOS;
+                const { list: next, dropped } = addPhotos(list, files, cap);
+                if (next.photos.length > list.photos.length) change(next, dropped);
               }}
-              onRetake={(id, file) => stitch(retakePhoto(list, id, file))}
+              onRetake={(id, file) => change(retakePhoto(list, id, file))}
               onRemove={(id) => {
                 const next = removePhoto(list, id);
                 if (next.photos.length === 0) startOver();
-                else stitch(next);
+                else change(next);
               }}
             />
           ) : null
@@ -404,10 +509,10 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   if (phase.kind === 'camera') {
     return (
       <CameraView
-        max={SCAN_MAX_PHOTOS}
+        max={serverAvailable && mode === 'server' ? serverMax : SCAN_MAX_PHOTOS}
         onDone={(files) => {
           setCameraProblem(null);
-          readOnDevice(files);
+          onPick(files);
         }}
         onCancel={() => setPhase({ kind: 'capture' })}
         onUnavailable={(code) => {
@@ -428,6 +533,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         },
       }}
       serverAvailable={serverAvailable}
+      provider={limits?.provider ?? 'ollama'}
+      serverMaxPhotos={serverMax}
       mode={mode}
       onModeChange={setMode}
       reader={reader}

@@ -25,15 +25,19 @@ import {
   streamSettings,
   type Database,
   type ScanRuntime,
+  type ScanService,
 } from '@balance/api';
 import { createFoldingStateLoader, createObjectStorage } from '@balance/api/store';
 import { runTick, silentLog } from '../../../apps/worker/src/index.ts';
 import { upsertSnapshots } from '../../../apps/worker/src/rates/index.ts';
-import { startControlServer, type ScanControl } from './control-server.ts';
+import { startControlServer, type ScanCall, type ScanControl } from './control-server.ts';
 import { listenFetchApp } from './node-adapter.ts';
 import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
 import { readCaddyHeaders } from './security-headers.ts';
 import { startStaticServer } from './static-server.ts';
+
+/** Most photos of one scan in the schema (`SCAN_MAX_PHOTOS`). The harness has no schema import. */
+const MOST_PHOTOS = 12;
 
 /** A model answer with no receipt in it: what the fake runtime says until a test sets another. */
 const EMPTY_SCAN_ANSWER =
@@ -45,9 +49,21 @@ const EMPTY_SCAN_ANSWER =
  * `GET /v1/scan/status` says `enabled: false` in every other test.
  */
 function createFakeScan() {
-  const state: Required<ScanControl> = { on: false, answer: null, failure: null, delayMs: 0 };
+  const idle = {
+    answer: null,
+    failure: null,
+    delayMs: 0,
+    provider: 'ollama',
+    maxPhotos: 1,
+  } as const;
+  const state: Required<ScanControl> = { on: false, ...idle };
+  const calls: ScanCall[] = [];
   const runtime: ScanRuntime = {
-    async infer(_image, signal) {
+    // The runtime takes as many photos as the shared cap. The wrapper of the service reports the
+    // number a test chose, so the route enforces it.
+    maxPhotos: MOST_PHOTOS,
+    async infer(images, signal) {
+      calls.push({ mimes: images.map((i) => i.mime), sizes: images.map((i) => i.bytes.length) });
       if (state.delayMs > 0) {
         await new Promise<void>((ok, fail) => {
           const timer = setTimeout(ok, state.delayMs);
@@ -66,12 +82,20 @@ function createFakeScan() {
     },
   };
   const set = (control: ScanControl): void => {
-    if (control.on === false) Object.assign(state, { answer: null, failure: null, delayMs: 0 });
+    if (control.on === false) Object.assign(state, idle);
+    if (control.on !== undefined) calls.length = 0;
     for (const [key, value] of Object.entries(control)) {
       if (value !== undefined) (state as Record<string, unknown>)[key] = value;
     }
   };
-  return { runtime, enabled: () => state.on, set };
+  return {
+    runtime,
+    enabled: () => state.on,
+    provider: () => state.provider,
+    maxPhotos: () => Math.max(1, Math.min(state.maxPhotos, MOST_PHOTOS)),
+    calls: () => [...calls],
+    set,
+  };
 }
 
 async function main(): Promise<void> {
@@ -88,13 +112,19 @@ async function main(): Promise<void> {
     listener: createSourceHeadListener(client),
   });
   const fakeScan = createFakeScan();
-  const scan = createScanService({
+  const realScan = createScanService({
     runtime: fakeScan.runtime,
     settings: { timeoutMs: 15_000, concurrency: 1, queueLength: 4 },
     limits: limits.scan,
     maxTrackedKeys: limits.rate.maxTrackedKeys,
     enabled: fakeScan.enabled,
   });
+  // What the status says, and the photo count the route allows, follow the test's control.
+  const scan: ScanService = {
+    ...realScan,
+    provider: fakeScan.provider,
+    maxPhotos: fakeScan.maxPhotos,
+  };
   const app = createApp({
     config: { maxBodyBytes: 1_048_576, version: 'e2e' },
     limits,
@@ -121,6 +151,7 @@ async function main(): Promise<void> {
         new Date(),
       ),
     fakeScan.set,
+    fakeScan.calls,
   );
 
   const headers = readCaddyHeaders(SECURITY_HEADERS_FILE);

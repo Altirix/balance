@@ -13,12 +13,16 @@ export const scan = {
     choose: 'Choose a photo',
     byHand: 'Enter the items by hand',
     privacy: 'The photo is read by the server of this app. The server does not keep it.',
+    privacyHosted:
+      "Your photos go to the server of this group. From there they go to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. Reading on this device keeps the photos on your phone.",
     privacyDevice: 'The photo is read on this device. It is not sent anywhere.',
     modeLegend: 'How should we read the receipt?',
     modeDevice: 'Read on this device',
     modeDeviceHint: 'Private. Works offline once the reader is on this device.',
     modeServer: 'Read on the server (better with hard receipts)',
     modeServerHint: 'The photo goes to the server of this app. The server does not keep it.',
+    modeServerHintHosted:
+      "The photos go to the server of this group, and from there to Anthropic's Claude API.",
     readerReady: 'The reader is on this device.',
     readerDownload: (mb: number) => `Getting the reader ready, about ${mb} MB, once.`,
     readerOffline:
@@ -32,6 +36,8 @@ export const scan = {
     camera: 'Scan with camera',
     cameraHint:
       'The camera guides you down a long receipt and takes the photos by itself. They stay on this device.',
+    cameraHintServer:
+      'The camera guides you down a long receipt and takes the photos by itself. They are sent when you read the receipt.',
     cameraMissing:
       'This browser cannot open the camera from the app. Take a photo or choose one instead.',
     cameraRefused:
@@ -104,7 +110,11 @@ export const scan = {
       percent === null
         ? 'Reading the receipt on this device'
         : `Reading the receipt on this device (${percent}%)`,
+    preparingMany: (n: number) => `Preparing ${n} photos`,
+    uploadingMany: (n: number) => `Sending ${n} photos`,
     note: 'This can take up to a minute. Keep this screen open.',
+    noteHosted:
+      "The photos are sent to the server and on to Anthropic's Claude API. This can take up to a minute. Keep this screen open.",
     noteDevice:
       'This can take up to two minutes. The photo stays on this device. Keep this screen open.',
     cancel: 'Cancel',
@@ -114,6 +124,15 @@ export const scan = {
   stitch: {
     tip: 'Overlap each photo with the last by a few lines. Any order works.',
     serverOne: 'Reading on the server takes one photo. Read on this device to join several photos.',
+    serverMany: (max: number) =>
+      `Long receipt? Reading on the server takes up to ${max} photos of one receipt. Choose them all at once, or add more after the first. Start at the top of the receipt and overlap each photo with the last by a few lines.`,
+    serverPhotos: (n: number) => `${n} photos`,
+    serverResend: (hosted: boolean) =>
+      hosted
+        ? "Adding, retaking, or removing a photo sends all the photos again, to the server and on to Anthropic's Claude API. It counts as another scan."
+        : 'Adding, retaking, or removing a photo sends all the photos to the server again. It counts as another scan.',
+    shrunk:
+      'The photos were too big for this server together, so we made them smaller before sending.',
     heading: 'Photos of this receipt',
     summary: (photos: number, items: number) =>
       `${photos} ${photos === 1 ? 'photo' : 'photos'}, ${items} ${items === 1 ? 'item' : 'items'}`,
@@ -142,6 +161,8 @@ export const scan = {
     tryAgain: 'Try again',
     byHand: 'Enter the items by hand',
     tryServer: 'Try the server instead',
+    tryServerHintHosted:
+      "The server sends the photo on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number.",
     back: 'Back to add expense',
     quota: {
       title: 'No scans left for today',
@@ -156,6 +177,14 @@ export const scan = {
     too_large: {
       title: 'The photo is too big',
       body: 'The photo is too big for the scan, even after we made it smaller. Take it again a little further away, or enter the items by hand.',
+    },
+    photos_too_large: {
+      title: 'The photos are too big together',
+      body: 'The photos are too big for this server, even after we made them smaller. Remove a photo, or read the receipt on this device. You can also enter the items by hand.',
+    },
+    too_many_photos: {
+      title: 'Too many photos',
+      body: 'This server reads fewer photos than you chose. Remove a photo and try again, or read the receipt on this device. You can also enter the items by hand.',
     },
     not_image: {
       title: 'We cannot read this file',
@@ -228,12 +257,15 @@ export const scan = {
       'We read this on this device. The photo was not sent anywhere. Check every line against the receipt and fix what is wrong.',
     pathDevice: 'Read on this device',
     pathServer: 'Read on the server',
+    pathServerHosted: "Read by Anthropic's Claude API, through the server",
     checkTitle: 'Check these lines',
     checkHint: 'The reader was not sure about these lines of the receipt:',
     serverOffer: 'This photo was hard to read. The server may read it better.',
     tryServer: 'Try the server instead',
     tryServerHint:
       'The photo goes to the server of this app, which does not keep it. This replaces the draft.',
+    tryServerHintHosted:
+      "The photo goes to the server of this group and from there to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. This replaces the draft. Reading on this device keeps the photo on your phone.",
     introHand: 'Enter each line of the receipt. Next you choose who had what.',
     startOver: 'Start over',
     startOverHint: 'Throw this draft away and go back to add expense.',
