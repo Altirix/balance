@@ -15,9 +15,22 @@ export const CSV_QUOTE = '"';
 /**
  * First characters that make a spreadsheet read a text cell as a formula (CSV injection, docs/02
  * section 8): `=`, `+`, `-`, `@`, tab, and carriage return. A text cell that starts with one of
- * them gets `CSV_GUARD_PREFIX` in front. Amount cells are exempt: the builder formats them.
+ * them gets `CSV_GUARD_PREFIX` in front. The full-width forms (U+FF1D, U+FF0B, U+FF0D, U+FF20)
+ * are guarded as defence in depth (security review T11). Amount cells are exempt: the builder
+ * formats them.
  */
-export const CSV_FORMULA_STARTS: readonly string[] = ['=', '+', '-', '@', '\t', '\r'];
+export const CSV_FORMULA_STARTS: readonly string[] = [
+  '=',
+  '+',
+  '-',
+  '@',
+  '\t',
+  '\r',
+  '\uFF1D',
+  '\uFF0B',
+  '\uFF0D',
+  '\uFF20',
+];
 
 /** Put in front of a text cell that starts with a formula character. */
 export const CSV_GUARD_PREFIX = "'";

@@ -57,6 +57,14 @@ describe('csv cells', () => {
     expect(guardText('')).toBe('');
   });
 
+  it('guards the full-width formula starts (security review T11)', () => {
+    for (const start of ['\uFF1D', '\uFF0B', '\uFF0D', '\uFF20']) {
+      expect(guardText(`${start}1+1`)).toBe(`'${start}1+1`);
+      expect(csvField(`${start}cmd`)).toBe(`'${start}cmd`);
+    }
+    expect(guardText('a\uFF1D1')).toBe('a\uFF1D1');
+  });
+
   it('doubles quotes and quotes cells with a comma, a quote, or a line break', () => {
     expect(csvField('say "hi"')).toBe('"say ""hi"""');
     expect(csvField('a,b')).toBe('"a,b"');

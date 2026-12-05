@@ -35,6 +35,12 @@ const handles = {
     invalid: 'This is not a valid value. Enter the name only, not a link.',
     iban: 'This IBAN is not valid. Check the digits.',
   },
+  /** Shown when a member edits the details of another member (security review T2). */
+  otherWarning: (name: string) => `You are changing the payment details of ${name}.`,
+  otherHint: 'Money is sent to these details. Only change them if this member asked you to.',
+  otherQuestion: (name: string) => `Save these changes to the payment details of ${name}?`,
+  otherConfirm: 'Yes, change them',
+  otherCancel: 'Cancel',
   save: 'Save payment details',
   saved: 'Payment details saved.',
   saveFailed: 'The details were not saved. Try again.',
@@ -54,6 +60,10 @@ const screen = {
   waysTitle: (name: string) => `Pay ${name} with`,
   noHandles: (name: string) =>
     `${name} has not saved payment details. Pay in another way, then mark it as paid.`,
+  handlesChangedLabel: 'Check first.',
+  handlesChanged: (author: string, date: string, payee: string) =>
+    `Payment details changed by ${author} on ${date}. Check them with ${payee} before you pay.`,
+  handlesChangedUnknown: 'a member',
   open: (provider: string) => `Pay with ${provider}`,
   openHint: (provider: string) => `Opens ${provider} in a new tab.`,
   copy: 'Copy',
