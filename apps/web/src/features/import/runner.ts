@@ -1,4 +1,5 @@
-import type { ImportPlan, SplitwiseFile } from '@balance/core';
+import type { ImportPlan } from '@balance/core';
+import type { ImportFile, SourceId } from './source';
 import {
   handleRequest,
   type ParseOutput,
@@ -11,8 +12,8 @@ import {
 /** Parse and plan, wherever they run. */
 export interface ImportRunner {
   /** Reads the file bytes. The bytes are copied out of the caller; the caller keeps its own. */
-  parse(bytes: Uint8Array): Promise<ParseOutput>;
-  plan(file: SplitwiseFile, input: PlanInput): Promise<ImportPlan>;
+  parse(bytes: Uint8Array, source?: SourceId): Promise<ParseOutput>;
+  plan(file: ImportFile, input: PlanInput): Promise<ImportPlan>;
   /** Stops the worker. A runner is not used after this. */
   dispose(): void;
 }
@@ -38,9 +39,9 @@ function inlineRunner(): ImportRunner {
     return handleRequest({ ...request, id: (ids += 1) } as WorkerRequest);
   };
   return {
-    async parse(bytes) {
+    async parse(bytes, source) {
       const copy = bytes.slice().buffer;
-      const response = await run({ kind: 'parse', bytes: copy });
+      const response = await run({ kind: 'parse', bytes: copy, ...(source ? { source } : {}) });
       if (response.kind !== 'parse') throw new RunnerError();
       return response.output;
     },
@@ -99,12 +100,12 @@ function workerRunner(): ImportRunner {
   }
 
   return {
-    async parse(bytes) {
+    async parse(bytes, source) {
       const copy = bytes.slice().buffer;
-      const answer = ask({ kind: 'parse', bytes: copy }, [copy]);
+      const answer = ask({ kind: 'parse', bytes: copy, ...(source ? { source } : {}) }, [copy]);
       const response = answer === null ? null : await answer;
       if (response?.kind === 'parse') return response.output;
-      return fallback.parse(bytes);
+      return fallback.parse(bytes, source);
     },
     async plan(file, input) {
       const answer = ask({ kind: 'plan', file, input }, []);

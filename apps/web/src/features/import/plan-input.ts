@@ -1,5 +1,6 @@
 import type { ExistingMember, MemberMapping, ProjectionState } from '@balance/core';
 import type { PlanInput } from './compute';
+import type { SourceId } from './source';
 
 /** Members of the group for the mapping step, in the order the roster shows them. */
 export function existingMembersOf(state: ProjectionState): ExistingMember[] {
@@ -22,6 +23,8 @@ export function planInputFor(args: {
   readonly mapping: readonly MemberMapping[];
   readonly rates: Readonly<Record<string, string>>;
   readonly fileSha256: string;
+  readonly source?: SourceId;
+  readonly useFileRates?: boolean;
   readonly now?: Date;
 }): PlanInput {
   return {
@@ -34,5 +37,7 @@ export function planInputFor(args: {
     mapping: args.mapping,
     rates: args.rates,
     fileSha256: args.fileSha256,
+    ...(args.source === undefined ? {} : { source: args.source }),
+    ...(args.useFileRates === undefined ? {} : { useFileRates: args.useFileRates }),
   };
 }

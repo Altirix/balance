@@ -1,25 +1,13 @@
-import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
-import { addExpense, expectBalances, openTab, readBalances, startFlat } from '../support/app.ts';
+import {
+  addExpense,
+  downloadFile as download,
+  expectBalances,
+  openExport,
+  openTab,
+  readBalances,
+  startFlat,
+} from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
-
-/** Opens Settings, then the export screen. */
-async function openExport(page: Page): Promise<void> {
-  await openTab(page, 'More');
-  await page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await page.getByRole('link', { name: 'Export and import' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Export and import' })).toBeVisible();
-}
-
-/** Clicks a download button and returns the file name and text. */
-async function download(page: Page, button: string): Promise<{ name: string; text: string }> {
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: button }).click(),
-  ]);
-  const path = await file.path();
-  return { name: file.suggestedFilename(), text: await readFile(path, 'utf8') };
-}
 
 test('CSV download, then a JSON copy restores into a new group with the same balances', async ({
   newDevice,

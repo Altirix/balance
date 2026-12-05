@@ -1,12 +1,12 @@
-import type { ExistingMember, MemberMapping, SplitwiseFile } from '@balance/core';
-import { columnIsEmpty, duplicateColumns } from '../../features/import';
+import type { ExistingMember, MemberMapping } from '@balance/core';
+import { columnIsEmpty, duplicateColumns, type ImportFile } from '../../features/import';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
 
 const s = t.splitwise.members;
 
 interface Props {
-  file: SplitwiseFile;
+  file: ImportFile;
   mapping: readonly MemberMapping[];
   existing: readonly ExistingMember[];
   onChange: (index: number, mapping: MemberMapping) => void;

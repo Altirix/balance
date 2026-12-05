@@ -1,7 +1,10 @@
 import type { Page } from '@playwright/test';
 import {
+  addDays,
   expectBalances,
-  expenseRow,
+  fillForeignExpense as addForeignExpense,
+  londonToday,
+  saveExpense,
   openTab,
   readBalances,
   serverLog,
@@ -9,39 +12,6 @@ import {
   syncByReload,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
-
-/** Today in Europe/London as `YYYY-MM-DD` (the zone of the test phones and of the group). */
-function londonToday(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
-}
-
-function addDays(date: string, k: number): string {
-  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day + k)).toISOString().slice(0, 10);
-}
-
-/** Opens Add expense, picks a currency, fills the form, and saves. */
-async function addForeignExpense(
-  page: Page,
-  input: { title: string; amount: string; currency: string },
-): Promise<void> {
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
-  await page.getByRole('button', { name: /^Currency: / }).click();
-  await page.getByRole('combobox', { name: 'Search currencies' }).fill(input.currency);
-  await page.getByRole('option', { name: new RegExp(`${input.currency},`) }).click();
-  await page.getByLabel('Amount', { exact: true }).fill(input.amount);
-  await page.getByLabel('Description').fill(input.title);
-}
-
-async function saveExpense(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'Save expense' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
-  await expect(expenseRow(page, title)).toBeVisible();
-}
 
 /**
  * Pretend that 15 minutes have passed: the rate cache waits that long to refresh while a

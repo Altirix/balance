@@ -29,7 +29,13 @@ import { fixtureBytes, fixtureText, parsed, planOf, seedWorld } from './import-s
 
 function loaded(name: string, mapping: WizardState['mapping'], needed: string[]): WizardState {
   const file = parsed(fixtureText(name));
-  const entry: LoadedFile = { name: `${name}.csv`, size: 1, sha256: 'b'.repeat(64), file };
+  const entry: LoadedFile = {
+    name: `${name}.csv`,
+    size: 1,
+    sha256: 'b'.repeat(64),
+    file,
+    source: 'splitwise',
+  };
   return reducer(START, { type: 'loaded', loaded: entry, mapping, needed });
 }
 

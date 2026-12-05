@@ -17,6 +17,23 @@ import { makeDevice, makeWorld, type World } from './sync/support';
 
 const FIXTURES = resolve(import.meta.dirname, '../../../tests/fixtures/splitwise');
 
+const SETTLEUP_FIXTURES = resolve(import.meta.dirname, '../../../tests/fixtures/settleup');
+
+/** Text of a Settle Up fixture file. */
+export function settleUpText(name: string): string {
+  return readFileSync(resolve(SETTLEUP_FIXTURES, `${name}.csv`), 'utf8');
+}
+
+/** Bytes of a Settle Up fixture file. */
+export function settleUpBytes(name: string): Uint8Array {
+  return new Uint8Array(readFileSync(resolve(SETTLEUP_FIXTURES, `${name}.csv`)));
+}
+
+/** A `File` of a Settle Up fixture, for the file picker. */
+export function settleUpFile(name: string): File {
+  return new File([settleUpBytes(name) as BlobPart], `${name}.csv`, { type: 'text/csv' });
+}
+
 /** Text of a Splitwise fixture file. */
 export function fixtureText(name: string): string {
   return readFileSync(resolve(FIXTURES, `${name}.csv`), 'utf8');

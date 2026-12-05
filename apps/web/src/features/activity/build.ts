@@ -229,7 +229,7 @@ function describe(
       return out(s.attachmentRemoved(who, owner), []);
     }
     case 'import.committed':
-      return out(s.importCommitted(who), []);
+      return out(s.importCommitted(who, e.payload.source), []);
     case 'entity.rolled_back':
       return out(
         restoredDate === null
@@ -494,7 +494,7 @@ function groupItems(
           merged(
             group.items,
             author,
-            a.sentences.importCommitted(author),
+            a.sentences.importCommitted(author, ctx.state.batches[batch]?.data?.source),
             importLines(group.items),
             batchUndo(ctx.state, batch),
           ),

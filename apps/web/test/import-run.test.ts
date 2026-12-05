@@ -35,6 +35,9 @@ function network(w: World) {
     pushes: 0,
   };
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    // The room check reads the group first. The fake server has no such route: the app falls back.
+    if (String(input).endsWith(`/v1/groups/${w.groupId}`))
+      return new Response('{}', { status: 404 });
     if ((init?.method ?? 'GET') === 'POST') {
       const body = String(init?.body);
       const blocked =

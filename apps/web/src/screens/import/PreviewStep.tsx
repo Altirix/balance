@@ -3,11 +3,15 @@ import type {
   CurrencyCheck,
   ImportIssue,
   ImportPlan,
-  SplitwiseFile,
   BlockerCode,
   WarningCode,
 } from '@balance/core';
-import { PREVIEW_LIST_LIMIT, type ImportRunner, type PlanInput } from '../../features/import';
+import {
+  PREVIEW_LIST_LIMIT,
+  type ImportFile,
+  type ImportRunner,
+  type PlanInput,
+} from '../../features/import';
 import { formatSigned } from '../../features/settlements/money';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
@@ -16,7 +20,7 @@ const s = t.splitwise.preview;
 
 interface Props {
   runner: ImportRunner;
-  file: SplitwiseFile;
+  file: ImportFile;
   /** Inputs of the plan. A new object means a new plan. */
   input: PlanInput | null;
   baseCurrency: string;
@@ -66,10 +70,21 @@ export function PreviewStep({ runner, file, input, baseCurrency, onPlan, plan }:
           {s.working}
         </p>
       ) : (
-        <PlanView plan={plan} baseCurrency={baseCurrency} />
+        <PlanView plan={plan} baseCurrency={baseCurrency} source={input?.source ?? 'splitwise'} />
       )}
     </section>
   );
+}
+
+/**
+ * Text of one issue. Settle Up warnings have English texts of their own in the strings file. The
+ * receipt count comes from the fixed message of the importer (`<n> rows have a receipt link`).
+ */
+function issueText(issue: ImportIssue<BlockerCode | WarningCode>): string {
+  if (issue.code === 'RECEIPTS_NOT_IMPORTED') {
+    return s.receiptsNotImported(Number(/^(\d+) /.exec(issue.message)?.[1] ?? 0));
+  }
+  return s.warningText[issue.code] ?? issue.message;
 }
 
 function IssueList({
@@ -96,7 +111,7 @@ function IssueList({
             {issue.line === null ? null : (
               <strong className="import__line">{s.line(issue.line, issue.column)}: </strong>
             )}
-            <span>{issue.message}</span>
+            <span>{issueText(issue)}</span>
           </li>
         ))}
       </ul>
@@ -119,7 +134,15 @@ function MatchMark({ ok, noTotal }: { ok: boolean; noTotal: boolean }) {
   );
 }
 
-function CurrencyTable({ check, baseCurrency }: { check: CurrencyCheck; baseCurrency: string }) {
+function CurrencyTable({
+  check,
+  baseCurrency,
+  fromRows,
+}: {
+  check: CurrencyCheck;
+  baseCurrency: string;
+  fromRows: boolean;
+}) {
   const headingId = `import-currency-${check.currency}`;
   return (
     <section aria-labelledby={headingId} className="stack">
@@ -132,7 +155,7 @@ function CurrencyTable({ check, baseCurrency }: { check: CurrencyCheck; baseCurr
           <tr>
             <th scope="col">{s.colMember}</th>
             <th scope="col" className="import__num">
-              {s.colTotalRow}
+              {fromRows ? s.colRowsBalance : s.colTotalRow}
             </th>
             <th scope="col" className="import__num">
               {s.colImported}
@@ -147,11 +170,15 @@ function CurrencyTable({ check, baseCurrency }: { check: CurrencyCheck; baseCurr
                 {m.name}
               </th>
               <td className="import__num">
-                {m.totalRow === null ? '-' : formatSigned(m.totalRow, check.currency)}
+                {fromRows
+                  ? formatSigned(m.columnSum, check.currency)
+                  : m.totalRow === null
+                    ? '-'
+                    : formatSigned(m.totalRow, check.currency)}
               </td>
               <td className="import__num">{formatSigned(m.imported, check.currency)}</td>
               <td>
-                <MatchMark ok={m.matches} noTotal={m.totalRow === null} />
+                <MatchMark ok={m.matches} noTotal={!fromRows && m.totalRow === null} />
               </td>
             </tr>
           ))}
@@ -162,7 +189,15 @@ function CurrencyTable({ check, baseCurrency }: { check: CurrencyCheck; baseCurr
   );
 }
 
-function PlanView({ plan, baseCurrency }: { plan: ImportPlan; baseCurrency: string }) {
+function PlanView({
+  plan,
+  baseCurrency,
+  source,
+}: {
+  plan: ImportPlan;
+  baseCurrency: string;
+  source: string;
+}) {
   const c = plan.counts;
   const counts: [string, number][] = [
     [s.rows, c.rows],
@@ -252,7 +287,12 @@ function PlanView({ plan, baseCurrency }: { plan: ImportPlan; baseCurrency: stri
         <h3 id="import-balances">{s.balanceTitle}</h3>
         <p className="field__hint">{s.balanceAbout}</p>
         {plan.currencies.map((check) => (
-          <CurrencyTable key={check.currency} check={check} baseCurrency={baseCurrency} />
+          <CurrencyTable
+            key={check.currency}
+            check={check}
+            baseCurrency={baseCurrency}
+            fromRows={source === 'settleup'}
+          />
         ))}
       </section>
 

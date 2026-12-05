@@ -93,7 +93,7 @@ describe('JSON export and batches without a commit', () => {
   it('leaves out the events of open and cancelled batches, and keeps the committed one', () => {
     const b = build();
     const file = buildExportFile({ confirmed: b.log.events, pending: [], now: NOW });
-    const ids = new Set(file.events.map((e) => e.id));
+    const ids = new Set<string>(file.events.map((e) => e.id));
     for (const id of b.hidden) expect(ids.has(id)).toBe(false);
     expect(file.events.some((e) => e.type === 'batch.rolled_back')).toBe(false);
     expect(file.events.filter((e) => e.type === 'import.committed')).toHaveLength(1);

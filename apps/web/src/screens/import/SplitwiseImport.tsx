@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ImportPlan } from '@balance/core';
-import { suggestMemberMapping, requiredRates } from '@balance/core';
+import { suggestMemberMapping } from '@balance/core';
 import { getDeviceId } from '../../db/identity';
 import { getDb } from '../../db/schema';
 import {
@@ -14,6 +14,7 @@ import {
   loadJob,
   planInputFor,
   reducer,
+  sourceFor,
   SETTINGS_PATH,
   startImport,
   START,
@@ -166,7 +167,17 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
         loaded.file,
         existing.filter((m) => m.archived !== true),
       ),
-      needed: requiredRates(loaded.file, ctx.currency),
+      needed: sourceFor(loaded.source).requiredRates(loaded.file, ctx.currency, true),
+      foreign: sourceFor(loaded.source).requiredRates(loaded.file, ctx.currency, false),
+    });
+  }
+
+  function onUseFileRates(use: boolean) {
+    if (wizard.loaded === null) return;
+    dispatch({
+      type: 'fileRates',
+      use,
+      needed: sourceFor(wizard.loaded.source).requiredRates(wizard.loaded.file, ctx.currency, use),
     });
   }
 
@@ -181,6 +192,8 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
       mapping: wizard.mapping,
       rates: usableRates(wizard.needed, wizard.rates, ctx.currency) ?? {},
       fileSha256: wizard.loaded.sha256,
+      source: wizard.loaded.source,
+      useFileRates: wizard.useFileRates,
     });
   }, [wizard, deviceId, ctx.groupId, ctx.currency, ctx.memberId]);
 
@@ -214,6 +227,15 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
         <>
           <p className="import__progress-text">{s.steps.progress(nav.n, nav.total)}</p>
           {wizard.step === 'file' ? <p>{s.intro}</p> : null}
+          {wizard.step !== 'file' && wizard.loaded !== null ? (
+            <p role="status" className="field__hint">
+              {s.file.detected(
+                wizard.loaded.source === 'settleup'
+                  ? s.file.sourceSettleUp
+                  : s.file.sourceSplitwise,
+              )}
+            </p>
+          ) : null}
           {wizard.step === 'file' ? <FileStep runner={runner} onLoaded={onLoaded} /> : null}
           {wizard.step === 'members' && wizard.loaded !== null ? (
             <MembersStep
@@ -226,8 +248,12 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
           {wizard.step === 'rates' && wizard.loaded !== null ? (
             <RatesStep
               file={wizard.loaded.file}
+              source={wizard.loaded.source}
               baseCurrency={ctx.currency}
               needed={wizard.needed}
+              foreign={wizard.foreign}
+              useFileRates={wizard.useFileRates}
+              onUseFileRates={onUseFileRates}
               rates={wizard.rates}
               onChange={(code, text) => dispatch({ type: 'rate', code, text })}
             />

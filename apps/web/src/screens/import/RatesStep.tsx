@@ -1,6 +1,5 @@
-import { checkRate, rowsByCurrency } from '../../features/import';
+import { checkRate, rowsByCurrency, type ImportFile, type SourceId } from '../../features/import';
 import { rateErrorMessage } from '../../features/currency/rate-text';
-import type { SplitwiseFile } from '@balance/core';
 import { t } from '../../i18n';
 import { MoneyField } from '../expenses/fields';
 import { StepHeading } from './StepHeading';
@@ -8,9 +7,14 @@ import { StepHeading } from './StepHeading';
 const s = t.splitwise.rates;
 
 interface Props {
-  file: SplitwiseFile;
+  file: ImportFile;
+  source: SourceId;
   baseCurrency: string;
   needed: readonly string[];
+  /** Currencies of the file other than the group currency. */
+  foreign: readonly string[];
+  useFileRates: boolean;
+  onUseFileRates: (use: boolean) => void;
   rates: Readonly<Record<string, string>>;
   onChange: (code: string, text: string) => void;
 }
@@ -20,12 +24,48 @@ interface Props {
  * 10.5). The field and the check are the own-rate input of an expense (`MoneyField`,
  * `chooseDraftRate` with a manual rate), so a rate means the same thing here.
  */
-export function RatesStep({ file, baseCurrency, needed, rates, onChange }: Props) {
+export function RatesStep({
+  file,
+  source,
+  baseCurrency,
+  needed,
+  foreign,
+  useFileRates,
+  onUseFileRates,
+  rates,
+  onChange,
+}: Props) {
   const counts = rowsByCurrency(file);
   return (
     <section aria-labelledby="import-step-title" className="stack">
       <StepHeading id="import-step-title">{s.title}</StepHeading>
-      <p>{s.about(baseCurrency)}</p>
+      {source === 'settleup' ? (
+        <>
+          <p>{s.aboutFile(baseCurrency)}</p>
+          <label className="field__check" htmlFor="import-own-rates">
+            <input
+              id="import-own-rates"
+              type="checkbox"
+              checked={!useFileRates}
+              onChange={(e) => onUseFileRates(!e.target.checked)}
+            />{' '}
+            {s.ownRates}
+          </label>
+          {useFileRates ? (
+            <p className="field__hint">
+              {needed.length === 0
+                ? s.fileCoversAll(foreign.join(', '))
+                : s.fileCoversSome(
+                    foreign.filter((code) => !needed.includes(code)).join(', ') || '-',
+                  )}
+            </p>
+          ) : (
+            <p className="field__hint">{s.fileIgnored}</p>
+          )}
+        </>
+      ) : (
+        <p>{s.about(baseCurrency)}</p>
+      )}
       <div className="stack" role="group" aria-label={s.tableLabel}>
         {needed.map((code) => {
           const text = rates[code] ?? '';
