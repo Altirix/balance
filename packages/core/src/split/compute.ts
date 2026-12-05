@@ -1,5 +1,6 @@
 import type { Split, SplitMethod } from '@balance/schema';
-import { SplitError } from './errors';
+import { SplitError, type SplitErrorCode } from './errors';
+import { itemSplitFacts, type ItemAssignmentIssue, type ItemSplitInputs } from './item';
 import { SPLIT_HANDLERS } from './registry';
 import type { ShareLine, SplitContext, SplitHandler, SplitHandlerRegistry } from './types';
 import {
@@ -69,4 +70,61 @@ export function computeShares(
   const lines = handler(total, split.inputs as never, resolved);
   assertShareLines(total, lines, resolved);
   return canonicalLines(lines);
+}
+
+/**
+ * What the fold learns of an item split at one total, from one breakdown (security review M5-13,
+ * U1):
+ * - `open`: an open receipt (I21), with the code of the broken receipt rule
+ *   (`openReceiptError`), or null.
+ * - `counted`: the lines that `computeShares(total, split, context)` gives.
+ * - `invalid`: the SplitError that `computeShares(total, split, context)` throws, for a split that
+ *   is not open.
+ */
+export type ItemShareOutcome =
+  | {
+      readonly kind: 'open';
+      readonly issue: ItemAssignmentIssue;
+      readonly receiptError: SplitErrorCode | null;
+    }
+  | { readonly kind: 'counted'; readonly lines: ShareLine[] }
+  | { readonly kind: 'invalid'; readonly error: SplitError };
+
+/**
+ * `isOpenReceipt`, `openReceiptError`, and `computeShares` of one item split at one total, with
+ * one breakdown in place of three (M5-13 U1). The result matches what those give one by one.
+ */
+export function itemShareOutcome(
+  total: number,
+  inputs: ItemSplitInputs,
+  context: SplitContext,
+): ItemShareOutcome {
+  const resolved = resolveContext(context);
+  let facts;
+  try {
+    facts = itemSplitFacts(total, inputs, resolved);
+  } catch (error) {
+    if (!(error instanceof SplitError)) throw error;
+    // Malformed: not open. `computeShares` checks the total before the split.
+    try {
+      assertExpenseTotal(total);
+    } catch (totalError) {
+      if (!(totalError instanceof SplitError)) throw totalError;
+      return { kind: 'invalid', error: totalError };
+    }
+    return { kind: 'invalid', error };
+  }
+  if (facts.issue !== null) {
+    return { kind: 'open', issue: facts.issue, receiptError: facts.receiptError?.code ?? null };
+  }
+  try {
+    assertExpenseTotal(total);
+    if (facts.receiptError !== null) throw facts.receiptError;
+    const lines = facts.members ?? [];
+    assertShareLines(total, lines, resolved);
+    return { kind: 'counted', lines: canonicalLines(lines) };
+  } catch (error) {
+    if (!(error instanceof SplitError)) throw error;
+    return { kind: 'invalid', error };
+  }
 }

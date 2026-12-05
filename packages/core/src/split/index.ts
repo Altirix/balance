@@ -18,13 +18,15 @@ export type {
 } from './types';
 export { equalShares, exactShares, percentShares, weightShares } from './methods';
 export { SPLIT_HANDLERS } from './registry';
-export { computeShares } from './compute';
+export { computeShares, itemShareOutcome, type ItemShareOutcome } from './compute';
 export { splitAmongPayers, validatePayerLines } from './payers';
 export {
+  assertReceiptSize,
   itemAssignmentIssue,
   itemShares,
   itemSplitPreview,
   openReceiptError,
+  receiptAssigneeEntries,
   type ItemAmounts,
   type ItemAssignmentIssue,
   type ItemMemberBreakdown,

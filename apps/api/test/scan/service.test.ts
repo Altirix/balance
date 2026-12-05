@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ScanJobResponse } from '@balance/schema';
 import { DEFAULT_LIMITS } from '../../src/config';
 import { ScanRuntimeError, type ScanImage, type ScanRuntime } from '../../src/scan/runtime';
 import { createScanService, type ScanService } from '../../src/scan/service';
@@ -407,5 +408,183 @@ describe('scan service time limit and shutdown', () => {
     expect(s.enabled()).toBe(false);
     expect(s.stats()).toEqual({ jobs: 0, queued: 0, running: 0, images: 0, results: 0 });
     expect(calls).toHaveLength(1); // the queued job never started
+  });
+});
+
+describe('scan service fair share (M5-13 U2)', () => {
+  it('refuses a second active job of the same IP key with 429', async () => {
+    const { runtime, calls } = manualRuntime();
+    const s = make({
+      runtime,
+      queueLength: 10,
+      limits: { maxActiveJobsPerIp: 1, maxActiveJobsPerGroup: 2, queueRetrySeconds: 13 },
+    });
+    const first = submit(s, 'g1', 1, IP_A);
+    // Another group from the same IP key is refused too: groups are free.
+    const refused = s.submit('g2', IP_A, 'EUR', image());
+    expect(refused).toEqual({ ok: false, reason: 'rate', retryAfterSeconds: 13 });
+    expect(s.admission('g2', IP_A)).toEqual(refused);
+    expect(s.admission('g1', IP_B)).toBeNull();
+    // A finished job that nobody read is no longer active.
+    await flush();
+    calls[0]?.resolve(GOOD);
+    await flush();
+    expect(s.admission('g2', IP_A)).toBeNull();
+    expect(s.read('g1', first)?.status).toBe('done');
+  });
+
+  it('refuses a third active job of the same group with 429, from any IP key', () => {
+    const { runtime } = manualRuntime();
+    const s = make({
+      runtime,
+      queueLength: 10,
+      limits: { maxActiveJobsPerIp: 1, maxActiveJobsPerGroup: 2 },
+    });
+    submit(s, 'g1', 1, IP_A);
+    submit(s, 'g1', 2, IP_B);
+    expect(s.submit('g1', '192.0.2.1', 'EUR', image())).toMatchObject({
+      ok: false,
+      reason: 'rate',
+    });
+    expect(s.admission('g2', '192.0.2.1')).toBeNull();
+  });
+
+  it('uses no quota for a scan refused for its active jobs', () => {
+    const { runtime } = manualRuntime();
+    const s = make({
+      runtime,
+      queueLength: 10,
+      limits: { maxActiveJobsPerIp: 1, perGroupPerDay: 2 },
+    });
+    submit(s, 'g1', 1, IP_A);
+    expect(s.submit('g1', IP_A, 'EUR', image()).ok).toBe(false);
+    expect(s.submit('g1', IP_A, 'EUR', image()).ok).toBe(false);
+    // One scan of two is used: a second IP key still gets the second.
+    expect(s.submit('g1', IP_B, 'EUR', image()).ok).toBe(true);
+  });
+
+  it('runs jobs of two IP keys in turn', async () => {
+    const { runtime, calls } = manualRuntime();
+    const s = make({ runtime, queueLength: 10 });
+    submit(s, 'g1', 1, IP_A); // runs at once
+    submit(s, 'g1', 2, IP_A);
+    submit(s, 'g1', 3, IP_A);
+    submit(s, 'g1', 4, IP_A);
+    submit(s, 'g2', 9, IP_B);
+    for (let i = 0; i < 5; i += 1) {
+      await flush();
+      calls[i]?.resolve(GOOD);
+    }
+    await flush();
+    // The job of the second key waits behind one queued job of the first key, not all three.
+    expect(calls.map((c) => c.image.bytes[0])).toEqual([1, 2, 9, 3, 4]);
+  });
+
+  it('refuses an IP key whose GPU seconds are spent', async () => {
+    const { runtime, calls } = manualRuntime();
+    let t = 1_000_000;
+    const s = make({
+      runtime,
+      queueLength: 10,
+      timeoutMs: 600_000,
+      now: () => t,
+      limits: { gpuSecondsPerIp: { max: 100, windowSeconds: 3_600 } },
+    });
+    const id = submit(s, 'g1', 1, IP_A);
+    await flush();
+    // The job holds the GPU for 150 seconds: 50 seconds over the bucket.
+    t += 150_000;
+    calls[0]?.resolve(GOOD);
+    await flush();
+    expect(s.read('g1', id)?.status).toBe('done');
+    const refused = s.admission('g2', IP_A);
+    // 50 seconds of debt at 100 seconds an hour: 1,800 seconds to wait.
+    expect(refused).toEqual({ ok: false, reason: 'rate', retryAfterSeconds: 1_800 });
+    expect(s.submit('g2', IP_A, 'EUR', image())).toEqual(refused);
+    // Another IP key is not touched.
+    expect(s.admission('g2', IP_B)).toBeNull();
+    t += 1_801_000;
+    expect(s.admission('g2', IP_A)).toBeNull();
+  });
+
+  it('charges the seconds of a failed or timed out job too', async () => {
+    const { runtime, calls } = manualRuntime();
+    let t = 1_000_000;
+    const s = make({
+      runtime,
+      queueLength: 10,
+      timeoutMs: 600_000,
+      now: () => t,
+      limits: { gpuSecondsPerIp: { max: 10, windowSeconds: 3_600 } },
+    });
+    submit(s, 'g1', 1, IP_A);
+    await flush();
+    t += 20_000;
+    calls[0]?.reject(new ScanRuntimeError('runtime_error'));
+    await flush();
+    expect(s.admission('g1', IP_A)).toMatchObject({ ok: false, reason: 'rate' });
+  });
+});
+
+describe('scan service dropGroup (M5-13 U12)', () => {
+  it('drops the running, queued, and finished jobs of the group, and no other', async () => {
+    const { runtime, calls } = manualRuntime();
+    const s = make({ runtime, queueLength: 10 });
+    const done = submit(s, 'g1', 1);
+    await flush();
+    calls[0]?.resolve(GOOD);
+    await flush();
+    const running = submit(s, 'g1', 2);
+    const waiting = submit(s, 'g1', 3);
+    const other = submit(s, 'g2', 4);
+    await flush();
+    expect(s.stats()).toMatchObject({ jobs: 4, running: 1, queued: 2, results: 1 });
+
+    s.dropGroup('g1');
+    await flush();
+    expect(calls[1]?.signal.aborted).toBe(true);
+    for (const id of [done, running, waiting]) expect(s.read('g1', id)).toBeNull();
+    // The image of the dropped queued job never reached the runtime; the other group runs next.
+    expect(calls.map((c) => c.image.bytes[0])).toEqual([1, 2, 4]);
+    expect(s.read('g2', other)).toEqual({ status: 'running' });
+    expect(s.stats()).toMatchObject({ jobs: 1, running: 1, queued: 0, images: 1, results: 0 });
+  });
+
+  it('does not bring back a dropped job whose runtime ignores the abort', async () => {
+    let resolve!: (text: string) => void;
+    const runtime: ScanRuntime = { infer: () => new Promise<string>((ok) => (resolve = ok)) };
+    const s = make({ runtime });
+    const id = submit(s, 'g1');
+    await flush();
+    s.dropGroup('g1');
+    resolve(GOOD);
+    await flush();
+    expect(s.read('g1', id)).toBeNull();
+    expect(s.stats()).toEqual({ jobs: 0, queued: 0, running: 0, images: 0, results: 0 });
+  });
+});
+
+describe('scan service answer check (M5-13 U10)', () => {
+  it('stores a total_mismatch without difference_minor when the difference leaves the range', async () => {
+    const { runtime, calls } = manualRuntime();
+    const s = make({ runtime });
+    const id = submit(s);
+    await flush();
+    calls[0]?.resolve(
+      JSON.stringify({
+        currency: 'EUR',
+        items: [
+          { name: 'A', quantity: 1, line_price: '99999999999.99' },
+          { name: 'B', quantity: 1, line_price: '99999999999.99' },
+        ],
+        total: '0.01',
+      }),
+    );
+    await flush();
+    const view = s.read('g1', id);
+    expect(view?.status).toBe('done');
+    if (view?.status !== 'done') throw new Error('not done');
+    expect(view.warnings).toContainEqual({ code: 'total_mismatch' });
+    expect(ScanJobResponse.safeParse({ job_id: id, ...view }).success).toBe(true);
   });
 });

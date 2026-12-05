@@ -123,8 +123,12 @@ test('the real reader reads a drawn receipt on the device and fills the review s
   );
   expect(readPrices).toEqual(RECEIPT_ITEMS.map(([, price]) => price));
   expect(readNames).toHaveLength(RECEIPT_ITEMS.length);
+  // The shop name above the items ("CORNER CAFE") must not be merged into the first item.
   for (const [i, [name]] of RECEIPT_ITEMS.entries()) {
-    expect((readNames[i] ?? '').toLowerCase()).toContain(name.toLowerCase().slice(0, 4));
+    const read = readNames[i] ?? '';
+    expect(read.toLowerCase()).toContain(name.toLowerCase().slice(0, 4));
+    expect(read.toLowerCase()).not.toContain('corner');
+    expect(read.toLowerCase()).not.toContain('cafe');
   }
   await expect(a.page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
   await expect(a.page.locator('#scan-total-check')).toContainText('matches the lines');
