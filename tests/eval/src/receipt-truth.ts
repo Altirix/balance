@@ -258,3 +258,16 @@ export function formatChecks(checks: readonly LayoutCheck[]): string {
     })
     .join(', ');
 }
+
+/** The line scores as cells of a markdown table: found, names, prices, codes, coupons, extra. */
+export function formatRow(s: LineScore): string {
+  return [
+    `${s.found}/${s.expected}`,
+    String(s.names),
+    String(s.prices),
+    String(s.numbers),
+    String(s.codes),
+    `${s.coupons}/${s.couponsExpected}`,
+    String(s.extra),
+  ].join(' | ');
+}

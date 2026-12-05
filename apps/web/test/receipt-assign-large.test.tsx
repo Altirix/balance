@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/schema';
+import type { ItemInputs } from '../src/features/receipt-assign/model';
 import { extraRows } from '../src/features/receipt-assign/extras';
 import { buildMemberAdded } from '../src/group/events';
 import { toStoredEvent } from '../src/group/local';
@@ -170,7 +171,13 @@ describe('extras of a receipt with tax groups', () => {
   });
 
   it('keeps the one tax line when the receipt has no tax groups, and adds a row for untyped tax', () => {
-    const inputs = { discount: 0, tax: 500, tax_included: false, tip: 0, items: [] } as never;
+    const inputs: ItemInputs = {
+      discount: 0,
+      tax: 500,
+      tax_included: false,
+      tip: 0,
+      items: [],
+    } as never;
     const labels = { ...s };
     expect(extraRows(inputs, 'GBP', labels).map((r) => r.label)).toEqual([s.tax]);
     const rows = extraRows(inputs, 'GBP', labels, [

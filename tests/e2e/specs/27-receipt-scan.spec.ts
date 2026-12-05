@@ -131,7 +131,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
     await expect(
       device.page.getByText('All items are assigned. This receipt counts.'),
     ).toBeVisible();
-    await expect(line(device.page, 'Carbonara')).toContainText('Ana and Ben');
+    await expect(line(device.page, 'Carbonara')).toHaveAccessibleName(/Ana and Ben/);
   }
 
   // The balances match on both phones. Ana paid 46.00 and her share is 20.75, so Ben owes her 25.25.
