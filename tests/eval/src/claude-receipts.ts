@@ -89,7 +89,9 @@ async function main(): Promise<void> {
       process.exit(1);
     }
     if (bytes.byteLength > MAX_PHOTO_BYTES) {
-      console.error(`${file}: ${bytes.byteLength} bytes, above ${MAX_PHOTO_BYTES}. Make it smaller.`);
+      console.error(
+        `${file}: ${bytes.byteLength} bytes, above ${MAX_PHOTO_BYTES}. Make it smaller.`,
+      );
       process.exit(1);
     }
     images.push({ bytes, mime });
