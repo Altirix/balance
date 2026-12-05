@@ -11,7 +11,7 @@ async function localGroupRows(page: Page): Promise<Record<string, number>> {
         open.onerror = () => fail(new Error('cannot open the device database'));
         open.onsuccess = () => {
           const db = open.result;
-          const names = ['groups', 'events', 'outbox', 'members', 'expenses'];
+          const names = ['groups', 'events', 'outbox', 'attachments', 'conflicts'];
           const tx = db.transaction(names, 'readonly');
           const counts: Record<string, number> = {};
           for (const name of names) {
@@ -82,8 +82,8 @@ test('a member deletes the group: online phones lose the data, an offline phone 
       groups: 0,
       events: 0,
       outbox: 0,
-      members: 0,
-      expenses: 0,
+      attachments: 0,
+      conflicts: 0,
     });
 
   // C comes back online: its push gets 410. C has an unsent change, so the data stays until C
@@ -102,8 +102,8 @@ test('a member deletes the group: online phones lose the data, an offline phone 
       groups: 0,
       events: 0,
       outbox: 0,
-      members: 0,
-      expenses: 0,
+      attachments: 0,
+      conflicts: 0,
     });
 
   // OK leads to the start screen, which offers no group to open.

@@ -76,11 +76,14 @@ export class LazyBoundary extends Component<BoundaryProps, BoundaryState> {
 type Screen = ComponentType<{ tapWindowMs?: number }>;
 type Loader = () => Promise<{ default: Screen }>;
 
+const loaders: Loader[] = [];
+
 /**
  * A screen that is fetched on first use. It needs no props from the route table.
  * Every lazy chunk is in the service worker precache, so this also works offline.
  */
 export function lazyScreen(load: Loader): ComponentType {
+  loaders.push(load);
   const make = () =>
     lazy(() =>
       load().catch((cause: unknown) => {
@@ -104,4 +107,35 @@ export function lazyScreen(load: Loader): ComponentType {
       </LazyBoundary>
     );
   };
+}
+
+/**
+ * Fetch every lazy chunk, one after another, so a screen never opened yet still opens if the
+ * connection drops. This matters in the first visit, before the service worker controls the page.
+ * A failure is ignored here: the screen tries again when it is opened.
+ */
+export async function preloadScreens(): Promise<void> {
+  for (const load of loaders) {
+    try {
+      await load();
+    } catch {
+      // Offline or a bad network: nothing to do now.
+    }
+  }
+}
+
+/** Start `preloadScreens` once the page has loaded and the browser is idle. Skipped on Save-Data. */
+export function preloadScreensWhenIdle(): void {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (connection?.saveData) return;
+  const start = () => {
+    const run = () => void preloadScreens();
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 5000 });
+    } else {
+      setTimeout(run, 1000);
+    }
+  };
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
 }
