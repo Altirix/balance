@@ -42,7 +42,7 @@
 
 .photos__placeholder {
   padding: var(--space-1);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1.2;
   text-align: center;
 }

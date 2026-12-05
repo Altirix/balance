@@ -133,10 +133,8 @@ describe('summary screen', () => {
     expect(rows[1]).toHaveTextContent('25%');
 
     const charts = screen.getAllByRole('img');
-    expect(charts.map((c) => c.getAttribute('aria-label'))).toEqual([
-      s.categoryChart('£120.00'),
-      expect.stringContaining('Spending by month'),
-    ]);
+    expect(charts.map((c) => c.getAttribute('aria-label'))).toEqual([s.categoryChart('£120.00')]);
+    expect(screen.getByRole('group', { name: /^Spending by month, / })).toBeInTheDocument();
     // Colours are SVG attributes, because the CSP blocks style attributes.
     const arcs = charts[0]?.querySelectorAll('circle[stroke]') ?? [];
     expect(arcs).toHaveLength(2);

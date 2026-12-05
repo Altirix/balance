@@ -1,13 +1,14 @@
 /*
- * Picture preparation for the on-device receipt reader (D33). Pure: pixels in, pixels out, no
+ * Picture primitives of the on-device receipt reader (D33). Pure: pixels in, pixels out, no
  * DOM, no I/O. The app decodes the photo on a canvas (upright, EXIF applied), gives the RGBA
- * pixels here, and gives the result to the OCR engine.
+ * pixels to `prepareReceiptImage` (prepare.ts), and gives the result to the OCR engine.
  *
- * Steps: grey; cut the sides to the paper (white paper is bright in all three channels, a table,
- * hands, and cloth are dark in at least one); even out light and shade; stretch the contrast;
- * scale so the text has the height the engine reads best. Every step is linear in the pixels
- * (the small sorts are of 64 values).
+ * Here: grey; the paper box (white paper is bright in all three channels, a table, hands, and
+ * cloth are dark in at least one); light and shade evened out; contrast; scale; a threshold.
+ * Every step is linear in the pixels (the small sorts are of 64 values).
  */
+
+import { otsu } from './paper';
 
 /** A grey picture: one byte a pixel, rows top to bottom. */
 export interface GreyImage {
@@ -26,12 +27,33 @@ export interface PixelBox {
 
 /** Options of `prepareReceiptImage`. */
 export interface PrepareOptions {
-  /** Crop to the paper. Default true. */
+  /**
+   * Make the paper straight (`rectifyPaper`): cut out along its edges, turned upright, the far
+   * end as wide as the near end, the rows level. Default true. False: the earlier preparation
+   * (crop the sides to the paper box, scale, contrast).
+   */
+  readonly straighten?: boolean;
+  /** Crop to the paper (only without `straighten`). Default true. */
   readonly crop?: boolean;
-  /** Width of the paper after scaling, in pixels. Default `PAPER_WIDTH`. Null: no scaling. */
+  /**
+   * Width of the paper after scaling, in pixels. Default `STRAIGHT_PAPER_WIDTH` (straightened)
+   * or `PAPER_WIDTH`. Null: no scaling.
+   */
   readonly paperWidth?: number | null;
-  /** Stretch the contrast. Default true. */
+  /** Stretch the contrast (only without `straighten`). Default true. */
   readonly contrast?: boolean;
+  /**
+   * Remove ball pen strokes (straightened only): the blue threshold of `balancedGrey`, or null
+   * to keep them. Default null: on the test receipt the pen filter took more print than pen.
+   */
+  readonly inkBlue?: number | null;
+  /** Height of a band for the local row slope (straightened only). Default 360. */
+  readonly band?: number;
+  /**
+   * Grey level (0 to 255) of the threshold after a light blur (straightened only), or null to
+   * give the engine grey. Default 170.
+   */
+  readonly threshold?: number | null;
 }
 
 /** The result of `prepareReceiptImage`. */
@@ -39,7 +61,10 @@ export interface PreparedReceiptImage {
   readonly image: GreyImage;
   /** The paper box in the input picture, or null when no paper was found (no crop). */
   readonly paper: PixelBox | null;
+  /** Scale of the print against the photo (in the middle of the paper when straightened). */
   readonly scale: number;
+  /** True when the paper was straightened, false for the earlier preparation. */
+  readonly straightened: boolean;
 }
 
 /** Weights of red, green, and blue for the grey value, in thousandths. */
@@ -50,8 +75,8 @@ const GREY_WEIGHTS = [299, 587, 114] as const;
  */
 export const PAPER_WIDTH = 1400;
 /** Most scaling up and down. */
-const MAX_SCALE = 3;
-const MIN_SCALE = 0.5;
+export const MAX_SCALE = 3;
+export const MIN_SCALE = 0.5;
 /** The side of a cell of the coarse paper map, in pixels. */
 const MAP_CELL = 16;
 /** A cell is paper when this share of its pixels... */
@@ -73,37 +98,6 @@ export function greyFromRgba(rgba: ArrayLike<number>, width: number, height: num
     );
   }
   return { width, height, data };
-}
-
-/** Otsu threshold of values 0 to 255. */
-function otsu(values: ArrayLike<number>): number {
-  const hist = new Array<number>(256).fill(0);
-  for (let i = 0; i < values.length; i += 1) {
-    const v = Math.max(0, Math.min(255, Math.round(values[i] ?? 0)));
-    hist[v] = (hist[v] ?? 0) + 1;
-  }
-  const total = values.length;
-  let sumAll = 0;
-  for (let v = 0; v < 256; v += 1) sumAll += v * (hist[v] ?? 0);
-  let wB = 0;
-  let sumB = 0;
-  let best = -1;
-  let threshold = 128;
-  for (let v = 0; v < 256; v += 1) {
-    wB += hist[v] ?? 0;
-    if (wB === 0) continue;
-    const wF = total - wB;
-    if (wF === 0) break;
-    sumB += v * (hist[v] ?? 0);
-    const mB = sumB / wB;
-    const mF = (sumAll - sumB) / wF;
-    const between = wB * wF * (mB - mF) * (mB - mF);
-    if (between > best) {
-      best = between;
-      threshold = v;
-    }
-  }
-  return threshold;
 }
 
 /**
@@ -331,25 +325,31 @@ export function stretchContrast(image: GreyImage, low = 0.01, high = 0.9): GreyI
 }
 
 /**
- * The picture for the reader from the RGBA pixels of an upright photo: grey, the table around
- * the paper made white, cropped to the paper, scaled to `PAPER_WIDTH`, and the contrast
- * stretched.
+ * A light blur (3 by 3 box) and a threshold: black print on white. The blur closes the gaps
+ * between the dots of a thermal print head before the cut, so a letter stays one shape.
  */
-export function prepareReceiptImage(
-  rgba: ArrayLike<number>,
-  width: number,
-  height: number,
-  options: PrepareOptions = {},
-): PreparedReceiptImage {
-  let image = greyFromRgba(rgba, width, height);
-  const paper = options.crop === false ? null : findPaper(rgba, width, height);
-  if (paper !== null) image = cropGrey(image, paper);
-  if (options.contrast !== false) image = stretchContrast(flattenBackground(image));
-  const target = options.paperWidth === undefined ? PAPER_WIDTH : options.paperWidth;
-  let scale = 1;
-  if (target !== null && image.width > 0) {
-    scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, target / image.width));
-    image = scaleGrey(image, scale);
+export function blurThreshold(image: GreyImage, level: number): GreyImage {
+  const { width, height, data } = image;
+  const rows = new Uint16Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      rows[row + x] =
+        (data[row + Math.max(0, x - 1)] ?? 255) +
+        (data[row + x] ?? 255) +
+        (data[row + Math.min(width - 1, x + 1)] ?? 255);
+    }
   }
-  return { image, paper, scale };
+  const out = new Uint8Array(width * height);
+  const cut = level * 9;
+  for (let y = 0; y < height; y += 1) {
+    const up = Math.max(0, y - 1) * width;
+    const down = Math.min(height - 1, y + 1) * width;
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const sum = (rows[up + x] ?? 0) + (rows[row + x] ?? 0) + (rows[down + x] ?? 0);
+      out[row + x] = sum < cut ? 0 : 255;
+    }
+  }
+  return { width, height, data: out };
 }

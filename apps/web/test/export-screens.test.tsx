@@ -212,7 +212,7 @@ describe('print view', () => {
     await seedLog(log, a);
     renderAt('/more/export/print');
     expect(await screen.findByText('<script>x</script>')).toBeVisible();
-    expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeVisible();
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeVisible();
     expect(document.querySelector('img, script')).toBeNull();
     expect(document.querySelector('[style]')).toBeNull();
   });
