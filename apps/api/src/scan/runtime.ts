@@ -15,21 +15,44 @@ export interface ScanImage {
 }
 
 /**
- * The port to the local vision runtime (D20). One call sends one image with the fixed
- * instructions and returns the text that the model wrote. It throws `ScanRuntimeError` for a
- * failure of the runtime, and rethrows an abort of `signal` as it is.
+ * The port to the vision runtime (D20). One call sends the photos of one receipt, in order, with
+ * the fixed instructions, and returns the text that the model wrote. It throws `ScanRuntimeError`
+ * for a failure of the runtime, and rethrows an abort of `signal` as it is.
  */
 export interface ScanRuntime {
-  infer(image: ScanImage, signal: AbortSignal): Promise<string>;
+  /** Most photos that one call takes. Left out: 1. The route refuses more before the job. */
+  readonly maxPhotos?: number;
+  infer(images: readonly ScanImage[], signal: AbortSignal): Promise<string>;
 }
+
+/**
+ * A short operator detail of a failure, for the log only. A fixed word: never provider text,
+ * never a key, never an answer. The client sees only the reason.
+ */
+export type ScanFailureDetail =
+  | 'network'
+  | 'auth'
+  | 'forbidden'
+  | 'rate_limited'
+  | 'overloaded'
+  | 'server'
+  | 'request_refused'
+  | 'request_timeout'
+  | 'refusal'
+  | 'max_tokens'
+  | 'empty'
+  | 'stop_reason'
+  | 'photo_count';
 
 /** A failure of the runtime. The message is the reason code only: it never holds runtime text. */
 export class ScanRuntimeError extends Error {
   readonly reason: ScanFailureReason;
-  constructor(reason: ScanFailureReason) {
+  readonly detail: ScanFailureDetail | null;
+  constructor(reason: ScanFailureReason, detail: ScanFailureDetail | null = null) {
     super(reason);
     this.name = 'ScanRuntimeError';
     this.reason = reason;
+    this.detail = detail;
   }
 }
 
@@ -72,7 +95,7 @@ function answerText(body: unknown): string | null {
 }
 
 /** Reads a response body up to `max` bytes, then stops and cancels. */
-async function readText(response: Response, max: number): Promise<string> {
+export async function readText(response: Response, max: number): Promise<string> {
   const announced = Number(response.headers.get('content-length') ?? '');
   if (Number.isFinite(announced) && announced > max) {
     await response.body?.cancel().catch(() => undefined);
@@ -170,12 +193,18 @@ export function createOpenAiRuntime(options: OpenAiRuntimeOptions): ScanRuntime 
       });
     } catch (err) {
       if (signal.aborted) throw err;
-      throw new ScanRuntimeError('runtime_unavailable');
+      throw new ScanRuntimeError('runtime_unavailable', 'network');
     }
   }
 
   return {
-    async infer(image, signal) {
+    maxPhotos: 1,
+    async infer(images, signal) {
+      // The local runtime reads one photo. The route refuses more for this provider.
+      const image = images[0];
+      if (image === undefined || images.length !== 1) {
+        throw new ScanRuntimeError('internal', 'photo_count');
+      }
       let response = await call(image, !formatUnsupported, signal);
       if (!formatUnsupported && FORMAT_REFUSED.has(response.status)) {
         if (await namesFormat(response)) formatUnsupported = true;

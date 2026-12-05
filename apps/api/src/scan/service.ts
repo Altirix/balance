@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import {
   ScanJobResponse,
+  SCAN_MAX_PHOTOS,
   type ScanDraft,
   type ScanFailureReason,
+  type ScanProvider,
   type ScanWarning,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
@@ -10,7 +12,12 @@ import { createRateLimiter } from '../security/rate-limit';
 import type { ScanRuntimeConfig } from './config';
 import { createGpuBudget } from './gpu-budget';
 import { buildDraft, parseModelOutput } from './output';
-import { ScanRuntimeError, type ScanImage, type ScanRuntime } from './runtime';
+import {
+  ScanRuntimeError,
+  type ScanFailureDetail,
+  type ScanImage,
+  type ScanRuntime,
+} from './runtime';
 
 /** Seconds in the window of the daily group quota. */
 const DAY_SECONDS = 86_400;
@@ -24,7 +31,8 @@ export interface ScanRefusal {
   /**
    * `busy`: the queue or the job table is full (503 `scan_busy`). `quota`: the group used its
    * scans of the day (429 `scan_quota_exceeded`). `rate`: the IP key or the group has as many
-   * jobs waiting or running as it may, or the IP key spent its GPU seconds (429 `rate_limited`).
+   * jobs waiting or running as it may, the IP key spent its GPU seconds (local runtime), or the IP
+   * key or the group spent its photos of the hour (hosted provider) (429 `rate_limited`).
    * `dropped`: the jobs of the group were dropped (group delete or link rotation) after the
    * request began, so its credentials may be gone (the uniform 401). Only `submit` gives it.
    */
@@ -44,7 +52,7 @@ export interface ScanStats {
   jobs: number;
   queued: number;
   running: number;
-  /** Jobs that still hold their image. Never more than `queued + running`. */
+  /** Jobs that still hold their photos. Never more than `queued + running`. */
   images: number;
   /** Jobs that hold a finished result that no one has read yet. */
   results: number;
@@ -61,10 +69,15 @@ export interface ScanServiceOptions {
   /** Clock in milliseconds. For tests. */
   now?: () => number;
   /**
-   * Called with a reason code when a job fails. The code is the only argument: no image, no
-   * answer of the model. The main file logs it.
+   * Called with a reason code when a job fails, and a fixed operator detail word when the runtime
+   * gave one. No image, no answer of the model, no provider text, no key. The main file logs it.
    */
-  onFailure?: (reason: ScanFailureReason) => void;
+  onFailure?: (reason: ScanFailureReason, detail: ScanFailureDetail | null) => void;
+  /**
+   * Who reads the photos. Left out: `ollama`. It picks the cost budget: GPU seconds for the local
+   * runtime, photos per hour (`apiImagesPerIp`, `apiImagesPerGroup`) for the hosted provider.
+   */
+  provider?: ScanProvider;
   /**
    * Switch for tests and the e2e harness. When it returns false, the scan acts as if it were off.
    * Left out: always on.
@@ -83,6 +96,13 @@ export interface ScanServiceOptions {
 export interface ScanService {
   /** True when the scan is on. Routes answer 404 when it is not. */
   enabled(): boolean;
+  /** Who reads the photos. */
+  provider(): ScanProvider;
+  /**
+   * Most photos of one job: what the runtime takes, `scan.maxPhotos`, and `SCAN_MAX_PHOTOS`,
+   * whichever is least. 1 for the local runtime.
+   */
+  maxPhotos(): number;
   /**
    * Would a new scan of this group from this client IP key be refused now? No side effect. For an
    * early refusal before the image body is read. `submit` decides for real. `ipKey` is the scan
@@ -95,8 +115,10 @@ export interface ScanService {
    */
   dropMark(): number;
   /**
-   * Takes one scan of the group quota and queues the image, in one synchronous step. Returns the
-   * job ID, or the refusal (and uses no quota). `since` is the `dropMark` the request took before
+   * Takes one scan of the group quota (and, for the hosted provider, one photo token of the IP key
+   * and of the group for each photo) and queues the photos, in one synchronous step. Returns the
+   * job ID, or the refusal (and uses no quota). `images` holds 1 to `maxPhotos()` photos of one
+   * receipt, in order: the route checks the count first. `since` is the `dropMark` the request took before
    * its auth. When `dropGroup` ran for the group after that mark, the request is refused with
    * `dropped`: an upload that was still streaming when a group delete or a link rotation landed
    * must not queue a job after `dropGroup` (scan drop race, M5 review, U12).
@@ -105,7 +127,7 @@ export interface ScanService {
     groupId: string,
     ipKey: string,
     baseCurrency: string,
-    image: ScanImage,
+    images: readonly ScanImage[],
     since: number,
   ): { ok: true; jobId: string } | ScanRefusal;
   /**
@@ -136,7 +158,7 @@ interface Job {
   readonly baseCurrency: string;
   readonly expiresAt: number;
   state: 'queued' | 'running' | 'done' | 'failed';
-  image: ScanImage | null;
+  images: readonly ScanImage[] | null;
   controller: AbortController | null;
   result: { draft: ScanDraft; warnings: ScanWarning[] } | null;
   reason: ScanFailureReason | null;
@@ -151,11 +173,28 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     maxKeys: options.maxTrackedKeys,
     now,
   });
+  const provider = options.provider ?? 'ollama';
+  /** The hosted provider bills each photo: it has photo budgets, not a GPU seconds budget. */
+  const hosted = provider === 'anthropic';
   const gpu = createGpuBudget({
     budget: limits.gpuSecondsPerIp,
     maxKeys: options.maxTrackedKeys,
     now,
   });
+  const photosPerIp = createRateLimiter({
+    budget: limits.apiImagesPerIp,
+    maxKeys: options.maxTrackedKeys,
+    now,
+  });
+  const photosPerGroup = createRateLimiter({
+    budget: limits.apiImagesPerGroup,
+    maxKeys: options.maxTrackedKeys,
+    now,
+  });
+  const maxPhotos = Math.max(
+    1,
+    Math.min(runtime.maxPhotos ?? 1, limits.maxPhotos, SCAN_MAX_PHOTOS),
+  );
   const jobs = new Map<string, Job>();
   /**
    * The fair queue (M5 review, U2): one list for each IP key, in the order the keys came. `pump` takes
@@ -184,7 +223,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       queued -= 1;
       if (list.length === 0) queues.delete(job.ipKey);
     }
-    job.image = null;
+    job.images = null;
     job.result = null;
     job.controller?.abort();
   }
@@ -224,15 +263,33 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     }
   }
 
-  function refusal(groupId: string, ipKey: string): ScanRefusal | null {
+  /**
+   * Why a new job of `photos` photos would be refused now, or null. No side effect. Before the
+   * body is read the count is not known yet, so `admission` asks for one photo.
+   */
+  function refusal(groupId: string, ipKey: string, photos: number): ScanRefusal | null {
     // One client may hold only a few places, whatever the number of its groups (M5 review, U2).
     const counts = active(groupId, ipKey);
     if (counts.ip >= limits.maxActiveJobsPerIp || counts.group >= limits.maxActiveJobsPerGroup) {
       return { ok: false, reason: 'rate', retryAfterSeconds: limits.queueRetrySeconds };
     }
-    const seconds = gpu.check(ipKey);
-    if (!seconds.allowed) {
-      return { ok: false, reason: 'rate', retryAfterSeconds: seconds.retryAfterSeconds };
+    if (hosted) {
+      // Each photo costs money at the provider. A job of 7 photos takes 7 tokens of the IP key
+      // and 7 of the group, so many photos in one job cost the same as many jobs.
+      const ip = photosPerIp.check(ipKey, photos);
+      const group = photosPerGroup.check(groupId, photos);
+      if (!ip.allowed || !group.allowed) {
+        return {
+          ok: false,
+          reason: 'rate',
+          retryAfterSeconds: Math.max(ip.retryAfterSeconds, group.retryAfterSeconds),
+        };
+      }
+    } else {
+      const seconds = gpu.check(ipKey);
+      if (!seconds.allowed) {
+        return { ok: false, reason: 'rate', retryAfterSeconds: seconds.retryAfterSeconds };
+      }
     }
     // The queue is full when every place runs and every waiting place is taken.
     const full = running >= settings.concurrency && queued >= settings.queueLength;
@@ -242,15 +299,21 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     return null;
   }
 
-  function finish(job: Job, result: Job['result'], reason: ScanFailureReason | null): void {
+  function finish(
+    job: Job,
+    result: Job['result'],
+    reason: ScanFailureReason | null,
+    detail: ScanFailureDetail | null = null,
+  ): void {
     // A job that was dropped meanwhile (time limit, close) is not brought back.
     if (jobs.get(job.id) !== job) return;
     job.state = reason === null ? 'done' : 'failed';
     job.result = result;
     job.reason = reason;
     if (reason !== null) {
-      options.onFailure?.(reason);
-      // The GPU did no work when the runtime was not reached: give the scan back.
+      options.onFailure?.(reason, detail);
+      // The runtime did no work when it was not reached: give the scan back. The photo tokens of
+      // the hosted provider stay used: they cap the requests a client can cause, not the bill.
       if (reason === 'runtime_unavailable') quota.refund(job.groupId);
     }
   }
@@ -267,8 +330,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       controller.abort();
     }, settings.timeoutMs);
     try {
-      const image = job.image;
-      if (image === null) throw new ScanRuntimeError('internal');
+      const images = job.images;
+      if (images === null || images.length === 0) throw new ScanRuntimeError('internal');
       // A runtime that ignores the abort signal must not hold the job: race it with the signal.
       const aborted = new Promise<never>((_, reject) => {
         controller.signal.addEventListener('abort', () => reject(new Error('aborted')), {
@@ -276,7 +339,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         });
       });
       aborted.catch(() => undefined);
-      const answer = await Promise.race([runtime.infer(image, controller.signal), aborted]);
+      const answer = await Promise.race([runtime.infer(images, controller.signal), aborted]);
       const output = parseModelOutput(answer);
       const built = output === null ? null : buildDraft(output, job.baseCurrency);
       // The whole answer of the job route must pass its schema, or the read-once job would be lost
@@ -292,20 +355,17 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       if (built === null || !answerOk) finish(job, null, 'bad_output');
       else finish(job, built, null);
     } catch (err) {
-      const reason: ScanFailureReason = timedOut
-        ? 'timeout'
-        : err instanceof ScanRuntimeError
-          ? err.reason
-          : 'internal';
-      finish(job, null, reason);
+      const known = err instanceof ScanRuntimeError ? err : null;
+      const reason: ScanFailureReason = timedOut ? 'timeout' : (known?.reason ?? 'internal');
+      finish(job, null, reason, timedOut ? null : (known?.detail ?? null));
     } finally {
       clearTimeout(timer);
-      // The image is dropped as soon as the inference ends, whatever the outcome.
-      job.image = null;
+      // The photos are dropped as soon as the inference ends, whatever the outcome.
+      job.images = null;
       job.controller = null;
       running -= 1;
       // The IP key pays the seconds the job held the GPU, whatever the outcome (M5 review, U2).
-      gpu.charge(job.ipKey, (now() - startedAt) / 1000);
+      if (!hosted) gpu.charge(job.ipKey, (now() - startedAt) / 1000);
       pump();
     }
   }
@@ -327,9 +387,13 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   return {
     enabled: () => !closed && (options.enabled?.() ?? true),
 
+    provider: () => provider,
+
+    maxPhotos: () => maxPhotos,
+
     admission(groupId, ipKey) {
       sweep();
-      const busy = refusal(groupId, ipKey);
+      const busy = refusal(groupId, ipKey, 1);
       if (busy !== null) return busy;
       const q = quota.check(groupId);
       if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
@@ -338,17 +402,25 @@ export function createScanService(options: ScanServiceOptions): ScanService {
 
     dropMark: () => drops,
 
-    submit(groupId, ipKey, baseCurrency, image, since) {
+    submit(groupId, ipKey, baseCurrency, images, since) {
+      if (images.length < 1 || images.length > maxPhotos) {
+        throw new RangeError('A scan job takes 1 to maxPhotos() photos');
+      }
       sweep();
       // A delete or a rotation landed while this upload streamed: its auth may be stale.
       const last = dropped.get(groupId);
       if (last !== undefined && last.mark > since) {
         return { ok: false, reason: 'dropped', retryAfterSeconds: 0 };
       }
-      const busy = refusal(groupId, ipKey);
+      const busy = refusal(groupId, ipKey, images.length);
       if (busy !== null) return busy;
       const q = quota.take(groupId);
       if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
+      if (hosted) {
+        // Checked above with the same count, in the same synchronous step.
+        photosPerIp.take(ipKey, images.length);
+        photosPerGroup.take(groupId, images.length);
+      }
       const job: Job = {
         id: randomBytes(16).toString('base64url'),
         groupId,
@@ -356,7 +428,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         baseCurrency,
         expiresAt: now() + limits.jobTtlSeconds * 1000,
         state: 'queued',
-        image,
+        images: [...images],
         controller: null,
         result: null,
         reason: null,
@@ -399,7 +471,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       let images = 0;
       let results = 0;
       for (const job of jobs.values()) {
-        if (job.image !== null) images += 1;
+        if (job.images !== null) images += 1;
         if (job.result !== null) results += 1;
       }
       return { jobs: jobs.size, queued, running, images, results };

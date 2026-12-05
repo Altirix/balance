@@ -1,4 +1,10 @@
-import { SCAN_MAX_OUTPUT_TOKENS, SCAN_PROVIDERS, type ScanProvider } from '@balance/schema';
+import {
+  SCAN_HOSTED_MAX_IMAGE_SIDE,
+  SCAN_MAX_OUTPUT_TOKENS,
+  SCAN_PROVIDERS,
+  type ScanProvider,
+} from '@balance/schema';
+import type { LimitsConfig } from '../config';
 
 /**
  * Settings of the scan runtime (D20), read from process env like the other API settings. The
@@ -23,6 +29,14 @@ export const DEFAULT_SCAN_ANTHROPIC_MAX_TOKENS = 16_000;
 export const MIN_SCAN_ANTHROPIC_MAX_TOKENS = 1_024;
 export const MAX_SCAN_ANTHROPIC_MAX_TOKENS = 32_000;
 export const DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS = 60;
+
+/** Most characters of a model name. */
+const MAX_MODEL_LENGTH = 200;
+
+/** Allowed values of `SCAN_RESPONSE_FORMAT`. */
+export const SCAN_RESPONSE_FORMATS = ['json_schema', 'none'] as const;
+/** How the adapter asks the runtime for JSON. */
+export type ScanResponseFormat = (typeof SCAN_RESPONSE_FORMATS)[number];
 
 /** Most characters of the hosted provider key. */
 const MAX_API_KEY_LENGTH = 512;
@@ -335,4 +349,31 @@ export function parseScanConfig(
     return null;
   }
   return provider === 'anthropic' ? parseAnthropic(get, issues) : parseOllama(get, issues);
+}
+
+/**
+ * Problems of the `scan` section of the limits for the chosen provider, checked at start next to
+ * the env settings. The hosted provider takes no photo side above `SCAN_HOSTED_MAX_IMAGE_SIDE`,
+ * and a photo budget below `maxPhotos` would refuse a full job for ever.
+ */
+export function scanLimitIssues(
+  provider: ScanProvider,
+  limits: Pick<
+    LimitsConfig['scan'],
+    'maxImageSide' | 'maxPhotos' | 'apiImagesPerIp' | 'apiImagesPerGroup'
+  >,
+): string[] {
+  if (provider !== 'anthropic') return [];
+  const issues: string[] = [];
+  if (limits.maxImageSide > SCAN_HOSTED_MAX_IMAGE_SIDE) {
+    issues.push(
+      `scan.maxImageSide must be at most ${SCAN_HOSTED_MAX_IMAGE_SIDE} when SCAN_PROVIDER is anthropic`,
+    );
+  }
+  for (const key of ['apiImagesPerIp', 'apiImagesPerGroup'] as const) {
+    if (limits[key].max < limits.maxPhotos) {
+      issues.push(`scan.${key}.max must be at least scan.maxPhotos (${limits.maxPhotos})`);
+    }
+  }
+  return issues;
 }

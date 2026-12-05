@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCAN_MAX_OUTPUT_TOKENS } from '@balance/schema';
 import { loadConfig } from '../../src/config';
-import { parseScanConfig } from '../../src/scan/config';
+import { parseScanConfig, scanLimitIssues } from '../../src/scan/config';
 
 function read(env: Record<string, string>) {
   const issues: string[] = [];
@@ -129,5 +129,186 @@ describe('loadConfig scan', () => {
     expect(() => loadConfig({ ...base, ...ON, SCAN_CONCURRENCY: '99' })).toThrow(
       /SCAN_CONCURRENCY/,
     );
+  });
+});
+
+const KEY = 'sk-ant-config-KEY-0123456789';
+const HOSTED = { SCAN_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: KEY };
+
+describe('parseScanConfig, provider choice', () => {
+  it('keeps the old behaviour with no SCAN_PROVIDER: the local runtime when the URL is set', () => {
+    expect(read(ON).config?.provider).toBe('ollama');
+    expect(read({ ...ON, SCAN_PROVIDER: 'ollama' }).config?.provider).toBe('ollama');
+    expect(read({ ...ON, SCAN_PROVIDER: 'OLLAMA' }).config?.provider).toBe('ollama');
+  });
+
+  it('refuses an unknown provider, and ollama with no URL', () => {
+    expect(read({ SCAN_PROVIDER: 'openai' }).issues.join()).toContain('SCAN_PROVIDER must be one of');
+    expect(read({ SCAN_PROVIDER: 'ollama' }).issues.join()).toContain('SCAN_RUNTIME_URL is required');
+  });
+
+  it('reads the hosted provider with its defaults', () => {
+    const { config, issues } = read(HOSTED);
+    expect(issues).toEqual([]);
+    expect(config).toEqual({
+      provider: 'anthropic',
+      baseUrl: 'https://api.anthropic.com',
+      model: 'claude-haiku-5-5',
+      apiKey: KEY,
+      maxTokens: 16_000,
+      requestTimeoutMs: 60_000,
+      timeoutMs: 90_000,
+      concurrency: 1,
+      queueLength: 8,
+      responseFormat: 'json_schema',
+    });
+  });
+
+  it('reads every hosted key', () => {
+    const { config, issues } = read({
+      ...HOSTED,
+      SCAN_ANTHROPIC_MODEL: 'claude-sonnet-5-5',
+      SCAN_ANTHROPIC_MAX_TOKENS: '8000',
+      SCAN_ANTHROPIC_TIMEOUT_SECONDS: '45',
+      SCAN_TIMEOUT_SECONDS: '120',
+      SCAN_CONCURRENCY: '4',
+      SCAN_QUEUE_LENGTH: '20',
+      SCAN_RESPONSE_FORMAT: 'none',
+    });
+    expect(issues).toEqual([]);
+    expect(config).toMatchObject({
+      model: 'claude-sonnet-5-5',
+      maxTokens: 8000,
+      requestTimeoutMs: 45_000,
+      timeoutMs: 120_000,
+      concurrency: 4,
+      queueLength: 20,
+      responseFormat: 'none',
+    });
+  });
+
+  it('caps the default request time at the job time', () => {
+    expect(read({ ...HOSTED, SCAN_TIMEOUT_SECONDS: '30' }).config?.requestTimeoutMs).toBe(30_000);
+    expect(
+      read({ ...HOSTED, SCAN_TIMEOUT_SECONDS: '30', SCAN_ANTHROPIC_TIMEOUT_SECONDS: '31' }).issues
+        .length,
+    ).toBe(1);
+  });
+
+  it('refuses the hosted provider with no key, and never puts the key in a problem text', () => {
+    const none = read({ SCAN_PROVIDER: 'anthropic' });
+    expect(none.config).toBeNull();
+    expect(none.issues.join()).toContain('ANTHROPIC_API_KEY is required');
+    for (const bad of [`${KEY} x`, `${KEY}\u0001`, 'k'.repeat(513), `${KEY}é`]) {
+      const r = read({ ...HOSTED, ANTHROPIC_API_KEY: bad });
+      expect(r.config).toBeNull();
+      expect(r.issues).toHaveLength(1);
+      expect(r.issues.join()).not.toContain(KEY);
+      expect(r.issues.join()).not.toContain('kkkk');
+    }
+  });
+
+  it('refuses hosted values out of range', () => {
+    for (const patch of [
+      { SCAN_ANTHROPIC_MAX_TOKENS: '100' },
+      { SCAN_ANTHROPIC_MAX_TOKENS: '64001' },
+      { SCAN_ANTHROPIC_TIMEOUT_SECONDS: '0' },
+      { SCAN_ANTHROPIC_MODEL: 'claude haiku' },
+      { SCAN_ANTHROPIC_MODEL: 'm'.repeat(201) },
+    ]) {
+      const r = read({ ...HOSTED, ...patch });
+      expect(r.config, JSON.stringify(patch)).toBeNull();
+      expect(r.issues.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('does not ignore a key of the other provider', () => {
+    for (const key of ['SCAN_RUNTIME_URL', 'SCAN_MODEL', 'SCAN_API_KEY']) {
+      const r = read({ ...HOSTED, [key]: 'x' });
+      expect(r.config).toBeNull();
+      expect(r.issues.join()).toContain(`${key} is set but SCAN_PROVIDER is anthropic`);
+    }
+    for (const key of ['ANTHROPIC_API_KEY', 'SCAN_ANTHROPIC_MODEL', 'SCAN_ANTHROPIC_MAX_TOKENS']) {
+      const r = read({ ...ON, [key]: 'x' });
+      expect(r.config).toBeNull();
+      expect(r.issues.join()).toContain(`${key} is set but SCAN_PROVIDER is not anthropic`);
+    }
+    // With the scan off, a stray key is a problem too, and the key value is not shown.
+    const off = read({ ANTHROPIC_API_KEY: KEY });
+    expect(off.issues.join()).toContain('ANTHROPIC_API_KEY is set');
+    expect(off.issues.join()).not.toContain(KEY);
+  });
+
+  it('takes the base URL override only in development, for tests', () => {
+    const prod = read({ ...HOSTED, SCAN_ANTHROPIC_BASE_URL: 'http://127.0.0.1:9999' });
+    expect(prod.config).toBeNull();
+    expect(prod.issues.join()).toContain('API_ENV=development');
+    const dev = read({
+      ...HOSTED,
+      API_ENV: 'development',
+      SCAN_ANTHROPIC_BASE_URL: 'http://127.0.0.1:9999/',
+    });
+    expect(dev.issues).toEqual([]);
+    expect(dev.config?.baseUrl).toBe('http://127.0.0.1:9999');
+    const bad = read({
+      ...HOSTED,
+      API_ENV: 'development',
+      SCAN_ANTHROPIC_BASE_URL: 'http://u:p@127.0.0.1/',
+    });
+    expect(bad.config).toBeNull();
+  });
+});
+
+describe('scanLimitIssues', () => {
+  const limits = {
+    maxImageSide: 4096,
+    maxPhotos: 12,
+    apiImagesPerIp: { max: 60, windowSeconds: 3600 },
+    apiImagesPerGroup: { max: 120, windowSeconds: 3600 },
+  };
+  it('has nothing to say about the default limits', () => {
+    expect(scanLimitIssues('anthropic', limits)).toEqual([]);
+    expect(scanLimitIssues('ollama', { ...limits, maxImageSide: 16_384 })).toEqual([]);
+  });
+  it('refuses a side the provider does not take, and a photo budget below a full job', () => {
+    expect(scanLimitIssues('anthropic', { ...limits, maxImageSide: 8001 })[0]).toContain(
+      'maxImageSide',
+    );
+    expect(
+      scanLimitIssues('anthropic', { ...limits, apiImagesPerIp: { max: 5, windowSeconds: 60 } }),
+    ).toHaveLength(1);
+    expect(
+      scanLimitIssues('anthropic', {
+        ...limits,
+        apiImagesPerGroup: { max: 11, windowSeconds: 60 },
+      }),
+    ).toHaveLength(1);
+  });
+});
+
+describe('loadConfig, hosted provider', () => {
+  const base = {
+    API_PORT: '8787',
+    DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+    API_ENV: 'development',
+    OBJECT_STORAGE_DRIVER: 'memory',
+  };
+
+  it('starts with the hosted provider and a key', () => {
+    const scan = loadConfig({ ...base, ...HOSTED }).scan;
+    expect(scan?.provider).toBe('anthropic');
+    expect(scan?.model).toBe('claude-haiku-5-5');
+  });
+
+  it('refuses to start with the hosted provider and no key, and the error holds no key', () => {
+    expect(() => loadConfig({ ...base, SCAN_PROVIDER: 'anthropic' })).toThrow(
+      /ANTHROPIC_API_KEY is required/,
+    );
+    try {
+      loadConfig({ ...base, ...HOSTED, SCAN_ANTHROPIC_MAX_TOKENS: 'x', SCAN_RUNTIME_URL: 'http://a' });
+      throw new Error('expected a failure');
+    } catch (err) {
+      expect(String((err as Error).message)).not.toContain(KEY);
+    }
   });
 });

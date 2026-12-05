@@ -64,7 +64,11 @@ describe('paper view', () => {
   });
 
   it('tells a turned sheet', () => {
-    const turned = receiptScene({ height: H, left: (y) => 10 + 0.2 * y, right: (y) => 230 + 0.2 * y });
+    const turned = receiptScene({
+      height: H,
+      left: (y) => 10 + 0.2 * y,
+      right: (y) => 230 + 0.2 * y,
+    });
     const a = look(turned);
     expect(a.paper?.skewDegrees ?? 0).toBeGreaterThan(9);
     expect(pictureIssue(a, config)).toBe('turn');
@@ -102,9 +106,7 @@ describe('light, glare, and cover', () => {
   });
 
   it('tells a glare spot on grey paper, but not white paper on its own', () => {
-    const greyPaper = mapPixels(straight(), (c) =>
-      c[0] === 235 ? ([205, 202, 198] as Rgb) : c,
-    );
+    const greyPaper = mapPixels(straight(), (c) => (c[0] === 235 ? ([205, 202, 198] as Rgb) : c));
     expect(look(greyPaper).glare).toBeLessThan(config.glareMax);
     expect(pictureIssue(look(greyPaper), config)).toBeNull();
     const glare = mapPixels(greyPaper, (c, x, y) =>

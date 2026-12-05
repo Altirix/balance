@@ -53,7 +53,8 @@ export const SCAN_QUOTA_CODE = 'scan_quota_exceeded';
 export const SCAN_BUSY_CODE = 'scan_busy';
 /**
  * Error code (422): the upload holds more photos than the active scan provider takes in one job
- * (`max_photos` of `GET /v1/scan/status`; the local runtime takes one), or no photo.
+ * (`max_photos` of `GET /v1/scan/status`; the local runtime takes one). A form with no photo is
+ * `scan_image_invalid`.
  */
 export const SCAN_TOO_MANY_PHOTOS_CODE = 'scan_too_many_photos';
 

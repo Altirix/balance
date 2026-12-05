@@ -40,3 +40,15 @@ describe('content security policy', () => {
     expect(caddyfile).not.toContain('Content-Security-Policy');
   });
 });
+
+describe('permissions policy', () => {
+  it('lets only the app origin use the camera, for the guided receipt camera, and keeps the rest off', () => {
+    const match = /Permissions-Policy\s+"([^"]*)"/.exec(headers);
+    const features = (match?.[1] ?? '').split(',').map((f) => f.trim());
+    expect(features).toContain('camera=(self)');
+    for (const off of ['microphone=()', 'geolocation=()', 'display-capture=()']) {
+      expect(features).toContain(off);
+    }
+    expect(features.filter((f) => !f.endsWith('=()'))).toEqual(['camera=(self)']);
+  });
+});

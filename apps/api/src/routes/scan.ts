@@ -2,6 +2,10 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import {
   SCAN_BUSY_CODE,
+  SCAN_MULTIPART_OVERHEAD_BYTES,
+  SCAN_MULTIPART_TYPE,
+  SCAN_PHOTO_FIELD,
+  SCAN_TOO_MANY_PHOTOS_CODE,
   SCAN_IMAGE_DIMENSIONS_CODE,
   SCAN_IMAGE_INVALID_CODE,
   SCAN_IMAGE_TIMEOUT_CODE,
@@ -9,6 +13,7 @@ import {
   SCAN_JOB_ID_LENGTH,
   SCAN_QUOTA_CODE,
   UNSUPPORTED_MEDIA_TYPE_CODE,
+  type ScanImageMime,
   type ScanJobCreatedResponse,
   type ScanStatusResponse,
 } from '@balance/schema';
@@ -19,6 +24,7 @@ import { readCapped } from '../http/capped-body';
 import { errorBody } from '../http/errors';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
 import { scanIpKey } from '../scan/ip-key';
+import type { ScanImage } from '../scan/runtime';
 import type { ScanJobView, ScanRefusal, ScanService } from '../scan/service';
 import {
   clientIpKey,
@@ -60,10 +66,122 @@ function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
   return { job_id: jobId, status: view.status };
 }
 
+/** A refused photo: the error code, the text, and the status. */
+interface PhotoProblem {
+  code: string;
+  text: string;
+  status: 413 | 422;
+}
+
+/** True when the `Content-Type` header names a multipart form with a boundary. */
+function isMultipart(header: string | undefined): boolean {
+  const value = (header ?? '').toLowerCase();
+  return value.split(';')[0]?.trim() === SCAN_MULTIPART_TYPE && /;\s*boundary=/.test(value);
+}
+
+/**
+ * Checks one photo: magic bytes equal to the declared type, only picture data in the file, and
+ * the declared size within the side and pixel limits. The rules of a single raw upload.
+ */
+function checkPhoto(
+  bytes: Uint8Array,
+  declared: ScanImageMime,
+  limits: LimitsConfig['scan'],
+): ScanImage | PhotoProblem {
+  const sniffed = sniffScanImage(bytes);
+  if (sniffed === null || sniffed !== declared) {
+    return {
+      code: SCAN_IMAGE_INVALID_CODE,
+      text: 'The file is not a valid image of the declared type.',
+      status: 422,
+    };
+  }
+  const report = inspectScanImage(bytes);
+  if (report === null || report.malformed || report.metadata.length > 0) {
+    return {
+      code: SCAN_IMAGE_INVALID_CODE,
+      text: 'The file is not a valid image of the declared type, or it holds more than picture data.',
+      status: 422,
+    };
+  }
+  if (
+    report.width < 1 ||
+    report.height < 1 ||
+    report.width > limits.maxImageSide ||
+    report.height > limits.maxImageSide ||
+    report.width * report.height > limits.maxImagePixels
+  ) {
+    return {
+      code: SCAN_IMAGE_DIMENSIONS_CODE,
+      text: 'The image is too large in pixels, or has no size.',
+      status: 422,
+    };
+  }
+  return { bytes, mime: sniffed };
+}
+
+const isProblem = (value: ScanImage | PhotoProblem): value is PhotoProblem => 'code' in value;
+
+/**
+ * The photos of a multipart upload, in order, each checked like a single upload. Every entry must
+ * be a file part named `SCAN_PHOTO_FIELD` with an accepted image type. The body was already read
+ * under its byte cap, so the parse works on bounded memory.
+ */
+async function photosOfForm(
+  bytes: Uint8Array,
+  header: string,
+  maxPhotos: number,
+  limits: LimitsConfig['scan'],
+): Promise<ScanImage[] | PhotoProblem> {
+  const invalid: PhotoProblem = {
+    code: SCAN_IMAGE_INVALID_CODE,
+    text: `The upload must be a multipart form of photo parts named "${SCAN_PHOTO_FIELD}".`,
+    status: 422,
+  };
+  let form: FormData;
+  try {
+    form = await new Response(bytes, { headers: { 'content-type': header } }).formData();
+  } catch {
+    return invalid;
+  }
+  const entries = [...form.entries()];
+  if (entries.length === 0) return invalid;
+  if (entries.length > maxPhotos) {
+    return {
+      code: SCAN_TOO_MANY_PHOTOS_CODE,
+      text: `This server reads at most ${maxPhotos} photo${maxPhotos === 1 ? '' : 's'} in one scan.`,
+      status: 422,
+    };
+  }
+  const photos: ScanImage[] = [];
+  let total = 0;
+  for (const [name, value] of entries) {
+    if (name !== SCAN_PHOTO_FIELD || typeof value === 'string') return invalid;
+    const declared = scanMimeOfHeader(value.type);
+    if (declared === null) {
+      return {
+        code: SCAN_IMAGE_INVALID_CODE,
+        text: 'Each photo must be image/jpeg, image/png, or image/webp.',
+        status: 422,
+      };
+    }
+    total += value.size;
+    if (value.size > limits.maxImageBytes || total > limits.maxTotalImageBytes) {
+      return { code: SCAN_IMAGE_TOO_LARGE_CODE, text: 'The photos are too large.', status: 413 };
+    }
+    const photo = checkPhoto(new Uint8Array(await value.arrayBuffer()), declared, limits);
+    if (isProblem(photo)) return photo;
+    photos.push(photo);
+  }
+  return photos;
+}
+
 /**
  * Receipt scan routes under the API prefix (D20):
  * - `GET /scan/status`: no auth. Says whether this server scans, so the app can hide the button.
- * - `POST /groups/:id/scan`: the image as the raw body. Answers 202 with a job ID.
+ * - `POST /groups/:id/scan`: one photo as the raw body, or a multipart form of 1 to `maxPhotos()`
+ *   photos of one receipt in order (parts named `photo`). Answers 202 with a job ID. More photos
+ *   than the provider takes (the local runtime takes one) gets 422 `scan_too_many_photos`.
  * - `GET /groups/:id/scan/:jobId`: the job state. A finished job answers once.
  *
  * With no service (the scan is off) only the status route exists, and it says `enabled: false`.
@@ -94,12 +212,19 @@ export function scanRoutes(
 
   routes.get(SCAN_STATUS_PATH, rate.rates, (c) => {
     const on = service?.enabled() === true;
+    const photos = service?.maxPhotos() ?? 1;
     const body: ScanStatusResponse = on
       ? {
           enabled: true,
           max_image_bytes: limits.maxImageBytes,
           max_image_side: limits.maxImageSide,
           scans_per_group_per_day: limits.perGroupPerDay,
+          provider: service?.provider() ?? 'ollama',
+          max_photos: photos,
+          max_total_image_bytes:
+            photos > 1
+              ? Math.max(limits.maxImageBytes, limits.maxTotalImageBytes)
+              : limits.maxImageBytes,
         }
       : { enabled: false };
     return c.json(body);
@@ -163,26 +288,35 @@ export function scanRoutes(
     const budget = byIp.take(ip);
     if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
 
-    // The type from the header. It is checked again against the magic bytes below.
-    const declared = scanMimeOfHeader(c.req.header('content-type'));
-    if (declared === null) {
+    // The type from the header: one image type for a single raw photo, or a multipart form of
+    // photos. Each photo type is checked again against its magic bytes below.
+    const contentType = c.req.header('content-type');
+    const multipart = isMultipart(contentType);
+    const declared = multipart ? null : scanMimeOfHeader(contentType);
+    if (!multipart && declared === null) {
       return reject(
         c,
         UNSUPPORTED_MEDIA_TYPE_CODE,
-        'Only image/jpeg, image/png, and image/webp are accepted.',
+        'Only image/jpeg, image/png, image/webp, or a multipart form of photos is accepted.',
         415,
       );
     }
+    const maxPhotos = scan.maxPhotos();
+    const cap = multipart
+      ? (maxPhotos > 1
+          ? Math.max(limits.maxImageBytes, limits.maxTotalImageBytes)
+          : limits.maxImageBytes) + SCAN_MULTIPART_OVERHEAD_BYTES
+      : limits.maxImageBytes;
 
     // A cheap early refusal. It is not the control: the stream below enforces the size.
     const raw = c.req.header('content-length');
     const announced = raw === undefined || !/^\d{1,16}$/.test(raw) ? null : Number(raw);
-    if (announced !== null && announced > limits.maxImageBytes) {
+    if (announced !== null && announced > cap) {
       return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
     }
 
-    // Too many jobs of the client or the group, spent GPU seconds, a full queue, or a spent quota
-    // refuses before any body byte is read.
+    // Too many jobs of the client or the group, spent GPU seconds or photo tokens, a full queue,
+    // or a spent quota refuses before any body byte is read.
     const early = scan.admission(group.id, ip);
     if (early !== null) return refuse(c, early);
 
@@ -194,7 +328,7 @@ export function scanRoutes(
     try {
       const read = await readCapped(
         c.req.raw.body,
-        limits.maxImageBytes,
+        cap,
         limits.bodyDeadlineSeconds * 1000,
         announced,
       );
@@ -209,42 +343,20 @@ export function scanRoutes(
       leave();
     }
 
-    const sniffed = sniffScanImage(bytes);
-    if (sniffed === null || sniffed !== declared) {
-      return reject(
-        c,
-        SCAN_IMAGE_INVALID_CODE,
-        'The file is not a valid image of the declared type.',
-        422,
-      );
-    }
-    const report = inspectScanImage(bytes);
-    if (report === null || report.malformed || report.metadata.length > 0) {
-      return reject(
-        c,
-        SCAN_IMAGE_INVALID_CODE,
-        'The file is not a valid image of the declared type, or it holds more than picture data.',
-        422,
-      );
-    }
-    if (
-      report.width < 1 ||
-      report.height < 1 ||
-      report.width > limits.maxImageSide ||
-      report.height > limits.maxImageSide ||
-      report.width * report.height > limits.maxImagePixels
-    ) {
-      return reject(
-        c,
-        SCAN_IMAGE_DIMENSIONS_CODE,
-        'The image is too large in pixels, or has no size.',
-        422,
-      );
+    let photos: ScanImage[];
+    if (declared !== null) {
+      const photo = checkPhoto(bytes, declared, limits);
+      if (isProblem(photo)) return reject(c, photo.code, photo.text, photo.status);
+      photos = [photo];
+    } else {
+      const form = await photosOfForm(bytes, contentType ?? '', maxPhotos, limits);
+      if (!Array.isArray(form)) return reject(c, form.code, form.text, form.status);
+      photos = form;
     }
 
     // No mark means the guard did not run: treat the request as older than every drop.
     const since = marks.get(c.req.raw) ?? -1;
-    const queued = scan.submit(group.id, ip, group.baseCurrency, { bytes, mime: sniffed }, since);
+    const queued = scan.submit(group.id, ip, group.baseCurrency, photos, since);
     if (!queued.ok) return refuse(c, queued);
     const body: Omit<ScanJobCreatedResponse, 'job_id'> & { job_id: string } = {
       job_id: queued.jobId,

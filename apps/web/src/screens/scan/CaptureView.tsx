@@ -2,12 +2,23 @@ import { useRef, type ChangeEvent } from 'react';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
+import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../expenses/fields';
 
 /** Which reader the member chose. */
 export type ScanMode = 'device' | 'server';
 
+/** The guided camera entry. */
+export interface CameraEntry {
+  /** False when this browser cannot open the camera from a page. */
+  available: boolean;
+  /** Why the camera did not start last time, or null. */
+  problem: CameraErrorCode | null;
+  onOpen: () => void;
+}
+
 interface CaptureViewProps {
+  camera: CameraEntry;
   /** True when the server scan is on and this device is online: then the member can choose. */
   serverAvailable: boolean;
   mode: ScanMode;
@@ -21,6 +32,7 @@ interface CaptureViewProps {
 
 /** First view: take or choose a photo of the receipt, or enter the items by hand. */
 export function CaptureView({
+  camera: cameraEntry,
   serverAvailable,
   mode,
   onModeChange,
@@ -87,6 +99,33 @@ export function CaptureView({
           <Notice role="status">{c.readerOffline}</Notice>
         ) : (
           <>
+            {active === 'device' && cameraEntry.problem !== null ? (
+              <Notice role="alert">
+                {cameraEntry.problem === 'refused'
+                  ? c.cameraRefused
+                  : cameraEntry.problem === 'missing'
+                    ? c.cameraMissing
+                    : c.cameraFailed}
+              </Notice>
+            ) : null}
+            {active === 'device' && cameraEntry.available ? (
+              <>
+                <button
+                  type="button"
+                  className="button button--block"
+                  onClick={cameraEntry.onOpen}
+                  data-testid="scan-camera-guided"
+                >
+                  {c.camera}
+                </button>
+                <p className="field__hint">{c.cameraHint}</p>
+              </>
+            ) : null}
+            {active === 'device' && !cameraEntry.available && cameraEntry.problem === null ? (
+              <p className="field__hint" data-testid="scan-camera-missing">
+                {c.cameraMissing}
+              </p>
+            ) : null}
             <button
               type="button"
               className="button button--block"

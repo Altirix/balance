@@ -68,7 +68,10 @@ export interface ScannerView {
   flash: boolean;
   busy: boolean;
   /** Last event to announce: a photo taken (its number) or a failed photo. */
-  event: { kind: 'taken'; n: number; retake: boolean; at: number } | { kind: 'failed'; at: number } | null;
+  event:
+    | { kind: 'taken'; n: number; retake: boolean; at: number }
+    | { kind: 'failed'; at: number }
+    | null;
   torch: { supported: boolean; on: boolean };
   setTorch: (on: boolean) => void;
   shutter: () => void;
