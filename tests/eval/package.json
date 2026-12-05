@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "onnxruntime-node": "1.31.1",
+    "onnxruntime-web": "1.31.1",
     "paddle-ocr-onnx-models": "0.2.0",
     "pdfmarkdown-ppocrv5-models": "1.0.0",
     "tsx": "^4.0.0"
