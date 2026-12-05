@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 function submit(s: ScanService, group = 'g1', n = 1, ip = IP_A) {
-  const r = s.submit(group, ip, 'EUR', image(n));
+  const r = s.submit(group, ip, 'EUR', image(n), s.dropMark());
   if (!r.ok) throw new Error(`refused: ${r.reason}`);
   return r.jobId;
 }
@@ -260,7 +260,7 @@ describe('scan service budget', () => {
     });
     submit(s);
     submit(s);
-    const refused = s.submit('g1', IP_A, 'EUR', image());
+    const refused = s.submit('g1', IP_A, 'EUR', image(), s.dropMark());
     expect(refused).toEqual({ ok: false, reason: 'busy', retryAfterSeconds: 17 });
     expect(s.admission('g1', IP_A)).toEqual(refused);
     // Two scans used two of three. The refused one did not use the third.
@@ -271,7 +271,7 @@ describe('scan service budget', () => {
     const { runtime } = manualRuntime();
     const s = make({ runtime, queueLength: 0 });
     submit(s);
-    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'busy' });
   });
 
   it('refuses over the cap of retained jobs', async () => {
@@ -283,12 +283,12 @@ describe('scan service budget', () => {
     });
     submit(s);
     submit(s);
-    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'busy' });
     // A finished job that nobody read still counts, until it is read.
     await flush();
     calls[0]?.resolve(GOOD);
     await flush();
-    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'busy' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'busy' });
   });
 
   it('gives each group its own quota for the day', async () => {
@@ -302,16 +302,16 @@ describe('scan service budget', () => {
     });
     submit(s, 'g1');
     submit(s, 'g1');
-    const over = s.submit('g1', IP_A, 'EUR', image());
+    const over = s.submit('g1', IP_A, 'EUR', image(), s.dropMark());
     expect(over).toMatchObject({ ok: false, reason: 'quota' });
     expect(over.ok === false && over.retryAfterSeconds).toBeGreaterThan(0);
     expect(s.admission('g1', IP_A)).toMatchObject({ ok: false, reason: 'quota' });
     // Another group is not touched.
-    expect(s.submit('g2', IP_A, 'EUR', image()).ok).toBe(true);
+    expect(s.submit('g2', IP_A, 'EUR', image(), s.dropMark()).ok).toBe(true);
     // Half a day gives one scan back (a bucket that refills over 24 hours).
     t += 12 * 3_600_000;
-    expect(s.submit('g1', IP_A, 'EUR', image()).ok).toBe(true);
-    expect(s.submit('g1', IP_A, 'EUR', image())).toMatchObject({ ok: false, reason: 'quota' });
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark()).ok).toBe(true);
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark())).toMatchObject({ ok: false, reason: 'quota' });
   });
 
   it('gives a scan back when the runtime could not be reached, and only then', async () => {
@@ -421,7 +421,7 @@ describe('scan service fair share (M5-13 U2)', () => {
     });
     const first = submit(s, 'g1', 1, IP_A);
     // Another group from the same IP key is refused too: groups are free.
-    const refused = s.submit('g2', IP_A, 'EUR', image());
+    const refused = s.submit('g2', IP_A, 'EUR', image(), s.dropMark());
     expect(refused).toEqual({ ok: false, reason: 'rate', retryAfterSeconds: 13 });
     expect(s.admission('g2', IP_A)).toEqual(refused);
     expect(s.admission('g1', IP_B)).toBeNull();
@@ -442,7 +442,7 @@ describe('scan service fair share (M5-13 U2)', () => {
     });
     submit(s, 'g1', 1, IP_A);
     submit(s, 'g1', 2, IP_B);
-    expect(s.submit('g1', '192.0.2.1', 'EUR', image())).toMatchObject({
+    expect(s.submit('g1', '192.0.2.1', 'EUR', image(), s.dropMark())).toMatchObject({
       ok: false,
       reason: 'rate',
     });
@@ -457,10 +457,10 @@ describe('scan service fair share (M5-13 U2)', () => {
       limits: { maxActiveJobsPerIp: 1, perGroupPerDay: 2 },
     });
     submit(s, 'g1', 1, IP_A);
-    expect(s.submit('g1', IP_A, 'EUR', image()).ok).toBe(false);
-    expect(s.submit('g1', IP_A, 'EUR', image()).ok).toBe(false);
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark()).ok).toBe(false);
+    expect(s.submit('g1', IP_A, 'EUR', image(), s.dropMark()).ok).toBe(false);
     // One scan of two is used: a second IP key still gets the second.
-    expect(s.submit('g1', IP_B, 'EUR', image()).ok).toBe(true);
+    expect(s.submit('g1', IP_B, 'EUR', image(), s.dropMark()).ok).toBe(true);
   });
 
   it('runs jobs of two IP keys in turn', async () => {
@@ -503,7 +503,7 @@ describe('scan service fair share (M5-13 U2)', () => {
     const wait = refused?.ok === false ? refused.retryAfterSeconds : 0;
     expect(wait).toBeGreaterThanOrEqual(1_800);
     expect(wait).toBeLessThanOrEqual(1_801);
-    expect(s.submit('g2', IP_A, 'EUR', image())).toEqual(refused);
+    expect(s.submit('g2', IP_A, 'EUR', image(), s.dropMark())).toEqual(refused);
     // Another IP key is not touched.
     expect(s.admission('g2', IP_B)).toBeNull();
     t += 1_801_000;
@@ -564,6 +564,51 @@ describe('scan service dropGroup (M5-13 U12)', () => {
     await flush();
     expect(s.read('g1', id)).toBeNull();
     expect(s.stats()).toEqual({ jobs: 0, queued: 0, running: 0, images: 0, results: 0 });
+  });
+});
+
+describe('scan service drop mark (scan drop race, M5-13 U12)', () => {
+  it('refuses a submit whose request began before a drop of its group, and uses no quota', () => {
+    const { runtime } = manualRuntime();
+    const s = make({ runtime, limits: { perGroupPerDay: 1 } });
+    const before = s.dropMark();
+    s.dropGroup('g1');
+    expect(s.submit('g1', IP_A, 'EUR', image(), before)).toEqual({
+      ok: false,
+      reason: 'dropped',
+      retryAfterSeconds: 0,
+    });
+    expect(s.stats().jobs).toBe(0);
+    // Another group is not touched by the drop.
+    expect(s.submit('g2', IP_A, 'EUR', image(), before).ok).toBe(true);
+    // A request that began after the drop (a new link) queues, and the one scan of the day is
+    // still there: the refused submit used none.
+    expect(s.submit('g1', IP_B, 'EUR', image(), s.dropMark()).ok).toBe(true);
+  });
+
+  it('compares with the last drop of the group only', () => {
+    const { runtime } = manualRuntime();
+    const s = make({ runtime });
+    s.dropGroup('g1');
+    const between = s.dropMark();
+    s.dropGroup('g2');
+    expect(s.submit('g1', IP_A, 'EUR', image(), between).ok).toBe(true);
+    expect(s.submit('g2', IP_B, 'EUR', image(), between)).toMatchObject({ reason: 'dropped' });
+    s.dropGroup('g1');
+    expect(s.submit('g1', IP_A, 'EUR', image(), between)).toMatchObject({ reason: 'dropped' });
+  });
+
+  it('keeps the marker for jobTtlSeconds, then sweeps it, and close() clears it', () => {
+    let t = 1_000_000;
+    const { runtime } = manualRuntime();
+    const s = make({ runtime, now: () => t, limits: { jobTtlSeconds: 60 } });
+    const before = s.dropMark();
+    s.dropGroup('g1');
+    t += 59_000;
+    expect(s.submit('g1', IP_A, 'EUR', image(), before)).toMatchObject({ reason: 'dropped' });
+    t += 1_000;
+    // No upload lives this long (the body deadline is far shorter): the marker is gone.
+    expect(s.submit('g1', IP_A, 'EUR', image(), before).ok).toBe(true);
   });
 });
 

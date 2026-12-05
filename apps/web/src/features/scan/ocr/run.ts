@@ -1,4 +1,4 @@
-import { parseReceiptText } from '@balance/core';
+import { outlierItemIndexes, parseReceiptText } from '@balance/core';
 import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
 import { failureFromImageError, type ScanFailure } from '../failure';
@@ -152,6 +152,10 @@ export async function runOnDevice(
       } else if ((NOTES as readonly string[]).includes(w.code)) {
         notes.add(w.code as DeviceNote);
       }
+    }
+    // The parser does not judge line sizes: the same outlier rule as the server scan (M5-13 U11).
+    for (const index of outlierItemIndexes(result.draft.items.map((item) => item.line_minor))) {
+      warnings.push({ code: 'item_amount_outlier', index });
     }
     const checkLines = result.confidence.check_lines.slice(0, OCR_CHECK_LINES_MAX).flatMap((i) => {
       const text = cut(page.lines[i]?.text ?? '');

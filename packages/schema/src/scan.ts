@@ -126,6 +126,12 @@ export const ScanDraft = z.strictObject({
 /** Draft type. */
 export type ScanDraft = z.infer<typeof ScanDraft>;
 
+/**
+ * A scan line at or above this many times the median price of the other lines of the draft gets
+ * the warning `item_amount_outlier` (M5-13 U11). A fixed rule of the readers, not a limit.
+ */
+export const SCAN_OUTLIER_FACTOR = 100;
+
 /** Codes of the warnings that come with a draft. The app shows a fixed text for each. */
 export const ScanWarningCode = z.enum([
   /**
@@ -151,6 +157,12 @@ export const ScanWarningCode = z.enum([
   'currency_unknown',
   /** Tax was printed but the receipt and the sums do not tell whether prices include it. */
   'tax_included_unknown',
+  /**
+   * The item at `index` costs at least `SCAN_OUTLIER_FACTOR` times the middle price of the other
+   * lines (security review M5-13, U11). A wrong or hostile amount can come with a total that
+   * matches it, so the sum check alone does not catch it. Only a hint: the review stays the control.
+   */
+  'item_amount_outlier',
 ]);
 /** Warning code type. */
 export type ScanWarningCode = z.infer<typeof ScanWarningCode>;

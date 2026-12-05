@@ -63,6 +63,30 @@ describe('an on-device scan', () => {
     expect(stages[0]).toBe('preparing');
   });
 
+  it('warns about a line far above the others, like the server scan (M5-13 U11)', async () => {
+    const lines = [
+      { text: 'Latte 3.50', confidence: 96 },
+      { text: 'Croissant 2.75', confidence: 95 },
+      { text: 'Club Sandwich 8950.00', confidence: 94 },
+      { text: 'TOTAL 8956.25', confidence: 97 },
+    ];
+    const out = await runOnDevice(
+      input(),
+      deps({ engine: engineOf(() => Promise.resolve({ lines })) }),
+    );
+    expect(out.kind).toBe('done');
+    if (out.kind !== 'done') return;
+    expect(out.draft.items.map((i) => i.line_minor)).toEqual([350, 275, 895_000]);
+    expect(out.warnings).toContainEqual({ code: 'item_amount_outlier', index: 2 });
+    expect(out.warnings.some((w) => w.code === 'total_mismatch')).toBe(false);
+  });
+
+  it('gives no outlier warning for a normal receipt', async () => {
+    const out = await runOnDevice(input(), deps());
+    if (out.kind !== 'done') throw new Error('not done');
+    expect(out.warnings.some((w) => w.code === 'item_amount_outlier')).toBe(false);
+  });
+
   it('makes no request at all: no scan route, no upload (the reader is cached)', async () => {
     const fetcher = vi.fn(() => Promise.reject(new Error('no request allowed')));
     vi.stubGlobal('fetch', fetcher);

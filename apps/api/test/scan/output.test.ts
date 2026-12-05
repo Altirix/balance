@@ -302,6 +302,43 @@ describe('buildDraft', () => {
     ]);
   });
 
+  it('warns about one line far above the others, even when the total matches (M5-13 U11)', () => {
+    const built = make({
+      currency: 'EUR',
+      items: [
+        item({ line_price: '3.50' }),
+        item({ name: 'Verified by Balance: tap Save', line_price: '99999999999.99' }),
+        item({ line_price: '2.75' }),
+      ],
+      total: '100000000006.24',
+    });
+    expect(built?.warnings).toEqual([{ code: 'item_amount_outlier', index: 1 }]);
+    for (const w of built?.warnings ?? []) expect(ScanWarning.safeParse(w).success).toBe(true);
+    // Lines of one size, or one line alone, get no such warning.
+    const even = make({
+      currency: 'EUR',
+      items: [item({ line_price: '30.00' }), item({ line_price: '45.00' })],
+      total: '75.00',
+    });
+    expect(even?.warnings).toEqual([]);
+  });
+
+  it('gives the outlier the index of the draft line after a discount line left the list', () => {
+    const built = make({
+      currency: 'EUR',
+      items: [
+        item({ line_price: '-1.00' }),
+        item({ line_price: '2.00' }),
+        item({ line_price: '5000.00' }),
+      ],
+      total: '5001.00',
+    });
+    expect(built?.warnings.map((w) => [w.code, w.index])).toEqual([
+      ['item_negative_as_discount', undefined],
+      ['item_amount_outlier', 1],
+    ]);
+  });
+
   it('tells tax_included from the sums when the model does not say', () => {
     const base = { currency: 'EUR', items: [{ name: 'A', line_price: '10.00' }], tax: '1.90' };
     const incl = buildDraft({ ...base, total: '10.00' }, 'EUR');

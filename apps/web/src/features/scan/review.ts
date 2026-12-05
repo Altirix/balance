@@ -39,6 +39,8 @@ export type LineWarningCode =
   | 'item_price_invalid'
   | 'item_name_missing'
   | 'quantity_not_whole'
+  /** The price is far above the other lines (M5-13 U11). Check it against the receipt. */
+  | 'item_amount_outlier'
   /** On-device reader: this line was read with low confidence. Check it against the receipt. */
   | 'item_check';
 
@@ -113,6 +115,7 @@ export const LINE_WARNINGS: readonly LineWarningCode[] = [
   'item_price_invalid',
   'item_name_missing',
   'quantity_not_whole',
+  'item_amount_outlier',
   'item_check',
 ];
 
@@ -231,7 +234,10 @@ export function editLine(
       const cleared = new Set<LineWarningCode>();
       if (change.name !== undefined) cleared.add('item_name_missing');
       if (change.quantity !== undefined) cleared.add('quantity_not_whole');
-      if (change.price !== undefined) cleared.add('item_price_invalid');
+      if (change.price !== undefined) {
+        cleared.add('item_price_invalid');
+        cleared.add('item_amount_outlier');
+      }
       if (change.name !== undefined || change.price !== undefined) cleared.add('item_check');
       return { ...l, ...change, warnings: l.warnings.filter((w) => !cleared.has(w)) };
     }),

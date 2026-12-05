@@ -40,10 +40,13 @@ describe('scan service answer check (M5-13 U10)', () => {
       onFailure: (reason) => failures.push(reason),
     });
     services.push(s);
-    const r = s.submit('g1', '198.51.100.7', 'EUR', {
-      bytes: new Uint8Array(10),
-      mime: 'image/png',
-    });
+    const r = s.submit(
+      'g1',
+      '198.51.100.7',
+      'EUR',
+      { bytes: new Uint8Array(10), mime: 'image/png' },
+      s.dropMark(),
+    );
     if (!r.ok) throw new Error('refused');
     await new Promise((ok) => setTimeout(ok, 0));
     expect(s.read('g1', r.jobId)).toEqual({ status: 'failed', reason: 'bad_output' });
