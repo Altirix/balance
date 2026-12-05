@@ -9,6 +9,7 @@ import { downloadAttachment, uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
 import { MAX_PHOTOS_PER_OWNER } from '../src/features/attachments/constants';
 import { ImageError, prepareImage } from '../src/features/attachments/image';
+import { addPhoto } from '../src/features/attachments/local';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
 import {
@@ -206,6 +207,27 @@ describe('photos on the expense detail', () => {
     await userEvent.click(screen.getByRole('button', { name: a.retry }));
     await waitFor(async () => expect(await outboxTypes()).toContain('attachment.added'));
     expect(await screen.findByText(a.states.uploaded)).toBeInTheDocument();
+  });
+
+  it('shows a photo that a reload left uploading as waiting, offline, and tries no upload', async () => {
+    const expenseId = await pendingExpense(g);
+    const photo = await addPhoto(
+      { groupId: g.groupId, memberId: g.ana, ownerType: 'expense', ownerId: expenseId },
+      new Blob(['x']),
+      { draft: false, prepare: async () => fakePrepared() },
+    );
+    await getDb().attachments.update(photo.id, { state: 'uploading' });
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      renderAt(`/expenses/${expenseId}`);
+      expect(await screen.findByText(a.states.queued)).toBeInTheDocument();
+      expect(screen.queryByText(a.states.uploading)).not.toBeInTheDocument();
+      expect(upload).not.toHaveBeenCalled();
+      expect((await getDb().attachments.get(photo.id))?.state).toBe('queued');
+      expect(await getDb().blobs.get(photo.id)).toBeDefined();
+    } finally {
+      onLine.mockRestore();
+    }
   });
 
   it('removes a sent photo with attachment.removed after a confirmation that mentions the activity log', async () => {
