@@ -22,6 +22,7 @@ import {
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { nameProblem } from '../../group/name-check';
+import { ChevronLeftIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { PaymentHandles } from './PaymentHandles';
 import { rosterMessage, statusText } from './messages';
@@ -155,21 +156,24 @@ export function MemberDetail({
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <div className="screen-top">
+      {/* Same markup as PageHeader; Back is a button here because the list is a view, not a route. */}
+      <div className="page-header">
         <button
           type="button"
-          className="button button--secondary screen-top__back"
+          className="icon-button icon-button--framed"
           aria-label={d.back}
           onClick={onBack}
         >
-          {'‹'}
+          <ChevronLeftIcon />
         </button>
-        <h1 id="screen-title">{member.data.name}</h1>
+        <h1 id="screen-title" className="page-header__title">
+          {member.data.name}
+        </h1>
       </div>
       <p className="member-row__status">{status}</p>
 
       <form
-        className="stack"
+        className="member-card"
         onSubmit={(e) => void rename(e)}
         noValidate
         aria-labelledby="rename-title"
@@ -204,7 +208,7 @@ export function MemberDetail({
             {nameDone}
           </p>
         ) : null}
-        <button type="submit" className="button button--secondary" disabled={busy}>
+        <button type="submit" className="button" disabled={busy}>
           {d.saveName}
         </button>
       </form>
@@ -213,9 +217,9 @@ export function MemberDetail({
         <PaymentHandles groupId={ctx.groupId} authorId={ctx.memberId} member={member} />
       )}
 
-      <section aria-labelledby="periods-title" className="stack">
+      <section aria-labelledby="periods-title" className="member-card">
         <h2 id="periods-title">{d.periodsHeading}</h2>
-        <ul className="card card__rows" aria-label={d.periodLabel}>
+        <ul className="card__rows member-periods" aria-label={d.periodLabel}>
           {member.data.periods.map((p) => (
             <li key={p.join_date} className="card__row">
               {d.period(
@@ -228,7 +232,7 @@ export function MemberDetail({
       </section>
 
       {archived ? (
-        <section aria-labelledby="restore-title" className="stack">
+        <section aria-labelledby="restore-title" className="member-card">
           <h2 id="restore-title">{t.members.archive.restoreHeading}</h2>
           <p className="notice">{d.archivedNote}</p>
           <p className="field__hint">{t.members.archive.restoreIntro}</p>
@@ -245,7 +249,7 @@ export function MemberDetail({
 
       {!archived && canEditLeave ? (
         <form
-          className="stack"
+          className="member-card"
           onSubmit={(e) => {
             e.preventDefault();
             reviewLeaveEdit(editDate);
@@ -294,7 +298,7 @@ export function MemberDetail({
       ) : null}
 
       {archived ? null : (
-        <form className="stack" onSubmit={review} noValidate aria-labelledby="period-title">
+        <form className="member-card" onSubmit={review} noValidate aria-labelledby="period-title">
           <h2 id="period-title">{kind === 'leave' ? d.leaveHeading : d.rejoinHeading}</h2>
           <div className="field">
             <label className="field__label" htmlFor="period-date">
@@ -327,14 +331,14 @@ export function MemberDetail({
       )}
 
       {archived ? null : (
-        <section aria-labelledby="archive-title" className="stack">
+        <section aria-labelledby="archive-title" className="member-card">
           <h2 id="archive-title">{t.members.archive.heading}</h2>
           <p className="field__hint">
             {member.id === ctx.memberId ? t.members.archive.self : t.members.archive.intro}
           </p>
           <button
             type="button"
-            className="button button--secondary"
+            className="button button--danger"
             disabled={member.id === ctx.memberId}
             onClick={onArchive}
           >

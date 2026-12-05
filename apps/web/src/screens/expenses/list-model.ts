@@ -51,7 +51,10 @@ export interface MonthGroup {
  * Splits `shown` (already newest first) into month groups. Totals and counts cover every row of
  * that month in `all`, so a month cut by "Show more" still shows its full total. Integer sums.
  */
-export function groupByMonth(shown: readonly ExpenseRow[], all: readonly ExpenseRow[]): MonthGroup[] {
+export function groupByMonth(
+  shown: readonly ExpenseRow[],
+  all: readonly ExpenseRow[],
+): MonthGroup[] {
   const totals = new Map<string, { total: number; count: number }>();
   for (const r of all) {
     const key = r.date.slice(0, 7);

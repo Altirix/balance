@@ -1,0 +1,6 @@
+/* Scroll box for wide tables. Tokens only. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}

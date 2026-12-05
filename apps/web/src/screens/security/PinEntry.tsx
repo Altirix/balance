@@ -4,6 +4,7 @@ import type { SecurityOutcome } from '../../group/security';
 import { t } from '../../i18n';
 import { outcomeMessage } from './messages';
 import { PinField } from './PinField';
+import './pin-entry.css';
 
 const s = t.security;
 
@@ -46,7 +47,7 @@ export function PinEntry({ body, submit, onUnlocked }: PinEntryProps) {
   }
 
   return (
-    <section aria-labelledby="screen-title" className="stack">
+    <section aria-labelledby="screen-title" className="stack pin-entry">
       <div>
         <h1 id="screen-title">{s.unlock.title}</h1>
         <p>{body}</p>

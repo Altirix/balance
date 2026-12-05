@@ -4,18 +4,19 @@
 }
 
 .photos__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  display: flex;
   gap: var(--space-3);
   margin: 0 0 var(--space-3);
-  padding: 0;
+  padding: var(--space-2) var(--space-2) var(--space-1) 0;
+  overflow-x: auto;
   list-style: none;
 }
 
 .photos__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
 }
 
 .photos__thumb {
@@ -23,7 +24,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  aspect-ratio: 1;
+  height: 100%;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
@@ -40,23 +41,87 @@
 }
 
 .photos__placeholder {
-  padding: var(--space-2);
-  font-size: 0.875rem;
+  padding: var(--space-1);
+  font-size: 0.75rem;
+  line-height: 1.2;
   text-align: center;
 }
 
+/* Remove: a small round icon button on the corner. The hit area is 44px with the ::before. */
+.photos__remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.photos__remove::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+.photos__remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Status dot: the word is in the DOM for screen readers and sits in the title for a pointer. */
+.photos__dot {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-dot);
+}
+
+.photos__dot--uploaded {
+  background: var(--color-primary);
+}
+
+.photos__dot--failed {
+  background: var(--color-error);
+}
+
 .photos__state {
-  align-self: flex-start;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.photos__problems {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.photos__problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .photos__error {
   margin: 0;
-}
-
-.photos__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .photo-viewer {
@@ -66,21 +131,21 @@
   display: flex;
   align-items: stretch;
   justify-content: center;
-  background: rgb(0 0 0 / 0.8);
+  background: #000;
 }
 
 .photo-viewer__panel {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 48rem;
+  max-width: 60rem;
   padding: var(--space-3);
   gap: var(--space-3);
-  background: var(--color-surface);
-  color: var(--color-text);
+  color: #fff;
 }
 
-.photo-viewer__bar {
+.photo-viewer__bar,
+.photo-viewer__nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -89,6 +154,33 @@
 
 .photo-viewer__title {
   margin: 0;
+  font-size: var(--text-md);
+}
+
+.photo-viewer__counter {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-viewer__button {
+  min-height: var(--size-touch);
+  min-width: var(--size-touch);
+  padding: 0 var(--space-4);
+  border: 1px solid #fff;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.photo-viewer__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.photo-viewer__button:focus-visible {
+  outline-color: #fff;
 }
 
 .photo-viewer__body {

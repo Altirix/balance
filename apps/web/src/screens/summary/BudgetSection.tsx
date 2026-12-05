@@ -3,9 +3,9 @@ import { budgetReport, type BudgetLine, type ProjectionState, type Summary } fro
 import { clearBudget, setBudget } from '../../features/budget';
 import { categoryOptions } from '../../features/categories/view';
 import { amountFieldText, formatAmount, parseAmountField } from '../../features/settlements/money';
-import { formatPercent } from '../../features/summary';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
+import { formatWholePercent } from './donut';
 import { AmountField } from '../balances/AmountField';
 
 /** Bar geometry in SVG user units: the width is 100, so a length is a percent. */
@@ -63,7 +63,7 @@ function BudgetBar({ line, currency }: { line: BudgetLine; currency: string }) {
             ? b.exact
             : b.left(formatAmount(line.remaining, currency))}
         {'. '}
-        {b.usedPercent(formatPercent(line.percent))}
+        {b.usedPercent(formatWholePercent(line.percent))}
       </p>
     </>
   );
@@ -79,6 +79,9 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
   const empty = { total: 0, byCategory: [] };
   const report = budgetReport(state, month ?? empty);
   const lines = [...(report.group === null ? [] : [report.group]), ...report.categories];
+  // Closed while budgets exist, so the charts stay near the top. Open when there is none to set.
+  const [expanded, setExpanded] = useState(lines.length === 0);
+  const overCount = month === null ? 0 : lines.filter((l) => l.over).length;
   const [editing, setEditing] = useState<Editing>(null);
   const [amountText, setAmountText] = useState('');
   const [attempted, setAttempted] = useState(false);
@@ -143,8 +146,16 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
   }
 
   return (
-    <section aria-labelledby="summary-budget" className="summary__section budget">
-      <h2 id="summary-budget">{b.heading}</h2>
+    <details
+      className="summary__section summary-details budget"
+      open={expanded}
+      onToggle={(e) => setExpanded(e.currentTarget.open)}
+    >
+      <summary>
+        <h2 id="summary-budget" className="budget__heading">
+          {b.summaryLine(lines.length, overCount)}
+        </h2>
+      </summary>
       <p className="summary__meta">{b.intro}</p>
       {notice !== null ? (
         <p role="status" className="notice">
@@ -240,6 +251,6 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
           </div>
         </form>
       )}
-    </section>
+    </details>
   );
 }

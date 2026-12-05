@@ -1,4 +1,5 @@
-import { checkReceiptLayout, type LayoutCheckOptions } from './checks';
+import { currencyExponent } from '../../money/currency';
+import { checkReceiptLayout, formatMinor, type LayoutCheckOptions } from './checks';
 import type {
   MergedReceipt,
   ReceiptLayoutPage,
@@ -50,7 +51,7 @@ const NAME_CUT_CHARS = 5;
 const END_BONUS = 5;
 
 /** Letters and digits of a name, upper case. */
-function key(text: string): string {
+export function key(text: string): string {
   let out = '';
   for (const ch of text.toUpperCase()) {
     if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) out += ch;
@@ -59,7 +60,7 @@ function key(text: string): string {
 }
 
 /** Edit distance, bounded by the short strings of a receipt. */
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
   if (a === b) return 0;
   const prev = new Array<number>(b.length + 1);
   const cur = new Array<number>(b.length + 1);
@@ -96,7 +97,7 @@ function partDistance(short: string, long: string): number {
 const NAME_PART_MIN = 6;
 
 /** 0 to 1: how alike two names are. A name read with noise around it is like the clean one. */
-function nameRatio(a: string, b: string): number {
+export function nameRatio(a: string, b: string): number {
   const ka = key(a);
   const kb = key(b);
   const long = Math.max(ka.length, kb.length);
@@ -475,6 +476,72 @@ function mergeTotals(order: readonly number[], pages: readonly ReceiptLayoutPage
   };
 }
 
+/** A line code must be on this many lines to name a code of the tax table. */
+const TABLE_CODE_LINES = 2;
+
+/**
+ * Settles the totals block with its own numbers, and says so in warnings:
+ *
+ * - A code of the tax table that no line has, when the lines have exactly one code (on two lines
+ *   or more) that the table has not, is that code: the table row was misread (`f` for `A`).
+ * - No printed total (or one that the other numbers contradict), but the total before tax plus
+ *   the tax is confirmed by the payment or by the tax table (its nets and its taxes add up to
+ *   them): the total is that sum.
+ *
+ * Exported for the tests.
+ */
+export function settleTotals(
+  totals: LayoutTotals,
+  lines: readonly LayoutLine[],
+  options: LayoutCheckOptions,
+): { totals: LayoutTotals; warnings: ReceiptLayoutWarning[] } {
+  const warnings: ReceiptLayoutWarning[] = [];
+  let out = totals;
+  const counts = new Map<string, number>();
+  for (const l of lines) {
+    if (l.taxCode !== null) counts.set(l.taxCode, (counts.get(l.taxCode) ?? 0) + 1);
+  }
+  const tableCodes = out.taxGroups.flatMap((g) => (g.code === null ? [] : [g.code]));
+  const lonelyTable = tableCodes.filter((c) => !counts.has(c));
+  const lonelyLines = [...counts.entries()]
+    // A digit is a letter read wrong (`7` for `Z`), never a code of its own here.
+    .filter(([c, n]) => n >= TABLE_CODE_LINES && !tableCodes.includes(c) && c >= 'A' && c <= 'Z')
+    .map(([c]) => c);
+  if (lonelyTable.length === 1 && lonelyLines.length === 1) {
+    const from = lonelyTable[0] as string;
+    const to = lonelyLines[0] as string;
+    out = {
+      ...out,
+      taxGroups: out.taxGroups.map((g) => (g.code === from ? { ...g, code: to } : g)),
+    };
+    warnings.push({
+      code: 'tax_table_code_repaired',
+      message: `The tax table has a row with code ${from}, which no line has; the lines have code ${to}, which the table has not. The row is read as ${to}.`,
+      taxCode: to,
+    });
+  }
+  const { totalExclMinor: excl, taxMinor: tax, paymentMinor: paid, totalMinor: total } = out;
+  if (excl !== null && tax !== null) {
+    const sum = excl + tax;
+    const groups = out.taxGroups;
+    const tableNet = groups.reduce((n, g) => n + (g.netMinor ?? Number.NaN), 0);
+    const tableTax = groups.reduce((n, g) => n + (g.taxMinor ?? Number.NaN), 0);
+    const byTable = groups.length > 0 && tableNet === excl && tableTax === tax;
+    const byPayment = paid === sum;
+    if (total !== sum && (byPayment || (byTable && total === null))) {
+      const exponent = currencyExponent(options.currency);
+      out = { ...out, totalMinor: sum };
+      warnings.push({
+        code: 'total_derived',
+        message: `${total === null ? 'No total was read' : `The total was read as ${formatMinor(total, exponent)}`}; the total before tax ${formatMinor(excl, exponent)} plus the tax ${formatMinor(tax, exponent)} is ${formatMinor(sum, exponent)}, which ${byPayment ? 'the payment' : 'the tax table'} confirms.`,
+        expected: sum,
+        ...(total === null ? {} : { actual: total, difference: sum - total }),
+      });
+    }
+  }
+  return { totals: out, warnings };
+}
+
 /**
  * Merges the pages that the layout reader read from several photos of one receipt, in any
  * order, into one list of lines and one totals block, then runs the checks. `pages` are in the
@@ -550,7 +617,13 @@ export function mergeReceiptPages(
     seamInfo.push({ above: a, below: b, matched: top.pairs.length, score: top.score });
   }
 
-  const totals = mergeTotals(order, pages);
+  const settled = settleTotals(
+    mergeTotals(order, pages),
+    pages.flatMap((p) => p.lines),
+    options,
+  );
+  const totals = settled.totals;
+  warnings.push(...settled.warnings);
   // Try the combinations of seam alternatives; keep the one the checks like best.
   let best: {
     result: ReturnType<typeof checkReceiptLayout>;

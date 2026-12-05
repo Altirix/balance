@@ -38,6 +38,11 @@ async function fillBasics(title = 'Rent', amount = '900.00') {
   await userEvent.type(screen.getByLabelText(f.amount), amount);
 }
 
+/** Opens a bill from the list: its editor holds Pause, Resume, and Delete. */
+async function openBill(title: string) {
+  await userEvent.click(within(await row(title)).getByRole('link'));
+}
+
 async function row(title: string) {
   const list = await screen.findByRole('list', { name: r.listLabel });
   const found = within(list)
@@ -60,18 +65,20 @@ describe('recurring bill list', () => {
     );
   });
 
-  it('shows title, amount, schedule in words, next dates and status', async () => {
+  it('shows title, amount, next run and status in one short row', async () => {
     const g = await seedFlat();
     await saveBill(g, { anchor_date: '2027-01-01' });
     renderAt('/more/recurring');
     const li = await row('Rent');
     expect(li).toHaveTextContent('Rent');
     expect(li).toHaveTextContent('£900.00');
-    expect(li).toHaveTextContent('Every month on the 1st');
-    expect(li).toHaveTextContent('Active');
-    expect(li).toHaveTextContent('Paid by Ana');
     expect(li).toHaveTextContent('Next run: 1 Jan 2027');
-    expect(li).toHaveTextContent('Then: 1 Feb 2027, 1 Mar 2027');
+    // A row is a link to the editor, with no buttons of its own.
+    expect(within(li).queryAllByRole('button')).toHaveLength(0);
+    expect(within(li).getByRole('link')).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/more\/recurring\/./),
+    );
   });
 
   it('computes the next run from the posted expenses, offline', async () => {
@@ -82,7 +89,6 @@ describe('recurring bill list', () => {
     renderAt('/more/recurring');
     const li = await row('Rent');
     expect(li).toHaveTextContent('Next run: 15 Nov, added soon');
-    expect(li).toHaveTextContent('Then: 15 Dec, 15 Jan 2027');
   });
 
   it('shows ended and paused bills', async () => {
@@ -109,11 +115,13 @@ describe('recurring bill list', () => {
     const g = await seedFlat();
     await saveBill(g, { anchor_date: '2027-01-01' });
     renderAt('/more/recurring');
+    await openBill('Rent');
     await userEvent.click(await screen.findByRole('button', { name: r.row.pause('Rent') }));
     expect(await screen.findByText(r.paused('Rent'))).toBeVisible();
     const events = await outboxEvents();
     expect(events.map((e) => e.type)).toEqual(['recurring.created', 'recurring.paused']);
     expect(await row('Rent')).toHaveTextContent('Paused');
+    await openBill('Rent');
     expect(screen.getByRole('button', { name: r.row.resume('Rent') })).toBeVisible();
   });
 
@@ -125,6 +133,7 @@ describe('recurring bill list', () => {
     if (bill === undefined) throw new Error('no bill');
     await pauseRecurring(g.who, bill);
     renderAt('/more/recurring');
+    await openBill('Rent');
     await userEvent.click(await screen.findByRole('button', { name: r.row.resume('Rent') }));
     expect(screen.getByText(r.resume.hint)).toBeVisible();
     setDate(r.resume.date, '2027-01-01');
@@ -147,6 +156,7 @@ describe('recurring bill list', () => {
     if (bill === undefined) throw new Error('no bill');
     await pauseRecurring(g.who, bill);
     renderAt('/more/recurring');
+    await openBill('Rent');
     await userEvent.click(await screen.findByRole('button', { name: r.row.resume('Rent') }));
     setDate(r.resume.date, '');
     await userEvent.click(screen.getByRole('button', { name: r.resume.confirm }));
@@ -158,6 +168,7 @@ describe('recurring bill list', () => {
     const g = await seedFlat();
     await saveBill(g);
     renderAt('/more/recurring');
+    await openBill('Rent');
     await userEvent.click(await screen.findByRole('button', { name: r.row.remove('Rent') }));
     expect(screen.getByText(r.confirmDelete('Rent'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: r.confirmNo }));

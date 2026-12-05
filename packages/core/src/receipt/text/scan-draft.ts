@@ -67,6 +67,8 @@ const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
   'payment_mismatch',
   'coupon_count_mismatch',
   'coupon_unlinked',
+  'total_derived',
+  'tax_table_code_repaired',
 ]);
 
 const inMoney = (n: number | null): n is number =>

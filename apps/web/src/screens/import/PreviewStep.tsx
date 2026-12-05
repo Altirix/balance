@@ -13,6 +13,7 @@ import {
   type PlanInput,
 } from '../../features/import';
 import { formatSigned } from '../../features/settlements/money';
+import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
 
@@ -166,41 +167,43 @@ function CurrencyTable({
       <h4 id={headingId}>
         {s.currencyHeading(check.currency, check.rate, baseCurrency, check.isBase)}
       </h4>
-      <table className="import__table">
-        <caption className="sr-only">{s.balanceLabel(check.currency)}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{s.colMember}</th>
-            <th scope="col" className="import__num">
-              {fromRows ? s.colRowsBalance : s.colTotalRow}
-            </th>
-            <th scope="col" className="import__num">
-              {s.colImported}
-            </th>
-            <th scope="col">{s.colMatch}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {check.members.map((m) => (
-            <tr key={m.index}>
-              <th scope="row" className="import__name">
-                {m.name}
+      <TableScroll label={s.balanceLabel(check.currency)}>
+        <table className="import__table">
+          <caption className="sr-only">{s.balanceLabel(check.currency)}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{s.colMember}</th>
+              <th scope="col" className="import__num">
+                {fromRows ? s.colRowsBalance : s.colTotalRow}
               </th>
-              <td className="import__num">
-                {fromRows
-                  ? formatSigned(m.columnSum, check.currency)
-                  : m.totalRow === null
-                    ? '-'
-                    : formatSigned(m.totalRow, check.currency)}
-              </td>
-              <td className="import__num">{formatSigned(m.imported, check.currency)}</td>
-              <td>
-                <MatchMark ok={m.matches} noTotal={!fromRows && m.totalRow === null} />
-              </td>
+              <th scope="col" className="import__num">
+                {s.colImported}
+              </th>
+              <th scope="col">{s.colMatch}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {check.members.map((m) => (
+              <tr key={m.index}>
+                <th scope="row" className="import__name">
+                  {m.name}
+                </th>
+                <td className="import__num">
+                  {fromRows
+                    ? formatSigned(m.columnSum, check.currency)
+                    : m.totalRow === null
+                      ? '-'
+                      : formatSigned(m.totalRow, check.currency)}
+                </td>
+                <td className="import__num">{formatSigned(m.imported, check.currency)}</td>
+                <td>
+                  <MatchMark ok={m.matches} noTotal={!fromRows && m.totalRow === null} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
       <p className="field__hint">{check.matches ? s.currencyOk : s.currencyBad}</p>
     </section>
   );
@@ -250,54 +253,58 @@ function PlanView({
 
       <section aria-labelledby="import-counts" className="stack">
         <h3 id="import-counts">{s.countsTitle}</h3>
-        <table className="import__table">
-          <caption className="sr-only">{s.countsLabel}</caption>
-          <tbody>
-            {counts.map(([label, value]) => (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                <td className="import__num">{value}</td>
-              </tr>
-            ))}
-            {plan.dateRange === null ? null : (
-              <tr>
-                <th scope="row">{s.dateRange}</th>
-                <td className="import__num">
-                  {s.dateRangeValue(plan.dateRange.from, plan.dateRange.to)}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+        <TableScroll label={s.countsLabel}>
+          <table className="import__table">
+            <caption className="sr-only">{s.countsLabel}</caption>
+            <tbody>
+              {counts.map(([label, value]) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td className="import__num">{value}</td>
+                </tr>
+              ))}
+              {plan.dateRange === null ? null : (
+                <tr>
+                  <th scope="row">{s.dateRange}</th>
+                  <td className="import__num">
+                    {s.dateRangeValue(plan.dateRange.from, plan.dateRange.to)}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </TableScroll>
       </section>
 
       <section aria-labelledby="import-members" className="stack">
         <h3 id="import-members">{s.membersTitle}</h3>
-        <table className="import__table">
-          <caption className="sr-only">{s.membersLabel}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{s.colSource}</th>
-              <th scope="col">{s.colAction}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plan.members.map((m) => (
-              <tr key={m.index}>
-                <th scope="row" className="import__name">
-                  {m.sourceName}
-                </th>
-                <td className="import__name">
-                  {m.action === 'create'
-                    ? s.actionCreate
-                    : m.action === 'skip'
-                      ? s.actionSkip
-                      : s.actionMap(m.name ?? nameOf.get(m.memberId) ?? '')}
-                </td>
+        <TableScroll label={s.membersLabel}>
+          <table className="import__table">
+            <caption className="sr-only">{s.membersLabel}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{s.colSource}</th>
+                <th scope="col">{s.colAction}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {plan.members.map((m) => (
+                <tr key={m.index}>
+                  <th scope="row" className="import__name">
+                    {m.sourceName}
+                  </th>
+                  <td className="import__name">
+                    {m.action === 'create'
+                      ? s.actionCreate
+                      : m.action === 'skip'
+                        ? s.actionSkip
+                        : s.actionMap(m.name ?? nameOf.get(m.memberId) ?? '')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       </section>
 
       <section aria-labelledby="import-balances" className="stack">
@@ -316,27 +323,29 @@ function PlanView({
       {plan.baseBalances === null || plan.baseBalances.length === 0 ? null : (
         <section aria-labelledby="import-base" className="stack">
           <h3 id="import-base">{s.baseTitle(baseCurrency)}</h3>
-          <table className="import__table">
-            <caption className="sr-only">{s.baseLabel(baseCurrency)}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{s.colMember}</th>
-                <th scope="col" className="import__num">
-                  {s.colImported}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.baseBalances.map((b) => (
-                <tr key={b.memberId}>
-                  <th scope="row" className="import__name">
-                    {nameOf.get(b.memberId) ?? ''}
+          <TableScroll label={s.baseLabel(baseCurrency)}>
+            <table className="import__table">
+              <caption className="sr-only">{s.baseLabel(baseCurrency)}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{s.colMember}</th>
+                  <th scope="col" className="import__num">
+                    {s.colImported}
                   </th>
-                  <td className="import__num">{formatSigned(b.amount, baseCurrency)}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {plan.baseBalances.map((b) => (
+                  <tr key={b.memberId}>
+                    <th scope="row" className="import__name">
+                      {nameOf.get(b.memberId) ?? ''}
+                    </th>
+                    <td className="import__num">{formatSigned(b.amount, baseCurrency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           <p className="field__hint">{s.baseNote}</p>
         </section>
       )}
@@ -352,23 +361,25 @@ function PlanView({
       {plan.skipped.length === 0 ? null : (
         <section aria-labelledby="import-skipped" className="stack">
           <h3 id="import-skipped">{s.skippedTitle}</h3>
-          <table className="import__table">
-            <caption className="sr-only">{s.skippedLabel}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{s.lineLabel}</th>
-                <th scope="col">{s.skippedTitle}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.skipped.slice(0, PREVIEW_LIST_LIMIT).map((row) => (
-                <tr key={row.line}>
-                  <th scope="row">{row.line}</th>
-                  <td>{s.skippedReason[row.reason]}</td>
+          <TableScroll label={s.skippedLabel}>
+            <table className="import__table">
+              <caption className="sr-only">{s.skippedLabel}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{s.lineLabel}</th>
+                  <th scope="col">{s.skippedTitle}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {plan.skipped.slice(0, PREVIEW_LIST_LIMIT).map((row) => (
+                  <tr key={row.line}>
+                    <th scope="row">{row.line}</th>
+                    <td>{s.skippedReason[row.reason]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           {plan.skipped.length > PREVIEW_LIST_LIMIT ? (
             <p className="field__hint">{s.more(plan.skipped.length - PREVIEW_LIST_LIMIT)}</p>
           ) : null}

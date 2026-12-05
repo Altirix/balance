@@ -18,13 +18,12 @@ import {
   loadExportInput,
 } from '../../features/export';
 import { todayOf } from '../../features/settlements/actions';
-import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { PeriodControl } from '../../components/PeriodControl';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
 import { countWaiting } from '../../sync/outbox';
 import { t } from '../../i18n';
 import '../../styles/export.css';
-
-const PRINT_RANGE_KEYS: readonly RangeKey[] = [...RANGE_KEYS].reverse();
 
 /** Export screen (F13): CSV, summary for print, JSON full copy, and a link to restore a file. */
 export function Export() {
@@ -111,19 +110,7 @@ export function Export() {
       <section aria-labelledby="export-pdf-title" className="stack">
         <h2 id="export-pdf-title">{s.pdfTitle}</h2>
         <p className="field__hint">{s.pdfAbout}</p>
-        <div className="export__ranges" role="group" aria-label={s.rangeLabel}>
-          {PRINT_RANGE_KEYS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className="export__range"
-              aria-pressed={key === k}
-              onClick={() => setKey(k)}
-            >
-              {t.summary.ranges[k]}
-            </button>
-          ))}
-        </div>
+        <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} />
         {key === 'custom' ? (
           <div className="export__custom">
             <label className="field">

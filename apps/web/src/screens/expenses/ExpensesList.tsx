@@ -5,10 +5,7 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { formatAmount, formatWithBase, sharesSymbol } from '../../features/currency/format';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
-import {
-  useExpenseScreenContext,
-  type ExpenseScreenContext,
-} from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { memberName } from '../../features/expenses/members';
 import { listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
 import { assignPath } from '../../features/receipt-assign/constants';

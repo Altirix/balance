@@ -8,6 +8,7 @@ import {
   saveHandles,
   type HandleProblem,
 } from '../../features/pay/handles';
+import { WarningIcon } from '../../components/icons';
 import { t } from '../../i18n';
 
 interface PaymentHandlesProps {
@@ -41,6 +42,9 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const other = authorId !== member.id;
+  // The warning about someone else's details shows when a field has been changed, not before.
+  const saved = handleValues(member.data.payment_handles);
+  const changed = PROVIDER_ORDER.some((p) => values[p] !== saved[p]);
 
   async function submit(event: { preventDefault(): void }, confirmed = false) {
     event.preventDefault();
@@ -74,17 +78,20 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
 
   return (
     <form
-      className="stack"
+      className="member-card"
       noValidate
       aria-labelledby="handles-title"
       onSubmit={(e) => void submit(e)}
     >
       <h2 id="handles-title">{h.heading}</h2>
       <p className="field__hint">{h.hint}</p>
-      {other ? (
-        <p className="notice notice--error">
-          <strong>{h.otherWarning(member.data.name)}</strong> {h.otherHint}
-        </p>
+      {other && (changed || confirming) ? (
+        <div className="notice notice--warning notice--icon">
+          <WarningIcon className="notice__icon" />
+          <p className="notice__body">
+            <strong>{h.otherWarning(member.data.name)}</strong> {h.otherHint}
+          </p>
+        </div>
       ) : null}
       {PROVIDER_ORDER.map((provider) => {
         const problem = problems[provider];
@@ -153,7 +160,7 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
           </div>
         </div>
       ) : (
-        <button type="submit" className="button button--secondary" disabled={busy}>
+        <button type="submit" className="button" disabled={busy}>
           {h.save}
         </button>
       )}

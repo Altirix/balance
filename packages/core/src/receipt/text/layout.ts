@@ -1,7 +1,7 @@
 import { MAX_MINOR_AMOUNT, SCAN_MAX_ITEMS } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
 import { ReceiptError } from '../errors';
-import { matchKeyword, prepareLocale, type PreparedLocale } from './analyze';
+import { matchKeyword, prepareLocale, wordMatches, type PreparedLocale } from './analyze';
 import { parseAmountWord } from './amount';
 import { cleanName } from './clean';
 import type { ReceiptLayoutWords } from './locale';
@@ -70,6 +70,33 @@ const NUMBER_CONFUSABLE: Readonly<Record<string, string>> = {
   Z: '2',
 };
 
+/** Words that OCR glues to the next keyword when it misses the space or reads `(` as a letter. */
+const GLUE_HEADS = ['total', 'subtotal'];
+
+/**
+ * Splits a folded word that is a keyword glued to another (`totalcexcl` from `TOTAL(EXCL`): a
+ * head word, at most one stray character, then a word of the "before tax" list or `incl`.
+ */
+function unglue(folded: readonly string[], layout: PreparedLayout): string[] {
+  const out: string[] = [];
+  for (const w of folded) {
+    let split = false;
+    for (const head of GLUE_HEADS) {
+      if (!w.startsWith(head) || w.length <= head.length + 2) continue;
+      for (let skip = 0; skip <= 1 && !split; skip += 1) {
+        const rest = w.slice(head.length + skip);
+        if (layout.exclWords.has(rest) || rest === 'incl' || rest === 'inc') {
+          out.push(head, rest);
+          split = true;
+        }
+      }
+      if (split) break;
+    }
+    if (!split) out.push(w);
+  }
+  return out;
+}
+
 /** A folded phrase list, matched anywhere in the row or (with `^`) at the first word. */
 interface Phrase {
   readonly words: readonly string[];
@@ -123,14 +150,14 @@ export function prepareLayout(base: PreparedLocale): PreparedLayout {
   return prepared;
 }
 
-/** True when one of the phrases is in the folded words. */
+/** True when one of the phrases is in the folded words (one wrong letter in a long word). */
 function hasPhrase(folded: readonly string[], list: readonly Phrase[]): boolean {
   for (const p of list) {
     const last = p.anchored ? 0 : folded.length - p.words.length;
     for (let at = 0; at <= last; at += 1) {
       let all = true;
       for (let k = 0; k < p.words.length; k += 1) {
-        if (folded[at + k] !== p.words[k]) {
+        if (!wordMatches(p.words[k] ?? '', folded[at + k] ?? '')) {
           all = false;
           break;
         }
@@ -578,7 +605,7 @@ export function readLayoutRow(text: string, exponent: number, layout: PreparedLa
   const lineMinor = price.negative || negative ? -price.minor : price.minor;
   const label = words.slice(0, start);
   const labelText = label.join(' ');
-  const labelFolded = foldWords(labelText);
+  const labelFolded = unglue(foldWords(labelText), layout);
 
   // Keyword rows: total, total before tax, tax, payment.
   const kw = labelFolded.length > 0 ? matchKeyword(labelFolded, layout.base) : null;
@@ -774,6 +801,7 @@ export function readReceiptLayout(
   const groups: LayoutTaxGroup[] = [];
   let closed = false;
   let hasEnd = false;
+  let inTable = false;
   let codedRows = 0;
   /** The last name row not yet used, and its row index. */
   let pendingName: {
@@ -821,10 +849,14 @@ export function readReceiptLayout(
           pendingName = { name: read.name, row: r, lines: row.lines, confidence: row.confidence };
         break;
       case 'taxhead':
+        inTable = true;
         hasEnd = true;
         closed = closed || lines.length > 0;
         break;
       case 'taxrow':
+        // Outside a tax table (no header above it), a row is a tax row only when its amounts
+        // agree with its rate: "21.9% 32.52" is an item row read badly.
+        if (!inTable && read.group.taxMinor === null) break;
         hasEnd = true;
         closed = closed || lines.length > 0;
         groups.push(read.group);

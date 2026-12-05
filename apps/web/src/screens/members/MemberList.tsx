@@ -16,8 +16,10 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { nameProblem } from '../../group/name-check';
 import { shareGroupLink } from '../../group/share';
+import { ChevronRightIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { Avatar } from '../expenses/fields';
+import { filterByName, FILTER_FROM } from './filter';
 import { statusText } from './messages';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -51,6 +53,8 @@ export function MemberList({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
 
   const everyone = [...members, ...archived];
   const alone = everyone.length === 1;
@@ -114,6 +118,7 @@ export function MemberList({
         { name: clean, joinDate: moveIn },
       );
       onNotice(m.add.added(clean));
+      setAdding(false);
       setName('');
       setMoveIn(today);
       setAttempted(false);
@@ -124,14 +129,115 @@ export function MemberList({
     }
   }
 
+  const filtering = everyone.length > FILTER_FROM;
+  const shownMembers = filtering ? filterByName(members, query, (x) => x.data.name) : members;
+  const shownArchived = filtering ? filterByName(archived, query, (x) => x.data.name) : archived;
+  const nothingFound =
+    filtering && query.trim() !== '' && shownMembers.length === 0 && shownArchived.length === 0;
+
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <h1 id="screen-title">{m.title}</h1>
+      <div className="members__top">
+        <h1 id="screen-title">{m.title}</h1>
+        {adding ? null : (
+          <button
+            type="button"
+            className="button button--secondary members__add"
+            onClick={() => setAdding(true)}
+          >
+            {m.add.open}
+          </button>
+        )}
+      </div>
 
       {notice !== null ? (
         <p role="status" className="notice">
           {notice}
         </p>
+      ) : null}
+
+      {adding ? (
+        <form
+          className="stack card members__form"
+          onSubmit={(e) => void submit(e)}
+          noValidate
+          aria-labelledby="add-member-title"
+        >
+          <h2 id="add-member-title">{m.add.heading}</h2>
+          <div className="field">
+            <label className="field__label" htmlFor="member-name">
+              {m.add.name}
+            </label>
+            <input
+              id="member-name"
+              className="input"
+              value={name}
+              autoComplete="off"
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={`member-name-hint${nameError ? ' member-name-error' : ''}`}
+            />
+            <p id="member-name-hint" className="field__hint">
+              {m.add.nameHint}
+            </p>
+            {nameError ? (
+              <p id="member-name-error" className="field__error">
+                {nameError}
+              </p>
+            ) : null}
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="member-move-in">
+              {m.add.moveIn}
+            </label>
+            <input
+              id="member-move-in"
+              className="input"
+              type="date"
+              min={MIN_DATE}
+              max={MAX_DATE}
+              value={moveIn}
+              onChange={(e) => setMoveIn(e.target.value)}
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={`member-move-in-hint${dateError ? ' member-move-in-error' : ''}`}
+            />
+            <p id="member-move-in-hint" className="field__hint">
+              {m.add.moveInHint}
+            </p>
+            {dateError ? (
+              <p id="member-move-in-error" className="field__error">
+                {dateError}
+              </p>
+            ) : null}
+          </div>
+          {atLimit ? (
+            <p role="alert" className="field__error">
+              {m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}
+            </p>
+          ) : null}
+          {failed ? (
+            <p role="alert" className="notice notice--error">
+              {m.add.errorFailed}
+            </p>
+          ) : null}
+          <div className="button-row">
+            <button type="submit" className="button" disabled={busy || atLimit}>
+              {busy ? m.add.saving : m.add.submit}
+            </button>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => {
+                setAdding(false);
+                setAttempted(false);
+                setFailed(false);
+              }}
+            >
+              {m.add.cancel}
+            </button>
+          </div>
+        </form>
       ) : null}
 
       {alone ? (
@@ -143,56 +249,74 @@ export function MemberList({
         </div>
       ) : null}
 
+      {filtering ? (
+        <div className="field">
+          <label className="field__label" htmlFor="member-filter">
+            {m.filterLabel}
+          </label>
+          <input
+            id="member-filter"
+            className="input"
+            type="search"
+            value={query}
+            autoComplete="off"
+            placeholder={m.filterPlaceholder}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      ) : null}
+
       <ul className="member-list" aria-label={m.listLabel}>
-        {members.map((member) => {
+        {shownMembers.map((member) => {
           const status = statusText(memberStatus(member, today), today);
-          const first = member.data.periods[0]?.join_date;
           return (
-            <li key={member.id} className="member-row">
-              <Avatar letter={initialOf(member.data.name)} />
-              <span className="member-row__main">
-                <span className="member-row__name">
-                  {member.data.name}
-                  {member.id === ctx.memberId ? <span className="badge">{m.youBadge}</span> : null}
-                </span>
-                <span className="member-row__status">{status}</span>
-                {first !== undefined ? (
-                  <span className="field__hint">
-                    {m.memberSince(formatShortDate(first, today))}
-                  </span>
-                ) : null}
-              </span>
+            <li key={member.id} className="member-item">
               <button
                 type="button"
-                className="button button--secondary"
+                className="member-row member-row--open"
                 aria-label={m.manage(member.data.name)}
                 onClick={() => onManage(member.id)}
               >
-                {m.manageShort}
+                <Avatar letter={initialOf(member.data.name)} />
+                <span className="member-row__main">
+                  <span className="member-row__name">
+                    {member.data.name}
+                    {member.id === ctx.memberId ? (
+                      <span className="badge">{m.youBadge}</span>
+                    ) : null}
+                  </span>
+                  <span className="member-row__status">{status}</span>
+                </span>
+                <ChevronRightIcon className="member-row__chevron" />
               </button>
             </li>
           );
         })}
       </ul>
+      {nothingFound ? (
+        <p role="status" className="field__hint">
+          {m.filterNone}
+        </p>
+      ) : null}
 
-      {archived.length > 0 ? (
+      {shownArchived.length > 0 ? (
         <section aria-labelledby="archived-title" className="stack">
           <h2 id="archived-title">{m.archive.listHeading}</h2>
           <ul className="member-list" aria-label={m.archive.listLabel}>
-            {archived.map((member) => (
-              <li key={member.id} className="member-row">
-                <Avatar letter={initialOf(member.data.name)} />
-                <span className="member-row__main">
-                  <span className="member-row__name">{member.data.name}</span>
-                  <span className="member-row__status">{m.status.archived}</span>
-                </span>
+            {shownArchived.map((member) => (
+              <li key={member.id} className="member-item">
                 <button
                   type="button"
-                  className="button button--secondary"
+                  className="member-row member-row--open"
                   aria-label={m.manage(member.data.name)}
                   onClick={() => onManage(member.id)}
                 >
-                  {m.manageShort}
+                  <Avatar letter={initialOf(member.data.name)} />
+                  <span className="member-row__main">
+                    <span className="member-row__name">{member.data.name}</span>
+                    <span className="member-row__status">{m.status.archived}</span>
+                  </span>
+                  <ChevronRightIcon className="member-row__chevron" />
                 </button>
                 <button
                   type="button"
@@ -208,74 +332,6 @@ export function MemberList({
           </ul>
         </section>
       ) : null}
-
-      <form
-        className="stack"
-        onSubmit={(e) => void submit(e)}
-        noValidate
-        aria-labelledby="add-member-title"
-      >
-        <h2 id="add-member-title">{m.add.heading}</h2>
-        <div className="field">
-          <label className="field__label" htmlFor="member-name">
-            {m.add.name}
-          </label>
-          <input
-            id="member-name"
-            className="input"
-            value={name}
-            autoComplete="off"
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={`member-name-hint${nameError ? ' member-name-error' : ''}`}
-          />
-          <p id="member-name-hint" className="field__hint">
-            {m.add.nameHint}
-          </p>
-          {nameError ? (
-            <p id="member-name-error" className="field__error">
-              {nameError}
-            </p>
-          ) : null}
-        </div>
-        <div className="field">
-          <label className="field__label" htmlFor="member-move-in">
-            {m.add.moveIn}
-          </label>
-          <input
-            id="member-move-in"
-            className="input"
-            type="date"
-            min={MIN_DATE}
-            max={MAX_DATE}
-            value={moveIn}
-            onChange={(e) => setMoveIn(e.target.value)}
-            aria-invalid={dateError ? true : undefined}
-            aria-describedby={`member-move-in-hint${dateError ? ' member-move-in-error' : ''}`}
-          />
-          <p id="member-move-in-hint" className="field__hint">
-            {m.add.moveInHint}
-          </p>
-          {dateError ? (
-            <p id="member-move-in-error" className="field__error">
-              {dateError}
-            </p>
-          ) : null}
-        </div>
-        {atLimit ? (
-          <p role="alert" className="field__error">
-            {m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}
-          </p>
-        ) : null}
-        {failed ? (
-          <p role="alert" className="notice notice--error">
-            {m.add.errorFailed}
-          </p>
-        ) : null}
-        <button type="submit" className="button" disabled={busy || atLimit}>
-          {busy ? m.add.saving : m.add.submit}
-        </button>
-      </form>
     </section>
   );
 }

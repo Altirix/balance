@@ -4,16 +4,10 @@ import { wholeMonthOf } from '../../features/budget/month';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import { formatAmount } from '../../features/settlements/money';
-import {
-  DEFAULT_RANGE_KEY,
-  MAX_MONTH_BARS,
-  RANGE_KEYS,
-  isBackwards,
-  rangeFor,
-  type RangeKey,
-} from '../../features/summary';
+import { DEFAULT_RANGE_KEY, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
+import { PeriodControl } from '../../components/PeriodControl';
 import { BudgetSection } from './BudgetSection';
 import { CategoryChart } from './CategoryChart';
 import { MemberTable } from './MemberTable';
@@ -53,19 +47,7 @@ export function Summary() {
       <h1 id="screen-title" className="summary__title">
         {t.screens.summaries.title}
       </h1>
-      <div className="summary__ranges" role="group" aria-label={s.rangeLabel}>
-        {RANGE_KEYS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className="summary__range"
-            aria-pressed={key === k}
-            onClick={() => setKey(k)}
-          >
-            {s.ranges[k]}
-          </button>
-        ))}
-      </div>
+      <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} />
       {key === 'custom' ? (
         <div className="summary__custom">
           <label className="field">
@@ -132,7 +114,6 @@ export function Summary() {
               <p className="summary__meta">{t.currency.summaryNote(result.currency)}</p>
             ) : null}
           </div>
-          {budget}
           <section aria-labelledby="summary-category" className="summary__section">
             <h2 id="summary-category">{s.byCategory}</h2>
             <CategoryChart
@@ -143,17 +124,13 @@ export function Summary() {
           </section>
           <section aria-labelledby="summary-month" className="summary__section">
             <h2 id="summary-month">{s.byMonth}</h2>
-            <MonthChart months={result.byMonth.slice(-MAX_MONTH_BARS)} currency={result.currency} />
-            {result.byMonth.length > MAX_MONTH_BARS ? (
-              <p className="summary__meta">
-                {s.monthsShown(MAX_MONTH_BARS, result.byMonth.length)}
-              </p>
-            ) : null}
+            <MonthChart months={result.byMonth} currency={result.currency} />
           </section>
           <section aria-labelledby="summary-member" className="summary__section">
             <h2 id="summary-member">{s.byMember}</h2>
             <MemberTable rows={result.byMember} currency={result.currency} />
           </section>
+          {budget}
         </>
       ) : null}
     </section>

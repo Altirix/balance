@@ -1,8 +1,8 @@
 import type { CategorySpend } from '@balance/core';
-import { CATEGORY_PALETTE } from '@balance/schema';
 import { formatAmount } from '../../features/settlements/money';
-import { formatPercent } from '../../features/summary';
+import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
+import { donutSlices, formatWholePercent, swatchOf } from './donut';
 
 /** Donut geometry in SVG user units. `pathLength` is 100, so a segment length is a percent. */
 const VIEW = 42;
@@ -23,13 +23,13 @@ interface CategoryChartProps {
 /** Donut of spending by category, with a table that has the same numbers. */
 export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
   const s = t.summary;
-  const slices = rows.filter((row) => row.percent > 0);
+  const slices = donutSlices(rows, s.otherSlice);
   let used = 0;
-  const arcs = slices.map((row) => {
-    const length = row.percent / PERCENT_HUNDREDTHS;
+  const arcs = slices.map((slice) => {
+    const length = slice.percent / PERCENT_HUNDREDTHS;
     const offset = START_OFFSET - used;
     used += length;
-    return { row, length, offset };
+    return { slice, length, offset };
   });
   const totalText = formatAmount(total, currency);
 
@@ -49,15 +49,15 @@ export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
             r={RADIUS}
             strokeWidth={STROKE}
           />
-          {arcs.map(({ row, length, offset }) => (
+          {arcs.map(({ slice, length, offset }) => (
             <circle
-              key={row.categoryId}
+              key={slice.key}
               cx={CENTER}
               cy={CENTER}
               r={RADIUS}
               fill="none"
               pathLength={FULL}
-              stroke={CATEGORY_PALETTE[row.color]}
+              stroke={slice.fill}
               strokeWidth={STROKE}
               strokeDasharray={`${length} ${FULL - length}`}
               strokeDashoffset={offset}
@@ -70,34 +70,49 @@ export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
       ) : (
         <p className="notice">{s.noPositive}</p>
       )}
-      <table className="summary-table">
-        <caption className="sr-only">{s.categoryTable}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{s.columnCategory}</th>
-            <th scope="col">{s.columnAmount}</th>
-            <th scope="col">{s.columnShare}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.categoryId}>
-              <th scope="row">
-                <svg
-                  className="chart__swatch summary-table__swatch"
-                  viewBox="0 0 12 12"
-                  aria-hidden="true"
-                >
-                  <rect width="12" height="12" rx="3" fill={CATEGORY_PALETTE[row.color]} />
-                </svg>
-                <span aria-hidden="true">{row.icon}</span> {row.name}
-              </th>
-              <td>{formatAmount(row.total, currency)}</td>
-              <td>{formatPercent(row.percent)}</td>
-            </tr>
+      {arcs.length > 0 ? (
+        <ul className="chart-legend" aria-hidden="true">
+          {slices.map((slice) => (
+            <li key={slice.key} className="chart-legend__item">
+              <svg className="chart__swatch summary-table__swatch" viewBox="0 0 12 12">
+                <rect width="12" height="12" rx="3" fill={slice.fill} />
+              </svg>
+              {slice.icon === '' ? '' : `${slice.icon} `}
+              {slice.name} {formatWholePercent(slice.percent)}
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ul>
+      ) : null}
+      <TableScroll label={s.categoryTable}>
+        <table className="summary-table">
+          <caption className="sr-only">{s.categoryTable}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{s.columnCategory}</th>
+              <th scope="col">{s.columnAmount}</th>
+              <th scope="col">{s.columnShare}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.categoryId}>
+                <th scope="row">
+                  <svg
+                    className="chart__swatch summary-table__swatch"
+                    viewBox="0 0 12 12"
+                    aria-hidden="true"
+                  >
+                    <rect width="12" height="12" rx="3" fill={swatchOf(slices, row.categoryId)} />
+                  </svg>
+                  <span aria-hidden="true">{row.icon}</span> {row.name}
+                </th>
+                <td>{formatAmount(row.total, currency)}</td>
+                <td>{formatWholePercent(row.percent)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </>
   );
 }

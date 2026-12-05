@@ -58,6 +58,9 @@ export const attachments = {
   viewer: {
     title: 'Photo',
     close: 'Close',
+    previous: 'Previous',
+    next: 'Next',
+    counter: (n: number, total: number) => `${n} of ${total}`,
     loading: 'Loading photo',
     unavailable: 'This photo is not available.',
     loadFailed: 'We could not load this photo. Check your connection and try again.',

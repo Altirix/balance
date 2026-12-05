@@ -124,8 +124,11 @@ describe('editing the details of another member (T2)', () => {
   it('warns, asks to confirm, and saves only after the confirm', async () => {
     const user = userEvent.setup();
     await openAna();
-    expect(await screen.findByText(p.handles.otherWarning('Ana'))).toBeInTheDocument();
+    // The warning is for a change in progress: it is not shown before a field changes.
+    await screen.findByLabelText(p.handles.fields.paypal);
+    expect(screen.queryByText(p.handles.otherWarning('Ana'))).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(p.handles.fields.paypal), 'x');
+    expect(screen.getByText(p.handles.otherWarning('Ana'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: p.handles.save }));
     expect(await screen.findByRole('alert')).toHaveTextContent(p.handles.otherQuestion('Ana'));
     expect(screen.queryByRole('button', { name: p.handles.save })).not.toBeInTheDocument();

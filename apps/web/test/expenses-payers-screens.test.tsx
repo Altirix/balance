@@ -93,6 +93,7 @@ describe('add expense with several payers', () => {
     expect(save.getAttribute('aria-describedby')).toBe(reason.id);
     expect(status()).toHaveTextContent('Paid so far £40.00 of £60.00. £20.00 left to assign');
 
+    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
     expect(save).toBeEnabled();
     expect(status()).toHaveTextContent(p.allAssigned);
@@ -116,6 +117,7 @@ describe('add expense with several payers', () => {
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
     await userEvent.type(ana, '40.00');
+    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
 
     await userEvent.clear(amount);
@@ -168,6 +170,7 @@ describe('add expense with several payers', () => {
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
     await userEvent.type(ana, '40.00');
+    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));

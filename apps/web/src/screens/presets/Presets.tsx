@@ -4,6 +4,8 @@ import type { PresetRecord } from '@balance/core';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { deletePreset, livePresets, presetRows } from '../../features/presets';
 import { t } from '../../i18n';
+import { sortPresets } from './sort';
+import '../../styles/compact-list.css';
 
 /** Preset list (F07): saved percent and weight splits, with edit and delete. */
 export function Presets() {
@@ -27,7 +29,7 @@ export function Presets() {
     );
   }
 
-  const presets = livePresets(ctx.state);
+  const presets = sortPresets(livePresets(ctx.state));
   const nameOf = (id: string) => ctx.state.members[id]?.data.name ?? '?';
 
   function summary(preset: PresetRecord): string {
@@ -75,7 +77,7 @@ export function Presets() {
           </Link>
         </div>
       ) : (
-        <ul className="preset-list" aria-label={p.listLabel}>
+        <ul className="preset-list compact-list" aria-label={p.listLabel}>
           {presets.map((preset) => (
             <li key={preset.id} className="preset-row">
               <span className="preset-row__main">

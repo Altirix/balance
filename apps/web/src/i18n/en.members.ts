@@ -20,7 +20,12 @@ export const members = {
     upcoming: (date: string) => `Moves in on ${date}`,
     archived: 'Archived',
   },
+  filterLabel: 'Find a member',
+  filterPlaceholder: 'Type a name',
+  filterNone: 'No member has this name.',
   add: {
+    open: 'Add a member',
+    cancel: 'Cancel',
     heading: 'Add a member',
     name: 'Name',
     nameHint: 'For example: Dan',

@@ -95,9 +95,7 @@ export function ItemEditor(props: ItemEditorProps) {
     <div className="item-editor">
       <p className="field__hint">{s.hint}</p>
 
-      {tools ? (
-        <MemberTools query={query} onQuery={setQuery} total={members.length} />
-      ) : null}
+      {tools ? <MemberTools query={query} onQuery={setQuery} total={members.length} /> : null}
       <div role="group" aria-label={s.memberPicker} className="chip-strip">
         {shownMembers.map((m) => (
           <button
@@ -268,60 +266,62 @@ export function ItemEditor(props: ItemEditorProps) {
         />
         <fieldset className="item-extras__group">
           <legend>{s.extras}</legend>
-        <MoneyField
-          label={s.service}
-          hint={s.serviceHint}
-          unit={currency}
-          value={items.service ?? ''}
-          onChange={(service) => onChange({ ...items, service })}
-          error={optionalError(items.service ?? '', currency)}
-        />
-        <MoneyField
-          label={s.tip}
-          hint={s.tipHint}
-          unit={currency}
-          value={items.tip}
-          onChange={(tip) => onChange({ ...items, tip })}
-          error={optionalError(items.tip, currency)}
-        />
+          <MoneyField
+            label={s.service}
+            hint={s.serviceHint}
+            unit={currency}
+            value={items.service ?? ''}
+            onChange={(service) => onChange({ ...items, service })}
+            error={optionalError(items.service ?? '', currency)}
+          />
+          <MoneyField
+            label={s.tip}
+            hint={s.tipHint}
+            unit={currency}
+            value={items.tip}
+            onChange={(tip) => onChange({ ...items, tip })}
+            error={optionalError(items.tip, currency)}
+          />
         </fieldset>
       </div>
 
       {props.refund ? <Notice tone="error">{s.refundNotice}</Notice> : null}
 
       {items.lines.length > 0 ? (
-      <section aria-labelledby="owes-heading" className="owes">
-        <h2 id="owes-heading" className="owes__heading">
-          {s.owes}
-        </h2>
-        {preview !== null ? (
-          <ul className="owes__list">
-            {preview.members.map((m) => (
-              <li key={m.member_id} className="owes__row">
-                <span>{nameOf(m.member_id)}</span>
-                <span className="owes__amount">{formatAmount(m.total, currency)}</span>
-              </li>
-            ))}
-            {preview.unassigned.total !== 0 ? (
-              <li className="owes__row owes__row--warn">
-                <span>{s.unassignedRow}</span>
+        <section aria-labelledby="owes-heading" className="owes">
+          <h2 id="owes-heading" className="owes__heading">
+            {s.owes}
+          </h2>
+          {preview !== null ? (
+            <ul className="owes__list">
+              {preview.members.map((m) => (
+                <li key={m.member_id} className="owes__row">
+                  <span>{nameOf(m.member_id)}</span>
+                  <span className="owes__amount">{formatAmount(m.total, currency)}</span>
+                </li>
+              ))}
+              {preview.unassigned.total !== 0 ? (
+                <li className="owes__row owes__row--warn">
+                  <span>{s.unassignedRow}</span>
+                  <span className="owes__amount">
+                    {formatAmount(preview.unassigned.total, currency)}
+                  </span>
+                </li>
+              ) : null}
+              <li className="owes__row owes__row--total">
+                <span>{s.receiptTotal}</span>
                 <span className="owes__amount">
-                  {formatAmount(preview.unassigned.total, currency)}
+                  {formatAmount(preview.receipt.total, currency)}
                 </span>
               </li>
-            ) : null}
-            <li className="owes__row owes__row--total">
-              <span>{s.receiptTotal}</span>
-              <span className="owes__amount">{formatAmount(preview.receipt.total, currency)}</span>
-            </li>
-          </ul>
-        ) : null}
-        {unassignedCount > 0 ? (
-          <p className="field__error" role="status">
-            {s.itemsLeft(unassignedCount)}
-          </p>
-        ) : null}
-      </section>
+            </ul>
+          ) : null}
+          {unassignedCount > 0 ? (
+            <p className="field__error" role="status">
+              {s.itemsLeft(unassignedCount)}
+            </p>
+          ) : null}
+        </section>
       ) : null}
     </div>
   );

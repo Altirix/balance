@@ -187,25 +187,48 @@ export function PhotoSection(props: Props) {
       {items.length === 0 ? (
         <p className="field__hint">{a.section.empty}</p>
       ) : (
-        <ul className="photos__list">
-          {items.map((item, index) => (
-            <PhotoCard
-              key={item.photo.id}
-              item={item}
-              ownerType={ownerType}
-              label={a.section.open(index + 1, items.length)}
-              readOnly={readOnly}
-              onOpen={() => setViewing(item.photo.id)}
-              onRemove={() => {
-                setRemoveFailed(false);
-                setRemoving(item.photo.id);
-              }}
-              onRetry={() => {
-                void retryPhoto(db, item.photo.id).then(() => kickUploads(groupId));
-              }}
-            />
-          ))}
-        </ul>
+        <>
+          <ul className="photos__list">
+            {items.map((item, index) => (
+              <PhotoCard
+                key={item.photo.id}
+                item={item}
+                ownerType={ownerType}
+                label={a.section.open(index + 1, items.length)}
+                readOnly={readOnly}
+                onOpen={() => setViewing(item.photo.id)}
+                onRemove={() => {
+                  setRemoveFailed(false);
+                  setRemoving(item.photo.id);
+                }}
+              />
+            ))}
+          </ul>
+          {items.some((i) => i.local === 'failed' && i.failure !== null) ? (
+            <ul className="photos__problems">
+              {items
+                .filter((i) => i.local === 'failed' && i.failure !== null)
+                .map((item) => (
+                  <li key={item.photo.id} className="photos__problem">
+                    <p className="field__error photos__error">
+                      {item.failure === null ? null : a.failure[item.failure]}
+                    </p>
+                    {readOnly || item.failure === 'missing_file' ? null : (
+                      <button
+                        type="button"
+                        className="button button--secondary"
+                        onClick={() => {
+                          void retryPhoto(db, item.photo.id).then(() => kickUploads(groupId));
+                        }}
+                      >
+                        {a.retry}
+                      </button>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          ) : null}
+        </>
       )}
       {draft && items.length > 0 ? (
         <p className="field__hint">
@@ -302,9 +325,10 @@ export function PhotoSection(props: Props) {
 
       {viewingItem !== undefined ? (
         <PhotoViewer
-          photo={viewingItem.photo}
-          canFetch={canFetch(viewingItem)}
+          photos={items.map((i) => ({ photo: i.photo, canFetch: canFetch(i) }))}
+          index={items.indexOf(viewingItem)}
           label={a.viewer.title}
+          onIndex={(i) => setViewing(items[i]?.photo.id ?? null)}
           onClose={() => setViewing(null)}
         />
       ) : null}
@@ -319,10 +343,10 @@ interface CardProps {
   readOnly: boolean;
   onOpen: () => void;
   onRemove: () => void;
-  onRetry: () => void;
 }
 
-function PhotoCard({ item, label, ownerType, readOnly, onOpen, onRemove, onRetry }: CardProps) {
+/** One 72px thumbnail with a remove icon button and a small status dot. */
+function PhotoCard({ item, label, ownerType, readOnly, onOpen, onRemove }: CardProps) {
   const { file } = usePhotoFile(item.photo, canFetch(item));
   const stateText =
     item.local === null || item.local === 'remote'
@@ -352,22 +376,22 @@ function PhotoCard({ item, label, ownerType, readOnly, onOpen, onRemove, onRetry
         )}
       </button>
       {stateText !== null ? (
-        <span className={`badge photos__state photos__state--${item.local}`}>{stateText}</span>
-      ) : null}
-      {item.local === 'failed' && item.failure !== null ? (
-        <p className="field__error photos__error">{a.failure[item.failure]}</p>
+        <span className={`photos__dot photos__dot--${item.local}`} title={stateText}>
+          <span className="photos__state">{stateText}</span>
+        </span>
       ) : null}
       {readOnly ? null : (
-        <div className="photos__actions">
-          {item.local === 'failed' && item.failure !== 'missing_file' ? (
-            <button type="button" className="button button--secondary" onClick={onRetry}>
-              {a.retry}
-            </button>
-          ) : null}
-          <button type="button" className="button button--secondary" onClick={onRemove}>
-            {a.remove}
-          </button>
-        </div>
+        <button type="button" className="photos__remove" aria-label={a.remove} onClick={onRemove}>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path
+              d="M4 4l8 8M12 4l-8 8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
       )}
     </li>
   );

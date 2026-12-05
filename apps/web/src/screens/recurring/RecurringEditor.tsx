@@ -39,6 +39,7 @@ import { t } from '../../i18n';
 import { amountMessage, splitProblem, titleMessage } from '../expenses/messages';
 import { Avatar, MoneyField, Notice, Switch } from '../expenses/fields';
 import { SplitEditor } from '../expenses/SplitEditor';
+import { BillActions } from './BillActions';
 import { recurrenceIssueMessage } from './messages';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -596,6 +597,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           </button>
         </div>
       </form>
+      {bill ? <BillActions ctx={ctx} bill={bill} /> : null}
     </section>
   );
 }
