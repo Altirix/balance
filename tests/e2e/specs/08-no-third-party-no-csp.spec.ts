@@ -14,7 +14,9 @@ test('a full session makes no third-party request, no CSP violation, and no toke
   const expectedCsp = readCaddyHeaders(SECURITY_HEADERS_FILE).set['Content-Security-Policy'];
   expect(expectedCsp).toContain("script-src 'self'");
   expect(expectedCsp).not.toContain('unsafe-inline');
-  expect(expectedCsp).not.toContain('unsafe-eval');
+  // 'wasm-unsafe-eval' (D33) compiles WebAssembly only. Plain 'unsafe-eval' stays out.
+  expect(expectedCsp).toContain("script-src 'self' 'wasm-unsafe-eval';");
+  expect((expectedCsp ?? '').replace("'wasm-unsafe-eval'", '')).not.toContain('unsafe-eval');
   const documents = await Promise.all(
     ['/', '/group', '/g'].map((path) => a.page.request.get(new URL(path, appUrl).href)),
   );
