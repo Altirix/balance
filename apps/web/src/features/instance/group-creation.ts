@@ -1,0 +1,71 @@
+import { useEffect } from 'react';
+import { GROUP_CREATION_CLOSED_CODE, type GroupCreationMode } from '@balance/schema';
+import { getInstance } from '../../api/instance';
+import { ApiError } from '../../api/client';
+import { createStore } from '../../state/create-store';
+import { syncInputs } from '../../state/sync-status';
+
+/**
+ * Who may create a group on this server, as far as this page knows. `null` is unknown: the
+ * app has not asked yet, is offline, or the server is older and has no answer. Unknown is treated
+ * as open, so a stale or missing answer never blocks a person. A refused create (403) closes it.
+ */
+const mode = createStore<GroupCreationMode | null>(null);
+
+let loading: Promise<void> | null = null;
+
+/** Asks the server once for each page load. Never throws: no answer leaves the mode as it was. */
+export function loadGroupCreation(
+  fetcher: () => Promise<{ group_creation: GroupCreationMode }> = getInstance,
+): Promise<void> {
+  if (loading !== null) return loading;
+  const pending = fetcher()
+    .then((answer) => {
+      mode.set(answer.group_creation);
+    })
+    .catch(() => {
+      // Not kept: the next screen may ask again.
+      if (loading === pending) loading = null;
+    });
+  loading = pending;
+  return pending;
+}
+
+/** The server refused a create with 403 `group_creation_closed`: remember it for this page. */
+export function markGroupCreationClosed(): void {
+  mode.set('operator');
+}
+
+/** True when this error is the answer of a server that does not allow new groups. */
+export function isGroupCreationClosed(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 403 && err.code === GROUP_CREATION_CLOSED_CODE;
+}
+
+/** Forget the answer. For tests. */
+export function resetGroupCreation(): void {
+  mode.set(null);
+  loading = null;
+}
+
+/** The mode now, or null while unknown. Asks the server when the device is online. */
+export function useGroupCreation(): GroupCreationMode | null {
+  const online = syncInputs.use().online;
+  const current = mode.use();
+  useEffect(() => {
+    if (online && current === null) void loadGroupCreation();
+  }, [online, current]);
+  return current;
+}
+
+/** True when this server is known to leave group creation to its operator. Asks the server. */
+export function useGroupCreationClosed(): boolean {
+  return useGroupCreation() === 'operator';
+}
+
+/**
+ * Same answer, but never asks the server: only what the landing screen or a refused create already
+ * learned. The create and restore screens use it, so they add no request of their own.
+ */
+export function useKnownGroupCreationClosed(): boolean {
+  return mode.use() === 'operator';
+}

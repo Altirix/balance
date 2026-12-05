@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   GroupCreatedPayload,
   MAX_GROUP_NAME_LENGTH,
@@ -7,6 +7,11 @@ import {
   type StoredEvent,
 } from '@balance/schema';
 import { createGroup } from '../../api/client';
+import {
+  isGroupCreationClosed,
+  markGroupCreationClosed,
+  useKnownGroupCreationClosed,
+} from '../../features/instance';
 import { getDeviceId } from '../../db/identity';
 import { buildCreateGroupEvents, deviceTimeZone, type CreateGroupEvents } from '../../group/events';
 import { buildGroupLink } from '../../group/link';
@@ -37,6 +42,7 @@ interface Errors {
 /** Create group: name, base currency, time zone, your name, optional members. Then share step. */
 export function CreateGroup() {
   const navigate = useNavigate();
+  const closed = useKnownGroupCreationClosed();
   const deviceZone = useMemo(() => deviceTimeZone(), []);
   const currencies = useMemo(() => currencyOptions(), []);
   const zones = useMemo(() => timeZoneOptions(deviceZone), [deviceZone]);
@@ -149,14 +155,29 @@ export function CreateGroup() {
         selectedMemberId: creatorId,
       });
       setShared({ groupName: groupName.data, link: buildGroupLink(groupId, token) });
-    } catch {
-      setErrors({ form: strings.errorFailed });
+    } catch (err) {
+      // A stale answer: the server closed group creation after this page loaded its settings.
+      if (isGroupCreationClosed(err)) markGroupCreationClosed();
+      else setErrors({ form: strings.errorFailed });
     } finally {
       setBusy(false);
     }
   }
 
   const s = t.screens.createGroup;
+  if (closed) {
+    return (
+      <section aria-labelledby="screen-title" className="stack">
+        <h1 id="screen-title">{s.title}</h1>
+        <p role="status" className="notice notice--info">
+          {s.creationClosed}
+        </p>
+        <p>
+          <Link to="/">{s.creationClosedBack}</Link>
+        </p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="screen-title">
       <h1 id="screen-title">{s.title}</h1>

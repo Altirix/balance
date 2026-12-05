@@ -1,5 +1,5 @@
 import { IMPORT_QUEUE_CHUNK } from '@balance/schema';
-import { createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
+import { ApiError, createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
 import { getDb, type BalanceDb, type OutboxRow } from '../../db/schema';
 import { confirmedEvent } from '../../group/confirmed-event';
 import { loadOutbox, refreshPendingCount, saveGroup } from '../../group/local';
@@ -16,10 +16,13 @@ export type ImportStage = 'create' | 'send';
 /** The import could not finish. `stage` says if the group exists. */
 export class ImportError extends Error {
   readonly stage: ImportStage;
-  constructor(stage: ImportStage) {
+  /** Error code of the server when it refused the create (for example a closed server), else null. */
+  readonly code: string | null;
+  constructor(stage: ImportStage, code: string | null = null) {
     super(`Import failed at stage ${stage}`);
     this.name = 'ImportError';
     this.stage = stage;
+    this.code = code;
   }
 }
 
@@ -167,8 +170,8 @@ export async function runImport(
   let created: CreateGroupResult;
   try {
     created = await createGroup(token, plan.create);
-  } catch {
-    throw new ImportError('create');
+  } catch (err) {
+    throw new ImportError('create', err instanceof ApiError ? err.code : null);
   }
   const stored = plan.create.map((event, index) =>
     confirmedEvent(

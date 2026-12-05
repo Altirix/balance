@@ -2,6 +2,8 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
+import { GROUP_CREATION_CLOSED_CODE } from '@balance/schema';
+import { markGroupCreationClosed, useKnownGroupCreationClosed } from '../../features/instance';
 import {
   EXPORT_PATH,
   ImportError,
@@ -65,6 +67,7 @@ function refusalText(refusal: ImportRefusal): string {
  */
 export function JsonImport() {
   const navigate = useNavigate();
+  const closed = useKnownGroupCreationClosed();
   const s = t.exportData.import;
   const [phase, setPhase] = useState<Phase>({ name: 'pick' });
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +133,8 @@ export function JsonImport() {
       });
     } catch (caught) {
       if (caught instanceof ImportError && caught.stage === 'create') {
+        // A stale answer: the server closed group creation. The screen then shows the notice.
+        if (caught.code === GROUP_CREATION_CLOSED_CODE) markGroupCreationClosed();
         setPhase({ name: 'create-failed', prepared });
       } else {
         setPhase({ name: 'incomplete', prepared, refused: 0, stalled: true, code: null });
@@ -144,6 +149,17 @@ export function JsonImport() {
         link={phase.link}
         onContinue={() => void navigate('/who')}
       />
+    );
+  }
+
+  if (closed) {
+    return (
+      <section aria-labelledby="screen-title" className="export stack">
+        <PageHeader title={s.title} backTo={EXPORT_PATH} backLabel={s.back} />
+        <p role="status" className="notice notice--info">
+          {s.creationClosed}
+        </p>
+      </section>
     );
   }
 

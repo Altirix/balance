@@ -57,6 +57,8 @@ flowchart LR
 
 The form pre-fills the base currency from the device locale. You enter your name once, so "Who are you" is skipped. Add other members later, or on the form with the Enter key.
 
+When the operator has closed group creation (`GROUP_CREATION=operator`, D34), the landing screen hides "Create group" and "Restore from a file". It says: "New groups are created by the person who runs this server. Ask them for a link." The create screen shows the same sentence in place of the form. The operator makes the group in a terminal and sends the join link. The person opens the link and picks their name as in any join. A device that does not know the mode yet shows the form. If the server answers 403 `group_creation_closed`, the app shows the same sentence and keeps what the person typed out of storage. Restore from a file makes a new group, so it is closed too. The operator can set the mode to open for the time of a restore, then set it back.
+
 | Measure | Target |
 |---|---|
 | Taps to first saved expense | 4 (5 with Share link) |

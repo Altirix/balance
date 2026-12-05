@@ -24,6 +24,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 |---|---|---|---|---|
 | Group name, member names | Server database and device | Show the group | Until group delete, or inactive limit (O3) | Link holders, server operator |
 | Last member activity, retention warning time, delete mark | Server database, group row | Inactive group retention (O3), and 410 while a delete finishes | Same as group | Server operator. The app shows only the planned deletion date. |
+| Operator tool (`balance-admin`) | Nothing of its own. It reads the tables above. It keeps no log and no copy. | Let the operator list groups, check sizes, delete a group, and make a group | Not stored | Server operator |
 | Tombstone: SHA-256 of the group ID and of the last token | Server database | Answer 410 to late requests. Stop the same group ID from coming back. | Kept for good. No name, no date, no content. | Server operator (hashes only) |
 | Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
 | Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
@@ -128,6 +129,18 @@ flowchart TD
 ## 6. Draft user-facing privacy statement
 
 > Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "Read on the server", the photo goes to our server. The operator chooses where it is read: on the operator's own hardware, or by the Claude API of Anthropic. In the second case the photo leaves our server. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
+
+### The operator tool
+
+The server operator can already read the database. `balance-admin` adds convenience, not new access. It does not read anything that a database query could not read. It never prints token hashes, grant hashes, PIN hashes, or the database URL, and it cannot make a join link for an existing group, because only a hash of the token is stored.
+
+| What the operator can list | Detail |
+|---|---|
+| Per group | ID, name, created date, time of the newest event, member counts, expense count, event count, bytes of events and files, whether a PIN is set, and the state. |
+| Per group, in `show` | Member names, currencies used, counts by event type, open import batches. No expense text, amount, payment detail, or photo, unless the operator asks for the last events and sees the warning. |
+| For the instance | Groups by state, totals against the caps, and groups created per month. |
+
+`groups create` prints the join link of a new group once, and does not store or log it. `groups delete` uses the same delete as a member does. `GROUP_CREATION=operator` lets only the operator create groups. It changes who can start a group, and nothing about what the server stores.
 
 ## 7. Honest limits
 

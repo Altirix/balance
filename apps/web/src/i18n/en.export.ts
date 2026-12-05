@@ -150,6 +150,8 @@ export const exportData = {
     retry: 'Try again',
     openAnyway: 'Open the new group',
     failedCreate: 'The new group could not be made. Check your connection and try again.',
+    creationClosed:
+      'New groups are created by the person who runs this server. Ask them for a link. A restore makes a new group, so it needs that too.',
     errors: {
       tooLarge: (mb: number) => `The file is too large. The limit is ${mb} MB.`,
       notJson: 'This is not a JSON file.',

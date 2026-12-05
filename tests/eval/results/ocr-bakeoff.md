@@ -1,0 +1,178 @@
+# On-device OCR bake-off (D33)
+
+Date: 2026-12-05. One receipt: 7 photos of one long UK warehouse receipt, scored against
+`packages/core/test/receipt/fixtures/uk-warehouse.truth.json` (56 lines: 45 items and 11
+coupons). Script: `pnpm --filter @balance/eval ocr-bakeoff`. Unit tests of the adapter:
+`tests/eval/test/ocr-boxes.test.ts`.
+
+## Method
+
+- The photos are decoded in headless Chromium and prepared by core exactly as in
+  `receipt-photos.ts`. Every engine output goes through the same `readReceiptLayout`,
+  `fuseReadings`, `mergeReceiptPages`, `layoutScanDraft` and scoring code.
+- Inputs: `straight1..3` are the app's preparations (`RECEIPT_READINGS`, straightened and
+  thresholded, 932 px wide). `raw` is the upright colour photo (1512 x 2016). `grey` is the
+  photo in grey.
+- Candidates are PaddleOCR mobile models in ONNX form from npm, run with a small pipeline in
+  `tests/eval/src` (DB text detection, the smallest rotated rectangle per region, the DB
+  unclip rule, a 48 px strip per region, greedy CTC decoding). The same code runs on
+  `onnxruntime-node` (native) and `onnxruntime-web` (the WebAssembly build a browser runs).
+- Adapter: the detector gives segments (often one word or one column). The adapter joins the
+  segments of a printed row along the row's slope into one OCR line, with the axis aligned box
+  of the row, and confidence 0..1 scaled to 0..100. Spaces the recogniser drops are put back
+  from the CTC character positions (monospaced print: a gap over 1.6 character pitches is a
+  space). Rows marked `/seg` hand the raw segments to the layout reader instead.
+- Money fixes: missing lines + matched lines with a wrong amount + extra lines + matched
+  coupons not linked to their item. These are the edits a member makes for the money to be
+  right. Wrong tax codes are counted apart (they move tax, not the total).
+- Times are wall clock on a shared 4 core x86 cloud VM (Xeon, 2.1 GHz), one photo at a time,
+  preparation included. The machine load varied between runs (the same run took 3.1 to 6.6 s
+  per photo), so compare times inside one table only. Tesseract is in every timed run as the
+  yardstick.
+
+## Candidates found on npm
+
+| package                                                                                                                                     | content                                                                                | licence                                 | used                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `paddle-ocr-onnx-models` 0.2.0                                                                                                              | PP-OCRv3 en det and rec, PP-OCRv4 en rec, PP-OCRv3/v4 ch det and rec, cls (ONNX, fp32) | Apache-2.0 (LICENSE file; no npm field) | yes                                                                                     |
+| `pdfmarkdown-ppocrv5-models` 1.0.0                                                                                                          | PP-OCRv5 mobile det (ORT format) and rec (ONNX), dictionary                            | Apache-2.0                              | yes                                                                                     |
+| `@gutenye/ocr-models` 1.4.2                                                                                                                 | PP-OCRv4 ch det and rec (same files as above)                                          | MIT                                     | no (duplicate)                                                                          |
+| `@rustors/model-ppocrv4/v5/v6-*` 0.3.2                                                                                                      | PP-OCR v4, v5 and v6 tiny/small/medium                                                 | MIT                                     | no: `.rten` format for the RTen runtime, which has no npm package                       |
+| `@ducng99/indra-ocr-js`, `@paddleocr/paddleocr-js`, `paddleocr`, `ppu-paddle-ocr`, `esearch-ocr`, `@paddlejs-models/ocr`, `client-side-ocr` | wrappers                                                                               | various                                 | no: no model files, they fetch models from blocked hosts or expect them from the caller |
+
+Tiny vision language models (SmolVLM, Florence-2, Moondream) could not be fetched: their
+weights are on Hugging Face, which is blocked here. No npm package found bundles their weights
+(the npm packages that name them are API clients or loaders that download from Hugging Face).
+No TrOCR or docTR recogniser with bundled ONNX weights was found on npm (`@qvac/ocr-ggml` has
+docTR weights but is a native Node addon, not a browser engine).
+
+## Results, native runtime (onnxruntime-node)
+
+Columns as in `receipt-photos.ts`. Found is of 56 lines; names, prices, numbers and codes are
+exact among the found lines; coupons linked of 11; overlaps found of 6; totals are totals block
+fields right of 7.
+
+| run                                | found     | names | prices | numbers | codes | coupons | extra | overlaps | checks | totals  | money fixes | s/photo | s/7  |
+| ---------------------------------- | --------- | ----- | ------ | ------- | ----- | ------- | ----- | -------- | ------ | ------- | ----------- | ------- | ---- |
+| tesseract:straight1                | 45/56     | 25    | 42     | 39      | 41    | 7/11    | 7     | 4/6      | 2/8    | 6/7     | 23          | 1.8     | 12.4 |
+| tesseract x3 (straight1+2+3)       | 46/56     | 29    | 45     | 42      | 42    | 6/11    | 8     | 5/6      | 3/8    | 7/7     | 22          | 5.3     | 37.0 |
+| v3-en:straight1                    | 53/56     | 27    | 53     | 50      | 49    | 10/11   | 1     | 5/6      | 2/6    | 4/7     | 4           | 3.4     | 23.5 |
+| **v4-en:straight1**                | **54/56** | 40    | **54** | 53      | 51    | 10/11   | **0** | 5/6      | 2/8    | **7/7** | **2**       | 3.1     | 21.6 |
+| v4-en:straight1/seg                | 52/56     | 39    | 52     | 51      | 48    | 9/11    | 4     | 5/6      | 4/8    | 7/7     | 9           | 3.1     | 21.6 |
+| v4-en:raw                          | 54/56     | 33    | 53     | 48      | 52    | 10/11   | 1     | 6/6      | 3/7    | 6/7     | 4           | 3.9     | 27.6 |
+| v4-en:grey                         | 54/56     | 35    | 53     | 50      | 52    | 10/11   | 0     | 5/6      | 2/7    | 6/7     | 3           | 2.9     | 20.3 |
+| v5-mobile:straight1                | 52/56     | 27    | 51     | 51      | 49    | 10/11   | 2     | 5/6      | 2/8    | 7/7     | 7           | 2.3     | 16.4 |
+| v5-mobile:straight1/seg            | 50/56     | 25    | 50     | 48      | 46    | 10/11   | 6     | 5/6      | 4/8    | 7/7     | 12          | 2.3     | 16.4 |
+| v5-mobile:raw                      | 53/56     | 24    | 52     | 49      | 51    | 9/11    | 1     | 5/6      | 3/5    | 4/7     | 5           | 3.2     | 22.1 |
+| v5-mobile:raw, detector at 2048 px | 56/56     | 25    | 52     | 52      | 54    | 11/11   | 0     | 6/6      | 3/6    | 5/7     | 4           | 7.0     | 49.3 |
+| v4-en:raw, detector at 2048 px     | 52/56     | 35    | 52     | 50      | 49    | 9/11    | 1     | 5/6      | 2/7    | 6/7     | 6           | 7.3     | 51.4 |
+
+The last two rows are from a separate run (heavier machine load, so slower times).
+
+`v4-en` is the PP-OCRv4 mobile detector (ch) with the PP-OCRv4 English recogniser. `v3-en` is
+the PP-OCRv3 English pair. `v5-mobile` is the PP-OCRv5 mobile pair (multilingual recogniser,
+18 383 characters).
+
+### Fused with Tesseract and with each other (`fuseReadings`)
+
+| run                                               | found | names | prices | numbers | codes | coupons | extra | overlaps | checks | totals | money fixes | s/photo |
+| ------------------------------------------------- | ----- | ----- | ------ | ------- | ----- | ------- | ----- | -------- | ------ | ------ | ----------- | ------- |
+| tesseract:straight1 + v4-en:straight1             | 54/56 | 35    | 54     | 52      | 51    | 10/11   | 4     | 5/6      | 3/9    | 6/7    | 6           | 4.9     |
+| tesseract:straight1 + v4-en:raw                   | 52/56 | 31    | 50     | 47      | 51    | 10/11   | 4     | 5/6      | 4/8    | 7/7    | 10          | 5.7     |
+| tesseract:straight1+2 + v4-en:straight1           | 53/56 | 38    | 52     | 51      | 50    | 10/11   | 8     | 5/6      | 2/9    | 7/7    | 12          | 6.6     |
+| v4-en:straight1 + v4-en:raw                       | 53/56 | 34    | 52     | 51      | 51    | 10/11   | 1     | 5/6      | 2/8    | 7/7    | 5           | 7.0     |
+| v4-en:straight1 + v5-mobile:straight1             | 54/56 | 33    | 54     | 53      | 51    | 10/11   | 1     | 5/6      | 3/9    | 7/7    | 3           | 5.4     |
+| v4-en:straight1 + v5-mobile:raw                   | 54/56 | 29    | 54     | 53      | 52    | 10/11   | 0     | 5/6      | 2/8    | 7/7    | 2           | 6.2     |
+| v4-en:straight1 + v5-mobile:straight1 + v4-en:raw | 54/56 | 44    | 54     | 52      | 52    | 10/11   | 3     | 5/6      | 2/9    | 7/7    | 5           | 9.4     |
+
+Fusing with Tesseract makes things worse: Tesseract's noise rows survive the vote as extra
+lines, and the two missed lines are missed by both engines. No fusion beats `v4-en:straight1`
+alone on money fixes.
+
+## Engine text before the parser
+
+Truth lines whose amount, item number or name appears anywhere in the engine's text of the
+7 photos (whole token match). This separates engine quality from parser fit.
+
+| reading             | amounts | item numbers | names | OCR lines |
+| ------------------- | ------- | ------------ | ----- | --------- |
+| tesseract:straight1 | 53/56   | 49/56        | 37/56 | 283       |
+| v3-en:straight1     | 56/56   | 56/56        | 38/56 | 298       |
+| v4-en:straight1     | 56/56   | 56/56        | 51/56 | 296       |
+| v4-en:raw           | 55/56   | 54/56        | 49/56 | 316       |
+| v4-en:grey          | 55/56   | 54/56        | 50/56 | 311       |
+| v5-mobile:straight1 | 56/56   | 56/56        | 48/56 | 314       |
+| v5-mobile:raw       | 56/56   | 53/56        | 43/56 | 307       |
+
+The PaddleOCR recognisers read every amount and item number somewhere. The parser loses only
+the two lines at the very end of the item list (truth lines 55 and 56). On photo 7 they sit
+on a curled part of the paper, and on photo 6 their item numbers at the left edge are broken
+by the threshold of the preparation. Tesseract misses those two as well. The colour photo with
+a larger detector input (`v5-mobile:raw` at 2048 px) found all 56, but read 4 amounts wrong.
+
+## Parser fit
+
+- Row joining in the adapter matters: handing raw segments to the layout reader (`/seg`) costs
+  2 lines and adds 4 extra lines with v4 (9 money fixes instead of 2). The core row builder
+  joins boxes side by side, but grown segment boxes on a sloped row do not always share half
+  their height.
+- Dropped spaces: the English recognisers have two space classes (the dictionary's space line
+  and the added space). Both must map to a space; with the second one lost, keywords such as
+  `VAT Amount` and `TOTAL NUMBER OF ITEMS SOLD` came out joined and the totals block scored
+  0/7. With both kept, the gap rule changes little (v4: 3 money fixes and 1 extra line without
+  it, 2 and 0 with it).
+- No change in core was needed.
+
+## Speed in WebAssembly (onnxruntime-web 1.31.1 in Node)
+
+Same pipeline, `onnxruntime-web` with the WASM backend. Scores are identical to native.
+
+| run                 | threads | s/photo               | Tesseract in the same run, s/photo | ratio        |
+| ------------------- | ------- | --------------------- | ---------------------------------- | ------------ |
+| v3-en:straight1     | 1       | 17.0                  | 1.7                                | 10x          |
+| v4-en:straight1     | 1       | 12.0                  | 1.7                                | 7x           |
+| v4-en:raw           | 1       | 13.8                  | 1.7                                | 8x           |
+| v5-mobile:straight1 | 1       | 9.3                   | 1.7                                | 5.5x         |
+| v4-en:straight1     | 4       | 4.3 to 8.2 (two runs) | 1.8                                | 2.4x to 4.6x |
+
+Most of the time is the recogniser (about 100 to 140 strips per photo). The detector takes
+about 1.2 to 1.6 s per prepared photo in single thread WASM (3.2 s for the colour photo).
+Strips are padded to at least 128 px wide; PaddleOCR's 320 px gave the same scores here and
+was about 1.5x slower.
+
+Peak memory (max RSS of the Node process, with all 7 decoded photos held): about 0.9 GB for
+one ONNX engine, 2.4 to 2.9 GB with several engines loaded. Not a clean per engine figure.
+
+## Cost to ship (not done; estimates)
+
+| item           | Tesseract today                                  | PP-OCRv4 (v4-en)                                                                                            | PP-OCRv5 mobile                         |
+| -------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| runtime        | tesseract core 3.9 MB JS with WASM (1.5 MB gzip) | `ort-wasm-simd-threaded.wasm` 14.8 MB (3.8 MB gzip) plus about 50 KB JS; WebGPU build 29.5 MB (6.9 MB gzip) | same                                    |
+| model          | `eng.traineddata.gz` 3.0 MB                      | det 4.7 MB + rec 7.7 MB fp32 (11.5 MB gzip; floats barely compress)                                         | det 4.9 MB + rec 16.6 MB (18.6 MB gzip) |
+| first download | about 4.5 MB                                     | about 15 MB                                                                                                 | about 22 MB                             |
+| licence        | Apache-2.0                                       | models Apache-2.0, ONNX Runtime MIT                                                                         | same                                    |
+
+- CSP: ONNX Runtime Web compiles WebAssembly, which the current `'wasm-unsafe-eval'` allows.
+  The WASM file and models must be served same origin (`env.wasm.wasmPaths`), and the
+  library's default CDN path would be a dead default in the bundle, like the tesseract.js
+  ones the built output scan already names.
+- Threads: WASM threads need `SharedArrayBuffer`, so cross-origin isolation (COEP
+  `require-corp` or `credentialless` next to the existing COOP `same-origin`). Without it, the
+  phone runs one thread: the 7x row above.
+- WebGPU: not measured (no GPU here). It needs the larger JSEP build and is not on every phone.
+- Phone speed estimate: from the single thread WASM ratio to Tesseract measured here (about 7x
+  for v4) applied to the app's Tesseract time on a phone. A phone core is commonly 1.5x to 3x
+  slower than this VM core in WASM, so about 18 to 36 s per photo single thread for v4, or 6
+  to 15 s with 4 threads. These are estimates, not phone measurements.
+
+## Limits
+
+- One receipt, one shop, one print style. The large gap over Tesseract on this receipt may be
+  smaller or larger elsewhere.
+- Times are from a noisy shared VM and from WASM in Node, not from a phone browser.
+- The DB post-processing is a simple reimplementation (no polygon offset library); a fuller
+  PaddleOCR pipeline may read slightly differently.
+- int8 or fp16 models (about half the bytes and faster), PP-OCRv6 (only in `.rten` form on npm)
+  and the vision language models were not tried.
+- The Tesseract numbers here (45/56 found, 42 prices, 23 money fixes for one reading) are from
+  this run of the current code; they differ a little from earlier notes.

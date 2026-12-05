@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ClientEvent, CreateGroupRequest, newId } from '@balance/schema';
+import { ClientEvent, CreateGroupRequest, isKnownTimeZone, newId } from '@balance/schema';
 import { ZodError } from 'zod';
 import { hashGroupToken, newGroupToken } from '../auth/token';
 import {
@@ -90,7 +90,7 @@ groups show   The same fields plus member names, currencies, event counts by typ
               --events N prints the last N events as stored JSON. That is member data.
 groups create Makes a group and prints its join link once. This works in both group creation
               modes. The link cannot be shown again: only a hash of the group token is stored.
-              --base-url is the public address of the site, for example https://balance.example
+              --base-url is the public address of the site, the address people use in the browser
 groups delete Deletes a group like a member delete does (tombstone, 410 for every client, files
               removed). Without --yes it prints what it would delete and exits with code 5.
 stats         Totals against the instance caps, and groups created per month.
@@ -361,7 +361,7 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
     throw new UsageError('--member is required: the first member is the creator');
   }
   if (values['base-url'] === undefined) {
-    throw new UsageError('--base-url is required, for example https://balance.example');
+    throw new UsageError('--base-url is required, the public address of the site');
   }
   let origin: string;
   try {
@@ -372,6 +372,9 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
     origin = url.origin;
   } catch {
     throw new UsageError('--base-url must be an http or https address with no path');
+  }
+  if (!isKnownTimeZone(values['time-zone'] ?? 'UTC')) {
+    throw new UsageError('Invalid group:\n  time_zone: Unknown time zone');
   }
   let events: ClientEvent[];
   try {
