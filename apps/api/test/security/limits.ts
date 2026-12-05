@@ -44,6 +44,8 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     maxActiveJobsPerIp: 100,
     maxActiveJobsPerGroup: 100,
     gpuSecondsPerIp: { max: 1_000_000, windowSeconds: 1 },
+    apiImagesPerIp: { max: 1_000_000, windowSeconds: 1 },
+    apiImagesPerGroup: { max: 1_000_000, windowSeconds: 1 },
   },
   rateFetch: DEFAULT_LIMITS.rateFetch,
 };

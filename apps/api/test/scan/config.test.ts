@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SCAN_MAX_OUTPUT_TOKENS } from '@balance/schema';
 import { loadConfig } from '../../src/config';
 import { parseScanConfig } from '../../src/scan/config';
 
@@ -23,9 +24,12 @@ describe('parseScanConfig', () => {
     const { config, issues } = read(ON);
     expect(issues).toEqual([]);
     expect(config).toEqual({
+      provider: 'ollama',
       baseUrl: 'http://scan-runtime:11434/v1',
       model: 'qwen2.5vl:7b',
       apiKey: null,
+      maxTokens: SCAN_MAX_OUTPUT_TOKENS,
+      requestTimeoutMs: 90_000,
       timeoutMs: 90_000,
       concurrency: 1,
       queueLength: 8,
@@ -44,9 +48,12 @@ describe('parseScanConfig', () => {
       SCAN_RESPONSE_FORMAT: 'none',
     });
     expect(config).toEqual({
+      provider: 'ollama',
       baseUrl: 'https://gpu.internal:8443/v1',
       model: 'qwen2.5vl:7b',
       apiKey: 'secret-key',
+      maxTokens: SCAN_MAX_OUTPUT_TOKENS,
+      requestTimeoutMs: 30_000,
       timeoutMs: 30_000,
       concurrency: 2,
       queueLength: 0,

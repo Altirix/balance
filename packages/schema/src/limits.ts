@@ -503,6 +503,41 @@ export const MAX_SCAN_ACTIVE_JOBS = 100;
 /** Most tokens that the scan asks the model to write. A receipt answer is far shorter. */
 export const SCAN_MAX_OUTPUT_TOKENS = 4_096;
 
+/**
+ * Most photos of one receipt in one server scan job. The same number as the on-device stitch
+ * (`SCAN_MAX_PHOTOS` in apps/web/src/features/scan/constants.ts). A provider may take fewer: the
+ * local runtime takes one. `scan.maxPhotos` in config/limits.json may lower it.
+ */
+export const SCAN_MAX_PHOTOS = 12;
+
+/**
+ * Largest allowed `scan.maxTotalImageBytes`, the sum of the photos of one job. Base64 adds a third,
+ * so 12 photos of this total stay below the 32 MB request limit of the hosted provider. Caddy
+ * takes a scan upload up to 21 MB (config/Caddyfile).
+ */
+export const MAX_SCAN_TOTAL_IMAGE_BYTES = 20_000_000;
+
+/** Bytes of a multipart upload beyond its photos: boundaries and part headers. */
+export const SCAN_MULTIPART_OVERHEAD_BYTES = 65_536;
+
+/**
+ * Longest side of a photo that the hosted provider takes. A larger `scan.maxImageSide` stops the
+ * API at start when that provider is on.
+ */
+export const SCAN_HOSTED_MAX_IMAGE_SIDE = 8_000;
+
+/** Default of `scan.maxTotalImageBytes`. */
+export const DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES = 12_000_000;
+
+/**
+ * Photos sent to a hosted provider for each client IP key and for each group in one window
+ * (`scan.apiImagesPerIp`, `scan.apiImagesPerGroup`). The hosted provider bills each photo, so the
+ * GPU seconds budget does not fit it. A job takes one token for each of its photos.
+ */
+export const DEFAULT_SCAN_API_IMAGES_PER_IP_MAX = 60;
+export const DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX = 120;
+export const DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS = 3_600;
+
 /*
  * Receipt text parser (on-device scan, D33). The OCR text of a photo is untrusted: it can be the
  * text of anything. These caps bound the work of `parseReceiptText` in packages/core, so its time

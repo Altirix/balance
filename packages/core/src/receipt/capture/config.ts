@@ -62,15 +62,19 @@ export const COVER_RATIO = 0.62;
 export const COVER_MAX = 0.04;
 
 /** Strips across the paper for the row profile that measures how far the phone moved. */
-export const PROFILE_STRIPS = 4;
+export const PROFILE_STRIPS = 8;
 /** Share of the paper width left out at each side of the profile (edges, shadows). */
 export const PROFILE_INSET = 0.06;
 /** A travel match needs at least this correlation (0 to 1). */
-export const TRAVEL_MIN_SCORE = 0.55;
+export const TRAVEL_MIN_SCORE = 0.7;
 /** A travel match needs at least this share of the picture height in common. */
 export const TRAVEL_MIN_OVERLAP = 0.12;
 /** Between two looks the phone moves at most this share of the picture height. */
 export const TRAVEL_STEP_MAX = 0.3;
+/** A travel near the last one wins unless a travel further away scores this much more. */
+export const TRAVEL_GUESS_MARGIN = 0.08;
+/** Below this variance per value (darkness squared) a profile is blank: nothing to match on. */
+export const TRAVEL_MIN_VARIANCE = 1;
 /** The phone may move up from the last photo by at most this share of the picture height. */
 export const TRAVEL_BACK_MAX = 0.5;
 
@@ -114,6 +118,8 @@ export interface CaptureConfig {
   readonly travelMinScore: number;
   readonly travelMinOverlap: number;
   readonly travelStepMax: number;
+  readonly travelGuessMargin: number;
+  readonly travelMinVariance: number;
   readonly travelBackMax: number;
   readonly captureOverlapMax: number;
   readonly captureOverlapAim: number;
@@ -144,6 +150,8 @@ export const CAPTURE_CONFIG: CaptureConfig = {
   travelMinScore: TRAVEL_MIN_SCORE,
   travelMinOverlap: TRAVEL_MIN_OVERLAP,
   travelStepMax: TRAVEL_STEP_MAX,
+  travelGuessMargin: TRAVEL_GUESS_MARGIN,
+  travelMinVariance: TRAVEL_MIN_VARIANCE,
   travelBackMax: TRAVEL_BACK_MAX,
   captureOverlapMax: CAPTURE_OVERLAP_MAX,
   captureOverlapAim: CAPTURE_OVERLAP_AIM,

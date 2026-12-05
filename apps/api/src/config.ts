@@ -13,6 +13,9 @@ import {
   DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
   DEFAULT_RETENTION_WARNING_DAYS,
+  DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX,
+  DEFAULT_SCAN_API_IMAGES_PER_IP_MAX,
+  DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
   DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
   DEFAULT_SCAN_BUSY_RETRY_SECONDS,
   DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
@@ -26,6 +29,7 @@ import {
   DEFAULT_SCAN_MAX_IN_FLIGHT,
   DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP,
   DEFAULT_SCAN_MAX_RETAINED_JOBS,
+  DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES,
   DEFAULT_SCAN_PER_GROUP_PER_DAY,
   DEFAULT_SCAN_PER_IP_MAX,
   DEFAULT_SCAN_PER_IP_WINDOW_SECONDS,
@@ -51,6 +55,8 @@ import {
   MAX_SCAN_PER_GROUP_PER_DAY,
   MAX_SCAN_RETAINED_JOBS,
   MAX_SCAN_RETRY_SECONDS,
+  MAX_SCAN_TOTAL_IMAGE_BYTES,
+  SCAN_MAX_PHOTOS,
   MAX_UPLOAD_BUSY_RETRY_SECONDS,
   MIN_RETENTION_INACTIVE_MONTHS,
   MIN_RETENTION_WARNING_DAYS,
@@ -579,6 +585,16 @@ export const DEFAULT_SCAN_LIMITS = {
     max: DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
     windowSeconds: DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS,
   },
+  maxPhotos: SCAN_MAX_PHOTOS,
+  maxTotalImageBytes: DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES,
+  apiImagesPerIp: {
+    max: DEFAULT_SCAN_API_IMAGES_PER_IP_MAX,
+    windowSeconds: DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
+  },
+  apiImagesPerGroup: {
+    max: DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX,
+    windowSeconds: DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
+  },
 } as const;
 const SC = DEFAULT_SCAN_LIMITS;
 /** The `scan` section. */
@@ -603,6 +619,10 @@ const ScanLimitsSchema = z.strictObject({
   maxActiveJobsPerIp: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerIp),
   maxActiveJobsPerGroup: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerGroup),
   gpuSecondsPerIp: Budget.default({ ...SC.gpuSecondsPerIp }),
+  maxPhotos: positiveInt.max(SCAN_MAX_PHOTOS).default(SC.maxPhotos),
+  maxTotalImageBytes: positiveInt.max(MAX_SCAN_TOTAL_IMAGE_BYTES).default(SC.maxTotalImageBytes),
+  apiImagesPerIp: Budget.default({ ...SC.apiImagesPerIp }),
+  apiImagesPerGroup: Budget.default({ ...SC.apiImagesPerGroup }),
 });
 
 /** Schema of config/limits.json. Keys that start with an underscore are comments. */

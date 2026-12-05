@@ -60,3 +60,4 @@ export {
   type TaxModeInput,
 } from './tax';
 export * from './text/index';
+export * from './capture/index';
