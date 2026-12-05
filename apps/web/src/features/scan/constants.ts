@@ -35,8 +35,18 @@ export const SCAN_MAX_PHOTOS = 12;
  */
 export const SCAN_STITCH_MIN_CODED_ROWS = 3;
 
-/** Width of the paper in pixels after `prepareReceiptImage`, for the reader of a stitched photo. */
-export const SCAN_STITCH_PAPER_WIDTH = 1_000;
+/**
+ * Readings of each photo on this device: the photo is prepared and read this many ways, and the
+ * readings vote (`fuseReadings` of core). Each one costs one more run of the reader. Core has 3
+ * preparations; 2 is the default.
+ */
+export const SCAN_READINGS = 2;
+
+/** A device with this many cores or fewer reads each photo once. */
+export const SCAN_FEW_CORES = 4;
+
+/** A device with this many gigabytes of memory or fewer (`navigator.deviceMemory`) reads once. */
+export const SCAN_LOW_MEMORY_GB = 4;
 
 /** Longest side of the small picture of a photo in the list. */
 export const SCAN_THUMB_SIDE = 160;

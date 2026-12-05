@@ -1,14 +1,9 @@
-import {
-  layoutScanDraft,
-  mergeReceiptPages,
-  outlierItemIndexes,
-  type OcrLine,
-  type ReceiptLayoutPage,
-} from '@balance/core';
+import type { OcrLine, ReceiptLayoutPage } from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import { t } from '../../../i18n';
 import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import type { ScanFailure } from '../failure';
+import { draftFromLayout } from '../layout-draft';
 import { downloadReader, isReaderCached, ReaderDownloadError } from '../ocr/assets';
 import { draftFromPage, type DeviceReviewInfo, type DeviceStage } from '../ocr/run';
 import type { ReviewMerge } from '../review';
@@ -105,13 +100,9 @@ export function assembleStitch(
   const coded = readable.reduce((n, r) => n + r.layout.codedRows, 0);
   if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
     const pages = photos.map((p) => (p.read?.kind === 'ok' ? p.read.layout : EMPTY_PAGE));
-    const merged = mergeReceiptPages(pages, { currency });
-    const built = layoutScanDraft(merged, { currency });
-    if (built.draft.items.length === 0) return { kind: 'failed', failure: { kind: 'not_receipt' } };
-    const warnings = [...built.warnings];
-    for (const index of outlierItemIndexes(built.draft.items.map((i) => i.line_minor))) {
-      warnings.push({ code: 'item_amount_outlier', index });
-    }
+    const made = draftFromLayout(pages, currency);
+    if (made === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
+    const { built, warnings } = made;
     // A photo that failed is reported by its own line, not twice.
     const messages = built.mergeWarnings
       .filter(

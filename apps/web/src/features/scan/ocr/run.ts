@@ -1,12 +1,16 @@
 import {
   outlierItemIndexes,
   parseReceiptText,
+  readReceiptLayout,
   type OcrPage,
   type ReceiptTextWarning,
 } from '@balance/core';
 import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
+import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import { failureFromImageError, type ScanFailure } from '../failure';
+import { draftFromLayout } from '../layout-draft';
+import { readPhoto, type PageDeps } from '../stitch/read-page';
 import { downloadReader, isReaderCached, ReaderDownloadError } from './assets';
 import {
   OCR_CHECK_LINE_CHARS,
@@ -51,7 +55,7 @@ export interface DeviceScanInput {
   onStage: (stage: DeviceStage, share: number | null) => void;
 }
 
-export interface DeviceScanDeps {
+export interface DeviceScanDeps extends Pick<PageDeps, 'decode' | 'encode' | 'yieldToUi' | 'readings'> {
   prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
   prepareForOcr?: (image: Blob) => Promise<Blob>;
   isCached?: () => Promise<boolean>;
@@ -136,6 +140,45 @@ export function draftFromPage(page: OcrPage, currency: string): DeviceDraft | nu
 }
 
 /**
+ * The draft of a photo with coded rows, from the readings of core that vote. Null when the photo
+ * cannot be read this way or gives no item: the caller then keeps the plain reading it has.
+ */
+async function readCoded(
+  input: DeviceScanInput,
+  prepared: PreparedImage,
+  engine: OcrEngine,
+  deps: DeviceScanDeps,
+): Promise<DeviceDraft | 'cancelled' | null> {
+  const out = await readPhoto(
+    {
+      file: prepared.blob,
+      currency: input.currency,
+      index: 0,
+      signal: input.signal,
+      onStage: input.onStage,
+    },
+    {
+      ...(deps.decode === undefined ? {} : { decode: deps.decode }),
+      ...(deps.encode === undefined ? {} : { encode: deps.encode }),
+      ...(deps.yieldToUi === undefined ? {} : { yieldToUi: deps.yieldToUi }),
+      ...(deps.readings === undefined ? {} : { readings: deps.readings }),
+      // The photo is already upright and small: it is not prepared twice.
+      prepare: () => Promise.resolve(prepared),
+      engine,
+    },
+  );
+  if (out.kind === 'cancelled') return 'cancelled';
+  if (out.kind === 'bad') return null;
+  const made = draftFromLayout([out.layout], input.currency);
+  if (made === null) return null;
+  return {
+    draft: made.built.draft,
+    warnings: made.warnings,
+    info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
+  };
+}
+
+/**
  * One scan on the device (D33): the existing image pipeline, a grey and larger copy, the OCR
  * engine, then the text parser of core. The image goes nowhere: this function makes no request
  * but the first download of the reader files from the app's own origin. Never throws.
@@ -150,8 +193,9 @@ export async function runOnDevice(
   try {
     input.onStage('preparing', null);
     let image: Blob;
+    let prepared: PreparedImage;
     try {
-      const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
+      prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
         maxSide: OCR_MAX_SIDE,
       });
       if (signal.aborted) return { kind: 'cancelled' };
@@ -203,6 +247,14 @@ export async function runOnDevice(
     }
     if (page.lines.length === 0) return failed({ kind: 'reader_no_text' });
 
+    // A page with coded item rows is read again the better way (straight paper, pen strokes
+    // removed, readings that vote). A page with no codes keeps the plain parser, as it was.
+    const coded = readReceiptLayout(page, { currency: input.currency, locale: 'en' }, 0).codedRows;
+    if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
+      const upgraded = await readCoded(input, prepared, engine, deps);
+      if (upgraded === 'cancelled') return { kind: 'cancelled' };
+      if (upgraded !== null) return { kind: 'done', ...upgraded };
+    }
     const read = draftFromPage(page, input.currency);
     if (read === null) return failed({ kind: 'not_receipt' });
     return { kind: 'done', ...read };
