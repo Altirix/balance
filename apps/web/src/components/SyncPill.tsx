@@ -34,7 +34,10 @@ export function SyncPill() {
     <div role="status" aria-label={t.sync.label} data-sync-state={status.kind}>
       {status.kind === 'error' ? (
         <button type="button" className="sync-pill sync-pill--dark" onClick={requestRetry}>
-          {label}
+          <span className="sync-pill__body">
+            <span className="sync-pill__dot" aria-hidden="true" />
+            {label}
+          </span>
           <span className="sr-only">{hint}</span>
         </button>
       ) : (

@@ -1,12 +1,17 @@
 export {
   createFrankfurterProvider,
   DEFAULT_FRANKFURTER_URL,
+  DEFAULT_REFERENCE_PROVIDER,
   FRANKFURTER_BASE,
+  FRANKFURTER_BLEND_SOURCE,
   FRANKFURTER_NAME,
   MAX_RESPONSE_BYTES,
   MIN_CURRENCIES,
+  PROVIDER_KEY_PATTERN,
   RATE_USER_AGENT,
+  referenceSource,
   type FrankfurterOptions,
+  type RatesFallback,
 } from './frankfurter';
 export {
   createRateJob,
@@ -19,7 +24,7 @@ export {
   type RateJobReport,
 } from './job';
 export { applyBand, type BandResult, type RefusedRate } from './band';
-export { parseJsonKeepingNumbers, quoteNumbers } from './json-numbers';
+export { parseJsonKeepingNumbers, plainDecimal, quoteNumbers } from './json-numbers';
 export {
   RateProviderError,
   type RateProvider,

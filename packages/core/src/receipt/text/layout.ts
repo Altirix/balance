@@ -42,6 +42,10 @@ const MAX_ITEM_NUMBER_DIGITS = 8;
 const MIN_ITEM_NUMBER_CHARS = 3;
 /** A digit run this long in a name means the row is no item name (a card or phone number). */
 const MAX_NAME_DIGIT_RUN = 8;
+/** The item number is one of the first words of a row (after noise at the paper edge). */
+const ITEM_NUMBER_REACH = 3;
+/** Words from the end of a label where the unit price may be. */
+const UNIT_REACH = 4;
 /** Words at the end of a row that may follow the line amount (code, sign, junk). */
 const TAIL_WORDS = 5;
 /** Fewest letters of a name on the same row as an item number. */
@@ -206,6 +210,8 @@ function readSigned(
 
 /** A single character that stands for a tax code letter after an amount. */
 function codeWord(word: string): string | null {
+  // `fA`, `LZ`: a speck of noise glued before the letter.
+  if (word.length === 2 && isUpper(word[1]) && !isDigit(word[0])) return word[1] ?? null;
   if (word.length !== 1) return null;
   if (isUpper(word)) return word;
   if (word >= 'a' && word <= 'z') return word.toUpperCase();
@@ -530,6 +536,26 @@ export function readLayoutRow(
     if (header >= 2 && folded.some((w) => layout.taxWords.has(w)) && words.length <= 8) {
       return { t: 'taxhead' };
     }
+    // An item number, a quantity, and a unit price, but the line amount is unreadable (`6AT`,
+    // `£487`): the line is the quantity times the unit price. A coupon prints a positive unit
+    // price, so the negative is the second reading.
+    const form = codedLabel(words, exponent, marks);
+    if (form.quantitySeen && form.unit !== null) {
+      const product = form.unit * form.quantity;
+      if (product > 0 && product <= MAX_MINOR_AMOUNT) {
+        return {
+          t: 'line',
+          name: null,
+          itemNumber: form.itemNumber,
+          quantity: form.quantity,
+          unit: form.unit,
+          line: product,
+          alt: -product,
+          code: null,
+          coded: true,
+        };
+      }
+    }
     if (letters < 3) return { t: 'skip' };
     const kw = matchKeyword(folded, layout.base);
     if (kw === 'payment') return { t: 'kwhead', kw };
@@ -563,42 +589,15 @@ export function readLayoutRow(
   }
 
   // The item number form: [item number] [quantity] [unit price] amount [code].
-  let k = label.length - 1;
-  let unit: number | null = null;
-  const unitWord = readPriceWord(label[k] ?? '', exponent, marks);
-  if (unitWord !== null && !unitWord.negative) {
-    unit = unitWord.minor;
-    k -= 1;
-  }
-  let quantity = 1;
-  let quantitySeen = false;
-  for (let back = 1; back <= 2 && k - back + 1 >= 0; back += 1) {
-    const q = quantityAt(label, k - back + 1);
-    if (q !== null && q.width === back) {
-      quantity = q.quantity;
-      quantitySeen = true;
-      k -= back;
-      break;
-    }
-  }
-  let itemNumber: string | null = null;
-  let numberAt = -1;
-  for (let i = k; i >= 0 && i >= k - 1; i -= 1) {
-    const n = itemNumberWord(label[i] ?? '');
-    if (n !== null) {
-      itemNumber = n;
-      numberAt = i;
-      break;
-    }
-  }
-  const before = numberAt >= 0 ? label.slice(0, numberAt) : label.slice(0, k + 1);
-  const nameLetters = letterCount(before.join(''));
+  const form = codedLabel(label, exponent, marks);
+  const { itemNumber, quantity, unit } = form;
+  const nameLetters = letterCount(form.before.join(''));
   let alt: number | null = null;
   if (unit !== null && Math.abs(unit * quantity) <= MAX_MINOR_AMOUNT) {
     const product = unit * quantity;
     if (product !== Math.abs(lineMinor)) alt = lineMinor < 0 ? -product : product;
   }
-  const coded = itemNumber !== null || quantitySeen || unit !== null;
+  const coded = itemNumber !== null || form.quantitySeen || unit !== null;
   // Letters left of an item number are a name only when there are enough of them: short ones
   // are OCR noise from the table or a finger at the edge of the photo.
   if (coded && nameLetters < MIN_SAME_ROW_NAME_LETTERS) {
@@ -608,6 +607,7 @@ export function readLayoutRow(
     // Only an amount: a line whose name is on the row above.
     return { t: 'line', name: null, itemNumber: null, quantity: 1, unit: null, line: lineMinor, alt: null, code, coded: false };
   }
+  const before = form.before;
   // One row: the name and its amount.
   const name = nameText(before.join(' '));
   if (name === '') return { t: 'skip' };
@@ -622,6 +622,79 @@ export function readLayoutRow(
     code,
     coded,
   };
+}
+
+/** The parts of the label of a coded row. */
+interface CodedLabel {
+  readonly itemNumber: string | null;
+  readonly quantity: number;
+  readonly quantitySeen: boolean;
+  readonly unit: number | null;
+  /** Words before the item number (or before the quantity): a name, or noise. */
+  readonly before: readonly string[];
+}
+
+/** Punctuation that OCR puts at the edges of a word (`1x]`, `|1x`). */
+function trimWord(word: string): string {
+  let a = 0;
+  let b = word.length;
+  while (a < b && '[]|(){}\\/:;,.\'"`~'.includes(word[a] ?? '')) a += 1;
+  while (b > a && '[]|(){}\\/:;,\'"`~'.includes(word[b - 1] ?? '')) b -= 1;
+  return word.slice(a, b);
+}
+
+/**
+ * Reads `[item number] [quantity] [unit price]` in the label of a row, with OCR noise between
+ * the parts. The item number is one of the first words; the unit price is the last price word.
+ */
+function codedLabel(label: readonly string[], exponent: number, marks: readonly string[]): CodedLabel {
+  const words = label.map(trimWord);
+  let numberAt = -1;
+  let itemNumber: string | null = null;
+  for (let i = 0; i < words.length && i < ITEM_NUMBER_REACH; i += 1) {
+    const n = itemNumberWord(words[i] ?? '');
+    if (n !== null) {
+      itemNumber = n;
+      numberAt = i;
+      break;
+    }
+  }
+  let quantity = 1;
+  let quantitySeen = false;
+  let quantityAtIndex = -1;
+  for (let i = numberAt + 1; i < words.length; i += 1) {
+    const q = quantityAt(words, i);
+    if (q !== null) {
+      quantity = q.quantity;
+      quantitySeen = true;
+      quantityAtIndex = i;
+      break;
+    }
+    // A lone `x` after the item number: the count was lost, it is one.
+    if (numberAt >= 0 && (words[i] === 'x' || words[i] === 'X')) {
+      quantitySeen = true;
+      quantityAtIndex = i;
+      break;
+    }
+  }
+  let unit: number | null = null;
+  const from = Math.max(numberAt, quantityAtIndex) + 1;
+  for (let i = words.length - 1; i >= from && i >= words.length - UNIT_REACH; i -= 1) {
+    const p = readPriceWord(words[i] ?? '', exponent, marks);
+    if (p !== null && !p.negative && p.code === null) {
+      unit = p.minor;
+      break;
+    }
+  }
+  const nameEnd =
+    numberAt >= 0
+      ? numberAt
+      : quantityAtIndex >= 0
+        ? quantityAtIndex
+        : unit !== null
+          ? words.length - 1
+          : words.length;
+  return { itemNumber, quantity, quantitySeen, unit, before: label.slice(0, nameEnd) };
 }
 
 /** A row of stars or other decoration (`**** START OF ... ****`). */

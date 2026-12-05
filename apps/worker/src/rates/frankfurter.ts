@@ -60,6 +60,12 @@ export const MIN_CURRENCIES = 20;
 export interface FrankfurterOptions {
   /** Base URL with version, no trailing slash needed. Default `DEFAULT_FRANKFURTER_URL`. */
   url?: string;
+  /** Key of the reference provider (`/providers/{key}/rates`). Default `ECB`. */
+  referenceProvider?: string;
+  /** What to do for currencies that the reference provider does not publish. Default `none`. */
+  fallback?: RatesFallback;
+  /** Told the error code when the fallback call fails; the reference rates are still returned. */
+  onFallbackError?: (code: string) => void;
   fetch?: typeof fetch;
   /** The clock: a response dated after `now` is refused. */
   now?: () => Date;
@@ -106,17 +112,45 @@ async function readBounded(res: Response, max: number): Promise<string> {
   return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
 }
 
+/** Rates of days, by day: `day[date][quote]`. */
+type Days = Map<string, Map<string, string>>;
+
+/** Every known currency code except the base, sorted: the candidates of the fallback call. */
+const KNOWN_QUOTES = CURRENCIES.map((c) => c.code)
+  .filter((c) => c !== FRANKFURTER_BASE)
+  .sort();
+
+/** What `fetchRates` and `fetchRange` ask: a day, the latest, or a range. */
+type When = { latest: true } | { date: string } | { from: string; to: string };
+
 /**
- * Frankfurter adapter (D12): ECB daily reference rates, base EUR, no key.
+ * Frankfurter v2 adapter (D12). The base is EUR, no key.
  *
- * Requests: `GET {url}/latest?base=EUR`, `GET {url}/{date}?base=EUR`, and the time series
- * `GET {url}/{from}..{to}?base=EUR`. The only things sent are the path date and the base: no
- * cookie, no referrer, no user data, a fixed User-Agent, and redirects are refused. Rates are
- * read as text (`parseJsonKeepingNumbers`), validated one by one with the `Rate` schema, and
- * rates the schema refuses and codes outside the known currency list are dropped.
+ * Reference rates come from one named provider (default `ECB`) through
+ * `GET {url}/providers/{key}/rates?base=EUR`, which returns that provider's rates as published,
+ * not blended with others. The only things sent are the provider key, the base, a date or
+ * range, and for the fallback a list of currency codes: no cookie, no referrer, no user data, a
+ * fixed User-Agent, and redirects are refused. The `date`, `from` and `to` parameters pick the
+ * day or range; none means the latest day.
+ *
+ * With `fallback: 'blend'` a second call `GET {url}/rates?base=EUR&quotes=...` asks the blended
+ * data (many central banks) for the known currencies that the reference provider did not
+ * publish. Those rates are stored with the source `frankfurter-blend`, only for the days that
+ * the reference provider published, and are pinned (`pinnedSources`): a blend can change for a
+ * past day when a source is late, so the first stored value stays. A failed fallback call is
+ * reported to `onFallbackError` and does not fail the reference rates.
+ *
+ * The answer is a flat JSON array of `{date, base, quote, rate}`. Rates are read as text
+ * (`parseJsonKeepingNumbers`; an exponent form is expanded by moving digits, `plainDecimal`),
+ * validated one by one with the `Rate` schema, and rates the schema refuses and codes outside
+ * the known currency list are dropped. The base to base record (rate 1) is skipped.
  */
 export function createFrankfurterProvider(options: FrankfurterOptions = {}): RateProvider {
   const baseUrl = (options.url ?? DEFAULT_FRANKFURTER_URL).replace(/\/+$/, '');
+  const referenceKey = options.referenceProvider ?? DEFAULT_REFERENCE_PROVIDER;
+  if (!PROVIDER_KEY_PATTERN.test(referenceKey)) throw new TypeError('invalid provider key');
+  const fallback = options.fallback ?? 'none';
+  const referenceName = referenceSource(referenceKey);
   const doFetch = options.fetch ?? fetch;
   const now = options.now ?? (() => new Date());
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -126,8 +160,7 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
   const retryBaseMs = options.retryBaseMs ?? RETRY_BASE_MS;
   const minCurrencies = options.minCurrencies ?? MIN_CURRENCIES;
 
-  async function attempt(path: string): Promise<unknown> {
-    const url = `${baseUrl}/${path}?base=${FRANKFURTER_BASE}`;
+  async function attempt(url: string): Promise<unknown> {
     let res: Response;
     try {
       res = await doFetch(url, {
@@ -164,10 +197,10 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
   }
 
   /** One call with at most `maxAttempts` tries and doubling waits. */
-  async function call(path: string): Promise<unknown> {
+  async function call(url: string): Promise<unknown> {
     for (let n = 1; ; n += 1) {
       try {
-        return await attempt(path);
+        return await attempt(url);
       } catch (err) {
         if (!(err instanceof RateProviderError) || !err.retryable || n >= maxAttempts) throw err;
         await sleep(retryBaseMs * 2 ** (n - 1));
@@ -175,51 +208,128 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
     }
   }
 
-  /** Validates the `rates` object of one day and builds the snapshot. */
-  function toSnapshot(date: unknown, base: unknown, rates: unknown): RateSnapshot {
-    if (base !== FRANKFURTER_BASE) throw new RateProviderError('BAD_BASE');
-    const day = IsoDate.safeParse(date);
-    if (!day.success || !isObject(rates)) throw new RateProviderError('BAD_RESPONSE');
-    if (day.data > utcDate(now())) throw new RateProviderError('FUTURE_DATE');
-    const kept: Record<string, string> = {};
-    for (const [code, value] of Object.entries(rates)) {
+  function query(when: When, quotes?: readonly string[]): string {
+    const parts = [`base=${FRANKFURTER_BASE}`];
+    if (quotes !== undefined) parts.push(`quotes=${quotes.join(',')}`);
+    if ('date' in when) parts.push(`date=${when.date}`);
+    if ('from' in when) parts.push(`from=${when.from}`, `to=${when.to}`);
+    return parts.join('&');
+  }
+
+  /**
+   * Reads an answer array into days. Checks the base, the dates and the shape of every record;
+   * keeps a quote only when it is a known currency and its rate passes the `Rate` schema.
+   */
+  function toDays(body: unknown): Days {
+    if (!Array.isArray(body)) throw new RateProviderError('BAD_RESPONSE');
+    const today = utcDate(now());
+    const days: Days = new Map();
+    for (const record of body as unknown[]) {
+      if (!isObject(record)) throw new RateProviderError('BAD_RESPONSE');
+      if (record.base !== FRANKFURTER_BASE) throw new RateProviderError('BAD_BASE');
+      const day = IsoDate.safeParse(record.date);
+      if (!day.success || typeof record.quote !== 'string') {
+        throw new RateProviderError('BAD_RESPONSE');
+      }
+      if (day.data > today) throw new RateProviderError('FUTURE_DATE');
+      const quotes = days.get(day.data) ?? new Map<string, string>();
+      days.set(day.data, quotes);
+      const code = record.quote;
       if (code === FRANKFURTER_BASE || !isKnownCurrency(code)) continue;
-      // A rate the schema refuses (zero, an exponent, more than 10 significant digits, a
+      if (quotes.has(code)) throw new RateProviderError('BAD_RESPONSE');
+      // A rate the schema refuses (zero, negative, more than 10 significant digits, a
       // non-number) is dropped, never rounded or repaired. That currency has no rate for the
       // day; a broken answer as a whole is caught by the minimum currency count.
-      const rate = Rate.safeParse(value);
-      if (rate.success) kept[code] = rate.data;
+      const rate =
+        typeof record.rate === 'string' ? Rate.safeParse(plainDecimal(record.rate)) : null;
+      if (rate?.success) quotes.set(code, rate.data);
     }
-    if (Object.keys(kept).length < minCurrencies) throw new RateProviderError('TOO_FEW_CURRENCIES');
-    return { base: FRANKFURTER_BASE, date: day.data, rates: kept };
+    return days;
+  }
+
+  /** The reference answer as days; each day needs `minCurrencies` rates. */
+  async function reference(when: When): Promise<Days> {
+    const path = `${baseUrl}/providers/${encodeURIComponent(referenceKey)}/rates?${query(when)}`;
+    const days = toDays(await call(path));
+    for (const [date, quotes] of days) {
+      if (quotes.size < minCurrencies) {
+        // A day with no usable rate at all is an absent day, not a broken one.
+        if (quotes.size === 0 && days.size > 1) days.delete(date);
+        else throw new RateProviderError('TOO_FEW_CURRENCIES');
+      }
+    }
+    return days;
+  }
+
+  /**
+   * Blended rates for the known currencies that the reference days lack, for the dates of
+   * `days` only. Never throws for a provider problem: the error code goes to `onFallbackError`.
+   */
+  async function blended(when: When, days: Days): Promise<Days> {
+    const have = new Set<string>();
+    for (const quotes of days.values()) for (const code of quotes.keys()) have.add(code);
+    const missing = KNOWN_QUOTES.filter((c) => !have.has(c));
+    if (fallback !== 'blend' || missing.length === 0 || days.size === 0) return new Map();
+    try {
+      const url = `${baseUrl}/rates?${query(when, missing)}`;
+      const out = toDays(await call(url));
+      for (const date of [...out.keys()]) if (!days.has(date)) out.delete(date);
+      return out;
+    } catch (err) {
+      if (!(err instanceof RateProviderError)) throw err;
+      options.onFallbackError?.(err.message);
+      return new Map();
+    }
+  }
+
+  function snapshotOf(date: string, quotes: Map<string, string>, extra?: Map<string, string>) {
+    const rates = Object.fromEntries(quotes);
+    const snapshot: RateSnapshot = { base: FRANKFURTER_BASE, date, rates };
+    if (extra !== undefined && extra.size > 0) {
+      const sources: Record<string, string> = {};
+      for (const [code, rate] of extra) {
+        if (code in rates) continue;
+        rates[code] = rate;
+        sources[code] = FRANKFURTER_BLEND_SOURCE;
+      }
+      if (Object.keys(sources).length > 0) snapshot.sources = sources;
+    }
+    return snapshot;
   }
 
   return {
-    name: FRANKFURTER_NAME,
+    name: referenceName,
     base: FRANKFURTER_BASE,
+    pinnedSources: fallback === 'blend' ? [FRANKFURTER_BLEND_SOURCE] : [],
 
     async fetchRates(date) {
       if (date !== 'latest' && !IsoDate.safeParse(date).success) {
         throw new RateProviderError('BAD_RESPONSE');
       }
-      const body = await call(date);
-      if (!isObject(body)) throw new RateProviderError('BAD_RESPONSE');
-      const snapshot = toSnapshot(body.date, body.base, body.rates);
+      const when: When = date === 'latest' ? { latest: true } : { date };
+      const days = await reference(when);
+      // One day is wanted: the newest the answer holds.
+      const newest = [...days.keys()].sort().at(-1);
+      if (newest === undefined) throw new RateProviderError('BAD_RESPONSE');
       // A dated request is answered with that day or an earlier one, never a later one.
-      if (date !== 'latest' && snapshot.date > date) throw new RateProviderError('BAD_RESPONSE');
-      return snapshot;
+      if (date !== 'latest' && newest > date) throw new RateProviderError('BAD_RESPONSE');
+      const quotes = days.get(newest) as Map<string, string>;
+      const extra = (await blended(when, new Map([[newest, quotes]]))).get(newest);
+      return snapshotOf(newest, quotes, extra);
     },
 
     async fetchRange(from, to) {
       if (!IsoDate.safeParse(from).success || !IsoDate.safeParse(to).success || from > to) {
         throw new RateProviderError('BAD_RESPONSE');
       }
-      const body = await call(`${from}..${to}`);
-      if (!isObject(body) || !isObject(body.rates)) throw new RateProviderError('BAD_RESPONSE');
-      const days = Object.keys(body.rates).sort();
-      return days.map((day) => {
-        if (day < from || day > to) throw new RateProviderError('BAD_RESPONSE');
-        return toSnapshot(day, body.base, (body.rates as Obj)[day]);
+      const when: When = { from, to };
+      const days = await reference(when);
+      for (const date of days.keys()) {
+        if (date < from || date > to) throw new RateProviderError('BAD_RESPONSE');
+      }
+      const extra = await blended(when, days);
+      return [...days.keys()].sort().map((date) => {
+        return snapshotOf(date, days.get(date) as Map<string, string>, extra.get(date));
       });
     },
   };

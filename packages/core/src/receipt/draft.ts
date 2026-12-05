@@ -170,8 +170,8 @@ interface DraftLine {
 /**
  * Builds a receipt draft from a scan. Every line gets a new stable item ID and no member.
  * Throws ReceiptError for an unknown currency, an invalid amount, no lines, or too many lines.
- * Tax data (04 section 3.11): codes are cleaned; the printed summary gives the groups; when the
- * receipt does not say whether prices include tax, the sums tell (`inferTaxMode`); a line with no
+ * Tax data (04 section 3.11): codes are cleaned; the printed summary gives the groups; when
+ * `tax_included` is null or missing, the sums tell (`inferTaxMode`), else the flag wins; a line with no
  * readable code may get one from the summary (`inferTaxCodes`); a group amount is the printed
  * tax, else rate times its lines. Then the tax is the sum of the groups when that is larger or
  * when every line has a code. Codes that name no group are dropped, and a group whose lines do
@@ -253,17 +253,21 @@ export function receiptDraftFromScan(
   const netOf = (l: DraftLine) => l.line_minor - (l.coupon_minor ?? 0);
   const linesSum = raw.reduce((n, l) => n + netOf(l), 0);
   const nets = printed.every((p) => p.net !== null) ? printed.map((p) => p.net as number) : null;
-  const taxMode = inferTaxMode({
-    lines: linesSum,
-    base: linesSum - discount + service + tip,
-    tax: Math.max(
-      printedTax,
-      printed.reduce((n, p) => n + (p.tax ?? 0), 0),
-    ),
-    total: stated,
-    groupNets: nets,
-    stated: scan.tax_included,
-  });
+  // A flag the reader set (true or false) wins; the sums decide only when it is unknown.
+  const flagged = typeof scan.tax_included === 'boolean';
+  const taxMode = flagged
+    ? { taxIncluded: scan.tax_included === true, total: stated, totalExcludesTax: false }
+    : inferTaxMode({
+        lines: linesSum,
+        base: linesSum - discount + service + tip,
+        tax: Math.max(
+          printedTax,
+          printed.reduce((n, p) => n + (p.tax ?? 0), 0),
+        ),
+        total: stated,
+        groupNets: nets,
+        stated: scan.tax_included,
+      });
   const taxIncluded = taxMode.taxIncluded === true;
   const printedGroups = printed.map((p) => ({
     code: p.code,

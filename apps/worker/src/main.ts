@@ -57,7 +57,12 @@ async function main(): Promise<void> {
       ? {
           rates: createRateJob({
             db: dbClient.db,
-            provider: createFrankfurterProvider({ url: config.ratesProviderUrl }),
+            provider: createFrankfurterProvider({
+              url: config.ratesProviderUrl,
+              referenceProvider: config.ratesReferenceProvider,
+              fallback: config.ratesFallback,
+              onFallbackError: (code) => log('warn', `rate fallback failed: ${code}`),
+            }),
             log,
             backfillDays: config.ratesBackfillDays,
             publishAt: config.ratesPublishAt,

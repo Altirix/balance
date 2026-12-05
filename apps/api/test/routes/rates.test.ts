@@ -3,7 +3,7 @@ import { MAX_RATES_RANGE_DAYS, RatesResponse } from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
 import type { LimitsConfig } from '../../src/config';
-import { fxRates } from '../../src/db/schema/fx-rates';
+import { FX_BLEND_SOURCE, fxRates } from '../../src/db/schema/fx-rates';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { openTestDb, type TestDb } from '../db/helpers';
 
@@ -75,6 +75,22 @@ describe('GET /v1/rates', () => {
         '2026-12-03': { GBP: '0.8456', USD: '0.1' },
       },
     });
+  });
+
+  it('names the reference source when blend rates come first in the order of the answer', async () => {
+    const row = (quote: string, source: string) => ({
+      date: '2026-12-01',
+      base: 'EUR',
+      quote,
+      rate: '1.5',
+      source,
+      fetchedAt: FETCHED,
+    });
+    await t.db.insert(fxRates).values([row('AED', FX_BLEND_SOURCE), row('USD', 'frankfurter-ecb')]);
+    const res = await appWith().request(url('2026-12-01', '2026-12-04'));
+    const body = RatesResponse.parse(await res.json());
+    expect(body.source).toBe('frankfurter-ecb');
+    expect(body.rates['2026-12-01']).toEqual({ AED: '1.5', USD: '1.5' });
   });
 
   it('answers an empty table or range with an empty rates object', async () => {

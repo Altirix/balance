@@ -49,14 +49,14 @@ flowchart LR
     PAY["Payment app on the device"]
 
     DEV <-->|"Group data over HTTPS"| SRV
-    SRV -->|"Base currency code and date only. No personal data."| RATE
+    SRV -->|"Date and currency codes only. No personal data."| RATE
     RATE -->|"Public rates"| SRV
     DEV -->|"Deep link: handle and amount. Opened on the device."| PAY
 ```
 
 | Flow | Starts at | Data that crosses | Data that never crosses | Control |
 |---|---|---|---|---|
-| Rate fetch | Worker | Base currency code, date, a fixed User-Agent. The provider also sees the server's own IP address. | Group data, IP of users, cookies | Worker only. Browsers never call the provider; they read the server's `GET /v1/rates`. `RATES_ENABLED=false` turns it off. |
+| Rate fetch | Worker | Date, base currency code, the provider key (`ECB`), and with `RATES_FALLBACK=blend` a list of currency codes; a fixed User-Agent. The provider also sees the server's own IP address. | Group data, IP of users, cookies | Worker only. Browsers never call the provider; they read the server's `GET /v1/rates`. `RATES_ENABLED=false` turns it off. |
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
 
 ## 3a. Group delete and inactive groups
