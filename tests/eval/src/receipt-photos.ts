@@ -7,15 +7,21 @@
  *   pnpm --filter @balance/eval receipt-photos -- \
  *     --dir tests/eval/local-receipts/costco-uk \
  *     --truth packages/core/test/receipt/fixtures/uk-warehouse.truth.json \
- *     [--mode grey|prepared|both] [--psm 6] [--width 1400] [--contrast off] [--crop off]
- *     [--dump out-folder]
+ *     [--mode straight|legacy|grey|all] [--readings 1|2|3] [--psm 6] [--width 900]
+ *     [--contrast off] [--crop off] [--dump out-folder]
+ *
+ * Modes: `straight` (default) is `prepareReceiptReadings` of core (the paper made straight,
+ * black print on white), with `--readings` preparations per photo fused by `fuseReadings`;
+ * `legacy` is `prepareReceiptImage` with `straighten: false` (crop, scale, contrast; `--width`,
+ * `--contrast`, `--crop` apply); `grey` is the photo in grey only.
  *
  * The photos hold personal data and stay in the git-ignored tests/eval/local-receipts folder.
  * With no such folder the script prints a note and ends with code 0, so CI is not affected.
  *
  * The photo is decoded in one headless Chromium page (the browser applies the EXIF rotation as
- * the app's canvas does), then prepared with `prepareReceiptImage` of core, then read by
- * tesseract.js in Node. Set PLAYWRIGHT_BROWSERS_PATH to the installed browsers.
+ * the app's canvas does), then prepared by core, then read by tesseract.js in Node, one worker,
+ * one photo at a time (the time per photo is the preparation, the OCR runs and the parse). Set
+ * PLAYWRIGHT_BROWSERS_PATH to the installed browsers.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -23,10 +29,13 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import {
+  RECEIPT_READINGS,
+  fuseReadings,
   greyFromRgba,
   layoutScanDraft,
   mergeReceiptPages,
   prepareReceiptImage,
+  prepareReceiptReadings,
   readReceiptLayout,
   type GreyImage,
   type OcrLine,
@@ -35,6 +44,7 @@ import {
 } from '@balance/core';
 import {
   formatChecks,
+  formatRow,
   formatScore,
   scoreLines,
   scoreTotals,
@@ -190,7 +200,8 @@ async function main(): Promise<void> {
     option(args, '--truth') ??
       join(ROOT, 'packages/core/test/receipt/fixtures/uk-warehouse.truth.json'),
   );
-  const mode = option(args, '--mode') ?? 'both';
+  const mode = option(args, '--mode') ?? 'straight';
+  const readings = Math.max(1, Math.min(RECEIPT_READINGS.length, Number(option(args, '--readings') ?? 1)));
   const psm = option(args, '--psm') ?? '6';
   const dump = option(args, '--dump');
   const width = option(args, '--width');
@@ -234,53 +245,78 @@ async function main(): Promise<void> {
   });
   const browser = await playwright.chromium.launch();
   const options = { currency: truth.currency, locale: 'en' as const };
-  const modes = mode === 'both' ? ['grey', 'prepared'] : [mode];
+  const modes = mode === 'all' ? ['grey', 'legacy', 'straight'] : [mode];
+  const titles: Record<string, string> = {
+    grey: 'grey only',
+    legacy: 'legacy (crop, scale, contrast)',
+    straight: `straightened, ${readings} reading${readings === 1 ? '' : 's'} a photo`,
+  };
   try {
     const decoded = [];
     for (const file of files) decoded.push(await decode(browser, readFileSync(join(dir, file))));
-    for (const m of modes) {
-      console.log(
-        `\n== ${m === 'grey' ? 'grey only (the app today)' : 'prepared (crop, scale, contrast)'}, psm ${psm}`,
-      );
-      const pages: ReceiptLayoutPage[] = [];
-      for (let i = 0; i < files.length; i += 1) {
-        const photo = decoded[i] as (typeof decoded)[number];
-        const image =
-          m === 'grey'
-            ? greyFromRgba(photo.rgba, photo.width, photo.height)
-            : prepareReceiptImage(photo.rgba, photo.width, photo.height, {
-                contrast,
-                crop,
-                ...(width === undefined ? {} : { paperWidth: Number(width) }),
-              }).image;
-        const png = encodeGreyPng(image);
-        const started = Date.now();
-        const result = await worker.recognize(png, {}, { blocks: true, text: false });
-        const lines: OcrLine[] = [];
-        for (const block of result.data.blocks ?? []) {
-          for (const para of block.paragraphs) {
-            for (const line of para.lines) {
-              const text = line.text.replace(/\s+$/, '');
-              if (text !== '')
-                lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
-            }
+    const recognize = async (image: GreyImage, tag: string): Promise<OcrPage> => {
+      const png = encodeGreyPng(image);
+      const result = await worker.recognize(png, {}, { blocks: true, text: false });
+      const lines: OcrLine[] = [];
+      for (const block of result.data.blocks ?? []) {
+        for (const para of block.paragraphs) {
+          for (const line of para.lines) {
+            const text = line.text.replace(/\s+$/, '');
+            if (text !== '') lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
           }
         }
-        const ocr: OcrPage = { lines };
-        if (dump !== undefined) {
-          mkdirSync(dump, { recursive: true });
-          writeFileSync(join(dump, `${m}-${i + 1}.png`), png);
-          writeFileSync(join(dump, `${m}-${i + 1}.txt`), lines.map((l) => l.text).join('\n'));
+      }
+      if (dump !== undefined) {
+        mkdirSync(dump, { recursive: true });
+        writeFileSync(join(dump, `${tag}.png`), png);
+        writeFileSync(join(dump, `${tag}.txt`), lines.map((l) => l.text).join('\n'));
+      }
+      return { lines };
+    };
+    for (const m of modes) {
+      console.log(`\n== ${titles[m] ?? m}, psm ${psm}`);
+      const pages: ReceiptLayoutPage[] = [];
+      const times: number[] = [];
+      for (let i = 0; i < files.length; i += 1) {
+        const photo = decoded[i] as (typeof decoded)[number];
+        const started = Date.now();
+        let images: readonly GreyImage[];
+        if (m === 'grey') images = [greyFromRgba(photo.rgba, photo.width, photo.height)];
+        else if (m === 'legacy') {
+          images = [
+            prepareReceiptImage(photo.rgba, photo.width, photo.height, {
+              straighten: false,
+              contrast,
+              crop,
+              ...(width === undefined ? {} : { paperWidth: Number(width) }),
+            }).image,
+          ];
+        } else {
+          images = prepareReceiptReadings(
+            photo.rgba,
+            photo.width,
+            photo.height,
+            RECEIPT_READINGS.slice(0, readings).map((r) =>
+              width === undefined ? r : { ...r, paperWidth: Number(width) },
+            ),
+          ).images;
         }
-        const page = readReceiptLayout(ocr, options, i);
+        const read: ReceiptLayoutPage[] = [];
+        for (let k = 0; k < images.length; k += 1) {
+          const ocr = await recognize(images[k] as GreyImage, `${m}-${i + 1}-${k + 1}`);
+          read.push(readReceiptLayout(ocr, options, i));
+        }
+        const page = fuseReadings(read);
         pages.push(page);
         const ms = Date.now() - started;
+        times.push(ms);
         console.log(
           `${formatScore(files[i] ?? '', scoreLines(page.lines, truth.lines, true))}  ${ms} ms`,
         );
       }
       const merged = mergeReceiptPages(pages, { currency: truth.currency });
-      console.log(formatScore('merged', scoreLines(merged.lines, truth.lines)));
+      const score = scoreLines(merged.lines, truth.lines);
+      console.log(formatScore('merged', score));
       console.log(
         `order ${merged.order.map((k) => k + 1).join(' ')}; seams ${merged.seams.map((s) => s.matched).join(' ')}`,
       );
@@ -298,6 +334,10 @@ async function main(): Promise<void> {
       const scan = layoutScanDraft(merged, { currency: truth.currency });
       console.log(
         `draft: ${scan.draft.items.length} items, total ${String(scan.draft.total_minor)}, tax included ${String(scan.draft.tax_included)}; warnings ${scan.warnings.map((w) => w.code).join(' ') || 'none'}`,
+      );
+      const seconds = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length) / 1000;
+      console.log(
+        `| ${m}${m === 'straight' ? ` x${readings}` : ''} | ${formatRow(score)} | ${merged.seams.filter((x) => x.matched > 0).length}/${Math.max(0, merged.order.length - 1)} | ${merged.checks.filter((c) => c.ok).length}/${merged.checks.length} | ${seconds.toFixed(1)} |`,
       );
     }
   } finally {
