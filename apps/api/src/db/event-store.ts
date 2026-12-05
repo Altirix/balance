@@ -26,8 +26,10 @@ import {
   type PushErrorCode,
 } from '@balance/schema';
 import {
+  ATTACHMENT_IN_BATCH_REASON,
   ATTACHMENT_LIMIT_REASON,
   ATTACHMENT_MISSING_REASON,
+  attachmentInBatch,
   missingAttachmentEvents,
   ownerPhotoLimitReached,
 } from '../attachments/presence';
@@ -583,6 +585,11 @@ export async function appendInTransaction(
     if (missingFiles.has(e.id)) {
       failed = true;
       results.push(failure(e.id, 'invalid', 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON));
+      continue;
+    }
+    if (attachmentInBatch(e)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'BATCH_INVALID', ATTACHMENT_IN_BATCH_REASON));
       continue;
     }
     if (ownerPhotoLimitReached(builder.state, e)) {

@@ -297,7 +297,9 @@ describe('buildDraft', () => {
       items: [item({ line_price: '0.00' })],
       total: '99999999999.99',
     });
-    expect(edge?.warnings).toEqual([{ code: 'total_mismatch', difference_minor: 9_999_999_999_999 }]);
+    expect(edge?.warnings).toEqual([
+      { code: 'total_mismatch', difference_minor: 9_999_999_999_999 },
+    ]);
   });
 
   it('tells tax_included from the sums when the model does not say', () => {

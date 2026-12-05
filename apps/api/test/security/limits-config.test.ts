@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MAX_IMPORT_BATCH_EVENTS } from '@balance/schema';
+import { MAX_IMPORT_BATCH_EVENTS, MAX_RECEIPT_ASSIGNEE_ENTRIES } from '@balance/schema';
 import { ConfigError, DEFAULT_LIMITS, loadConfig, loadLimits, parseLimits } from '../../src/config';
 import { commitWorkUnits } from '../../src/db/event-store';
 
@@ -26,6 +26,8 @@ describe('limits file', () => {
     delete (base as { rateFetch?: unknown }).rateFetch;
     delete base.rate.batchCommitEventsPerGroup;
     delete base.rate.batchCommitEventsPerIp;
+    delete base.rate.receiptWorkPerGroup;
+    delete base.rate.receiptWorkPerIp;
     delete base.quota.maxBatchBytes;
     delete base.quota.openBatchMaxAgeDays;
     delete base.sync;
@@ -76,6 +78,20 @@ describe('limits file', () => {
       rate: { ...base.rate, batchCommitEventsPerGroup: { max: 10_199, windowSeconds: 3600 } },
     };
     expect(() => parseLimits(JSON.stringify(low))).toThrow(ConfigError);
+  });
+
+  it('refuses a receipt work budget below the largest receipt (M5-13, U1)', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { rate: object };
+    const withRate = (key: string, max: number) =>
+      JSON.stringify({ ...base, rate: { ...base.rate, [key]: { max, windowSeconds: 60 } } });
+    for (const key of ['receiptWorkPerGroup', 'receiptWorkPerIp']) {
+      expect(() => parseLimits(withRate(key, MAX_RECEIPT_ASSIGNEE_ENTRIES - 1))).toThrow(
+        ConfigError,
+      );
+      expect(parseLimits(withRate(key, MAX_RECEIPT_ASSIGNEE_ENTRIES)).rate).toMatchObject({
+        [key]: { max: MAX_RECEIPT_ASSIGNEE_ENTRIES },
+      });
+    }
   });
 
   it('lets the largest legal import commit within the default budgets (M4-13, T1)', () => {
