@@ -37,6 +37,209 @@
 
 Please run the build and the start below once, and report what failed.
 
+## First deploy checklist
+
+Do these steps in order on a machine with Docker and Compose v2. Run every command from the repository root. Stop at the first step that fails, and fix it before you go on. Each step names the result that proves it. Nobody on the project has run any of these steps yet.
+
+| # | Step | What proves it | State |
+|---|---|---|---|
+| 1 | Copy the env files and set real passwords | No output from the placeholder search | Not yet run by the project |
+| 2 | Parse the compose file | No output, exit code 0 | Not yet run by the project |
+| 3 | Build the three images | Three `balance-*` images with tag `local` | Not yet run by the project |
+| 4 | Check the Caddy config | `Valid configuration` | Not yet run by the project |
+| 5 | Bring up the stack | Long running services `healthy`, one-shot services `Exited (0)` | Not yet run by the project |
+| 6 | Migrate | `migrations applied` in the log, and the tables exist | Not yet run by the project |
+| 7 | MinIO init | `minio-init` exited 0, and the API logs `object storage ready (s3)` | Not yet run by the project |
+| 8 | Health checks through Caddy | `ok`, a JSON `status` of `ok`, and a CSP header | Not yet run by the project |
+| 9 | Rate provider fetch | `rates backfilled` in the worker log, and rows in `fx_rates` | Not yet run by the project |
+| 10 | Scan overlay: image tag and digest | `docker pull` works, and you hold a digest | Not yet run by the project |
+| 11 | Scan overlay: start and pull the model | `ollama list` shows the model | Not yet run by the project |
+| 12 | Scan overlay: close the network | `true` from `network inspect`, and `receipt scan is on` in the API log | Not yet run by the project |
+| 13 | Backup and restore drill | The restored scratch database has the same event count | Not yet run by the project |
+
+Steps 10 to 12 are optional. Skip them when you do not use the scan.
+
+**Step 1: copy the env files and set real passwords.** Edit each file as in the section "Start". Then search for placeholders:
+
+```bash
+cp config/postgres.env.example config/postgres.env
+cp config/minio.env.example config/minio.env
+cp config/api.env.example config/api.env
+cp config/migrate.env.example config/migrate.env
+cp config/worker.env.example config/worker.env
+cp config/web.env.example config/web.env
+```
+
+```bash
+grep -l 'change-me' config/postgres.env config/minio.env config/api.env config/migrate.env config/worker.env
+```
+
+The search must print nothing. The `preflight` service also stops the stack when it finds a placeholder.
+
+**Step 2: parse the compose file.**
+
+```bash
+docker compose -f deploy/compose.yaml config -q
+```
+
+**Step 3: build the images.** Expect small fixes on the first build (see "Not tested").
+
+```bash
+docker compose -f deploy/compose.yaml build
+```
+
+```bash
+docker image ls balance-api balance-worker balance-web
+```
+
+**Step 4: check the Caddy config.** This runs `caddy validate` in the `web` image, with `config/web.env`. It starts no server.
+
+```bash
+docker compose -f deploy/compose.yaml run --rm --no-deps web caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+**Step 5: bring up the stack.**
+
+```bash
+docker compose -f deploy/compose.yaml up -d
+```
+
+```bash
+docker compose -f deploy/compose.yaml ps -a
+```
+
+`postgres`, `minio`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, and `minio-init` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
+
+**Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables of the section "Database tables" in `docs/09-application-architecture.md`.
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe migrate
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
+```
+
+**Step 7: MinIO init.** The app user must be able to use the bucket. The API proves this at its start.
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe minio-init api
+```
+
+**Step 8: health checks through Caddy.** Use your domain. The first call is the plain HTTP health route. The second is the API through Caddy. The third shows the CSP header.
+
+```bash
+curl -s http://your.domain.example/healthz
+```
+
+```bash
+curl -s https://your.domain.example/v1/healthz
+```
+
+```bash
+curl -sI https://your.domain.example/ | grep -i content-security-policy
+```
+
+**Step 9: rate provider fetch.** The worker fetches at its first tick. The worker needs outbound HTTPS to the provider host. Wait one tick if the first query shows no rows.
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe worker
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*), max(date) from fx_rates"'
+```
+
+**Step 10: scan overlay, image tag and digest.** The command `docker pull` fails when the tag `0.12.6` does not exist. Then pick a tag that does, and set `SCAN_RUNTIME_IMAGE` to it. Read the digest and keep it in the shell. Use the same value on every later compose command for the overlay.
+
+```bash
+docker pull ollama/ollama:0.12.6
+```
+
+```bash
+docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.12.6
+```
+
+```bash
+export SCAN_RUNTIME_IMAGE=ollama/ollama:0.12.6@sha256:<digest from the previous command>
+```
+
+**Step 11: scan overlay, start and pull the model.** The host needs an NVIDIA GPU and the NVIDIA Container Toolkit. The model name is `SCAN_MODEL` of `config/scan.env`. The pull needs outbound internet, so the `scan` network is not yet internal.
+
+```bash
+cp config/scan.env.example config/scan.env
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
+```
+
+**Step 12: scan overlay, close the network.** After the pull, restart with `SCAN_NETWORK_INTERNAL=true`. The runtime then has no route to the internet. Then check the API.
+
+```bash
+SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+```bash
+docker network inspect balance_scan --format '{{.Internal}}'
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
+```
+
+```bash
+curl -s https://your.domain.example/v1/scan/status
+```
+
+The status answer must read `"enabled":true`. After this, run the evaluation (section "Choose a model") before you trust the model.
+
+**Step 13: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository.
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$HOME/balance-drill.dump"
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" balance_drill'
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d balance_drill --no-owner' < "$HOME/balance-drill.dump"
+```
+
+Compare the two counts. They must be equal:
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tc "select count(*) from events"; psql -U "$POSTGRES_USER" -d balance_drill -tc "select count(*) from events"'
+```
+
+Remove the scratch database:
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" balance_drill'
+```
+
+Archive the attachment files. The listing must show the bucket folder `balance-attachments` (the value of `MINIO_BUCKET`):
+
+```bash
+docker run --rm -v balance_miniodata:/data:ro -v "$HOME":/backup "$(docker compose -f deploy/compose.yaml config --images | grep '^postgres:')" tar czf /backup/balance-drill-minio.tgz -C /data .
+```
+
+```bash
+tar tzf "$HOME/balance-drill-minio.tgz" | head
+```
+
+The volume `balance_caddydata` holds the certificates. Back it up the same way when you want to keep them. A real restore of the files means a stopped stack and a fresh volume: this drill does not cover it.
+
 ## Images
 
 | Service | Image | What it holds | Runs as |
@@ -225,7 +428,7 @@ The worker also fills a cache of public exchange rates (D12, ECB reference rates
 | `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
 | `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
 
-A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused on every run until you raise the factor. Raise it, wait for one run, then set it back. Restart the worker after you edit the file.
+A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused for three days in a row. On the third day the worker accepts the rate as the new reference when the three refused rates agree within the band, and logs `rate band re-anchored`. The worker keeps the refused rates in memory, so a restart restarts the count. To accept a real jump at once, raise the factor, wait for one run, then set it back. Restart the worker after you edit the file.
 
 ### Bills in a foreign currency
 

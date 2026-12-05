@@ -2,7 +2,12 @@ import type { MemberRecord } from '@balance/core';
 import { newId, type MemberPeriod } from '@balance/schema';
 import { buildMemberAdded } from '../../group/events';
 import { queueEvent, type Who } from '../../group/queue';
-import { buildMemberPeriodChanged, buildMemberUpdated } from './events';
+import {
+  buildMemberArchived,
+  buildMemberPeriodChanged,
+  buildMemberRestored,
+  buildMemberUpdated,
+} from './events';
 
 /** Add a member who moves in on `joinDate`: `member.added`. Returns the new member ID. */
 export async function addMember(
@@ -47,6 +52,28 @@ export async function changeMemberPeriods(
       member.id,
       member.version,
       periods,
+    ),
+  );
+}
+
+/** Archive a member: `member.archived`. The balance and the history stay. Queued like any edit. */
+export async function archiveMember(who: Who, member: MemberRecord): Promise<void> {
+  await queueEvent(who, (deviceId) =>
+    buildMemberArchived(
+      { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+      member.id,
+      member.version,
+    ),
+  );
+}
+
+/** Bring an archived member back: `member.restored`. Queued like any edit. */
+export async function restoreMember(who: Who, member: MemberRecord): Promise<void> {
+  await queueEvent(who, (deviceId) =>
+    buildMemberRestored(
+      { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+      member.id,
+      member.version,
     ),
   );
 }

@@ -94,6 +94,14 @@ function fullLog() {
     ts: day(21, '14'),
   });
   expect_('Ana archived Dan');
+  log.add({
+    type: 'member.restored',
+    entity_type: 'member',
+    entity_id: dan,
+    payload: {},
+    ts: day(21, '15'),
+  });
+  expect_('Ana restored Dan');
 
   const groceries = log.expense('Groceries', 4800, 'Ben', ['Ana', 'Ben'], { ts: day(22) });
   expect_('Ana added Groceries');

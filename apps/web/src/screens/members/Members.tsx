@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { t } from '../../i18n';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { rosterMembers, type PeriodChange } from '../../features/roster';
+import { activeRoster, archivedRoster, type PeriodChange } from '../../features/roster';
 import { useGroupSession } from '../../group/session';
 import { MemberDetail } from './MemberDetail';
 import { MemberList } from './MemberList';
 import { ImpactStep } from './ImpactStep';
+import { ArchiveStep } from './ArchiveStep';
 
 type View =
   | { kind: 'list' }
   | { kind: 'member'; id: string }
-  | { kind: 'confirm'; id: string; change: PeriodChange };
+  | { kind: 'confirm'; id: string; change: PeriodChange }
+  | { kind: 'archive'; id: string };
 
 /** Members screen (F06, docs/05 flow i): the roster, add, rename, last day, and move back in. */
 export function Members() {
@@ -52,6 +54,20 @@ export function Members() {
     );
   }
 
+  if (view.kind === 'archive' && member !== undefined) {
+    return (
+      <ArchiveStep
+        ctx={ctx}
+        member={member}
+        onBack={() => setView({ kind: 'member', id: member.id })}
+        onSaved={(message) => {
+          setNotice(message);
+          setView({ kind: 'list' });
+        }}
+      />
+    );
+  }
+
   if (view.kind === 'member' && member !== undefined) {
     return (
       <MemberDetail
@@ -59,6 +75,11 @@ export function Members() {
         member={member}
         onBack={() => setView({ kind: 'list' })}
         onReview={(change) => setView({ kind: 'confirm', id: member.id, change })}
+        onArchive={() => setView({ kind: 'archive', id: member.id })}
+        onRestored={(message) => {
+          setNotice(message);
+          setView({ kind: 'list' });
+        }}
       />
     );
   }
@@ -67,7 +88,8 @@ export function Members() {
     <MemberList
       ctx={ctx}
       group={session.group}
-      members={rosterMembers(ctx.state)}
+      members={activeRoster(ctx.state)}
+      archived={archivedRoster(ctx.state)}
       notice={notice}
       onNotice={setNotice}
       onManage={(id) => {

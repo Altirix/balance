@@ -64,3 +64,4 @@ export {
 } from './plan';
 export { balancesByCurrency, type CurrencyBalances } from './balances';
 export * from './settleup/index';
+export { nameSkeleton } from './lookalike';

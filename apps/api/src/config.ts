@@ -456,6 +456,7 @@ const STREAM_OPEN = { max: 60, windowSeconds: 60 } as const;
 export const DEFAULT_STREAM_LIMITS = {
   maxPerGroup: 50,
   maxPerIp: 20,
+  maxPerIpPerGroup: 4,
   maxPerInstance: 2_000,
   openPerIp: STREAM_OPEN,
   heartbeatSeconds: 25,
@@ -470,6 +471,7 @@ const D = DEFAULT_STREAM_LIMITS;
 const StreamLimitsSchema = z.strictObject({
   maxPerGroup: positiveInt.default(D.maxPerGroup),
   maxPerIp: positiveInt.default(D.maxPerIp),
+  maxPerIpPerGroup: positiveInt.default(D.maxPerIpPerGroup),
   maxPerInstance: positiveInt.default(D.maxPerInstance),
   openPerIp: Budget.default({ ...STREAM_OPEN }),
   heartbeatSeconds: positiveInt.max(120).default(D.heartbeatSeconds),

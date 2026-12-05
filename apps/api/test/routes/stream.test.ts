@@ -3,12 +3,17 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newGroupToken } from '../../src/auth/token';
-import type { LimitsConfig } from '../../src/config';
+import { DEFAULT_STREAM_LIMITS, type LimitsConfig } from '../../src/config';
 import type { Hono } from 'hono';
 import { appendEvents, purgeGroup, SERVER_CALLER } from '../../src/db/event-store';
 import { createSourceHeadListener } from '../../src/sync/head-listener';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
-import { createStreamHub, type StreamHub, type StreamSettings } from '../../src/sync/stream-hub';
+import {
+  createStreamHub,
+  streamSettings,
+  type StreamHub,
+  type StreamSettings,
+} from '../../src/sync/stream-hub';
 import { memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import {
   createGroup,
@@ -31,6 +36,7 @@ const PIN2 = '730215';
 const QUIET: StreamSettings = {
   maxPerGroup: 50,
   maxPerIp: 50,
+  maxPerIpPerGroup: 50,
   maxPerInstance: 100,
   heartbeatMs: 60_000,
   recheckMs: 60_000,
@@ -61,6 +67,7 @@ function setup(settings: Partial<StreamSettings> = {}, listen = false, l = limit
   hub = createStreamHub({
     db: t.db,
     settings: { ...QUIET, ...settings },
+    onError: (l) => console.log("HUBERR", l),
     ...(listen ? { listener: createSourceHeadListener(t.client) } : {}),
   });
   app = makeApp(t, l, { streamHub: hub });
@@ -346,6 +353,63 @@ describe('stream revocation', () => {
     await b.r.ended(1_000);
   });
 
+  it('without a listener, the poll closes a stream of a rotated link before the re-check (M3-14, S9)', async () => {
+    setup({ pollMs: 40 });
+    const g = await createGroup(app);
+    const b = await open(g);
+    const kept = await open(await createGroup(app));
+    const res = await post(`/groups/${g.id}/link`, g, {
+      token: newGroupToken(),
+      grant: newGroupToken(),
+      device_id: 'device-a-0001',
+    });
+    expect(res.status).toBe(200);
+    // The re-check runs every 60 s here, so only the poll can close it this fast.
+    await b.r.ended(1_000);
+    expect(hub.stats().streams).toBe(1);
+    void kept;
+  });
+
+  it('without a listener, the poll closes the streams of a revoked PIN grant (M3-14, S9)', async () => {
+    setup({ pollMs: 40 });
+    const g = await createGroup(app);
+    const grantA = await setPin(g, g, PIN, null);
+    const unlockB = newGroupToken();
+    const unlock = await post(`/groups/${g.id}/unlock`, g, {
+      pin: PIN,
+      grant: unlockB,
+      device_id: 'device-b-0002',
+    });
+    expect(unlock.status).toBe(200);
+    const b = await open(g, { token: g.token, grant: unlockB });
+    await setPin(g, { token: g.token, grant: grantA }, PIN2, PIN);
+    await b.r.ended(1_000);
+  });
+
+  it('without a listener, the poll closes the stream whose grant an unlock at the cap dropped (M3-14, S9)', async () => {
+    const base = limits();
+    setup({ pollMs: 40 }, false, { ...base, quota: { ...base.quota, maxPinGrantsPerGroup: 1 } });
+    const g = await createGroup(app);
+    const grantA = await setPin(g, g, PIN, null);
+    const a = await open(g, { token: g.token, grant: grantA });
+    // The token and the PIN stay the same; only the oldest grant goes.
+    const unlock = await post(`/groups/${g.id}/unlock`, g, {
+      pin: PIN,
+      grant: newGroupToken(),
+      device_id: 'device-b-0002',
+    });
+    expect(unlock.status).toBe(200);
+    await a.r.ended(1_000);
+  });
+
+  it('without a listener, the poll leaves a stream open when nothing changed (M3-14, S9)', async () => {
+    setup({ pollMs: 20, heartbeatMs: 30 });
+    const g = await createGroup(app);
+    const { r } = await open(g);
+    for (let i = 0; i < 3; i++) expect(await r.next()).toMatchObject({ comment: true });
+    expect(hub.stats().streams).toBe(1);
+  });
+
   it('closes the stream after its maximum lifetime', async () => {
     setup({ maxLifetimeMs: 60, heartbeatMs: 20 });
     const g = await createGroup(app);
@@ -378,6 +442,40 @@ describe('stream limits', () => {
     await open(h, h, '198.51.100.8');
     await expectRateLimited(await openRaw(g, g, '198.51.100.9'));
     expect((await pull(app, g, '198.51.100.7')).status).toBe(200);
+  });
+
+  it('caps the streams of one IP inside one group, and other IPs and groups still open (M3-14, S7)', async () => {
+    setup({ maxPerIpPerGroup: 2 }, false, limits({ busyRetrySeconds: 30 }));
+    const g = await createGroup(app);
+    const h = await createGroup(app);
+    const a = await open(g, g, '198.51.100.7');
+    await open(g, g, '198.51.100.7');
+    const third = await openRaw(g, g, '198.51.100.7');
+    await expectRateLimited(third);
+    expect(third.headers.get('retry-after')).toBe('30');
+    await open(g, g, '198.51.100.8');
+    await open(h, h, '198.51.100.7');
+    expect((await pull(app, g, '198.51.100.7')).status).toBe(200);
+    // A closed stream frees its place in the group.
+    await a.r.cancel();
+    await waitFor(() => hub.stats().streams === 3);
+    await open(g, g, '198.51.100.7');
+  });
+
+  it('counts IPv6 streams by the /56 for the stream caps (M3-14, S7)', async () => {
+    setup({ maxPerIpPerGroup: 2 });
+    const g = await createGroup(app);
+    await open(g, g, '2001:db8:0:100::1');
+    await open(g, g, '2001:db8:0:1ff::1');
+    // Another /64 of the same /56 is the same key.
+    await expectRateLimited(await openRaw(g, g, '2001:db8:0:1aa::5'));
+    // Another /56 is another key.
+    await open(g, g, '2001:db8:0:200::1');
+  });
+
+  it('ships a cap of 4 streams of one group for each IP (M3-14, S7)', () => {
+    expect(DEFAULT_STREAM_LIMITS.maxPerIpPerGroup).toBe(4);
+    expect(streamSettings(DEFAULT_STREAM_LIMITS as LimitsConfig['stream']).maxPerIpPerGroup).toBe(4);
   });
 
   it('limits stream opens for each IP with its own bucket, not the pull budget', async () => {

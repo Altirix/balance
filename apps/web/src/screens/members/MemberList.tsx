@@ -11,7 +11,7 @@ import {
 import type { GroupRow } from '../../db/schema';
 import { initialOf } from '../../features/expenses/members';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
-import { addMember, memberStatus } from '../../features/roster';
+import { addMember, memberStatus, restoreMember } from '../../features/roster';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { nameProblem } from '../../group/name-check';
@@ -27,13 +27,22 @@ interface MemberListProps {
   ctx: ExpenseScreenContext;
   group: GroupRow;
   members: MemberRecord[];
+  archived: MemberRecord[];
   notice: string | null;
   onNotice: (message: string | null) => void;
   onManage: (memberId: string) => void;
 }
 
 /** The roster: every member with a status, then the form to add a member. */
-export function MemberList({ ctx, group, members, notice, onNotice, onManage }: MemberListProps) {
+export function MemberList({
+  ctx,
+  group,
+  members,
+  archived,
+  notice,
+  onNotice,
+  onManage,
+}: MemberListProps) {
   const m = t.members;
   const today = dateInZone(ctx.timeZone);
   const [name, setName] = useState('');
@@ -41,14 +50,16 @@ export function MemberList({ ctx, group, members, notice, onNotice, onManage }: 
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState<string | null>(null);
 
-  const alone = members.length === 1;
-  const atLimit = members.length >= MAX_MEMBERS_PER_GROUP;
+  const everyone = [...members, ...archived];
+  const alone = everyone.length === 1;
+  const atLimit = everyone.length >= MAX_MEMBERS_PER_GROUP;
 
   const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
   const wanted = normalizeLabel(name).toLocaleLowerCase();
   const duplicate =
-    problem === null && members.some((x) => x.data.name.toLocaleLowerCase() === wanted);
+    problem === null && everyone.some((x) => x.data.name.toLocaleLowerCase() === wanted);
   const nameError =
     !attempted && name === ''
       ? null
@@ -69,6 +80,19 @@ export function MemberList({ ctx, group, members, notice, onNotice, onManage }: 
       t.balances.shareMessage(group.name),
     );
     onNotice(result === 'copied' ? m.shareCopied : result === 'failed' ? m.shareFailed : null);
+  }
+
+  async function restore(member: MemberRecord) {
+    setRestoreBusy(member.id);
+    onNotice(null);
+    try {
+      await restoreMember({ groupId: ctx.groupId, memberId: ctx.memberId }, member);
+      onNotice(m.archive.restored(member.data.name));
+    } catch {
+      onNotice(m.archive.restoreFailed);
+    } finally {
+      setRestoreBusy(null);
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -150,6 +174,40 @@ export function MemberList({ ctx, group, members, notice, onNotice, onManage }: 
           );
         })}
       </ul>
+
+      {archived.length > 0 ? (
+        <section aria-labelledby="archived-title" className="stack">
+          <h2 id="archived-title">{m.archive.listHeading}</h2>
+          <ul className="member-list" aria-label={m.archive.listLabel}>
+            {archived.map((member) => (
+              <li key={member.id} className="member-row">
+                <Avatar letter={initialOf(member.data.name)} />
+                <span className="member-row__main">
+                  <span className="member-row__name">{member.data.name}</span>
+                  <span className="member-row__status">{m.status.archived}</span>
+                </span>
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-label={m.manage(member.data.name)}
+                  onClick={() => onManage(member.id)}
+                >
+                  {m.manageShort}
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  aria-label={m.archive.restoreShort(member.data.name)}
+                  disabled={restoreBusy !== null}
+                  onClick={() => void restore(member)}
+                >
+                  {m.archive.restore}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <form
         className="stack"

@@ -236,7 +236,8 @@ export function runProgram(
       }
       case 10: {
         const m = pick(members, s.b);
-        if (m && s.flag) add(m, body('member.archived', { reason: 'manual' }));
+        if (m && s.flag && s.a % 2 === 0) add(m, body('member.restored'));
+        else if (m && s.flag) add(m, body('member.archived', { reason: 'manual' }));
         else if (m) add(m, body('member.updated', { name: `N${s.a}`, payment_handles: [] }));
         break;
       }

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { tokenHashesEqual } from '../auth/token';
 import type { LimitsConfig } from '../config';
 import { STREAM_MAX_QUEUED_CHUNKS, STREAM_POLL_CHUNK } from '../constants';
@@ -14,8 +14,8 @@ import type { HeadListener } from './head-listener';
  * |---|---|
  * | No data on the stream | It sends the head seq only. Devices pull the events, so the pull route stays the one place that returns data and checks auth and limits. |
  * | New heads | One shared LISTEN connection (`HeadListener`). While it is down, or when there is none, a timer reads the heads of the open groups. |
- * | Revocation | On every notice and every `recheckMs`, each group row is read again with the grants its streams showed. A stream whose token or grant no longer opens the group is closed. A database error closes the streams of that group (fail closed). |
- * | Caps | Streams for each group, each IP, and the process. Over a cap, `open` refuses and the route answers 429. |
+ * | Revocation | On every notice and every `recheckMs`, each group row is read again with the grants its streams showed. A stream whose token or grant no longer opens the group is closed. A database error closes the streams of that group (fail closed). While no notice can be heard, the poll also reads the token hash, the PIN hash, the delete mark, and the newest grant ID, and checks a group at once when one of them changed (security review M3-14, S9). |
+ * | Caps | Streams for each group, each IP key, each IP key inside one group, and the process. Over a cap, `open` refuses and the route answers 429. One IP key cannot fill a group alone (S7). |
  * | Memory | A stream is a small record and its queue. A client that does not read is closed after `STREAM_MAX_QUEUED_CHUNKS`. Everything is dropped when the stream ends. Timers run only while a stream is open. |
  */
 
@@ -23,6 +23,8 @@ import type { HeadListener } from './head-listener';
 export interface StreamSettings {
   maxPerGroup: number;
   maxPerIp: number;
+  /** Streams of one group from one IP key (security review M3-14, S7). */
+  maxPerIpPerGroup: number;
   maxPerInstance: number;
   heartbeatMs: number;
   recheckMs: number;
@@ -36,6 +38,7 @@ export function streamSettings(limits: LimitsConfig['stream']): StreamSettings {
   return {
     maxPerGroup: limits.maxPerGroup,
     maxPerIp: limits.maxPerIp,
+    maxPerIpPerGroup: limits.maxPerIpPerGroup,
     maxPerInstance: limits.maxPerInstance,
     heartbeatMs: limits.heartbeatSeconds * 1000,
     recheckMs: limits.recheckSeconds * 1000,
@@ -64,7 +67,7 @@ export interface StreamOpenInput {
   signal?: AbortSignal;
 }
 
-/** Why `open` refused. */
+/** Why `open` refused. `ip` covers both the IP cap and the cap of one IP key in one group. */
 export type StreamRefusal = 'instance' | 'ip' | 'group' | 'closing';
 
 /** Result of `open`. */
@@ -123,10 +126,25 @@ interface Subscriber {
   detach: () => void;
 }
 
+/**
+ * What the last check read of the credentials of a group. The poll compares it with the row, so
+ * a rotation, a PIN change, a dropped grant, or a delete is checked at once while no notice can be
+ * heard (S9). Null until the first check.
+ */
+interface SeenCredentials {
+  tokenHash: Uint8Array;
+  pinHash: string | null;
+  /** Newest grant ID of the group. An unlock at the cap drops the oldest grant and adds one. */
+  grantMark: string | null;
+}
+
 interface GroupEntry {
   subs: Set<Subscriber>;
+  /** Streams of the group for each IP key (S7). */
+  byIp: Map<string, number>;
   /** Highest head seq known for the group. */
   head: number;
+  seen: SeenCredentials | null;
   /** A check runs now. */
   busy: boolean;
   /** Another notice came during the check: check once more. */
@@ -148,6 +166,16 @@ function hello(settings: StreamSettings): Uint8Array {
 /** The one notice: the head seq of the group. */
 function head(seq: number): Uint8Array {
   return encoder.encode(`event: head\ndata: {"seq":${seq}}\n\n`);
+}
+
+/**
+ * The newest grant ID of the group row being read, as text, or null when it has no grant. Text
+ * keeps the bigint exact and compares with `!==`. It uses the `(group_id, id)` index. The outer
+ * column is named in full: drizzle leaves the table name out of a one-table select, and a bare
+ * `id` would mean the grant ID inside the subquery.
+ */
+function grantMark() {
+  return sql<string | null>`(select max(g.id)::text from pin_grants g where g.group_id = "groups"."id")`;
 }
 
 /** Builds the hub. Call `close()` on shutdown. */
@@ -173,6 +201,9 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
     const entry = byGroup.get(sub.groupId);
     if (entry !== undefined) {
       entry.subs.delete(sub);
+      const inGroup = (entry.byIp.get(sub.ipKey) ?? 1) - 1;
+      if (inGroup <= 0) entry.byIp.delete(sub.ipKey);
+      else entry.byIp.set(sub.ipKey, inGroup);
       if (entry.subs.size === 0) byGroup.delete(sub.groupId);
     }
     const n = (byIp.get(sub.ipKey) ?? 1) - 1;
@@ -205,7 +236,9 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
 
   /** Reads the group row and the grants its streams showed. Closes what fails; sends new heads. */
   async function check(groupId: string, entry: GroupEntry): Promise<void> {
-    let row: { headSeq: number; tokenHash: Uint8Array; pinHash: string | null } | undefined;
+    let row:
+      | { headSeq: number; tokenHash: Uint8Array; pinHash: string | null; grantMark: string | null }
+      | undefined;
     let grants: Uint8Array[] = [];
     try {
       const [found] = await db
@@ -214,6 +247,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
           tokenHash: groups.tokenHash,
           pinHash: groups.pinHash,
           deletedAt: groups.deletedAt,
+          grantMark: grantMark(),
         })
         .from(groups)
         .where(eq(groups.id, groupId))
@@ -253,7 +287,10 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
         send(sub, head(row.headSeq));
       }
     }
-    if (row !== undefined) entry.head = Math.max(entry.head, row.headSeq);
+    if (row !== undefined) {
+      entry.head = Math.max(entry.head, row.headSeq);
+      entry.seen = { tokenHash: row.tokenHash, pinHash: row.pinHash, grantMark: row.grantMark };
+    }
   }
 
   /** Checks a group now. Notices that come during a check fold into one more check. */
@@ -275,7 +312,11 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
     }
   }
 
-  /** Reads the heads of every open group, in chunks. Used while no notice can be heard. */
+  /**
+   * Reads the head and the credentials of every open group, in chunks. Used while no notice can
+   * be heard. A group whose head moved or whose credentials changed is checked in full (S9), so a
+   * rotation or a PIN change closes its streams within `pollMs`, not only at the next recheck.
+   */
   async function poll(): Promise<void> {
     if (polling) return;
     polling = true;
@@ -284,15 +325,31 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
       for (let i = 0; i < ids.length; i += STREAM_POLL_CHUNK) {
         const chunk = ids.slice(i, i + STREAM_POLL_CHUNK);
         const rows = await db
-          .select({ id: groups.id, headSeq: groups.headSeq })
+          .select({
+            id: groups.id,
+            headSeq: groups.headSeq,
+            tokenHash: groups.tokenHash,
+            pinHash: groups.pinHash,
+            deletedAt: groups.deletedAt,
+            grantMark: grantMark(),
+          })
           .from(groups)
           .where(inArray(groups.id, chunk));
-        const seen = new Map(rows.map((r) => [r.id, r.headSeq]));
+        const byId = new Map(rows.map((r) => [r.id, r]));
         for (const id of chunk) {
           const entry = byGroup.get(id);
-          const seq = seen.get(id);
+          if (entry === undefined) continue;
+          const r = byId.get(id);
           // A missing row is a purged group: the check closes its streams.
-          if (entry !== undefined && (seq === undefined || seq > entry.head)) void refresh(id);
+          const changed =
+            r === undefined ||
+            r.deletedAt !== null ||
+            r.headSeq > entry.head ||
+            entry.seen === null ||
+            !tokenHashesEqual(r.tokenHash, entry.seen.tokenHash) ||
+            r.pinHash !== entry.seen.pinHash ||
+            r.grantMark !== entry.seen.grantMark;
+          if (changed) void refresh(id);
         }
       }
     } catch (err) {
@@ -378,6 +435,10 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
       if ((byIp.get(input.ipKey) ?? 0) >= settings.maxPerIp) return { ok: false, reason: 'ip' };
       const existing = byGroup.get(input.groupId);
       if ((existing?.subs.size ?? 0) >= settings.maxPerGroup) return { ok: false, reason: 'group' };
+      // One IP key holds only a share of a group, so a link holder alone cannot fill it (S7).
+      if ((existing?.byIp.get(input.ipKey) ?? 0) >= settings.maxPerIpPerGroup) {
+        return { ok: false, reason: 'ip' };
+      }
 
       const sub: Subscriber = {
         groupId: input.groupId,
@@ -400,8 +461,16 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
           remove(sub);
         },
       });
-      const entry: GroupEntry = existing ?? { subs: new Set(), head: 0, busy: false, again: false };
+      const entry: GroupEntry = existing ?? {
+        subs: new Set(),
+        byIp: new Map(),
+        head: 0,
+        seen: null,
+        busy: false,
+        again: false,
+      };
       entry.subs.add(sub);
+      entry.byIp.set(input.ipKey, (entry.byIp.get(input.ipKey) ?? 0) + 1);
       entry.head = Math.max(entry.head, input.headSeq);
       byGroup.set(input.groupId, entry);
       byIp.set(input.ipKey, (byIp.get(input.ipKey) ?? 0) + 1);

@@ -312,6 +312,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `member.updated` | name, payment_handles[] | F01, F11 |
 | `member.period_changed` | periods[] (join_date, leave_date) | F06 |
 | `member.archived` | reason (`import_rollback` or `manual`) | F06, F13 |
+| `member.restored` | none | F06 |
 | `expense.created` | title, expense_date, category_id, amount, currency, rate, rate_source, rate_date (optional), base_amount, payers[], split {method, inputs}, shares[], items[], preset_id, recurring_bill_id, occurrence_date, note | F03, F04, F05, F07, F15 |
 | `expense.updated` | Same fields as `expense.created` | F03, F04 |
 | `expense.rate_confirmed` | rate, rate_date (optional), base_amount, payer and share base amounts | F04 (D13) |
@@ -528,7 +529,7 @@ flowchart TB
 | I06 | Each share and payer references a member of the same group. | API |
 | I07 | Expense amount is not 0. A negative amount is a refund. All payer lines and shares have the sign of the amount. | schema |
 | I08 | Settlement amount is greater than 0. From and to members differ. | schema |
-| I09 | A member is never deleted. Archive only. | Event catalogue |
+| I09 | A member is never deleted. Archive only. `member.restored` brings an archived member back. An archive keeps the balance and the history. An archived member is never active, so defaults and pickers leave them out. | Event catalogue, core |
 | I10 | Member periods do not overlap. Leave date is on or after join date. | core |
 | I11 | All money is integer minor units with a currency code. | schema |
 | I12 | Base amounts use the rate stored on the expense. They never change when new rates arrive. | core (D11) |

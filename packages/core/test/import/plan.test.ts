@@ -292,6 +292,24 @@ describe('member mapping', () => {
       'MEMBER_ARCHIVED',
     ]);
   });
+
+  it('warns about a new name that only looks like a member name (security review M4-13, T17)', () => {
+    const plan = planSplitwiseImport(
+      file,
+      options(file, {
+        existingMembers: [{ id: AUTHOR_ID, name: 'Alice' }, old],
+        mapping: [
+          // A Cyrillic capital A.
+          { kind: 'new', name: '\u0410lice' },
+          { kind: 'new', name: 'Ben' },
+          { kind: 'existing', memberId: old.id },
+        ],
+      }),
+    );
+    expect(plan.ready).toBe(true);
+    expect(plan.warnings.map((w) => w.code)).toEqual(['LOOKALIKE_NAME', 'MEMBER_ARCHIVED']);
+    expect(plan.warnings[0]?.message).toBe('Two members will have names that look alike');
+  });
 });
 
 /** Warnings other than the missing total row, which these inline files never have. */

@@ -1,8 +1,9 @@
 /**
  * The client key of the scan budgets (M5-13 U2). It takes the key of `clientIpKey`: an IPv4
  * address stays as it is, and an IPv6 `/64` key becomes its `/56`. A home line often gets a `/56`
- * or more, so a `/64` key would give one customer 256 or more scan budgets. Only the scan uses
- * this key: the other budgets keep the `/64`. The value is a map key only, never logged.
+ * or more, so a `/64` key would give one customer 256 or more scan budgets. The scan budgets and
+ * the stream caps (M3-14 S7) use this key; the other budgets keep the `/64`. The value is a map
+ * key only, never logged.
  */
 export function scanIpKey(ipKey: string): string {
   const match = /^([0-9a-f]{1,4}):([0-9a-f]{1,4}):([0-9a-f]{1,4}):([0-9a-f]{1,4})::\/64$/.exec(

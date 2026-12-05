@@ -1,3 +1,4 @@
+import { nameSkeleton } from './lookalike';
 import {
   ClientEvent,
   CurrencyCode,
@@ -359,6 +360,7 @@ export function planSplitwiseImport(
     );
   }
   const takenNames = new Set(options.existingMembers.map((m) => normalName(m.name)));
+  const takenSkeletons = new Set(options.existingMembers.map((m) => nameSkeleton(m.name)));
   for (const m of file.members) {
     const map = mappingOk ? options.mapping[m.index] : undefined;
     const planned = { index: m.index, column: m.column, sourceName: m.name };
@@ -393,12 +395,19 @@ export function planSplitwiseImport(
           );
         }
         const key = normalName(clean.text);
+        const skeleton = nameSkeleton(clean.text);
         if (takenNames.has(key)) {
           warnings.push(
             issue('DUPLICATE_NAME', 'Two members will have the same name', null, m.column),
           );
+        } else if (takenSkeletons.has(skeleton)) {
+          // Another script or a digit for a letter (security review M4-13, T17).
+          warnings.push(
+            issue('LOOKALIKE_NAME', 'Two members will have names that look alike', null, m.column),
+          );
         }
         takenNames.add(key);
+        takenSkeletons.add(skeleton);
         members.push({ ...planned, action: 'create', memberId: id, name: clean.text });
         break;
       }

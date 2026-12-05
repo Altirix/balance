@@ -2,7 +2,7 @@
 
 Split bills with a link. No accounts. No ads. Works offline.
 
-**Status:** milestones M0 to M3 are done. M4 (switch and settle) is in progress. M5 (receipt scan) has not started.
+**Status:** milestones M0 to M5 are done. The deploy files and the GPU scan overlay were never run: see [deploy/README.md](deploy/README.md). No model was tested on a real receipt photo.
 
 ```mermaid
 flowchart LR

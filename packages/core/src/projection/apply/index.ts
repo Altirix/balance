@@ -69,6 +69,7 @@ function dispatch(state: Draft, event: AppliedEvent): void {
     case 'member.updated':
     case 'member.period_changed':
     case 'member.archived':
+    case 'member.restored':
       return applyMemberEvent(state, event);
     case 'expense.created':
     case 'expense.updated':

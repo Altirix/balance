@@ -16,6 +16,7 @@ import {
   memberStatus,
   planPeriodChange,
   renameMember,
+  restoreMember,
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
@@ -33,10 +34,19 @@ interface MemberDetailProps {
   member: MemberRecord;
   onBack: () => void;
   onReview: (change: PeriodChange) => void;
+  onArchive: () => void;
+  onRestored: (message: string) => void;
 }
 
 /** One member: rename, active periods, and the last day or move back in. */
-export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProps) {
+export function MemberDetail({
+  ctx,
+  member,
+  onBack,
+  onReview,
+  onArchive,
+  onRestored,
+}: MemberDetailProps) {
   const d = t.members.detail;
   const today = dateInZone(ctx.timeZone);
   const open = hasOpenPeriod(member.data.periods);
@@ -53,6 +63,7 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
   const canEditLeave = hasLastDay(member.data.periods);
   const [editDate, setEditDate] = useState(lastDay ?? today);
   const [editError, setEditError] = useState<string | null>(null);
+  const [restoreFailed, setRestoreFailed] = useState(false);
 
   const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
   const wanted = normalizeLabel(name).toLocaleLowerCase();
@@ -123,6 +134,18 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
     } catch (error) {
       setEditError(rosterMessage(error));
       document.getElementById('edit-leave-date')?.focus();
+    }
+  }
+
+  async function restore() {
+    setBusy(true);
+    setRestoreFailed(false);
+    try {
+      await restoreMember({ groupId: ctx.groupId, memberId: ctx.memberId }, member);
+      onRestored(t.members.archive.restored(member.data.name));
+    } catch {
+      setRestoreFailed(true);
+      setBusy(false);
     }
   }
 
@@ -204,7 +227,21 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
         </ul>
       </section>
 
-      {archived ? <p className="notice">{d.archivedNote}</p> : null}
+      {archived ? (
+        <section aria-labelledby="restore-title" className="stack">
+          <h2 id="restore-title">{t.members.archive.restoreHeading}</h2>
+          <p className="notice">{d.archivedNote}</p>
+          <p className="field__hint">{t.members.archive.restoreIntro}</p>
+          {restoreFailed ? (
+            <p role="alert" className="notice notice--error">
+              {t.members.archive.restoreFailed}
+            </p>
+          ) : null}
+          <button type="button" className="button" disabled={busy} onClick={() => void restore()}>
+            {busy ? t.members.archive.restoring : t.members.archive.restore}
+          </button>
+        </section>
+      ) : null}
 
       {!archived && canEditLeave ? (
         <form
@@ -287,6 +324,23 @@ export function MemberDetail({ ctx, member, onBack, onReview }: MemberDetailProp
             {kind === 'leave' ? d.leaveSubmit : d.rejoinSubmit}
           </button>
         </form>
+      )}
+
+      {archived ? null : (
+        <section aria-labelledby="archive-title" className="stack">
+          <h2 id="archive-title">{t.members.archive.heading}</h2>
+          <p className="field__hint">
+            {member.id === ctx.memberId ? t.members.archive.self : t.members.archive.intro}
+          </p>
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={member.id === ctx.memberId}
+            onClick={onArchive}
+          >
+            {t.members.archive.button}
+          </button>
+        </section>
       )}
     </section>
   );

@@ -163,6 +163,8 @@ Rules for all tables:
 | M5-14 | Release check: third-party request audit and doc text lint | tools/ci | M5-12 | Haiku | S |
 | M5-15 | Optional GPU compose file `compose.scan.yaml` and `config/scan.env` | deploy | M0-07 | Haiku | S |
 
+Status on 2026-12-05: M5 is closed. All units are done and verified. M5-13 found 1 High and 1 Medium finding, and the fix round closed them. M5-16 (on-device reader, D33) was added later and is done. The scan overlay and the model choice (O10) were never run on a GPU.
+
 ## 4. Parallel work and critical path in M0 and M1
 
 Dashed boxes show units that run in parallel. The red path is the critical path.

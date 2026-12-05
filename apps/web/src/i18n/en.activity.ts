@@ -28,6 +28,7 @@ export const activity = {
     memberUpdated: (who: string, name: string) => `${who} updated ${name}`,
     memberPeriod: (who: string, name: string) => `${who} changed the dates of ${name}`,
     memberArchived: (who: string, name: string) => `${who} archived ${name}`,
+    memberRestored: (who: string, name: string) => `${who} restored ${name}`,
     expenseAdded: (who: string, title: string) => `${who} added ${title}`,
     expensePosted: (who: string, title: string) => `${who} posted ${title}`,
     expenseEdited: (who: string, title: string) => `${who} edited ${title}`,

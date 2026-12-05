@@ -70,7 +70,7 @@ async function expectGone(db: BalanceDb, groupId: string): Promise<void> {
   expect(await db.outbox.where('group_id').equals(groupId).count()).toBe(0);
   expect(await db.attachments.where('group_id').equals(groupId).count()).toBe(0);
   expect(await db.blobs.where('group_id').equals(groupId).count()).toBe(0);
-  expect(await db.members.where('group_id').equals(groupId).count()).toBe(0);
+  expect(await db.conflicts.where('group_id').equals(groupId).count()).toBe(0);
   expect(await db.meta.get(`${LOCK_NAME_PREFIX}${groupId}`)).toBeUndefined();
   expect(loadLastCurrency(groupId)).toBeNull();
   expect((await db.meta.get(DELETED_NOTICE_KEY))?.value).toBe(true);

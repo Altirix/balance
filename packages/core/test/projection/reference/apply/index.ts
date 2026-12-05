@@ -66,6 +66,7 @@ function dispatch(state: ProjectionState, event: AppliedEvent): ProjectionState 
     case 'member.updated':
     case 'member.period_changed':
     case 'member.archived':
+    case 'member.restored':
       return applyMemberEvent(state, event);
     case 'expense.created':
     case 'expense.updated':
