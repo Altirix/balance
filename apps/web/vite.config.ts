@@ -10,11 +10,11 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     rollupOptions: {
-      // `@balance/core` and `@balance/schema` are pure libraries (no registration at import time)
-      // but do not declare `sideEffects: false`, so unused modules such as the import and receipt
+      // `@balance/core` is a pure library (no registration at import time)
+      // but does not declare `sideEffects: false`, so unused modules such as the import and receipt
       // readers would stay in the first load. Say so here; this is the config, not the packages.
       treeshake: {
-        moduleSideEffects: (id) => !/[\\/]packages[\\/](core|schema)[\\/]src[\\/]/.test(id),
+        moduleSideEffects: (id) => !/[\\/]packages[\\/]core[\\/]src[\\/]/.test(id),
       },
     },
   },

@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M5 closed. The M5 security review is done and every finding is fixed or accepted. No milestone is in flight.
+Last update: 2026-12-05, open item round after M5 verified. No milestone and no agent is in flight.
 
 ## 1. Where the work is
 
@@ -25,7 +25,7 @@ flowchart LR
 
 ## 2. Unit status
 
-M2, M3, M4, and M5 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; S7 and S9 are fixed too. The M4 review (`docs/reviews/m4-13-security-review.md`) has its High and Medium findings fixed; T17 has a look-alike name warning, T4 and T16 are accepted.
+M2, M3, M4, and M5 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding. S7 and S9 are fixed too. The M4 review (`docs/reviews/m4-13-security-review.md`) has its High and Medium findings fixed; T17 has a look-alike name warning, T4 and T16 are accepted.
 
 ### M3 Travel
 
@@ -129,7 +129,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-05, M5 close: 3305 unit tests in 238 files; 40 of 40 end-to-end with `--workers=1`. |
+| Last full green run | 2026-12-05, open item round: 3370 unit tests in 242 files; 41 of 41 end-to-end with `--workers=1`. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -155,6 +155,7 @@ M5 (receipt scan) is closed. No milestone is planned after it. Ask the owner wha
 | Archive a member | A member can be archived with a balance that is not 0: the confirm step warns only. "You cannot archive yourself" is a rule of the screen, not of core. | Product owner |
 | Outlier and look-alike limits | A receipt with one line gets no outlier warning. Members added by hand get no look-alike check. | Accepted |
 | First deploy | `deploy/README.md` has a 13-step "First deploy checklist". No step was run by the project. | Owner |
+| Bundle size | First load is 923 kB (282 kB gzip) after route splitting. Lazy chunks are in the precache and are also fetched when the page is idle. A smaller first load needs lazy loading of screens now in it. | Later |
 | Staged photos before the U5 fix | A batch that already holds staged `attachment.added` events can still commit them. No such data exists in a new deploy. | Accepted |
 | Real receipts | The on-device reader and the parser were tested on drawn and synthetic receipts only. The shop name merge seen in the test is fixed. | Owner: try real receipts |
 | Instance caps | Events and files now have separate 10 GiB caps. Set both below the disk size. | Operator note |

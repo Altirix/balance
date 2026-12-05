@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -62,7 +62,9 @@ describe('app shell', () => {
     ];
     for (const [linkName, heading] of targets) {
       await userEvent.click(within(nav).getByRole('link', { name: linkName }));
-      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: heading })).toBeVisible(),
+      );
       expect(within(nav).getByRole('link', { name: linkName })).toHaveAttribute(
         'aria-current',
         'page',

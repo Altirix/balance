@@ -116,3 +116,18 @@ class ErrorCatcher extends Component<{ children: ReactNode }, { message: string 
     return this.state.message ? <p>caught: {this.state.message}</p> : this.props.children;
   }
 }
+
+describe('preloadScreens', () => {
+  it('loads every lazy screen and ignores a failed one', async () => {
+    const ok = vi.fn(() => Promise.resolve({ default: Hello }));
+    const bad = vi.fn(() => Promise.reject(new Error('offline')));
+    // A fresh module, so screens registered by other tests in this file are not in the list.
+    vi.resetModules();
+    const fresh = await import('../src/app/lazy');
+    fresh.lazyScreen(ok);
+    fresh.lazyScreen(bad);
+    await expect(fresh.preloadScreens()).resolves.toBeUndefined();
+    expect(ok).toHaveBeenCalled();
+    expect(bad).toHaveBeenCalled();
+  });
+});

@@ -225,15 +225,13 @@ describe('schema version 5 (projection stores dropped)', () => {
     await v4.table('fx_rates').put({ date: '2026-01-02', quote: 'GBP', base: 'EUR', rate: '0.85' });
     await v4.table('conflicts').put({ event_id: 'e1', group_id: GROUP, seen: 0, data: null });
     await v4.table('members').put({ id: 'm1', group_id: GROUP, data: null });
-    await v4
-      .table('expenses')
-      .put({
-        id: 'x1',
-        group_id: GROUP,
-        expense_date: '2026-01-02',
-        category_id: null,
-        data: null,
-      });
+    await v4.table('expenses').put({
+      id: 'x1',
+      group_id: GROUP,
+      expense_date: '2026-01-02',
+      category_id: null,
+      data: null,
+    });
     v4.close();
 
     await db.open();
