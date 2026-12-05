@@ -303,6 +303,7 @@ sequenceDiagram
 | Immutability | A database trigger refuses `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. Only a group purge deletes. |
 | State cache | The loader keeps folded states in memory, bounded by groups and bytes. A cold fold reads pages. |
 | Photo limit | `attachments/presence.ts`: an owner with `MAX_ATTACHMENTS_PER_OWNER` (5) live photos refuses a sixth with `ATTACHMENT_LIMIT`. A rollback that restores a photo counts too. It is an API rule, not a fold rule, so old logs still fold. |
+| Category limit | `categories/limit.ts`: a group with `MAX_CUSTOM_CATEGORIES` (30) categories that are not archived refuses a `category.created` with `CATEGORY_LIMIT`. A rollback that brings an archived category back counts too. Events of an import batch are not counted. It is an API rule, not a fold rule, so old logs still fold. |
 | File check | An `attachment.added` needs a ledger row with the same id and SHA-256. Else `ATTACHMENT_MISSING` (section 9). |
 | Rate claims | A member event that claims a `provider` rate must match the final server rate. Else `RATE_MISMATCH` or `RATE_UNAVAILABLE` ([04 Algorithms](04-algorithms.md) section 4.7). |
 | Import batches | A batch may span several pushes, `import.committed` last ([03 Data model](03-data-model.md) section 5b). A refused commit is remembered until the head moves. |
@@ -375,7 +376,7 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 
 The device id travels in the event envelope (`device_id`) and in the unlock, PIN, and link bodies. CORS allows an `X-Device-Id` header, but the client does not send it.
 
-There is no server export route. CSV, print summary, and JSON export are all made on the device.
+There is no server export route. CSV, print summary, and JSON export are all made on the device. The CSV files are expenses and payments, balances, and budgets. The print summary has a Budgets table.
 
 ### 5.7 Answers and error codes
 
@@ -393,7 +394,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | Push error codes (`PUSH_ERROR_CODES` in `packages/schema/src/sync.ts`) | Source |
 |---|---|
 | `WRONG_GROUP`, `GROUP_NOT_CREATED`, `SEQ_GAP`, `OPTIMISTIC_STATE`, `UNKNOWN_ENTITY`, `ENTITY_EXISTS`, `ENTITY_DELETED`, `VERSION_MISMATCH`, `UNKNOWN_REFERENCE`, `ROLLBACK_TARGET_INVALID`, `BATCH_INVALID`, `BATCH_SIZE_LIMIT`, `INVARIANT_VIOLATION` | The fold (`ProjectionError`) |
-| `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE` | The API |
+| `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `CATEGORY_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE` | The API |
 
 | Answer | Meaning | Client action |
 |---|---|---|
@@ -420,6 +421,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 |---|---|---|
 | `ATTACHMENT_MISSING` | The server has no file for an `attachment.added` | The upload queue uploads again, then resends the same event (section 9) |
 | `ATTACHMENT_LIMIT` | Owner already holds 5 live photos | Tell the member. The orphan file is cleaned up later. |
+| `CATEGORY_LIMIT` | The group already has 30 custom categories that are not archived | Tell the member. Archive a category first. The categories screen stops at 30, so this is rare. |
 | `RATE_MISMATCH`, `RATE_UNAVAILABLE` | Provider rate claim does not match the server table, or the table has no final rate yet | Drop a `*.rate_confirmed` and plan again after the next refresh. For an edit, the member picks a manual rate. |
 | `BATCH_OPEN_LIMIT` | `quota.maxOpenBatchesPerGroup` open import batches | Finish or roll back an open import |
 | `BATCH_SIZE_LIMIT`, `BATCH_INVALID` | Import batch breaks a rule: count, bytes, sender, content, closed | Close with `batch.rolled_back` and plan again |
@@ -1117,7 +1119,7 @@ Budgets are token buckets in memory. They reset on restart. The client IP comes 
 | `MIN_PIN_LENGTH`, `MAX_PIN_LENGTH` | 6, 12 |
 | `MAX_GROUP_NAME_LENGTH`, `MAX_MEMBER_NAME_LENGTH`, `MAX_TITLE_LENGTH`, `MAX_NOTE_LENGTH` | 100, 100, 200, 2000 |
 | `MAX_CATEGORY_NAME_LENGTH`, `MAX_CATEGORY_ICON_LENGTH` | 60, 32 |
-| `MAX_CUSTOM_CATEGORIES` | 30 custom categories that are not archived. The categories screen stops there. The fold does not check it. |
+| `MAX_CUSTOM_CATEGORIES` | 30 custom categories that are not archived. The categories screen stops there, and the server refuses a 31st with `CATEGORY_LIMIT`. The fold does not check it. |
 | `MAX_RECEIPT_ITEMS`, `MAX_RECEIPT_ASSIGNEE_ENTRIES` | 200 lines, 2,000 member entries (`RECEIPT_TOO_LARGE`) |
 | `MAX_ITEM_ASSIGNMENTS_PER_EVENT` | 400 |
 | `MAX_RECURRING_CATCH_UP` | 400 runs per bill per tick |

@@ -110,6 +110,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
 
   // Ana archives Pets. Vet keeps it; the expense form no longer offers it.
   await openCategories(a.page);
+  await a.page.getByRole('button', { name: 'Edit Pets' }).click();
   await a.page.getByRole('button', { name: 'Archive Pets' }).click();
   await a.page.getByRole('button', { name: 'Archive category' }).click();
   await expect(a.page.getByText('The category Pets was archived.')).toBeVisible();

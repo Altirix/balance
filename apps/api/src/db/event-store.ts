@@ -25,6 +25,7 @@ import {
   type ClientEvent,
   type PushErrorCode,
 } from '@balance/schema';
+import { CATEGORY_LIMIT_REASON, customCategoryLimitReached } from '../categories/limit';
 import {
   ATTACHMENT_IN_BATCH_REASON,
   ATTACHMENT_LIMIT_REASON,
@@ -595,6 +596,11 @@ export async function appendInTransaction(
     if (ownerPhotoLimitReached(builder.state, e)) {
       failed = true;
       results.push(failure(e.id, 'invalid', 'ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON));
+      continue;
+    }
+    if (customCategoryLimitReached(builder.state, e)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'CATEGORY_LIMIT', CATEGORY_LIMIT_REASON));
       continue;
     }
     if (opensBatchOverLimit(builder.state, e, maxOpenBatches, staleBefore)) {

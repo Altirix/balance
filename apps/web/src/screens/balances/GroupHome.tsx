@@ -90,7 +90,6 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
     <section aria-labelledby="screen-title" className="balances">
       <header className="balances__top">
         <div className="balances__top-text">
-          <p className="balances__group">{group.name}</p>
           <h1 id="screen-title" className="balances__title">
             {t.screens.groupHome.title}
           </h1>

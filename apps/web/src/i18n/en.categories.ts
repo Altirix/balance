@@ -22,7 +22,7 @@ export const categories = {
   save: 'Save category',
   cancel: 'Cancel',
   edit: (name: string) => `Edit ${name}`,
-  editShort: 'Edit',
+  manage: 'Manage this category',
   archive: (name: string) => `Archive ${name}`,
   archiveShort: 'Archive',
   confirmArchive: (name: string) =>

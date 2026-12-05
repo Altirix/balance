@@ -5,9 +5,21 @@ import { defineConfig } from '@playwright/test';
  * real API on PGlite plus a static server on random ports. Tests make their own browser
  * contexts (support/devices.ts), so no `baseURL` is set here.
  */
+
+/**
+ * Specs that set or read the fake scan runtime of the harness. That fake is one shared state
+ * for the whole run, so these specs must never run at the same time as each other. They get
+ * their own project with one worker. Every other spec runs in parallel.
+ */
+const SCAN_SPECS = /\/(27|28|29|32|33|34|35)-[^/]+\.spec\.ts$/;
+
 export default defineConfig({
   testDir: 'specs',
   testMatch: '*.spec.ts',
+  projects: [
+    { name: 'main', testIgnore: SCAN_SPECS },
+    { name: 'scan', testMatch: SCAN_SPECS, fullyParallel: false, workers: 1 },
+  ],
   globalSetup: './harness/global-setup.ts',
   timeout: 90_000,
   expect: { timeout: 15_000 },

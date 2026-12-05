@@ -18,3 +18,10 @@ export function wholeMonthOf(range: SummaryRange): string | null {
   if (from.slice(8) !== '01' || Number(to.slice(8)) !== lastDay(year, month)) return null;
   return from.slice(0, 7);
 }
+
+/** The whole calendar month `YYYY-MM` as a summary range, from its first to its last day. */
+export function monthRange(month: string): SummaryRange {
+  const year = Number(month.slice(0, 4));
+  const mon = Number(month.slice(5, 7));
+  return { from: `${month}-01`, to: `${month}-${String(lastDay(year, mon)).padStart(2, '0')}` };
+}

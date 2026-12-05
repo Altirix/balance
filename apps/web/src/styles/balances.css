@@ -16,16 +16,6 @@
   min-width: 0;
 }
 
-.balances__group {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  /* A long group name is cut with an ellipsis; the Share link button never wraps. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .balances__share {
   flex: none;
   white-space: nowrap;

@@ -74,9 +74,12 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
         </time>
       </div>
 
-      {preview !== null || showUndo ? (
+      {preview !== null || showUndo || entry.amount !== null ? (
         <div className="activity-entry__row">
           <span className="activity-entry__preview">{preview}</span>
+          {entry.amount !== null ? (
+            <span className="activity-entry__amount">{entry.amount}</span>
+          ) : null}
           {entry.undo?.kind === 'available' && onUndo !== undefined ? (
             <button
               type="button"

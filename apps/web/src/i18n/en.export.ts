@@ -24,6 +24,16 @@ export const exportData = {
       owes: 'Owes',
       settled: 'Settled',
     },
+    budgets: {
+      scope: 'Budget for',
+      amount: (currency: string) => `Budget per month (${currency})`,
+      month: 'Month',
+      spent: (currency: string) => `Spent (${currency})`,
+      left: (currency: string) => `Left (${currency})`,
+      status: 'Status',
+      within: 'Within budget',
+      over: 'Over budget',
+    },
   },
   print: {
     title: 'Group summary',
@@ -58,6 +68,14 @@ export const exportData = {
     totalRow: 'Total',
     refund: 'Refund',
     provisional: 'Provisional rate',
+    budgetsTitle: 'Budgets',
+    budgetsNote: (month: string) => `Spending is counted for ${month}.`,
+    budgetsNeedMonth:
+      'The budgets are monthly. Spent and left show when the period is one whole month.',
+    columnBudgetFor: 'Budget for',
+    columnBudget: 'Budget per month',
+    columnSpent: 'Spent',
+    columnLeft: 'Left',
   },
   screen: {
     title: 'Export and import',
@@ -65,9 +83,10 @@ export const exportData = {
     intro: 'Take your data out of Balance. Every file is made on this device. Nothing is sent.',
     csvTitle: 'Spreadsheet (CSV)',
     csvAbout:
-      'One row for each expense and payment, with one column for each member. Deleted entries are left out.',
+      'One row for each expense and payment, with one column for each member. Deleted entries are left out. The budgets file has one row for each monthly budget, with the spending of this month.',
     csvExpenses: 'Download expenses and payments',
     csvBalances: 'Download balances',
+    csvBudgets: 'Download budgets',
     pdfTitle: 'Summary for print (PDF)',
     pdfAbout:
       'A page with balances, suggested transfers, expenses, and totals by category. Your browser prints it. Choose "Save as PDF" there.',

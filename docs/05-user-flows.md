@@ -462,8 +462,8 @@ flowchart TD
 
 | Output | Where | What it holds |
 |---|---|---|
-| CSV | Settings, Export and import | One file for expenses and payments, one for balances. One column for each member. |
-| PDF | Settings, Export and import, Open the summary | A print page. The browser prints it. Choose "Save as PDF". |
+| CSV | Settings, Export and import | One file for expenses and payments, one for balances, one for budgets. The first has one column for each member. The budgets file has one row for each monthly budget, with the spent and left amounts of the month that holds today. |
+| PDF | Settings, Export and import, Open the summary | A print page with balances, transfers, expenses, budgets, and totals by category. The Budgets table compares spending with each budget when the period is one whole month. Else it lists the budget amounts. The browser prints it. Choose "Save as PDF". |
 | JSON | Settings, Export and import | Full history, no link, no PIN, no device data. Photos are not in it, only their details. |
 
 Restore always makes a new group. The old group does not change. Photos are not restored. Every file is made on the device and nothing is sent.

@@ -186,6 +186,7 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
         ? s.notes.filter((n): n is ReviewNote => NOTES.includes(n as ReviewNote))
         : [],
       suggestServer: s.suggestServer === true,
+      readerNotes: Array.isArray(s.readerNotes) ? s.readerNotes.filter(isText) : [],
       merge: mergeOf(s.merge),
       serverPhotos: wholeOrNull(s.serverPhotos) ?? 0,
       // The photo is not kept with the draft, so the choice is off after a reload.

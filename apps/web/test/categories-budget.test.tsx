@@ -140,6 +140,7 @@ describe('categories screen', () => {
     expect(await screen.findByRole('radio', { name: 'Animals' })).toBeInTheDocument();
 
     await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('button', { name: c.edit('Animals') }));
     await userEvent.click(await screen.findByRole('button', { name: c.archive('Animals') }));
     await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
     expect(await screen.findByText(c.archived('Animals'))).toBeInTheDocument();

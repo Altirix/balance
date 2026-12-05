@@ -37,7 +37,8 @@ export type PushStatus = z.infer<typeof PushStatus>;
  * `MAX_IMPORT_BATCH_EVENTS` events); the API adds `ID_REUSE`, `AUTHOR_NOT_MEMBER`,
  * `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING` (an `attachment.added` whose file the server
  * does not hold), `ATTACHMENT_LIMIT` (an `attachment.added` for an expense or settlement that
- * already holds `MAX_ATTACHMENTS_PER_OWNER` photos), `BATCH_OPEN_LIMIT` (the group has `quota.maxOpenBatchesPerGroup` open import
+ * already holds `MAX_ATTACHMENTS_PER_OWNER` photos), `CATEGORY_LIMIT` (a `category.created`
+ * for a group that already has `MAX_CUSTOM_CATEGORIES` categories that are not archived), `BATCH_OPEN_LIMIT` (the group has `quota.maxOpenBatchesPerGroup` open import
  * batches), `RATE_MISMATCH` (a provider rate that is not the rate of the server table), and
  * `RATE_UNAVAILABLE` (a provider rate that the server table cannot give yet).
  */
@@ -61,6 +62,7 @@ export const PUSH_ERROR_CODES = [
   'ABORTED',
   'ATTACHMENT_MISSING',
   'ATTACHMENT_LIMIT',
+  'CATEGORY_LIMIT',
   'BATCH_OPEN_LIMIT',
   'RATE_MISMATCH',
   'RATE_UNAVAILABLE',

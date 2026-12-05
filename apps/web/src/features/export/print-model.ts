@@ -10,6 +10,7 @@ import { categoryDisplay } from '../expenses/view';
 import { formatAmount } from '../currency/format';
 import { formatSigned } from '../settlements/money';
 import { formatPercent } from '../summary';
+import { budgetRows } from './budgets';
 import { PAYER_SEPARATOR } from './constants';
 import { columnMembers } from './members';
 
@@ -54,6 +55,23 @@ export interface PrintCategory {
   readonly percentText: string;
 }
 
+/** One row of the budget table. Spent and status are null when the period is not one month. */
+export interface PrintBudget {
+  readonly name: string;
+  readonly amountText: string;
+  readonly spentText: string | null;
+  /** "£20.00 left", "Over budget by £10.00", or "Budget used up exactly". */
+  readonly statusText: string | null;
+  readonly over: boolean;
+}
+
+/** Budgets of the period for the print view. Empty `rows` when the group has no budget. */
+export interface PrintBudgets {
+  /** Note under the table: which month is counted, or why there is no spending. */
+  readonly noteText: string;
+  readonly rows: readonly PrintBudget[];
+}
+
 /** Everything the print view shows, as text and numbers. Built from the state, with no side effect. */
 export interface PrintModel {
   readonly groupName: string;
@@ -64,6 +82,7 @@ export interface PrintModel {
   readonly transfers: readonly PrintTransfer[];
   readonly expenses: readonly PrintExpense[];
   readonly categories: readonly PrintCategory[];
+  readonly budgets: PrintBudgets;
   readonly totalText: string;
   readonly expenseCount: number;
 }
@@ -144,6 +163,26 @@ export function buildPrintModel(
     percentText: c.percent > 0 ? formatPercent(c.percent) : '',
   }));
 
+  const budget = budgetRows(state, range);
+  const statusOf = (remaining: number | null): string | null =>
+    remaining === null
+      ? null
+      : remaining < 0
+        ? t.budget.over(formatAmount(-remaining, currency))
+        : remaining === 0
+          ? t.budget.exact
+          : t.budget.left(formatAmount(remaining, currency));
+  const budgets: PrintBudgets = {
+    noteText: budget.month === null ? s.budgetsNeedMonth : s.budgetsNote(budget.month),
+    rows: budget.rows.map((row) => ({
+      name: row.name,
+      amountText: formatAmount(row.amount, currency),
+      spentText: row.spent === null ? null : formatAmount(row.spent, currency),
+      statusText: statusOf(row.remaining),
+      over: row.over,
+    })),
+  };
+
   return {
     groupName: state.group?.data.name ?? '',
     currency,
@@ -156,6 +195,7 @@ export function buildPrintModel(
     transfers,
     expenses,
     categories,
+    budgets,
     totalText: formatAmount(summary.total, currency),
     expenseCount: summary.count,
   };

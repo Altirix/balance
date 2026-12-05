@@ -11,6 +11,7 @@ import {
   PRINT_PATH,
   PRINT_QUERY,
   buildBalancesCsv,
+  buildBudgetsCsv,
   buildExpensesCsv,
   buildExportFile,
   downloadText,
@@ -104,6 +105,13 @@ export function Export() {
             onClick={() => run(() => buildBalancesCsv(ctx.state).text, 'balances', 'csv')}
           >
             {s.csvBalances}
+          </button>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => run(() => buildBudgetsCsv(ctx.state, today).text, 'budgets', 'csv')}
+          >
+            {s.csvBudgets}
           </button>
         </div>
       </section>

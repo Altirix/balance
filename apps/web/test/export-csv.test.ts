@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CSV_BOM,
   buildBalancesCsv,
+  buildBudgetsCsv,
   buildCsv,
   buildExpensesCsv,
   csvField,
@@ -11,7 +12,7 @@ import {
   fileNamePart,
   guardText,
 } from '../src/features/export';
-import { LogMaker } from './export-support';
+import { LogMaker, budgetLog } from './export-support';
 
 /** Reads RFC 4180 text back into rows, so a test sees exactly what a spreadsheet would. */
 function parseCsv(text: string): string[][] {
@@ -346,5 +347,27 @@ describe('balances CSV', () => {
     log.add(left, 'member.archived', 'member', { reason: 'manual' });
     const rows = parseCsv(buildBalancesCsv(log.state).text);
     expect(rows.map((r) => r[0])).toEqual(['Member', 'Ana']);
+  });
+});
+
+describe('budgets CSV', () => {
+  it('lists each budget with the spending of the month that holds today', () => {
+    const { log } = budgetLog();
+    const rows = parseCsv(buildBudgetsCsv(log.state, '2026-03-20').text);
+    expect(rows).toEqual([
+      ['Budget for', 'Budget per month (GBP)', 'Month', 'Spent (GBP)', 'Left (GBP)', 'Status'],
+      ['Whole group', '60.00', '2026-03', '70.00', '-10.00', 'Over budget'],
+      ['Food', '50.00', '2026-03', '40.00', '10.00', 'Within budget'],
+    ]);
+  });
+
+  it('shows no spending for a month with no expense, and only a header with no budget', () => {
+    const { log } = budgetLog();
+    const quiet = parseCsv(buildBudgetsCsv(log.state, '2026-05-01').text);
+    expect(quiet[1]).toEqual(['Whole group', '60.00', '2026-05', '0.00', '60.00', 'Within budget']);
+    const none = new LogMaker();
+    none.group('Empty');
+    none.member('Ana');
+    expect(parseCsv(buildBudgetsCsv(none.state, '2026-05-01').text)).toHaveLength(1);
   });
 });
