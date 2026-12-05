@@ -1,0 +1,8 @@
+Who paid,Amount,Currency,For whom,Split amounts,Purpose,Category,Date & time,Type
+Ana,30.00,GBP,Ben;Cleo,15.00;15.00,Lunch,,2026-05-01 12:00:00,expense
+Ben,15.00,GBP,Ana,15.00,Ben pays Ana,,2026-05-02 12:00:00,transfer
+Cleo,10.00,GBP,Ana,,Part payment,,2026-05-03 12:00:00,transfer
+Ana,5.00,GBP,Ana,5.00,To herself,,2026-05-04,transfer
+Cleo,6.00,GBP,Ana;Ben,3.00;3.00,Transfer to two,,2026-05-05,transfer
+Ben,4.00,GBP,Cleo,4.50,Split differs,,2026-05-06,transfer
+Ben,-2.00,GBP,Cleo,-2.00,Negative transfer,,2026-05-07,transfer

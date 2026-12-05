@@ -1,0 +1,5 @@
+Who paid,Amount,Currency,For whom,Split amounts,Purpose,Category,Date & time,Type
+Ana,90.00,GBP,Ana;Ben;Cleo,30.00;30.00;30.00,Hotel,🏨,2026-06-01,expense
+Ana,30.00,GBP,Ana;Ben;Cleo,10.00;10.00;10.00,Deposit back,,2026-06-02,income
+Ben,-6.00,GBP,Ana;Ben;Cleo,,Refund,,2026-06-03,expense
+Cleo,-9.00,GBP,Ana;Ben;Cleo,,Negative income,,2026-06-04,income

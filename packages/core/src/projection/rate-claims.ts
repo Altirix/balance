@@ -142,10 +142,7 @@ export function providerRateClaim(
  * The table must hold the days from `date - FX_LOOKBACK_DAYS` to the first day on or after
  * `date` that publishes both currencies. Pure; never throws for a bad rate or table value.
  */
-export function checkProviderRate(
-  claim: ProviderRateClaim,
-  table: RateTable,
-): ProviderRateVerdict {
+export function checkProviderRate(claim: ProviderRateClaim, table: RateTable): ProviderRateVerdict {
   let lock;
   try {
     lock = lockRate({ table, expenseDate: claim.date, from: claim.from, to: claim.to });

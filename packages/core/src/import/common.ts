@@ -13,12 +13,7 @@ import { compareMemberIds } from '../money/allocate';
 import { isCurrencyCode } from '../money/currency';
 import { computeShares } from '../split/compute';
 import { issue, type BlockerCode, type ImportIssue, type WarningCode } from './issues';
-import type {
-  ExistingMember,
-  MemberMapping,
-  PlannedMember,
-  SplitwiseImportOptions,
-} from './plan';
+import type { ExistingMember, MemberMapping, PlannedMember, SplitwiseImportOptions } from './plan';
 import type { SplitwiseMember } from './splitwise';
 
 /**
@@ -152,7 +147,12 @@ export function planMembers(
       }
       if (clean.shortened) {
         warnings.push(
-          issue('NAME_SHORTENED', 'A member name was shortened to the length limit', null, m.column),
+          issue(
+            'NAME_SHORTENED',
+            'A member name was shortened to the length limit',
+            null,
+            m.column,
+          ),
         );
       }
       const key = normalName(clean.text);

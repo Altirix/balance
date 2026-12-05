@@ -1,17 +1,37 @@
-# Balance self-host stack: database, object storage, and the recurring bill worker.
-# Later phases add the api, web, caddy and scan services.
+# Balance self-host stack: database, object storage, API, recurring bill worker, and the web edge.
+# Later phases add the scan service.
 # All settings come from the env files in ../config. No secrets here.
+#
+# This file and deploy/Dockerfile were written on a machine with no Docker daemon. The images were
+# never built and the stack was never started. See deploy/README.md.
+#
+# Networks: "edge" holds Caddy and the API. "backend" holds everything but Caddy. Only Caddy
+# publishes ports. Postgres, MinIO, and the API have none.
+
+name: balance
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
 
 services:
   # Stops the stack when an env file still holds a placeholder password (F10). It exits at once.
   # For local work only, run with BALANCE_ENV=development to skip the check.
   preflight:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     env_file:
       - ../config/postgres.env
       - ../config/minio.env
     environment:
       BALANCE_ENV: ${BALANCE_ENV:-production}
+    network_mode: none
     restart: 'no'
     entrypoint: ['sh', '-c']
     command:
@@ -22,57 +42,122 @@ services:
         esac
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     env_file: ../config/postgres.env
     restart: unless-stopped
+    networks: [backend]
     depends_on:
       preflight:
         condition: service_completed_successfully
     volumes:
       - pgdata:/var/lib/postgresql/data
-    ports:
-      - '127.0.0.1:5432:5432'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # F9 open item: this tag has no digest yet. See "Update the pinned images" in deploy/README.md.
   minio:
-    image: minio/minio
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
     command: server /data --console-address ":9001"
     env_file: ../config/minio.env
     restart: unless-stopped
+    networks: [backend]
     depends_on:
       preflight:
         condition: service_completed_successfully
     volumes:
       - miniodata:/data
-    ports:
-      - '127.0.0.1:9000:9000'
-      - '127.0.0.1:9001:9001'
     healthcheck:
       test: ['CMD', 'mc', 'ready', 'local']
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # Runs once and exits. It applies the database migrations before the API and the worker start,
+  # so two API replicas never migrate at the same time. The API and the worker still run the same
+  # (idempotent) migration at their start, and find nothing left to do.
+  migrate:
+    image: balance-api:${BALANCE_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    env_file: ../config/api.env
+    environment:
+      LIMITS_FILE: /etc/balance/limits.json
+    command: ['node', '--import', 'tsx', 'src/db/migrate.ts']
+    restart: 'no'
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks: [backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../config/limits.json:/etc/balance/limits.json:ro
+
+  # The HTTP API. No published port: Caddy reaches it as api:8787 (config/api.env, API_PORT).
+  # The API makes the private attachment bucket at start when it is missing (no extra step).
+  api:
+    <<: *hardened
+    image: balance-api:${BALANCE_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    env_file: ../config/api.env
+    environment:
+      LIMITS_FILE: /etc/balance/limits.json
+    networks: [backend, edge]
+    stop_grace_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    volumes:
+      - ../config/limits.json:/etc/balance/limits.json:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:' + (process.env.API_PORT || 8787) + '/v1/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   # Recurring bill worker (D18). Posts due bills as author "system" through the API append path.
   # It also fetches exchange rates (D12) and deletes orphan attachment files in object storage
   # (M3-09), with the OBJECT_STORAGE_* settings of config/worker.env (copy them from api.env).
-  # Runs the source of this checkout: run `pnpm install` in the repository root first.
   # No port. Health: the file it writes after each tick must be younger than two ticks.
   worker:
-    image: node:22-alpine
-    working_dir: /app
+    <<: *hardened
+    image: balance-worker:${BALANCE_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: worker
     env_file: ../config/worker.env
     environment:
-      LIMITS_FILE: /app/config/limits.json
+      LIMITS_FILE: /etc/balance/limits.json
       WORKER_HEALTH_FILE: /tmp/balance-worker-alive
-    command: ['node', '--import', 'tsx', 'apps/worker/src/main.ts']
-    restart: unless-stopped
+    networks: [backend]
     stop_grace_period: 40s
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       # Start order only. A store that is down never stops the bills: the clean up logs a code
@@ -80,7 +165,7 @@ services:
       minio:
         condition: service_started
     volumes:
-      - ..:/app:ro
+      - ../config/limits.json:/etc/balance/limits.json:ro
     healthcheck:
       test: ['CMD-SHELL', 'test -n "$$(find /tmp/balance-worker-alive -mmin -35 2>/dev/null)"']
       interval: 60s
@@ -88,6 +173,49 @@ services:
       retries: 3
       start_period: 120s
 
+  # Caddy: TLS, the built web app, and the /v1 proxy to the API (config/Caddyfile).
+  # The only service with published ports. 443/udp is HTTP/3.
+  web:
+    image: balance-web:${BALANCE_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    env_file: ../config/web.env
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      # Certificates and the ACME account. Back this volume up.
+      - caddydata:/data
+      - caddyconfig:/config
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  edge:
+  backend:
+
 volumes:
   pgdata:
   miniodata:
+  caddydata:
+  caddyconfig:

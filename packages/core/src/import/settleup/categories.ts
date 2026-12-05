@@ -126,7 +126,10 @@ export function settleUpCategoryId(cell: string): SeedCategoryId {
   const first = Array.from(bare)[0] ?? '';
   const lead = SETTLEUP_EMOJI.get(first);
   if (lead !== undefined) return lead;
-  const word = bare.replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
+  const word = bare
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .trim()
+    .toLowerCase();
   return SETTLEUP_WORDS.get(word) ?? splitwiseCategoryId(word);
 }
 

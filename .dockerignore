@@ -1,0 +1,22 @@
+# Docker build context for deploy/Dockerfile. The context is the repository root.
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+**/.DS_Store
+.env
+*.local
+config/*.env
+docs
+README.md
+LICENSE
+deploy
+# Tests and tools are not in the images. Their package.json files stay: pnpm checks the lockfile
+# against every workspace package.
+tests/**
+!tests/*/package.json
+tools/**
+!tools/*/package.json
+apps/*/test
+packages/*/test

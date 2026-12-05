@@ -1,0 +1,12 @@
+Who paid,Amount,Currency,For whom,Purpose,Category,Date & time
+Ana,10.00,GBP,Ana;Ben,Burger,🍔,2026-08-01
+Ana,10.00,GBP,Ana;Ben,Beer,🍺,2026-08-02
+Ana,10.00,GBP,Ana;Ben,Flight,✈️,2026-08-03
+Ana,10.00,GBP,Ana;Ben,Hotel,🏨,2026-08-04
+Ana,10.00,GBP,Ana;Ben,Petrol,⛽,2026-08-05
+Ana,10.00,GBP,Ana;Ben,Present,🎁,2026-08-06
+Ana,10.00,GBP,Ana;Ben,Lunch,🍔 Food,2026-08-07
+Ana,10.00,GBP,Ana;Ben,Shop,Groceries,2026-08-08
+Ana,10.00,GBP,Ana;Ben,Nothing,,2026-08-09
+Ana,10.00,GBP,Ana;Ben,Unicorn,🦄,2026-08-10
+Ana,10.00,GBP,Ana;Ben,Shirt,👕🏽,2026-08-11

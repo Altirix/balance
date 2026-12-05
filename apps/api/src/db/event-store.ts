@@ -21,11 +21,7 @@ import { ATTACHMENT_MISSING_REASON, missingAttachmentEvents } from '../attachmen
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
-import {
-  RATE_MISMATCH_REASON,
-  RATE_UNAVAILABLE_REASON,
-  ServerRateCheck,
-} from '../sync/rate-check';
+import { RATE_MISMATCH_REASON, RATE_UNAVAILABLE_REASON, ServerRateCheck } from '../sync/rate-check';
 import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
 import {
@@ -364,7 +360,8 @@ export async function appendInTransaction(
   // Provider rate claims of members are checked against the server rate table (S3). The worker
   // locks its rates from the same table, so its posts are not checked again.
   const rateCheck = options.caller.kind === 'client' ? new ServerRateCheck(tx) : null;
-  const maxOpenBatches = options.quota?.maxOpenBatchesPerGroup ?? DEFAULT_MAX_OPEN_BATCHES_PER_GROUP;
+  const maxOpenBatches =
+    options.quota?.maxOpenBatchesPerGroup ?? DEFAULT_MAX_OPEN_BATCHES_PER_GROUP;
 
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   // One working copy for the whole push (security review F2): `applyEvent` per event would copy
