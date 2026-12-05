@@ -3,6 +3,7 @@ import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_ITEM_QUANTITY,
   MAX_RECEIPT_ITEMS,
+  MAX_RECEIPT_TAX_GROUPS,
   normalizeLabel,
   type CategoryId,
   type Item,
@@ -19,6 +20,14 @@ import { SplitError } from '../split/errors';
 import type { ItemSplitInputs } from '../split/item';
 import { deriveReceiptShares } from './assign';
 import { ReceiptError } from './errors';
+import {
+  attachCoupon,
+  groupTaxAmount,
+  inferTaxCodes,
+  inferTaxMode,
+  normalizeTaxCode,
+  normalizeTaxRate,
+} from './tax';
 
 /**
  * One line of a scan draft, as the scan step gives it. `line_minor` is the price of the
@@ -28,6 +37,19 @@ export interface ReceiptScanItem {
   readonly name: string;
   readonly quantity?: number | null;
   readonly line_minor: number;
+  /** Tax code printed on the line. Cleaned with `normalizeTaxCode`; unknown codes are dropped. */
+  readonly tax_code?: string | null;
+  /** Coupons printed under the line, positive. The line then costs `line_minor - coupon_minor`. */
+  readonly coupon_minor?: number | null;
+}
+
+/** One printed tax summary row (`ScanDraftTaxGroup` fits). */
+export interface ReceiptScanTaxGroup {
+  readonly code: string;
+  /** Percent text such as `20` or `8.875`. */
+  readonly rate?: string | null;
+  readonly net_minor?: number | null;
+  readonly tax_minor?: number | null;
 }
 
 /**
@@ -48,6 +70,21 @@ export interface ReceiptScanInput {
   readonly discount_minor?: number | null;
   /** Total printed on the receipt, or null when unknown. */
   readonly total_minor?: number | null;
+  /** The printed tax summary, one row for each code. */
+  readonly tax_groups?: readonly ReceiptScanTaxGroup[] | null;
+  /** Printed number of items. */
+  readonly item_count?: number | null;
+  /** Printed savings, positive. */
+  readonly savings_minor?: number | null;
+}
+
+/** One tax group of a draft: the tax that the lines with `code` carry (04 section 3.11). */
+export interface ReceiptTaxGroup {
+  readonly code: string;
+  /** Percent text, for display. Null when not printed. */
+  readonly rate: string | null;
+  /** Tax of the group in minor units: printed, or rate times the lines. */
+  readonly amount: number;
 }
 
 /** One line of a receipt draft. */
@@ -57,9 +94,13 @@ export interface ReceiptLine {
   readonly name: string;
   /** Display only. Null when unknown. */
   readonly quantity: number | null;
-  /** Price of the whole line in minor units. Negative is a discount line. */
+  /** Price of the whole line in minor units, after its coupons. Negative is a discount line. */
   readonly price: number;
   readonly assignees: readonly { readonly member_id: MemberId; readonly weight: number }[];
+  /** Tax code of a tax group of the draft, or null or absent for an untyped line. */
+  readonly tax_code?: string | null;
+  /** Coupons taken off the line, positive, for display. Absent or 0 when none. */
+  readonly coupon?: number;
 }
 
 /** A receipt under review, before it becomes an expense (05 User flows g). */
@@ -74,6 +115,15 @@ export interface ReceiptDraft {
   readonly tip: number;
   /** Total printed on the receipt, or null when unknown. */
   readonly statedTotal: number | null;
+  /**
+   * Tax groups (04 section 3.11). Absent or empty: all tax is untyped, as before. Each code
+   * appears once, every line code names a group, and the amounts sum to at most `tax`.
+   */
+  readonly tax_groups?: readonly ReceiptTaxGroup[];
+  /** Printed item count, for the review. */
+  readonly printedItemCount?: number | null;
+  /** Printed savings, for the review. */
+  readonly printedSavings?: number | null;
 }
 
 /** Options of `receiptDraftFromScan`. */
@@ -83,9 +133,11 @@ export interface ReceiptDraftOptions {
   /**
    * What to do with negative lines. `discount` (default): add them to the receipt discount, so
    * they are spread in proportion to the item subtotals and need no member. `lines`: keep them as
-   * discount lines that members assign like items.
+   * discount lines that members assign like items. `coupons`: put each negative line on the line
+   * just before it as a coupon when they fit (`attachCoupon`), so whoever takes the item gets its
+   * coupon; the others go to the receipt discount.
    */
-  readonly negativeLines?: 'discount' | 'lines';
+  readonly negativeLines?: 'discount' | 'lines' | 'coupons';
 }
 
 function amountOf(value: number | null | undefined, what: string, allowNegative = false): number {
@@ -106,9 +158,25 @@ function nameOf(text: string): string {
   return [...normalizeLabel(text)].slice(0, MAX_ITEM_LABEL_LENGTH).join('').trim();
 }
 
+interface DraftLine {
+  readonly item_id: ItemId;
+  readonly name: string;
+  readonly quantity: number | null;
+  readonly line_minor: number;
+  readonly coupon_minor?: number | undefined;
+  readonly tax_code?: string | null | undefined;
+}
+
 /**
  * Builds a receipt draft from a scan. Every line gets a new stable item ID and no member.
  * Throws ReceiptError for an unknown currency, an invalid amount, no lines, or too many lines.
+ * Tax data (04 section 3.11): codes are cleaned; the printed summary gives the groups; when the
+ * receipt does not say whether prices include tax, the sums tell (`inferTaxMode`); a line with no
+ * readable code may get one from the summary (`inferTaxCodes`); a group amount is the printed
+ * tax, else rate times its lines. Then the tax is the sum of the groups when that is larger or
+ * when every line has a code. Codes that name no group are dropped, and a group whose lines do
+ * not sum above 0 is dropped with its codes, so its tax becomes untyped. The draft is always
+ * valid for the tax rules of the fold.
  */
 export function receiptDraftFromScan(
   scan: ReceiptScanInput,
@@ -117,40 +185,140 @@ export function receiptDraftFromScan(
   if (!isCurrencyCode(scan.currency)) {
     throw new ReceiptError('RECEIPT_CURRENCY_UNKNOWN', `unknown currency ${scan.currency}`);
   }
-  const keepNegative = options.negativeLines === 'lines';
+  const mode = options.negativeLines ?? 'discount';
   let discount = amountOf(scan.discount_minor, 'discount');
-  const lines: ReceiptLine[] = [];
+  const raw: DraftLine[] = [];
+  let lastWasLine = false;
   scan.items.forEach((item, i) => {
-    const price = amountOf(item.line_minor, `price of line ${i + 1}`, true);
-    if (price < 0 && !keepNegative) {
-      discount = amountOf(discount - price, 'discount');
+    const listed = amountOf(item.line_minor, `price of line ${i + 1}`, true);
+    const coupon = amountOf(item.coupon_minor, `coupon of line ${i + 1}`);
+    if (coupon > 0 && coupon > listed) {
+      throw new ReceiptError('RECEIPT_AMOUNT_INVALID', `coupon of line ${i + 1} exceeds its price`);
+    }
+    const code = normalizeTaxCode(item.tax_code);
+    if (listed < 0 && mode !== 'lines') {
+      const last = raw[raw.length - 1];
+      const attached =
+        mode === 'coupons' && lastWasLine && last !== undefined && last.line_minor > 0
+          ? attachCoupon(last, -listed, code)
+          : null;
+      if (attached !== null) raw[raw.length - 1] = attached;
+      else {
+        discount = amountOf(discount - listed, 'discount');
+        lastWasLine = false;
+      }
       return;
     }
-    lines.push({
+    raw.push({
       item_id: options.newItemId() as ItemId,
       name: nameOf(item.name),
       quantity: quantityOf(item.quantity),
-      price,
-      assignees: [],
+      line_minor: listed,
+      ...(coupon > 0 ? { coupon_minor: coupon } : {}),
+      tax_code: code,
     });
+    lastWasLine = true;
   });
-  if (lines.length === 0) throw new ReceiptError('RECEIPT_NO_ITEMS', 'the receipt has no lines');
-  if (lines.length > MAX_RECEIPT_ITEMS) {
+  if (raw.length === 0) throw new ReceiptError('RECEIPT_NO_ITEMS', 'the receipt has no lines');
+  if (raw.length > MAX_RECEIPT_ITEMS) {
     throw new ReceiptError(
       'RECEIPT_TOO_MANY_ITEMS',
-      `${lines.length} lines, more than ${MAX_RECEIPT_ITEMS}`,
+      `${raw.length} lines, more than ${MAX_RECEIPT_ITEMS}`,
     );
   }
-  const total = scan.total_minor;
+  const printedTax = amountOf(scan.tax_minor, 'tax');
+  const service = amountOf(scan.service_minor, 'service charge');
+  const tip = amountOf(scan.tip_minor, 'tip');
+  const stated =
+    scan.total_minor === null || scan.total_minor === undefined
+      ? null
+      : amountOf(scan.total_minor, 'total');
+
+  // Printed groups: clean codes and rates, each code once.
+  const printed: { code: string; rate: string | null; net: number | null; tax: number | null }[] =
+    [];
+  for (const g of scan.tax_groups ?? []) {
+    const code = normalizeTaxCode(g.code);
+    if (code === null || printed.some((p) => p.code === code)) continue;
+    if (printed.length >= MAX_RECEIPT_TAX_GROUPS) break;
+    const net = g.net_minor === null || g.net_minor === undefined ? null : g.net_minor;
+    const tax = g.tax_minor === null || g.tax_minor === undefined ? null : g.tax_minor;
+    printed.push({
+      code,
+      rate: normalizeTaxRate(g.rate ?? null),
+      net: net === null ? null : amountOf(net, `net of tax group ${code}`),
+      tax: tax === null ? null : amountOf(tax, `tax of tax group ${code}`),
+    });
+  }
+  const netOf = (l: DraftLine) => l.line_minor - (l.coupon_minor ?? 0);
+  const linesSum = raw.reduce((n, l) => n + netOf(l), 0);
+  const nets = printed.every((p) => p.net !== null) ? printed.map((p) => p.net as number) : null;
+  const taxMode = inferTaxMode({
+    lines: linesSum,
+    base: linesSum - discount + service + tip,
+    tax: Math.max(printedTax, printed.reduce((n, p) => n + (p.tax ?? 0), 0)),
+    total: stated,
+    groupNets: nets,
+    stated: scan.tax_included,
+  });
+  const taxIncluded = taxMode.taxIncluded === true;
+  const printedGroups = printed.map((p) => ({
+    code: p.code,
+    rate: p.rate,
+    net_minor: p.net,
+    tax_minor: p.tax,
+  }));
+  const { codes } = inferTaxCodes(raw, printedGroups, taxIncluded);
+
+  // Group amounts; groups with no value in their lines are dropped (their tax becomes untyped).
+  let groups: ReceiptTaxGroup[] = [];
+  for (const g of printedGroups) {
+    const lineSum = raw.reduce((n, l, i) => n + (codes[i] === g.code ? netOf(l) : 0), 0);
+    const amount = groupTaxAmount(g, lineSum, taxIncluded);
+    if (amount === null) continue;
+    groups.push({ code: g.code, rate: g.rate, amount: amountOf(amount, `tax of ${g.code}`) });
+  }
+  const groupSum = groups.reduce((n, g) => n + g.amount, 0);
+  const allCoded = codes.every((c) => c !== null && groups.some((g) => g.code === c));
+  const tax = groups.length > 0 && (groupSum > printedTax || allCoded) ? groupSum : printedTax;
+  groups = groups.filter((g) => {
+    const lineSum = raw.reduce((n, l, i) => n + (codes[i] === g.code ? netOf(l) : 0), 0);
+    const hasLine = codes.some((c) => c === g.code);
+    return hasLine && (g.amount === 0 || lineSum > 0);
+  });
+  const kept = new Set(groups.map((g) => g.code));
+  const lines: ReceiptLine[] = raw.map((l, i) => {
+    const code = codes[i] ?? null;
+    return {
+      item_id: l.item_id,
+      name: l.name,
+      quantity: l.quantity,
+      price: netOf(l),
+      assignees: [],
+      tax_code: code !== null && kept.has(code) ? code : null,
+      ...(l.coupon_minor === undefined ? {} : { coupon: l.coupon_minor }),
+    };
+  });
+  const total =
+    taxMode.totalExcludesTax && stated !== null && taxMode.total !== null
+      ? amountOf(taxMode.total, 'total')
+      : stated;
   return {
     currency: scan.currency,
     lines,
     discount,
-    tax: amountOf(scan.tax_minor, 'tax'),
-    tax_included: scan.tax_included === true,
-    service: amountOf(scan.service_minor, 'service charge'),
-    tip: amountOf(scan.tip_minor, 'tip'),
-    statedTotal: total === null || total === undefined ? null : amountOf(total, 'total'),
+    tax,
+    tax_included: taxIncluded,
+    service,
+    tip,
+    statedTotal: total,
+    ...(groups.length > 0 ? { tax_groups: groups } : {}),
+    ...(scan.item_count === null || scan.item_count === undefined
+      ? {}
+      : { printedItemCount: scan.item_count }),
+    ...(scan.savings_minor === null || scan.savings_minor === undefined
+      ? {}
+      : { printedSavings: amountOf(scan.savings_minor, 'savings') }),
   };
 }
 
@@ -221,18 +389,32 @@ export function resolveReceiptTotal(
   return { ...draft, lines: [...draft.lines, line] };
 }
 
-/** The item split inputs of a draft. `service` is written only when above 0. */
+/**
+ * The item split inputs of a draft. `service` is written only when above 0; `tax_code`, `coupon`,
+ * and `tax_groups` only when present, so a draft without tax data gives the same inputs as before.
+ */
 export function receiptSplitInputs(draft: ReceiptDraft): ItemSplitInputs {
   return {
     items: draft.lines.map((l) => ({
       item_id: l.item_id,
       price: l.price,
       ...(l.quantity === null ? {} : { quantity: l.quantity }),
+      ...(l.tax_code === null || l.tax_code === undefined ? {} : { tax_code: l.tax_code }),
+      ...(l.coupon === undefined || l.coupon <= 0 ? {} : { coupon: l.coupon }),
       assignees: l.assignees.map((a) => ({ member_id: a.member_id, weight: a.weight })),
     })),
     discount: draft.discount,
     tax: draft.tax,
     tax_included: draft.tax_included,
+    ...(draft.tax_groups === undefined || draft.tax_groups.length === 0
+      ? {}
+      : {
+          tax_groups: draft.tax_groups.map((g) => ({
+            code: g.code,
+            ...(g.rate === null ? {} : { rate: g.rate }),
+            amount: g.amount,
+          })),
+        }),
     ...(draft.service > 0 ? { service: draft.service } : {}),
     tip: draft.tip,
   };

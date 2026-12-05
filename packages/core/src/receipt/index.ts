@@ -24,6 +24,8 @@ export {
   type ReceiptRowLabels,
   type ReceiptScanInput,
   type ReceiptScanItem,
+  type ReceiptScanTaxGroup,
+  type ReceiptTaxGroup,
   type ReceiptTotalCheck,
 } from './draft';
 export {
@@ -41,4 +43,20 @@ export {
   type MemberAssignmentChange,
 } from './activity';
 export { outlierItemIndexes } from './outlier';
+export {
+  attachCoupon,
+  groupTaxAmount,
+  inferTaxCodes,
+  inferTaxMode,
+  normalizeTaxCode,
+  normalizeTaxRate,
+  parseTaxRate,
+  scanTaxWarnings,
+  taxFromRate,
+  type CouponTarget,
+  type PrintedTaxGroup,
+  type TaxCodeLine,
+  type TaxMode,
+  type TaxModeInput,
+} from './tax';
 export * from './text/index';
