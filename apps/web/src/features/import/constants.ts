@@ -32,3 +32,14 @@ export const OPEN_LIMIT_CODE = 'BATCH_OPEN_LIMIT';
 
 /** Push reason code when a batch has more events than `MAX_IMPORT_BATCH_EVENTS`. */
 export const BATCH_SIZE_CODE = 'BATCH_SIZE_LIMIT';
+
+/**
+ * How the server counts the bytes of one batch event (`eventStorageBytes` in the API): the payload
+ * as compact JSON times `PAYLOAD_STORAGE_RATIO`, rounded up, plus `EVENT_ROW_OVERHEAD_BYTES`.
+ * The API does not export these, so they are mirrored here. The default cap is
+ * `DEFAULT_MAX_BATCH_BYTES` of `@balance/schema`.
+ */
+export const PAYLOAD_STORAGE_RATIO: readonly [number, number] = [4, 3];
+
+/** Fixed bytes that the server adds for each stored event. See `PAYLOAD_STORAGE_RATIO`. */
+export const EVENT_ROW_OVERHEAD_BYTES = 400;

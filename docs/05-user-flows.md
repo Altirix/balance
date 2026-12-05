@@ -372,8 +372,8 @@ The preview shows expense count, date range, and resulting balances. Nothing is 
 | 1 | Choose file | Entry: Settings, Import from another app, or a link on the export screen. Size limit 5 MB. The file is read on the device in a worker. The app is detected from the header and shown on the next step. When the header fits no app, the member chooses Splitwise or Settle Up. A note says that the Settle Up format has not been checked against a real export yet. |
 | 2 | Match members | Each column: new member, existing member, or leave out (only when it has no amount). |
 | 3 | Exchange rates | Splitwise: one rate for each other currency. Settle Up: the rates in the file are used, and only a currency with no usable file rate is asked for. "Enter my own rates" asks for every other currency. Same field as "Enter my own rate" on an expense. |
-| 4 | Check | Counts, dates, one balance table for each currency (total row against the import, with the words "Matches" or "Differs"; a Settle Up file has no total row, so the balance from the file's rows is shown), warnings, left out rows, and problems with line numbers. Import stays off while a problem is open. |
-| 5 | Importing | Before the first push the app checks that the group has room: its event count plus the import must stay under the group limit. If not, it stops with the numbers and sends nothing. Entries go in order, in several pushes. The last entry is sent only when all the others are on the server. |
+| 4 | Check | Counts, dates, one balance table for each currency (total row against the import, with the words "Matches" or "Differs"; a Settle Up file has no total row, so the balance from the file's rows is shown), warnings, left out rows, and problems with line numbers. Import stays off while a problem is open, and while the file is too large for one import (the counted size is over the batch cap of the server). Then the message says to split the file. |
+| 5 | Importing | Before the first push the app checks that the group has room: its event count plus the import must stay under the group limit. If not, or if the batch is over the byte cap of the server, it stops with a clear message and sends nothing. Entries go in order, in several pushes. The last entry is sent only when all the others are on the server. |
 | 6 | Done | Shown only after the server accepted the last entry. Links to the activity log. |
 
 | Case | What happens |
@@ -381,6 +381,7 @@ The preview shows expense count, date range, and resulting balances. Nothing is 
 | Connection lost or page closed | The import stops. Settings shows "An import is not finished". Opening the wizard continues it with the same entries. |
 | Server refuses an entry | The last entry is never sent, so nothing shows in the group. The member can cancel the import. Cancel closes the batch on the server and a new import gets a new batch ID. The activity log shows a cancelled import as "cancelled an import". |
 | Rates not ready on the server | A restore that the server refuses with `RATE_UNAVAILABLE` says that the server has no rate history for those dates. |
+| Import left open by another device | The import screen shows who started it and when. Any member can tap "Close unfinished import" and confirm. This sends `batch.rolled_back` for the batch and frees its place. |
 | Undo | Activity shows the import as one row with "Undo import". It removes every entry of the import and archives the members it added. |
 
 ### l. Conflict notice after sync (D07)

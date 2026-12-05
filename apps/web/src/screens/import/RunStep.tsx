@@ -53,15 +53,17 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
       ) : (
         <>
           <p role="alert" className="field__error">
-            {view.noRoom !== null
-              ? s.noRoom(view.noRoom.used, view.noRoom.adding, view.noRoom.limit)
-              : view.outcome === 'refused'
-                ? view.code === OPEN_LIMIT_CODE
-                  ? s.refusedLimit
-                  : view.code === BATCH_SIZE_CODE
-                    ? s.refusedSize
-                    : s.refused(view.refused)
-                : s.stalled}
+            {view.noRoom?.tooLarge === true
+              ? s.tooLarge
+              : view.noRoom !== null
+                ? s.noRoom(view.noRoom.used, view.noRoom.adding, view.noRoom.limit)
+                : view.outcome === 'refused'
+                  ? view.code === OPEN_LIMIT_CODE
+                    ? s.refusedLimit
+                    : view.code === BATCH_SIZE_CODE
+                      ? s.refusedSize
+                      : s.refused(view.refused)
+                  : s.stalled}
           </p>
           <div className="button-row">
             {view.outcome === 'stalled' ? (
