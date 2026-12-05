@@ -40,6 +40,11 @@ export interface DeviceReviewInfo {
   notes: DeviceNote[];
   /** True when the app should offer the server (low confidence or few items). */
   suggestServer: boolean;
+  /**
+   * Plain English messages of the reader for the whole receipt, such as a derived total or a
+   * repaired tax code. Shown in the summary of the review. Absent or empty for none.
+   */
+  readerNotes?: string[];
 }
 
 export type DeviceOutcome =
@@ -138,6 +143,7 @@ export function draftFromPage(page: OcrPage, currency: string): DeviceDraft | nu
       checkLines,
       notes: [...notes],
       suggestServer,
+      readerNotes: [],
     },
   };
 }
@@ -177,7 +183,13 @@ async function readCoded(
   return {
     draft: made.built.draft,
     warnings: made.warnings,
-    info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
+    info: {
+      checkItems: [],
+      checkLines: [],
+      notes: [],
+      suggestServer: false,
+      readerNotes: made.built.mergeWarnings.map((w) => w.message),
+    },
   };
 }
 

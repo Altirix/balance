@@ -150,6 +150,32 @@
   width: 5.25rem;
 }
 
+/* The price box lends its parts to the row: the field keeps its width, and an error or hint
+   under it takes the whole row, below the buttons, instead of a narrow column. */
+.scan-line__price,
+.scan-line__price > .field {
+  display: contents;
+}
+
+.scan-line__price .money-field {
+  flex: none;
+  width: 5.25rem;
+}
+
+.scan-line__price .field__error,
+.scan-line__price .field__hint {
+  flex: 1 0 100%;
+  order: 5;
+  margin: 0;
+}
+
+/* A narrow phone: the name has the whole first line, the rest sits on a second line. */
+@media (max-width: 26.25rem) {
+  .scan-line__name {
+    flex: 1 0 100%;
+  }
+}
+
 .scan-line__price .money-field__input,
 .scan-line__coupon .money-field__input,
 .scan-group .money-field__input {

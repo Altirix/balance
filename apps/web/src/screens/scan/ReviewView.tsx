@@ -53,7 +53,7 @@ import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
 import { RateSection } from '../expenses/RateSection';
-import { MergeSummary } from './MergeSummary';
+import { MergeSummary, ReaderNotes } from './MergeSummary';
 import { lineDetailsNeeded, totalsBarView } from './review-lines';
 import { dateInZone } from '../../group/events';
 
@@ -310,6 +310,7 @@ export function ReviewView({
             items={state.lines.filter((l) => l.kind === 'item').length}
           />
         ) : null}
+        {state.merge === null ? <ReaderNotes notes={state.readerNotes} /> : null}
         {photos}
         {(state.merge !== null || state.serverPhotos > 1) && photos === null ? (
           <p className="field__hint" data-testid="scan-photos-gone">

@@ -107,7 +107,7 @@ export function MonthChart({ months, currency }: MonthChartProps) {
           })}
         </svg>
       </TableScroll>
-      <figcaption className="summary__meta">{s.monthCaption}</figcaption>
+      <figcaption className="sr-only">{s.monthCaption}</figcaption>
       <p className="summary__meta summary__picked" aria-live="polite">
         {s.monthPicked(formatMonth(shown.month), formatAmount(shown.total, currency))}
       </p>

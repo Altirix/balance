@@ -154,6 +154,41 @@ export function PrintView() {
         )}
       </section>
 
+      {model.budgets.rows.length === 0 ? null : (
+        <section aria-labelledby="print-budgets" className="print__block">
+          <h2 id="print-budgets">{s.budgetsTitle}</h2>
+          <TableScroll label={s.budgetsTitle}>
+            <table className="print__table">
+              <thead>
+                <tr>
+                  <th scope="col">{s.columnBudgetFor}</th>
+                  <th scope="col" className="print__num">
+                    {s.columnBudget}
+                  </th>
+                  <th scope="col" className="print__num">
+                    {s.columnSpent}
+                  </th>
+                  <th scope="col" className="print__num">
+                    {s.columnLeft}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {model.budgets.rows.map((row, i) => (
+                  <tr key={i}>
+                    <th scope="row">{row.name}</th>
+                    <td className="print__num">{row.amountText}</td>
+                    <td className="print__num">{row.spentText ?? ''}</td>
+                    <td className="print__num">{row.statusText ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+          <p className="print__note">{model.budgets.noteText}</p>
+        </section>
+      )}
+
       <section aria-labelledby="print-categories" className="print__block">
         <h2 id="print-categories">{s.categoriesTitle}</h2>
         {model.categories.length === 0 ? (

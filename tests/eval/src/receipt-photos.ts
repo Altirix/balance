@@ -51,7 +51,7 @@ import {
   type ReceiptTruth,
 } from './receipt-truth';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 function option(args: readonly string[], name: string): string | undefined {
   const at = args.indexOf(name);
@@ -105,7 +105,7 @@ export function encodeGreyPng(image: GreyImage): Buffer {
   ]);
 }
 
-interface Tesseract {
+export interface Tesseract {
   createWorker(
     lang: string,
     oem: number,
@@ -135,7 +135,23 @@ interface Tesseract {
   }>;
 }
 
-interface Browser {
+/** The OCR lines of a tesseract.js result (blocks output). */
+export function tesseractLines(
+  result: Awaited<ReturnType<Awaited<ReturnType<Tesseract['createWorker']>>['recognize']>>,
+): OcrLine[] {
+  const lines: OcrLine[] = [];
+  for (const block of result.data.blocks ?? []) {
+    for (const para of block.paragraphs) {
+      for (const line of para.lines) {
+        const text = line.text.replace(/\s+$/, '');
+        if (text !== '') lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
+      }
+    }
+  }
+  return lines;
+}
+
+export interface Browser {
   newPage(): Promise<{
     evaluate<T, A>(fn: (arg: A) => Promise<T>, arg: A): Promise<T>;
   }>;
@@ -143,7 +159,7 @@ interface Browser {
 }
 
 /** Loads a package that another workspace package has (the app's reader, the e2e browser). */
-function load<T>(from: string, name: string): T | null {
+export function load<T>(from: string, name: string): T | null {
   try {
     return createRequire(join(ROOT, from, 'package.json'))(name) as T;
   } catch {
@@ -152,7 +168,7 @@ function load<T>(from: string, name: string): T | null {
 }
 
 /** Decodes a photo in the browser: upright RGBA pixels. */
-async function decode(
+export async function decode(
   browser: Browser,
   bytes: Buffer,
 ): Promise<{ width: number; height: number; rgba: Uint8Array }> {
@@ -259,17 +275,7 @@ async function main(): Promise<void> {
     for (const file of files) decoded.push(await decode(browser, readFileSync(join(dir, file))));
     const recognize = async (image: GreyImage, tag: string): Promise<OcrPage> => {
       const png = encodeGreyPng(image);
-      const result = await worker.recognize(png, {}, { blocks: true, text: false });
-      const lines: OcrLine[] = [];
-      for (const block of result.data.blocks ?? []) {
-        for (const para of block.paragraphs) {
-          for (const line of para.lines) {
-            const text = line.text.replace(/\s+$/, '');
-            if (text !== '')
-              lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
-          }
-        }
-      }
+      const lines = tesseractLines(await worker.recognize(png, {}, { blocks: true, text: false }));
       if (dump !== undefined) {
         mkdirSync(dump, { recursive: true });
         writeFileSync(join(dump, `${tag}.png`), png);

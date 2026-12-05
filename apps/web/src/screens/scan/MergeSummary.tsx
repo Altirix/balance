@@ -47,3 +47,27 @@ export function MergeSummary({ merge, items }: MergeSummaryProps) {
     </section>
   );
 }
+
+interface ReaderNotesProps {
+  notes: readonly string[];
+}
+
+/** What the reader found on a single photo, in the area where the stitch summary would be. */
+export function ReaderNotes({ notes }: ReaderNotesProps) {
+  const s = t.scan.stitch;
+  if (notes.length === 0) return null;
+  return (
+    <section className="stack" aria-labelledby="scan-reader-title" data-testid="scan-reader-notes">
+      <h2 id="scan-reader-title" className="card__title">
+        {s.readerHeading}
+      </h2>
+      <ul className="scan-warnings">
+        {notes.map((text, i) => (
+          <li key={`${i}-${text}`} className="scan-warning">
+            {text}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

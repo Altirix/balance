@@ -37,6 +37,8 @@ export const members = {
     errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,
     errorChars: 'The name has a hidden or special character. Remove it and try again.',
     errorDuplicate: 'A member already has this name. Use another name.',
+    lookAlike: (other: string) =>
+      `This name looks like ${other}. Check that it is not the same person. You can still use it.`,
     errorDate: 'Enter a valid date.',
     errorLimit: (max: number) => `A group can have up to ${max} members.`,
     errorFailed: 'The member was not saved. Try again.',

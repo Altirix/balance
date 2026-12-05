@@ -94,6 +94,30 @@ const single = (): DeviceOutcome => ({
   info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
 });
 
+describe('reader notes of one photo', () => {
+  it('shows the notes of the reader in the summary area, with no photo count', async () => {
+    const outcome = single();
+    if (outcome.kind === 'done') {
+      outcome.info = { ...outcome.info, readerNotes: ['The total was worked out from the items.'] };
+    }
+    device.mockResolvedValue(outcome);
+    renderScan();
+    await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
+    const notes = await screen.findByTestId('scan-reader-notes');
+    expect(notes).toHaveTextContent('The total was worked out from the items.');
+    expect(screen.queryByTestId('scan-merge')).toBeNull();
+    expect(screen.queryByTestId('scan-merge-summary')).toBeNull();
+  });
+
+  it('shows no notes section when the reader had nothing to say', async () => {
+    device.mockResolvedValue(single());
+    renderScan();
+    await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
+    await screen.findByRole('heading', { name: r.heading });
+    expect(screen.queryByTestId('scan-reader-notes')).toBeNull();
+  });
+});
+
 describe('capture of several photos', () => {
   it('lets the gallery pick many on the device, and shows the tip', async () => {
     renderScan();

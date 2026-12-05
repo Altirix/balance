@@ -102,6 +102,29 @@ describe('members screen', () => {
     expect(await outboxEvents()).toHaveLength(0);
   });
 
+  it('warns, but does not block, when a new name looks like a member name', async () => {
+    await seedFlat();
+    renderMembers();
+    await openAdd();
+    await userEvent.type(await screen.findByLabelText(m.add.name), 'Chl0e');
+    expect(screen.getByText(m.add.lookAlike('Chloe'))).toBeVisible();
+    expect(screen.queryByText(m.add.errorDuplicate)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: m.add.submit }));
+    expect(await screen.findByText(m.add.added('Chl0e'))).toBeVisible();
+    expect(await outboxEvents()).toHaveLength(1);
+  });
+
+  it('warns in the rename form too', async () => {
+    await seedFlat();
+    renderMembers();
+    await manage('Ben');
+    const field = await screen.findByLabelText(m.detail.nameLabel);
+    expect(screen.queryByText(m.add.lookAlike('Ana'))).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Аna');
+    expect(screen.getByText(m.add.lookAlike('Ana'))).toBeVisible();
+  });
+
   it('renames a member with member.updated and keeps the payment handles', async () => {
     await seedFlat();
     renderMembers();

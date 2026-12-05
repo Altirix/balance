@@ -509,6 +509,7 @@ Receipt work (M5 security review, U1). The fold derives the whole receipt for ea
 | `BATCH_INVALID` | 422, `invalid` | Wrong count, wrong sender, a closed batch, or an event type a batch cannot hold | Client bug. Close the batch with `batch.rolled_back` and plan again with a new batch ID. |
 | `BATCH_SIZE_LIMIT` | 422, `invalid` | The batch has `MAX_IMPORT_BATCH_EVENTS` events already, or this event would take it over `quota.maxBatchBytes` | Tell the member the file is too large for one import. Close the batch with `batch.rolled_back`. |
 | `ATTACHMENT_LIMIT` | 422, `invalid` | The expense or settlement of an `attachment.added` already holds 5 photos that are not removed (`MAX_ATTACHMENTS_PER_OWNER`, API rule, not a projection rule) | Tell the member. Remove a photo first. |
+| `CATEGORY_LIMIT` | 422, `invalid` | A `category.created`, or a rollback that restores an archived category, would give the group more than 30 custom categories that are not archived (`MAX_CUSTOM_CATEGORIES`, API rule, not a projection rule). Import batch events are not counted. | Tell the member. Archive a category first. |
 | `BATCH_OPEN_LIMIT` | 422, `invalid` | The group has `quota.maxOpenBatchesPerGroup` open batches that are at most `quota.openBatchMaxAgeDays` old | Tell the member. Finish or roll back an open import first. Any member may roll it back. |
 | `rate_limited` | 429 | The commit budgets cannot pay for an `import.committed` now | Wait for `Retry-After`, then send the same commit again. |
 

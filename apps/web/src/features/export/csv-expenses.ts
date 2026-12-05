@@ -4,6 +4,8 @@ import { t } from '../../i18n';
 import { plainDecimal } from './amounts';
 import { buildCsv, csvNumber, type CsvCell } from './csv';
 import { PAYER_SEPARATOR } from './constants';
+import { budgetRows } from './budgets';
+import { monthRange } from '../budget/month';
 import { columnMembers } from './members';
 
 const s = t.exportData.csv;
@@ -168,4 +170,36 @@ export function buildBalancesCsv(state: ProjectionState): CsvResult {
     ]);
   }
   return { text: buildCsv(rows), rowCount: members.length };
+}
+
+/**
+ * CSV of the monthly budgets (F15-A4). One row for each budget, the group budget first, then the
+ * categories by name. `today` picks the month for the spent and left columns: the month that
+ * holds it. Left is below 0 when the month is over budget. Amounts come from minor units.
+ */
+export function buildBudgetsCsv(state: ProjectionState, today: string): CsvResult {
+  const baseCurrency = state.group?.data.base_currency ?? '';
+  const { month, rows: budgets } = budgetRows(state, monthRange(today.slice(0, 7)));
+  const b = s.budgets;
+  const rows: CsvCell[][] = [
+    [
+      b.scope,
+      b.amount(baseCurrency),
+      b.month,
+      b.spent(baseCurrency),
+      b.left(baseCurrency),
+      b.status,
+    ],
+  ];
+  for (const row of budgets) {
+    rows.push([
+      row.name,
+      csvNumber(plainDecimal(row.amount, baseCurrency)),
+      month ?? '',
+      csvNumber(plainDecimal(row.spent ?? 0, baseCurrency)),
+      csvNumber(plainDecimal(row.remaining ?? row.amount, baseCurrency)),
+      row.over ? b.over : b.within,
+    ]);
+  }
+  return { text: buildCsv(rows), rowCount: budgets.length };
 }

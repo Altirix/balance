@@ -113,7 +113,7 @@ export function assembleStitch(
       kind: 'done',
       draft: built.draft,
       warnings,
-      info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
+      info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, readerNotes: [] },
       merge: { photos: photos.length, unreadable, messages },
     };
   }

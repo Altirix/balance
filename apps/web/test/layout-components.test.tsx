@@ -63,7 +63,9 @@ describe('MonthChart', () => {
     expect(
       screen.getByRole('region', { name: /^Chart of spending by month, scrolls sideways/ }),
     ).toHaveAttribute('tabindex', '0');
-    expect(screen.getByText('Spending by month', { selector: 'figcaption' })).toBeVisible();
+    expect(screen.getByText('Spending by month', { selector: 'figcaption' })).toHaveClass(
+      'sr-only',
+    );
     // The newest month shows first; picking an older bar shows its amount.
     expect(screen.getByText(/Feb 2026: €260.00/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Jan 2024, €10.00' }));

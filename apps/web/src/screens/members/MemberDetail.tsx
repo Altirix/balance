@@ -25,6 +25,7 @@ import { nameProblem } from '../../group/name-check';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { PaymentHandles } from './PaymentHandles';
+import { lookAlikeMember } from '../../features/roster';
 import { rosterMessage, statusText } from './messages';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -73,6 +74,15 @@ export function MemberDetail({
     Object.values(ctx.state.members).some(
       (x) => x.id !== member.id && x.data.name.toLocaleLowerCase() === wanted,
     );
+  const lookAlike =
+    problem === null && !duplicate
+      ? lookAlikeMember(
+          name,
+          Object.values(ctx.state.members)
+            .filter((x) => x.id !== member.id)
+            .map((x) => x.data.name),
+        )
+      : null;
   const nameError =
     !nameAttempted && name === member.data.name
       ? null
@@ -177,11 +187,20 @@ export function MemberDetail({
             autoComplete="off"
             onChange={(e) => setName(e.target.value)}
             aria-invalid={nameError ? true : undefined}
-            aria-describedby={nameError ? 'rename-error' : undefined}
+            aria-describedby={
+              [nameError ? 'rename-error' : null, lookAlike !== null ? 'rename-lookalike' : null]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
           />
           {nameError ? (
             <p id="rename-error" className="field__error">
               {nameError}
+            </p>
+          ) : null}
+          {lookAlike !== null ? (
+            <p id="rename-lookalike" role="status" className="notice notice--warning">
+              {t.members.add.lookAlike(lookAlike)}
             </p>
           ) : null}
         </div>

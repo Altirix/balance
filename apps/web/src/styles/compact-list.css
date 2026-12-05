@@ -27,6 +27,16 @@
   text-decoration: none;
 }
 
+/* The same row as a button, for lists whose editor opens on the same page. */
+button.bill-link {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .bill-link:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: -3px;

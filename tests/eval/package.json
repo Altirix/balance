@@ -6,7 +6,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "eval": "tsx src/run.ts",
     "receipt-photos": "tsx src/receipt-photos.ts",
-    "claude-receipts": "tsx src/claude-receipts.ts"
+    "claude-receipts": "tsx src/claude-receipts.ts",
+    "ocr-bakeoff": "tsx src/ocr-bakeoff.ts"
   },
   "dependencies": {
     "@balance/api": "workspace:*",
@@ -15,6 +16,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "onnxruntime-node": "1.31.1",
+    "paddle-ocr-onnx-models": "0.2.0",
+    "pdfmarkdown-ppocrv5-models": "1.0.0",
     "tsx": "^4.0.0"
   }
 }

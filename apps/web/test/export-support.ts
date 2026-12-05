@@ -1,5 +1,6 @@
 import {
   applyEvent,
+  budgetEntityId,
   convertExpenseLines,
   convertMinor,
   currentEntityVersion,
@@ -510,4 +511,38 @@ export function blobBytes(blob: Blob): Promise<Uint8Array> {
 /** Text of a Blob with the byte order mark kept, as a spreadsheet would see the file. */
 export async function blobText(blob: Blob): Promise<string> {
   return new TextDecoder('utf-8', { ignoreBOM: true }).decode(await blobBytes(blob));
+}
+
+/** A group with two expenses in March 2026 and a budget for the group and for Food. */
+export function budgetLog(): { log: LogMaker; ana: string } {
+  const log = new LogMaker();
+  log.group('Budget flat');
+  const ana = log.member('Ana');
+  const ben = log.member('Ben');
+  const food = FOOD;
+  log.expense({
+    title: 'Shop',
+    amount: 4000,
+    payers: { [ana]: 4000 },
+    shares: { [ana]: 2000, [ben]: 2000 },
+    date: '2026-03-10',
+    categoryId: food,
+  });
+  log.expense({
+    title: 'Cinema',
+    amount: 3000,
+    payers: { [ben]: 3000 },
+    shares: { [ana]: 1500, [ben]: 1500 },
+    date: '2026-03-12',
+    categoryId: RENT,
+  });
+  log.add(budgetEntityId(log.groupId, null), 'budget.set', 'budget', {
+    category_id: null,
+    amount: 6000,
+  });
+  log.add(budgetEntityId(log.groupId, food), 'budget.set', 'budget', {
+    category_id: food,
+    amount: 5000,
+  });
+  return { log, ana };
 }

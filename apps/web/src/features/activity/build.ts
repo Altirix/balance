@@ -19,6 +19,7 @@ import type { OutboxRow } from '../../db/schema';
 import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
 import {
+  amountOf,
   createdLines,
   diffLines,
   entityLabel,
@@ -393,6 +394,7 @@ function single(
     at: whenOf(item),
     deviceId: e.device_id,
     pending: item.pending,
+    amount: amountOfEntry(e, located, ctx),
     lines: described.lines,
     conflict,
     filters: filtersOf(e),
@@ -400,6 +402,29 @@ function single(
     undo: undoOf(e, located, state, times),
     entityId: known ? e.entity_id : null,
   };
+}
+
+/** Event types whose row shows the amount of the expense or payment. */
+const AMOUNT_EVENTS: ReadonlySet<string> = new Set([
+  'expense.created',
+  'expense.updated',
+  'expense.deleted',
+  'expense.restored',
+  'settlement.created',
+  'settlement.updated',
+  'settlement.deleted',
+  'settlement.restored',
+]);
+
+function amountOfEntry(
+  e: LooseEvent,
+  located: Located | undefined,
+  ctx: LineContext,
+): string | null {
+  const record = located?.after.record;
+  if (!AMOUNT_EVENTS.has(e.type) || record === undefined) return null;
+  const type = e.type.startsWith('expense') ? 'expense' : 'settlement';
+  return amountOf(type, record, ctx) || null;
 }
 
 function merged(
@@ -420,6 +445,7 @@ function merged(
     at: whenOf(last),
     deviceId: first.event.device_id,
     pending: items.some((i) => i.pending),
+    amount: null,
     lines,
     conflict: null,
     filters,
@@ -577,6 +603,7 @@ function sessionEntry(
     at: whenOf(last),
     deviceId: first.event.device_id,
     pending: group.some((i) => i.pending),
+    amount: null,
     lines,
     conflict: null,
     filters: ['all', 'expenses'],

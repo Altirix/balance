@@ -130,10 +130,14 @@
 }
 
 .assign-line__name {
+  display: -webkit-box;
   font-weight: 700;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  /* A long name wraps to two lines, then is cut with an ellipsis. */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .assign-line__qty {

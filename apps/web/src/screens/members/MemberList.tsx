@@ -11,7 +11,7 @@ import {
 import type { GroupRow } from '../../db/schema';
 import { initialOf } from '../../features/expenses/members';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
-import { addMember, memberStatus, restoreMember } from '../../features/roster';
+import { addMember, lookAlikeMember, memberStatus, restoreMember } from '../../features/roster';
 import { dateInZone } from '../../group/events';
 import { nameProblem } from '../../group/name-check';
 import { shareGroupLink } from '../../group/share';
@@ -64,6 +64,13 @@ export function MemberList({
   const wanted = normalizeLabel(name).toLocaleLowerCase();
   const duplicate =
     problem === null && everyone.some((x) => x.data.name.toLocaleLowerCase() === wanted);
+  const lookAlike =
+    problem === null && !duplicate
+      ? lookAlikeMember(
+          name,
+          everyone.map((x) => x.data.name),
+        )
+      : null;
   const nameError =
     !attempted && name === ''
       ? null
@@ -179,7 +186,7 @@ export function MemberList({
               autoFocus
               onChange={(e) => setName(e.target.value)}
               aria-invalid={nameError ? true : undefined}
-              aria-describedby={`member-name-hint${nameError ? ' member-name-error' : ''}`}
+              aria-describedby={`member-name-hint${nameError ? ' member-name-error' : ''}${lookAlike !== null ? ' member-name-lookalike' : ''}`}
             />
             <p id="member-name-hint" className="field__hint">
               {m.add.nameHint}
@@ -187,6 +194,11 @@ export function MemberList({
             {nameError ? (
               <p id="member-name-error" className="field__error">
                 {nameError}
+              </p>
+            ) : null}
+            {lookAlike !== null ? (
+              <p id="member-name-lookalike" role="status" className="notice notice--warning">
+                {m.add.lookAlike(lookAlike)}
               </p>
             ) : null}
           </div>
