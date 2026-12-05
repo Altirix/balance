@@ -1,4 +1,5 @@
 import { attachmentEventBodies } from './attachment';
+import { budgetEventBodies } from './budget';
 import { categoryEventBodies } from './category';
 import { expenseEventBodies } from './expense';
 import { groupEventBodies } from './group';
@@ -9,6 +10,7 @@ import { recurringEventBodies } from './recurring';
 import { settlementEventBodies } from './settlement';
 
 export * from './attachment';
+export * from './budget';
 export * from './category';
 export * from './common';
 export * from './expense';
@@ -29,5 +31,6 @@ export const eventBodies = [
   ...recurringEventBodies,
   ...categoryEventBodies,
   ...attachmentEventBodies,
+  ...budgetEventBodies,
   ...logEventBodies,
 ] as const;

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -171,6 +171,18 @@ describe('recurring bill list', () => {
 });
 
 describe('recurring bill form', () => {
+  it('shows the saved notice once, not again after leaving and coming back', async () => {
+    await seedFlat();
+    const router = renderAt('/more/recurring/new');
+    await fillBasics();
+    await userEvent.click(screen.getByRole('button', { name: f.save }));
+    expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
+    await act(() => router.navigate('/more'));
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole('heading', { level: 1, name: r.title })).toBeVisible();
+    expect(screen.queryByText(r.saved('Rent'))).toBeNull();
+  });
+
   it('creates a monthly bill and warns about past runs', async () => {
     await seedFlat();
     renderAt('/more/recurring/new');

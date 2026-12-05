@@ -145,3 +145,67 @@
   align-items: center;
   cursor: pointer;
 }
+
+/* Monthly budget (F15-A4). The bar has words beside it, so colour is never the only signal. */
+.budget-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.budget-line {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.budget-line__name,
+.budget-line__numbers,
+.budget-line__state {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.budget-line__name {
+  font-weight: 700;
+}
+
+.budget-line__state {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.budget-line__state--over {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.budget-bar {
+  display: block;
+  width: 100%;
+  height: 12px;
+}
+
+.budget-bar__track {
+  fill: var(--color-pill-bg);
+  stroke: var(--color-border);
+  stroke-width: 0.5;
+}
+
+.budget-bar__fill {
+  fill: var(--color-primary);
+}
+
+.budget-bar__fill--over {
+  fill: var(--color-error);
+}
+
+.budget__form-title {
+  margin: 0;
+  font-size: var(--text-md);
+}

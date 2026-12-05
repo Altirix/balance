@@ -313,6 +313,17 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
       invalid: [{ name: 'Pet care' }],
     },
     'category.archived': { entity_type: 'category', valid: {}, invalid: [{ d: 4 }] },
+    'budget.set': {
+      entity_type: 'budget',
+      valid: { category_id: null, amount: 80_000 },
+      invalid: [
+        { category_id: null, amount: 0 },
+        { category_id: null, amount: 12.5 },
+        { category_id: 'food', amount: 80_000 },
+        { amount: 80_000 },
+      ],
+    },
+    'budget.cleared': { entity_type: 'budget', valid: {}, invalid: [{ amount: 1 }] },
     'attachment.added': {
       entity_type: 'attachment',
       valid: {

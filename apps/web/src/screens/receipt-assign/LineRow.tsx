@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { ScalesIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
 import { formatAmount } from '../../features/expenses/format';
@@ -112,7 +113,7 @@ export function LineRow(props: LineRowProps) {
           disabled={disabled}
           onClick={() => props.onOpenChange(!open)}
         >
-          <span aria-hidden="true">{open ? '✓' : '⚖'}</span>
+          {open ? <span aria-hidden="true">✓</span> : <ScalesIcon />}
         </button>
       </div>
       <span id={hintId} className="sr-only">

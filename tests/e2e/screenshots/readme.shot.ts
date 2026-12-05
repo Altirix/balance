@@ -60,8 +60,8 @@ interface ShotOptions {
   scrollTo?: string | RegExp;
   /** Space above the scrolled-to text, in CSS pixels (the header is 56 high). Default 130. */
   offset?: number;
-  /** Hide the round add button, which would cover text in a list. */
-  hideAddButton?: boolean;
+  /** Scroll to the very end of the page, to show that the last item clears the add button. */
+  scrollToEnd?: boolean;
   /** The sync pill text to wait for (the start of the text). */
   pill?: string;
 }
@@ -73,23 +73,16 @@ async function shot(page: Page, name: string, options: ShotOptions = {}): Promis
   );
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo(0, 0));
+  if (options.scrollToEnd === true) {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  }
   if (options.scrollTo !== undefined) {
     const heading = page.getByText(options.scrollTo, { exact: true }).first();
     const top = await heading.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, top - (options.offset ?? 130)));
   }
-  // Setting the style through the DOM is allowed by the strict CSP of the app.
-  const button = page.locator('.fab');
-  if (options.hideAddButton)
-    await button.evaluateAll((els) =>
-      els.forEach((el) => ((el as HTMLElement).style.display = 'none')),
-    );
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(OUT, `${name}.png`), animations: 'disabled' });
-  if (options.hideAddButton)
-    await button.evaluateAll((els) =>
-      els.forEach((el) => ((el as HTMLElement).style.display = '')),
-    );
 }
 
 async function seedRates(days: Record<string, Record<string, string>>): Promise<void> {
@@ -402,9 +395,9 @@ test('README screenshots', async ({ browser }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
   await expect(page.getByText('Marta paid Ines')).toBeVisible();
 
-  await shot(page, '01-group-home', { hideAddButton: true });
+  await shot(page, '01-group-home', { scrollTo: 'Your balance', offset: 66 });
   await openTab(page, 'Expenses');
-  await shot(page, '09-expenses', { hideAddButton: true });
+  await shot(page, '09-expenses', { scrollToEnd: true });
   await openTab(page, 'Activity');
   await shot(page, '05-activity');
   await openTab(page, 'Summaries');
@@ -427,7 +420,7 @@ test('README screenshots', async ({ browser }) => {
     category: 'Transport',
     day: end,
   });
-  await shot(page, '10-offline', { hideAddButton: true, pill: 'Offline' });
+  await shot(page, '10-offline', { pill: 'Offline', scrollTo: 'Taxi to the airport', offset: 100 });
   await page.context().setOffline(false);
 
   // ---- A flat with recurring bills ----
@@ -473,5 +466,5 @@ test('README screenshots', async ({ browser }) => {
   await openTab(flat.page, 'More');
   await flat.page.getByRole('link', { name: 'Recurring bills' }).click();
   await expect(flat.page.getByRole('heading', { level: 1, name: 'Recurring bills' })).toBeVisible();
-  await shot(flat.page, '12-recurring', { hideAddButton: true });
+  await shot(flat.page, '12-recurring');
 });

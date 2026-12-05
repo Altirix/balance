@@ -13,7 +13,8 @@ function missingMembers(state: ProjectionState, ids: readonly string[]): string[
 
 /**
  * Checks the core invariants on a whole state: I04 to I08, I10 to I12, I14, I15 for each record,
- * and I17 (balances in the base currency sum to 0 over live expenses and settlements).
+ * I17 (balances in the base currency sum to 0 over live expenses and settlements), and I22 (one
+ * budget for each scope, with a positive amount).
  * Returns the violations; an empty list means valid.
  */
 export function validateStateInvariants(state: ProjectionState): InvariantViolation[] {
@@ -51,6 +52,16 @@ export function validateStateInvariants(state: ProjectionState): InvariantViolat
   for (const preset of Object.values(state.presets)) {
     for (const id of missingMembers(state, splitMemberIds(preset.data.split))) {
       out.push({ invariant: 'I06', message: `preset ${preset.id} names unknown member ${id}` });
+    }
+  }
+  const scopes = new Set<string | null>();
+  for (const budget of Object.values(state.budgets)) {
+    if (scopes.has(budget.data.category_id)) {
+      out.push({ invariant: 'I22', message: `budget ${budget.id} shares its scope` });
+    }
+    scopes.add(budget.data.category_id);
+    if (!Number.isSafeInteger(budget.data.amount) || budget.data.amount <= 0) {
+      out.push({ invariant: 'I22', message: `budget ${budget.id} amount is not above 0` });
     }
   }
   const sum = [...balances.values()].reduce((a, b) => a + b, 0n);

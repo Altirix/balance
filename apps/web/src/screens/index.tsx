@@ -29,6 +29,9 @@ export const More = () => (
         <Link to="/more/recurring">{t.recurring.title}</Link>
       </li>
       <li>
+        <Link to="/more/categories">{t.categories.moreLink}</Link>
+      </li>
+      <li>
         <Link to="/more/settings">{t.screens.more.settings}</Link>
       </li>
     </ul>

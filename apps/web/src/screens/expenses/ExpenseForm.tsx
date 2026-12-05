@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { ExpenseRecord } from '@balance/core';
 import {
-  DEFAULT_CATEGORIES,
   IsoDate,
   MAX_PRESET_NAME_LENGTH,
   MAX_TITLE_LENGTH,
@@ -13,6 +12,7 @@ import {
 } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { t } from '../../i18n';
+import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last';
 import { baseTotalOf } from '../../features/currency/rate-text';
@@ -573,26 +573,13 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           />
         ) : null}
 
-        <fieldset className="fieldset">
-          <legend className="fieldset__legend">{f.category}</legend>
-          <div className="chip-row">
-            {DEFAULT_CATEGORIES.map((c) => (
-              <label key={c.id} className="chip chip--choice">
-                <input
-                  type="radio"
-                  className="chip__input"
-                  name="expense-category"
-                  value={c.entityId}
-                  checked={draft.categoryId === c.entityId}
-                  onChange={() => patch({ categoryId: c.entityId })}
-                />
-                <span className="chip__label">
-                  <span aria-hidden="true">{c.icon}</span> {c.label}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <CategoryPicker
+          legend={f.category}
+          name="expense-category"
+          state={state}
+          value={draft.categoryId}
+          onChange={(categoryId) => patch({ categoryId })}
+        />
 
         {presets.length > 0 ? (
           <PresetPicker

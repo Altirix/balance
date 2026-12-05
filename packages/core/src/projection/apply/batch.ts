@@ -208,6 +208,7 @@ function retireEntity(state: Draft, ref: EntityRef, event: AppliedEvent): void {
       return retire(state, ref.type, ref.id, event, () => ({ deleted: true }));
     case 'group':
     case 'batch':
+    case 'budget':
       throw new ProjectionError('BATCH_INVALID', `batch cannot hold a ${ref.type}`, event.id);
   }
 }

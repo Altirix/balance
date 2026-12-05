@@ -21,9 +21,9 @@ function envelope(type: string, entityType: string, payload: unknown) {
 }
 
 describe('event catalogue', () => {
-  it('lists 33 event types, all unique, with a sample for each', () => {
-    expect(EVENT_TYPES).toHaveLength(34);
-    expect(new Set(EVENT_TYPES).size).toBe(34);
+  it('lists 36 event types, all unique, with a sample for each', () => {
+    expect(EVENT_TYPES).toHaveLength(36);
+    expect(new Set(EVENT_TYPES).size).toBe(36);
     expect(Object.keys(samples).sort()).toEqual([...EVENT_TYPES].sort());
   });
 
@@ -54,6 +54,11 @@ describe('event catalogue', () => {
       });
     });
   }
+
+  it('accepts a budget for one category', () => {
+    const payload = { category_id: ids.category, amount: 12_000 };
+    expect(ClientEvent.safeParse(envelope('budget.set', 'budget', payload)).success).toBe(true);
+  });
 
   it('rejects an unknown event type', () => {
     expect(ClientEvent.safeParse(envelope('expense.exploded', 'expense', {})).success).toBe(false);
