@@ -1,6 +1,7 @@
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ExportSection } from '../export';
+import { ImportSection } from '../import';
 import { GroupLinkSection, GroupPinSection, LeaveGroupSection } from '../security';
 import { DeleteGroup } from './DeleteGroup';
 import { GroupCurrency } from './GroupCurrency';
@@ -20,6 +21,7 @@ export function Settings() {
           <GroupPinSection groupId={groupId} />
           <GroupLinkSection groupId={groupId} />
           <ExportSection />
+          <ImportSection groupId={groupId} />
           <LeaveGroupSection groupId={groupId} />
           <DeleteGroup groupId={groupId} />
         </>

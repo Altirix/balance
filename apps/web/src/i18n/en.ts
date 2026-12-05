@@ -5,6 +5,7 @@ import { currency } from './en.currency';
 import { groupDelete } from './en.delete';
 import { exportData } from './en.export';
 import { expenses } from './en.expenses';
+import { splitwise } from './en.import';
 import { members } from './en.members';
 import { pay } from './en.pay';
 import { presets } from './en.presets';
@@ -32,6 +33,7 @@ export const en = {
   rates,
   recurring,
   security,
+  splitwise,
   summary,
   syncNotices,
   app: { name: 'Balance', skipToContent: 'Skip to content' },

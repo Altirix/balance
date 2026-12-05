@@ -50,7 +50,9 @@
     "maxAttachmentBytesPerGroup": 52428800,
     "_maxAttachmentBytesPerGroup": "Optional. Most attachment bytes in one group, 50 MiB. Counted from the stored file sizes, not from the events, and apart from maxGroupStorageBytes. Over it gives 413 quota_exceeded.",
     "maxPinGrantsPerGroup": 500,
-    "_maxPinGrantsPerGroup": "Optional. Most PIN grants in one group. At the cap, a new unlock drops the oldest grant, so that device must enter the PIN again. A PIN change or a link rotation clears every grant."
+    "_maxPinGrantsPerGroup": "Optional. Most PIN grants in one group. At the cap, a new unlock drops the oldest grant, so that device must enter the PIN again. A PIN change or a link rotation clears every grant.",
+    "maxOpenBatchesPerGroup": 2,
+    "_maxOpenBatchesPerGroup": "Optional. Most import batches of one group that wait for import.committed at once. Their events are stored and counted, but hidden until the commit, and every device keeps them in memory. A batch event that opens one more gets the push code BATCH_OPEN_LIMIT. A batch.rolled_back closes an open batch and frees its place. Most 20. One batch holds at most 10,200 events (MAX_IMPORT_BATCH_EVENTS, not configurable)."
   },
   "sync": {
     "_doc": "Optional section.",

@@ -379,6 +379,7 @@ function merged(
   author: string,
   sentence: string,
   lines: string[],
+  undo: EntryUndo | null = null,
 ): ActivityEntry {
   const first = items[0] as Item;
   const last = items[items.length - 1] as Item;
@@ -395,9 +396,19 @@ function merged(
     conflict: null,
     filters,
     target: null,
-    undo: null,
+    undo,
     entityId: null,
   };
+}
+
+/**
+ * Undo action of an import batch: the whole batch comes back out with one `batch.rolled_back`
+ * (D30). Offered only once the commit event is known; "done" after it was rolled back.
+ */
+function batchUndo(state: ProjectionState, batchId: string): EntryUndo | null {
+  const batch = state.batches[batchId];
+  if (batch === undefined) return null;
+  return batch.rolledBack ? { kind: 'done' } : { kind: 'batch', batchId };
 }
 
 function importLines(items: readonly Item[]): string[] {
@@ -435,7 +446,11 @@ function continuesGroupCreate(first: LooseEvent, next: LooseEvent): boolean {
   );
 }
 
-/** Groups consecutive events of one import batch or one create-group action (oldest first). */
+/**
+ * Groups the events of one import batch and of one create-group action (oldest first). A batch
+ * can span several pushes, so another device's event can sit between its events: the batch is one
+ * entry placed where its last event is, and every event of the batch is in it.
+ */
 function groupItems(
   items: readonly Item[],
   index: Map<string, Located>,
@@ -444,6 +459,15 @@ function groupItems(
   zone: string,
 ) {
   const entries: ActivityEntry[] = [];
+  const batches = new Map<string, { items: Item[]; last: number }>();
+  items.forEach((item, position) => {
+    const batch = batchOf(item.event);
+    if (batch === null) return;
+    const entry = batches.get(batch) ?? { items: [], last: position };
+    entry.items.push(item);
+    entry.last = position;
+    batches.set(batch, entry);
+  });
   let i = 0;
   while (i < items.length) {
     const item = items[i] as Item;
@@ -451,31 +475,43 @@ function groupItems(
     let end = i + 1;
     const batch = batchOf(e);
     if (batch !== null) {
-      while (end < items.length && batchOf((items[end] as Item).event) === batch) end += 1;
+      const group = batches.get(batch) as { items: Item[]; last: number };
+      if (group.last === i) {
+        const first = group.items[0] as Item;
+        const author = authorOf(first.event, ctx.state);
+        entries.push(
+          merged(
+            group.items,
+            author,
+            a.sentences.importCommitted(author),
+            importLines(group.items),
+            batchUndo(ctx.state, batch),
+          ),
+        );
+      }
     } else if (e.type === 'group.created') {
       while (end < items.length && continuesGroupCreate(e, (items[end] as Item).event)) end += 1;
-    }
-    const run = items.slice(i, end);
-    if (run.length === 1 && batch === null) {
-      entries.push(single(item, index, ctx, times, zone));
-    } else if (batch !== null) {
-      const author = authorOf(e, ctx.state);
-      entries.push(merged(run, author, a.sentences.importCommitted(author), importLines(run)));
+      const run = items.slice(i, end);
+      if (run.length === 1) {
+        entries.push(single(item, index, ctx, times, zone));
+      } else {
+        const names = run
+          .slice(1)
+          .map((r) => (r.event.payload as { name?: string }).name ?? '')
+          .filter((n) => n !== '');
+        const name = (e.payload as { name?: string }).name ?? '';
+        const author = authorOf(e, ctx.state);
+        entries.push(
+          merged(
+            run,
+            author,
+            a.sentences.groupCreated(author, name),
+            names.length > 0 ? [a.facts.members(names.join(', '))] : [],
+          ),
+        );
+      }
     } else {
-      const names = run
-        .slice(1)
-        .map((r) => (r.event.payload as { name?: string }).name ?? '')
-        .filter((n) => n !== '');
-      const name = (e.payload as { name?: string }).name ?? '';
-      const author = authorOf(e, ctx.state);
-      entries.push(
-        merged(
-          run,
-          author,
-          a.sentences.groupCreated(author, name),
-          names.length > 0 ? [a.facts.members(names.join(', '))] : [],
-        ),
-      );
+      entries.push(single(item, index, ctx, times, zone));
     }
     i = end;
   }

@@ -24,6 +24,10 @@ export interface AppliedEnvelope {
   readonly entity_id: string;
   readonly base_version: number;
   readonly batch_id: string | null;
+  /** Author and device. An import batch must come from one author and one device. */
+  readonly author_kind: 'member' | 'system';
+  readonly author_member_id: string | null;
+  readonly device_id: string;
   readonly seq: number | null;
   readonly entity_version: number;
   readonly conflict: boolean;
@@ -108,8 +112,12 @@ export interface EntityRef {
 
 /** Committed import batch. */
 export interface BatchRecord extends RecordMeta {
-  readonly data: ImportCommittedPayload;
-  /** Seq of `import.committed`, or null while it is pending. */
+  /**
+   * Payload of `import.committed`, or null for a batch that a `batch.rolled_back` closed before
+   * its commit (an abandoned batch: its events never apply).
+   */
+  readonly data: ImportCommittedPayload | null;
+  /** Seq of `import.committed`, or null while it is pending or when the batch has no commit. */
   readonly committedSeq: number | null;
   /** Entities that the batch created, in log order. */
   readonly entities: readonly EntityRef[];

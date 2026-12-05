@@ -19,6 +19,7 @@ import {
 } from '../../features/export';
 import { todayOf } from '../../features/settlements/actions';
 import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
 import { countWaiting } from '../../sync/outbox';
 import { t } from '../../i18n';
 import '../../styles/export.css';
@@ -198,6 +199,15 @@ export function Export() {
         <p>
           <Link className="button button--secondary" to={IMPORT_PATH}>
             {s.importOpen}
+          </Link>
+        </p>
+      </section>
+      <section aria-labelledby="export-splitwise-title" className="stack">
+        <h2 id="export-splitwise-title">{t.splitwise.link.fromExport}</h2>
+        <p className="field__hint">{t.splitwise.link.fromExportAbout}</p>
+        <p>
+          <Link className="button button--secondary" to={SPLITWISE_IMPORT_PATH}>
+            {t.splitwise.link.fromExport}
           </Link>
         </p>
       </section>

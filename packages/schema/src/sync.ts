@@ -33,9 +33,12 @@ export type PushStatus = z.infer<typeof PushStatus>;
 
 /**
  * Machine-readable reason of a failed or aborted push result. The projection codes come from
- * `ProjectionError` in packages/core; the API adds `ID_REUSE`, `AUTHOR_NOT_MEMBER`,
- * `SYSTEM_AUTHOR`, `ABORTED`, and `ATTACHMENT_MISSING` (an `attachment.added` whose file the
- * server does not hold).
+ * `ProjectionError` in packages/core (`BATCH_SIZE_LIMIT`: an import batch with more than
+ * `MAX_IMPORT_BATCH_EVENTS` events); the API adds `ID_REUSE`, `AUTHOR_NOT_MEMBER`,
+ * `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING` (an `attachment.added` whose file the server
+ * does not hold), `BATCH_OPEN_LIMIT` (the group has `quota.maxOpenBatchesPerGroup` open import
+ * batches), `RATE_MISMATCH` (a provider rate that is not the rate of the server table), and
+ * `RATE_UNAVAILABLE` (a provider rate that the server table cannot give yet).
  */
 export const PUSH_ERROR_CODES = [
   'WRONG_GROUP',
@@ -49,12 +52,16 @@ export const PUSH_ERROR_CODES = [
   'UNKNOWN_REFERENCE',
   'ROLLBACK_TARGET_INVALID',
   'BATCH_INVALID',
+  'BATCH_SIZE_LIMIT',
   'INVARIANT_VIOLATION',
   'ID_REUSE',
   'AUTHOR_NOT_MEMBER',
   'SYSTEM_AUTHOR',
   'ABORTED',
   'ATTACHMENT_MISSING',
+  'BATCH_OPEN_LIMIT',
+  'RATE_MISMATCH',
+  'RATE_UNAVAILABLE',
 ] as const;
 /** Push error code schema. */
 export const PushErrorCode = z.enum(PUSH_ERROR_CODES);

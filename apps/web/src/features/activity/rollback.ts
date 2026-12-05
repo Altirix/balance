@@ -1,5 +1,8 @@
 import {
   applyPending,
+  computeBalances,
+  entitiesEditedAfterBatch,
+  getRecord,
   rollbackBlockReason,
   planRollback,
   undoTarget,
@@ -291,6 +294,108 @@ export async function submitRollback(
     type: body.type,
     entity_type: body.entity_type,
     payload: body.payload,
+  });
+  if (applyPending(state, [event]).failed.length > 0) {
+    throw new RollbackSaveError('The undo does not fit the group state');
+  }
+  return saveEvent(event, db);
+}
+
+/** What "Undo import" shows before it asks: counts, edited items, and the new balances. */
+export interface PreparedBatchRollback {
+  /** ID of the event that Confirm sends. The preview was made with it. */
+  eventId: string;
+  batchId: string;
+  /** Version of the batch record: the `base_version` of the event. */
+  version: number;
+  expenses: number;
+  payments: number;
+  /** Members that the import added. They are archived, never deleted (D14). */
+  members: number;
+  /** Names of items that were edited after the import. They are removed too. */
+  edited: string[];
+  effects: EffectRow[];
+}
+
+/**
+ * Plans `batch.rolled_back` for one import on the optimistic state (confirmed plus pending), and
+ * words it for the confirm step. Null when the batch is unknown or already rolled back. The
+ * balance effect is the difference of the balances before and after the planned event.
+ */
+export function prepareBatchRollback(
+  state: ProjectionState,
+  batchId: string,
+  timeZone: string,
+): PreparedBatchRollback | null {
+  const batch = state.batches[batchId];
+  if (batch === undefined || batch.rolledBack || state.groupId === null) return null;
+  const eventId = newId();
+  const probe = ClientEvent.parse({
+    id: eventId,
+    group_id: state.groupId,
+    entity_id: batchId,
+    base_version: batch.version,
+    author_kind: 'member',
+    author_member_id: newId(),
+    device_id: 'preview',
+    batch_id: null,
+    client_ts: new Date().toISOString(),
+    schema_version: 1,
+    type: 'batch.rolled_back',
+    entity_type: 'batch',
+    payload: { target_batch_id: batchId },
+  });
+  const view = applyPending(state, [probe]);
+  if (view.failed.length > 0) return null;
+  const ctx: LineContext = { state, today: dateInZone(timeZone) };
+  const edited = entitiesEditedAfterBatch(state, batchId).map((ref) => {
+    const record = getRecord(state, ref.type, ref.id);
+    return (
+      (record === undefined ? '' : entityLabel(ref.type, record, ctx)) || t.activity.unknownEntity
+    );
+  });
+  const before = computeBalances(state);
+  const after = computeBalances(view.state);
+  const base = state.group?.data.base_currency ?? 'GBP';
+  const effects: EffectRow[] = [];
+  for (const [memberId, was] of before) {
+    const change = (after.get(memberId) ?? 0) - was;
+    if (change === 0) continue;
+    const name = memberName(state, memberId);
+    const amount = formatSigned(change, base);
+    effects.push({ memberId, name, amount, text: u.balanceLine(name, amount) });
+  }
+  const count = (type: string) => batch.entities.filter((ref) => ref.type === type).length;
+  return {
+    eventId,
+    batchId,
+    version: batch.version,
+    expenses: count('expense'),
+    payments: count('settlement'),
+    members: count('member'),
+    edited,
+    effects,
+  };
+}
+
+/** Puts `batch.rolled_back` in the outbox. Works offline: it only writes to this device. */
+export async function submitBatchRollback(
+  who: { groupId: string; memberId: string },
+  prepared: PreparedBatchRollback,
+  db: BalanceDb = getDb(),
+): Promise<ClientEvent> {
+  const [state, deviceId] = await Promise.all([loadState(who.groupId, db), getDeviceId(db)]);
+  const envelope = buildEnvelope(
+    { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+    prepared.batchId,
+    prepared.version,
+  );
+  const event = ClientEvent.parse({
+    ...envelope,
+    id: prepared.eventId,
+    type: 'batch.rolled_back',
+    entity_type: 'batch',
+    payload: { target_batch_id: prepared.batchId },
   });
   if (applyPending(state, [event]).failed.length > 0) {
     throw new RollbackSaveError('The undo does not fit the group state');

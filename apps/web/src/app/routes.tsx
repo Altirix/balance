@@ -29,6 +29,7 @@ import {
   WhoAreYou,
 } from '../screens';
 import { Export, JsonImport, PrintView } from '../screens/export';
+import { SplitwiseImport } from '../screens/import';
 
 /**
  * Route table. To add a screen: export it from src/screens, add a child route here.
@@ -78,6 +79,7 @@ export const routes: RouteObject[] = [
           { path: '/more/settings', element: <Settings /> },
           { path: '/more/export', element: <Export /> },
           { path: '/more/export/print', element: <PrintView /> },
+          { path: '/more/import', element: <SplitwiseImport /> },
         ],
       },
     ],
