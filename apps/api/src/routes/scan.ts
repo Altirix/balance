@@ -140,7 +140,10 @@ async function photosOfForm(
   };
   let form: FormData;
   try {
-    form = await new Response(bytes, { headers: { 'content-type': header } }).formData();
+    // The capped read makes its arrays on a plain ArrayBuffer. The DOM types (used when the e2e
+    // harness compiles this file) take only that kind of array as a body.
+    const body = bytes as Uint8Array<ArrayBuffer>;
+    form = await new Response(body, { headers: { 'content-type': header } }).formData();
   } catch {
     return invalid;
   }

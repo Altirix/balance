@@ -31,6 +31,7 @@
 | Images | Never built. No Docker daemon was available when `deploy/Dockerfile` was written. |
 | Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. The stack was never built or run, also after the port change below. |
 | Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary was available). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
+| Hosted scan | The Claude API provider was never called. No key was available. Its tests use a fake `fetch`. The request shape follows the API documentation and is not checked against the live service. See the section "Receipt scan with the Claude API". |
 | Scan overlay | `deploy/compose.scan.yaml` was never started. No GPU was available. `docker compose config` parses it. The GPU reservation, the Ollama health check, the model pull, and the scan itself are untested. See the section "Receipt scan". |
 | What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
 | What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
@@ -639,7 +640,7 @@ flowchart LR
 | **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
 | Network | The runtime has no auth and an open management API (pull, create, delete a model). It sits on its own `scan` network, which only `api` and `scan-runtime` join. Postgres, MinIO, the worker, and `migrate` cannot reach it. The runtime has `mem_limit` (`SCAN_MEM_LIMIT`, default 16g) and `pids_limit` (`SCAN_PIDS_LIMIT`, default 512). Not tuned on a real GPU. |
 | **Pin the image digest** | The overlay uses the version tag `ollama/ollama:0.12.6`, not `latest`. The digest could not be resolved where the overlay was written, so **you must pin it**: `docker pull ollama/ollama:0.12.6`, then `docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.12.6`, then set `SCAN_RUNTIME_IMAGE=ollama/ollama:0.12.6@sha256:<digest>` for the compose command. |
-| Image size | The API takes at most 2 MiB by default (`scan.maxImageBytes`). Caddy refuses a `/v1` body over 3 MB, so do not set it above 3,000,000. |
+| Image size | The API takes at most 2 MiB a photo by default (`scan.maxImageBytes`). Do not set it above 3,000,000. This provider reads one photo a scan. |
 
 ### Start the scan
 
@@ -716,7 +717,9 @@ docker compose -f deploy/compose.yaml up -d --remove-orphans
 | `config/limits.json` `scan` | `perIp` | `20` in `3600` s | Scan requests for each client IP: `429 rate_limited`. |
 | `config/limits.json` `scan` | `maxActiveJobsPerIp`, `maxActiveJobsPerGroup` | `1`, `2` | Jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56) and for each group: `429 rate_limited`. |
 | `config/limits.json` `scan` | `gpuSecondsPerIp` | `600` in `3600` s | Run time on the scan runtime for each client IP key: `429 rate_limited`. |
-| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Image limits. |
+| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Limits of each photo. |
+| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan, and their bytes together. The local runtime reads one photo whatever `maxPhotos` says. More photos than the provider takes: `422 scan_too_many_photos`. |
+| `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Hosted provider only: photos sent to the provider for each client IP key and for each group. One token a photo: `429 rate_limited`. |
 | `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
 | `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |
 
@@ -735,7 +738,7 @@ The app polls the job and shows a fixed text for the reason. No text of the mode
 | `response_too_large` | The runtime sent more than 256 KiB. | A model that does not stop. Try another model. |
 | `internal` | The API failed on its own. | The API log. |
 
-The API log has one line for each failed job with the reason only: `scan job failed: timeout`. It never holds an image, an answer, or a key.
+The API log has one line for each failed job with the reason, and sometimes a fixed detail word: `scan job failed: timeout` or `scan job failed: runtime_error (auth)`. It never holds an image, an answer, a provider message, or a key.
 
 ### Choose a model: the evaluation
 
@@ -775,6 +778,108 @@ rm deploy/compose.scan-eval.yaml
 ```bash
 docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
 ```
+
+## Receipt scan with the Claude API (optional, hosted)
+
+Instead of your own GPU, the scan can use the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan.
+
+**The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on, and read docs/06-privacy.md. The on-device reader stays the default of the app (D33).
+
+```mermaid
+flowchart LR
+  app["App"] -->|"photos, HTTPS"| caddy["Caddy"]
+  caddy --> api["API (one process)"]
+  api -->|"photos, HTTPS"| claude["api.anthropic.com"]
+  claude -->|"items, tax, tip, total"| api
+  api -->|"draft after the poll"| app
+```
+
+| Fact | Detail |
+|---|---|
+| Status | **Never called.** No key was available. The adapter ran only against a fake `fetch`. Run the live check below once before you rely on it. |
+| Network | The `api` container needs outbound HTTPS to `api.anthropic.com` (port 443). It has it through the `edge` network. If your host or firewall blocks outbound traffic, allow that one host. |
+| No GPU | It needs no GPU, no `deploy/compose.scan.yaml` overlay, no `config/scan.env`, and no `scan` network. Start the stack without the overlay. |
+| One provider | Set the keys of one provider only. The API refuses to start with `SCAN_PROVIDER=anthropic` and a `SCAN_RUNTIME_URL`, or with any other key of the local runtime. |
+| The key | `ANTHROPIC_API_KEY` in `config/api.env`. The API reads it at start and sends it in one header to `api.anthropic.com` and nowhere else. It is never logged, never in an error, and never sent to an app. Never commit `config/api.env`. |
+| Fixed address | The provider address is fixed in the code. Only `API_ENV=development` may change it, for tests. Redirects are refused. |
+| What is kept | Nothing new. The photos and the answer are in the memory of the API process during the job only, as with the local runtime. |
+| Cost | Each photo is billed by Anthropic. The photo budgets below cap the photos for each IP key and each group. The group quota and the active job caps still apply. |
+| Retries | A `429`, `5xx`, or `529` (overloaded) answer gets one more try after a short wait (at most 10 s). Any other error gets none. |
+
+### Turn it on
+
+Add these lines to `config/api.env` (the template has them, commented):
+
+```bash
+SCAN_PROVIDER=anthropic
+ANTHROPIC_API_KEY=your-key
+```
+
+Restart the stack without the scan overlay:
+
+```bash
+docker compose -f deploy/compose.yaml up -d --remove-orphans
+```
+
+The log shows `receipt scan is on (anthropic, model claude-haiku-5-5)`. The status route answers `"provider":"anthropic"` and `"max_photos":12`:
+
+```bash
+curl -s https://your.domain.example/v1/scan/status
+```
+
+To turn it off, remove `SCAN_PROVIDER` and the other scan keys from `config/api.env` and restart `api`.
+
+### Settings of the hosted provider
+
+| Where | Key | Default | Meaning |
+|---|---|---|---|
+| `config/api.env` | `SCAN_PROVIDER` | none | `anthropic` for this provider. `ollama` for the local runtime. Unset: the local runtime when `SCAN_RUNTIME_URL` is set, else the scan is off. |
+| `config/api.env` | `ANTHROPIC_API_KEY` | none | Required. At most 512 printable characters, no spaces. |
+| `config/api.env` | `SCAN_ANTHROPIC_MODEL` | `claude-haiku-5-5` | The model. |
+| `config/api.env` | `SCAN_ANTHROPIC_MAX_TOKENS` | `16000` | Most output tokens of one answer, 1024 to 32000. A cut answer fails as `response_too_large`. |
+| `config/api.env` | `SCAN_ANTHROPIC_TIMEOUT_SECONDS` | `60` | Most seconds of one request, each try. At most `SCAN_TIMEOUT_SECONDS`. |
+| `config/api.env` | `SCAN_ANTHROPIC_BASE_URL` | none | Tests only. Needs `API_ENV=development`. |
+| `config/api.env` | `SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`, `SCAN_RESPONSE_FORMAT` | `90`, `1`, `8`, `json_schema` | As for the local runtime. The job time limit holds both tries and the wait. |
+| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan and their bytes together. `maxTotalImageBytes` is at most 20,000,000. |
+| `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Photos sent to the provider for each IP key and each group. Each must be at least `maxPhotos`, or the API refuses to start. |
+| `config/limits.json` `scan` | `maxImageSide` | `4096` | Must be at most 8000 for this provider. |
+
+`gpuSecondsPerIp` is not used by this provider. The photo budgets take its place. Caddy lets a scan upload be up to 21 MB (the largest `maxTotalImageBytes` plus the form). Every other `/v1` body keeps the 3 MB limit.
+
+### How the app sends several photos
+
+One photo is the raw image body, as before. Several photos are one `multipart/form-data` body with one part named `photo` for each photo, top of the receipt first, each with its own `Content-Type` (`image/jpeg`, `image/png`, or `image/webp`). The API checks each photo as it checks one. The local runtime answers `422 scan_too_many_photos` to more than one photo. `GET /v1/scan/status` gives `provider`, `max_photos`, and `max_total_image_bytes`.
+
+### Failure details of the hosted provider
+
+The app sees the reason only. The API log adds a fixed detail word.
+
+| Reason (detail) | Meaning | What to check |
+|---|---|---|
+| `runtime_error` (`auth`) | The provider refused the key (401). | The key in `config/api.env`. |
+| `runtime_error` (`forbidden`) | The key may not use the model or the API (403). | The account and the model name. |
+| `runtime_error` (`request_refused`) | Any other 4xx, for example a photo the provider does not take. | The model name. The photo size limits. |
+| `runtime_unavailable` (`rate_limited`, `overloaded`, `server`) | 429, 529, or 5xx, also after the one retry, or a `retry-after` over 10 s. The scan is not counted for the group. | The rate limits and the status of the provider. |
+| `runtime_unavailable` (`network`) | No answer: DNS, TLS, or a blocked outbound route. | Outbound HTTPS from `api` to `api.anthropic.com`. |
+| `timeout` (`request_timeout`) | One request ran past `SCAN_ANTHROPIC_TIMEOUT_SECONDS`. | Raise it, up to `SCAN_TIMEOUT_SECONDS`. |
+| `bad_output` (`refusal`, `empty`, `stop_reason`) | The model refused, gave no text, or stopped for another reason. | Usually a photo that is not a receipt. |
+| `response_too_large` (`max_tokens`) | The answer was cut at `SCAN_ANTHROPIC_MAX_TOKENS`. | Raise it, or scan fewer photos. |
+
+### Live check and evaluation
+
+The unit tests never call the provider. One opt-in test sends a synthetic drawn receipt (no real receipt, no personal data), once as one photo and once as two overlapping photos. Each run is billed:
+
+```bash
+SCAN_LIVE_TEST=1 ANTHROPIC_API_KEY=your-key pnpm vitest run --project @balance/api apps/api/test/scan/anthropic-live.test.ts
+```
+
+To score the provider on your own receipt photos, put them in the git-ignored folder `tests/eval/local-receipts/costco-uk`, in top-to-bottom name order, and run the script below. It sends all photos as one scan and compares the draft with `packages/core/test/receipt/fixtures/uk-warehouse.truth.json`, with the same metrics as the on-device reader. With no key or no folder it prints a note and stops. It never copies the photos, but running it sends them to Anthropic:
+
+```bash
+ANTHROPIC_API_KEY=your-key pnpm --filter @balance/eval claude-receipts
+```
+
+Use `--dir` and `--truth` for another folder and truth file. Each photo must be at most 5 MB.
 
 ## Same origin only
 

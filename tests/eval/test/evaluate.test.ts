@@ -12,8 +12,8 @@ const IMAGES = join(dirname(fileURLToPath(import.meta.url)), '../../fixtures/rec
 /** A fake model: answers by the size of the image, so each receipt gets its own text. */
 function fakeRuntime(answers: Record<string, string>, bySize: Map<number, string>): ScanRuntime {
   return {
-    async infer(image) {
-      const name = bySize.get(image.bytes.length);
+    async infer(images) {
+      const name = bySize.get(images[0]?.bytes.length ?? -1);
       if (name === undefined) throw new Error('unknown image');
       const answer = answers[name];
       if (answer === undefined) throw new ScanRuntimeError('runtime_error');

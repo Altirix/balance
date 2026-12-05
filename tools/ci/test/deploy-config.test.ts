@@ -73,3 +73,33 @@ describe('dependabot (F9)', () => {
     expect(file).toMatch(/version: 2/);
   });
 });
+
+describe('Caddy body limits of the scan upload', () => {
+  /** A number constant of packages/schema/src/limits.ts, read as text. */
+  function constant(limits: string, name: string): number {
+    const m = new RegExp(`export const ${name} = ([0-9_]+);`).exec(limits);
+    expect(m, name).not.toBeNull();
+    return Number((m?.[1] ?? '').replace(/_/g, ''));
+  }
+
+  it('lets only the scan upload route take the largest photo set plus the form', async () => {
+    const caddy = await text('config/Caddyfile');
+    const limits = await text('packages/schema/src/limits.ts');
+    const largest =
+      constant(limits, 'MAX_SCAN_TOTAL_IMAGE_BYTES') +
+      constant(limits, 'SCAN_MULTIPART_OVERHEAD_BYTES');
+    const scan = /request_body @scanUpload \{\s*max_size (\d+)MB\s*\}/.exec(caddy);
+    const other = /request_body @otherBody \{\s*max_size (\d+)MB\s*\}/.exec(caddy);
+    expect(scan).not.toBeNull();
+    expect(other).not.toBeNull();
+    expect(Number(scan?.[1]) * 1_000_000).toBeGreaterThanOrEqual(largest);
+    expect(Number(other?.[1])).toBe(3);
+    // The scan matcher is exactly the upload route, and the other matcher is its negation.
+    expect(caddy).toContain(
+      '@scanUpload {\n\t\t\tmethod POST\n\t\t\tpath_regexp ^/v1/groups/[^/]+/scan$',
+    );
+    expect(caddy).toContain(
+      '@otherBody {\n\t\t\tnot {\n\t\t\t\tmethod POST\n\t\t\t\tpath_regexp ^/v1/groups/[^/]+/scan$',
+    );
+  });
+});

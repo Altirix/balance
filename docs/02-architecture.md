@@ -44,6 +44,7 @@ flowchart LR
   obj[("Object storage<br/>S3, MinIO, folder")]
   rates["Rate provider<br/>Frankfurter"]
   scanrt["Scan runtime<br/>Ollama, optional"]
+  claude["Claude API<br/>hosted scan, optional"]
   pay["Payment apps"]
   pwa --- idb
   pwa --- sw
@@ -55,6 +56,7 @@ flowchart LR
   worker -->|"S3 API"| obj
   worker -->|"HTTPS GET, once a day"| rates
   api -.->|"HTTP, scan network only"| scanrt
+  api -.->|"HTTPS, off by default"| claude
   pwa -.->|"deep link only, no server call"| pay
 ```
 
@@ -62,13 +64,14 @@ flowchart LR
 |---|---|---|---|---|
 | PWA | Browser tab | API through the proxy | HTTPS JSON. SSE read by `fetch`. | D02, F10 |
 | Service worker | Browser worker | Cache Storage | Workbox precache of the app shell. A `CacheFirst` route for the on-device reader files. | D24 |
-| API | `apps/api/src/main.ts` | PostgreSQL, object storage, scan runtime | SQL (node-postgres), S3 API, HTTP | D01, D06 |
+| API | `apps/api/src/main.ts` | PostgreSQL, object storage, scan runtime or Claude API | SQL (node-postgres), S3 API, HTTP, HTTPS | D01, D06 |
 | Worker | `apps/worker/src/main.ts` | PostgreSQL, object storage, rate provider | SQL, S3 API, HTTPS | D18, D12 |
 | PostgreSQL | Container | API, worker | SQL. The API also uses `LISTEN` and `NOTIFY`. | D04 |
 | Object storage | Container or folder | API, worker | S3 API, or the local file system | D19 |
 | Reverse proxy | Caddy, compose service `web` | Static files, API | Config in `config/Caddyfile` | D24 |
 | Rate provider | External, no key | Worker only | HTTPS. The API never calls it. | D12 |
 | Scan runtime | Ollama on the operator GPU (optional overlay) | API only | HTTP, OpenAI-compatible, on the `scan` network | D20 |
+| Claude API | External, hosted by Anthropic (optional, off by default) | API only, when `SCAN_PROVIDER=anthropic` | HTTPS Messages API at `api.anthropic.com` | D20 (section 13.2) |
 | Payment apps | Apps on the device | Nobody on the server side | Deep link opened by the device | D22 |
 
 | Core rule | Detail |
@@ -328,7 +331,8 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 |---|---|---|
 | `config/api.env` (process env) | `loadConfig` | At start. Refuses placeholder passwords unless `API_ENV=development`. |
 | `config/limits.json` (path in `LIMITS_FILE`) | `loadLimits` | At start. Strict Zod schema. Keys that start with `_` are comments. |
-| `config/scan.env` (process env) | `scan/config.ts` | At start. No `SCAN_RUNTIME_URL` means the scan is off. |
+| `config/scan.env` (process env) | `scan/config.ts` | At start. No `SCAN_RUNTIME_URL` and no `SCAN_PROVIDER` means the scan is off. |
+| Hosted scan keys in `config/api.env` | `scan/config.ts` | At start. `SCAN_PROVIDER=anthropic` needs `ANTHROPIC_API_KEY` (section 13.2). |
 | `config/migrate.env` | `loadMigrateConfig` | Migration job only. Reads `DATABASE_URL` and `API_ENV`. |
 | `DEFAULT_LIMITS` in `config.ts` | Tests, missing optional keys | A test keeps it equal to `limits.json`. |
 | `packages/schema/src/limits.ts` | Every package | Compiled in. |
@@ -365,8 +369,8 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 | POST | `/groups/{id}/delete` | Delete for everyone (D27). Body: `confirm_name`. | Token, grant, delete budget |
 | POST | `/groups/{id}/keep` | "Keep group" in the retention warning period (O3) | Token, grant, push budget |
 | GET | `/rates?from=&to=` | Public rates by date, as decimal strings. Range at most 120 days. `ETag`, `max-age`, 304. | None, `ratesPerIp` |
-| GET | `/scan/status` | `enabled`, and the public image limits when on | None, `ratesPerIp` |
-| POST | `/groups/{id}/scan` | Receipt image as the raw body. 202 with `job_id`. Absent (404) when the scan is off. | Token, grant, scan budgets (section 13) |
+| GET | `/scan/status` | `enabled`, and when on the provider, `max_photos`, and the public image limits | None, `ratesPerIp` |
+| POST | `/groups/{id}/scan` | One receipt photo as the raw body, or several as `multipart/form-data` parts named `photo`. 202 with `job_id`. Absent (404) when the scan is off. | Token, grant, scan budgets (section 13) |
 | GET | `/groups/{id}/scan/{jobId}` | Job status. A finished job answers once, then 404. | Token, grant, pull budget |
 
 The device id travels in the event envelope (`device_id`) and in the unlock, PIN, and link bodies. CORS allows an `X-Device-Id` header, but the client does not send it.
@@ -408,6 +412,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | 422 `data_rejected` | A value the database cannot store | Bug |
 | 422 `confirmation_mismatch` | Wrong typed group name | Ask again |
 | 422 `attachment_*`, `scan_image_dimensions` | File check failed (section 9, 13) | Mark the photo failed |
+| 422 `scan_too_many_photos` | More photos than `max_photos` of `/scan/status` | Send fewer, or read on the device |
 | 429 `rate_limited`, `scan_quota_exceeded` | A budget, cap, or slot is full. Has `Retry-After`. | Wait. Nothing was applied. |
 | 503 `storage_unavailable`, `scan_busy` | Store down, or scan queue full | Retry later |
 
@@ -1053,7 +1058,10 @@ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-
 | XSS by names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Text cells that start with `=`, `+`, `-`, `@`, tab, or carriage return get a leading apostrophe. App-formatted amounts stay plain. |
 | GPU exhaustion by scan abuse | Group quota, IP budget, active job caps, fair queue, GPU seconds per IP key, body slots, image limits, bounded queue, timeout (section 13) |
-| Prompt injection by a receipt | Rules in the system message, image alone in the user message, strict schema, integer money, cleaned text, user review. No redirect, size cap, operator-only URL (no SSRF). |
+| Cost abuse of the hosted scan | Every photo is billed. Photo budgets per IP key and per group (`apiImagesPerIp`, `apiImagesPerGroup`), counted per photo before the job is queued. The group quota, IP budget, active job caps, queue, and photo caps still apply. One retry at most. A fixed output token cap. Off by default. |
+| Leak of the hosted scan key | Read from `config/api.env` only. Sent in one header to a fixed address. The address changes only with `API_ENV=development`. Redirects refused. Never logged, never in an error, a job answer, or a status answer. Errors hold a reason code and a fixed detail word, never a provider body. |
+| Receipt photos sent to a third party | Only with `SCAN_PROVIDER=anthropic`, set by the operator. Each scan is started by a member with "Read on the server". The on-device reader stays the default. Photos are not stored by the server ([06 Privacy](06-privacy.md)). |
+| Prompt injection by a receipt | Rules in the system message, images alone in the user message, strict schema, integer money, cleaned text, user review. The hosted answer is checked the same way: it is untrusted. No redirect, size cap, operator-only URL (no SSRF). |
 | Scan image kept | Image and draft in process memory only, dropped early (section 13) |
 | Scan runtime exposed | No published port. Only `api` and `scan-runtime` join the `scan` network. Caddy has no route to it. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
@@ -1204,23 +1212,30 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
 | Review | `ReviewState.merge` holds the photo count, the unreadable photos, and the merge messages as text. The review shows "7 photos, 45 items" and each message at the top. The draft store keeps this text. It never keeps a photo. |
 | Change | Add, retake, and remove run the join again and replace the lines. When the member edited the lines, the screen asks first. The description, date, category, and payer stay. Cancel or a failure goes back to the review as it was. |
-| Server | The server scan takes one photo. The capture view says so, and the gallery picks one. The server drafts are not merged: a draft has no lines to align. |
+| Server | The local server runtime takes one photo. The hosted provider of 13.2 takes up to 12 photos of one receipt in one job and returns one draft. The app still sends one photo: the capture view says so, and the gallery picks one. The server drafts are not merged: a draft has no lines to align. |
 | Code | `features/scan/stitch/`: `photos.ts` (the list), `read-page.ts` (one photo), `run.ts` (the run and `assembleStitch`). `screens/scan/`: `PhotosPanel.tsx`, `MergeSummary.tsx`, `usePhotoThumbs.ts`. |
 
 ### 13.2 Server scan (D20, optional)
 
-On only when `SCAN_RUNTIME_URL` is set in `config/scan.env`. There is no default runtime. The scan is a job: the client polls, and the API holds no request open during inference.
+Off by default. There are two providers, and the operator picks one:
+
+| Provider | On when | Where the photo goes | Photos in one job |
+|---|---|---|---|
+| Local (`ollama`) | `SCAN_RUNTIME_URL` is set in `config/scan.env`, with no `SCAN_PROVIDER` or `SCAN_PROVIDER=ollama` | The runtime on the operator GPU, on the `scan` network. It does not leave the server. | 1 |
+| Hosted (`anthropic`) | `SCAN_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `config/api.env` | The Claude API of Anthropic at `api.anthropic.com`, over HTTPS. **It leaves the server.** | Up to 12 (`scan.maxPhotos`) |
+
+Keys of the other provider stop the start, so one provider is clear. A member starts each server scan with "Read on the server". The on-device reader stays the default. The scan is a job: the client polls, and the API holds no request open during inference.
 
 ```mermaid
 flowchart TB
-  post["POST /groups/id/scan<br/>raw image"] --> auth["groupAuth, IP budget<br/>scan IP key"]
-  auth --> early["admission:<br/>active jobs, GPU seconds,<br/>queue, group quota"]
+  post["POST /groups/id/scan<br/>raw image or photo parts"] --> auth["groupAuth, IP budget<br/>scan IP key"]
+  auth --> early["admission:<br/>active jobs, GPU seconds<br/>or photo budget, queue, group quota"]
   early -->|"refused"| r429["429 or 503<br/>no body read"]
   early --> slot["body slot, capped read,<br/>deadline"]
   slot --> img["magic bytes, no metadata,<br/>side and pixel limits"]
   img --> sub["submit: take quota,<br/>queue job, answer 202"]
   sub --> fq["fair queue<br/>one list per IP key"]
-  fq --> run["runtime adapter<br/>rules in system message, image only"]
+  fq --> run["runtime adapter<br/>rules in system message, images only"]
   run --> out["drop image, parse, build draft,<br/>check ScanJobResponse"]
   out --> job[("job table<br/>memory")]
   get["GET /groups/id/scan/jobId<br/>polled every 2 s"] --> job
@@ -1229,12 +1244,15 @@ flowchart TB
 
 | Part | File | Rule |
 |---|---|---|
-| Status | `routes/scan.ts` | `GET /scan/status`: `{"enabled": false}` or `enabled`, `max_image_bytes`, `max_image_side`, `scans_per_group_per_day`. The app hides the scan button when off. |
+| Status | `routes/scan.ts` | `GET /scan/status`: `{"enabled": false}` or `enabled`, `provider`, `max_photos`, `max_image_bytes`, `max_total_image_bytes`, `max_image_side`, `scans_per_group_per_day`. The app hides the scan button when off. |
 | Job routes | `routes/scan.ts` | Not mounted when the scan is off, so they answer 404 |
 | Upload checks | `scan/image.ts`, `http/capped-body.ts` | JPEG, PNG, or WebP by magic bytes. No metadata. Size counted while streaming. Body slots and a deadline. |
-| Admission | `scan/service.ts` | Active jobs, GPU seconds, queue, and group quota are checked before the body is read |
+| Several photos | `routes/scan.ts` | `multipart/form-data`, parts named `photo` in order, top of the receipt first. Each part has its own type, checked against its magic bytes, and passes the checks of one photo. Bytes of all photos at most `maxTotalImageBytes`. Any other field, a text field, or no photo: 422 `scan_image_invalid`. More than `max_photos`: 422 `scan_too_many_photos`. A raw body is still one photo. |
+| Admission | `scan/service.ts` | Active jobs, GPU seconds (local) or one photo token (hosted), queue, and group quota are checked before the body is read. The photo budgets are charged in full, one token a photo, when the job is queued. |
 | Fair queue | `scan/service.ts` | One list per IP key. `pump` takes the first job of the first key, then moves that key to the back. |
 | Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with one image. No redirect. Answer read up to 256 KiB. |
+| Hosted adapter | `scan/anthropic.ts` | `POST https://api.anthropic.com/v1/messages` with `fetch`, no SDK. Key in `x-api-key`. Photos as base64 image blocks, in order, and nothing else in the user message. Structured output with the schema of the model output, less the keywords the API does not take. Only text blocks are read. One retry on 429, 5xx, 529. A time limit for each try. No redirect. Answer read up to 256 KiB. |
+| Hosted failures | `scan/anthropic.ts` | 401, 403, other 4xx: `runtime_error`. 429, 5xx, 529 after the retry, or a network error: `runtime_unavailable`. A try past its limit: `timeout`. `refusal`, an empty answer, or another stop reason: `bad_output`. `max_tokens`: `response_too_large`. The log adds a fixed detail word. No provider text is read or kept. |
 | Format fallback | `scan/runtime.ts` | A 400, 415, or 422 gets one retry without `response_format`. The switch is kept only if the first 4 KiB of the error name `response_format` or `json_schema`. |
 | Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds only the image. Strict Zod check of the output. |
 | Draft | `scan/output.ts` | Integer minor units via `parseDecimalMinor`. Cleaned text. Sum check gives warnings, never a failure. |
@@ -1248,31 +1266,35 @@ flowchart TB
 |---|---|---|
 | Per group per day | `scan.perGroupPerDay` (20). A `runtime_unavailable` failure gives it back. | 429 `scan_quota_exceeded` with `Retry-After` |
 | Per IP | `scan.perIp` (20 an hour) | 429 `rate_limited` |
+| Hosted photos per IP key and per group | `apiImagesPerIp` (60 an hour), `apiImagesPerGroup` (120 an hour). One token a photo. Each at least `maxPhotos`, checked at start. | 429 `rate_limited`, before the body |
 | Active jobs | `maxActiveJobsPerIp` (1), `maxActiveJobsPerGroup` (2) | 429 `rate_limited`, before the body |
-| GPU seconds per IP key | `gpuSecondsPerIp` (600 an hour) | 429 `rate_limited`, before the body |
+| GPU seconds per IP key | `gpuSecondsPerIp` (600 an hour). Local runtime only. | 429 `rate_limited`, before the body |
 | Bodies at once | `maxInFlight` (4), `maxInFlightPerIp` (1). Retry after `busyRetrySeconds` (5). | 429 `rate_limited`, before the body |
 | Body deadline | `bodyDeadlineSeconds` (20) | 408 `scan_image_timeout` |
 | Queue | `SCAN_QUEUE_LENGTH` (8), `maxRetainedJobs` (200). Retry after `queueRetrySeconds` (15). | 503 `scan_busy` |
 | Inferences at once | `SCAN_CONCURRENCY` (1) | Jobs wait |
 | One scan | `SCAN_TIMEOUT_SECONDS` (90) | Job `failed`, reason `timeout` |
-| Image | `maxImageBytes` 2 MiB (most 3 MB, the Caddy body cap), `maxImageSide` 4096, `maxImagePixels` 8,000,000 | 413 `scan_image_too_large`, 422 `scan_image_dimensions` |
+| Image | `maxImageBytes` 2 MiB a photo (most 3 MB), `maxImageSide` 4096 (most 8000 for the hosted provider), `maxImagePixels` 8,000,000 | 413 `scan_image_too_large`, 422 `scan_image_dimensions` |
+| Photos | `maxPhotos` 12, `maxTotalImageBytes` 12,000,000 (most 20,000,000). Caddy lets only the scan route take 21 MB. | 422 `scan_too_many_photos`, 413 `scan_image_too_large` |
 
 | Memory rule | Detail |
 |---|---|
-| Image | Held while queued or running. Dropped when inference ends, whatever the result. |
+| Image | Held while queued or running. Dropped when inference ends, whatever the result. With the hosted provider a copy is sent to Anthropic. What Anthropic keeps is set by its terms, not by this app ([06 Privacy](06-privacy.md)). |
 | Draft | Held until the first read of a finished job, or `jobTtlSeconds` (600) after creation |
 | Not stored | No database row, object, or log line holds an image, draft, or model answer. Logs hold the reason code only. |
 | Restart | Loses all jobs. The app shows a failed scan. |
 | Several API processes | A job lives only in the process that took it. Run one API process, or route a client to one process. |
 
 A receipt may carry text that tries to steer the model. The controls sit outside the model.
-The user message holds only the image. Only the first JSON object of an answer is read.
+The user message holds only the images. The answer of either provider is untrusted and gets the same checks. Only the first JSON object of an answer is read.
 Amounts are decimal text read digit by digit. Text loses control, bidi, and zero width characters, and is cut at 200 characters.
 The answer is never run, fetched, or sent on. The member reviews the draft, and only the saved expense becomes an event.
 
 The draft shape is `ScanDraft` in `packages/schema/src/scan.ts`: currency, items, tax, tip, discount, service, total, and warnings.
 Warnings include `total_mismatch`, `total_missing`, `item_price_invalid`, `item_amount_outlier`, `currency_differs`, and `tax_included_unknown`.
 The scan draft is not an event.
+
+Prompt version 4 adds the photo rules. The photos are in order from the top, and they overlap. Each printed line is listed once. A line printed twice on the paper stays two items.
 
 Tax data (prompt version 3, [04 Algorithms](04-algorithms.md) section 3.11):
 
@@ -1295,6 +1317,17 @@ Tax data (prompt version 3, [04 Algorithms](04-algorithms.md) section 3.11):
 | `SCAN_CONCURRENCY` | 1 (most 8) | Inferences at once |
 | `SCAN_QUEUE_LENGTH` | 8 (most 100) | Jobs that wait |
 | `SCAN_RESPONSE_FORMAT` | `json_schema` | Or `none` |
+
+| `api.env` setting of the hosted provider | Default | Meaning |
+|---|---|---|
+| `SCAN_PROVIDER` | none | `anthropic` or `ollama`. Unset: local when `SCAN_RUNTIME_URL` is set, else off. |
+| `ANTHROPIC_API_KEY` | none | Required for `anthropic`. Server only. |
+| `SCAN_ANTHROPIC_MODEL` | `claude-haiku-5-5` | Model name |
+| `SCAN_ANTHROPIC_MAX_TOKENS` | 16000 (1024 to 32000) | Output token cap |
+| `SCAN_ANTHROPIC_TIMEOUT_SECONDS` | 60, at most `SCAN_TIMEOUT_SECONDS` | Time for each try |
+| `SCAN_ANTHROPIC_BASE_URL` | none | Tests only, with `API_ENV=development` |
+
+The shared keys `SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`, and `SCAN_RESPONSE_FORMAT` apply to both providers.
 
 Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03-data-model.md) section 4b).
 
@@ -1354,13 +1387,15 @@ Browser support and limits:
 | End to end | `tests/e2e/specs` (29 specs) | Playwright | Real API on PGlite, memory object storage, built web app |
 | Deploy config | `tools/ci/test/deploy-config.test.ts`, `deploy-scan.test.ts` | Vitest | Reads env examples and compose files |
 | Docs | `tools/docs` | Vitest, mermaid-cli | `lint:docs` checks Mermaid, em dashes, sentence length, release wording |
-| Scan eval | `tests/eval` | Script | Operator tool. Not in the test run. |
+| Scan eval | `tests/eval` | Script | Operator tool. Not in the test run. `claude-receipts` scores the hosted provider on local photos. |
+| Hosted scan live check | `apps/api/test/scan/anthropic-live.test.ts` | Vitest | Skipped unless `SCAN_LIVE_TEST=1` and a key are set. Synthetic receipt only. |
 
 | Privacy guard | Scope |
 |---|---|
 | Dependency deny-list | Every package name in every workspace `package.json` and in `pnpm-lock.yaml`. Groups: analytics, ads, tracking, error reporting. |
 | Origin scan | Every `http://`, `https://`, `ws://`, `wss://`, or `//host` text in `apps/web/src`, `apps/web/index.html`, `apps/web/public`, `packages/core/src/payment`, and the Caddy files |
 | Built output scan | `apps/web/dist`, including `ocr/`. Three dead jsdelivr defaults of the reader are allowed by file name. |
+| Server outbound hosts | Every address text in `apps/api/src` and `apps/worker/src`. Each allowed host is pinned to the files that may name it: the rate provider in the worker, and `api.anthropic.com` in the hosted scan config and adapter only. A new outbound host needs a reviewed change of the list. |
 | Request audit | `audit:requests` loads the built app in Chromium and fails on any other origin |
 | CSP sources | Only the allowed sources (section 11.3) |
 | Field words | No event or API field name holds email, phone, address, or similar words (`packages/schema/test/privacy-fields.test.ts`) |
