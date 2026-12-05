@@ -183,7 +183,7 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 ## 3. Item split with tax, tip, discount
 
-Units M1-04 (item split), M5-04 (tax and tip in proportion, receipt rules), M5-05 (tap-to-assign events), M5-08 (property tests). Decisions D20, D21. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
+Units M1-04 (item split), M5-04 (tax and tip in proportion, receipt rules), M5-05 (tap-to-assign events), M5-08 (property tests). Section 3.10: on-device scan. Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
 
 ### 3.1 Flow
 
@@ -363,6 +363,7 @@ sequenceDiagram
 
 | Function | Use |
 |---|---|
+| `parseReceiptText(input, { currency, locale })` | OCR lines or plain text to a scan draft on the device (section 3.10). |
 | `receiptDraftFromScan(scan, { newItemId, negativeLines })` | Scan draft to receipt draft. Each line gets a new item ID and no member. Negative lines go to the receipt discount by default, or stay as lines with `negativeLines: 'lines'`. |
 | `checkReceiptTotal(draft)`, `resolveReceiptTotal(draft, fix, opts)` | Total mismatch (section 3.6). |
 | `buildReceiptExpense(draft, options)` | Full `expense.created` payload, open or counted, in any currency. |
@@ -374,6 +375,118 @@ sequenceDiagram
 | `diffItemAssignments`, `assignmentSessions` | Activity log lines. |
 
 The scan draft input type `ReceiptScanInput` is plain data in core. It matches the API scan draft (`ScanDraft` in `packages/schema/src/scan.ts`): items with `name`, `quantity`, `line_minor`, and `tax_minor`, `tip_minor`, `discount_minor`, `total_minor`, `currency`.
+
+### 3.10 Receipt text parser (on-device scan, D33)
+
+The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. `parseReceiptText` in core turns the lines into the same draft as the server scan (`ScanDraft`, section 5h of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/core/src/receipt/text`. Tests: `packages/core/test/receipt/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
+
+```mermaid
+flowchart TD
+  P["Photo on the device"] --> O["OCR engine: lines with text, confidence, box"]
+  O --> C["Read and cap: 1,000 lines, 256 characters each, control characters out"]
+  C --> B{"Every line has a box?"}
+  B -- "Yes" --> G["Group lines into visual rows by height overlap, left to right"]
+  B -- "No" --> T["One row for each line, text order"]
+  G --> A["Read each row: amount at the end, keyword, quantity, name"]
+  T --> A
+  A --> M["Walk the rows: items, wrapped names, extras, VAT table"]
+  M --> S["Sum check like the server: warnings, never a failure"]
+  S --> D["Draft, warnings, confidence summary, lines of each item"]
+```
+
+| Input | Type | Rule |
+|---|---|---|
+| `input` | `OcrPage` or `string` | `OcrPage { lines: OcrLine[] }`, `OcrLine { text, confidence?, bbox? }`. Plain text is split on line breaks (tests and a paste fallback). |
+| `options.currency` | ISO 4217 code | The group currency or the one the member chose. It sets the decimal places. An unknown code throws `RECEIPT_CURRENCY_UNKNOWN`. |
+| `options.locale` | `'en'` | Keyword table. One table file for each language (`locale-en.ts`). |
+
+| Output | Rule |
+|---|---|
+| `draft` | Same fields and limits as `ScanDraft`: items (`name`, `quantity`, `unit_minor`, `line_minor`), `tax_minor`, `tax_included`, `service_minor`, `tip_minor`, `discount_minor`, `total_minor`. Checked by the `ScanDraft` schema. |
+| `warnings` | Server codes where they fit, and five new codes (table below). `index` is the item, `line` the input line. |
+| `confidence` | `mean` (0 to 100), `low_lines`, `check_items`, `check_lines`: the UI says "Check these lines". |
+| `item_lines` | The input lines of each item, for highlights. |
+
+#### Rules
+
+| # | Rule | Detail |
+|---|---|---|
+| R1 | Price at the end of a row | Up to 3 trailing flag words are skipped (`A`, `B`, `T`, `Z`, `*`, `-`, a currency). A currency symbol or code may stand before or after (`$`, `£`, `EUR`, `US$`). Decimal point or comma. The last mark followed by exactly as many digits as the currency has decimals is the decimal mark. Other marks must group 3 digits. A minus before, a trailing minus, or brackets make it negative. A stray space is joined (`12 .50`, `12, 50`). Without a decimal mark, a number is not a price (zero-decimal currencies excepted). |
+| R1a | OCR letters in a number | Inside a number, `O` and `D` read as 0, `l`, `I`, `i`, `\|` as 1, `S` as 5, `B` as 8. There must be no more letters than real digits. A leading `S` before a digit is the dollar sign. A letter after a full number is a flag, not a digit (`12.50B`). Warning `amount_corrected`. |
+| R2 | Rows and names | With boxes: lines that share at least half the lower height are one row. A name row joins the price row below it: up to 2 rows inside the item list or under a column header; before the first item, only when the boxes line up or the price row goes on in lower case. A modifier row (`+`, `-`, `with`, `no`, lower case, or indented) under an item adds to its name. A run of name rows then a run of the same number of price rows pairs one to one (split columns without boxes). |
+| R3 | Quantities | `2 x Name`, `2x Name`, `2 Name`, `Name x2`, `Name 2 x 3.50`, `Name 2 @ 3.50`, `Name 3.50 x 2`, with or without the line total. A row with only `2 x 3.50` gives the quantity to the name rows above it, to the item above with the same total, or to the item below with that total. Quantity 1 to 99. The unit price is kept only when unit times quantity is the line. |
+| R4 | Weights | `0.452 kg @ 2.99/kg` (also `lb`, `g`): quantity 1, no unit price. Without a printed total the line is weight times price, rounded half away from zero, in `bigint`. |
+| R5 | Keyword rows | Case-insensitive whole words in the first 3 words of the label. OCR swaps fold (`T0TAL`, `SUBT0TAL`). Words of 6 letters or more may have one wrong letter. The first rule in the table order wins: info, noise, total with "incl", payment, subtotal, suggested tip, tip, service, tax, discount summary, discount, total. A keyword with no amount takes the amount of the next price row. |
+| R5a | Total | The largest total, the last of equals. Payment and total rows close the item list. Tip, service, and discount rows under the chosen total are ignored. A tax row under it counts when no tax row is above it ("incl. VAT"). |
+| R5b | Not items | Payment rows (cash, card, change, tendered), info rows (total items, total savings, points), noise rows (VAT number, phone). |
+| R6 | Suggested tips | After a "suggested" or "tip guide" row, rows with a percent are skipped. A row with only a percent and an amount is never an item. |
+| R7 | Header and footer | Name rows with an address, phone, date, time, card digits, web address, or a word such as table, server, thank: never joined to an item. Name rows before the first item or after the total make no warning. |
+| R8 | VAT summary table | A header row (two of VAT, rate, net, gross, with net, gross, or rate) or a row with a percent and 3 amounts starts the table. Rows with 2 or more amounts are table rows, never items. Where net plus VAT is gross, the VAT is the smaller part. Its sum is the tax when there is no tax row, and the tax is then included. |
+| R9 | Sum check | As the server: items plus service plus tip minus discount, plus tax unless included, against the total. Mismatch is a warning with `difference_minor`. Tax included: told by the sums, then by the label ("incl") or a VAT table, then by the subtotal. Negative item lines become discount (`item_negative_as_discount`). |
+| R10 | Hostile text | Caps on characters, lines, line length, items. Control, format, and bidi characters are removed. Names are plain text. No regular expression that can backtrack: each row is read with loops over at most 256 characters, so the time is linear in the input. |
+
+| New warning | Meaning |
+|---|---|
+| `low_confidence` | An input line that gave an amount has OCR confidence below 60. |
+| `line_unparsed` | A row inside the item list could not be read as an item. |
+| `amount_corrected` | An amount was read after R1a. |
+| `subtotal_mismatch` | The printed subtotal differs from the item sum (with or without the discounts above it). |
+| `input_truncated` | The text was longer than the caps. |
+
+| Limit (`packages/schema/src/limits.ts`) | Value |
+|---|---|
+| `SCAN_TEXT_MAX_CHARS` | 200,000 characters of plain text |
+| `SCAN_TEXT_MAX_LINES` | 1,000 lines |
+| `SCAN_TEXT_MAX_LINE_LENGTH` | 256 characters |
+| `SCAN_TEXT_LOW_CONFIDENCE` | 60 |
+| `SCAN_MAX_ITEMS` (shared with the server) | 200 items |
+
+#### Worked example (USD)
+
+| Line | Text | Rule | Result |
+|---|---|---|---|
+| 0 | `CORNER CAFE` | R7 | Header, waits as a name |
+| 1 | `12 High Street` | R7 | Noise: line 0 is dropped as a header |
+| 2 | `2 x Latte 7.00` | R1, R3 | Item Latte, quantity 2, line 700 |
+| 3 | `Blueberry muffin 3.25` | R1 | Item, line 325 |
+| 4 | `Orange juice` | R2 | Name row, waits |
+| 5 | `2 @ 2.50 5.00` | R3 | Item Orange juice, quantity 2, unit 250, line 500 |
+| 6 | `Member discount -1.00` | R5 | Discount 100 |
+| 7 | `Subtotal 14.25` | R5 | Subtotal 1425 (items 1525 minus discount 100: no warning) |
+| 8 | `Tax 8% 1.14` | R5 | Tax 114 |
+| 9 | `TOTAL 15.39` | R5a | Total 1539, closes the item list |
+| 10 | `VISA 15.39` | R5b | Payment, not an item |
+
+Check: 1525 - 100 + 114 = 1539, so the tax is added on top: `tax_included` is false. Draft: 3 items, `discount_minor` 100, `tax_minor` 114, `tip_minor` 0, `total_minor` 1539, no warnings.
+
+#### Known limits
+
+| Limit | Effect |
+|---|---|
+| Thousands with a space (`1 234.50`) | Not read. The row has no amount and shows as unparsed or a name. |
+| A price that lost a digit (`12.5` in a 2-decimal currency) | Not read as an amount. |
+| A leading `S` before digits | Always read as `$`, also when OCR misread a 5. |
+| First item name on two rows, no boxes, no column header | Only the price row is the name, unless it goes on in lower case. |
+| Keyword words at the start of an item name ("Discount biscuits 1.00") | Read as a keyword row. |
+| Names and prices in two runs of different length (no boxes) | Paired from the end of the names; the rest is unparsed. |
+| Receipt currency | Never changed from the option. A different printed code gives `currency_differs`. |
+| Languages | English only. |
+
+#### Accuracy on the fixtures
+
+| Fixture | Shows | Result |
+|---|---|---|
+| `us-restaurant` | Sales tax, tip, two totals, suggested tips, card slip | Exact |
+| `uk-supermarket` | VAT flags, multibuy and loyalty savings, weight, quantity above, VAT table | Exact |
+| `cafe-quantities` | Decimal comma, every quantity form, "incl. VAT" under the total | Exact |
+| `discounts-coupons` | Line discounts, coupon with trailing minus, total savings | Exact |
+| `wrapped-names` | Names on two rows, modifiers, service charge | Exact |
+| `noisy-ocr` | OCR letters, stray space, `S` for `$`, low confidence | Exact, with 5 warnings to check |
+| `split-columns` | Names and prices as separate OCR lines with boxes | Exact |
+| `yen-ramen` | Zero-decimal currency | Exact |
+| `non-receipt`, `empty` | No receipt | No items, `no_items` and `total_missing` |
+
+Property tests render random receipts in 4 layouts: inline, quantity inline, quantity row below, and boxes in random order. They add OCR noise of the tolerated classes. The parser reads back the same items and total. Other property tests check that no text throws and that the time stays linear.
 
 ---
 
