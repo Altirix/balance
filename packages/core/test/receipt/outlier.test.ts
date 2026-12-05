@@ -13,8 +13,10 @@ describe('outlierItemIndexes (security review M5-13, U11)', () => {
     expect(outlierItemIndexes([100, 9_999])).toEqual([]);
   });
 
-  it('compares with the median of the other lines, so one more large line does not hide it', () => {
-    expect(outlierItemIndexes([200, 300, 250, 100_000, 5_000_000])).toEqual([4]);
+  it('compares with the median of the other lines, so a second large line does not hide the first', () => {
+    expect(outlierItemIndexes([200, 300, 250, 100_000, 5_000_000])).toEqual([3, 4]);
+    // A mean would be pulled up by the largest line and miss the first one.
+    expect(outlierItemIndexes([200, 300, 250, 30_000])).toEqual([3]);
   });
 
   it('gives nothing for one line, equal lines, or lines of 0 and below', () => {
