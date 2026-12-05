@@ -40,4 +40,5 @@ export {
   type AssignmentEventLike,
   type MemberAssignmentChange,
 } from './activity';
+export { outlierItemIndexes } from './outlier';
 export * from './text/index';

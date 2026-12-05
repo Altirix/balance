@@ -1,4 +1,9 @@
-import { currencyExponent, isCurrencyCode, parseDecimalMinor } from '@balance/core';
+import {
+  currencyExponent,
+  isCurrencyCode,
+  outlierItemIndexes,
+  parseDecimalMinor,
+} from '@balance/core';
 import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_MINOR_AMOUNT,
@@ -157,6 +162,7 @@ export interface BuiltDraft {
  * - Item line: `line_price` when it reads, else unit price times quantity, else 0 with a warning.
  * - A negative item line is a discount: it leaves the list and adds to `discount_minor`.
  * - Items over `SCAN_MAX_ITEMS` are dropped with a warning.
+ * - A line at least `SCAN_OUTLIER_FACTOR` times the median of the other lines gets a warning.
  * - Sum check: items plus service, tip, and (unless included) tax, minus discount, against the total.
  * - `tax_included`: the model's answer, else told by the sums, else absent with a warning.
  *
@@ -215,6 +221,10 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
     items.push({ name, quantity, unit_minor: unitMinor, line_minor: lineMinor ?? 0 });
   }
   if (truncated) warnings.push({ code: 'items_truncated' });
+  // One line far above the others is a hint to check it, even when the total matches (M5-13 U11).
+  for (const index of outlierItemIndexes(items.map((item) => item.line_minor))) {
+    warnings.push({ code: 'item_amount_outlier', index });
+  }
 
   /** Tax, tip, discount: absent is 0, unreadable or negative is 0 with a warning. */
   const side = (

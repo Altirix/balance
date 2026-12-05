@@ -836,6 +836,83 @@ describe('dropGroup (M5-13 U12)', () => {
   });
 });
 
+describe('scan drop race (M5-13 U12)', () => {
+  /** An upload whose body arrives in two parts: the test sends the rest when it wants. */
+  function streamingUpload(app: Hono, g: Group) {
+    const bytes = png();
+    let control!: ReadableStreamDefaultController<Uint8Array>;
+    let started!: () => void;
+    const reading = new Promise<void>((ok) => (started = ok));
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        control = c;
+        c.enqueue(bytes.slice(0, 10));
+      },
+      pull() {
+        // The route reads the body: its auth already passed.
+        started();
+      },
+    });
+    const res = post(app, g, bytes, { body });
+    return {
+      res,
+      reading,
+      finish: () => {
+        control.enqueue(bytes.slice(10));
+        control.close();
+      },
+    };
+  }
+
+  it('refuses an upload still streaming when the group is deleted, and queues no job', async () => {
+    const { app, service } = build(fixedRuntime().runtime);
+    const g = await createGroup(app);
+    const up = streamingUpload(app, g);
+    await up.reading;
+    const del = await app.request(`/v1/groups/${g.id}/delete`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${g.token}` },
+      body: JSON.stringify({ confirm_name: 'Flat 3' }),
+    });
+    expect(del.status).toBe(200);
+    up.finish();
+    const res = await up.res;
+    expect(res.status).toBe(401);
+    expect(service.stats()).toMatchObject({ jobs: 0, queued: 0, running: 0, images: 0 });
+  });
+
+  it('refuses an upload of the old link still streaming when the link is rotated, and the new link scans', async () => {
+    const { app, service } = build(fixedRuntime().runtime);
+    const g = await createGroup(app);
+    const up = streamingUpload(app, g);
+    await up.reading;
+    const newToken = newGroupToken();
+    const rot = await app.request(`/v1/groups/${g.id}/link`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${g.token}` },
+      body: JSON.stringify({ token: newToken, grant: newGroupToken(), device_id: 'device-a-0001' }),
+    });
+    expect(rot.status).toBe(200);
+    up.finish();
+    expect((await up.res).status).toBe(401);
+    expect(service.stats().jobs).toBe(0);
+    const rotated = { ...g, token: newToken };
+    const id = await start(app, rotated);
+    expect((await finished(app, rotated, id)).status).toBe('done');
+  });
+
+  it('queues an upload of another group that streams across the drop', async () => {
+    const { app, service } = build(fixedRuntime().runtime);
+    const g = await createGroup(app);
+    const other = await createGroup(app, '198.51.100.40');
+    const up = streamingUpload(app, other);
+    await up.reading;
+    service.dropGroup(g.id);
+    up.finish();
+    expect((await up.res).status).toBe(202);
+  });
+});
+
 describe('failures', () => {
   it('ends a job past the timeout as failed with the reason timeout', async () => {
     const runtime: ScanRuntime = { infer: () => new Promise<string>(() => undefined) };

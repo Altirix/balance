@@ -19,6 +19,7 @@ import {
   type ReviewState,
 } from '../src/features/scan/review';
 import { saveReceipt, ScanSaveError } from '../src/features/scan/save';
+import { lineWarningText } from '../src/screens/scan/review-text';
 import { getDb } from '../src/db/schema';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
@@ -96,6 +97,18 @@ describe('reviewFromScan', () => {
     const s = reviewFromScan(gbpDraft(), [{ code: 'item_price_invalid', index: 1 }], defaults());
     const key = s.lines[1]?.key ?? '';
     expect(editLine(s, key, { name: 'Pie' }).lines[1]?.warnings).toEqual(['item_price_invalid']);
+    expect(editLine(s, key, { price: '2.00' }).lines[1]?.warnings).toEqual([]);
+  });
+
+  it('puts the outlier warning on its line, with its text, and clears it on a price edit (M5-13 U11)', () => {
+    const s = reviewFromScan(gbpDraft(), [{ code: 'item_amount_outlier', index: 1 }], defaults());
+    expect(s.lines[1]?.warnings).toEqual(['item_amount_outlier']);
+    expect(s.warnings).toEqual([]);
+    expect(lineWarningText('item_amount_outlier', 'GBP')).toBe(
+      'This price is far above the other lines. Check it against the receipt.',
+    );
+    const key = s.lines[1]?.key ?? '';
+    expect(editLine(s, key, { name: 'Pie' }).lines[1]?.warnings).toEqual(['item_amount_outlier']);
     expect(editLine(s, key, { price: '2.00' }).lines[1]?.warnings).toEqual([]);
   });
 
