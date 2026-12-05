@@ -60,7 +60,7 @@ interface ShotOptions {
   scrollTo?: string | RegExp;
   /** Space above the scrolled-to text, in CSS pixels (the header is 56 high). Default 130. */
   offset?: number;
-  /** Scroll to the very end of the page, to show that the last item clears the add button. */
+  /** Scroll to the very end of the page, to show that the last item has room under it. */
   scrollToEnd?: boolean;
   /** The sync pill text to wait for (the start of the text). */
   pill?: string;
@@ -383,7 +383,8 @@ test('README screenshots', async ({ browser }) => {
     category: 'Entertainment',
     day: end,
   });
-  await shot(page, '02-add-expense');
+  // Scrolled to the category chips and the split card below them.
+  await shot(page, '02-add-expense', { scrollTo: 'Category', offset: 90 });
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Percent' }).click();
   const percents = { Marta: '40', Tiago: '20', Ines: '20', Jonas: '20' };
@@ -455,7 +456,7 @@ test('README screenshots', async ({ browser }) => {
     category: 'Transport',
     day: end,
   });
-  await shot(page, '10-offline', { pill: 'Offline', scrollTo: 'Taxi to the airport', offset: 100 });
+  await shot(page, '10-offline', { pill: 'Offline' });
   await page.context().setOffline(false);
 
   // ---- A flat with recurring bills ----

@@ -76,5 +76,12 @@
 .save-preset {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-3);
+}
+
+.save-preset > div:has(> .button) {
+  display: flex;
+}
+
+.save-preset .button-row .button {
+  flex: 1 1 0;
 }

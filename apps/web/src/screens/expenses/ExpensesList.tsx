@@ -43,6 +43,9 @@ export function Expenses() {
         </div>
       ) : (
         <>
+          <Link className="button button--block" to="/group/add">
+            <span aria-hidden="true">+</span>&nbsp;{s.add}
+          </Link>
           <ul className="expense-list" aria-label={s.listLabel}>
             {rows.map((row) => {
               const amount = formatAmount(row.amount, row.currency);
@@ -109,9 +112,6 @@ export function Expenses() {
               );
             })}
           </ul>
-          <Link className="button fab" to="/group/add">
-            <span aria-hidden="true">+</span> {s.add}
-          </Link>
         </>
       )}
     </section>

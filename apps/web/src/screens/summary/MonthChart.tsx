@@ -8,6 +8,8 @@ const WIDTH = 320;
 const BAR_AREA = 100;
 const LABEL_AREA = 18;
 const GAP = 6;
+/** A lone month does not stretch into one wide block. */
+const MAX_BAR = 48;
 const MIN_BAR = 1;
 
 interface MonthChartProps {
@@ -23,7 +25,7 @@ export function MonthChart({ months, currency }: MonthChartProps) {
   if (first === undefined || last === undefined) return null;
   const largest = Math.max(0, ...months.map((m) => m.total));
   const slot = WIDTH / months.length;
-  const barWidth = Math.max(1, slot - GAP);
+  const barWidth = Math.min(MAX_BAR, Math.max(1, slot - GAP));
 
   return (
     <>
@@ -38,7 +40,7 @@ export function MonthChart({ months, currency }: MonthChartProps) {
             m.total > 0 && largest > 0
               ? Math.max(MIN_BAR, Math.round((m.total / largest) * BAR_AREA))
               : 0;
-          const x = i * slot + GAP / 2;
+          const x = i * slot + (slot - barWidth) / 2;
           return (
             <g key={m.month}>
               <rect
