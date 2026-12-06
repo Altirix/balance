@@ -47,6 +47,14 @@ describe('the photos a server scan sends', () => {
     expect(await out.uploads[0]?.blob.text()).toBe('clean');
   });
 
+  it('gives the size the pipeline made, so the viewer needs no decode to learn it', async () => {
+    const out = await sentImages([new Blob(['a']), new Blob(['bb'])], LIMITS);
+    expect(out.uploads.map((u) => [u.width, u.height])).toEqual([
+      [1000, 2000],
+      [1000, 2000],
+    ]);
+  });
+
   it('re-encodes every photo of a long receipt the same way', async () => {
     const raws = [new Blob(['a']), new Blob(['bb']), new Blob(['ccc'])];
     const out = await sentImages(raws, LIMITS);

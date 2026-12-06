@@ -7,8 +7,7 @@ import { validateSettlementRate } from '../invariants';
 import { createdMeta, putRecord, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ProjectionState, SettlementRecord } from '../state';
 import { baseCurrency, current, rejectDeleted, requireMembers } from './common';
-import { withRateDate } from './expense';
-import { checkConfirmationRateDate, confirmationApplies } from './rate';
+import { checkConfirmationRateDate, confirmationApplies, withRateDate } from './rate';
 
 /** Settlement event types. */
 export type SettlementEvent = AppliedEventOf<

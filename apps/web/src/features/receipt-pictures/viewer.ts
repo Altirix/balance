@@ -57,7 +57,29 @@ export function panView(
   return clampView({ ...view, x: view.x + dx, y: view.y + dy }, content);
 }
 
-/** One strip of the joined view, in units where every strip is 1000 wide. */
+/** Width of every strip in the joined view, in SVG units. */
+export const JOINED_WIDTH = 1000;
+
+/** Zoom factor of one step of the buttons and keys, and of one wheel step. */
+export const ZOOM_STEP = 1.5;
+export const WHEEL_ZOOM_STEP = 1.25;
+
+/** A normalised box as a rectangle on an area of `width` by `height` units that starts at `top`. */
+export function boxRect(
+  box: NormBox,
+  width: number,
+  height: number,
+  top = 0,
+): { x: number; y: number; w: number; h: number } {
+  return {
+    x: box.x0 * width,
+    y: top + box.y0 * height,
+    w: (box.x1 - box.x0) * width,
+    h: (box.y1 - box.y0) * height,
+  };
+}
+
+/** One strip of the joined view, in units where every strip is `JOINED_WIDTH` wide. */
 export interface JoinedStrip {
   page: number;
   picture: PeekPicture;
@@ -66,7 +88,7 @@ export interface JoinedStrip {
 }
 
 /**
- * The joined view of the processed strips: each strip 1000 units wide, at the top the merge gave
+ * The joined view of the processed strips: each strip `JOINED_WIDTH` units wide, at the top the merge gave
  * it (in strip widths), drawn in receipt order, a later strip over the one before (no blending).
  * Strips with no placement go under the last one. With no placements at all they are stacked in
  * list order.
@@ -94,8 +116,8 @@ export function joinedLayout(
     out.push({
       page: s.page,
       picture: s.picture,
-      y: (p.top - top0) * 1000,
-      height: s.aspect * 1000,
+      y: (p.top - top0) * JOINED_WIDTH,
+      height: s.aspect * JOINED_WIDTH,
     });
   }
   const height = out.reduce((m, s) => Math.max(m, s.y + s.height), 0);

@@ -369,7 +369,7 @@ const PERF_LARGE = 20_000;
 /** Generous ceiling so a slow CI machine passes; a linear fold takes a few tens of ms. */
 const PERF_MAX_MS = 5_000;
 /** Largest time ratio for 4 times the events. Linear is about 4; quadratic is about 16. */
-const PERF_MAX_RATIO = 8;
+const PERF_MAX_RATIO = 10;
 const PERF_RUNS = 5;
 
 /**

@@ -1,3 +1,5 @@
+import { canvasPng, releaseCanvas } from './canvas';
+
 /*
  * Cuts the kept part out of one processed strip with a canvas (02 Architecture 9.6). The result
  * is a PNG in memory; the attachment pipeline then resizes it to the 1600 pixel rule, encodes it
@@ -24,12 +26,58 @@ export async function cutStrip(image: Blob, cut: CutRange): Promise<Blob> {
     const ctx = canvas.getContext('2d');
     if (ctx === null) throw new Error('no canvas');
     ctx.drawImage(bitmap, 0, top, bitmap.width, height, 0, 0, bitmap.width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (blob === null) throw new Error('no png');
-    return blob;
+    return await canvasPng(canvas);
   } finally {
     bitmap.close();
-    canvas.width = 0;
-    canvas.height = 0;
+    releaseCanvas(canvas);
+  }
+}
+
+/** One strip part of a joined picture: its picture, its kept rows, and its place on the picture. */
+export interface JoinPart {
+  image: Blob;
+  y0: number;
+  y1: number;
+  /** Top and height on the joined picture, in picture widths. */
+  offset: number;
+  height: number;
+}
+
+/**
+ * Draws neighbouring strip parts onto one picture `aspect` widths tall, each at its place of the
+ * joined view (a later strip covers the overlap of the one before, with no blending). The picture
+ * is as wide as the widest strip. Every bitmap and the canvas are let go before it returns.
+ */
+export async function joinStrips(parts: readonly JoinPart[], aspect: number): Promise<Blob> {
+  const bitmaps: ImageBitmap[] = [];
+  const canvas = document.createElement('canvas');
+  try {
+    for (const part of parts) bitmaps.push(await createImageBitmap(part.image));
+    const width = Math.max(1, ...bitmaps.map((b) => b.width));
+    canvas.width = width;
+    canvas.height = Math.max(1, Math.round(aspect * width));
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) throw new Error('no canvas');
+    parts.forEach((part, i) => {
+      const bitmap = bitmaps[i] as ImageBitmap;
+      const top = Math.max(0, Math.floor(part.y0 * bitmap.height));
+      const bottom = Math.min(bitmap.height, Math.ceil(part.y1 * bitmap.height));
+      const rows = Math.max(1, bottom - top);
+      ctx.drawImage(
+        bitmap,
+        0,
+        top,
+        bitmap.width,
+        rows,
+        0,
+        Math.round(part.offset * width),
+        width,
+        Math.max(1, Math.round(part.height * width)),
+      );
+    });
+    return await canvasPng(canvas);
+  } finally {
+    for (const bitmap of bitmaps) bitmap.close();
+    releaseCanvas(canvas);
   }
 }

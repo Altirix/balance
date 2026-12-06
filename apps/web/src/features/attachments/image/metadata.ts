@@ -83,6 +83,39 @@ const JPEG_PICTURE_MARKERS = new Set([
   0xda, // tables, restart interval, scan
 ]);
 
+/** Markers with no length field: TEM, the restart markers RST0 to RST7, and SOI. */
+function isStandalone(marker: number): boolean {
+  return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8);
+}
+
+/** True when the APP0 payload at `payload` is a JFIF header. */
+function isJfif(bytes: Uint8Array, payload: number): boolean {
+  return ascii(bytes, payload, 5) === 'JFIF\0';
+}
+
+/** True for a JFIF header with no thumbnail (its thumbnail width and height are 0). */
+function isPlainJfif(bytes: Uint8Array, payload: number): boolean {
+  return (
+    isJfif(bytes, payload) && (bytes[payload + 12] ?? 0) === 0 && (bytes[payload + 13] ?? 0) === 0
+  );
+}
+
+/**
+ * The index of the next real marker after the entropy-coded data of a scan that starts at `at`.
+ * A stuffed 0xFF 0x00, a fill byte, and a restart marker are part of the data.
+ */
+function afterScanData(bytes: Uint8Array, at: number): number {
+  let i = at;
+  while (i + 1 < bytes.length) {
+    const next = bytes[i + 1] ?? 0;
+    if (bytes[i] === 0xff && next !== 0x00 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7)) {
+      break;
+    }
+    i += 1;
+  }
+  return i;
+}
+
 function jpegMarkerName(marker: number, bytes: Uint8Array, payload: number): string {
   if (marker === 0xfe) return 'COM comment';
   if (marker >= 0xe0 && marker <= 0xef) {
@@ -118,7 +151,7 @@ function scanJpeg(bytes: Uint8Array): MetadataReport {
       at += 2;
       break;
     }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+    if (isStandalone(marker)) {
       at += 2;
       continue;
     }
@@ -134,30 +167,14 @@ function scanJpeg(bytes: Uint8Array): MetadataReport {
     const payload = at + 4;
     if (marker === 0xe0) {
       // JFIF header is allowed when it has no thumbnail. JFXX holds a thumbnail.
-      const isJfif = ascii(bytes, payload, 5) === 'JFIF\0';
-      if (!isJfif) found.push('APP0 not JFIF');
-      else if ((bytes[payload + 12] ?? 0) !== 0 || (bytes[payload + 13] ?? 0) !== 0) {
-        found.push('JFIF thumbnail');
-      }
+      if (!isJfif(bytes, payload)) found.push('APP0 not JFIF');
+      else if (!isPlainJfif(bytes, payload)) found.push('JFIF thumbnail');
     } else if (!JPEG_PICTURE_MARKERS.has(marker)) {
       found.push(jpegMarkerName(marker, bytes, payload));
     }
     at += 2 + length;
-    if (marker === 0xda) {
-      // Skip the entropy-coded data up to the next real marker.
-      while (at + 1 < bytes.length) {
-        const next = bytes[at + 1] ?? 0;
-        if (
-          bytes[at] === 0xff &&
-          next !== 0x00 &&
-          next !== 0xff &&
-          !(next >= 0xd0 && next <= 0xd7)
-        ) {
-          break;
-        }
-        at += 1;
-      }
-    }
+    // Skip the entropy-coded data of a scan up to the next real marker.
+    if (marker === 0xda) at = afterScanData(bytes, at);
   }
   if (!ended) found.push('no end marker');
   else if (at < bytes.length) found.push('data after the end marker');
@@ -231,7 +248,7 @@ function scrubJpeg(bytes: Uint8Array): Uint8Array {
       kept.push(bytes.slice(at, at + 2));
       return concat(kept);
     }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+    if (isStandalone(marker)) {
       kept.push(bytes.slice(at, at + 2));
       at += 2;
       continue;
@@ -239,27 +256,12 @@ function scrubJpeg(bytes: Uint8Array): Uint8Array {
     const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
     if (length < 2 || at + 2 + length > bytes.length) return bytes;
     const payload = at + 4;
-    const plainJfif =
-      marker === 0xe0 &&
-      ascii(bytes, payload, 5) === 'JFIF\0' &&
-      (bytes[payload + 12] ?? 0) === 0 &&
-      (bytes[payload + 13] ?? 0) === 0;
+    const plainJfif = marker === 0xe0 && isPlainJfif(bytes, payload);
     if (plainJfif || JPEG_PICTURE_MARKERS.has(marker)) kept.push(bytes.slice(at, at + 2 + length));
     at += 2 + length;
     if (marker === 0xda) {
       const start = at;
-      while (at + 1 < bytes.length) {
-        const next = bytes[at + 1] ?? 0;
-        if (
-          bytes[at] === 0xff &&
-          next !== 0x00 &&
-          next !== 0xff &&
-          !(next >= 0xd0 && next <= 0xd7)
-        ) {
-          break;
-        }
-        at += 1;
-      }
+      at = afterScanData(bytes, at);
       kept.push(bytes.slice(start, at));
     }
   }

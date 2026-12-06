@@ -7,16 +7,9 @@ import {
   MoneyError,
   type RateTable,
 } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof FxError || error instanceof MoneyError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(FxError, MoneyError);
 
 /** Rates for 1 EUR. 2027-03-12 is a Friday; 13 and 14 are the weekend. */
 const TABLE: RateTable = {

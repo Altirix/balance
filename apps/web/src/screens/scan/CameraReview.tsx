@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useObjectUrl } from '../../components/useObjectUrl';
 import { PageHeader } from '../../components/PageHeader';
 import { joinPreview, piecesToFiles, type CameraPiece } from '../../features/scan/camera/preview';
 import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
@@ -36,30 +37,26 @@ export function CameraReview({
   viewer,
 }: CameraReviewProps) {
   const r = t.scan.camera.review;
-  const [preview, setPreview] = useState<string | null | 'none'>(null);
+  // The joined preview: null while it is made, 'none' when it cannot be drawn.
+  const [joined, setJoined] = useState<Blob | null | 'none'>(null);
+  const joinedUrl = useObjectUrl(joined === 'none' ? null : joined);
+  const preview = joined === 'none' ? 'none' : joinedUrl;
   const [viewing, setViewing] = useState(false);
   const viewerPhotos = useMemo(
     () => (viewer === undefined || !viewing ? [] : viewer.photos(piecesToFiles(pieces))),
     [viewer, viewing, pieces],
   );
 
-  // The joined preview, made again when the photos change, and freed when it is replaced.
+  // The joined preview, made again when the photos change. Its URL is freed when it is replaced.
   useEffect(() => {
     let cancelled = false;
-    let url: string | null = null;
-    setPreview(null);
+    setJoined(null);
     void joinPreview(pieces).then((blob) => {
       if (cancelled) return;
-      if (blob === null || typeof URL.createObjectURL !== 'function') {
-        setPreview('none');
-        return;
-      }
-      url = URL.createObjectURL(blob);
-      setPreview(url);
+      setJoined(blob === null || typeof URL.createObjectURL !== 'function' ? 'none' : blob);
     });
     return () => {
       cancelled = true;
-      if (url !== null && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
     };
   }, [pieces]);
 
@@ -103,17 +100,16 @@ export function CameraReview({
       <ol className="scan-photos" data-testid="camera-pieces">
         {pieces.map((piece, i) => (
           <li key={piece.id} className="scan-photo">
-            {piece.url === null ? (
-              <span className="scan-photo__number" aria-hidden="true">
-                {i + 1}
-              </span>
-            ) : (
-              <img
-                className="scan-photo__image"
-                src={piece.url}
-                alt={t.scan.camera.thumbAlt(i + 1)}
-              />
-            )}
+            <PieceThumb
+              piece={piece}
+              className="scan-photo__image"
+              alt={t.scan.camera.thumbAlt(i + 1)}
+              fallback={
+                <span className="scan-photo__number" aria-hidden="true">
+                  {i + 1}
+                </span>
+              }
+            />
             <span className="scan-photo__label">{t.scan.stitch.photoLabel(i + 1)}</span>
             <div className="scan-photo__actions">
               <button
@@ -150,4 +146,16 @@ export function CameraReview({
       </div>
     </section>
   );
+}
+
+/** The small picture of one camera photo, or `fallback` while it has none. */
+export function PieceThumb(props: {
+  piece: CameraPiece;
+  alt: string;
+  className?: string;
+  fallback: ReactNode;
+}) {
+  const url = useObjectUrl(props.piece.preview);
+  if (url === null) return <>{props.fallback}</>;
+  return <img className={props.className} src={url} alt={props.alt} />;
 }

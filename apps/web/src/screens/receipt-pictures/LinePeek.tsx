@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { NormBox } from '@balance/core';
 import { t } from '../../i18n';
-import { pictureBitmap, tokenOf } from '../../features/receipt-pictures/bitmap';
+import { holdPicture, pictureBitmap, tokenOf } from '../../features/receipt-pictures/bitmap';
+import { releaseCanvas } from '../../features/scan/canvas';
 import {
   boxInCrop,
   boxText,
@@ -46,6 +47,9 @@ export function PeekCanvas({ target, className }: { target: PeekTarget; classNam
     if (canvas === null || picture === null || picture === 'loading') return;
     let live = true;
     setState('drawing');
+    // Held while drawn: the decode stays for the next peek of the same picture only while the
+    // screen also holds it, and is closed when the last holder lets go.
+    const release = holdPicture(picture.image);
     void pictureBitmap(picture.image).then((bitmap) => {
       if (!live) return;
       const ctx = bitmap === null ? null : canvas.getContext('2d');
@@ -77,6 +81,10 @@ export function PeekCanvas({ target, className }: { target: PeekTarget; classNam
     });
     return () => {
       live = false;
+      release();
+      // The pixels of the crop go now, not at the next garbage collection. A new draw sizes the
+      // canvas again.
+      releaseCanvas(canvas);
     };
   }, [picture, box, coupon]);
 
@@ -222,7 +230,6 @@ export function LinePeek({ target, holdTarget }: LinePeekProps) {
         aria-label={p.handle}
         aria-expanded={open !== 'closed'}
         aria-controls={open === 'closed' ? undefined : popId}
-        aria-pressed={open === 'pinned'}
         data-testid="line-peek-handle"
         onPointerDown={(event) => {
           if (event.pointerType === 'mouse') return;

@@ -12,15 +12,25 @@ describe('amount input', () => {
     ['20,5', '20.5'],
     ['£ 1,234.50', '1234.50'],
     ['1.234,50', '1234.50'],
-    ['.5', '0.5'],
-    ['5.', '5'],
+    ['.5', '.5'],
+    ['5.', '5.'],
     ['  7.25 GBP', '7.25'],
-  ])('cleans %s to %s', (raw, clean) => {
+    ['£-5', '-5'],
+    ['-£5', '-5'],
+    ['5-', '5-'],
+  ])('cleans %s to %s with the shared cleaner', (raw, clean) => {
     expect(cleanAmountText(raw)).toBe(clean);
+  });
+
+  it('is the same cleaner as the expense fields', async () => {
+    const expenses = await import('../src/features/expenses/money-input');
+    expect(cleanAmountText).toBe(expenses.cleanAmountText);
   });
 
   it('parses to integer minor units with core', () => {
     expect(parseAmountField('20,5', 'GBP')).toEqual({ ok: true, minor: 2050 });
+    expect(parseAmountField('.5', 'GBP')).toEqual({ ok: true, minor: 50 });
+    expect(parseAmountField('5.', 'GBP')).toEqual({ ok: true, minor: 500 });
     expect(parseAmountField('1500', 'JPY')).toEqual({ ok: true, minor: 1500 });
   });
 
@@ -29,6 +39,11 @@ describe('amount input', () => {
     expect(parseAmountField('abc', 'GBP')).toEqual({ ok: false, reason: 'invalid' });
     expect(parseAmountField('0', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
     expect(parseAmountField('-3', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
+    // A typed minus is never turned into a positive amount, wherever the symbol is.
+    expect(parseAmountField('£-5', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
+    expect(parseAmountField('-£5', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
+    expect(parseAmountField('5-', 'GBP')).toEqual({ ok: false, reason: 'invalid' });
+    expect(parseAmountField('-', 'GBP')).toEqual({ ok: false, reason: 'invalid' });
     expect(parseAmountField('1.234', 'GBP')).toEqual({ ok: false, reason: 'precision' });
     expect(parseAmountField('1.5', 'JPY')).toEqual({ ok: false, reason: 'precision' });
   });

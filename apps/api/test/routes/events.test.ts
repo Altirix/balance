@@ -15,6 +15,7 @@ import { createApp } from '../../src/app';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { newGroupToken } from '../../src/auth/token';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
+import { createStreamHub, streamSettings } from '../../src/sync/stream-hub';
 import {
   CREATOR,
   expenseEvent,
@@ -32,15 +33,29 @@ const UNAUTHORIZED = {
 let t: TestDb;
 let app: Hono;
 let loader: GroupStateLoader;
+/** Heads that pushes reported to the live update streams. */
+let appended: [string, number][];
 
 beforeEach(async () => {
   t = await openTestDb();
   loader = createFoldingStateLoader();
+  appended = [];
+  const hub = createStreamHub({
+    db: t.db,
+    settings: streamSettings(PERMISSIVE_TEST_LIMITS.stream),
+  });
   app = createApp({
     config: { maxBodyBytes: 1_048_576, version: 'test' },
     db: t.db,
     limits: PERMISSIVE_TEST_LIMITS,
     stateLoader: loader,
+    streamHub: {
+      ...hub,
+      appended: (groupId, seq) => {
+        appended.push([groupId, seq]);
+        hub.appended(groupId, seq);
+      },
+    },
   });
 });
 
@@ -151,6 +166,8 @@ describe('POST /v1/groups/:id/events', () => {
     ]);
     expect(again.head_seq).toBe(first.head_seq);
     expect((await pullOk(g)).events).toHaveLength(4);
+    // Only the push that stored events told the live streams about a new head.
+    expect(appended).toEqual([[g.id, 4]]);
   });
 
   it('stores only the new events of a partly stored batch', async () => {

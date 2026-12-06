@@ -36,6 +36,14 @@ export type ScanOutcome =
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
 
+/** One photo as a server scan sends it, with the size the pipeline made (pixels). */
+export interface SentImage {
+  blob: Blob;
+  mime: ScanImageMime;
+  width: number;
+  height: number;
+}
+
 /** Seams of a run. Every field has a production default. */
 export interface ScanRunDeps {
   prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
@@ -80,27 +88,19 @@ function isAbort(error: unknown): boolean {
 }
 
 /**
- * Resizes the photo with the existing pipeline (EXIF and other metadata go away) so it fits the
- * limits of the server: the longest side and the byte size. The side shrinks step by step while
- * the file is too big. Throws `ImageError`, `too-large` when no readable size fits.
+ * Resizes one photo with the existing pipeline (EXIF and other metadata go away) so it fits the
+ * limits of the server: the longest side and the byte size. It is `prepareScanImages` for one
+ * photo. Throws `ImageError`, `too-large` when no readable size fits.
  */
 export async function prepareScanImage(
   file: Blob,
   limits: ScanLimits,
-  prepare: NonNullable<ScanRunDeps['prepare']> = (f, o) => prepareImage(f, o),
-): Promise<{ blob: Blob; mime: ScanImageMime }> {
-  let side = Math.min(SCAN_TARGET_SIDE, limits.max_image_side);
-  for (;;) {
-    try {
-      const out = await prepare(file, { maxSide: side });
-      if (out.bytes <= limits.max_image_bytes) return { blob: out.blob, mime: out.mime };
-    } catch (error) {
-      if (!(error instanceof ImageError) || error.code !== 'output-too-large') throw error;
-    }
-    const next = Math.floor(side * SCAN_SIDE_STEP);
-    if (next < SCAN_MIN_SIDE) throw new ImageError('too-large');
-    side = next;
-  }
+  prepare?: ScanRunDeps['prepare'],
+): Promise<SentImage> {
+  const { uploads } = await prepareScanImages([file], limits, prepare);
+  const [upload] = uploads;
+  if (upload === undefined) throw new ImageError('too-large');
+  return upload;
 }
 
 /** Most photos of one scan that this server takes. A server that does not say takes one. */
@@ -123,12 +123,12 @@ export async function prepareScanImages(
   files: readonly Blob[],
   limits: ScanLimits,
   prepare: NonNullable<ScanRunDeps['prepare']> = (f, o) => prepareImage(f, o),
-): Promise<{ uploads: { blob: Blob; mime: ScanImageMime }[]; shrunk: boolean }> {
+): Promise<{ uploads: SentImage[]; shrunk: boolean }> {
   const maxTotal = scanMaxTotalBytes(limits);
   const target = Math.min(SCAN_TARGET_SIDE, limits.max_image_side);
   let side = target;
   for (;;) {
-    const uploads: { blob: Blob; mime: ScanImageMime }[] = [];
+    const uploads: SentImage[] = [];
     let total = 0;
     let fits = true;
     for (const file of files) {
@@ -139,7 +139,7 @@ export async function prepareScanImages(
           break;
         }
         total += out.bytes;
-        uploads.push({ blob: out.blob, mime: out.mime });
+        uploads.push({ blob: out.blob, mime: out.mime, width: out.width, height: out.height });
       } catch (error) {
         if (!(error instanceof ImageError) || error.code !== 'output-too-large') throw error;
         fits = false;
@@ -163,7 +163,7 @@ export async function sentImages(
   files: readonly Blob[],
   limits: ScanLimits,
   prepare?: ScanRunDeps['prepare'],
-): Promise<{ uploads: { blob: Blob; mime: ScanImageMime }[]; shrunk: boolean }> {
+): Promise<{ uploads: SentImage[]; shrunk: boolean }> {
   const [first] = files;
   if (first !== undefined && files.length === 1) {
     // One photo works as it always did: the raw image, with no notice.
@@ -196,7 +196,7 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
 
   try {
     input.onStage('preparing');
-    let uploads: { blob: Blob; mime: ScanImageMime }[];
+    let uploads: SentImage[];
     let shrunk: boolean;
     try {
       ({ uploads, shrunk } = await sentImages(input.files, limits, deps.prepare));

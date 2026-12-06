@@ -64,10 +64,12 @@ const DEPENDENCY_FIELDS = [
   'peerDependencies',
 ];
 
-/** True when `name` is the denied name, or lies under a denied scope or prefix (ends in "/"). */
+/**
+ * True when `name` is the denied name, or starts with a denied scope (ends in "/") or name
+ * prefix (ends in "-").
+ */
 export function matchesDeniedName(name: string, denied: string): boolean {
-  if (denied.endsWith('/')) return name.startsWith(denied);
-  if (denied.endsWith('-')) return name.startsWith(denied);
+  if (denied.endsWith('/') || denied.endsWith('-')) return name.startsWith(denied);
   return name === denied;
 }
 

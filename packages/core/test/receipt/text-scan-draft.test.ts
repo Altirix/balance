@@ -209,6 +209,23 @@ describe('layoutScanDraft rules', () => {
     ]);
   });
 
+  it('puts an unlinked coupon on the item right above it, and one with no item above on the discount', () => {
+    const r = layoutScanDraft(
+      {
+        lines: [line(-100, 'Z'), line(1000, 'Z'), line(-300, 'Z'), line(-200, 'Z'), line(500, 'Z')],
+        totals: totals({ totalMinor: 900 }),
+      },
+      GBP,
+    );
+    expect(r.draft.items.map((i) => [i.line_minor, i.coupon_minor])).toEqual([
+      [1000, 500],
+      [500, undefined],
+    ]);
+    expect(r.draft.discount_minor).toBe(100);
+    expect(r.item_lines).toEqual([[1, 2, 3], [4]]);
+    expect(r.warnings).toEqual([{ code: 'item_negative_as_discount' }]);
+  });
+
   it('says when nothing was read', () => {
     const r = layoutScanDraft({ lines: [], totals: totals({}) }, GBP);
     expect(r.draft.items).toEqual([]);

@@ -341,8 +341,9 @@ describe('import commit work (M4 security review, T1)', () => {
 
   it('answers 413 batch_too_large for commits that no budget can ever pay in one push', async () => {
     const g = await createGroup(app);
-    const commits = [newId(), newId(), newId()].map((b) =>
-      commitEvent(g, b, MAX_IMPORT_BATCH_EVENTS),
+    // One unit over the capacity of the smaller budget.
+    const commits = [MAX_IMPORT_BATCH_EVENTS, MAX_IMPORT_BATCH_EVENTS, 1].map((count) =>
+      commitEvent(g, newId(), count),
     );
     const limited = makeApp(
       t,
@@ -353,6 +354,8 @@ describe('import commit work (M4 security review, T1)', () => {
     const res = await push(limited, g, commits);
     expect(res.status).toBe(413);
     expect(((await res.json()) as PushBody).error?.code).toBe('batch_too_large');
+    // Exactly the capacity still fits: core then refuses the commits of batches it never saw.
+    expect((await push(limited, g, commits.slice(0, 2))).status).toBe(422);
   });
 
   it('answers a repeat of a refused commit at the same head from memory, without the work', async () => {

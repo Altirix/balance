@@ -334,8 +334,10 @@ describe('groups delete', () => {
     );
     expect(res.status).toBe(410);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('group_deleted');
-    // A second delete finds nothing.
-    expect((await run(['groups', 'delete', a.id, '--yes'])).code).toBe(EXIT.notFound);
+    // A second delete finds the tombstone and changes nothing.
+    const again = await run(['groups', 'delete', a.id, '--yes']);
+    expect(again.code).toBe(EXIT.notFound);
+    expect(again.err).toBe('This group is already deleted.\n');
   });
 
   it('finishes the purge of a group that is already marked', async () => {
@@ -440,6 +442,8 @@ describe('groups create', () => {
       [[...base.slice(0, 3), '', ...base.slice(4)], 'Invalid group'],
       [[...base, '--time-zone', 'Mars/Base'], 'Invalid group'],
       [[...base.slice(0, -2), '--base-url', 'ftp://x'], '--base-url'],
+      [[...base.slice(0, -2), '--base-url', 'https://x.example/app'], '--base-url'],
+      [[...base.slice(0, -2), '--base-url', 'https://x.example/?a=1'], '--base-url'],
       [base.slice(0, -2), '--base-url is required'],
     ];
     for (const [args, message] of cases) {

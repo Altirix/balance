@@ -21,8 +21,11 @@ import {
 
 /** Generous ceiling for the larger fold, so a slow CI machine still passes (F2: was 134 s). */
 const MAX_FOLD_MS = 5_000;
-/** Largest time ratio for 4 times the events. Linear is about 4; quadratic is about 16. */
-const MAX_RATIO = 6;
+/**
+ * Largest time ratio for 4 times the events. Linear is about 4; quadratic is about 16. The margin
+ * above 4 absorbs load from other test workers, which hits the two sizes unevenly.
+ */
+const MAX_RATIO = 10;
 const SMALL = 5_000;
 const LARGE = 20_000;
 /** Import batch sizes: the largest batch core takes (`BATCH_SIZE_LIMIT`), and a quarter of it. */

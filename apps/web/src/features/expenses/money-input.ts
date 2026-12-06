@@ -7,25 +7,37 @@ export type AmountResult =
   { ok: true; amount: number } | { ok: false; error: AmountError; digits: number };
 
 /**
- * Clean text that a person typed or pasted into a money field (docs/05 "Money input").
- * Keeps digits, one decimal separator, and a leading minus (so the field can name the sign error).
- * Accepts "." and ",". When there are several separators, the last one is the decimal separator.
- * Symbols, letters, and spaces go away.
+ * Clean text that a person typed or pasted into a money field (docs/05 "Money input"). The one
+ * cleaner of every money field: expenses, payments, budgets, and rates.
+ *
+ * - Symbols, letters, and spaces go away. "." and "," are both decimal marks; with several, the
+ *   last one is the decimal mark and the others are grouping.
+ * - A minus before the number is its sign, wherever the symbol is: "-5", "£-5", and "-£5" all
+ *   give "-5". The sign is never dropped, so a field that takes only positive amounts can say so
+ *   instead of turning a typed minus into a positive number.
+ * - A minus inside or after the number is not a sign. It stays where it is, so the field says the
+ *   text is not a valid amount ("5-" stays "5-").
+ * - "5." and ".5" stay as typed, so a field cleaned on each key press can be typed into.
+ *   `canonicalAmountText` makes them readable by core.
  */
 export function cleanAmountText(raw: string): string {
-  const negative = raw.trim().startsWith('-');
-  const kept = raw.replace(/[^0-9.,]/g, '');
-  const lastSeparator = Math.max(kept.lastIndexOf('.'), kept.lastIndexOf(','));
-  let text = kept;
+  const kept = raw.replace(/[^0-9.,-]/g, '');
+  const start = kept.search(/[^-]/);
+  const negative = start !== 0 && kept.startsWith('-');
+  const body = start < 0 ? '' : kept.slice(start);
+  // A stray minus makes the text invalid: it is kept as it is, marks included.
+  if (body.includes('-')) return negative ? `-${body}` : body;
+  const lastSeparator = Math.max(body.lastIndexOf('.'), body.lastIndexOf(','));
+  let text = body;
   if (lastSeparator >= 0) {
-    const whole = kept.slice(0, lastSeparator).replace(/[.,]/g, '');
-    text = `${whole}.${kept.slice(lastSeparator + 1)}`;
+    const whole = body.slice(0, lastSeparator).replace(/[.,]/g, '');
+    text = `${whole}.${body.slice(lastSeparator + 1)}`;
   }
   return negative ? `-${text}` : text;
 }
 
 /** Make "5." and ".5" readable by core, which accepts only "5" and "0.5". */
-function toCanonical(text: string): string {
+export function canonicalAmountText(text: string): string {
   let out = text;
   if (out.startsWith('.')) out = `0${out}`;
   if (out.endsWith('.')) out = out.slice(0, -1);
@@ -51,7 +63,7 @@ export function parseAmountText(
   const negative = text.startsWith('-');
   if (negative && options.allowNegative !== true) return { ok: false, error: 'negative', digits };
   try {
-    const parsed = parseMoney(toCanonical(negative ? text.slice(1) : text), currency);
+    const parsed = parseMoney(canonicalAmountText(negative ? text.slice(1) : text), currency);
     if (parsed.amount === 0 && options.allowZero !== true) {
       return { ok: false, error: 'zero', digits };
     }
@@ -71,7 +83,7 @@ export function parseAmountText(
  * Used for percent (2 decimals, basis points) and weight (3 decimals, thousandths).
  */
 export function parseScaled(raw: string, decimals: number, max: number): number | null {
-  const text = toCanonical(cleanAmountText(raw));
+  const text = canonicalAmountText(cleanAmountText(raw));
   const match = /^(\d{1,9})(?:\.(\d+))?$/.exec(text);
   if (match === null) return null;
   const fraction = match[2] ?? '';

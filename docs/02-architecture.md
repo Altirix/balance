@@ -1,7 +1,7 @@
 # 02 Architecture
 
 This document describes the Balance application as it is built. It is for a developer or an operator who is new to the project.
-The code is the source of truth. [00 Decisions](00-decisions.md) gives the reason for each choice (D01 to D33, O1 to O10).
+The code is the source of truth. [00 Decisions](00-decisions.md) gives the reason for each choice (D01 to D34, O1 to O10). Terms are in its glossary.
 
 Related: [01 Features](01-features.md), [03 Data model](03-data-model.md), [04 Algorithms](04-algorithms.md), [05 User flows](05-user-flows.md), [06 Privacy](06-privacy.md), [deploy/README.md](../deploy/README.md) (operator guide).
 
@@ -28,7 +28,7 @@ Related: [01 Features](01-features.md), [03 Data model](03-data-model.md), [04 A
 ## 1. Overview
 
 Balance is a bill-splitting PWA with no accounts. A group link holds a secret token (D01).
-Each device keeps a full copy of its groups and works offline (D02). The server stores an immutable event log (D04).
+Each device keeps a full copy of its groups and works offline (F10). The server stores an immutable event log (D04).
 
 ```mermaid
 flowchart LR
@@ -340,13 +340,16 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 
 | `api.env` setting | Default | Rule |
 |---|---|---|
-| `API_HOST`, `API_PORT` | `0.0.0.0`, `8787` | Listen address |
+| `API_ENV` | `production` | `development` accepts the placeholder passwords and the `memory` store |
+| `API_PORT` | none, required | Listen port. The example and the compose stack use `8787`. |
+| `API_HOST` | `127.0.0.1` | Listen address. The example sets `0.0.0.0`, for the container network. |
 | `DATABASE_URL`, `OBJECT_STORAGE_*` | none | Database and storage. `OBJECT_STORAGE_DRIVER` is `s3`, `filesystem`, or `memory`. |
 | `API_MAX_BODY_BYTES` | 1048576 | JSON body limit |
 | `API_REQUEST_TIMEOUT_SECONDS`, `API_HEADERS_TIMEOUT_SECONDS` | 30, 30 | Node `requestTimeout` and `headersTimeout`. They cover receiving a request, not a live stream. |
 | `TRUSTED_PROXY_HOPS` | 1 in the example | Proxy hops to trust for the client IP. The old `TRUST_PROXY=true` still means one hop. |
 | `API_ACK_NO_PROXY` | false | Needed when `API_HOST` is not loopback and no proxy hop is trusted. Else start fails. |
 | `CORS_ALLOWED_ORIGINS` | not supported | Start fails if it is set. The app and the API share one origin. |
+| `LIMITS_FILE` | `config/limits.json`, relative to the working folder | Path of the limits file |
 | `LOG_LEVEL`, `APP_VERSION` | `info`, `0.0.0` | Logging and the `/healthz` version |
 | `GROUP_CREATION` | `open` | `open` or `operator`. Start fails for any other value. With `operator`, `POST /v1/groups` answers 403 `group_creation_closed` (D34). |
 
@@ -431,7 +434,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 
 ### 5.8 Operator tool (`balance-admin`)
 
-A command-line tool in `apps/api/src/admin`. It is not part of the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API, opens one short connection, and exits. The image has no build step, so it runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`.
+A command-line tool in `apps/api/src/admin`, outside the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API. It opens one short connection, then exits. It runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`. Operator use is in [deploy/README.md](../deploy/README.md#operator-tool).
 
 | Command | What it does | Where the work happens |
 |---|---|---|
@@ -443,12 +446,12 @@ A command-line tool in `apps/api/src/admin`. It is not part of the HTTP surface.
 
 Notes:
 
-- The group name is not a column that follows renames. `groups.name` is the name at creation. The tool reads the payload of the newest `group.created` or `group.updated` event of the group, one index probe each, and falls back to the column.
+- `groups.name` is the name at creation and does not follow renames. The tool reads the newest `group.created` or `group.updated` payload instead, one index probe each. It falls back to the column.
 - Member and expense counts come from the newest lifecycle event of each entity. Rollbacks are not applied, because that needs the full projection. The counts are for an overview.
 - `last activity` filters and sorts use `groups.last_activity_at`, the clock of the inactive group rule. The `LAST EVENT` column is the newest event of any author.
-- Delete shares `markGroupDeleted` and `finishGroupPurge` with the member route and the worker. The operator path takes the same row lock and writes the same mark, tombstone, and notice. The tombstone holds hashes only, so there is no actor field and nothing to record. The in-memory scan jobs of the API process are not dropped, because the tool runs in another process. They end by their own time limit.
+- Delete shares `markGroupDeleted` and `finishGroupPurge` with the member route and the worker. It takes the same row lock and writes the same mark, tombstone, and notice. The tombstone holds hashes only, so it records no actor. The tool runs in another process, so it cannot drop the in-memory scan jobs of the API. They end by their own time limit.
 - Output never holds a token, grant, or PIN hash. A failed query prints the error class and SQLSTATE only.
-- Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration, 4 not found, 5 `--yes` missing, 6 refused by a cap.
+- Exit codes are listed in [deploy/README.md](../deploy/README.md#operator-tool).
 
 ## 6. apps/worker
 
@@ -560,7 +563,7 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 |---|---|---|
 | `WORKER_TICK_SECONDS` | 900 | Tick interval |
 | `WORKER_BATCH_SIZE` | 100 | Due bills read per page |
-| `WORKER_HEALTH_FILE` | `/tmp/balance-worker-alive` | Heartbeat file |
+| `WORKER_HEALTH_FILE` | none (the example sets `/tmp/balance-worker-alive`) | Heartbeat file. None means no file. |
 | `RATES_ENABLED`, `RATES_*` | true | Rate job (6.3) |
 | `ATTACHMENT_GC_ENABLED` | true | Clean up switch |
 | `ATTACHMENT_GC_GRACE_SECONDS` | 86400 | Orphan grace time |
@@ -649,7 +652,7 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 | Service worker | `vite-plugin-pwa`. Precache of `js`, `css`, `html`, `svg`, `png`, and the manifest. |
 | Update | `registerType: prompt`. `skipWaiting` and `clientsClaim` are off. The member taps update. |
 | No API cache | `/v1/` is denied in the navigate fallback. The service worker never answers `/v1` and never sees the token. Fetches use `cache: 'no-store'`. |
-| Only runtime cache | The on-device reader: same origin, path under `/ocr/7.0.0/`, `CacheFirst` (section 13.1) |
+| Only runtime cache | The device reader files: same origin, paths under `/ocr/ppocrv4-en-1-ort1.31.1/` and `/ocr/7.0.0/`, `CacheFirst`, one cache for each (section 13.1) |
 | Photos | Kept in the Dexie `blobs` store, not by the service worker |
 | Code splitting | `lazyScreen` (`app/lazy.tsx`) loads rare screens: activity, members, presets, categories, recurring, settings, summaries, pay, unlock, export and print, JSON import, Splitwise import, scan, receipt assign. |
 | First load | Home, balances, and the expense screens. `@balance/core` is marked free of side effects. |
@@ -1294,7 +1297,7 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
 | Review | `ReviewState.merge` holds the photo count, the unreadable photos, and the merge messages as text. The review shows "7 photos, 45 items" and each message at the top. The draft store keeps this text. It never keeps a photo. |
 | Change | Add, retake, and remove run the join again and replace the lines. When the member edited the lines, the screen asks first. The description, date, category, and payer stay. Cancel or a failure goes back to the review as it was. |
-| Server | The local server runtime takes one photo. The hosted provider of 13.2 takes up to 12 photos of one receipt in one job and returns one draft. The app still sends one photo: the capture view says so, and the gallery picks one. The server drafts are not merged: a draft has no lines to align. |
+| Server | The server reader takes up to `max_photos` of `/scan/status` in one job and returns one draft. That is 1 for the local runtime by default and up to 12 for the hosted provider. The capture view says how many. The photos are not merged on the device first. |
 | Code | `features/scan/stitch/`: `photos.ts` (the list), `read-page.ts` (one photo), `run.ts` (the run and `assembleStitch`). `screens/scan/`: `PhotosPanel.tsx`, `MergeSummary.tsx`, `usePhotoThumbs.ts`. |
 
 ### 13.2 Server scan (D20, optional)
@@ -1511,7 +1514,8 @@ flowchart LR
 | Peek | `LinePeek.tsx`: a 44 px handle at the start of each placed line, "Show where this line was read". Hold on touch or hover with a mouse shows a magnified crop of the processed picture around the line, with the box outlined, the rest dimmed, and some context above and below. The panel sits above or below the row, never under the finger. Release or leave closes it. A tap, Enter, or Space pins it; Escape or a second tap closes it and focus goes back to the handle. No animation with reduced motion. Lines without a position have no handle. The compare marks show the crop beside the two readings. On the assign screen and the saved expense, the rows are not edited, so holding the row itself peeks too. |
 | Drawing | Canvas for the crop and SVG for the viewer. Placement uses CSS classes only, so the strict CSP holds with no inline style. |
 | Keep choices | On the review: "Keep the receipt picture" is on by default, "Keep the whole receipt" is off, "Keep the original photos too" is off. The screen says that kept pictures are visible to everyone in the group. |
-| Default crop | Only the part from the first item to the end of the totals block is kept, plus a small margin. The payment slip below the totals is left out: card digits, merchant and membership numbers. When the reader found no totals, the whole receipt is kept and the screen says so. A strip with almost nothing of the kept part is left out. Each strip is its own picture, never one tall image. |
+| Default crop | Only the part from the first item to the end of the totals block is kept, plus a small margin. The payment slip below the totals is left out: card digits, merchant and membership numbers. When the reader found no totals, the whole receipt is kept and the screen says so. A strip with almost nothing of the kept part is left out. Each strip is its own picture. |
+| Long receipts | An expense names at most 5 receipt pictures (`MAX_RECEIPT_PICTURES`), and a stitched receipt can have 12 strips. Then neighbouring short strips are joined into one picture, each in its place of the joined view. A joined picture must keep 600 px of width (`KEEP_MIN_WIDTH_PX`) after the 1600 px rule, or the width of its strips when they are narrower. What still does not fit is left out: the review says before the save how many of how many pictures are kept, and that the lines further down have no peek. Those lines are stored with no position. |
 | Limit | Kept strips and originals together must fit `MAX_ATTACHMENTS_PER_OWNER` (5). Past it the screen says so, and the expense is saved without pictures. A group quota the server refuses later shows as the usual upload state of the photo. |
 | Stored | `receipt_pictures` on the item split: the attachment of each kept strip, in receipt order, with its top in the joined view. `position` on each item line: the picture index and the box, rebased to the crop, as whole ten-thousandths (`RECEIPT_BOX_SCALE`). Optional fields, checked by I24 ([03 Data model](03-data-model.md)). They never change money. |
 | After save | The peek and the joined viewer read the stored strips: from the device file store, or fetched once from the server. They work after sync and offline once fetched. Editing the expense keeps the positions of the lines that stay. A removed or missing strip shows no peek; the positions stay in the event. |
@@ -1526,7 +1530,7 @@ flowchart LR
 | Reference fold | `packages/core/test/projection/reference` | Vitest | Second fold compared on random programs |
 | API and worker | `apps/api/test`, `apps/worker/test` | Vitest, PGlite | Real migrations on in-memory Postgres |
 | Web | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip, Dexie upgrades, CSP text |
-| End to end | `tests/e2e/specs` (29 specs) | Playwright | Real API on PGlite, memory object storage, built web app |
+| End to end | `tests/e2e/specs` (36 specs) | Playwright | Real API on PGlite, memory object storage, built web app |
 | Deploy config | `tools/ci/test/deploy-config.test.ts`, `deploy-scan.test.ts` | Vitest | Reads env examples and compose files |
 | Docs | `tools/docs` | Vitest, mermaid-cli | `lint:docs` checks Mermaid, em dashes, sentence length, release wording |
 | Scan eval | `tests/eval` | Script | Operator tool. Not in the test run. `claude-receipts` scores the hosted provider on local photos. |
@@ -1577,7 +1581,7 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 | `api` | `api` | HTTP API. No published port. |
 | `worker` | `worker` | Jobs of section 6. No port. |
 | `web` | `web` (Caddy by digest) | The only published ports: host 80, 443, 443/udp to Caddy 8080 and 8443. Volumes `caddydata`, `caddyconfig`. |
-| `scan-runtime` | `ollama/ollama:0.12.6`, digest set by the operator | Overlay `deploy/compose.scan.yaml`. GPU reservation, `mem_limit`, `pids_limit`, volume `scanmodels`, no port. |
+| `scan-runtime` | `ollama/ollama:0.40.19` (`SCAN_RUNTIME_IMAGE`), digest set by the operator | Overlay `deploy/compose.scan.yaml`. GPU reservation, `mem_limit`, `pids_limit`, volume `scanmodels`, no port. |
 
 | File | Content |
 |---|---|
@@ -1596,7 +1600,7 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 
 | Built, never run | Where | Note |
 |---|---|---|
-| Docker images and compose stack | `deploy/Dockerfile`, `deploy/compose.yaml` | No Docker daemon was available. `docker compose config` parses the files. |
+| Docker images and compose stack | `deploy/Dockerfile`, `deploy/compose.yaml` | Not built or started by the project yet. `docker compose config` parses the files. |
 | Caddy config | `config/Caddyfile`, `config/security-headers.caddy` | Never loaded by Caddy. Only the e2e static server used the headers. |
 | Scan overlay and a real model | `deploy/compose.scan.yaml`, `config/scan.env.example` | No GPU. A fake runtime backs all scan tests. The Ollama digest and model tag are not confirmed. |
 | Scan model evaluation | `tests/eval` | Never run against a real model |

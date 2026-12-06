@@ -10,7 +10,7 @@ import {
   type ScanTarget,
 } from '../../features/scan/camera/useCameraScanner';
 import { t } from '../../i18n';
-import { CameraReview } from './CameraReview';
+import { CameraReview, PieceThumb } from './CameraReview';
 import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
 
 interface CameraViewProps {
@@ -26,12 +26,6 @@ interface CameraViewProps {
   /** "What the reader sees" before reading: the photos of the viewer for these stills. */
   viewer?: { kind: 'device' | 'server'; photos: (files: File[]) => ViewerPhoto[] };
 }
-
-const objectUrl = (blob: Blob | null): string | null =>
-  blob !== null && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : null;
-const freeUrl = (url: string | null): void => {
-  if (url !== null && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-};
 
 /** The travel from one photo to the next, measured again after a change of the list. */
 function linkAdvance(before: CameraPiece | undefined, piece: CameraPiece): number | null {
@@ -63,28 +57,14 @@ export function CameraView({
   const held = useRef(pieces);
   held.current = pieces;
 
-  // Leaving the screen frees every small picture. The stills go with the component.
-  useEffect(
-    () => () => {
-      for (const p of held.current) freeUrl(p.url);
-    },
-    [],
-  );
-
   const onPhoto = (photo: CapturedPhoto, at: ScanTarget) => {
-    const piece: CameraPiece = {
-      id: `c${nextId.current}`,
-      ...photo,
-      url: objectUrl(photo.preview),
-    };
+    const piece: CameraPiece = { id: `c${nextId.current}`, ...photo };
     nextId.current += 1;
     if (at.kind === 'pan') {
       setPieces((list) => [...list, piece]);
       return;
     }
     setPieces((list) => {
-      const old = list[at.index];
-      freeUrl(old?.url ?? null);
       const next = list.map((p, i) => (i === at.index ? piece : p));
       const after = next[at.index + 1];
       if (after !== undefined) {
@@ -140,7 +120,6 @@ export function CameraView({
         }}
         onRemove={(index) => {
           setPieces((list) => {
-            freeUrl(list[index]?.url ?? null);
             const next = list.filter((_, i) => i !== index);
             const after = next[index];
             if (after !== undefined) {
@@ -274,11 +253,11 @@ export function CameraView({
         <ol className="scan-camera__strip" aria-label={c.stripLabel} data-testid="camera-strip">
           {pieces.map((p, i) => (
             <li key={p.id} className="scan-camera__thumb">
-              {p.url === null ? (
-                <span className="scan-camera__number">{i + 1}</span>
-              ) : (
-                <img src={p.url} alt={c.thumbAlt(i + 1)} />
-              )}
+              <PieceThumb
+                piece={p}
+                alt={c.thumbAlt(i + 1)}
+                fallback={<span className="scan-camera__number">{i + 1}</span>}
+              />
             </li>
           ))}
         </ol>

@@ -5,6 +5,7 @@ import {
   PREVIEW_JPEG_QUALITY,
   STILL_JPEG_QUALITY,
 } from './config';
+import { canvasBlob, releaseCanvas } from '../canvas';
 import { CameraError, type CameraSession, type CameraSource } from './source';
 
 /*
@@ -53,7 +54,7 @@ function canvas(): { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null
 }
 
 function toBlob(el: HTMLCanvasElement, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => el.toBlob(resolve, 'image/jpeg', quality));
+  return canvasBlob(el, 'image/jpeg', quality);
 }
 
 function session(stream: MediaStream): CameraSession {
@@ -148,8 +149,7 @@ function session(stream: MediaStream): CameraSession {
               if (blob !== null) return blob;
             } finally {
               bitmap.close();
-              c.width = 0;
-              c.height = 0;
+              releaseCanvas(c);
             }
           } catch {
             // The video itself is the last way.
@@ -167,8 +167,7 @@ function session(stream: MediaStream): CameraSession {
         if (blob === null) throw new CameraError('failed', 'no still');
         return blob;
       } finally {
-        c.width = 0;
-        c.height = 0;
+        releaseCanvas(c);
       }
     },
     async takePreview(width) {
@@ -181,8 +180,7 @@ function session(stream: MediaStream): CameraSession {
         c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
         return await toBlob(c, PREVIEW_JPEG_QUALITY);
       } finally {
-        c.width = 0;
-        c.height = 0;
+        releaseCanvas(c);
       }
     },
     torch: caps.torch === true,
@@ -197,10 +195,7 @@ function session(stream: MediaStream): CameraSession {
       if (video !== null) video.srcObject = null;
       video = null;
       capture = null;
-      for (const c of [small, detail]) {
-        c.el.width = 0;
-        c.el.height = 0;
-      }
+      for (const c of [small, detail]) releaseCanvas(c.el);
     },
   };
 }

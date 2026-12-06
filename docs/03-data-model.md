@@ -1,13 +1,13 @@
 # 03 Data model
 
-This document defines tables, events, and invariants. [00 Decisions](00-decisions.md) is the source of truth.
+This document defines the server tables, the events, and the invariants. Terms are in the glossary of [00 Decisions](00-decisions.md).
 Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md), [06 Privacy](06-privacy.md).
 
 ## 1. Rules
 
 | Rule | Value | Decision |
 |---|---|---|
-| Source of state | The `events` table. All other tables are projections. They can be rebuilt from events. | D04 |
+| Source of state | The `events` table. Members, expenses, settlements, and the other entities exist only as events. The API and the device fold them in memory. The other server tables hold access, worker, and file data. | D04 |
 | Money | `bigint` minor units plus `char(3)` ISO 4217 code. | D09 |
 | Rates | Decimal string everywhere: `text` on the server and in events. Up to 10 significant digits, so a fixed scale column would round small rates. Never a float. | D09, D11 |
 | IDs | UUIDv7 for events and entities. Clients make them. | D06 |
@@ -16,34 +16,21 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
+There are nine server tables (migrations `0000` to `0008` in `apps/api/drizzle`). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+
 ```mermaid
 erDiagram
-  groups ||--o{ members : has
   groups ||--o{ events : logs
-  groups ||--o{ expenses : has
-  groups ||--o{ settlements : has
-  groups ||--o{ presets : has
-  groups ||--o{ recurring_bills : has
-  groups ||--o{ attachments : stores
-  groups ||--o{ attachment_objects : counts
-  groups ||--o{ categories : adds
   groups ||--o{ devices : sees
   groups ||--o{ pin_grants : unlocks
+  groups ||--o{ recurring_bills : schedules
   groups ||--o{ recurring_occurrences : posted
-  members ||--o{ member_periods : active_in
-  expenses ||--|{ expense_payers : paid_by
-  expenses ||--|{ shares : split_into
-  expenses ||--o{ expense_items : lists
-  members ||--o{ shares : owes
-  members ||--o{ expense_payers : pays
-  categories ||--o{ expenses : groups
-  presets ||--o{ recurring_bills : used_by
-  recurring_bills ||--o{ expenses : posts
+  groups ||--o{ attachment_objects : stores
 
   groups {
     uuid id PK
     bytea token_hash UK "SHA-256 of token"
-    text name
+    text name "name at creation"
     char3 base_currency
     text time_zone "IANA name"
     text pin_hash "scrypt with salt, nullable"
@@ -57,19 +44,6 @@ erDiagram
   deleted_groups {
     bytea group_id_hash PK "SHA-256 of the group ID"
     bytea token_hash UK "SHA-256 of the last token"
-  }
-  members {
-    uuid id PK
-    uuid group_id FK
-    text name
-    jsonb payment_handles
-    bool archived
-    int version
-  }
-  member_periods {
-    uuid member_id PK, FK
-    date join_date PK
-    date leave_date "nullable"
   }
   events {
     uuid id PK
@@ -91,106 +65,33 @@ erDiagram
     jsonb payload
     bytea payload_hash
   }
-  expenses {
-    uuid id PK
-    uuid group_id FK
-    int version
-    text title
-    date expense_date
-    uuid category_id FK
-    bigint amount
-    char3 currency
-    numeric rate
-    text rate_source "provider manual provisional"
-    date rate_date "nullable"
-    bigint base_amount
-    text split_method
-    jsonb split_inputs
-    uuid preset_id "nullable"
-    uuid recurring_bill_id FK "nullable"
-    date occurrence_date "nullable"
-    uuid batch_id "nullable"
-    bool deleted
-    bigint last_seq
+  devices {
+    uuid group_id PK, FK
+    text device_id PK
+    uuid last_member_id
+    date first_seen
+    date last_seen
   }
-  expense_payers {
-    uuid expense_id PK, FK
-    uuid member_id PK, FK
-    bigint amount
-    bigint base_amount
-  }
-  shares {
-    uuid expense_id PK, FK
-    uuid member_id PK, FK
-    bigint amount
-    bigint base_amount
-  }
-  expense_items {
-    uuid id PK
-    uuid expense_id FK
-    text kind "item discount tax service tip"
-    text label
-    bigint amount
-    jsonb assignee_ids
-  }
-  settlements {
-    uuid id PK
-    uuid group_id FK
-    int version
-    uuid from_member_id FK
-    uuid to_member_id FK
-    bigint amount
-    char3 currency
-    numeric rate
-    text rate_source "nullable, provider manual provisional"
-    date rate_date "nullable"
-    bigint base_amount
-    date settled_date
-    text method "manual or provider name"
-    bool deleted
-    bigint last_seq
-  }
-  presets {
-    uuid id PK
-    uuid group_id FK
-    int version
-    text name
-    text split_method
-    jsonb split_inputs
-    bool deleted
+  pin_grants {
+    uuid group_id PK, FK
+    bytea grant_hash PK "SHA-256 of grant"
+    text device_id "information only"
+    date created_on
+    bigint id "order only, oldest first"
   }
   recurring_bills {
+    uuid group_id PK, FK
     uuid id PK
-    uuid group_id FK
-    int version
-    text title
-    bigint amount
-    char3 currency
-    uuid payer_member_id FK
-    uuid preset_id FK "nullable"
-    text split_method
-    jsonb split_inputs
-    uuid category_id FK
-    text frequency "weekly monthly yearly"
-    date anchor_date
-    int day_of_month "1 to 31, nullable"
-    date end_date "nullable"
-    date next_due
-    bool pro_rata
+    date next_due "nullable"
     bool paused
     bool deleted
   }
-  attachments {
-    uuid id PK
-    uuid group_id FK
-    text owner_type "expense or settlement"
-    uuid owner_id
-    text object_key
-    text mime
-    int bytes
-    bytea sha256
-    text state "uploaded linked removed"
-    timestamptz uploaded_at
+  recurring_occurrences {
+    uuid group_id PK, FK
+    uuid recurring_bill_id PK
+    date occurrence_date PK
+    uuid expense_id
+    uuid event_id
   }
   attachment_objects {
     uuid group_id PK
@@ -204,42 +105,15 @@ erDiagram
   }
   fx_rates {
     date date PK
-    char3 base PK
-    char3 quote PK
+    text base PK
+    text quote PK
     text rate "decimal string as published"
-    text source "provider name"
+    text source "frankfurter-ecb or frankfurter-blend"
     timestamptz fetched_at
   }
-  categories {
-    uuid id PK
-    uuid group_id FK "null for fixed list"
-    text key
-    text name
-    text icon
-    bool archived
-  }
-  devices {
-    uuid group_id PK, FK
-    text device_id PK
-    uuid last_member_id
-    date first_seen
-    date last_seen
-  }
-  recurring_occurrences {
-    uuid group_id PK, FK
-    uuid recurring_bill_id PK
-    date occurrence_date PK
-    uuid expense_id
-    uuid event_id
-  }
-  pin_grants {
-    uuid group_id PK, FK
-    bytea grant_hash PK "SHA-256 of grant"
-    text device_id "information only"
-    date created_on
-    bigint id "order only, oldest first"
-  }
 ```
+
+`deleted_groups` and `fx_rates` belong to no group.
 
 | Index or constraint | Purpose |
 |---|---|
@@ -247,7 +121,6 @@ erDiagram
 | `events (id)` primary key | Idempotent push (D06) |
 | `events (group_id, entity_type, entity_id, seq)` | Entity history and rollback |
 | `events (group_id, batch_id)` | Batch rollback |
-| `expenses (recurring_bill_id, occurrence_date)` unique | No double post by worker (D18) |
 | `groups (token_hash)` unique | Auth lookup (D01) |
 | `pin_grants (group_id, grant_hash)` primary key | Grant lookup. An unlock adds its own grant and never replaces another device's grant. |
 | `pin_grants (group_id, id)` | Drop the oldest grant at `maxPinGrantsPerGroup` |
@@ -257,7 +130,7 @@ erDiagram
 | `groups (last_activity_at)` where `deleted_at` is null | Retention query of the worker (O3) |
 | `groups (deleted_at)` where `deleted_at` is not null | Purges a crash left, for the worker |
 | `deleted_groups (group_id_hash)` primary key, `(token_hash)` unique | 410 for the last token. No new group with a deleted ID or with that last token, and no link rotation to it (409). The insert names `group_id_hash` as its conflict target. |
-| `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
+| `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server: one expense for each bill and run date (D18) |
 
 The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
 
@@ -274,7 +147,7 @@ Group delete and retention. The columns and the table below serve D27 and O3. Se
 
 Every group table has a foreign key to `groups` with `on delete cascade`. The purge still deletes each table by `group_id` in one transaction first. The events trigger allows a delete only for the group named in `balance.purge_group_id`.
 
-`attachment_objects` is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The `attachments` table above is the client view of the same files. The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
+`attachment_objects` is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The device keeps its own `attachments` store (section 6). The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
 
 ## 3. Event envelope
 
@@ -366,7 +239,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). At most `quota.maxBatchBytes` (default 32 MiB) counted bytes (`BATCH_SIZE_LIMIT`, API). |
 | Open batches | At most `quota.maxOpenBatchesPerGroup` (default 2) batches of a group wait for a commit at once (`BATCH_OPEN_LIMIT`, API). A batch whose newest event is older than `quota.openBatchMaxAgeDays` (default 7) does not count. It can still commit or be closed. |
 | Who closes an open batch | Any member, on any device, with `batch.rolled_back`. Same trust as a rollback of a committed batch: any link holder can undo any change, and the log shows who did it. |
-| Custom category | `category.created` adds one. `category.updated` renames it or changes the icon. `category.archived` takes it out of the pickers. Expenses keep an archived category, and summaries and the activity log still show its name. |
+| Custom category | `category.created` adds one. `category.updated` renames it or changes the icon. `category.archived` takes it out of the pickers. Expenses keep an archived category, and summaries and the activity log still show its name. A new custom category cannot use the ID of a default category (I25). |
 | `budget.set` | The monthly budget of the group (`category_id` null) or of one category, default or custom. `amount` is in minor units of the base currency, above 0. It applies to every calendar month. The first `budget.set` of a scope creates the budget at version 1. A later one replaces the amount and clears the tombstone. Last writer wins (D07). |
 | Budget entity ID | Derived from the group ID and the scope (core `budgetEntityId`), so two devices that set the same budget offline write to one entity. The second first set gets version 2 and the conflict flag. A group restored from a JSON export keeps its mapped IDs, so a device uses the budget the state already has for the scope (`budgetIdFor`). |
 | `budget.cleared` | Sets the tombstone `cleared`. The scope has no budget until the next `budget.set`. A rollback can bring the amount back. |
@@ -531,22 +404,20 @@ flowchart TB
 
 ## 6. Client IndexedDB stores (Dexie)
 
+The device keeps the log and folds it in memory, like the server. Schema version 5 (`apps/web/src/db/schema.ts`).
+
 | Store | Key | Indexes | Content |
 |---|---|---|---|
-| `groups` | group_id | none | Token, name, base currency, selected member ID, cursor seq. On a 410 `group_deleted` the device removes the group from every store, as "Leave group" does. |
-| `meta` | key | none | Device ID, app settings, `group_deleted_notice` (shows "This group was deleted" once) |
+| `groups` | group_id | none | Token, grant, name, base currency, selected member ID, cursor seq, link rotation in flight. On a 410 `group_deleted` the device removes the group from every store, as "Leave group" does. |
+| `meta` | key | none | Device ID, active group, app settings, pending link token, `group_deleted_notice` (shows "This group was deleted" once) |
 | `events` | id | [group_id+seq], [group_id+entity_id] | Confirmed log |
 | `outbox` | id | [group_id+local_order], state | Pending events with state and error |
-| `members` | id | group_id | Planned, not built. Declared, never written. The state is folded in memory. |
-| `expenses` | id | [group_id+expense_date], category_id | Planned, not built. Declared, never written. It would hold expenses with payers, shares, items. |
-| `settlements` | id | [group_id+settled_date] | Planned, not built. Declared, never written. |
-| `presets` | id | group_id | Planned, not built. Declared, never written. |
-| `recurring` | id | group_id | Planned, not built. Declared, never written. |
-| `categories` | id | group_id | Planned, not built. Declared, never written. The fixed list is in `packages/schema`. |
-| `attachments` | id | owner_id, state | Metadata and lifecycle state |
-| `blobs` | attachment_id | state | Local WebP files, upload queue |
-| `fx_rates` | [date+quote] | date | Cached provider rates for offline use (D13). Each row keeps the provider base. Version 4 replaced the unused `rates` store. Shared by all groups. |
+| `attachments` | id | owner_id, state, group_id | Photo metadata and lifecycle state |
+| `blobs` | attachment_id | state, group_id | Local image files, upload queue |
+| `fx_rates` | [date+quote] | date | Cached provider rates for offline use (D13). Each row keeps the provider base. Shared by all groups. |
 | `conflicts` | event_id | group_id, seen | Conflict notices to show (D07). `seen` is for this device only. It does not sync. |
+
+Version 1 declared six projection stores (`members`, `expenses`, and others) that no code wrote. Version 5 drops them.
 
 ## 7. Invariants
 
@@ -576,6 +447,7 @@ flowchart TB
 | I22 | A group has at most one budget entity for each scope (the whole group, or one category). The scope of a budget never changes. A budget amount is above 0. | schema, core |
 | I23 | Item split tax groups: each code once, every line code names a group, the group amounts sum to at most the tax, and a group with tax has lines that sum above 0. | schema, core |
 | I24 | Item split receipt pictures: at most 5, each attachment once. Every line position names a picture in the list, and each box lies inside the picture (0 to 10,000) with a size. A position never changes an amount. | schema, core (both folds) |
+| I25 | A custom category never takes the ID of a default category. A `category.created` with such an ID is rejected. Summaries, budgets, and lists read a category ID with one resolver, where a default ID always means the default category. | core (both folds) |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

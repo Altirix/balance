@@ -12,6 +12,7 @@ import {
   type LogBuilder,
 } from './builders';
 import * as ref from './reference/index';
+import { codeOfFor } from '../support/errors';
 
 /** Counts `allocate` calls: the work of a receipt breakdown (M5 security review, U1). */
 const work = vi.hoisted(() => ({ allocate: 0 }));
@@ -90,15 +91,7 @@ function fullReceipt(): { log: LogBuilder; ana: string } {
   return { log, ana };
 }
 
-function codeOf(run: () => unknown): string | null {
-  try {
-    run();
-    return null;
-  } catch (error) {
-    if (error instanceof ProjectionError) return error.code;
-    throw error;
-  }
-}
+const codeOf = codeOfFor(ProjectionError);
 
 /** Core and the reference fold both refuse `next` after `log`, and accept the log before it. */
 function bothRefuse(log: LogBuilder, next: StoredEvent): void {
@@ -183,7 +176,7 @@ describe('receipt size cap (M5 security review, U1)', () => {
       }),
     );
     expect(entries(log.state)).toBe(MAX_RECEIPT_ASSIGNEE_ENTRIES);
-    expect(codeOf(() => project(log.events))).toBeNull();
+    expect(codeOf(() => project(log.events))).toBeUndefined();
     expect(project(log.events)).toEqual(ref.project(log.events));
   });
 

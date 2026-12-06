@@ -48,10 +48,13 @@ async function expenseList(page: Page): Promise<string[]> {
 /** Both phones sync, then show the same list and the same balances, which sum to 0. */
 async function expectConverged(flat: Flat): Promise<void> {
   for (const device of [flat.a, flat.b]) await syncByReload(device.page);
+  // Wait for A to render before reading it, so an empty list or table cannot match an empty one.
+  await expect.poll(() => expenseList(flat.a.page)).not.toEqual([]);
   const listA = await expenseList(flat.a.page);
   await expect.poll(() => expenseList(flat.b.page)).toEqual(listA);
   await openTab(flat.a.page, 'Balances');
   await openTab(flat.b.page, 'Balances');
+  await expect.poll(() => readBalances(flat.a.page)).not.toEqual({});
   const balances = await readBalances(flat.a.page);
   await expect.poll(() => readBalances(flat.b.page)).toEqual(balances);
   expect(Object.values(balances).reduce((x, y) => x + y, 0)).toBe(0);

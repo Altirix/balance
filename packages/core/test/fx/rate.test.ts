@@ -9,16 +9,9 @@ import {
   ratesEqual,
   roundRate,
 } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof FxError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(FxError);
 
 const r = (text: string) => parseRate(text);
 
@@ -98,6 +91,16 @@ describe('roundRate: 10 significant digits, half to even (section 4.2)', () => {
     ['a tiny rate', 1n, 7n * 10n ** 9n, '0.0000000001428571429'],
   ])('%s', (_name, n, d, out) => {
     expect(formatRate(roundRate(n, d))).toBe(out);
+  });
+
+  // A round up to 10^10 needs no carry step: the trailing zeros are dropped all the same, so the
+  // stored rate is the canonical one.
+  it.each<[bigint, bigint, bigint, number]>([
+    [99999999995n, 10n ** 10n, 10n, 0],
+    [99999999995n, 10n ** 11n, 1n, 0],
+    [99999999995n, 10n ** 19n, 1n, 8],
+  ])('rounds %s / %s up to a canonical power of ten', (n, d, mantissa, scale) => {
+    expect(roundRate(n, d)).toEqual({ mantissa, scale });
   });
 
   it('rejects a ratio that is not positive or a result out of range', () => {

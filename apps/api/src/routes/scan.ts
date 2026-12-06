@@ -20,7 +20,7 @@ import {
 import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
-import { readCapped } from '../http/capped-body';
+import { announcedLength, readCapped } from '../http/capped-body';
 import { errorBody } from '../http/errors';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
 import { scanIpKey } from '../scan/ip-key';
@@ -121,6 +121,13 @@ function checkPhoto(
 }
 
 const isProblem = (value: ScanImage | PhotoProblem): value is PhotoProblem => 'code' in value;
+
+/** Most image bytes of one scan: one photo when the provider takes one, else the total cap. */
+function totalImageBytes(limits: LimitsConfig['scan'], maxPhotos: number): number {
+  return maxPhotos > 1
+    ? Math.max(limits.maxImageBytes, limits.maxTotalImageBytes)
+    : limits.maxImageBytes;
+}
 
 /**
  * The photos of a multipart upload, in order, each checked like a single upload. Every entry must
@@ -224,10 +231,7 @@ export function scanRoutes(
           scans_per_group_per_day: limits.perGroupPerDay,
           provider: service?.provider() ?? 'ollama',
           max_photos: photos,
-          max_total_image_bytes:
-            photos > 1
-              ? Math.max(limits.maxImageBytes, limits.maxTotalImageBytes)
-              : limits.maxImageBytes,
+          max_total_image_bytes: totalImageBytes(limits, photos),
         }
       : { enabled: false };
     return c.json(body);
@@ -306,14 +310,11 @@ export function scanRoutes(
     }
     const maxPhotos = scan.maxPhotos();
     const cap = multipart
-      ? (maxPhotos > 1
-          ? Math.max(limits.maxImageBytes, limits.maxTotalImageBytes)
-          : limits.maxImageBytes) + SCAN_MULTIPART_OVERHEAD_BYTES
+      ? totalImageBytes(limits, maxPhotos) + SCAN_MULTIPART_OVERHEAD_BYTES
       : limits.maxImageBytes;
 
     // A cheap early refusal. It is not the control: the stream below enforces the size.
-    const raw = c.req.header('content-length');
-    const announced = raw === undefined || !/^\d{1,16}$/.test(raw) ? null : Number(raw);
+    const announced = announcedLength(c.req.header('content-length'));
     if (announced !== null && announced > cap) {
       return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
     }

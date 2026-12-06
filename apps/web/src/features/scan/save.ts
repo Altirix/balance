@@ -21,7 +21,7 @@ import { saveLastCurrency } from '../currency/last';
 import { addExpense } from '../expenses/actions';
 import type { ReadyRate } from '../expenses/rate-draft';
 import { clearReviewDraft } from './draft-store';
-import { cutStrip } from './keep-pictures-canvas';
+import { cutStrip, joinStrips } from './keep-pictures-canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
 import { evaluateReview, type ReviewState } from './review';
 
@@ -75,6 +75,12 @@ export interface SavePictures {
 export interface KeepSummary {
   /** Kept processed pictures. */
   strips: number;
+  /** Pictures the whole kept part of the receipt needs. Above `strips` when some is left out. */
+  needed: number;
+  /** Strips of the receipt that hold some of the kept part, every one counted. */
+  allStrips: number;
+  /** Of `allStrips`, the strips that are on a kept picture. */
+  keptStrips: number;
   /** Kept original photos. */
   originals: number;
   /** False when the photos would pass the limit of one expense: none is kept then. */
@@ -86,6 +92,7 @@ export interface KeepSummary {
 /** Seams of the picture work, for tests. */
 export interface SavePictureDeps {
   cut?: typeof cutStrip;
+  join?: typeof joinStrips;
   prepare?: (file: Blob) => Promise<PreparedImage>;
 }
 
@@ -96,11 +103,16 @@ export function keepPlanOf(state: ReviewState, pictures: SavePictures | null): K
   pictures.strips.forEach((strip, page) => {
     if (strip !== null && strip.width > 0) aspects.set(page, strip.height / strip.width);
   });
+  const widths = new Map<number, number>();
+  pictures.strips.forEach((strip, page) => {
+    if (strip !== null && strip.width > 0) widths.set(page, strip.width);
+  });
   const placements = pictures.placements.filter((p) => aspects.has(p.page));
   if (placements.length === 0) return null;
   return planKeptPictures({
     placements,
     aspects,
+    widths,
     positions: state.lines.filter((l) => l.kind === 'item').map((l) => l.position ?? null),
     totalsEnd: pictures.totalsEnd,
     whole: state.keepWhole,
@@ -114,10 +126,13 @@ export function keepSummary(
   originals: number,
 ): KeepSummary {
   const plan = keepPlanOf(state, pictures);
-  const strips = plan?.cuts.length ?? 0;
+  const strips = plan?.pictures.length ?? 0;
   const kept = state.keepOriginals ? originals : 0;
   return {
     strips,
+    needed: plan?.needed ?? 0,
+    allStrips: plan?.strips ?? 0,
+    keptStrips: plan?.cuts.length ?? 0,
     originals: kept,
     fits: keptCount(strips, kept).fits,
     cropped: plan?.cropped ?? false,
@@ -168,11 +183,24 @@ async function preparedStrips(
 ): Promise<PreparedImage[] | null> {
   const out: PreparedImage[] = [];
   try {
-    for (const cut of plan.cuts) {
-      const strip = pictures.strips[cut.page];
-      if (strip === null || strip === undefined) return null;
-      const part = await (deps.cut ?? cutStrip)(strip.image, cut);
-      out.push(await (deps.prepare ?? ((f) => prepareImage(f)))(part));
+    for (const picture of plan.pictures) {
+      const parts = picture.parts.map((cut) => ({ cut, strip: pictures.strips[cut.page] }));
+      if (parts.some((p) => p.strip === null || p.strip === undefined)) return null;
+      const [only] = parts;
+      const made =
+        parts.length === 1 && only !== undefined
+          ? await (deps.cut ?? cutStrip)((only.strip as SaveStrip).image, only.cut)
+          : await (deps.join ?? joinStrips)(
+              parts.map(({ cut, strip }) => ({
+                image: (strip as SaveStrip).image,
+                y0: cut.y0,
+                y1: cut.y1,
+                offset: cut.offset,
+                height: cut.height,
+              })),
+              picture.aspect,
+            );
+      out.push(await (deps.prepare ?? ((f) => prepareImage(f)))(made));
     }
   } catch {
     return null;
@@ -256,11 +284,11 @@ export async function saveReceipt(
     : [];
   const pictures = input.pictures ?? null;
   const plan = keepPlanOf(state, pictures);
-  const fits = keptCount(plan?.cuts.length ?? 0, originals.length).fits;
+  const fits = keptCount(plan?.pictures.length ?? 0, originals.length).fits;
   let strips: PreparedImage[] = [];
   if (fits && plan !== null && pictures !== null) {
     strips = (await preparedStrips(plan, pictures, deps)) ?? [];
-    if (strips.length === plan.cuts.length) {
+    if (strips.length === plan.pictures.length) {
       const ids = strips.map(() => newId());
       payload = withPictures(payload, state, plan, ids);
       stripIds = ids;

@@ -8,16 +8,9 @@ import {
   money,
   parseMoney,
 } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof MoneyError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(MoneyError);
 
 describe('spec table 1.2', () => {
   it.each([

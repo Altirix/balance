@@ -23,20 +23,34 @@ const TAX = '1.52';
 const TOTAL = '16.72';
 
 // The server reads the croissant as 2.57 and finds a bagel that the receipt does not have.
-const SERVER_ANSWER = JSON.stringify({
-  currency: 'GBP',
-  items: [
-    { name: 'Latte', quantity: 1, unit_price: '3.50', line_price: '3.50' },
-    { name: 'Croissant', quantity: 1, unit_price: '2.57', line_price: '2.57' },
-    { name: 'Club Sandwich', quantity: 1, unit_price: '8.95', line_price: '8.95' },
-    { name: 'Bagel', quantity: 1, unit_price: '1.50', line_price: '1.50' },
-  ],
-  tax: TAX,
-  tip: null,
-  discount: null,
-  total: TOTAL,
-  tax_included: false,
-});
+// The names are the ones the device read, so the readers differ only where this test means them to: the look of
+// the drawn letters depends on the fonts of the machine, and a misread name must not add a difference.
+function serverAnswer(names: readonly string[]): string {
+  const item = (name: string, price: string) => ({
+    name,
+    quantity: 1,
+    unit_price: price,
+    line_price: price,
+  });
+  return JSON.stringify({
+    currency: 'GBP',
+    items: [
+      item(names[0] ?? '', '3.50'),
+      item(names[1] ?? '', '2.57'),
+      item(names[2] ?? '', '8.95'),
+      item('Bagel', '1.50'),
+    ],
+    tax: TAX,
+    tip: null,
+    discount: null,
+    total: TOTAL,
+    tax_included: false,
+  });
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 // One switch for all phones in the harness.
 test.describe.configure({ mode: 'serial' });
@@ -96,7 +110,7 @@ test('the two readers are compared: differences shown, sides picked, marks resol
 }) => {
   test.setTimeout(300_000);
   watch.allowConsole.push(/Estimating resolution as/);
-  await setScan({ on: true, answer: SERVER_ANSWER, provider: 'anthropic', maxPhotos: 2 });
+  await setScan({ on: true, answer: serverAnswer([]), provider: 'anthropic', maxPhotos: 2 });
   const { a } = await startFlat(newDevice, watch);
   const page = a.page;
   await openScan(page);
@@ -114,6 +128,13 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   });
   await expect(page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
   expect(await scanCalls()).toHaveLength(0);
+  const names = await page
+    .getByLabel('Item name', { exact: true })
+    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  expect(names).toHaveLength(ITEMS.length);
+  for (const name of names) expect(name.trim()).not.toBe('');
+  const second = escapeRegExp(names[1] ?? '');
+  await setScan({ on: true, answer: serverAnswer(names), provider: 'anthropic', maxPhotos: 2 });
 
   // 2. The photos go to the server only after the words and a tap.
   await page.getByRole('button', { name: 'Compare with the server reading' }).click();
@@ -133,7 +154,12 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   );
   await expect(view.getByTestId('compare-head-server-state')).toContainText('Does not add up');
   const rows = view.getByTestId('compare-row');
-  await expect(rows).toHaveCount(2);
+  // Polled as text, so a wrong count shows which lines the readers differ on.
+  await expect
+    .poll(async () => (await rows.allInnerTexts()).map((text) => text.replace(/\s+/g, ' ')), {
+      timeout: 15_000,
+    })
+    .toHaveLength(2);
   await expect(rows.first()).toContainText('Readers differ');
   await expect(rows.first().locator('[data-field="price"]')).toHaveCount(2);
   await expect(rows.first()).toContainText('≠');
@@ -142,7 +168,9 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   await expect(view.getByTestId('compare-footer')).toContainText('They match.');
 
   // 4. Pick the server for the croissant: the footer follows.
-  await view.getByRole('radio', { name: /^Croissant.*use the server reading$/ }).check();
+  await view
+    .getByRole('radio', { name: new RegExp(`^${second}.*use the server reading$`) })
+    .check();
   await expect(view.getByTestId('compare-footer')).toContainText('The difference is');
   await view.getByRole('button', { name: 'Use this result' }).click();
 
@@ -156,7 +184,7 @@ test('the two readers are compared: differences shown, sides picked, marks resol
 
   // 6. Switch the croissant back in place with one tap.
   await page
-    .getByRole('button', { name: /^Readers differ: Croissant|^Checked: Croissant/ })
+    .getByRole('button', { name: new RegExp(`^Readers differ: ${second}|^Checked: ${second}`) })
     .click();
   await page.getByRole('button', { name: 'Use the device reading' }).click();
   await expect(page.getByLabel('Price', { exact: true }).nth(1)).toHaveValue('2.75');

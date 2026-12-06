@@ -1,5 +1,3 @@
-export const PACKAGE = '@balance/api';
-
 // Exports for the end-to-end harness (tests/e2e). They let a test run the real app on PGlite.
 export { createApp } from './app';
 export type { AppDeps } from './app';
@@ -22,6 +20,8 @@ export { createOpenAiRuntime, ScanRuntimeError } from './scan/runtime';
 export { createAnthropicRuntime } from './scan/anthropic';
 export type { ScanImage, ScanRuntime } from './scan/runtime';
 export { createScanService } from './scan/service';
+// The photo cap of one scan, so the fake runtime of the harness takes as many as the schema.
+export { SCAN_MAX_PHOTOS } from '@balance/schema';
 export type { ScanService } from './scan/service';
 export { buildDraft, parseModelOutput } from './scan/output';
 export { SCAN_PROMPT_VERSION, SCAN_SYSTEM_PROMPT } from './scan/prompt';

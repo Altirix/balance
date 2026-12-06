@@ -91,10 +91,63 @@ describe('compareScanDrafts', () => {
     expect(r.rows.map((x) => x.kind)).toEqual(['different', 'only_b']);
   });
 
+  it('does not pair two unrelated lines only because they cost the same', () => {
+    const a = draft([item('Toothpaste', 199)]);
+    const b = draft([item('Bananas', 199)]);
+    expect(compareScanDrafts(a, b).rows.map((x) => x.kind)).toEqual(['only_a', 'only_b']);
+    // Out of place too: the cheap line of one side is not the cheap line of the other.
+    const c = draft([item('Milk', 120), item('Toothpaste', 199)]);
+    const d = draft([item('Bananas', 199), item('Milk', 120)]);
+    expect(compareScanDrafts(c, d).rows.map((x) => [x.kind, x.aIndex, x.bIndex])).toEqual([
+      ['only_b', null, 0],
+      ['equal', 0, 1],
+      ['only_a', 1, null],
+    ]);
+  });
+
+  it('still pairs a garbled name between two good lines when the price agrees', () => {
+    const a = draft([item('Milk', 120), item('Toothpaste', 199), item('Bread', 250)]);
+    const b = draft([item('Milk', 120), item('#~:.xq7', 199), item('Bread', 250)]);
+    const r = compareScanDrafts(a, b);
+    expect(r.rows.map((x) => [x.kind, x.fields])).toEqual([
+      ['equal', []],
+      ['different', ['name']],
+      ['equal', []],
+    ]);
+    // A neighbour on one side is enough: the last line of the receipt.
+    const last = compareScanDrafts(
+      draft([item('Milk', 120), item('Toothpaste', 199)]),
+      draft([item('Milk', 120), item('Q8R', 199)]),
+    );
+    expect(last.rows.map((x) => x.kind)).toEqual(['equal', 'different']);
+  });
+
   it('puts a line with a price and a name both changed on two rows, not a guess', () => {
     const a = draft([item('Pasta', 900)]);
     const b = draft([item('Wine', 1200)]);
     expect(compareScanDrafts(a, b).rows.map((x) => x.kind)).toEqual(['only_a', 'only_b']);
+    // A name that is only half alike does not make up for a different price.
+    const c = draft([item('Pastry', 1200)]);
+    expect(compareScanDrafts(a, c).rows.map((x) => x.kind)).toEqual(['only_a', 'only_b']);
+  });
+
+  it('pairs a repeated line by its tax code and its coupon, not by position', () => {
+    const byCode = compareScanDrafts(
+      draft([item('Milk', 120, { tax_code: 'B' }), item('Milk', 120, { tax_code: 'A' })]),
+      draft([item('Milk', 120, { tax_code: 'B' })]),
+    );
+    expect(byCode.rows.map((x) => [x.kind, x.aIndex, x.bIndex])).toEqual([
+      ['equal', 0, 0],
+      ['only_a', 1, null],
+    ]);
+    const byCoupon = compareScanDrafts(
+      draft([item('Beer', 350, { coupon_minor: 50 }), item('Beer', 350)]),
+      draft([item('Beer', 350, { coupon_minor: 50 })]),
+    );
+    expect(byCoupon.rows.map((x) => [x.kind, x.aIndex, x.bIndex])).toEqual([
+      ['equal', 0, 0],
+      ['only_a', 1, null],
+    ]);
   });
 
   it('says which draft balances', () => {

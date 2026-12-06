@@ -1,3 +1,4 @@
+import { linkLayoutCoupons } from './checks';
 import type { LayoutLine, LayoutTaxGroup, LayoutTotals, ReceiptLayoutPage } from './layout-types';
 import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity, nameRatio } from './similarity';
 
@@ -114,8 +115,6 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
       }
     }
   }
-  const sources = new Set<number>();
-  for (const l of lines) for (const s of l.sourceLines) sources.add(s);
   return {
     ...best,
     name,
@@ -126,6 +125,7 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
     altLineMinor,
     taxCode: codes[0]?.value ?? null,
     confidence: Math.max(...lines.map(weight)),
+    // Line indexes belong to one reading, so they cannot be joined: those of the best reading.
     sourceLines: best.sourceLines,
     doubtful: lines.every((l) => l.doubtful),
     // The place of the best reading, else of any reading that has one.
@@ -276,8 +276,8 @@ function voteTotals(all: readonly LayoutTotals[]): LayoutTotals {
 /**
  * Combines several readings of one photo (the layout reader's result for each) into one page:
  * the lines are paired across the readings, and each paired line gets the values most readings
- * gave (`voteLines`). With one reading, returns it. The first reading's line indexes are kept
- * as `sourceLines` where it has the line.
+ * gave (`voteLines`). With one reading, returns it. Each line keeps the `sourceLines` of its
+ * reading with the highest OCR confidence.
  */
 export function fuseReadings(
   readings: readonly ReceiptLayoutPage[],
@@ -323,17 +323,9 @@ export function fuseReadings(
     if (dropLonely && g.length === 1 && g[0]?.line.itemNumber === null) continue;
     lines.push(voteLines(g.map((m) => m.line)));
   }
-  // Coupons point at the item above them again.
-  let lastItem = -1;
-  const linked = lines.map((line, i) => {
-    if (line.lineMinor >= 0) {
-      lastItem = i;
-      return { ...line, discountOf: null };
-    }
-    return { ...line, discountOf: lastItem >= 0 ? lastItem : null };
-  });
   return {
-    lines: linked,
+    // Coupons point at the item above them again.
+    lines: linkLayoutCoupons(lines),
     totals: voteTotals(readings.map((r) => r.totals)),
     hasEnd: readings.some((r) => r.hasEnd),
     codedRows: Math.max(...readings.map((r) => r.codedRows)),

@@ -71,6 +71,8 @@ describe('token bucket', () => {
     expect(l.take('k').allowed).toBe(false);
     l.refund('unknown');
     for (let i = 0; i < 5; i += 1) l.refund('k');
+    // A bucket refunded to full is the same as no bucket, so it is not kept.
+    expect(l.size()).toBe(0);
     expect(l.take('k').allowed).toBe(true);
     expect(l.take('k').allowed).toBe(true);
     expect(l.take('k').allowed).toBe(false);
@@ -99,14 +101,21 @@ describe('token bucket', () => {
         [b, 'y'],
       ]).allowed,
     ).toBe(true);
-    // a is empty: b must not lose a token for the refused request.
-    for (let i = 0; i < 5; i += 1)
+    // a is empty: b must not lose a token for the refused request, before or after a in the list.
+    for (let i = 0; i < 5; i += 1) {
       expect(
         takeAll([
           [a, 'x'],
           [b, 'y'],
         ]).allowed,
       ).toBe(false);
+      expect(
+        takeAll([
+          [b, 'y'],
+          [a, 'x'],
+        ]).allowed,
+      ).toBe(false);
+    }
     expect(b.take('y').allowed).toBe(true);
     expect(b.take('y').allowed).toBe(true);
     expect(b.take('y').allowed).toBe(false);

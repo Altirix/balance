@@ -1,8 +1,5 @@
 import './zod-config';
 
-/** Package name. */
-export const PACKAGE = '@balance/schema';
-
 export * from './limits';
 export * from './text';
 export * from './ids';

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TOTALS_ID,
   applyRow,
+  attachRows,
   chooseAll,
   chooseRow,
   filesKey,
@@ -86,6 +87,58 @@ describe('the review of a compare', () => {
     expect(syncAfterEdit(s, state, edited).settled).toContain('a1b1');
     const removed = { ...state, lines: state.lines.filter((l) => l.rowId !== 'a1b1') };
     expect(syncAfterEdit(s, state, removed).choices.rows['a1b1']).toBe('drop');
+  });
+
+  it('settles the totals mark when a total or the tax table is edited by hand', () => {
+    const s = session();
+    const state = reviewFromSession(s, reviewFromScan(device, [], defaults));
+    expect(syncAfterEdit(s, state, { ...state, title: 'Lunch' }).settled).toEqual([]);
+    expect(syncAfterEdit(s, state, { ...state, tip: '1.00' }).settled).toEqual([TOTALS_ID]);
+  });
+
+  it('finds the row of a server review line by its server index', () => {
+    // The server read a line at the top that the device missed: its indexes are one ahead.
+    const top = { name: 'Bag', quantity: 1, unit_minor: 10, line_minor: 10 };
+    const ahead = gbpDraft({ items: [top, ...server.items] });
+    const s = startSession({ device: reading(device), server: reading(ahead) }, 'b');
+    if (s === null) throw new Error('no session');
+    const review = { ...reviewFromScan(ahead, [], defaults), source: 'server' as const };
+    const rows = attachRows(review, s).lines.map((l) => [l.name, l.rowId]);
+    expect(rows).toEqual([
+      ['Bag', 'b0'],
+      ['Tea', 'a0b1'],
+      ['Cake', 'a1b2'],
+      ['Scone', 'b3'],
+    ]);
+  });
+
+  it('keeps the place of a line when a side is taken, and gives one to a line with none', () => {
+    const places = {
+      items: [
+        { page: 0, box: { x0: 0, y0: 0.1, x1: 1, y1: 0.2 } },
+        { page: 0, box: { x0: 0, y0: 0.3, x1: 1, y1: 0.4 } },
+      ],
+      placements: [{ page: 0, top: 0 }],
+      totalsEnd: null,
+    };
+    const s = startSession(
+      { device: { ...reading(device), places }, server: reading(server) },
+      'a',
+    );
+    if (s === null) throw new Error('no session');
+    const state = reviewFromSession(s, reviewFromScan(device, [], defaults));
+    const own = { page: 1, box: { x0: 0, y0: 0.5, x1: 1, y1: 0.6 } };
+    const moved = {
+      ...state,
+      lines: state.lines.map((l) => (l.rowId === 'a1b1' ? { ...l, position: own } : l)),
+    };
+    const taken = chooseRow(s, 'a1b1', 'b');
+    expect(applyRow(moved, taken, 'a1b1').lines[1]?.position).toEqual(own);
+    const bare = {
+      ...state,
+      lines: state.lines.map((l) => (l.rowId === 'a1b1' ? { ...l, position: undefined } : l)),
+    };
+    expect(applyRow(bare, taken, 'a1b1').lines[1]?.position).toEqual(places.items[1]);
   });
 
   it('chooses every differing row at once, and the totals', () => {

@@ -1,5 +1,5 @@
 import type { MemberId, PresetCreatedPayload, PresetSplit, Split } from '@balance/schema';
-import { allocate } from '../money/allocate';
+import { allocate, compareMemberIds } from '../money/allocate';
 import { assertCurrencyCode } from '../money/currency';
 import { MoneyError } from '../money/errors';
 import { computeShares } from '../split/compute';
@@ -116,7 +116,7 @@ function buildSplit(
         'no preset member with a share is active, so the split is equal among active members',
       memberId: null,
     });
-    const ids = [...active].sort() as MemberId[];
+    const ids = [...active].sort(compareMemberIds) as MemberId[];
     return { method: 'equal', inputs: { participants: ids.map((member_id) => ({ member_id })) } };
   }
   if (split.method === 'weight') {

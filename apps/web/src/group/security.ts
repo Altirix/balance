@@ -13,7 +13,7 @@ import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 import { IMPORT_JOB_KEY_PREFIX } from '../features/import/constants';
 import { clearReviewDraft } from '../features/scan/draft-store';
 import { LOCK_NAME_PREFIX } from '../sync/constants';
-import { isWaiting, loadGroupOutbox } from '../sync/outbox';
+import { countWaiting } from '../sync/outbox';
 import { rateRefusedKey } from '../sync/outbox';
 import { RATE_NOTICE_KEY_PREFIX } from '../sync/rate-notice';
 import { NEXT_CALL_WINDOW_MS } from './constants';
@@ -343,7 +343,7 @@ export async function unlockStoredGroup(
 
 /** Changes on this device that the server does not have yet (outbox rows that wait). */
 export async function countUnsynced(groupId: string, db: BalanceDb = getDb()): Promise<number> {
-  return (await loadGroupOutbox(db, groupId)).filter(isWaiting).length;
+  return countWaiting(db, groupId);
 }
 
 /**

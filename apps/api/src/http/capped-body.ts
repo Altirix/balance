@@ -10,6 +10,14 @@ export type BodyRead =
   /** The deadline passed before the body ended. */
   | { kind: 'timeout' };
 
+/**
+ * The `Content-Length` of a request as a number, or null when it is missing or not a plain count.
+ * A hint for an early refusal and for `readCapped`, never the control.
+ */
+export function announcedLength(header: string | undefined): number | null {
+  return header === undefined || !/^\d{1,16}$/.test(header) ? null : Number(header);
+}
+
 /** Copies chunks into one array of `total` bytes. */
 function joinChunks(chunks: readonly Uint8Array[], total: number): Uint8Array {
   const out = new Uint8Array(total);

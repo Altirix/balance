@@ -1,4 +1,4 @@
-import type { StoredEvent } from '@balance/schema';
+import { categoryById, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   applyEvent,
@@ -104,6 +104,19 @@ describe('typed rejections', () => {
     );
   });
 
+  it('rejects a custom category with the ID of a default category (I25)', () => {
+    const { log } = richGroup();
+    const food = categoryById('food').entityId;
+    const err = expectRejected(
+      log,
+      food,
+      body('category.created', { name: 'My food', icon: 'paw' }),
+      'INVARIANT_VIOLATION',
+    );
+    expect(err.violations.map((v) => v.invariant)).toEqual(['I25']);
+    expect(log.state.categories[food]).toBeUndefined();
+  });
+
   it('rejects a wrong entity_version', () => {
     const { log } = richGroup();
     const ev = log.stamp(clientEvent(log.state, IDS.expense, body('expense.deleted')));
@@ -188,6 +201,70 @@ describe('typed rejections', () => {
       'INVARIANT_VIOLATION',
     );
     expect(err2.violations.map((v) => v.invariant)).toEqual(['I10']);
+  });
+
+  it('rejects a base-currency settlement whose base amount is not its amount (I12)', () => {
+    const { log, ana, ben } = richGroup();
+    const payload = { ...settlementPayload(ana, ben, 500), base_amount: 400 };
+    const err = expectRejected(
+      log,
+      uid(KIND.entity, 900),
+      body('settlement.created', payload),
+      'INVARIANT_VIOLATION',
+    );
+    expect(err.violations.map((v) => v.invariant)).toContain('I12');
+  });
+
+  it('rejects a settlement of 0 even when it skipped the schema (I08)', () => {
+    const { log, ana, ben } = richGroup();
+    const ev = log.stamp(
+      clientEvent(
+        log.state,
+        uid(KIND.entity, 900),
+        body('settlement.created', settlementPayload(ana, ben, 5)),
+      ),
+    );
+    const zero = { ...ev, payload: { ...ev.payload, amount: 0, base_amount: 0 } } as StoredEvent;
+    expectCode(() => applyEvent(log.state, zero), 'INVARIANT_VIOLATION');
+  });
+
+  it('rejects a rate confirmation whose lines are not the expense lines', () => {
+    const { log, ana, ben } = richGroup();
+    const id = uid(KIND.entity, 900);
+    log.add(
+      id,
+      body('expense.created', {
+        ...expensePayload(10000, ana, []),
+        currency: 'USD',
+        rate: '0.86',
+        rate_source: 'provisional',
+        base_amount: 8600,
+        payers: [{ member_id: ana, amount: 10000, base_amount: 8600 }],
+        split: {
+          method: 'exact',
+          inputs: {
+            participants: [
+              { member_id: ana, amount: 10000 },
+              { member_id: ben, amount: 0 },
+            ],
+          },
+        },
+        shares: [
+          { member_id: ana, amount: 10000, base_amount: 8600 },
+          { member_id: ben, amount: 0, base_amount: 0 },
+        ],
+      }),
+    );
+    const line = (memberId: string, base: number) => ({ member_id: memberId, base_amount: base });
+    const confirm = (payers: object[], shares: object[]) =>
+      body('expense.rate_confirmed', { rate: '0.8571', base_amount: 8571, payers, shares });
+    // Each confirmation would give valid base values; only the line check refuses it.
+    const extraPayer = confirm([line(ana, 8571), line(ben, 0)], [line(ana, 8571), line(ben, 0)]);
+    expectRejected(log, id, extraPayer, 'INVARIANT_VIOLATION');
+    const missingShare = confirm([line(ana, 8571)], [line(ana, 8571)]);
+    expectRejected(log, id, missingShare, 'INVARIANT_VIOLATION');
+    log.add(id, confirm([line(ana, 8571)], [line(ana, 8571), line(ben, 0)]));
+    expect(log.state.expenses[id]?.data).toMatchObject({ rate: '0.8571', base_amount: 8571 });
   });
 
   it('rejects rollback targets of another entity, unknown, or indirect', () => {
