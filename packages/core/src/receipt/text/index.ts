@@ -111,7 +111,7 @@ export {
   type PdfTextPage,
   type PdfTextPageOptions,
 } from './pdf-text';
-export { STACK_EDGE_SHARE, stackReceiptPages } from './stack';
+export { STACK_EDGE_SHARE, stackReceiptPages, type StackOptions } from './stack';
 export {
   DIGITAL_NEAR_WHITE_SHARE,
   DIGITAL_WHITE_SHARE,

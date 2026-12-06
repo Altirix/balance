@@ -55,6 +55,8 @@ export interface PageDeps {
    * `deviceReadingCount`. PaddleOCR reads each photo once (`readingsFor`).
    */
   readings?: number;
+  /** Width a digital picture is read at. Default `DIGITAL_READ_WIDTH`; the eval package tries others. */
+  digitalWidth?: number;
 }
 
 export interface ReadPhotoInput {
@@ -198,7 +200,14 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
       if (looksDigital(decoded.rgba, decoded.width, decoded.height)) {
         // A screenshot or a PDF picture (13.6): no paper to find or straighten, one reading of
         // the plain grey, small print made larger.
-        pictures = [digitalGrey(decoded.rgba, decoded.width, decoded.height, DIGITAL_READ_WIDTH)];
+        pictures = [
+          digitalGrey(
+            decoded.rgba,
+            decoded.width,
+            decoded.height,
+            deps.digitalWidth ?? DIGITAL_READ_WIDTH,
+          ),
+        ];
         digital = true;
       } else {
         const made = prepareReceiptReadings(decoded.rgba, decoded.width, decoded.height, readings);

@@ -43,7 +43,7 @@ function linkAdvance(before: CameraPiece | undefined, piece: CameraPiece): numbe
 const RING = 2 * Math.PI * 16;
 
 /**
- * The guided receipt camera (02 Architecture 13.3 and 13.4): a sweep down the receipt (the main
+ * The guided receipt camera (02 Architecture 13.3): a sweep down the receipt (the main
  * way for a long one) or one photo at a time, the live view with the paper outline and the
  * guidance, then a check of the photos with the joined preview and a retake for each. The photos
  * live in memory only, and go to the reader as ordinary photos.

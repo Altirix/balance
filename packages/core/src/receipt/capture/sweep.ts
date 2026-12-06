@@ -1,5 +1,5 @@
 /*
- * The sweep of the receipt camera (02 Architecture 13.4, 04 Algorithms 3.15). Pure. The member
+ * The sweep of the receipt camera (02 Architecture 13.3, 04 Algorithms 3.15). Pure. The member
  * taps Start and moves the phone down the receipt without stopping; every look is scored, and the
  * sharpest look of each short stretch of travel is kept. At the end the fewest kept frames that
  * cover the receipt with some overlap are chosen, sharp ones first, and go to the reader like

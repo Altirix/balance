@@ -29,7 +29,7 @@ import type {
 } from './layout-types';
 
 /*
- * Merge of several photos of one long receipt (04 Algorithms section 3.10). The photos are
+ * Merge of several photos of one long receipt (04 Algorithms section 3.14). The photos are
  * joined as text, not as pictures. The merge keeps one list of receipt lines (the consensus),
  * each with every reading the photos gave of it, and places the photos on it one by one, the
  * best placed photo first, by a sequence alignment of lines (align.ts). A photo may overlap the

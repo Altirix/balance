@@ -18,7 +18,8 @@ import { LINE_MATCH_MIN, lineSimilarity } from './similarity';
  * The one repair: a printed row that a page break cuts in two. When a page ends with a line at
  * its bottom edge and the next page starts with a line at its top edge, and the two read as the
  * same line (`lineSimilarity`), only the better placed copy stays (the one farther from its
- * edge). A text layer never cuts a row, so this only acts on pages read from pictures.
+ * edge). A text layer never cuts a row, so a page marked `exact` (read from its own text) is
+ * never repaired: two equal lines there are two lines.
  *
  * Pure. The result has the shape of `mergeReceiptPages`, so `layoutScanDraft` takes it as is.
  */
@@ -61,10 +62,16 @@ function atEdge(line: LayoutLine | undefined, end: boolean): boolean {
  * Joins pages that do not overlap, in the order given, into one list of lines and one totals
  * block, then runs the checks of the coded layout (`checkReceiptLayout`).
  */
+export interface StackOptions extends LayoutCheckOptions {
+  /** By page: true when its lines are exact (a PDF text layer), so no row was cut. */
+  readonly exact?: readonly boolean[];
+}
+
 export function stackReceiptPages(
   pages: readonly ReceiptLayoutPage[],
-  options: LayoutCheckOptions,
+  options: StackOptions,
 ): MergedReceipt {
+  const exact = (i: number): boolean => options.exact?.[i] === true;
   const warnings: ReceiptLayoutWarning[] = [];
   const lines: LayoutLine[] = [];
   let previous: { page: number; line: LayoutLine } | null = null;
@@ -79,6 +86,8 @@ export function stackReceiptPages(
       previous !== null &&
       previous.page === id - 1 &&
       first !== undefined &&
+      !exact(id - 1) &&
+      !exact(id) &&
       atEdge(previous.line, true) &&
       atEdge(first, false) &&
       lineSimilarity(previous.line, first) >= LINE_MATCH_MIN
@@ -100,7 +109,7 @@ export function stackReceiptPages(
     previous = end === undefined ? null : { page: id, line: end };
   });
   const totals = stackTotals(pages);
-  const result = checkReceiptLayout(linkLayoutCoupons(lines), totals, options);
+  const result = checkReceiptLayout(linkLayoutCoupons(lines), totals, { currency: options.currency });
   const order = pages.map((_, i) => i);
   const shapes = pages.flatMap((p, i) =>
     p.aspect !== undefined && p.aspect !== null && p.aspect > 0 ? [{ page: i, aspect: p.aspect }] : [],

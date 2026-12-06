@@ -756,6 +756,17 @@ function codedLabel(
   let itemNumber: string | null = null;
   for (let i = 0; i < words.length && i < ITEM_NUMBER_REACH; i += 1) {
     const n = itemNumberWord(words[i] ?? '');
+    // D9: a short number (up to 3 digits) that ends a name right before the amount is part of
+    // the name (`Tomatoes 400`, `Item 100`). A longer one is a product code (`Grapes 0071234`).
+    if (
+      n !== null &&
+      n.length <= 3 &&
+      i > 0 &&
+      i === words.length - 1 &&
+      letterCount(words.slice(0, i).join('')) >= 3
+    ) {
+      break;
+    }
     if (n !== null) {
       itemNumber = n;
       numberAt = i;

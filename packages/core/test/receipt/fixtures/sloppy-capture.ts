@@ -3,7 +3,7 @@ import { printedRows, TRUTH, type Truth, type TruthLine } from './uk-warehouse-p
 
 /*
  * Sloppy captures of the synthetic long warehouse receipt, for the simulation of the page merge
- * (04 Algorithms 3.10). A phone sweeping down a long receipt, or a member taking photos by hand,
+ * (04 Algorithms 3.14). A phone sweeping down a long receipt, or a member taking photos by hand,
  * gives windows of the printed rows with any overlap from none to nearly all, out of order,
  * repeated, after a step back, and with light OCR noise: a letter of a name, one digit of a price
  * or of an item number, rows lost or cut at the window edges.

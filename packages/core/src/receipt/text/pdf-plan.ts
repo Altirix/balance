@@ -82,9 +82,9 @@ function largest(page: PdfPageFacts): PdfPagePicture | null {
 }
 
 /**
- * True when the pages show one tall picture slid across them: every page is a scanned page whose
- * largest picture has the same pixel size and the same drawn size, much taller than the page,
- * and drawn at a different height on each page. Then the picture is read once, whole.
+ * True when the pages show one tall picture slid across them: every page has little text and a
+ * largest picture of the same pixel size and the same drawn size, much taller than the page,
+ * drawn at a different height on each page. Then the picture is read once, whole.
  */
 export function paginatedImage(pages: readonly PdfPageFacts[]): boolean {
   if (pages.length < 2) return false;
@@ -92,7 +92,8 @@ export function paginatedImage(pages: readonly PdfPageFacts[]): boolean {
   if (first === null) return false;
   const tops = new Set<number>();
   for (const page of pages) {
-    if (pdfPageKind(page) !== 'picture') return false;
+    // Little text: the last page may show only a sliver of the picture.
+    if (page.chars >= PDF_TEXT_MIN_CHARS) return false;
     const p = largest(page);
     if (p === null) return false;
     if (p.pixelWidth !== first.pixelWidth || p.pixelHeight !== first.pixelHeight) return false;

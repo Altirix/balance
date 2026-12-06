@@ -94,6 +94,8 @@ export interface PdfDeps {
   open: (bytes: Uint8Array) => Promise<PdfDocument>;
   /** PNG of RGBA pixels: the strips of a slid picture. */
   encode: TallDeps['encode'];
+  /** Height over width of a strip of a slid picture. Default `TALL_STRIP_ASPECT`; for the eval. */
+  stripAspect?: number;
 }
 
 /** One part of a PDF for the stitch: a picture file, and its lines when they are known. */
@@ -180,7 +182,7 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
       if (picture !== null) {
         const files = await stripFiles(
           picture,
-          tallPictureStrips(picture, true) ?? [{ y0: 0, y1: picture.height }],
+          tallPictureStrips(picture, true, deps.stripAspect) ?? [{ y0: 0, y1: picture.height }],
           deps,
           'pdf-picture',
         );
@@ -251,7 +253,7 @@ async function textPieces(
     const size = { width, height: strip.y1 - strip.y0 };
     pieces.push({
       file: new File([image], `pdf-page-${index + 1}-${pieces.length + 1}.png`, { type: 'image/png' }),
-      read: { kind: 'ok', ocr: part, layout },
+      read: { kind: 'ok', ocr: part, layout, exact: true },
       prepared: {
         index: at,
         image,

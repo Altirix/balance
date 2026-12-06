@@ -2,7 +2,7 @@ import { key, nameRatio } from './text/similarity';
 
 /*
  * Lines that look like a second copy of an earlier stretch of the same receipt (04 Algorithms
- * 3.13). A long receipt read from several photos can list a run of lines twice when the photos
+ * 3.14). A long receipt read from several photos can list a run of lines twice when the photos
  * were joined in the wrong place. A run of at least `REPEAT_MIN_RUN` lines that repeats an
  * earlier run, line for line (the same amount, and the same item number or a like name), is
  * such a copy. One repeated line is not: the same item is often bought twice. Nothing is removed

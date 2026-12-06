@@ -8,7 +8,14 @@ import type { ScanFailure } from '../failure';
 
 /** What reading one photo left: its text lines, or why it failed. The picture is not kept in it. */
 export type PhotoRead =
-  { kind: 'ok'; ocr: OcrPage; layout: ReceiptLayoutPage } | { kind: 'bad'; failure: ScanFailure };
+  | {
+      kind: 'ok';
+      ocr: OcrPage;
+      layout: ReceiptLayoutPage;
+      /** True for a PDF page read from its own text: its lines are exact (13.6). */
+      exact?: boolean;
+    }
+  | { kind: 'bad'; failure: ScanFailure };
 
 /** One photo in the list, in the order the member sees it. */
 export interface ScanPhoto {

@@ -656,6 +656,67 @@ The kept crop runs over the joined strips:
 
 ---
 
+### 3.14 Joining the photos of a long receipt
+
+A long receipt is read from several photos. `mergeReceiptPages` in core joins their lines into one list. Code: `packages/core/src/receipt/text/merge.ts` and `align.ts`. Tests: `merge.test.ts` and `merge-simulation.test.ts`.
+
+Photos can overlap by any amount, from nothing to nearly all. They can come in any order. One can be taken twice, after a step back, or two places back. The merge does not trust the order or the overlap. It aligns lines.
+
+The merge keeps one list of lines, the consensus. Each line holds the readings the photos gave of it. It starts with the photo with the most lines. Each next photo is the one that lines up best with the list so far. It is placed by a sequence alignment with gaps:
+
+| Step | Rule |
+|---|---|
+| Match | Two lines match when they are alike: the same item number, the same amount, a like name. The score of a match is how alike they are. |
+| Gap | A line that one side has inside the shared part costs 1.5. Such a line is kept, and marked doubtful. |
+| Ends | The photo may land above the list, below it, across one end, or wholly inside it. Its lines past the end of the list are new lines, at a tiny cost. Up to 5 lines at an edge inside the list are copies cut at the edge of a photo, at 0.5 each. |
+| Seams | Where two parts were joined with no photo across them, new lines may come in, like at the ends. |
+| Enough | A placement needs 2 matched lines and a score of 6. |
+| Weak | With 3 matched lines or fewer, two more choices are tried: the photo set apart in capture order, and a one line overlap. The receipt facts choose between them. |
+| Nothing new | A photo that adds no line is noted ("shows no line that the other photos do not show"). Its readings still vote. It does not count as a second view that confirms a doubtful line. |
+
+A beam of up to 16 candidate lists goes through the photos. Each candidate keeps up to 2 placements of each photo within 4 points of the best. At the end every candidate is checked against the printed facts. These are the item count, the tax group sums, the total, and the savings. The candidate with the most facts that agree wins. On a tie, the best score wins, then the most lines.
+
+Lines read on two photos vote for their text and amount. A doubtful line is kept or dropped by the facts. When the facts cannot decide, it is kept and flagged for the member to check.
+
+Equal lines are not always copies. The same item is often bought twice in a row, or again further down. Rules:
+
+- Two equal lines inside one photo are two lines. A photo never matches itself.
+- At a seam no photo spans, a second copy of a repeated run is doubtful. The facts decide.
+- A line read only at the edges of two photos may be one line or two. A second copy is tried. It is kept only when the facts need it ("listed twice. Check it").
+
+A simulation tests this with no phone. The synthetic warehouse receipt is cut into windows with any overlap from 0 to 95 percent. Windows come out of order, repeated, after a step back, or two places back. Names, digits, and item numbers are misread. Rows are lost or cut at the edges. Items are bought twice in a row or again far below. On a fixed set of 300 captures, 238 show every line. The earlier merge only joined the bottom of one photo to the top of the next. It gave the right list for 79 of them (33 percent). The alignment gives it for 232 (97.5 percent). The rest are two photos swapped that share no line, and a misread sign. And a copy placed next to the wrong one of two equal lines, where the totals agree either way.
+
+The review then checks for duplicates (`findRepeatedRuns` in `receipt/repeats.ts`). A run of 2 or more lines that repeats an earlier run line for line is marked. Two lines are the same when the amounts are equal. The item numbers must be equal too, or the names at least 80 percent alike. One repeated line is never marked. The review shows the printed total and item count now and without the copy. It removes the copy only on a tap.
+
+### 3.15 The receipt camera: trigger and sweep
+
+The camera of [02 Architecture](02-architecture.md) section 13.3 asks core when to take a photo. Code: `packages/core/src/receipt/capture/`. Every number is in `config.ts` with a note on how it was chosen.
+
+The trigger of photo mode (`trigger.ts`):
+
+| Rule | Value |
+|---|---|
+| Sharp | At least 0.7 times the sharp end (the 80th percentile) of the session's looks of the last 3 seconds. Never under 0.02. |
+| Steady | At most 1.5 times the calm half (the median) of the recent motion, or the old fixed bar of 3.5, whichever is more. Never more than 4 times that bar before the last step, so a fast scroll does not become the calm. |
+| Hold | 60 percent of the looks of the last half second are good, and at least 2 looks. One bad look does not start the hold again. |
+| Relax | After 1.5 seconds on paper with no photo, the bar comes down a step every half second: sharp 0.15 lower, steady 0.75 wider. From the second step a framing issue no longer holds it back. At the third step, 3 seconds in, the photo is taken. |
+| Best frame | The sharpest look of the last 1.5 seconds is held at full size. A photo uses it when the look now is under 0.85 of it. |
+| Next photo | When about a third of the last photo is still in view, the move counts as one relaxation step, and steadiness is not needed. At least 0.7 seconds between photos. |
+| Lost | No photo while the place is lost. After 2.5 seconds lost on paper, one photo, placed by reading. |
+
+The sweep (`sweep.ts`):
+
+| Rule | Value |
+|---|---|
+| Travel | The row profile of each look is matched with the look before. The shifts add up to the travel, in picture heights. A look that does not match adds nothing and is unsure. |
+| Keep | The sharpest frame of each fifth of a picture height of travel. Unsure frames: the sharpest of each 0.6 seconds. The first frame and the newest stay, so both ends are shown. At most 30 frames: the one whose loss leaves the smallest gap goes. |
+| Choose | From the top, the farthest frame within 0.65 picture heights that is at least 0.8 as sharp as the sharpest in reach. That keeps about 35 percent overlap. Steps under 0.15 add too little and are skipped. The last frame shows the bottom. A gap wider than a picture takes the nearest frame past it. Every unsure frame is kept. At most the photo limit, in the order they were taken. |
+| Pace | Faster than 0.45 picture heights a second, or more than 60 percent of the last second's looks under 0.7 of the sweep's sharp end: "A little slower". |
+| End | A second with no paper, or 3 seconds still after a picture height of travel. Or Done. |
+| Slow phone | Under 4 looks a second after 1.5 seconds: photos instead. |
+
+Tests: `capture-trigger.test.ts` runs made up looks. They show a hand that is never still, a dim room, a slow steady scroll, and a fast scroll that stops. In each a photo comes within 3 seconds. `capture-sweep.test.ts` checks the choice on tables and on 300 random sweeps that go back and forth. Every row is covered, and neighbours share at least 35 percent. The count stays under the cap. The chosen frames are sharper than the frames on offer.
+
 ## 4. Currency conversion
 
 ### 4.1 Stored fields for each expense (D11)

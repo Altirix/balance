@@ -255,6 +255,20 @@ describe('stackReceiptPages: pages with no overlap', () => {
     expect(merged.warnings.map((w) => w.code)).toContain('seam_line_split');
   });
 
+  it('never repairs pages read from their own text: two equal rows there are two rows', () => {
+    const p1 = codedPage([
+      ['Bread', 150, 0.5],
+      ['Butter', 210, 0.975],
+    ]);
+    const p2 = codedPage([
+      ['Butter', 210, 0.01],
+      ['Jam', 300, 0.3],
+    ]);
+    const merged = stackReceiptPages([p1, p2], { currency: 'GBP', exact: [true, true] });
+    expect(merged.lines.map((l) => l.name)).toEqual(['Bread', 'Butter', 'Butter', 'Jam']);
+    expect(merged.warnings.map((w) => w.code)).not.toContain('seam_line_split');
+  });
+
   it('links a coupon at the top of a page to the item at the end of the page before', () => {
     const p1 = codedPage([['Cheese', 400, 0.5]]);
     const p2 = codedPage([['', -100, 0.3]]);
@@ -565,5 +579,17 @@ describe('digital receipt layouts in the coded reader (D4, D6 to D8)', () => {
     ]);
     // A subtotal equal to the total on a receipt with tax holds the tax: no total before tax.
     expect(page.totals.totalExclMinor).toBeNull();
+  });
+
+  it('D9: keeps a short number that ends a name, and drops a long product code', () => {
+    const page = readReceiptLayout(
+      ['Tomatoes 400 0.89 A', 'Batteries AA 4 3.20 B', 'Grapes 0071234 1.49 A', 'TOTAL 5.58'].join('\n'),
+      { currency: 'GBP', locale: 'en' },
+    );
+    expect(page.lines.map((l) => [l.name, l.itemNumber, l.lineMinor])).toEqual([
+      ['Tomatoes 400', null, 89],
+      ['Batteries AA 4', null, 320],
+      ['Grapes', '0071234', 149],
+    ]);
   });
 });

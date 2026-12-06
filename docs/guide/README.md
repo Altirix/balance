@@ -157,11 +157,41 @@ Some servers also offer **"Read on the server (better with hard receipts)"**. Th
 
 ### The guided camera
 
-1. Tap **"Scan with camera"**.
-2. Hold the phone flat over the top of the receipt. The first photo is taken by itself.
-3. Move down slowly. Follow the hints on the screen, such as "Hold still" or "Move closer".
-4. Tap **"Done"** at the end of the receipt.
-5. On "Check the photos", retake a blurred photo, then tap **"Read the receipt"**.
+Tap **"Scan with camera"**. There are two ways to capture: **Sweep** and **Photos**.
+
+**Sweep** is the best way for a long receipt:
+
+1. Lay the receipt flat in good light. Hold the phone over the top of it.
+2. Tap **"Start"**.
+3. Move the phone down the receipt steadily. You do not need to stop. The phone keeps the sharpest picture of each part as you go.
+4. If the screen says **"A little slower"**, slow down. If it says **"Keep going"**, it lost track for a moment. Carry on: it still keeps pictures.
+5. Tap **"Done"** at the end. The sweep also ends by itself when you move off the receipt. It ends too if you hold still at the bottom for a few seconds.
+
+If your phone is too slow to follow a sweep, the camera says so and changes to Photos.
+
+**Photos** takes one photo at a time, for a short receipt:
+
+1. Hold the phone flat over the top of the receipt. The camera waits for a sharp, steady picture, measured against what your camera can do. A ring fills while it waits. If your hand is never quite still, it takes the sharpest picture of the last moments within about 3 seconds.
+2. Move down. The next photo comes by itself when about a third of the last one is still in view. You do not need to stop.
+3. The **"Take a photo now"** button always works. You can also turn off **"Take photos by themselves"**.
+4. If the screen says **"Lost my place. Go back to the last line you see in the strip"**, move back up. Stop when the last line of the photo shown is in view again. The camera does not take photos while it is lost. If you stay there, it takes one after a few seconds and the reader places it by its lines.
+5. Tap **"Done"** at the end of the receipt.
+
+On **"Check the photos"**, retake a blurred photo, then tap **"Read the receipt"**.
+
+If the camera gives a small picture, the screen asks you to hold the phone closer.
+
+**"Details"** shows the numbers the camera works with. **"Copy numbers"** copies a short summary of them, with no picture and nothing from the receipt. Paste it into a message if someone helps you tune the camera. Nothing is sent by itself.
+
+### Lines read twice
+
+A long receipt is read from several pictures. Sometimes two pictures show the same part, and a few lines show up twice. The check screen marks such lines **"May be read twice"**. It says which lines look the same, and shows the printed total and item count now and without them.
+
+- If the numbers agree without them, tap **"Remove the duplicates"**.
+- If the numbers agree as it is, you may really have bought the same things twice. Keep them.
+- Nothing is removed until you tap.
+
+One item listed twice is never marked. That is often a real second purchase.
 
 ### Check the lines
 

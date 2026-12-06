@@ -8,7 +8,8 @@
     "receipt-photos": "tsx src/receipt-photos.ts",
     "claude-receipts": "tsx src/claude-receipts.ts",
     "ocr-bakeoff": "tsx src/ocr-bakeoff.ts",
-    "uocr-score": "tsx src/uocr-score.ts"
+    "uocr-score": "tsx src/uocr-score.ts",
+    "pdf-receipt": "tsx --import ./src/vite-env.mjs src/pdf-receipt.ts"
   },
   "dependencies": {
     "@balance/api": "workspace:*",

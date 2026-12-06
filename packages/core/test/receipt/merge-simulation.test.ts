@@ -5,7 +5,7 @@ import { syntheticPages } from './fixtures/uk-warehouse-pages';
 import type { TruthLine } from './fixtures/uk-warehouse-pages';
 
 /*
- * Simulation of sloppy captures of a long receipt (04 Algorithms 3.10). No phone is needed: the
+ * Simulation of sloppy captures of a long receipt (04 Algorithms 3.14). No phone is needed: the
  * synthetic warehouse receipt is cut into windows with any overlap, out of order, repeated, after
  * a step back, with light OCR noise, and the merge must give the receipt's lines exactly once, in
  * order, and agree with its printed count and total. Every seed is fixed.
