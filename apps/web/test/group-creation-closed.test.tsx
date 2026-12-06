@@ -102,7 +102,9 @@ describe('group creation closed', () => {
     const router = renderAt('/');
     await screen.findByText(landing.creationClosed);
     await router.navigate('/new');
-    expect(await screen.findByText(create.creationClosed)).toBeVisible();
+    // The landing notice has the same words, so wait for what only the create screen shows.
+    await screen.findByRole('link', { name: create.creationClosedBack });
+    expect(screen.getByText(create.creationClosed)).toBeVisible();
     expect(screen.queryByLabelText(create.groupName)).toBeNull();
   });
 
