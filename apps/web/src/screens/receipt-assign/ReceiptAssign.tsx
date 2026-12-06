@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import type { ReceiptAssignView } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';

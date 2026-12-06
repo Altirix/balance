@@ -636,6 +636,25 @@ All wireframes use sample data. Amounts add up on each screen.
 
 Every state has a text label. Colour is never the only signal.
 
+### Landing and entry screens
+
+| Part | Rule |
+|---|---|
+| App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
+| Landing | The mark on its tile, then one heading: "Split bills with friends and see who owes whom". Then one line on what the app does and five checked points: No account, No email, No ads, No tracking, Works offline. |
+| Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. "Have a group link?" closes the page. |
+| Ready offline | After the first load the app says "Ready to use offline." On entry screens this is a small toast at the foot of the content column. It does not move the page and closes with one tap. |
+| Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
+
+### Back
+
+| Rule | Detail |
+|---|---|
+| Back is "up" | The back arrow goes to the parent of the screen, never to a deeper screen. |
+| Parent | Each screen has a fixed parent. A link that opens a screen from somewhere else passes its origin, and the origin is then the parent. Example: Add expense opened from Balances goes back to Balances. |
+| No loops | When the parent is the page right before this one, Back returns to it as it was, with the typed text still there. Otherwise Back replaces the screen with its parent. The history never grows Add, Scan, Add, Scan. |
+| After a reload | Back still goes up, to the origin when it is known, else to the fixed parent. |
+
 ### Empty states
 
 | Screen | Message | Action |

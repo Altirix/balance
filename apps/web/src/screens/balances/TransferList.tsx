@@ -1,6 +1,7 @@
 import type { Transfer } from '@balance/core';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { originState } from '../../features/navigation/up';
 import { formatAmount } from '../../features/settlements/money';
 import { t } from '../../i18n';
 import '../../styles/pay.css';
@@ -23,6 +24,7 @@ interface TransferListProps {
  * A transfer the current member can pay shows its Pay button inside the same card, under the text.
  */
 export function TransferList({ transfers, currency, nameOf, canPay, visible }: TransferListProps) {
+  const location = useLocation();
   const [all, setAll] = useState(false);
   const collapsed = visible !== undefined && transfers.length > visible;
   const shown = collapsed && !all ? transfers.slice(0, visible) : transfers;
@@ -45,6 +47,7 @@ export function TransferList({ transfers, currency, nameOf, canPay, visible }: T
                 <Link
                   className="button button--secondary transfer-pay"
                   to={`/group/pay?${query.toString()}`}
+                  state={originState(location)}
                   aria-label={t.pay.transferPay(nameOf(transfer.to))}
                 >
                   {t.pay.screen.title}

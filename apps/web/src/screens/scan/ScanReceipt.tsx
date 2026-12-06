@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useGoUp } from '../../features/navigation/up';
 import { loadLastCurrency } from '../../features/currency/last';
 import { selectableMembers } from '../../features/expenses/members';
@@ -213,7 +212,6 @@ function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults
 }
 
 function ScanFlow({ ctx, auth }: FlowProps) {
-  const navigate = useNavigate();
   const limits = useScanLimits();
   const online = syncInputs.use().online;
   const reader = useReaderState();

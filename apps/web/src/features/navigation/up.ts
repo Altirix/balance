@@ -20,8 +20,9 @@ import {
  *    trail), Back replaces this entry with the parent, and hands the parent the origin it had.
  *
  * So Back never leads to a screen deeper than the current one, and pressing it again keeps
- * going up. The trail of entries is kept here (and in session storage, for a reload), because
- * the router does not say what the previous entry is.
+ * going up. The trail of entries is kept here, because
+ * the router does not say what the previous entry is. It lives in memory: after a reload Back
+ * replaces (rule 3), which still goes up, and the origin survives in the history state.
  */
 
 /** What a link puts in the router state of the child: where it was opened from. */
@@ -50,42 +51,13 @@ interface Entry {
   path: string;
 }
 
-const STORAGE_KEY = 'balance.trail';
 const MAX_ENTRIES = 50;
 
 let trail: Entry[] = [];
 let cursor = -1;
 
-function load(): void {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (raw === null) return;
-    const saved = JSON.parse(raw) as { trail?: Entry[]; cursor?: number };
-    if (Array.isArray(saved.trail) && typeof saved.cursor === 'number') {
-      trail = saved.trail.filter((e) => typeof e?.key === 'string' && typeof e.path === 'string');
-      cursor = Math.min(saved.cursor, trail.length - 1);
-    }
-  } catch {
-    // No storage: the trail starts empty, and Back replaces instead of popping.
-  }
-}
-
-function save(): void {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ trail, cursor }));
-  } catch {
-    // Not kept over a reload. Back still works, it replaces.
-  }
-}
-
-let loaded = false;
-
 /** Records the current entry. Called by the app shell on every location change. */
 export function recordEntry(key: string, path: string, action: 'PUSH' | 'REPLACE' | 'POP'): void {
-  if (!loaded) {
-    loaded = true;
-    load();
-  }
   const current = trail[cursor];
   if (current !== undefined && current.key === key && current.path === path) return;
   const entry = { key, path };
@@ -103,7 +75,6 @@ export function recordEntry(key: string, path: string, action: 'PUSH' | 'REPLACE
       cursor = 0;
     }
   }
-  save();
 }
 
 /** The path of the entry below the current one, when this tab knows it. */
@@ -115,12 +86,6 @@ export function previousPath(): string | null {
 export function resetTrail(): void {
   trail = [];
   cursor = -1;
-  loaded = true;
-  try {
-    sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Nothing kept.
-  }
 }
 
 /** Keeps the trail in step with the router. Rendered once by the app shell. */

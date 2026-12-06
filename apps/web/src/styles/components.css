@@ -601,10 +601,7 @@ a.app-brand:focus-visible {
   left: 50%;
   bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   z-index: 15;
-  width: min(
-    calc(100% - 2 * var(--space-4)),
-    calc(var(--size-content-max) - 2 * var(--space-4))
-  );
+  width: min(calc(100% - 2 * var(--space-4)), calc(var(--size-content-max) - 2 * var(--space-4)));
   margin: 0;
   transform: translateX(-50%);
   background: var(--color-surface);

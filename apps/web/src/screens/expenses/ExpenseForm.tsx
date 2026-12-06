@@ -177,8 +177,8 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     parked !== null
       ? parked.manual
       : expense?.data.rate_source === 'manual' && expense.data.currency !== baseCurrency
-      ? expense.data.rate
-      : '',
+        ? expense.data.rate
+        : '',
   );
   const [manualOpen, setManualOpen] = useState(false);
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);

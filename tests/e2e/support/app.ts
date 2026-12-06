@@ -194,7 +194,8 @@ export async function transferCount(page: Page): Promise<number> {
 export async function memberNames(page: Page): Promise<string[]> {
   await clickAddExpense(page);
   const names = await page.getByLabel('Paid by').locator('option').allTextContents();
-  await page.getByRole('button', { name: 'Back' }).click();
+  // Back is a link up to where Add expense was opened from (features/navigation/up.ts).
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
   return names.sort();
 }
 

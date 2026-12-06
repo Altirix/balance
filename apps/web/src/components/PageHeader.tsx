@@ -43,27 +43,10 @@ export function PageHeader({
   titleFocusable = false,
   titleRef,
 }: PageHeaderProps) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const up = backTo === undefined ? null : upTarget(location.state, backTo, backState);
   return (
     <div className="page-header">
-      {up !== null ? (
-        <Link
-          to={up.to}
-          state={up.state}
-          replace
-          className="icon-button icon-button--framed"
-          aria-label={backLabel}
-          onClick={(event) => {
-            // Read again at the tap: the trail may have moved since this header was drawn.
-            if (backTo === undefined || !upTarget(location.state, backTo, backState).pop) return;
-            event.preventDefault();
-            void navigate(-1);
-          }}
-        >
-          <ChevronLeftIcon />
-        </Link>
+      {backTo !== undefined ? (
+        <BackLink to={backTo} state={backState} label={backLabel} />
       ) : onBack !== undefined ? (
         <button
           type="button"
@@ -86,5 +69,33 @@ export function PageHeader({
         <div className="page-header__action">{action}</div>
       )}
     </div>
+  );
+}
+
+/**
+ * The back arrow of a screen with a parent route. Back is "up" (features/navigation/up.ts): to
+ * the origin a link passed, else to the parent; a pop when that is the entry below, else a
+ * replace. Router hooks live here, so a header with `onBack` also renders outside a router.
+ */
+function BackLink({ to, state, label }: { to: string; state: unknown; label: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const up = upTarget(location.state, to, state);
+  return (
+    <Link
+      to={up.to}
+      state={up.state}
+      replace
+      className="icon-button icon-button--framed"
+      aria-label={label}
+      onClick={(event) => {
+        // Read again at the tap: the trail may have moved since this header was drawn.
+        if (!upTarget(location.state, to, state).pop) return;
+        event.preventDefault();
+        void navigate(-1);
+      }}
+    >
+      <ChevronLeftIcon />
+    </Link>
   );
 }
