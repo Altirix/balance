@@ -44,6 +44,14 @@ export {
 } from './activity';
 export { outlierItemIndexes } from './outlier';
 export {
+  findRepeatedRuns,
+  REPEAT_MIN_RUN,
+  REPEAT_NAME_RATIO,
+  sameLine,
+  type RepeatedRun,
+  type RepeatLine,
+} from './repeats';
+export {
   attachCoupon,
   groupTaxAmount,
   inferTaxCodes,

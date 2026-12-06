@@ -76,7 +76,17 @@ export interface ReviewMerge {
   photos: number;
   unreadable: ReviewUnreadable[];
   messages: string[];
+  /** Set when the parts were not photos but a PDF or one long screenshot (02 Architecture 13.6). */
+  pieces?: ReviewPieces;
 }
+
+/**
+ * Where the parts of a draft came from when they were not photos. `pictured`: 1-based pages that
+ * were pictures and were read like photos. `image`: the PDF held one long picture of the receipt.
+ */
+export type ReviewPieces =
+  | { kind: 'pdf'; pages: number; pictured: readonly number[]; image: boolean }
+  | { kind: 'screenshot'; strips: number };
 
 /** Extra facts of an on-device draft. */
 export interface DeviceReviewExtras {

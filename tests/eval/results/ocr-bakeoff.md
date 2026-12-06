@@ -240,3 +240,90 @@ detector is about 1.4 to 1.8 s of each photo.
 Not shipped. A trial run of the e2e specs with `Cross-Origin-Embedder-Policy: require-corp`
 did not finish spec 29 in over 3 minutes (about 9 s with one thread), so the app runs one
 thread and the header stays off.
+
+## Server candidate: Unlimited OCR 2 (document vision language model)
+
+Date: 2026-12-06. `baidu/Unlimited-OCR-2` from Hugging Face (MIT licence, 3.3B parameters, bf16
+weights 6.7 GB). A model for a server reader, not for the device. Run locally with
+`transformers` 4.52.1 and the model's own code (`trust_remote_code`), torch 2.14.1, bf16 on the
+CPU of the same 4 core VM, 4 threads, no GPU. Greedy decoding, the model's default prompt
+(`Multi page parsing.`), no-repeat n-gram 35 as in its README. Scored by
+`pnpm --filter @balance/eval uocr-score -- <answer folder>` (`src/uocr-score.ts`), which reads
+saved answers and needs no model.
+
+### Running it on a CPU
+
+- Two hard `.cuda()` calls in `modeling_unlimitedocr.py` (the image token mask) were changed to
+  the device of the embeddings. Nothing else: the sparse attention has a dense PyTorch path when
+  the tensors are not on CUDA, so no triton kernel runs.
+- The model's `infer` opens the photo without the EXIF orientation. The phone photos are stored
+  on their side, so they were turned upright before the call. Read on its side, photo 1 gave
+  about a third of its amounts and almost no names.
+- Peak memory about 7.8 GB (one photo) and 8.8 GB (7 photos in one request).
+
+### Results (same truth, page merge and columns as above)
+
+The model writes one block per printed row, `<BLOCK>text[x0, y0, x1, y1]<FORK>...`, with the box
+in 0 to 999 of the picture. Some photos come out instead as one HTML table with one box; the
+scorer splits a table into one line per row, each with an equal slice of the table's box. The
+lines go to `readReceiptLayout` with their boxes, then `mergeReceiptPages`. Reading the text
+alone (no boxes) gave the same scores.
+
+| run                                                | found | names | prices | numbers | codes | coupons | extra | overlaps | checks | totals | money fixes | s/photo |
+| -------------------------------------------------- | ----- | ----- | ------ | ------- | ----- | ------- | ----- | -------- | ------ | ------ | ----------- | ------- |
+| single page (tiles), 7 requests, core merge        | 46/56 | 33    | 45     | 41      | 45    | 2/11    | 14    | 4/6      | 2/8    | 7/7    | 26          | 234     |
+| multi page (7 photos, one request), core merge     | 54/56 | 42    | 53     | 47      | 53    | 10/11   | 3     | 5/6      | 3/8    | 7/7    | 6           | 294     |
+| multi page answer read as one page (no core merge) | 54/56 | 41    | 53     | 49      | 53    | 9/11    | 50    | 0/0      | 2/8    | 7/7    | 54          | 294     |
+| v4-en:straight1 (shipped reader, from above)       | 54/56 | 40    | 54     | 53      | 51    | 10/11   | 0     | 5/6      | 2/8    | 7/7    | 2           | 3.1     |
+| tesseract:straight1 (from above)                   | 45/56 | 25    | 42     | 39      | 41    | 7/11    | 7     | 4/6      | 2/8    | 6/7    | 23          | 1.8     |
+
+Engine text before the parser (as in "Engine text before the parser" above):
+
+| reading     | amounts | item numbers | names | OCR lines |
+| ----------- | ------- | ------------ | ----- | --------- |
+| single page | 56/56   | 55/56        | 46/56 | 274       |
+| multi page  | 56/56   | 50/56        | 50/56 | 302       |
+
+- Single page mode reads every amount, but on the photos it writes as a table it drops the minus
+  sign of the coupons and most tax codes. The coupons then parse as items: 7 of the 11 coupons
+  are missed and come back as extra item lines.
+- Multi page mode keeps the signs and is near the shipped reader: 6 money fixes against 2. It
+  misses the same last two lines (55 and 56) as every reader here.
+- The multi page answer has one section per photo, each a full transcription. The model does not
+  remove the rows that two photos share: read as one page, the overlaps give 50 extra lines. The
+  core page merge is still needed.
+- Boxes: each printed row gets its own box when the model writes blocks, so line positions are
+  there for those photos. A table has only one box for all its rows.
+- The three synthetic fixtures (`tests/fixtures/receipts/images`) were read exactly (items,
+  discount, tip, tax and total) in about 11 s each.
+
+### Speed
+
+Times are on the shared VM, with other jobs running for part of the time (load 5 to 8 on 4
+cores). Decoding ran at 7.3 tokens per second with the machine free and 3 to 4 with it loaded.
+A photo is about 400 to 1,400 output tokens (5,848 for the 7 single page requests, 6,542 for
+the multi page request). Reading the image takes 9 to 26 s of each request. The multi page
+request took 34 minutes, slowing as the answer grew.
+
+GPU times are estimates, not measured. About 0.58B parameters are used per output token (12
+layers, 6 of 64 experts plus 2 shared), about 1.2 GB of bf16 weights to read per token. Plain
+`transformers` with the model's token by token loop is mostly Python overhead on a GPU, so
+perhaps 20 to 40 tokens per second on a T4 and 40 to 80 on an RTX 3080 or 4060: about 20 to 45
+s and 10 to 25 s per photo. A batching server (the vendor's SGLang build) should be several times
+faster. The weights (6.7 GB) fit in a T4's 16 GB and a 3080's 10 GB with room for the cache. An
+8 GB 4060 is tight. The T4 has no bf16, so it would run in fp16, which was not tried.
+
+### Cost to serve
+
+- The recommended server is a custom SGLang build shipped as a wheel in the model repository
+  (not upstream SGLang). It serves an OpenAI style chat endpoint, but a request needs the
+  model's prompt layout, `skip_special_tokens: false` and the vendor's no-repeat logit processor.
+  The vLLM support named in the README is for version 1.
+- It needs a CUDA GPU with at least 10 GB for comfort. The CPU times above are too slow for a
+  scan (27 to 34 minutes for this receipt).
+
+### Limits
+
+- One run per mode. One receipt. No other prompt was tried (the model card documents only one).
+- The model's answer format (blocks or tables) changed from photo to photo, and the table form
+  is what lost the coupon signs. A different prompt or crop mode might change that.

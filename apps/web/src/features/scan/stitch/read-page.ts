@@ -1,5 +1,7 @@
 import {
+  digitalGrey,
   fuseReadings,
+  looksDigital,
   paperOutline,
   preparationSteps,
   prepareReceiptReadings,
@@ -17,6 +19,7 @@ import { OCR_MAX_SIDE } from '../ocr/constants';
 import { deviceEngine } from '../ocr/device';
 import { OcrError, type OcrEngine, type OcrEngineKind } from '../ocr/engine';
 import type { DeviceStage } from '../ocr/run';
+import { DIGITAL_READ_WIDTH } from '../pdf/constants';
 import { deviceReadingCount, readingsFor } from '../readings';
 import type { PhotoRead } from './photos';
 
@@ -84,16 +87,20 @@ export interface PreparedPhoto {
   /** Size of the upright photo that `outline` is in (pixels). */
   photoWidth: number;
   photoHeight: number;
-  /** The engine that read it. */
-  engine: OcrEngineKind;
+  /** The engine that read it, or `pdf-text` for a PDF page read from its own text. */
+  engine: OcrEngineKind | 'pdf-text';
 }
+
+/** The steps of a digital picture, as the viewer names them. */
+export const DIGITAL_STEPS: readonly string[] = ['digital', 'grey', 'scaled'];
 
 /** A read, or the news that the member cancelled. */
 export type PageOutcome = PhotoRead | { kind: 'cancelled' };
 
 const yieldDefault = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function decodeWithCanvas(image: Blob): Promise<DecodedPixels> {
+/** Decoded RGBA pixels of a picture file, through a canvas of the page. */
+export async function decodeWithCanvas(image: Blob): Promise<DecodedPixels> {
   const bitmap = await createImageBitmap(image);
   const canvas = document.createElement('canvas');
   const release = () => {
@@ -171,20 +178,36 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
     const readings = readingsFor(kind, deps.readings ?? deviceReadingCount());
     let outline: readonly OutlinePoint[] | null = null;
     let straightened = false;
+    let digital = false;
     let photoSize = { width: 0, height: 0 };
     try {
-      const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
-        maxSide: OCR_MAX_SIDE,
-      });
+      // A lossless picture (a screenshot, a strip of one, a PDF picture) is judged on its own
+      // pixels: the lossy copy of the image pipeline would blur the exact white the test needs.
+      decoded = await losslessPixels(input.file, deps);
       if (signal.aborted) return { kind: 'cancelled' };
-      decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
+      if (decoded === null) {
+        const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
+          maxSide: OCR_MAX_SIDE,
+        });
+        if (signal.aborted) return { kind: 'cancelled' };
+        decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
+      }
       if (signal.aborted) return { kind: 'cancelled' };
       photoSize = { width: decoded.width, height: decoded.height };
       await yieldToUi();
-      const made = prepareReceiptReadings(decoded.rgba, decoded.width, decoded.height, readings);
-      pictures = [...made.images];
-      straightened = made.edges !== null;
-      if (input.onPrepared !== undefined && made.edges !== null) outline = paperOutline(made.edges);
+      if (looksDigital(decoded.rgba, decoded.width, decoded.height)) {
+        // A screenshot or a PDF picture (13.6): no paper to find or straighten, one reading of
+        // the plain grey, small print made larger.
+        pictures = [digitalGrey(decoded.rgba, decoded.width, decoded.height, DIGITAL_READ_WIDTH)];
+        digital = true;
+      } else {
+        const made = prepareReceiptReadings(decoded.rgba, decoded.width, decoded.height, readings);
+        pictures = [...made.images];
+        straightened = made.edges !== null;
+        if (input.onPrepared !== undefined && made.edges !== null) {
+          outline = paperOutline(made.edges);
+        }
+      }
       // The big pixel buffer is not needed once the grey pictures exist.
       decoded.release();
       decoded = null;
@@ -222,7 +245,7 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
           image,
           width: picture.width,
           height: picture.height,
-          steps: preparationSteps(readings[0] ?? {}, straightened),
+          steps: digital ? DIGITAL_STEPS : preparationSteps(readings[0] ?? {}, straightened),
           outline,
           photoWidth: photoSize.width,
           photoHeight: photoSize.height,
@@ -260,6 +283,35 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
   }
 }
 
+/** Most pixels of a lossless picture read from its own bytes (a tall screenshot is cut first). */
+const LOSSLESS_MAX_PIXELS = OCR_MAX_SIDE * OCR_MAX_SIDE;
+
+/**
+ * The pixels of a PNG that looks born digital, decoded from the file itself; null for any other
+ * file, which then takes the image pipeline. Fails safe: an error or a photo gives null.
+ */
+async function losslessPixels(file: Blob, deps: PageDeps): Promise<DecodedPixels | null> {
+  if (file.type !== 'image/png') return null;
+  let pixels: DecodedPixels | null = null;
+  try {
+    pixels = await (deps.decode ?? decodeWithCanvas)(file);
+    if (
+      pixels.width * pixels.height <= LOSSLESS_MAX_PIXELS &&
+      Math.max(pixels.width, pixels.height) <= OCR_MAX_SIDE * 2 &&
+      looksDigital(pixels.rgba, pixels.width, pixels.height)
+    ) {
+      const kept = pixels;
+      pixels = null;
+      return kept;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    pixels?.release();
+  }
+}
+
 /**
  * The picture the reader would read of a photo, made before any reading, for the viewer
  * (02 Architecture 13.5): the same image pipeline and the same preparation of the first reading
@@ -271,10 +323,30 @@ export async function previewPhoto(file: Blob, deps: PageDeps = {}): Promise<Pre
   const [reading] = readingsFor(kind, 1);
   let decoded: DecodedPixels | null = null;
   try {
-    const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(file, {
-      maxSide: OCR_MAX_SIDE,
-    });
-    decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
+    decoded = await losslessPixels(file, deps);
+    if (decoded === null) {
+      const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(file, {
+        maxSide: OCR_MAX_SIDE,
+      });
+      decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
+    }
+    if (looksDigital(decoded.rgba, decoded.width, decoded.height)) {
+      const grey = digitalGrey(decoded.rgba, decoded.width, decoded.height, DIGITAL_READ_WIDTH);
+      const size = { width: decoded.width, height: decoded.height };
+      decoded.release();
+      decoded = null;
+      return {
+        index: 0,
+        image: await (deps.encode ?? encodeWithCanvas)(grey),
+        width: grey.width,
+        height: grey.height,
+        steps: DIGITAL_STEPS,
+        outline: null,
+        photoWidth: size.width,
+        photoHeight: size.height,
+        engine: kind,
+      };
+    }
     const view = prepareReceiptView(decoded.rgba, decoded.width, decoded.height, reading);
     const size = { width: decoded.width, height: decoded.height };
     decoded.release();

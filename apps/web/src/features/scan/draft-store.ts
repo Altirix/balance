@@ -6,6 +6,7 @@ import {
   type LineWarningCode,
   type ReviewLine,
   type ReviewMerge,
+  type ReviewPieces,
   type ReviewNote,
   type ReviewSource,
   type ReviewState,
@@ -112,7 +113,22 @@ function mergeOf(value: unknown): ReviewMerge | null {
     if (!isRecord(u) || typeof u.photo !== 'number' || !isText(u.reason)) return null;
     bad.push({ photo: u.photo, reason: u.reason });
   }
-  return { photos, unreadable: bad, messages: [...messages] };
+  const pieces = piecesOf(value.pieces);
+  return { photos, unreadable: bad, messages: [...messages], ...(pieces === null ? {} : { pieces }) };
+}
+
+function piecesOf(value: unknown): ReviewPieces | null {
+  if (!isRecord(value)) return null;
+  if (value.kind === 'screenshot') {
+    const strips = wholeOrNull(value.strips);
+    return strips === null ? null : { kind: 'screenshot', strips };
+  }
+  if (value.kind !== 'pdf') return null;
+  const pages = wholeOrNull(value.pages);
+  const { pictured, image } = value;
+  if (pages === null || typeof image !== 'boolean' || !Array.isArray(pictured)) return null;
+  const list = pictured.filter((p): p is number => wholeOrNull(p) !== null);
+  return { kind: 'pdf', pages, pictured: list, image };
 }
 
 /**

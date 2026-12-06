@@ -48,6 +48,8 @@ export const pictures = {
       rows_levelled: 'rows levelled',
       threshold: 'turned black and white',
       scaled: 'made larger',
+      digital: 'a screenshot or PDF picture, so no paper to find',
+      pdf_rendered: 'drawn from the PDF',
     } as Record<string, string>,
     stepsLabel: (steps: string) => `Steps: ${steps}.`,
   },

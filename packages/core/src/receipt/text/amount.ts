@@ -110,6 +110,17 @@ export function isFlagWord(word: string): boolean {
   return word === '**';
 }
 
+/** A rate word such as `20%` or `5.5%`: a VAT column printed after the line amount. */
+export function isRateWord(word: string): boolean {
+  if (word.length < 2 || word.length > 6 || !word.endsWith('%')) return false;
+  let digits = 0;
+  for (const ch of word.slice(0, -1)) {
+    if (isDigit(ch)) digits += 1;
+    else if (ch !== '.' && ch !== ',') return false;
+  }
+  return digits > 0;
+}
+
 /** Length of the currency prefix at the start of `s` (symbol, `US$`, or a code before a digit). */
 function prefixLength(s: string): { length: number; code: string | null } {
   const first = s[0] ?? '';
@@ -305,8 +316,8 @@ export function trailingAmount(
   for (let skipped = 0; j >= 0 && skipped < 3; skipped += 1) {
     const w = words[j] ?? '';
     if (w === '-') negative = true;
-    else if (isFlagWord(w)) {
-      // A flag letter after a price.
+    else if (isFlagWord(w) || isRateWord(w)) {
+      // A flag letter after a price, or a VAT rate column after it (D4: `1.00 20%`).
     } else {
       const mark = currencyWord(w);
       if (mark === undefined) break;

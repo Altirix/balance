@@ -3,6 +3,7 @@ import {
   mergeReceiptPages,
   outlierItemIndexes,
   type LayoutScanDraft,
+  type MergedReceipt,
   type ReceiptLayoutPage,
 } from '@balance/core';
 import type { ScanWarning } from '@balance/schema';
@@ -23,8 +24,16 @@ export interface LayoutDraft {
 export function draftFromLayout(
   pages: readonly ReceiptLayoutPage[],
   currency: string,
+  /**
+   * How the pages join: the photo merge, which finds where photos overlap (the default), or
+   * `stackReceiptPages` for pages that follow one another with no overlap (PDF pages).
+   */
+  join: (
+    pages: readonly ReceiptLayoutPage[],
+    options: { currency: string },
+  ) => MergedReceipt = mergeReceiptPages,
 ): LayoutDraft | null {
-  const merged = mergeReceiptPages(pages, { currency });
+  const merged = join(pages, { currency });
   const built = layoutScanDraft(merged, { currency });
   if (built.draft.items.length === 0) return null;
   const warnings = [...built.warnings];

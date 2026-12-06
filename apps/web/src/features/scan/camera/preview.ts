@@ -20,6 +20,8 @@ export interface CameraPiece {
   readonly advance: number | null;
   /** Row profile of the live view when the photo was taken, for the travel. */
   readonly profile: RowProfile | null;
+  /** True when the camera did not know where the photo lies: the reader places it by its lines. */
+  readonly placedByReading?: boolean;
 }
 
 /** The stills as files for the reader, in order. */
