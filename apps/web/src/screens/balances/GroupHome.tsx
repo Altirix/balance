@@ -12,6 +12,7 @@ import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
 import { CheckCircleIcon } from '../../components/icons';
 import { t } from '../../i18n';
+import { ChildLink } from '../../components/ChildLink';
 import { PageHeader } from '../../components/PageHeader';
 import { BalanceList } from './BalanceList';
 import { SMALL_GROUP } from './collapse';
@@ -106,9 +107,9 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
         {shareNote}
       </p>
       {view.hasExpenses ? (
-        <Link className="button button--block" to="/group/add">
+        <ChildLink className="button button--block" to="/group/add">
           <span aria-hidden="true">+</span>&nbsp;{s.addExpense}
-        </Link>
+        </ChildLink>
       ) : null}
       {openReceipts.length > 0 ? (
         <Link
@@ -124,9 +125,9 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
       ) : (
         <div className="empty-state">
           <p className="empty-state__title">{s.emptyTitle}</p>
-          <Link className="button" to="/group/add">
+          <ChildLink className="button" to="/group/add">
             {s.emptyAction}
-          </Link>
+          </ChildLink>
         </div>
       )}
     </section>

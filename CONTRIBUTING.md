@@ -10,7 +10,7 @@ Thank you for helping. This page lists what a change needs before review.
 
 ## Set up
 
-You need Node 22 (see `.nvmrc`) and pnpm 10. [README.md](README.md#run-it-locally) shows how to run the app.
+You need Node 22 (see `.nvmrc`) and pnpm 10. The [developer guide](docs/developer-guide.md#3-run-it-locally) shows how to run the app.
 
 ```bash
 pnpm install

@@ -62,9 +62,12 @@ export function JoinLink() {
   }
   if (view === 'loading') {
     return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.app.name} />
-        <p role="status">{s.loading}</p>
+      <section aria-labelledby="screen-title" aria-busy="true">
+        {/* The app bar names the app, so the heading says what is happening. */}
+        <PageHeader title={s.loadingTitle} />
+        <p role="status" className="screen__lead">
+          {s.loading}
+        </p>
       </section>
     );
   }

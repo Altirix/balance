@@ -1,5 +1,7 @@
 # 00 Decisions
 
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
+
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
 Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D34, and questions O1 to O10.
 When a document disagrees with this file about intent, fix the document. The code is the truth about behaviour.

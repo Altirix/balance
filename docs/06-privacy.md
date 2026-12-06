@@ -1,5 +1,7 @@
 # 06 Privacy
 
+> The full privacy reference, for users, operators, and developers. For a short answer in plain words, read "Good to know" in the [user guide](guide/README.md#good-to-know).
+
 This file says what Balance stores, who can read it, and what leaves the server. It rests on decisions D01, D03, D12, D19, D20, D22, D24, D33, O3, O4, and O8 of [00 Decisions](00-decisions.md).
 
 ## 1. The guarantee

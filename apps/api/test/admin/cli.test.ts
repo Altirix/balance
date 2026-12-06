@@ -43,12 +43,17 @@ interface Run {
   err: string;
 }
 
-async function run(args: string[], limits = PERMISSIVE_TEST_LIMITS): Promise<Run> {
+async function run(
+  args: string[],
+  limits = PERMISSIVE_TEST_LIMITS,
+  baseUrl?: string,
+): Promise<Run> {
   let out = '';
   let err = '';
   const deps: CliDeps = {
     db: t.db,
     limits,
+    ...(baseUrl === undefined ? {} : { baseUrl }),
     storage: async () => storage,
     stdout: (s) => {
       out += s;
@@ -381,6 +386,25 @@ describe('groups create', () => {
     '--base-url',
     'https://balance.example',
   ];
+
+  it('takes the site address from the setting when --base-url is not given, and the flag wins', async () => {
+    const noFlag = base.slice(0, -2);
+    const missing = await run(noFlag);
+    expect(missing.code).toBe(EXIT.usage);
+    expect(missing.err).toContain('PUBLIC_BASE_URL');
+
+    const fromSetting = await run(noFlag, PERMISSIVE_TEST_LIMITS, 'https://setting.example');
+    expect(fromSetting.code).toBe(EXIT.ok);
+    const link = fromSetting.out.split('\n').find((l) => l.startsWith('https://')) ?? '';
+    expect(new URL(link).origin).toBe('https://setting.example');
+
+    const flagWins = await run(base, PERMISSIVE_TEST_LIMITS, 'https://setting.example');
+    const flagLink = flagWins.out.split('\n').find((l) => l.startsWith('https://')) ?? '';
+    expect(new URL(flagLink).origin).toBe('https://balance.example');
+
+    const bad = await run(noFlag, PERMISSIVE_TEST_LIMITS, 'https://setting.example/app');
+    expect(bad.code).toBe(EXIT.usage);
+  });
 
   it('makes a group whose link joins through the normal path, and prints it once', async () => {
     const r = await run(base);

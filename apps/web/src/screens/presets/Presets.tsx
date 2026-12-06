@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { PresetRecord } from '@balance/core';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { PageHeader } from '../../components/PageHeader';
+import { ChildLink } from '../../components/ChildLink';
 import { livePresets, presetRows } from '../../features/presets';
 import { t } from '../../i18n';
 import { sortPresets } from './sort';
@@ -66,9 +67,9 @@ export function Presets() {
         <div className="empty-state">
           <p className="empty-state__title">{p.empty}</p>
           <p className="field__hint">{p.emptyHint}</p>
-          <Link className="button button--secondary" to="/group/add">
+          <ChildLink className="button button--secondary" to="/group/add">
             {p.emptyAction}
-          </Link>
+          </ChildLink>
         </div>
       ) : (
         <ul className="bill-list" aria-label={p.listLabel}>

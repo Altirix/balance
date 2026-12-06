@@ -22,6 +22,7 @@ import { LineRow } from './LineRow';
 import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
+import { UpLink } from '../../components/UpLink';
 
 /** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */
 const EDIT_TYPES: ReadonlySet<string> = new Set([
@@ -309,9 +310,9 @@ function AssignScreen(props: {
         >
           {s.splitRestShort}
         </button>
-        <Link className="button assign-bar__done" to={`/expenses/${expenseId}`}>
+        <UpLink className="button assign-bar__done" to={`/expenses/${expenseId}`}>
           {s.done}
-        </Link>
+        </UpLink>
       </div>
     </section>
   );

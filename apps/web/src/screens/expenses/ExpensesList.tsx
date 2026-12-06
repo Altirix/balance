@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { t } from '../../i18n';
+import { ChildLink } from '../../components/ChildLink';
 import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -101,15 +102,15 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
       {rows.length === 0 ? (
         <div className="empty-state">
           <p className="empty-state__title">{s.empty}</p>
-          <Link className="button" to="/group/add">
+          <ChildLink className="button" to="/group/add">
             {s.emptyAction}
-          </Link>
+          </ChildLink>
         </div>
       ) : (
         <>
-          <Link className="button button--block" to="/group/add">
+          <ChildLink className="button button--block" to="/group/add">
             <span aria-hidden="true">+</span>&nbsp;{s.add}
-          </Link>
+          </ChildLink>
           {waiting > 0 ? (
             <p className="expense-list__waiting" role="status">
               <WaitIcon />

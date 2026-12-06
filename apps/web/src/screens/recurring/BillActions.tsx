@@ -37,7 +37,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
     setFailed(false);
     try {
       await action();
-      void navigate('/more/recurring', { state: { notice } });
+      void navigate('/more/recurring', { replace: true, state: { notice } });
     } catch {
       setFailed(true);
     }
