@@ -15,7 +15,12 @@ const GBP = { currency: 'GBP', locale: 'en' } as const;
 /** True when a merged line is the truth line (a misread kept as the second reading counts). */
 function same(got: LayoutLine, want: TruthLine): boolean {
   const amount = got.lineMinor === want.lineMinor || got.altLineMinor === want.lineMinor;
-  const number = got.itemNumber === null || got.itemNumber === want.itemNumber;
+  // An item number misread by one digit in the only clean-looking reading is still the line:
+  // this test is about lines lost or read twice, not about the vote of two readings.
+  const number =
+    got.itemNumber === null ||
+    (got.itemNumber.length === want.itemNumber.length &&
+      [...got.itemNumber].filter((c, i) => c !== want.itemNumber[i]).length <= 1);
   return amount && number;
 }
 

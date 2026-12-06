@@ -48,11 +48,17 @@ function option(args: readonly string[], name: string): string | undefined {
   return at >= 0 ? args[at + 1] : undefined;
 }
 
-/** Text of a block: HTML tags and markdown marks off, table cells joined by spaces. */
+/** Text of a block: HTML tags, entities and markdown marks off, table cells joined by spaces. */
 function plain(text: string): string {
   return text
     .replace(/<\/t[dh]>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
     .replace(/^#+\s*/, '')
     .replace(/\*\*/g, '')
     .replace(/\s+/g, ' ')

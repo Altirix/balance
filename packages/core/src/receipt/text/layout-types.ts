@@ -42,6 +42,12 @@ export interface LayoutLine {
    */
   readonly doubtful: boolean;
   /**
+   * True for a second copy of a line that two photos read where they meet: the photos may show
+   * one printed line, or two equal lines one under the other. The checks keep the copy only when
+   * the printed numbers need it.
+   */
+  readonly speculative?: boolean;
+  /**
    * Where the line was read: the photo and the box of all its rows on that photo's processed
    * picture, normalised. Absent or null when the OCR gave no boxes or no picture size. A line
    * that two photos share keeps the better placed reading (farther from the photo edge).
@@ -112,6 +118,8 @@ export type ReceiptLayoutWarningCode =
   | 'seam_line_kept'
   /** A line seen in only one of two overlapping photos was dropped. */
   | 'seam_line_dropped'
+  /** A line read once where two photos meet is listed twice: the printed numbers need it. */
+  | 'seam_line_split'
   /** The count of items differs from the printed count. */
   | 'items_sold_mismatch'
   /** The lines do not add up to the printed total. */
@@ -149,7 +157,9 @@ export type ReceiptLayoutWarningCode =
    * On a receipt that prints an item number on its lines, a line read with no number in one
    * photo only was left out: most likely noise, a size or weight row, or half of a line.
    */
-  | 'line_unnumbered_dropped';
+  | 'line_unnumbered_dropped'
+  /** A photo showed no line that the other photos do not show: it only confirmed their readings. */
+  | 'page_redundant';
 
 /** One warning, with the exact numbers. `message` is plain English for the review screen. */
 export interface ReceiptLayoutWarning {
