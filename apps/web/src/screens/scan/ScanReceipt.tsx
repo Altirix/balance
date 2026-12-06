@@ -521,7 +521,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
                 files: sent,
                 groupId,
                 auth,
-                limits,
+                limits: limits as NonNullable<typeof limits>,
                 signal: controller.signal,
                 onStage: (stage) => {
                   if (!controller.signal.aborted) {
