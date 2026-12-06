@@ -328,11 +328,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       const kept = best.current;
       const useBest = how.bestId != null && kept !== null && kept.id === how.bestId;
       // Copied now: the next look reuses the buffer of the profile.
-      const profile = useBest
-        ? kept.profile
-        : look === null
-          ? null
-          : copyProfile(look.profile);
+      const profile = useBest ? kept.profile : look === null ? null : copyProfile(look.profile);
       const placedByReading = how.placedByReading === true;
       const advance =
         look !== null && travel !== null && !placedByReading ? travel.shift / look.height : null;
@@ -355,7 +351,9 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         }
         latest.current.onPhoto({ still, preview, advance, profile, placedByReading }, t);
         setEvent({ kind: 'taken', n, retake: t.kind === 'retake', at: Date.now() });
-        stats.current = addStats(stats.current, {}, [how.bestId === undefined ? 'shutter' : 'auto']);
+        stats.current = addStats(stats.current, {}, [
+          how.bestId === undefined ? 'shutter' : 'auto',
+        ]);
         buzz();
       } catch {
         setEvent({ kind: 'failed', at: Date.now() });
@@ -487,7 +485,8 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         dropped: st.dropped,
         travel: st.reach,
         speed: step.speed,
-        sharpRange: st.sharpMin === null || st.sharpMax === null ? null : [st.sharpMin, st.sharpMax],
+        sharpRange:
+          st.sharpMin === null || st.sharpMax === null ? null : [st.sharpMin, st.sharpMax],
         reason: st.lost ? 'lost' : step.pace === 'slower' ? 'slower' : (framing ?? null),
       }));
       const slow =
@@ -733,8 +732,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     sweep,
     startSweep,
     finishSweep,
-    lowResolution:
-      session !== null && shortSide > 0 && shortSide < CAPTURE_CONFIG.minStreamWidth,
+    lowResolution: session !== null && shortSide > 0 && shortSide < CAPTURE_CONFIG.minStreamWidth,
     details,
     numbers,
     videoRef: setVideo,

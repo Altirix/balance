@@ -70,7 +70,8 @@ function relink(lines: TruthLine[]): TruthLine[] {
   return lines.map((l, i) => {
     if (l.lineMinor >= 0) {
       last = i;
-      const { discountOf: _drop, ...rest } = l;
+      const rest = { ...l };
+      delete rest.discountOf;
       return rest;
     }
     return { ...l, discountOf: last };

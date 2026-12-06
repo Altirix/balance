@@ -203,7 +203,7 @@ export function placePhoto(
     let i = end.i;
     let j = end.j;
     let matchCell = true;
-    let first: [number, number] = [i - 1, j - 1];
+    let first: [number, number];
     for (;;) {
       if (matchCell) {
         steps.push({ kind: 'match', node: i - 1, line: j - 1 });
