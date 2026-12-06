@@ -48,12 +48,9 @@ function repeatLine(line: ReviewLine, currency: string): RepeatLine | null {
 export function duplicateGroups(state: ReviewState): DuplicateGroup[] {
   const lines = state.lines.map((l) => repeatLine(l, state.currency));
   // A line with no amount matches nothing.
-  const usable: RepeatLine[] = lines.map(
-    (l, i) => l ?? { name: `\u0000${i}`, amount: Number.NaN },
-  );
+  const usable: RepeatLine[] = lines.map((l, i) => l ?? { name: `\u0000${i}`, amount: Number.NaN });
   return findRepeatedRuns(usable).map((run) => {
-    const keys = (from: number) =>
-      state.lines.slice(from, from + run.length).map((l) => l.key);
+    const keys = (from: number) => state.lines.slice(from, from + run.length).map((l) => l.key);
     const copyKeys = keys(run.copy);
     return {
       id: copyKeys[0] ?? String(run.copy),
@@ -77,7 +74,12 @@ export function listFacts(state: ReviewState, ctx: ReviewContext): ListFacts | n
   if (e.totals === null) return null;
   const check = e.check;
   return {
-    total: check === null || check.kind === 'no_stated_total' ? 'none' : check.kind === 'match' ? 'agrees' : 'differs',
+    total:
+      check === null || check.kind === 'no_stated_total'
+        ? 'none'
+        : check.kind === 'match'
+          ? 'agrees'
+          : 'differs',
     difference: check?.kind === 'mismatch' ? check.difference : null,
     items: e.totals.itemCount,
     printedItems: state.printedItemCount,

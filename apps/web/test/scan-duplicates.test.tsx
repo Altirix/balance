@@ -88,9 +88,7 @@ describe('duplicate check of the review', () => {
     await openReview(draftOf([A, B, C, D, B, C, E], 1270));
     const card = await screen.findByTestId('scan-duplicate');
     expect(card).toHaveTextContent(d.message(5, 6, 2, 3));
-    expect(within(card).getByTestId('duplicate-now')).toHaveTextContent(
-      d.totalDiffers('£4.20'),
-    );
+    expect(within(card).getByTestId('duplicate-now')).toHaveTextContent(d.totalDiffers('£4.20'));
     expect(within(card).getByTestId('duplicate-after')).toHaveTextContent(d.totalAgrees);
     expect(card).toHaveTextContent(d.backed);
     expect(card).toHaveAttribute('data-backed', 'yes');

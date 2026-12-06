@@ -213,7 +213,8 @@ export function CameraView({
   const good = sweeping ? framingOk : g === 'hold' || g === 'pan';
   const full = target.kind === 'pan' && pieces.length >= max;
   const last = pieces[pieces.length - 1];
-  const ring = !sweeping && scanner.ring !== null && scanner.status === 'live' ? scanner.ring : null;
+  const ring =
+    !sweeping && scanner.ring !== null && scanner.status === 'live' ? scanner.ring : null;
 
   return (
     <section aria-labelledby="scan-title" className="scan scan-camera">
@@ -302,7 +303,12 @@ export function CameraView({
           </svg>
         ) : null}
       </div>
-      <p className="scan-camera__guide" role="status" data-testid="camera-guidance" data-code={code}>
+      <p
+        className="scan-camera__guide"
+        role="status"
+        data-testid="camera-guidance"
+        data-code={code}
+      >
         {guidanceText}
       </p>
       {!sweeping && g === 'lost' && last !== undefined ? (

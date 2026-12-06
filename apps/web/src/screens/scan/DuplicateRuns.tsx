@@ -13,10 +13,7 @@ import { t } from '../../i18n';
 
 /** The keys of lines that may be a second copy, for the mark on each line. */
 export function useDuplicateKeys(state: ReviewState): ReadonlySet<string> {
-  return useMemo(
-    () => new Set(duplicateGroups(state).flatMap((g) => g.copyKeys)),
-    [state],
-  );
+  return useMemo(() => new Set(duplicateGroups(state).flatMap((g) => g.copyKeys)), [state]);
 }
 
 function factsText(facts: ListFacts | null, currency: string): string {
@@ -96,10 +93,18 @@ function DuplicateCard(props: {
   const nowOk = factsAgree(now);
   const afterOk = factsAgree(after);
   const verdict =
-    afterOk === true && nowOk !== true ? d.backed : nowOk === true && afterOk !== true ? d.kept : d.unsure;
+    afterOk === true && nowOk !== true
+      ? d.backed
+      : nowOk === true && afterOk !== true
+        ? d.kept
+        : d.unsure;
   const n = g.copyKeys.length;
   return (
-    <li className="scan-duplicates__item" data-testid="scan-duplicate" data-backed={afterOk === true && nowOk !== true ? 'yes' : 'no'}>
+    <li
+      className="scan-duplicates__item"
+      data-testid="scan-duplicate"
+      data-backed={afterOk === true && nowOk !== true ? 'yes' : 'no'}
+    >
       <p id={`duplicate-${g.id}`}>
         {d.message(g.copyAt, g.copyAt + n - 1, g.firstAt, g.firstAt + n - 1)}
       </p>

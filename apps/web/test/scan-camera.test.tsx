@@ -121,7 +121,7 @@ describe('entry', () => {
     renderScan();
     expect(await screen.findByRole('button', { name: cap.camera })).toBeVisible();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
-    expect(screen.getByRole('button', { name: cap.choose })).toBeVisible();
+    expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
     expect(screen.getByTestId('scan-camera-input')).toHaveAttribute('capture', 'environment');
   });
 
@@ -145,7 +145,7 @@ describe('entry', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(text);
       expect(screen.getByRole('heading', { level: 1, name: cap.title })).toBeVisible();
       expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
-      expect(screen.getByRole('button', { name: cap.choose })).toBeVisible();
+      expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
     },
   );
 });

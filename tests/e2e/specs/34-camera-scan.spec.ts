@@ -59,6 +59,26 @@ function receiptRows(): [string, string][] {
   ];
 }
 
+/**
+ * The scene rows of a sweep: a short wait at the top (to tap Start), then one steady move down
+ * the receipt that never stops, with a hand's tremor of a few pixels all along, then a wait at the
+ * bottom (where the sweep ends by itself).
+ */
+function sweepSchedule(): number[] {
+  const frames: number[] = [];
+  let k = 0;
+  const tremor = () => Math.round(3 * Math.sin(k * 1.7) + 2 * Math.sin(k * 0.6));
+  const at = (y: number) => {
+    frames.push(Math.max(0, Math.min(STOPS[2], y + tremor())));
+    k += 1;
+  };
+  for (let i = 0; i < 5 * FPS; i += 1) at(0);
+  const n = 7 * FPS;
+  for (let i = 1; i <= n; i += 1) at((STOPS[2] * i) / n);
+  for (let i = 0; i < 40 * FPS; i += 1) at(STOPS[2]);
+  return frames;
+}
+
 /** The scene row at the top of the picture for each frame of the video. */
 function schedule(): number[] {
   const frames: number[] = [];
@@ -191,6 +211,8 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
     // The camera opens, finds the paper, and takes the first photo by itself.
     await page.getByRole('button', { name: 'Scan with camera' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Scan with camera' })).toBeVisible();
+    // The camera opens on the sweep; this test is about single photos.
+    await page.getByRole('radio', { name: 'Photos' }).check();
     await expect(page.getByTestId('camera-outline')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('camera-count')).toHaveText('1 of 12 photos', {
       timeout: 15_000,
@@ -256,6 +278,66 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
     const stored = await page.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
     expect(stored).not.toContain('receipt-camera');
     expect(stored).not.toContain('data:image');
+  } finally {
+    await devices.close();
+    await browser.close();
+  }
+});
+
+test('a sweep down a long receipt, never still, gives covering pieces that read in full', async ({
+  newDevice,
+  playwright,
+  watch,
+  appUrl,
+}, testInfo) => {
+  test.setTimeout(480_000);
+  const painter = await newDevice('painter');
+  const frames = sweepSchedule();
+  const pictures = await drawFrames(painter.page, [...new Set(frames)]);
+  const feed = testInfo.outputPath('receipt-sweep.mjpeg');
+  await writeFile(feed, Buffer.concat(frames.map((top) => pictures.get(top) as Buffer)));
+
+  const browser = await playwright.chromium.launch({
+    args: [
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      `--use-file-for-fake-video-capture=${feed}`,
+    ],
+  });
+  const devices = cameraDevices(browser, appUrl, watch);
+  try {
+    const { a } = await startFlat(devices.newDevice, watch);
+    const page = a.page;
+    await openTab(page, 'Expenses');
+    await page
+      .getByRole('link', { name: /^Add (the first )?expense$/ })
+      .first()
+      .click();
+    await page.getByRole('link', { name: 'Scan receipt' }).click();
+    await page.getByRole('button', { name: 'Scan with camera' }).click();
+    await expect(page.getByRole('radio', { name: 'Sweep' })).toBeChecked();
+    await expect(page.getByTestId('camera-outline')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Start' }).click();
+    // The sweep keeps pieces as the video moves, and ends by itself when it stays at the bottom.
+    await expect(page.getByTestId('camera-sweep-kept')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check the photos' })).toBeVisible({
+      timeout: 30_000,
+    });
+    const count = await page.getByTestId('camera-pieces').getByRole('listitem').count();
+    console.log(`camera e2e sweep: ${count} pieces chosen`);
+    expect(count).toBeGreaterThanOrEqual(3);
+    expect(count).toBeLessThanOrEqual(6);
+    await page.getByRole('button', { name: 'Read the receipt' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
+      timeout: 420_000,
+    });
+    const prices = await page
+      .getByLabel('Price', { exact: true })
+      .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    console.log(`camera e2e sweep: prices ${JSON.stringify(prices)}`);
+    expect(prices).toEqual(ITEMS.map(([, , price]) => price));
+    await expect(page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
+    expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);
   } finally {
     await devices.close();
     await browser.close();
