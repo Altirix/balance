@@ -649,7 +649,8 @@ The kept crop runs over the joined strips:
 | Bottom | The lower of the end of the totals and the bottom of the last item, plus the same margin |
 | No totals | No crop: the whole receipt is kept |
 | Each strip | The part of the crop that falls on it. A strip with less than 1% of its height in the crop is left out. |
-| Stored positions | Each box is moved and scaled to the cut strip, then stored in whole ten-thousandths. The `top` of each strip is its new start in the joined view. |
+| More strips than 5 | Neighbouring strips are joined into one picture, in their places of the joined view, while the picture stays at most 1600 / 600 widths tall (taller when its strips are narrower than 600 px). Pictures past 5 are left out. |
+| Stored positions | Each box is moved and scaled to the cut strip, then to its place on the kept picture, then stored in whole ten-thousandths. The `top` of each picture is its new start in the joined view. A line on a strip that is not kept has no position. |
 
 ---
 

@@ -21,7 +21,12 @@ export function applyCategoryEvent(state: Draft, event: CategoryEvent): void {
         'INVARIANT_VIOLATION',
         'I25 a custom category cannot take the ID of a default category',
         event.id,
-        [{ invariant: 'I25', message: 'a custom category cannot take the ID of a default category' }],
+        [
+          {
+            invariant: 'I25',
+            message: 'a custom category cannot take the ID of a default category',
+          },
+        ],
       );
     }
     const record: CategoryRecord = { ...createdMeta(event), data: event.payload, archived: false };

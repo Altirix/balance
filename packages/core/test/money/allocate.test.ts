@@ -1,16 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MONEY_MAX_ABS, MoneyError, allocate, compareMemberIds } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof MoneyError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(MoneyError);
 
 const ABC = ['A', 'B', 'C'];
 

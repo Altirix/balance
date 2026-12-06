@@ -188,10 +188,46 @@ describe('receipt split properties', () => {
     );
   });
 
+  it('refuses a receipt whose discount cancels the whole total', () => {
+    const draft: ReceiptDraft = {
+      currency: 'EUR',
+      lines: [
+        {
+          item_id: uid(KIND.item, 1) as ItemId,
+          name: 'Line 1',
+          quantity: null,
+          price: 6,
+          assignees: [{ member_id: MEMBERS[0] as MemberId, weight: 1 }],
+        },
+      ],
+      discount: 6,
+      tax: 1,
+      tax_included: true,
+      service: 0,
+      tip: 0,
+      statedTotal: null,
+    };
+    expect(receiptComputedTotal(draft)).toBe(0);
+    expect(() =>
+      buildReceiptExpense(draft, {
+        title: 'Receipt',
+        expenseDate: '2026-01-10',
+        categoryId: CATEGORY,
+        payers: MEMBERS[0] as MemberId,
+        baseCurrency: 'EUR',
+        rate: { rate: '1', source: 'manual', rateDate: null },
+        labels: LABELS,
+        newItemId: () => uid(KIND.item, 2),
+      }),
+    ).toThrow(/RECEIPT_INVALID/);
+  });
+
   it('the built expense is valid, converts once, and shares and bases sum exactly', () => {
     const rate = fc.constantFrom('0.5', '1.2345', '0.0031', '7');
     fc.assert(
       fc.property(savableDraft, rate, fc.boolean(), (draft, r, leaveOpen) => {
+        // A discount can cancel the whole receipt. An expense of 0 is refused, so it is not a case here.
+        fc.pre(receiptComputedTotal(draft) !== 0);
         const used: ReceiptDraft = leaveOpen
           ? { ...draft, lines: draft.lines.map((l, i) => (i === 0 ? { ...l, assignees: [] } : l)) }
           : draft;

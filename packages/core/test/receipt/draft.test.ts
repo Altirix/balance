@@ -14,6 +14,7 @@ import {
   type ReceiptScanInput,
 } from '../../src/index';
 import { KIND, uid } from '../projection/builders';
+import { codeOfFor } from '../support/errors';
 
 const A = uid(KIND.member, 1) as MemberId;
 const B = uid(KIND.member, 2) as MemberId;
@@ -32,15 +33,7 @@ function ids() {
   return () => uid(KIND.item, ++n);
 }
 
-function codeOf(run: () => unknown): string | null {
-  try {
-    run();
-    return null;
-  } catch (error) {
-    if (error instanceof ReceiptError) return error.code;
-    throw error;
-  }
-}
+const codeOf = codeOfFor(ReceiptError);
 
 const scan: ReceiptScanInput = {
   currency: 'EUR',

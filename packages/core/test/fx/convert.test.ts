@@ -7,16 +7,9 @@ import {
   FxError,
   MoneyError,
 } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof FxError || error instanceof MoneyError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(FxError, MoneyError);
 
 describe('convertMinor: hand-checked values across exponents (section 4.3)', () => {
   it.each<[string, number, string, string, string, number]>([

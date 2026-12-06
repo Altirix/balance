@@ -21,6 +21,7 @@ import {
   type LogBuilder,
 } from './builders';
 import * as ref from './reference/index';
+import { codeOfFor } from '../support/errors';
 
 const E = uid(KIND.entity, 500);
 const PIZZA = uid(KIND.item, 1);
@@ -79,15 +80,7 @@ function sameAsReference(events: readonly StoredEvent[]): void {
   expect(project(events)).toEqual(ref.project(events));
 }
 
-function codeOf(run: () => unknown): string | null {
-  try {
-    run();
-    return null;
-  } catch (error) {
-    if (error instanceof ProjectionError) return error.code;
-    throw error;
-  }
-}
+const codeOf = codeOfFor(ProjectionError);
 
 describe('expense.items_assigned in the fold', () => {
   it('an open receipt adds 0 to every balance', () => {
@@ -262,7 +255,7 @@ describe('expense.items_assigned in the fold', () => {
 });
 
 describe('a hostile client cannot make shares that do not sum to the total', () => {
-  function rejected(payload: Record<string, unknown>): string | null {
+  function rejected(payload: Record<string, unknown>): string | undefined {
     const { log } = threeMembers();
     return codeOf(() => log.add(E, body('expense.created', payload)));
   }

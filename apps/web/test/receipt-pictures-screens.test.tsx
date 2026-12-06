@@ -11,12 +11,15 @@ import { uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
 import { prepareImage } from '../src/features/attachments/image';
 import { cutStrip } from '../src/features/scan/keep-pictures-canvas';
+import { reviewFromScan } from '../src/features/scan/review';
+import type { KeepSummary } from '../src/features/scan/save';
 import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
 import { runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
 import type { PreparedPhoto } from '../src/features/scan/stitch/read-page';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { LinePeek, PEEK_HOLD_MS, type PeekTarget } from '../src/screens/receipt-pictures/LinePeek';
+import { KeepChoices } from '../src/screens/scan/ReviewSections';
 import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
@@ -350,5 +353,35 @@ describe('the review with the pictures of a device reading', () => {
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
     expect(await getDb().attachments.count()).toBe(0);
     expect(cut).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the review says it keeps', () => {
+  const state = () =>
+    reviewFromScan(gbpDraft(), [], { date: '2026-01-01', payerId: 'm1', currency: 'GBP' });
+  const summary = (over: Partial<KeepSummary>): KeepSummary => ({
+    strips: 1,
+    needed: 1,
+    allStrips: 1,
+    keptStrips: 1,
+    originals: 0,
+    fits: true,
+    cropped: true,
+    ...over,
+  });
+  const show = (keep: KeepSummary) =>
+    render(<KeepChoices state={state()} hasStrips keep={keep} originals={0} onChange={() => {}} />);
+
+  it('says how many of how many pictures are kept when the receipt is too long', () => {
+    show(summary({ strips: 5, needed: 7, allStrips: 9, keptStrips: 7 }));
+    expect(screen.getByTestId('scan-keep-partial')).toHaveTextContent(p.keep.partial(5, 7));
+    expect(screen.getByRole('status')).toHaveTextContent(/no peek/);
+    expect(screen.getByTestId('scan-keep-joined')).toHaveTextContent(p.keep.joined);
+  });
+
+  it('says nothing more when everything fits, one strip a picture', () => {
+    show(summary({ strips: 3, needed: 3, allStrips: 3, keptStrips: 3 }));
+    expect(screen.queryByTestId('scan-keep-partial')).toBeNull();
+    expect(screen.queryByTestId('scan-keep-joined')).toBeNull();
   });
 });

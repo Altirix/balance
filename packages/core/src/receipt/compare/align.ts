@@ -8,6 +8,11 @@ import type { CompareField, CompareRow, CompareTotalsField } from './types';
  * from four signals, never from the name alone: the price in minor units, a name similarity that
  * tolerates OCR noise, the tax code, and whether a coupon is present. Order counts, so two
  * identical lines of a receipt pair in order. Scores are in quarters, so all maths is integer.
+ *
+ * A price alone is not enough: many lines of a receipt cost the same. A pair whose names are far
+ * apart (under `NAME_FAR`) counts only when a neighbour pair agrees, the line just before or just
+ * after on both sides pairing with a name that is not far. So a name the reader garbled between
+ * two good lines still pairs, but two unrelated lines that happen to cost the same do not.
  */
 
 /** Lowest pair score (in quarters) that counts as the same line. */
@@ -53,10 +58,9 @@ export function nameSimilarity(a: string, b: string): number {
 
 const couponOf = (i: ScanDraftItem): number => i.coupon_minor ?? 0;
 
-/** Score of a pair of lines, in quarters. */
-function pairScore(a: ScanDraftItem, b: ScanDraftItem): number {
+/** Score of a pair of lines, in quarters, given the similarity `r` of their names. */
+function pairScore(a: ScanDraftItem, b: ScanDraftItem, r: number): number {
   let s = a.line_minor === b.line_minor ? PAIR_SCORE.samePrice : 0;
-  const r = nameSimilarity(a.name, b.name);
   if (r >= NAME_CLOSE) s += PAIR_SCORE.closeName;
   else if (r >= NAME_HALF) s += PAIR_SCORE.halfName;
   else if (r < NAME_FAR) s += PAIR_SCORE.farName;
@@ -85,8 +89,32 @@ export function alignLines(
 ): CompareRow[] {
   const n = as.length;
   const m = bs.length;
-  const score = (i: number, j: number): number =>
-    pairScore(as[i] as ScanDraftItem, bs[j] as ScanDraftItem);
+  // Score and name evidence of every pair, once.
+  const raw = new Int32Array(n * m);
+  const named = new Uint8Array(n * m);
+  for (let i = 0; i < n; i += 1) {
+    for (let j = 0; j < m; j += 1) {
+      const a = as[i] as ScanDraftItem;
+      const b = bs[j] as ScanDraftItem;
+      const r = nameSimilarity(a.name, b.name);
+      raw[i * m + j] = pairScore(a, b, r);
+      named[i * m + j] = r >= NAME_FAR ? 1 : 0;
+    }
+  }
+  /** A pair that counts on its own: enough score, and names that are not far apart. */
+  const solid = (i: number, j: number): boolean =>
+    i >= 0 &&
+    j >= 0 &&
+    i < n &&
+    j < m &&
+    (raw[i * m + j] ?? 0) >= MATCH_MIN &&
+    named[i * m + j] === 1;
+  /** The score of a pair, or below `MATCH_MIN` when it cannot pair (far names, no neighbour). */
+  const score = (i: number, j: number): number => {
+    const s = raw[i * m + j] ?? 0;
+    if (s < MATCH_MIN || named[i * m + j] === 1) return s;
+    return solid(i - 1, j - 1) || solid(i + 1, j + 1) ? s : -1;
+  };
   const w = m + 1;
   // best[i * w + j]: best total score of the first i lines of A against the first j of B.
   const best = new Int32Array((n + 1) * w);
