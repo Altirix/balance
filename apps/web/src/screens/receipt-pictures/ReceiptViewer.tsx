@@ -9,8 +9,9 @@ import {
   type PointerEvent,
 } from 'react';
 import type { StripPlacement } from '@balance/core';
+import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
-import { pictureBitmap } from '../../features/receipt-pictures/bitmap';
+import { holdPicture, pictureBitmap } from '../../features/receipt-pictures/bitmap';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 import {
   JOINED_WIDTH,
@@ -59,21 +60,6 @@ interface Props {
 const FOCUSABLE =
   'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"]), rect[tabindex="0"]';
 
-/** Object URL of a blob while it is shown. */
-function useObjectUrl(blob: Blob | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (blob === null || typeof URL.createObjectURL !== 'function') {
-      setUrl(null);
-      return;
-    }
-    const made = URL.createObjectURL(blob);
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
-  }, [blob]);
-  return url;
-}
-
 /** Natural size of a picture (from a decode), or null while unknown or not decodable. */
 function useSize(blob: Blob | null, known: { width: number; height: number } | null) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(known);
@@ -87,11 +73,14 @@ function useSize(blob: Blob | null, known: { width: number; height: number } | n
     setSize(null);
     if (blob === null) return;
     let live = true;
+    // Held only while the viewer shows it: closing the viewer lets the decode go.
+    const release = holdPicture(blob);
     void pictureBitmap(blob).then((b) => {
       if (live && b !== null) setSize({ width: b.width, height: b.height });
     });
     return () => {
       live = false;
+      release();
     };
   }, [blob, knownW, knownH]);
   return size;

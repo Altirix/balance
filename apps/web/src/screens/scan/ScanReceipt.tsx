@@ -48,7 +48,7 @@ import {
 import { runStitch } from '../../features/scan/stitch/run';
 import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
 import type { ScanPlaces } from '../../features/scan/places';
-import { pictureBitmap } from '../../features/receipt-pictures/bitmap';
+import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import {
   viewerProcessed,
   type ViewerPhoto,
@@ -124,8 +124,11 @@ function linesPrint(state: ReviewState): string {
   return JSON.stringify({ lines, tax, taxIncluded, taxGroups, service, tip, total });
 }
 
-/** A new reading of the photos: the lines are new, what the member typed about the expense stays. */
-function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
+/**
+ * A new reading of the photos: the lines are new, what the member typed about the expense stays,
+ * the whole "Paid by" setup included (several payers, their entry mode and amounts).
+ */
+export function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
   if (old === null) return made;
   return {
     ...made,
@@ -133,6 +136,7 @@ function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewSt
     date: old.date,
     categoryId: old.categoryId,
     payerId: old.payerId,
+    payers: old.payers,
   };
 }
 
@@ -156,13 +160,12 @@ function sentMaker(
     job ??= sentImages(files, limits);
     const upload = (await job).uploads[index];
     if (upload === undefined) return null;
-    const bitmap = await pictureBitmap(upload.blob);
-    if (bitmap === null) return null;
+    // The pipeline knows the size it made: no decode just to learn it.
     return {
-      picture: { image: upload.blob, width: bitmap.width, height: bitmap.height },
+      picture: { image: upload.blob, width: upload.width, height: upload.height },
       outline: null,
-      photoWidth: bitmap.width,
-      photoHeight: bitmap.height,
+      photoWidth: upload.width,
+      photoHeight: upload.height,
       steps: [],
     };
   };
@@ -255,6 +258,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const keepPrepared = useCallback((file: Blob, picture: PreparedPhoto) => {
     setPrepared((m) => new Map(m).set(file, picture));
   }, []);
+  // Their decodes stay for the peeks while the flow is open. A picture that is replaced, "Start
+  // over", and leaving the screen close them at once.
+  useHeldPictures([...prepared.values()].map((p) => p.image));
 
   // A draft that waits in the tab session is kept up to date while the member edits it.
   useEffect(() => {

@@ -16,6 +16,38 @@ describe('money input', () => {
     expect(cleanAmountText('-5')).toBe('-5');
   });
 
+  it('never drops a typed minus: a minus before the number is its sign, wherever the symbol is', () => {
+    expect(cleanAmountText('£-5')).toBe('-5');
+    expect(cleanAmountText('-£5')).toBe('-5');
+    expect(cleanAmountText('- £ 1.234,50')).toBe('-1234.50');
+    expect(cleanAmountText('-')).toBe('-');
+    // A minus inside or after the number is not a sign: it stays, and the text is not valid.
+    expect(cleanAmountText('5-')).toBe('5-');
+    expect(cleanAmountText('£5-3')).toBe('5-3');
+    // Typed one key at a time, the field keeps "5." and ".5" as typed.
+    expect(cleanAmountText('5.')).toBe('5.');
+    expect(cleanAmountText('.5')).toBe('.5');
+  });
+
+  it('says "negative" for an expense amount with a minus, so Refund is the only way to money back', () => {
+    expect(parseAmountText(cleanAmountText('£-5'), 'GBP')).toMatchObject({
+      ok: false,
+      error: 'negative',
+    });
+    expect(parseAmountText(cleanAmountText('5-'), 'GBP')).toMatchObject({
+      ok: false,
+      error: 'invalid',
+    });
+    // A receipt line takes a minus price: it is a discount line.
+    expect(parseAmountText(cleanAmountText('£-1.50'), 'GBP', { allowNegative: true })).toEqual({
+      ok: true,
+      amount: -150,
+    });
+    expect(
+      parseAmountText(cleanAmountText('5-'), 'GBP', { allowNegative: true }),
+    ).toMatchObject({ ok: false, error: 'invalid' });
+  });
+
   it('parses with core: integer minor units, no floats', () => {
     expect(parseAmountText('48', 'GBP')).toEqual({ ok: true, amount: 4800 });
     expect(parseAmountText('0.1', 'GBP')).toEqual({ ok: true, amount: 10 });

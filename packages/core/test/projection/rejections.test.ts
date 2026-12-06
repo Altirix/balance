@@ -1,4 +1,4 @@
-import type { StoredEvent } from '@balance/schema';
+import { categoryById, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   applyEvent,
@@ -102,6 +102,19 @@ describe('typed rejections', () => {
       body('expense.created', expensePayload(10, ana, [[ben, 10]])),
       'ENTITY_EXISTS',
     );
+  });
+
+  it('rejects a custom category with the ID of a default category (I25)', () => {
+    const { log } = richGroup();
+    const food = categoryById('food').entityId;
+    const err = expectRejected(
+      log,
+      food,
+      body('category.created', { name: 'My food', icon: 'paw' }),
+      'INVARIANT_VIOLATION',
+    );
+    expect(err.violations.map((v) => v.invariant)).toEqual(['I25']);
+    expect(log.state.categories[food]).toBeUndefined();
   });
 
   it('rejects a wrong entity_version', () => {

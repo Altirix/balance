@@ -184,9 +184,13 @@ describe('the peek handle of a line', () => {
     fireEvent.pointerUp(handle, { pointerType: 'touch' });
     fireEvent.click(handle);
     expect(screen.getByTestId('line-peek')).toHaveAttribute('data-open', 'pinned');
-    expect(handle).toHaveAttribute('aria-pressed', 'true');
+    expect(handle).toHaveAttribute('aria-expanded', 'true');
+    expect(handle).toHaveAttribute('aria-controls', screen.getByTestId('line-peek').id);
+    expect(handle).not.toHaveAttribute('aria-pressed');
     fireEvent.click(handle);
     expect(screen.queryByTestId('line-peek')).toBeNull();
+    expect(handle).toHaveAttribute('aria-expanded', 'false');
+    expect(handle).not.toHaveAttribute('aria-controls');
   });
 
   it('opens on hover with a mouse and closes when the pointer leaves', () => {

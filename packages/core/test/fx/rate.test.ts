@@ -100,6 +100,17 @@ describe('roundRate: 10 significant digits, half to even (section 4.2)', () => {
     expect(formatRate(roundRate(n, d))).toBe(out);
   });
 
+  // A round up to 10^10 needs no carry step: the trailing zeros are dropped all the same, so the
+  // stored rate is the canonical one.
+  it.each<[bigint, bigint, bigint, number]>([
+    [99999999995n, 10n ** 10n, 10n, 0],
+    [99999999995n, 10n ** 11n, 1n, 0],
+    [99999999995n, 10n ** 19n, 1n, 8],
+    [99999999995n, 10n, 1_000_000_000n, 0],
+  ])('rounds %s / %s up to a canonical power of ten', (n, d, mantissa, scale) => {
+    expect(roundRate(n, d)).toEqual({ mantissa, scale });
+  });
+
   it('rejects a ratio that is not positive or a result out of range', () => {
     expect(codeOf(() => roundRate(0n, 1n))).toBe('RATE_INVALID');
     expect(codeOf(() => roundRate(1n, -1n))).toBe('RATE_INVALID');
