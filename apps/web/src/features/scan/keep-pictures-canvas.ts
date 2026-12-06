@@ -1,3 +1,5 @@
+import { canvasPng, releaseCanvas } from './canvas';
+
 /*
  * Cuts the kept part out of one processed strip with a canvas (02 Architecture 9.6). The result
  * is a PNG in memory; the attachment pipeline then resizes it to the 1600 pixel rule, encodes it
@@ -24,12 +26,9 @@ export async function cutStrip(image: Blob, cut: CutRange): Promise<Blob> {
     const ctx = canvas.getContext('2d');
     if (ctx === null) throw new Error('no canvas');
     ctx.drawImage(bitmap, 0, top, bitmap.width, height, 0, 0, bitmap.width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (blob === null) throw new Error('no png');
-    return blob;
+    return await canvasPng(canvas);
   } finally {
     bitmap.close();
-    canvas.width = 0;
-    canvas.height = 0;
+    releaseCanvas(canvas);
   }
 }

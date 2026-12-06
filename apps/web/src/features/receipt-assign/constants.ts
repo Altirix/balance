@@ -18,5 +18,5 @@ export const ASSIGN_ROUTE_PATTERN = '/group/expenses/:expenseId/assign';
 
 /** Path of the assign screen of one expense. */
 export function assignPath(expenseId: string): string {
-  return `/group/expenses/${expenseId}/assign`;
+  return ASSIGN_ROUTE_PATTERN.replace(':expenseId', encodeURIComponent(expenseId));
 }

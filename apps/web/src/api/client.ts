@@ -115,7 +115,8 @@ export async function send(
     Accept: 'application/json',
     ...(options.token === undefined ? {} : authHeaders(options.token)),
   };
-  const init: RequestInit = { method: options.method ?? 'GET', headers };
+  // Group data never goes into the HTTP cache (02 Architecture 7.5).
+  const init: RequestInit = { method: options.method ?? 'GET', headers, cache: 'no-store' };
   if (options.signal) init.signal = options.signal;
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';

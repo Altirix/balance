@@ -19,7 +19,7 @@ import {
 import { createGroupLock, LockLostError, type LockMode } from './lock';
 import { forgetDeletedGroup } from '../group/deleted';
 import { recoverCredentials } from '../group/security';
-import { isWaiting, loadGroupOutbox } from './outbox';
+import { countWaiting, isWaiting, loadGroupOutbox } from './outbox';
 import { GroupGoneError, LogMismatchError, pullToHead, SeqGapError, type PullFn } from './pull';
 import type { AfterPullHook } from './rates';
 import {
@@ -266,8 +266,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   };
 
   const refreshWaiting = async () => {
-    const rows = await loadGroupOutbox(db, groupId);
-    patch({ waiting: rows.filter(isWaiting).length });
+    patch({ waiting: await countWaiting(db, groupId) });
   };
 
   /** Shows the clock notice once: not again after it was dismissed on this device. */
@@ -308,7 +307,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (group === undefined) return 'stopped';
     const token = group.token;
     grant = group.grant ?? null;
-    const waiting = (await loadGroupOutbox(db, groupId)).filter(isWaiting).length;
+    const waiting = await countWaiting(db, groupId);
     patch({ running: true, waiting, nextRetryAt: null });
     if (report && waiting > 0) setSyncing(true);
     try {
@@ -317,7 +316,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         const summary: PushSummary = {
           requests: 0,
           confirmed: 0,
-          conflicts: 0,
           rejected: 0,
           clockAhead: false,
         };

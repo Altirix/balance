@@ -78,6 +78,38 @@ describe('the reader of the device', () => {
     }
   });
 
+  it('does not fall back when the scan was cancelled while PaddleOCR started', async () => {
+    const controller = new AbortController();
+    const paddle = engine('paddle', () => {
+      controller.abort();
+      return Promise.reject(new OcrError('load'));
+    });
+    const tesseract = engine('tesseract', () => Promise.resolve(PAGE));
+    const reader = createDeviceReader({ plan: paddlePlan, paddle, tesseract, origin: ORIGIN });
+    await expect(
+      reader.engine.recognize(image, { signal: controller.signal }),
+    ).rejects.toMatchObject({ code: 'load' });
+    expect(reader.kind()).toBe('paddle');
+    expect(tesseract.recognize).not.toHaveBeenCalled();
+
+    // A download cancelled midway is not a failed download either.
+    const stop = new AbortController();
+    const downloading = createDeviceReader({
+      plan: paddlePlan,
+      origin: ORIGIN,
+      simd: true,
+      caches: cachesWith([]),
+      fetch: (() => {
+        stop.abort();
+        return Promise.reject(new DOMException('Aborted', 'AbortError'));
+      }) as unknown as typeof fetch,
+    });
+    await expect(downloading.download({ signal: stop.signal })).rejects.toMatchObject({
+      reason: 'aborted',
+    });
+    expect(downloading.kind()).toBe('paddle');
+  });
+
   it('offline before PaddleOCR was had, uses the Tesseract files that are on the device', async () => {
     const reader = createDeviceReader({
       plan: paddlePlan,

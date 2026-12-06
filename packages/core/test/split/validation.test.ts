@@ -14,14 +14,18 @@ import { equalSplit, exactSplit, mid, percentSplitOf, weightSplitOf } from './he
 
 const context = { memberIds: new Set(['A', 'B', 'C']) };
 
-function codeOf(fn: () => unknown): SplitErrorCode | undefined {
+function errorOf(fn: () => unknown): SplitError | undefined {
   try {
     fn();
   } catch (error) {
-    if (error instanceof SplitError) return error.code;
+    if (error instanceof SplitError) return error;
     throw error;
   }
   return undefined;
+}
+
+function codeOf(fn: () => unknown): SplitErrorCode | undefined {
+  return errorOf(fn)?.code;
 }
 
 const equalABC = equalSplit(['A', 'B', 'C']);
@@ -54,14 +58,7 @@ describe('common expense validation (section 2.3)', () => {
     expect(codeOf(() => computeShares(100, equalSplit(['A', 'Z']), context))).toBe(
       'UNKNOWN_MEMBER',
     );
-    let error: unknown;
-    try {
-      computeShares(100, equalSplit(['Z']), context);
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(SplitError);
-    expect((error as SplitError).memberId).toBe('Z');
+    expect(errorOf(() => computeShares(100, equalSplit(['Z']), context))?.memberId).toBe('Z');
   });
 
   it('rejects a repeated participant with DUPLICATE_MEMBER', () => {
@@ -132,13 +129,16 @@ describe('percent method', () => {
     expect(codeOf(() => computeShares(100, split, context))).toBe('PERCENT_SUM_MISMATCH');
   });
 
-  it('rejects values outside 0 to 10000 or not integers', () => {
+  it('rejects values outside 0 to 10000 or not integers, naming the member', () => {
     for (const bad of [-1, 10001, 12.5]) {
+      // B and C stay in range for every bad value except 10001, where A is checked first.
       const split = percentSplitOf([
         ['A', bad],
-        ['B', 10000 - bad],
+        ['B', 5000],
+        ['C', 5000 - bad],
       ]);
-      expect(codeOf(() => computeShares(100, split, context))).toBe('PERCENT_OUT_OF_RANGE');
+      const error = errorOf(() => computeShares(100, split, context));
+      expect([error?.code, error?.memberId]).toEqual(['PERCENT_OUT_OF_RANGE', 'A']);
     }
   });
 
@@ -202,6 +202,23 @@ describe('method dispatch', () => {
     };
     const item = { method: 'item', inputs: {} } as unknown as Split;
     expect(codeOf(() => computeShares(100, item, context, broken))).toBe('SHARES_SUM_MISMATCH');
+    const results: [ReturnType<SplitHandlerRegistry['item']>, SplitErrorCode][] = [
+      [[], 'NO_PARTICIPANTS'],
+      [[{ member_id: mid('A'), amount: 0 }], 'NO_PARTICIPANTS'],
+      [
+        [
+          { member_id: mid('A'), amount: 150 },
+          { member_id: mid('B'), amount: -50 },
+        ],
+        'SIGN_MISMATCH',
+      ],
+      [[{ member_id: mid('Z'), amount: 100 }], 'UNKNOWN_MEMBER'],
+      [[{ member_id: mid('A'), amount: 100.5 }], 'MONEY_NOT_INTEGER'],
+    ];
+    for (const [lines, code] of results) {
+      const registry: SplitHandlerRegistry = { ...SPLIT_HANDLERS, item: () => lines };
+      expect(codeOf(() => computeShares(100, item, context, registry))).toBe(code);
+    }
     const plugged: SplitHandlerRegistry = {
       ...SPLIT_HANDLERS,
       item: (total) => [{ member_id: mid('B'), amount: total }],

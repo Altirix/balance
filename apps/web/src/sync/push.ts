@@ -64,7 +64,6 @@ export interface PushSummary {
   /** Requests sent. */
   requests: number;
   confirmed: number;
-  conflicts: number;
   rejected: number;
   /** A confirmed event had a client time far ahead of the server clock. */
   clockAhead: boolean;
@@ -97,7 +96,6 @@ export async function pushOutbox(
   summary: PushSummary = {
     requests: 0,
     confirmed: 0,
-    conflicts: 0,
     rejected: 0,
     clockAhead: false,
   },
@@ -156,7 +154,6 @@ export async function pushOutbox(
 
     const tally = await applyPushResults(db, groupId, sentIds, outcome.results);
     summary.confirmed += tally.confirmed;
-    summary.conflicts += tally.conflicts;
     summary.rejected += tally.rejected;
     if (tally.clockAhead > 0) summary.clockAhead = true;
     if (tally.quota > 0) throw new PushQuotaError();

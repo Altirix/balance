@@ -347,6 +347,7 @@ describe('balances CSV', () => {
     log.add(left, 'member.archived', 'member', { reason: 'manual' });
     const rows = parseCsv(buildBalancesCsv(log.state).text);
     expect(rows.map((r) => r[0])).toEqual(['Member', 'Ana']);
+    expect(rows[1]?.slice(1)).toEqual(['0.00', 'GBP', 'Settled']);
   });
 });
 

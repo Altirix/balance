@@ -54,8 +54,8 @@ export interface KeepPlan {
 
 /**
  * The kept part of the strips. With `whole`, or with no totals found, every placed strip is kept
- * whole. Strips past `MAX_RECEIPT_PICTURES` are left out (the reader takes at most that many
- * photos on this path, so it does not happen in practice).
+ * whole. Strips past `MAX_RECEIPT_PICTURES` are left out, and so are the positions of their lines.
+ * This can happen: a stitched receipt may have up to `SCAN_MAX_PHOTOS` photos.
  */
 export function planKeptPictures(input: KeepInput): KeepPlan {
   const crop = input.whole

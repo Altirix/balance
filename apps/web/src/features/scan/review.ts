@@ -270,6 +270,20 @@ function amountText(minor: number | undefined, currency: string): string {
   return minor === undefined || minor === 0 ? '' : amountToInputText(minor, currency);
 }
 
+/** The text fields of a review line for one scan item. */
+export function scanLineFields(
+  item: ScanDraft['items'][number],
+  currency: string,
+): Pick<ReviewLine, 'name' | 'quantity' | 'price' | 'coupon' | 'taxCode'> {
+  return {
+    name: item.name,
+    quantity: item.quantity > 1 ? String(item.quantity) : '',
+    price: amountText(item.line_minor, currency),
+    coupon: amountText(item.coupon_minor, currency),
+    taxCode: item.tax_code ?? '',
+  };
+}
+
 /**
  * The review of a scan draft. Every scanned value becomes plain text in a field. A receipt
  * discount becomes a discount line. A warning with an index goes to its line.
@@ -300,11 +314,7 @@ export function reviewFromScan(
         ? [w.code as LineWarningCode]
         : [],
     );
-    line.name = item.name;
-    line.quantity = item.quantity > 1 ? String(item.quantity) : '';
-    line.price = item.line_minor === 0 ? '' : amountToInputText(item.line_minor, currency);
-    line.coupon = amountText(item.coupon_minor, currency);
-    line.taxCode = item.tax_code ?? '';
+    Object.assign(line, scanLineFields(item, currency));
     line.warnings = device?.checkItems.includes(i) ? [...own, 'item_check'] : own;
     line.scanIndex = i;
     const position = device?.positions?.[i] ?? null;

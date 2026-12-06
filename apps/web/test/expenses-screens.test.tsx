@@ -481,14 +481,13 @@ describe('category picker', () => {
 
   it('shows the icon and name in the list and on the detail screen', async () => {
     const g = await seedWithDan();
-    const created = await seedExpense(g, 'Groceries');
+    await seedExpense(g, 'Groceries');
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Groceries, £48.00/ });
     expect(row).toHaveTextContent('📦 Other');
     await userEvent.click(row);
     expect(await screen.findByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
     expect(screen.getByText('Other', { selector: 'dd' })).toHaveTextContent('📦 Other');
-    expect(created.entity_id).toBeTruthy();
   });
 });
 

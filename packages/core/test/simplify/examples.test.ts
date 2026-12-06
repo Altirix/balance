@@ -125,6 +125,17 @@ describe('edge cases', () => {
     settlesAll(b, transfers);
   });
 
+  it('exact ties in the subset search pick the lowest index (R2)', () => {
+    // {A, C} + {B, D, E, F} and {C, D, E} + {A, B, F} both reach k = 2. R2 picks the second.
+    const b = balancesOf({ A: 2, B: 1, C: -2, D: 1, E: 1, F: -3 });
+    expect(exactTransfers(b)).toEqual([
+      { from: 'C', to: 'D', amount: 1 },
+      { from: 'C', to: 'E', amount: 1 },
+      { from: 'F', to: 'A', amount: 2 },
+      { from: 'F', to: 'B', amount: 1 },
+    ]);
+  });
+
   it('greedy ties go to the lowest member ID', () => {
     const b = balancesOf({ D: -5, C: -5, B: 5, A: 5 });
     expect(greedyTransfers(b)).toEqual([

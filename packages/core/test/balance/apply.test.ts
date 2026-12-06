@@ -97,6 +97,11 @@ describe('checkOverpayment', () => {
       fromOverpays: false,
       toOverpaid: false,
     });
+    // Exactly what the payee is owed is not an over-payment for the payee.
+    expect(checkOverpayment(b, { from: 'B', to: 'A', amount: 1000 })).toEqual({
+      fromOverpays: true,
+      toOverpaid: false,
+    });
   });
 
   it('warns when the payer pays more than it owes, or the payee gets more than it is owed', () => {

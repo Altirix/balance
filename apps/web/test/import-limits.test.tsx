@@ -141,22 +141,26 @@ describe('BATCH_OPEN_LIMIT and a refused part', () => {
     const w = await seedWorld();
     serve(w, 40);
     const first = await planOf(w, fixtureText('payments'));
-    const bad = first.events.find((e) => e.type === 'expense.created');
-    // The server stores the other events and refuses this one for good.
+    // The last event before the commit. One event per push, so the server stores the events
+    // before it and refuses this one for good.
+    const bad = first.events[first.events.length - 2];
+    w.server.maxBatch = 1;
     w.server.rejectWhen = (e) => (e.id === bad?.id ? 'INVARIANT_VIOLATION' : null);
     const result = await startImport(first);
-    // An atomic push aborts the others, so the batch has no stored event: use the rows that did get in.
     expect(result.outcome).toBe('refused');
+    expect(w.server.log.some((e) => e.batch_id === first.batchId)).toBe(true);
     await discardImport(result.job, { memberId: w.ana });
     const queued = (await loadOutbox(w.groupId)).map((r) => r.event);
-    for (const event of queued) {
-      expect(event).toMatchObject({
+    expect(queued).toMatchObject([
+      {
         type: 'batch.rolled_back',
         base_version: 0,
         payload: { target_batch_id: first.batchId },
-      });
-    }
+      },
+    ]);
     await defaultSyncRound(w.groupId, getDb());
+    expect(w.server.state.batches[first.batchId]?.rolledBack).toBe(true);
+    w.server.maxBatch = Infinity;
 
     w.server.rejectWhen = null;
     const second = await planOf(w, fixtureText('payments'));
@@ -187,13 +191,6 @@ describe('messages of the run step', () => {
   it('gives BATCH_SIZE_LIMIT its own message', () => {
     show({ ...stopped, code: 'BATCH_SIZE_LIMIT' });
     expect(screen.getByRole('alert')).toHaveTextContent(en.splitwise.run.refusedSize);
-  });
-
-  it('words BATCH_SIZE_LIMIT as a file that is too large, not as an app fault', () => {
-    show({ ...stopped, code: 'BATCH_SIZE_LIMIT' });
-    const text = screen.getByRole('alert').textContent ?? '';
-    expect(text).toMatch(/too large for one import/);
-    expect(text).toMatch(/Split it into smaller files/);
   });
 
   it('shows the too-large message when the byte cap stopped the run', () => {

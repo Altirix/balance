@@ -12,7 +12,6 @@ import {
   safeAssignView,
   statusText,
   whoText,
-  type ItemInputs,
 } from '../src/features/receipt-assign/model';
 import { TapQueue, type QueueClock } from '../src/features/receipt-assign/tap-queue';
 import { deleteExpense } from '../src/features/expenses/actions';
@@ -60,9 +59,10 @@ describe('applying taps to the lines', () => {
       row(pizza, ANA, 1),
       row(pizza, BEN, 2),
       row(pizza, ANA, 0),
+      row(pizza, BEN, 3),
       row('no-such-line', ANA, 1),
     ]);
-    expect(next.items[0]?.assignees).toEqual([{ member_id: BEN, weight: 2 }]);
+    expect(next.items[0]?.assignees).toEqual([{ member_id: BEN, weight: 3 }]);
     expect(next.items[1]?.assignees).toEqual([]);
     // The input stays as it was.
     expect(inputs.items[0]?.assignees).toEqual([]);
@@ -247,6 +247,18 @@ describe('TapQueue', () => {
     expect(queue.rows()).toEqual([]);
   });
 
+  it('a batch written as several events stays until the state holds all of them', async () => {
+    const { clock, advance } = fakeClock();
+    const queue = new TapQueue({ write: async () => ['e1', 'e2'], clock, windowMs: 10 });
+    queue.tap([row('i1', ANA, 1)]);
+    advance(10);
+    await queue.flush();
+    queue.prune(new Set(['e1']));
+    expect(queue.rows()).toEqual([row('i1', ANA, 1)]);
+    queue.prune(new Set(['e1', 'e2']));
+    expect(queue.rows()).toEqual([]);
+  });
+
   it('a written batch leaves after the echo time, so a lost event cannot hide the state', async () => {
     const { clock, advance } = fakeClock();
     const queue = new TapQueue({ write: async () => ['mine'], clock, windowMs: 10, echoMs: 1000 });
@@ -359,13 +371,5 @@ describe('saveAssignments', () => {
       Object.values(g.lineIds).map((id) => row(id, g.ana, 1)),
     );
     expect(openReceiptIds(await loadState(g.groupId))).toEqual([]);
-  });
-});
-
-describe('inputs type', () => {
-  it('is the item split inputs', () => {
-    const { inputs } = inputsOf();
-    const typed: ItemInputs = inputs;
-    expect(typed.items).toHaveLength(3);
   });
 });

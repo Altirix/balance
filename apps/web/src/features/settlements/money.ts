@@ -1,7 +1,11 @@
-import { currencyExponent, formatMoney, money, MoneyError, parseMoney } from '@balance/core';
+import { currencyExponent, MoneyError, parseMoney } from '@balance/core';
 import { formatAmount } from '../currency/format';
 
-export { currencyPrefix as currencySymbol, formatAmount } from '../currency/format';
+export {
+  amountToInputText as amountFieldText,
+  currencyPrefix as currencySymbol,
+  formatAmount,
+} from '../currency/format';
 
 /** "+£45.00" or "-£30.00" for a balance. Zero has no sign. */
 export function formatSigned(minor: number, currency: string): string {
@@ -9,11 +13,6 @@ export function formatSigned(minor: number, currency: string): string {
   if (minor > 0) return `+${body}`;
   if (minor < 0) return `-${body}`;
   return body;
-}
-
-/** Plain decimal text for an amount field, for example "30.00". */
-export function amountFieldText(minor: number, currency: string): string {
-  return formatMoney(money(minor, currency));
 }
 
 /**
