@@ -84,7 +84,7 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 
 ### Good to know
 
-- **Receipt scanning** reads the photo on your own device and works in English only for now. The person who runs your server can turn on an optional server scan. It reads long receipts better and takes several photos of one receipt. It runs on their own GPU, or on the hosted Claude API of Anthropic. With the hosted choice the photos go to Anthropic, and the app says so before you send. You always choose it for each scan. Reading on your device is the default and keeps the photos on your phone.
+- **Receipt scanning** reads the photo on your own device and works in English only for now. The first scan downloads the reader, about 21 MB, once. On a phone a long receipt can take tens of seconds a photo. A weak phone uses a smaller, less exact reader (about 7 MB). The person who runs your server can turn on an optional server scan. It reads long receipts better and takes several photos of one receipt. It runs on their own GPU, or on the hosted Claude API of Anthropic. With the hosted choice the photos go to Anthropic, and the app says so before you send. You always choose it for each scan. Reading on your device is the default and keeps the photos on your phone.
 - **The Docker deploy files** have not been run by the project yet. They are checked and documented, but expect to fix small things on the first build. See [deploy/README.md](deploy/README.md).
 - **Not end-to-end encrypted.** The server holds the group data so that phones can sync. Members of a group and the person who runs the server can read it. [Privacy](docs/06-privacy.md) lists exactly what is stored.
 
@@ -178,7 +178,7 @@ Start at [docs/README.md](docs/README.md). The main documents:
 
 ## Tech stack
 
-TypeScript in a pnpm workspace. React and Vite for the installable web app. Dexie (IndexedDB) is the on-device store, and Tesseract.js (WebAssembly) reads receipts. Hono on Node is the API. PostgreSQL with Drizzle holds events, S3-compatible storage holds photos, and a small worker handles recurring bills and exchange rates. Caddy serves it all. Tests run on Vitest and Playwright.
+TypeScript in a pnpm workspace. React and Vite for the installable web app. Dexie (IndexedDB) is the on-device store, and PaddleOCR on ONNX Runtime Web (WebAssembly) reads receipts, with Tesseract.js as the fallback. Hono on Node is the API. PostgreSQL with Drizzle holds events, S3-compatible storage holds photos, and a small worker handles recurring bills and exchange rates. Caddy serves it all. Tests run on Vitest and Playwright.
 
 ## License
 

@@ -939,6 +939,17 @@ ANTHROPIC_API_KEY=your-key pnpm --filter @balance/eval claude-receipts
 
 Use `--dir` and `--truth` for another folder and truth file. Each photo must be at most 5 MB.
 
+## On-device reader files
+
+The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB) and `/ocr/7.0.0/` for Tesseract (about 7 MB). They are not in the service worker precache. A phone downloads one set at its first scan.
+
+| Fact | Detail |
+|---|---|
+| Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
+| Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
+| Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
+| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR, and the app falls back to Tesseract. |
+
 ## Same origin only
 
 The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.

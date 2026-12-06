@@ -1208,22 +1208,76 @@ Two readers make the same draft, so the review and assign screens are the same. 
 
 ### 13.1 On-device reader (D33)
 
-Tesseract compiled to WebAssembly runs in a web worker and finds text lines. `parseReceiptText` in core builds the draft ([04 Algorithms](04-algorithms.md) section 3.10). No request carries the photo. English only.
+The device reads the photo itself. No request carries the photo. English only. There are two readers behind one engine interface (`OcrEngine` in `features/scan/ocr/engine.ts`):
 
-The reader does more than find text. For a receipt with item codes it finds the paper in the photo and makes it straight. It removes pen strokes. It prepares the photo two ways, reads each, and lets the two readings vote on every line. The vote never invents a value: each value was read at least once. A device with 4 cores or fewer, or 4 GB of memory or less, reads once. See `SCAN_READINGS` and `readingCount` in `features/scan/`. A receipt with no item codes still goes through the plain parser.
+- **PaddleOCR** is the default (`SCAN_DEFAULT_ENGINE` in `features/scan/constants.ts`). It is the PP-OCRv4 mobile text detector and English line recogniser. ONNX Runtime Web (WebAssembly) runs them in a module worker. The detector finds text boxes. The recogniser reads a strip cut from each box. The boxes of one printed row are joined into one line along the row's slope.
+- **Tesseract** compiled to WebAssembly is the fallback. It runs in its own worker.
 
-The limits are real. A long, slanted, or pen-marked receipt still needs a check line by line. The review marks what the checks doubt. It cannot see an error that every reading shares.
+Both give the same OCR page, so the parsers of core are the same. Coded receipts use `readReceiptLayout`, `mergeReceiptPages` and `layoutScanDraft`. The rest use `parseReceiptText` ([04 Algorithms](04-algorithms.md) section 3.10).
+
+The pure parts of the PaddleOCR reader are in core, in `packages/core/src/receipt/ocr/`. They are the detector post-processing, the strip cut, the CTC decoding and the row join. Spaces are put back from the gaps between characters. `readOcrBoxes` runs the two models through a small runtime interface. The app's worker and the eval harness use the same code.
+
+#### Which reader, and the preparation
+
+`readerPlan` in `features/scan/readings.ts` picks the reader once per page. It is pure and tested.
+
+| Device | Reader |
+|---|---|
+| WebAssembly SIMD, more than 4 GB (or memory not given) | PaddleOCR, one reading per photo, detector input 1600 px |
+| WebAssembly SIMD, 3 or 4 GB | PaddleOCR, one reading, detector input 1280 px |
+| 2 GB or less (`SCAN_PADDLE_MIN_MEMORY_GB`), or no SIMD | Tesseract, with the readings of `readingCount` |
+
+A device with 4 cores or fewer still uses PaddleOCR. It runs one thread anyway (see Threads below). On the test receipt PaddleOCR left 2 money fixes, Tesseract 23.
+
+Both readers start from `prepareReceiptReadings` in core. It finds the paper, cuts it out, makes it straight and levels the rows. Tesseract then gets a light blur and a hard threshold. It reads up to three preparations that vote (`RECEIPT_READINGS`). PaddleOCR gets one grey picture with no threshold (`PADDLE_READING`). The threshold broke the print at the paper's left edge and on curled paper. This model was also trained on grey photos. A second PaddleOCR reading that votes made the result worse, so there is none.
+
+#### Fallback
+
+`device.ts` holds the reader of the page. It falls back to Tesseract for the rest of the page when PaddleOCR cannot start:
+
+- its files fail to download (network, status, or a wrong hash);
+- the device is offline, the PaddleOCR files were never downloaded, and the Tesseract files are on the device;
+- its worker or runtime does not load, or it runs out of memory. The same photo then goes to Tesseract at once.
+
+A timeout, a cancel or a photo with no text does not fall back. So a scan is never worse than with Tesseract alone. E2e spec 29 refuses every PaddleOCR file and checks that Tesseract reads the receipt.
+
+#### Files
+
+| Part | PaddleOCR | Tesseract |
+|---|---|---|
+| Folder | `/ocr/ppocrv4-en-1-ort1.31.1/` | `/ocr/7.0.0/` |
+| Files | `ort.wasm.bundle.min.mjs` (77 KB, ONNX Runtime with its loader inside), `ort-wasm-simd-threaded.wasm` (14.8 MB), `det.onnx` (2.4 MB), `rec-en.onnx` (3.9 MB) | `engine.js` (63 KB), `worker.min.js` (111 KB), a core `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB), `eng.traineddata.gz` (2.95 MB) |
+| First use | About 21 MB of files, about 10 MB on the wire: Caddy compresses the WebAssembly to about 3.8 MB with gzip. The model files go as they are; their weights barely pack. | About 7 MB |
+| From | `onnxruntime-web` 1.31.1 from npm. The models are in `apps/web/ocr-models/` (see below). | `tesseract.js`, `tesseract.js-core`, `@tesseract.js-data/eng` from npm |
+| Licence | ONNX Runtime: MIT. Models: Apache-2.0. See `apps/web/ocr-models/NOTICE.md`. | Apache-2.0 |
+| Cache | `balance-ocr-ppocrv4-en-1-ort1.31.1` | `balance-ocr-7.0.0` |
+
+The dictionary of the English recogniser is not a file. It is `EN_CHARSET` in core: 94 printable ASCII characters and two space classes.
+
+The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv4_det_infer.onnx`, `en_PP-OCRv4_rec.onnx`). `tests/eval/scripts/quantise-models.py` stores their weights as float16, with a cast back to float32 in front of each use. They compute in float32 and read the same as the originals, at half the bytes. Dynamic int8 copies were tried and lost most lines, so they are not shipped. The script needs Python. The build does not: it reads the files from the repository.
 
 | Part | Detail |
 |---|---|
-| Files | `/ocr/7.0.0/`: `engine.js` (63 KB loader), `worker.min.js` (111 KB), a core `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), `eng.traineddata.gz` (2.95 MB). About 7 MB on first use. |
-| Origin | All from the app origin. No CDN. |
-| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build and serves them in `vite dev`. The build stops if `tesseract.js` is not `OCR_VERSION` or a file misses its pinned SHA-256 in `OCR_FILES`. |
-| Load | Lazy. Not in the main bundle or the precache (`globIgnores: ['ocr/**']`). The first scan downloads into Cache Storage `balance-ocr-<version>` with progress. |
-| Integrity | `downloadReader` hashes each file and throws `integrity` before `cache.put` |
-| Offline | A `CacheFirst` route for the version folder. Later scans work offline. |
-| Worker | `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Ends after 30 s idle, on cancel, on a 2 minute timeout, and when the screen closes. |
-| Code | `features/scan/ocr/`: `constants.ts`, `assets.ts`, `prepare.ts` (grey, upscale), `engine.ts`, `run.ts`. A one photo scan reads once as before. When that page has `SCAN_STITCH_MIN_CODED_ROWS` coded rows, the photo is read again the better way. |
+| Origin | All from the app origin. No CDN. The worker reads the WebAssembly bytes itself and hands them to ONNX Runtime (`env.wasm.wasmBinary`), so the runtime makes no fetch. Its WebAssembly path is set to the app origin too. ONNX Runtime 1.31.1 has no CDN default; the built output scan in `tools/ci` names its one link text (a console warning) by file. |
+| Build | `apps/web/ocr-assets.ts` copies the files into the build and serves them in `vite dev`. The build stops if a package version is not the pinned one (`OCR_VERSION`, `PADDLE_RUNTIME_VERSION`) or a file misses its pinned SHA-256 (`OCR_FILES`, `PADDLE_FILES`). |
+| Load | Lazy. Not in the main bundle or the precache (`globIgnores: ['ocr/**']`). The first scan downloads the files of the reader in use into its Cache Storage with progress, and the capture screen says "Getting the reader ready, about N MB, once" with the real size of those files. |
+| Integrity | `downloadFileSet` hashes each file and throws `integrity` before `cache.put`. The PaddleOCR worker checks each file's hash again before it uses the bytes. |
+| Offline | A `CacheFirst` route for each version folder. Later scans work offline. |
+| Worker | PaddleOCR: a module worker of the app origin (`paddle.worker.ts`, 10 KB). One runtime and one pair of model sessions are made at the first photo and kept for the next ones. Each photo's pixels and tensors are released when its reading ends. Tesseract: `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Both end after 30 s idle, on cancel, on a 2 minute timeout per photo, and when the screen closes. |
+| CSP | Nothing new. `'wasm-unsafe-eval'` lets both compile WebAssembly; `worker-src 'self'` covers both workers. |
+| Threads | One thread. WebAssembly threads need cross-origin isolation (`Cross-Origin-Embedder-Policy` next to the existing `Cross-Origin-Opener-Policy`). It is not turned on (see the note below). With isolation the worker would use up to 4 threads (`paddleThreads`). |
+| Code | `features/scan/ocr/`: `constants.ts`, `paddle-constants.ts`, `assets.ts`, `device.ts` (plan and fallback), `engine.ts` (Tesseract), `paddle-engine.ts`, `paddle-worker-core.ts`, `paddle.worker.ts`, `prepare.ts`, `run.ts`. |
+
+#### Limits
+
+- Speed. A 4 core cloud machine ran single thread WebAssembly. PaddleOCR took about 10 to 13 s per photo of a long receipt, Tesseract about 2 s. A phone core is often 1.5 to 3 times slower. So a phone may take 15 to 40 s per photo. No phone was measured.
+- Memory. One reading peaks at a few hundred MB in the worker. Not measured on a phone.
+- Accuracy was measured on one receipt from one shop (`tests/eval/results/ocr-bakeoff.md`). Both readers still miss the last two lines of that receipt, on curled paper.
+- A long, slanted, or pen-marked receipt still needs a check line by line. The review marks what the checks doubt. It cannot see an error that every reading shares.
+
+#### The prepared picture
+
+A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnDevice` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps (`preparationSteps`) and the engine. It also gets the paper outline on the photo (`paperOutline`). Nothing is made when no callback is given, and nothing is stored. `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan, or one for the server reader. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
 
 #### Several photos of one receipt
 
@@ -1232,7 +1286,7 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Part | Detail |
 |---|---|
 | Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or "Add another photo" in the review, run the stitch. The guided camera of 13.3 hands its photos to the same entry. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
-| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` (one picture for each reading), the reader (PSM 6) and `readReceiptLayout` for each picture, then `fuseReadings`. Progress still reads "Reading photo 3 of 7". If the first reading fails, the photo fails. A later reading that fails is left out. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
+| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` (one grey picture for PaddleOCR; one picture for each reading for Tesseract), the reader and `readReceiptLayout` for each picture, then `fuseReadings`. Progress still reads "Reading photo 3 of 7". If the first reading fails, the photo fails. A later reading that fails is left out. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
 | Keep | Each photo keeps only the text lines of its first reading and its fused layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
 | Bad photo | A photo that fails (no text, memory, timeout) is reported with its number and skipped. A reader that cannot be had ends the run. |
 | Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |

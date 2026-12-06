@@ -39,7 +39,11 @@ export interface OrtLike {
   readonly InferenceSession: {
     create(model: Uint8Array, options?: Record<string, unknown>): Promise<OrtSessionLike>;
   };
-  readonly Tensor: new (type: 'float32', data: Float32Array, dims: readonly number[]) => OrtTensorLike;
+  readonly Tensor: new (
+    type: 'float32',
+    data: Float32Array,
+    dims: readonly number[],
+  ) => OrtTensorLike;
 }
 export interface OrtSessionLike extends OcrModelSession {
   release(): Promise<void>;
@@ -124,8 +128,7 @@ export function createPaddleWorker(
   deps: PaddleWorkerDeps = {},
 ): { handle(message: PaddleToWorker): Promise<void> } {
   const importRuntime =
-    deps.importRuntime ??
-    ((url: string) => import(/* @vite-ignore */ url) as Promise<OrtLike>);
+    deps.importRuntime ?? ((url: string) => import(/* @vite-ignore */ url) as Promise<OrtLike>);
   const readFile = deps.readFile ?? readFileDefault;
   const decode = deps.decode ?? decodeDefault;
   const digest = deps.digest ?? digestDefault;

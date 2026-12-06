@@ -11,11 +11,14 @@
  *
  * A run is one or more readings joined by `+`; the readings of a photo are parsed one by one
  * and voted by `fuseReadings`, then the photos are merged. A reading is `engine:input`, with an
- * optional `/seg` (hand the reader's segments to the layout reader as they are, instead of
- * joining the segments of a row first). Engines: `tesseract` (the app's reader), and the ONNX
- * model pairs of paddle-engine.ts (`v3-en`, `v4-en`, `v5-mobile`). Inputs: `straight1..3` (the
- * app's preparations, `RECEIPT_READINGS`), `raw` (the upright photo in colour), `grey` (the
- * photo in grey). Runs are split on `;`.
+ * optional `@N` (detector side in px) and an optional `/seg` (hand the reader's segments to the
+ * layout reader as they are, instead of joining the segments of a row first). Engines:
+ * `tesseract`, and the ONNX model pairs of paddle-engine.ts (`v3-en`, `v4-en`, `v4-en-fp16`
+ * (the app's files), `v4-en-int8`, `v5-mobile`). Inputs: `straight1..3` (Tesseract's
+ * preparations, `RECEIPT_READINGS`), `soft` (the app's PaddleOCR preparation, `PADDLE_READING`),
+ * `soft-flat`, `soft-w1200`, `soft-native`, `soft-t200` (variants of it), `raw` (the upright
+ * photo in colour), `grey` (the photo in grey). Runs are split on `;`. The reading code is
+ * core's (`readOcrBoxes`), the same as the app's worker.
  *
  * Skips with code 0 when the photo folder, the browser, or the optional packages are absent.
  */
@@ -210,7 +213,8 @@ async function main(): Promise<void> {
     for (const photo of decoded) {
       const t = Date.now();
       images.push(
-        prepareReceiptReadings(photo.rgba, photo.width, photo.height, [reading]).images[0] as GreyImage,
+        prepareReceiptReadings(photo.rgba, photo.width, photo.height, [reading])
+          .images[0] as GreyImage,
       );
       ms.push(Date.now() - t);
     }
@@ -222,7 +226,8 @@ async function main(): Promise<void> {
   const inputPicture = (i: number, input: string): OcrPicture => {
     const photo = decoded[i] as (typeof decoded)[number];
     if (input === 'raw') return rgbFromRgba(photo.rgba, photo.width, photo.height);
-    if (input === 'grey') return pictureFromGrey(greyFromRgba(photo.rgba, photo.width, photo.height));
+    if (input === 'grey')
+      return pictureFromGrey(greyFromRgba(photo.rgba, photo.width, photo.height));
     return pictureFromGrey(preparedFor(input)[i] as GreyImage);
   };
 
@@ -299,7 +304,9 @@ async function main(): Promise<void> {
         boxes.push(
           await reader.read(
             pic,
-            (r.detLimit ?? detLimit) === undefined ? {} : { detLimit: Number(r.detLimit ?? detLimit) },
+            (r.detLimit ?? detLimit) === undefined
+              ? {}
+              : { detLimit: Number(r.detLimit ?? detLimit) },
           ),
         );
         ms.push(Date.now() - t + prepTime(r.input, i));
@@ -352,7 +359,9 @@ async function main(): Promise<void> {
         }
         const res =
           reading.grouping === 'segments'
-            ? (cache.get(`${reading.engine}:${reading.input}${reading.detLimit === undefined ? '' : `@${reading.detLimit}`}/seg`) ?? base)
+            ? (cache.get(
+                `${reading.engine}:${reading.input}${reading.detLimit === undefined ? '' : `@${reading.detLimit}`}/seg`,
+              ) ?? base)
             : base;
         results.push(res);
       }

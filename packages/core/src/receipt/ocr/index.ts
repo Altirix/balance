@@ -18,14 +18,7 @@ export {
   type DetectedBox,
 } from './detect';
 export { pictureFromGrey, rgbFromRgba, sampleBilinear, type OcrPicture } from './picture';
-export {
-  EN_CHARSET,
-  charsetOf,
-  ctcDecode,
-  cutStrip,
-  spaceByGaps,
-  type CtcText,
-} from './recognise';
+export { EN_CHARSET, charsetOf, ctcDecode, cutStrip, spaceByGaps, type CtcText } from './recognise';
 export { groupRows, toOcrPage, type OcrGrouping, type ReadBox } from './rows';
 export {
   OCR_READ_DEFAULTS,

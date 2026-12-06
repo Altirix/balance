@@ -2,8 +2,9 @@
 
 Date: 2026-12-05. One receipt: 7 photos of one long UK warehouse receipt, scored against
 `packages/core/test/receipt/fixtures/uk-warehouse.truth.json` (56 lines: 45 items and 11
-coupons). Script: `pnpm --filter @balance/eval ocr-bakeoff`. Unit tests of the adapter:
-`tests/eval/test/ocr-boxes.test.ts`.
+coupons). Script: `pnpm --filter @balance/eval ocr-bakeoff`. The pipeline is now in core
+(`packages/core/src/receipt/ocr/`, tests in `packages/core/test/receipt/ocr-reader.test.ts`),
+shared by the app and this harness. Date of the sections "Shipped" and later: 2026-12-06.
 
 ## Method
 
@@ -143,7 +144,7 @@ was about 1.5x slower.
 Peak memory (max RSS of the Node process, with all 7 decoded photos held): about 0.9 GB for
 one ONNX engine, 2.4 to 2.9 GB with several engines loaded. Not a clean per engine figure.
 
-## Cost to ship (not done; estimates)
+## Cost to ship (estimates before shipping)
 
 | item           | Tesseract today                                  | PP-OCRv4 (v4-en)                                                                                            | PP-OCRv5 mobile                         |
 | -------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------- |
@@ -172,7 +173,70 @@ one ONNX engine, 2.4 to 2.9 GB with several engines loaded. Not a clean per engi
 - Times are from a noisy shared VM and from WASM in Node, not from a phone browser.
 - The DB post-processing is a simple reimplementation (no polygon offset library); a fuller
   PaddleOCR pipeline may read slightly differently.
-- int8 or fp16 models (about half the bytes and faster), PP-OCRv6 (only in `.rten` form on npm)
-  and the vision language models were not tried.
+- PP-OCRv6 (only in `.rten` form on npm) and the vision language models were not tried.
 - The Tesseract numbers here (45/56 found, 42 prices, 23 money fixes for one reading) are from
   this run of the current code; they differ a little from earlier notes.
+
+## Shipped: v4-en with fp16 weights
+
+The app ships `v4-en` (D33, 02 Architecture 13.1). These runs use the core pipeline, so they
+check that the move to core kept the scores: `v4-en:straight1` is still 54/56 with 2 money
+fixes.
+
+### Preparation for PaddleOCR (native)
+
+`soft` is `PADDLE_READING`: the app's straightened grey picture with the rows levelled, no blur
+and no threshold. `soft-flat` skips the contrast stretch, `soft-w1200` is 1200 px wide,
+`soft-native` keeps the photo's width, `soft-t200` adds a threshold at 200. `@N` is the detector side in px.
+
+| run                    | found | money fixes | note                    |
+| ---------------------- | ----- | ----------- | ----------------------- |
+| v4-en:straight1        | 54/56 | 2           | 3 wrong codes           |
+| **v4-en:soft**         | 54/56 | **2**       | 1 wrong code; shipped   |
+| v4-en:soft-flat        | 54/56 | 3           |                         |
+| v4-en:soft-w1200       | 54/56 | 2           | larger picture, no gain |
+| v4-en:soft-native      | 53/56 | 4           |                         |
+| v4-en:soft-t200        | 54/56 | 2           |                         |
+| v4-en:raw              | 54/56 | 4           |                         |
+| v4-en:grey             | 54/56 | 3           |                         |
+| v4-en:soft@960         | 53/56 | 8           |                         |
+| v4-en:soft@1280        | 54/56 | 3           | low memory plan         |
+| v4-en:soft@2048        | 54/56 | 3           |                         |
+| v4-en:straight1 + soft | 54/56 | 4           | fused: worse            |
+| tesseract:straight1    | 45/56 | 23          | unchanged by this work  |
+
+Tesseract's preparations are unchanged (`RECEIPT_READINGS`); a core test checks it.
+
+### Smaller models (native)
+
+Made by `tests/eval/scripts/quantise-models.py` (Python, `onnx` 1.23.2, `onnxruntime` 1.32.0)
+from the `paddle-ocr-onnx-models` 0.2.0 files. The output is the same bytes on each run.
+
+| model                            | bytes   | found | money fixes    |
+| -------------------------------- | ------- | ----- | -------------- |
+| v4-en fp32                       | 12.4 MB | 54/56 | 2              |
+| **v4-en fp16 weights** (shipped) | 6.3 MB  | 54/56 | 2 (same draft) |
+| v4-en int8, dynamic              | 3.4 MB  | 20/56 | 68             |
+| fp16 detector, int8 recogniser   | 4.5 MB  | 21/56 | 72             |
+
+fp16 here means float16 storage with a cast to float32 in front of each use; the compute stays
+float32. Dynamic int8 breaks the recogniser. Static int8 needs calibration photos and was not
+tried.
+
+### Speed in WebAssembly, shipped files (onnxruntime-web 1.31.1 in Node, one thread)
+
+| run                 | s/photo |
+| ------------------- | ------- |
+| tesseract:straight1 | 1.8     |
+| v4-en:straight1     | 13.5    |
+| v4-en:soft (fp32)   | 13.3    |
+| v4-en-fp16:soft     | 9.8     |
+
+Same noisy VM, one run. The fp16 file loads and runs at least as fast as fp32 here. The
+detector is about 1.4 to 1.8 s of each photo.
+
+### Threads
+
+Not shipped. A trial run of the e2e specs with `Cross-Origin-Embedder-Policy: require-corp`
+did not finish spec 29 in over 3 minutes (about 9 s with one thread), so the app runs one
+thread and the header stays off.
