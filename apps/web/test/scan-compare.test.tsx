@@ -392,13 +392,15 @@ describe('the compare view', () => {
     expect(screen.getByLabelText(r.description)).toHaveValue('Tea shop');
   });
 
-  it('leaves the review untouched on Back', async () => {
+  it('leaves the lines untouched on Back, and the marks still show on the review', async () => {
     await openCompareView();
     await userEvent.click(screen.getByRole('button', { name: c.view.useAllServer }));
     await userEvent.click(screen.getByRole('button', { name: c.view.backButton }));
     await review();
     expect(linePrices()).toEqual(['5.00', '2.00']);
-    expect(screen.queryByTestId('compare-summary')).toBeNull();
+    // The lines got their rows when the second reading came in, not only on "Use this result".
+    expect(screen.getByTestId('compare-count')).toHaveAttribute('data-count', '2');
+    expect(document.querySelectorAll('.scan-line[data-mark="open"]').length).toBeGreaterThan(0);
   });
 
   it('asks before it replaces lines the member edited by hand', async () => {
