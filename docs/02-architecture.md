@@ -1298,6 +1298,7 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Bad photo | A photo that fails (no text, memory, timeout) is reported with its number and skipped. A reader that cannot be had ends the run. |
 | Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
 | Review | `ReviewState.merge` holds the photo count, the unreadable photos, and the merge messages as text. The review shows "7 photos, 45 items" and each message at the top. The draft store keeps this text. It never keeps a photo. |
+| Duplicates | The review marks a run of two or more lines that reads the same as an earlier run, line for line ([04 Algorithms](04-algorithms.md) section 3.14). It says which lines, and shows the printed total and item count now and without the copy. "Remove the duplicates" removes the copy in one tap. Nothing is removed without the tap. One line bought twice is not marked. It works the same for gallery photos and the server reading: it looks only at the lines. Code: `features/scan/duplicates.ts`, `screens/scan/DuplicateRuns.tsx`. |
 | Change | Add, retake, and remove run the join again and replace the lines. When the member edited the lines, the screen asks first. The description, date, category, and payer stay. Cancel or a failure goes back to the review as it was. |
 | Server | The server reader takes up to `max_photos` of `/scan/status` in one job and returns one draft. That is 1 for the local runtime by default and up to 12 for the hosted provider. The capture view says how many. The photos are not merged on the device first. |
 | Code | `features/scan/stitch/`: `photos.ts` (the list), `read-page.ts` (one photo), `run.ts` (the run and `assembleStitch`). `screens/scan/`: `PhotosPanel.tsx`, `MergeSummary.tsx`, `usePhotoThumbs.ts`. |
@@ -1421,47 +1422,59 @@ Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03
 
 ### 13.3 Guided camera
 
-"Scan with camera" on the capture view opens a guided scanner inside the app. It helps the member take sharp, flat, overlapping photos of a long receipt. It then hands them to the reader of 13.1 as ordinary photos. Device path only.
+"Scan with camera" on the capture view opens a guided scanner inside the app. It helps the member capture a long receipt in sharp, overlapping pieces. It then hands them to the reader of 13.1 as ordinary photos. Device path only.
+
+There are two ways to capture. A sweep is the main one, for a long receipt. Photos, one at a time, are the other, for a short receipt or a slow phone.
 
 ```mermaid
 flowchart TD
   A["Scan with camera"] --> B{"Camera opens?"}
   B -->|"No: missing, refused, or failed"| F["Message, and the photo inputs as before"]
   B -->|"Yes"| L["Live view, paper outline, guidance"]
-  L -->|"Good for a moment"| P1["Photo 1"]
+  L -->|"Sweep: Start"| W["Move down without stopping. The sharpest frame of each stretch is kept"]
+  W -->|"Done, paper gone, or still at the end"| C["Core chooses the fewest frames that cover the receipt"]
+  W -->|"Too few looks a second"| L2["Photos, with a note why"]
+  L -->|"Photos"| P1["Photo 1: good enough for a moment, or the sharpest after a short wait"]
   P1 --> M["Member moves down the receipt"]
-  M -->|"About a third still in view"| PN["Next photo"]
-  M -->|"Too far"| U["Go back up a little"]
+  M -->|"About a third still in view"| PN["Next photo, no wait for stillness"]
+  M -->|"Place lost"| U["Go back to the last line in the strip"]
   U --> M
-  PN --> M
   PN -->|"Done"| R["Check: joined preview, retake, remove"]
+  C --> R
   R -->|"Read the receipt"| S["Stitch of 13.1, one photo at a time"]
 ```
 
 | Part | Detail |
 |---|---|
-| Camera | `getUserMedia` with the back camera (`facingMode: environment`), asking for 3840 by 2160. A browser gives the nearest size it can. Then a plainer request, then any camera. |
-| Stills | `ImageCapture.takePhoto` where the browser has it. Else `ImageCapture.grabFrame`. Else the video drawn on a canvas, as on iOS Safari. |
-| Looks | About 8 times a second the app draws the video 320 pixels wide and reads the pixels. Core says what it sees. Sharpness uses a full size square from the middle. |
+| Camera | `getUserMedia` with the back camera (`facingMode: environment`), asking for 3840 by 2160. A browser gives the nearest size it can. Then a plainer request, then any camera. Continuous focus where the camera offers it. The size the camera really gives is read from the video and the track settings. |
+| Resolution | The reader makes the paper 900 pixels wide (`STRAIGHT_PAPER_WIDTH`). The paper fills about seven tenths of the picture width. A portrait 1080 pixel stream gives about 750 pixels across the paper, so the reader enlarges it a little. A 2160 pixel stream gives about 1500, which is plenty. Below 960 pixels across (`MIN_STREAM_WIDTH`) the screen asks the member to hold the phone closer. |
+| Stills | Photos: `ImageCapture.takePhoto` where the browser has it. Else `ImageCapture.grabFrame`. Else the video drawn on a canvas, as on iOS Safari. Sweep frames and the sharpest recent look are copied from the video at full size (`createImageBitmap`), then made JPEG files. |
+| Looks | The app reads the video 320 pixels wide on each new video frame (`requestVideoFrameCallback`), at most about 20 a second in a sweep and 8 in photos. Where the browser has no frame callback, a timer does it. Core says what it sees. Sharpness uses a full size square from the middle, where the print is. |
 | Paper | `findPaperEdges` of the reader finds the two edges. The outline is drawn as SVG over the video. Fill, tilt, and turn come from the edges. |
 | Guidance | In order: too dark, no paper, something covers it, glare, move closer, move back, turn the phone, hold it flat, hold still, not sharp. The text is in a live region. |
-| First photo | Taken by itself when the picture is good for half a second. |
-| Next photos | A row profile of the paper is kept for each photo. Its best match with the live view gives the travel down the receipt. A photo is taken near 30 percent overlap. Under 15 percent the guidance says "You moved too far. Go back up a little". |
-| Control | The shutter button always works. Auto capture can be turned off. A light button shows when the camera has a torch. Done ends the capture. The end of a receipt is not detected. |
-| Check | The small pictures sit one under another by the measured travel, with no blending. Each photo can be retaken or removed. The reader reads the separate photos, never the joined picture. |
+| Sweep | After Start, every look is scored: sharpness, framing, and the travel from the look before. The sharpest frame of each fifth of a picture height of travel is kept as a JPEG. The others are let go at once. At most 30 frames are kept: past that, the frame whose loss leaves the smallest gap goes. When a look cannot be matched to the one before, the sweep says "Keep going" and keeps one frame every 0.6 seconds instead. The sweep ends on Done, a second with no paper, or 3 seconds still after a picture height of travel. Core then chooses the fewest kept frames that cover the travel with about 35 percent overlap, sharp ones first. Frames of unsure travel are all kept. The chosen frames go on like photos. |
+| Pace | Over the last second: faster than 0.45 picture heights a second, or most looks blurred against the sweep's own sharp ones, says "A little slower". |
+| Slow phone | Under 4 looks a second (`SWEEP_MIN_FPS`) after 1.5 seconds, the sweep cannot follow the travel. The camera goes to photos and says why. |
+| First photo | The tolerant trigger (below) takes it. A ring fills on the way to it. |
+| Trigger | Sharpness and steadiness are judged against the session's own recent looks, not fixed numbers. A photo comes when most looks of the last half second are good. After 1.5 seconds on paper the bar comes down step by step. At 3 seconds the sharpest look of the last 1.5 seconds is taken whatever it is. So a photo always comes while paper is in view. |
+| Next photos | A row profile of the paper is kept for each photo. Its best match with the live view gives the travel down the receipt. A photo is taken near 30 percent overlap as soon as a look is good enough, with no wait for stillness. Under 15 percent the guidance says "Lost my place. Go back to the last line you see in the strip" and shows the last photo. No photo is taken blindly. After 2.5 seconds lost on paper, one photo is taken and marked "placed by reading": the merge places it by its lines. |
+| Control | The shutter button always shows in photos and always works. Auto capture can be turned off. A light button shows when the camera has a torch. Done ends the capture. A vibration and a short white flash mark each photo. With reduced motion the flash does not show. |
+| Details | A "Details" button, off by default, shows the live numbers: looks a second, stream and analysis size, focus, sharpness, its baseline and the bar, motion and its bar, the relaxation step, what held the last look back, and the sweep's kept and dropped frames, travel, speed, and sharpness range. "Copy numbers" copies a short text of the ranges of these numbers over the session to the clipboard. It holds no picture and no text from the receipt. Nothing is sent anywhere. |
+| Check | The small pictures sit one under another by the measured travel, with no blending. Each photo can be retaken or removed. A retake always uses a photo. The reader reads the separate photos, never the joined picture. |
 | Hand over | "Read the receipt" turns the stills into files. They go to the same entry as photos from the gallery. One photo reads the single photo way. Up to `SCAN_MAX_PHOTOS`. |
-| Off | The tracks stop on Done, cancel, leaving the route, a hidden tab, and unmount. No look runs while the tab is hidden. |
+| Off | The tracks stop on Done, cancel, leaving the route, a hidden tab, and unmount. No look runs while the tab is hidden. Every kept frame is let go when the sweep ends or stops. |
 | Privacy | The pictures stay in memory on the device. Nothing is sent or stored. The stills go with the photo list when the screen closes. |
-| Headers | `Permissions-Policy` allows `camera=(self)` in `config/security-headers.caddy`. Microphone and the other features stay off. The video needs no CSP change: a stream is not a fetch. |
-| Code | Core `receipt/capture/`: `frame.ts`, `travel.ts`, `analyze.ts`, `guide.ts`, `layout.ts`, and `config.ts` with every threshold. App `features/scan/camera/` and `screens/scan/CameraView.tsx`, `CameraReview.tsx`. |
+| Headers | `Permissions-Policy` allows `camera=(self)` in `config/security-headers.caddy`. Microphone and the other features stay off. The video needs no CSP change: a stream is not a fetch. The ring and outline use SVG attributes, not inline styles. |
+| Code | Core `receipt/capture/`: `frame.ts`, `travel.ts`, `analyze.ts`, `guide.ts`, `trigger.ts`, `sweep.ts`, `diagnostics.ts`, `layout.ts`, and `config.ts` with every threshold and why. App `features/scan/camera/` and `screens/scan/CameraView.tsx`, `CameraReview.tsx`. |
 
 Browser support and limits:
 
 - Chrome on Android has `ImageCapture` and often a torch. Stills there are full camera photos.
 - iOS Safari has no `ImageCapture` and no torch control. Stills are video frames, often 1920 by 1080 or less.
 - A browser with no `getUserMedia`, or a page that is not secure, shows a message and the photo inputs.
-- The thresholds are guesses. They were set on drawn pictures and a fake camera, not on phones. They are named constants in one file, ready to tune.
-- Moving closer or further between photos changes the scale, which the travel match does not model.
+- The thresholds were set on drawn pictures, made up numbers, and a fake camera, not on phones. They are named constants in one file, each with a note on how it was chosen. "Copy numbers" from a phone is the way to tune them.
+- Moving closer or further during a capture changes the scale, which the travel match does not model.
+- A video file from the gallery is not read. Reading one would need the video seeked frame by frame, or WebCodecs where the browser has it. A minute of 4K video is a few hundred megabytes to decode. The sweep gives the same frames live with less memory.
 
 ### 13.4 Compare of the two readings
 

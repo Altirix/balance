@@ -23,12 +23,16 @@ export interface RgbaPicture {
  * (then it is read whole, as before). `force` skips the digital test: the one picture of a slid
  * PDF is a receipt drawn by a computer even when its background is not plain white.
  */
-export function tallPictureStrips(picture: RgbaPicture, force = false): TallStrip[] | null {
+export function tallPictureStrips(
+  picture: RgbaPicture,
+  force = false,
+  aspect = TALL_STRIP_ASPECT,
+): TallStrip[] | null {
   const { rgba, width, height } = picture;
   if (!(width > 0 && height > TALL_PICTURE_ASPECT * width)) return null;
   if (!force && !looksDigital(rgba, width, height)) return null;
   const grey = digitalGrey(rgba, width, height, null);
-  const most = Math.max(width * TALL_STRIP_ASPECT, (height / TALL_MAX_STRIPS) * 1.1);
+  const most = Math.max(width * aspect, (height / TALL_MAX_STRIPS) * 1.1);
   const strips = blankStrips(grey, most);
   return strips.length > 1 ? strips : null;
 }

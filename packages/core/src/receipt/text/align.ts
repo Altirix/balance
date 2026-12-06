@@ -1,7 +1,7 @@
 import { LINE_MATCH_MIN } from './similarity';
 
 /*
- * The sequence alignment of the page merge (04 Algorithms 3.10). The merge keeps one list of
+ * The sequence alignment of the page merge (04 Algorithms 3.14). The merge keeps one list of
  * receipt lines, the consensus, each with the readings that the photos gave of it. A photo is
  * placed on the consensus by an alignment of its lines with the consensus lines: a matched pair
  * scores how alike the two lines are, a line that one side has inside the shared part costs

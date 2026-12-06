@@ -3,7 +3,7 @@ import { parseAmountText } from '../expenses/money-input';
 import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState } from './review';
 
 /*
- * The duplicate check of the review (02 Architecture 13.7, 04 Algorithms 3.13). A long receipt
+ * The duplicate check of the review (02 Architecture 13.1, 04 Algorithms 3.14). A long receipt
  * read from several photos can list a stretch of lines twice. Core finds runs of two or more
  * lines that repeat an earlier run line for line (`findRepeatedRuns`); one repeated line is not
  * marked, as the same item is often bought twice. The review marks each copy and offers to

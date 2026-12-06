@@ -47,7 +47,7 @@ import {
 } from './source';
 
 /*
- * The live loop of the receipt camera (02 Architecture 13.3 and 13.4). On each new video frame
+ * The live loop of the receipt camera (02 Architecture 13.3). On each new video frame
  * (or a few times a second where the browser does not say when one comes) it reads a small
  * picture and asks core what it sees.
  *

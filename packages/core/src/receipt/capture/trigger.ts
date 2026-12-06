@@ -1,5 +1,5 @@
 /*
- * The tolerant trigger of the receipt camera (02 Architecture 13.3, 04 Algorithms 3.14). Pure: a
+ * The tolerant trigger of the receipt camera (02 Architecture 13.3, 04 Algorithms 3.15). Pure: a
  * few numbers of each look in, "take a photo now" out. The time comes in with each look.
  *
  * Nothing here is an absolute bar that a phone may never reach:

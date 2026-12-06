@@ -8,6 +8,10 @@
  *     [--truth packages/core/test/receipt/fixtures/uk-warehouse.truth.json] \
  *     [--runs "v4-en:straight1;v4-en:raw;tesseract:straight1+v4-en:raw"] \
  *     [--runtime node|web] [--threads N] [--det-limit 1600] [--verbose] [--dump out-folder]
+ *     [--orders "1,2,2,3,5,4,4,6,7;1,3,2,4,6,5,7,7"]
+ *
+ * `--orders` merges the same readings again with the photos in each order given (1-based, a
+ * photo may repeat), as a member taking photos sloppily would, and prints the lines found.
  *
  * A run is one or more readings joined by `+`; the readings of a photo are parsed one by one
  * and voted by `fuseReadings`, then the photos are merged. A reading is `engine:input`, with an
@@ -146,6 +150,11 @@ async function main(): Promise<void> {
   const detLimit = option(args, '--det-limit');
   const verbose = args.includes('--verbose');
   const dump = option(args, '--dump');
+  const orders = (option(args, '--orders') ?? '')
+    .split(';')
+    .map((o) => o.trim())
+    .filter((o) => o !== '')
+    .map((o) => o.split(',').map((x) => Number(x.trim()) - 1));
   const runs = (option(args, '--runs') ?? DEFAULT_RUNS)
     .split(';')
     .map((r) => r.trim())
@@ -385,6 +394,21 @@ async function main(): Promise<void> {
       console.log(
         `| ${run.label} | ${score.found}/${score.expected} | ${score.names} | ${score.prices} | ${score.numbers} | ${score.codes} | ${score.coupons}/${score.couponsExpected} | ${score.extra} | ${overlaps}/${Math.max(0, merged.order.length - 1)} | ${merged.checks.filter((c) => c.ok).length}/${merged.checks.length} | ${Object.values(totals).filter(Boolean).length}/${Object.keys(totals).length} | ${fixes.total} | ${(total / files.length).toFixed(1)} | ${total.toFixed(1)} |`,
       );
+      for (const order of orders) {
+        const picked = order.flatMap((k) => {
+          const page = pages[k];
+          return page === undefined ? [] : [page];
+        });
+        const again = mergeReceiptPages(
+          picked.map((p, i) => ({ ...p, lines: p.lines.map((l) => ({ ...l, page: i })) })),
+          { currency: truth.currency },
+        );
+        const s2 = scoreLines(again.lines, truth.lines);
+        const f2 = moneyFixes(again.lines, truth.lines, alignToTruth(again.lines, truth.lines));
+        details.push(
+          `${run.label} order ${order.map((k) => k + 1).join(' ')}: ${again.lines.length} lines, found ${s2.found}/${s2.expected}, extra ${s2.extra}, money fixes ${f2.total}, checks ${again.checks.filter((c) => c.ok).length}/${again.checks.length}`,
+        );
+      }
       const map = alignToTruth(merged.lines, truth.lines);
       const missed = truth.lines.map((_t, k) => k).filter((k) => !map.includes(k));
       details.push(

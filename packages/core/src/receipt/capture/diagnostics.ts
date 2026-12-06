@@ -1,5 +1,5 @@
 /*
- * The numbers behind the "Details" view of the receipt camera (02 Architecture 13.6). Pure. The
+ * The numbers behind the "Details" view of the receipt camera (02 Architecture 13.3). Pure. The
  * camera adds each look's numbers here; "Copy numbers" turns them into a short text: the range of
  * each number over the session, how often each reason held a photo back, and a few facts about
  * the stream. No picture and nothing from the receipt is in it, and nothing is sent anywhere.

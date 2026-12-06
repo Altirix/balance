@@ -127,10 +127,13 @@ export function assembleStitch(
   const coded = readable.reduce((n, r) => n + r.layout.codedRows, 0);
   if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
     const pages = photos.map((p) => (p.read?.kind === 'ok' ? p.read.layout : EMPTY_PAGE));
+    const exact = photos.map((p) => p.read?.kind === 'ok' && p.read.exact === true);
     const made = draftFromLayout(
       pages,
       currency,
-      pieces === null ? mergeReceiptPages : stackReceiptPages,
+      pieces === null
+        ? mergeReceiptPages
+        : (all, options) => stackReceiptPages(all, { ...options, exact }),
     );
     if (made === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
     const { built, warnings, places } = made;
@@ -167,6 +170,7 @@ export function assembleStitch(
     draft: read.draft,
     warnings: read.warnings,
     info: { ...read.info, suggestServer: false },
+    places: read.places,
     merge: {
       photos: photos.length,
       unreadable,
