@@ -83,6 +83,7 @@ const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
   'seam_ambiguous',
   'seam_line_kept',
   'seam_line_dropped',
+  'seam_line_split',
   'line_amount_repaired',
   'totals_inconsistent',
   'payment_mismatch',
@@ -91,6 +92,7 @@ const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
   'total_derived',
   'tax_table_code_repaired',
   'line_unnumbered_dropped',
+  'page_redundant',
 ]);
 
 const inMoney = (n: number | null): n is number =>

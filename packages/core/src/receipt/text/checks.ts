@@ -244,6 +244,8 @@ function taxMode(lines: readonly LayoutLine[], totals: LayoutTotals): boolean | 
 /** One yes or no choice of the line repair. */
 type Choice =
   | { readonly kind: 'doubtful'; readonly index: number }
+  /** A second copy of a line where two photos meet: left out unless the numbers need it. */
+  | { readonly kind: 'extra'; readonly index: number }
   | { readonly kind: 'alt'; readonly index: number };
 
 /** The lines for a set of choices (the indexes of the choices taken). */
@@ -255,6 +257,10 @@ function apply(
   const drop = new Set<number>();
   const alt = new Set<number>();
   choices.forEach((c, k) => {
+    if (c.kind === 'extra') {
+      if (!taken.has(k)) drop.add(c.index);
+      return;
+    }
     if (!taken.has(k)) return;
     if (c.kind === 'doubtful') drop.add(c.index);
     else alt.add(c.index);
@@ -318,6 +324,7 @@ function choiceDelta(
   return parts.map((part) => {
     const now = partOf(part, line, line.lineMinor);
     if (choice.kind === 'doubtful') return -now;
+    if (choice.kind === 'extra') return now;
     return partOf(part, line, line.altLineMinor ?? line.lineMinor) - now;
   });
 }
@@ -331,7 +338,8 @@ function forcedFor(
   if (parts.length === 0) return null;
   const target = parts.map((part) => {
     let sum = 0;
-    for (const line of lines) sum += partOf(part, line, line.lineMinor);
+    for (const line of lines)
+      if (line.speculative !== true) sum += partOf(part, line, line.lineMinor);
     return part.target - sum;
   });
   const deltas = choices.map((c) => choiceDelta(lines, c, parts));
@@ -441,10 +449,13 @@ export function checkReceiptLayout(
   // one way (`forcedChoices`).
   const choices: Choice[] = [];
   lines.forEach((line, index) => {
-    if (line.doubtful) choices.push({ kind: 'doubtful', index });
+    if (line.speculative === true) choices.push({ kind: 'extra', index });
+    else if (line.doubtful) choices.push({ kind: 'doubtful', index });
   });
   lines.forEach((line, index) => {
-    if (line.altLineMinor !== null && !line.doubtful) choices.push({ kind: 'alt', index });
+    if (line.altLineMinor !== null && !line.doubtful && line.speculative !== true) {
+      choices.push({ kind: 'alt', index });
+    }
   });
   const taken = settleChoices(lines, choices, totals);
   const repaired = apply(lines, choices, taken);
@@ -453,7 +464,11 @@ export function checkReceiptLayout(
   {
     let at = 0;
     const dropped = new Set(
-      choices.filter((c, k) => c.kind === 'doubtful' && taken.has(k)).map((c) => c.index),
+      choices
+        .filter((c, k) =>
+          c.kind === 'doubtful' ? taken.has(k) : c.kind === 'extra' && !taken.has(k),
+        )
+        .map((c) => c.index),
     );
     lines.forEach((_line, index) => {
       if (dropped.has(index)) return;
@@ -472,7 +487,16 @@ export function checkReceiptLayout(
     const line = lines[c.index] as LayoutLine;
     const at = moved[c.index];
     const where = at === undefined ? {} : { line: at };
-    if (c.kind === 'doubtful') {
+    if (c.kind === 'extra') {
+      if (take) {
+        warnings.push({
+          code: 'seam_line_split',
+          message: `${lineLabel(line, exponent)}: read as one line where two photos meet, but the printed numbers agree only with it twice; it is listed twice. Check it.`,
+          ...where,
+          pages: [line.page],
+        });
+      }
+    } else if (c.kind === 'doubtful') {
       warnings.push({
         code: take ? 'seam_line_dropped' : 'seam_line_kept',
         message: take
