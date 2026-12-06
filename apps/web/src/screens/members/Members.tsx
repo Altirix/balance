@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { activeRoster, archivedRoster, type PeriodChange } from '../../features/roster';
 import { useGroupSession } from '../../group/session';
@@ -24,7 +25,7 @@ export function Members() {
   if (ctx === null || session.status !== 'ready') {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.members.title}</h1>
+        <PageHeader title={t.members.title} />
         <p role="status" className="field__hint">
           {t.members.loading}
         </p>

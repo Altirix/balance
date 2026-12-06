@@ -17,6 +17,7 @@ import {
 } from '../../group/deleted';
 import { dateInZone, deviceTimeZone } from '../../group/events';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 
 const s = t.groupDelete.deleted;
 
@@ -40,7 +41,7 @@ function Notice() {
   }
   return (
     <section aria-labelledby="screen-title" className="stack">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} />
       <p>{s.body}</p>
       <p>
         <button type="button" className="button" onClick={() => void done()}>
@@ -83,7 +84,7 @@ function Held({ group }: { group: GroupRow }) {
 
   return (
     <section aria-labelledby="screen-title" className="stack">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} />
       <p>{s.heldBody}</p>
       {unsent === undefined ? null : (
         <p role="status" className="notice">

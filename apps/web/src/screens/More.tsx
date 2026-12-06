@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { useGroupSession } from '../group/session';
 import { t } from '../i18n';
+import { PageHeader } from '../components/PageHeader';
 import {
   BookmarkIcon,
   ChevronRightIcon,
@@ -55,7 +56,7 @@ export function More() {
 
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">{m.title}</h1>
+      <PageHeader title={m.title} />
       {groupName === null ? null : <p className="more__group-name">{groupName}</p>}
       {SECTIONS.map((section) => (
         <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>

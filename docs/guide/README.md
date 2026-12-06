@@ -1,0 +1,413 @@
+# User guide
+
+This guide is for you if someone sent you a Balance link, or you want to split bills with others.
+It follows the order in which you use the app. Each part says what to tap, with the words you see on the screen.
+
+To run your own server, read the [operator guide](../../deploy/README.md) instead.
+
+## Quick start
+
+1. **Open the group link** that a member sent you. Use the browser on your phone.
+2. **Tap your name** on the "Who are you?" screen. The phone remembers it.
+3. **Tap "Add expense"**, enter the amount and a description, and tap **"Save expense"**.
+4. **Open the Balances tab** to see who owes whom, and the fewest payments that settle it.
+5. **Tap "Settle up"** when someone pays, then **"Mark as paid"**.
+
+That is all you need. The rest of this guide explains each step and the other features.
+
+## Contents
+
+| Part | What you do there |
+|---|---|
+| [1. Get into a group](#1-get-into-a-group) | Open a link, or create a group |
+| [2. Add an expense](#2-add-an-expense) | Amount, description, who paid, date, category |
+| [3. Choose how to split](#3-choose-how-to-split) | Equal, Exact, Percent, Weight, Item, presets |
+| [4. Several payers and refunds](#4-several-payers-and-refunds) | When more than one person paid, or money came back |
+| [5. Scan a receipt](#5-scan-a-receipt) | Photos or the camera, check the lines, compare two readers |
+| [6. Say who had what](#6-say-who-had-what) | Assign receipt items to people |
+| [7. Balances and settling up](#7-balances-and-settling-up) | Suggested payments, pay links, mark as paid |
+| [8. Members](#8-members) | Add people, move out, move back in |
+| [9. Recurring bills](#9-recurring-bills) | Rent and other bills that repeat |
+| [10. Categories, summaries, and budgets](#10-categories-summaries-and-budgets) | Where the money goes |
+| [11. Currencies](#11-currencies) | Costs in another currency |
+| [12. Activity and undo](#12-activity-and-undo) | Who changed what, and how to undo it |
+| [13. Offline and syncing](#13-offline-and-syncing) | Using the app with no signal |
+| [14. Keep the group safe](#14-keep-the-group-safe) | PIN, new link |
+| [15. Move your data](#15-move-your-data) | CSV, PDF, full copy, import from Splitwise or Settle Up |
+| [16. Leave or delete a group](#16-leave-or-delete-a-group) | Remove it from your phone, or for everyone |
+| [17. Install on your phone](#17-install-on-your-phone) | Open Balance like an app |
+| [Good to know](#good-to-know) | Privacy in plain words |
+
+The app has five tabs at the bottom: **Balances**, **Expenses**, **Activity**, **Summaries**, and **More**.
+
+## 1. Get into a group
+
+You do not need an account, an email, or a password. The group link is the key.
+
+### Join with a link
+
+1. Open the link that a member sent you.
+2. The app shows "Who are you?". Tap your name in the list.
+3. If your name is not there, tap **"I am not listed. Add me"**. Type your name and tap **"Add me"**.
+
+Only this phone remembers who you are. To change it later, open **More**, then **"Settings and privacy"**, and tap **"Change"** under "This device".
+
+If the app says "This link does not work", the link is wrong or was replaced. Ask a member for the new link.
+
+### Create a group
+
+The start page shows the Balance logo. If the server lets anyone make groups, it has a **"Create group"** button.
+
+1. Tap **"Create group"**.
+2. Enter the **Group name**, for example "Flat 12".
+3. Choose the **Base currency**. Balances show in this currency. You cannot change it later.
+4. Check the **Time zone**. The default is the zone of your phone.
+5. Enter **Your name**. Add **Other members** now, or later.
+6. Tap **"Create group"**.
+7. Tap **"Copy link"** or **"Share link"**, and send the link to the others. Then tap **"Continue to group"**.
+
+Some servers let only the person who runs the server create groups. Then the start page says: "New groups are created by the person who runs this server. Ask them for a link." Ask that person for a link, then join as above.
+
+### Share the link later
+
+Tap **"Share link"** on the Balances tab, or on the Members screen. Send it only to the people in the group. Anyone with the link can open the group.
+
+## 2. Add an expense
+
+<p align="center">
+  <img src="../img/screens/02-add-expense.png" width="240" alt="The Add expense form">
+</p>
+
+To add an expense:
+
+1. Tap **"Add expense"** on the Balances tab or the Expenses tab.
+2. Enter the **Amount**. Use a dot or a comma for decimals.
+3. Enter a **Description**, for example "Groceries".
+4. Check **Paid by**, **Date**, and **Category**.
+5. Tap **"Save expense"**.
+
+By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
+
+To add a photo of the bill, use **"Add photo"** or **"Take photo"** under **Photos**. Photos upload after you save.
+
+To change or remove an expense, open it from the **Expenses** tab. Tap **"Edit"** or **"Delete"**. The activity log keeps the history.
+
+On the Expenses tab you can search, and filter by category or by payer. **"Mine"** shows only the expenses you are part of.
+
+## 3. Choose how to split
+
+<p align="center">
+  <img src="../img/screens/03-split-editor.png" width="240" alt="The split editor with percents">
+</p>
+
+In the expense form, tap **"Edit"** next to **Split**. Pick a method at the top, then tap **"Apply split"**.
+
+| Method | Use it when | What you enter |
+|---|---|---|
+| **Equal** | Everyone pays the same | Tick who shares. Tap "Everyone" or "No one" to start. |
+| **Exact** | You know each amount | An amount for each person. They must add up to the total. |
+| **Percent** | Shares are fixed parts, such as 60/40 | A percent for each person. They must add up to 100. |
+| **Weight** | Some people count more, such as a couple as 2 | A number for each person. A weight of 2 pays twice as much as 1. |
+| **Item** | Each person had different things | The items and prices, then who had each item. See [Say who had what](#6-say-who-had-what). |
+
+The line at the bottom shows if the split adds up. It says, for example, "Total is 2.00 short. Add 2.00 to a member."
+
+Cents that do not divide evenly go to some members, so the shares always add up to the total.
+
+### Save a split as a preset
+
+A preset saves a split that you use often, such as "Rent 60/40".
+
+1. In the split editor, choose **Percent** or **Weight** and fill it in.
+2. Tap **"Save as preset"**, give it a name, and tap **"Save preset"**.
+
+Next time, pick it under **Preset** in the expense form. To change or delete presets, open **More**, then **Presets**.
+
+## 4. Several payers and refunds
+
+Open **"More options"** in the expense form.
+
+**Several people paid.** Turn on **"Several people paid"**. Tap each person who paid. Choose **"Exact amounts"** to enter what each one paid, or **"Paid equally"**. If something is left, tap **"Share the rest equally"**.
+
+**Money back.** Turn on **"Refund"** for a refund or a return. The amount then counts as negative.
+
+## 5. Scan a receipt
+
+A scan reads the items and prices from a photo of a receipt. You check the lines, and then say who had what.
+
+To scan a receipt:
+
+1. Tap **"Add expense"**, then **"Scan receipt"** at the top.
+2. Choose one way to get the photos:
+   - **"Take a photo"** opens your camera for one photo.
+   - **"Choose a photo"** picks photos you already took. You can choose several for a long receipt.
+   - **"Scan with camera"** guides you down a long receipt. See below.
+3. Wait while the app reads the receipt. Keep the screen open.
+4. Check every line on the "Check the receipt" screen. Fix what is wrong.
+5. Tap **"Save and choose who had what"**.
+
+If the scan does not work, tap **"Enter the items by hand"**.
+
+### Where the receipt is read
+
+By default the receipt is read **on your phone**. The photo is not sent anywhere.
+The first scan downloads the reader once, about 21 MB. A weak phone gets a smaller reader of about 7 MB. After that, scans work offline.
+
+Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photo goes to the server of the group. The server does not keep it. On some servers the photo goes on to Anthropic's Claude API to be read. The app says so before you choose it. You choose the reader for each scan.
+
+### The guided camera
+
+1. Tap **"Scan with camera"**.
+2. Hold the phone flat over the top of the receipt. The first photo is taken by itself.
+3. Move down slowly. Follow the hints on the screen, such as "Hold still" or "Move closer".
+4. Tap **"Done"** at the end of the receipt.
+5. On "Check the photos", retake a blurred photo, then tap **"Read the receipt"**.
+
+### Check the lines
+
+The "Check the receipt" screen lists each line with its name and price. Lines the reader was not sure about are marked.
+
+- To see where a line was read, tap **"Show where this line was read"**. A small picture of that spot on the receipt opens.
+- To see the whole picture the reader used, tap **"See what the reader sees"**.
+- The bar at the bottom says if the lines add up to the printed total. If not, fix a price, or use **"Add an adjustment line"**.
+
+### Compare two readers
+
+When the server reader is on, you can read the same receipt both ways.
+
+1. On the check screen, tap **"Compare with the server reading"** or **"Compare with the reading on this device"**.
+2. Before photos go to the server, the app asks. Tap **"Send the photos and compare"**.
+3. Lines where the two readers differ are marked. For each one, choose **Device**, **Server**, **Keep**, or **Leave out**.
+4. Tap **"Use this result"**.
+
+A server reading counts as one more scan of the day for the group.
+
+### Keep the receipt picture
+
+After a scan on your phone, the expense can keep the receipt picture. Then everyone can check where each line came from.
+
+| Switch | Default | What it does |
+|---|---|---|
+| **"Keep the receipt picture"** | On | Keeps the flattened picture the reader read. |
+| **"Keep the whole receipt"** | Off | Off keeps only the part from the first item to the totals. The payment slip, with card digits, is left out. |
+| **"Keep the original photos too"** | Off | Also keeps the photos as you took them. |
+
+Kept pictures are visible to everyone in the group. A member can remove them like any photo.
+
+## 6. Say who had what
+
+<p align="center">
+  <img src="../img/screens/07-receipt-assign.png" width="240" alt="Assigning receipt items to members">
+</p>
+
+After a scan, or with the **Item** split, you say who had each item.
+
+1. On the "Assign items" screen, pick a name at the top. "I am choosing my items" is you.
+2. Tap each item that person had. Tap again to remove them.
+3. For an item shared unevenly, tap **"Set shares for"** that item. A member with 2 shares pays twice as much as 1.
+4. To give everything left to everyone, tap **"Split the rest"**.
+5. Tap **"Done"**.
+
+Everyone can choose their own items on their own phone at the same time. Tax, service, and tip are shared in proportion to the items.
+
+Until every item has someone, the expense shows **"Open receipt"** and does not count in the balances. To come back later, open the expense and tap **"Assign items"**.
+
+## 7. Balances and settling up
+
+<p align="center">
+  <img src="../img/screens/01-group-home.png" width="240" alt="Group balances and the suggested transfers">
+  <img src="../img/screens/08-pay.png" width="240" alt="The Pay screen with a PayPal link and an IBAN">
+</p>
+
+The **Balances** tab shows **"Your balance"**, the balance of each member, and **"Suggested transfers"**. The suggested transfers are the fewest payments that settle the whole group.
+
+### Record a payment
+
+1. Tap **"Settle up"**.
+2. Check the **Payer** and the **Receiver**.
+3. Check the **Amount to pay**. Change it to pay only part.
+4. Tap **"Mark as paid"**, then **"Yes, record it"**.
+
+The balances and the suggested transfers update at once. A part payment leaves a smaller transfer.
+
+### Pay with a link
+
+A member can save payment details: Monzo, Revolut, PayPal, Venmo, an IBAN, or other bank details.
+
+1. On a suggested transfer, tap the Pay button. It shows the name, for example **"Pay Ana"**.
+2. Tap **"Pay with"** a provider, for example **"Pay with PayPal"**. Your payment app opens with the amount filled in. For an IBAN, tap **"Copy IBAN"**.
+3. Pay in your payment app, then come back.
+4. Tap **"Mark as paid"**, then **"Yes, mark as paid"**.
+
+Balance never touches the money. It only opens your payment app.
+
+To save your own payment details, open **More**, then **Members**, then your name. Fill in **Payment details** and tap **"Save payment details"**. Everyone in the group can see them.
+
+If someone changed the payment details of a person, the Pay screen warns you. Check the details with that person before you pay.
+
+### Change a payment
+
+Tap **"All payments"** on the Balances tab. Open a payment, then tap **"Edit"** or **"Delete"**.
+
+## 8. Members
+
+Open **More**, then **Members**.
+
+| To | Do this |
+|---|---|
+| Add someone | Tap **"Add a member"**, enter the **Name** and the **Move in date**, and tap **"Add member"**. |
+| Let someone move out | Open the member, set the **Last day** under "Move out", tap **"Review change"**, then **"Save change"**. |
+| Let someone move back in | Open the member and use **"Move back in"**. |
+| Hide someone for good | Open the member and tap **"Archive member"**. You can restore them later. |
+
+Old bills do not change. Someone who moves out in May still shares the bills of March. A member who leaves keeps their balance until it is settled.
+
+## 9. Recurring bills
+
+<p align="center">
+  <img src="../img/screens/12-recurring.png" width="240" alt="Recurring bills for a flat">
+</p>
+
+A recurring bill adds an expense by itself, for example rent every month.
+
+1. Open **More**, then **"Recurring bills"**.
+2. Tap **"New recurring bill"**.
+3. Enter the **Description**, the **Amount**, and **Paid by**.
+4. Under **How often**, choose **"Every week"**, **"Every month"**, or **"Every year"**. Set the **First date**.
+5. Optional: set an **End date**, a split, or a saved preset. **Pro-rata** shares by the days each member lives there.
+6. Tap **"Save recurring bill"**.
+
+The bill uses the members who are active on each date. If the server was down, the missed runs are added when it is back.
+To stop it for a while, tap **"Pause"**. Tap **"Resume"** to start it again. **"Delete"** stops it for good. Expenses it already added stay.
+
+## 10. Categories, summaries, and budgets
+
+<p align="center">
+  <img src="../img/screens/06-summaries.png" width="240" alt="Spending by category">
+  <img src="../img/screens/13-budget.png" width="240" alt="Monthly budget bars">
+</p>
+
+**Categories.** Every group has default categories. To add your own, open **More**, then **Categories**, and tap **"Add category"**. Give it a **Name** and an optional **Icon**. A category you archive stays on old expenses.
+
+**Summaries.** The **Summaries** tab shows spending **By category**, **By month**, and **By member**. Pick a range at the top, such as **"This month"** or **"All time"**.
+
+**Budgets.** On the Summaries tab, open **Budget** and tap **"Set a budget"**. Choose the whole group or one category, enter the **Amount per month**, and tap **"Save budget"**. Choose **"This month"** or **"Last month"** to compare spending with the budget.
+
+## 11. Currencies
+
+The group has one currency, chosen when the group was made. All balances show in it.
+
+To add a cost in another currency:
+
+1. In the expense form, tap **Currency** and pick the currency.
+2. The app shows the exchange rate of the expense date, and the amount in the group currency.
+3. To use your own rate, tap **"Enter my own rate"**.
+
+Offline, the app uses the last rate saved on your phone and marks it **"Provisional"**. After sync, the real rate replaces it, and the app tells you if balances changed.
+
+You can also record a payment in another currency. In "Settle up", change the **Currency of the payment**.
+
+## 12. Activity and undo
+
+<p align="center">
+  <img src="../img/screens/05-activity.png" width="240" alt="The activity log with undo">
+</p>
+
+The **Activity** tab shows who changed what, and when. Filter it by **Expenses**, **Settlements**, or **Edits**.
+
+To undo a change, tap **"Undo"** on the entry, then **"Undo this change"**. The undo is a new entry. The history is never erased, so you can undo an undo.
+
+If two people changed the same expense offline, the app shows both versions. Tap **"See both versions"**, then **"Keep this version"** on the one you want. No data is lost.
+
+## 13. Offline and syncing
+
+<p align="center">
+  <img src="../img/screens/10-offline.png" width="240" alt="An expense saved offline, waiting to sync">
+</p>
+
+Balance keeps a full copy of the group on your phone. You can add and change expenses with no signal.
+
+"Syncing" means your phone and the server swap the latest changes. The label at the top shows the state:
+
+| Label | Meaning |
+|---|---|
+| **Synced** | Your phone and the server have the same changes. |
+| **Syncing** | Changes are being sent or received. |
+| **Offline** | No connection. Keep working. Changes save on this phone. |
+| **3 waiting** | Three changes wait to be sent. They go when you are online. |
+| **Cannot sync. Retry** | Something stopped the sync. Tap it to try again. Your data stays on this phone. |
+
+Other phones see your changes within seconds of a sync.
+
+When a new version of the app is ready, it says "A new version is ready." Tap **"Update now"**.
+
+## 14. Keep the group safe
+
+Open **More**, then **"Settings and privacy"**.
+
+**Group PIN.** A PIN is an extra check. A new phone must enter it before it can open the group.
+Tap **"Set PIN"** and enter 6 to 12 digits. The PIN does not encrypt your data. Anyone with the link and the PIN can open the group.
+
+**New link.** Did the link reach someone who should not have it? Tap **"Get a new link"**, then **"Yes, get a new link"**.
+The old link stops working at once, on every phone. Send the new link to the members. They open it, or paste it under **"Paste the new link"**.
+
+## 15. Move your data
+
+<p align="center">
+  <img src="../img/screens/11-export.png" width="240" alt="Export and import">
+</p>
+
+Open **More**, then **"Export and import"**. Every file is made on your phone.
+
+| You want | Tap |
+|---|---|
+| A spreadsheet | **"Download expenses and payments"**, **"Download balances"**, or **"Download budgets"** (CSV) |
+| A printable summary | **"Open the summary"**, then **"Print or save as PDF"** |
+| A full copy | **"Download full copy"** (JSON). It has the whole history, but no photos and no group link. |
+| To restore a full copy | **"Restore a group"**. It makes a new group with a new link. Photos are not restored. |
+
+Restore makes a new group. On a server where only its operator creates groups, ask that person first.
+
+### Import from Splitwise or Settle Up
+
+1. Export your group from Splitwise ("Export as spreadsheet") or from Settle Up, as a CSV file.
+2. In Balance, open **More**, then **"Import from another app"**.
+3. Choose the file, match the members, and check the exchange rates.
+4. Check what will be added. Nothing is saved until you tap **"Import"**.
+
+To undo the whole import, open the **Activity** tab and tap **"Undo import"**.
+
+## 16. Leave or delete a group
+
+Open **More**, then **"Settings and privacy"**.
+
+**Leave on this phone.** Tap **"Leave group on this device"**, then **"Leave and remove data"**. The group stays for the others. You can join again with the link. Changes that were not sent yet are lost.
+
+**Delete for everyone.** Tap **"Delete group"**. Type the group name and tap **"Delete for everyone"**. This deletes all expenses, payments, photos, and history. It cannot be undone. Export the data first if you want a copy.
+
+A group with no new entries for a long time is deleted by the server. By default that is 24 months. The app warns you first. Tap **"Keep group"** to keep it.
+
+## 17. Install on your phone
+
+Balance is a web app that you can add to your home screen. It then opens like an app and works with no network.
+
+| Phone | Do this in the browser |
+|---|---|
+| iPhone (Safari) | Tap the Share button, then "Add to Home Screen". |
+| Android (Chrome) | Open the menu, then "Install app" or "Add to Home screen". |
+
+The browser menu names can differ a little between versions.
+
+## Good to know
+
+| Question | Answer |
+|---|---|
+| Do I need an account? | No. There is no account, no email, and no password. The link is the key. |
+| Who can see the group? | Everyone with the link (and the PIN, when there is one). The person who runs the server can read it too. |
+| Is it encrypted? | The connection is. The group data is not end-to-end encrypted, because the server keeps it for syncing. |
+| Are there ads or trackers? | No. The app loads no third-party script and sends no analytics. |
+| Where do receipt photos go? | With the default reader, nowhere: they stay on your phone. With the server reader, they go to the server, and on some servers to Anthropic. The app tells you first. |
+| Who sees kept photos and payment details? | Everyone in the group. |
+| Can I take my data out? | Yes, at any time, as CSV, PDF, or JSON. You can delete the group at any time too. |
+
+The [privacy document](../06-privacy.md) lists exactly what is stored, where, and for how long.

@@ -2,7 +2,8 @@
   "maxSentenceWords": 20,
   "globs": [
     "README.md",
-    "docs/*.md"
+    "docs/*.md",
+    "docs/guide/*.md"
   ],
   "parallelism": 4,
   "puppeteerExecutablePath": "/opt/pw-browsers/chromium",

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { t } from '../i18n';
+import { PageHeader } from '../components/PageHeader';
 
 /*
  * One export per screen in the screen map (docs/05 section 2).
@@ -22,7 +23,7 @@ export { JoinLink } from './join';
 export function NotFound() {
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">{t.screens.notFound.title}</h1>
+      <PageHeader title={t.screens.notFound.title} />
       <p>{t.screens.notFound.body}</p>
       <Link className="button" to="/">
         {t.screens.notFound.home}
