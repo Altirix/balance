@@ -176,7 +176,9 @@ export function ExpenseDetail() {
         </>
       )}
 
-      {itemInputs !== null ? <ReceiptSummary state={state} record={record} /> : null}
+      {itemInputs !== null ? (
+        <ReceiptSummary state={state} record={record} groupId={ctx.groupId} />
+      ) : null}
 
       <PhotoSection
         groupId={ctx.groupId}

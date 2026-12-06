@@ -230,3 +230,13 @@
 .receipt-viewer-open {
   justify-self: start;
 }
+
+/* A saved receipt line with a handle: the name takes the room between the handle and the price. */
+.receipt-item--peek > .card__who {
+  flex: 1 1 auto;
+}
+
+.receipt-item--peek {
+  user-select: none;
+  -webkit-touch-callout: none;
+}

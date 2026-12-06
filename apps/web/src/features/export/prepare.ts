@@ -135,7 +135,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
 
   const toClient = (e: ExportEvent): ClientEvent =>
     ({
-      ...e,
+      ...withoutReceiptPictures(e),
       group_id: file.group.id,
       device_id: deviceId,
       ...(e.author_kind === 'system' ? { author_kind: 'member', author_member_id: creatorId } : {}),
@@ -205,6 +205,34 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     replay,
     preview: buildPreview(file, log.length, state, balances, photoCount, systemCount),
   };
+}
+
+/**
+ * The event without receipt pictures and line positions (02 Architecture 9.6): photo files are
+ * not in the file, so a restored expense names no picture. Positions are display data only, so
+ * money and balances stay the same.
+ */
+function withoutReceiptPictures(e: ExportEvent): ExportEvent {
+  const payload = e.payload as { split?: { method?: string; inputs?: Record<string, unknown> } };
+  const split = payload.split;
+  if (split?.method !== 'item' || split.inputs === undefined) return e;
+  const { receipt_pictures: pictures, items, ...rest } = split.inputs as {
+    receipt_pictures?: unknown;
+    items?: Record<string, unknown>[];
+  };
+  const placed = Array.isArray(items) && items.some((i) => 'position' in i);
+  if (pictures === undefined && !placed) return e;
+  const bare = Array.isArray(items)
+    ? items.map((i) => {
+        const { position, ...line } = i;
+        void position;
+        return line;
+      })
+    : items;
+  return {
+    ...e,
+    payload: { ...payload, split: { ...split, inputs: { ...rest, items: bare } } },
+  } as ExportEvent;
 }
 
 function sameBalances(

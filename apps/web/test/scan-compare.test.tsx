@@ -510,6 +510,47 @@ describe('the marks on the review', () => {
     expect(count()).toHaveAttribute('data-count', '1');
   });
 
+  it('marks the review after Back too, and the jump and choices work there', async () => {
+    await openCompareView();
+    await userEvent.click(screen.getByRole('button', { name: c.view.backButton }));
+    await review();
+    expect(count()).toHaveAttribute('data-count', '2');
+    await userEvent.click(screen.getByRole('button', { name: c.review.next }));
+    await userEvent.click(screen.getByRole('button', { name: c.review.useServer }));
+    expect(linePrices()).toEqual(['5.00', '2.50']);
+    expect(count()).toHaveAttribute('data-count', '1');
+  });
+
+  it('asks before a reader side overwrites a line the member changed by hand', async () => {
+    await marked();
+    const price = screen.getAllByLabelText(r.itemPrice, { selector: 'input' })[1] as HTMLElement;
+    await userEvent.clear(price);
+    await userEvent.type(price, '2.20');
+    await userEvent.click(
+      screen.getByRole('button', { name: c.review.markName(c.review.checked, 'Cake') }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: c.review.useServer }));
+    // Nothing changed yet: the review asks first.
+    const ask = screen.getByTestId('compare-confirm');
+    expect(ask).toHaveTextContent(c.review.confirmEdited);
+    expect(linePrices()).toEqual(['5.00', '2.20']);
+    await userEvent.click(within(ask).getByRole('button', { name: c.review.confirmKeep }));
+    expect(screen.queryByTestId('compare-confirm')).toBeNull();
+    expect(linePrices()).toEqual(['5.00', '2.20']);
+    // Asked again, the member says yes: the server reading replaces the hand edit.
+    await userEvent.click(screen.getByRole('button', { name: c.review.useServer }));
+    await userEvent.click(
+      within(screen.getByTestId('compare-confirm')).getByRole('button', {
+        name: c.review.confirmReplace,
+      }),
+    );
+    expect(linePrices()).toEqual(['5.00', '2.50']);
+    // A line that was not edited by hand switches with no question.
+    await userEvent.click(screen.getByRole('button', { name: c.review.useDevice }));
+    expect(screen.queryByTestId('compare-confirm')).toBeNull();
+    expect(linePrices()).toEqual(['5.00', '2.00']);
+  });
+
   it('shows the same choices in the full view, and a choice made there shows on the review', async () => {
     await marked();
     await userEvent.click(
