@@ -132,7 +132,8 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
     onUse(choices, totalsChosen);
   };
 
-  const sideName = (side: CompareSide) => (side === 'a' ? t.scan.compare.deviceLower : t.scan.compare.serverLower);
+  const sideName = (side: CompareSide) =>
+    side === 'a' ? t.scan.compare.deviceLower : t.scan.compare.serverLower;
 
   return (
     <section aria-labelledby="scan-title" className="scan compare-view" data-testid="compare-view">
@@ -221,7 +222,12 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
                   { value: 'drop', text: v.choiceLeave, name: v.leaveLine },
                 ];
           return (
-            <li key={block.key} className="compare-row" data-kind={row.kind} data-testid="compare-row">
+            <li
+              key={block.key}
+              className="compare-row"
+              data-kind={row.kind}
+              data-testid="compare-row"
+            >
               <fieldset className="compare-row__fieldset">
                 <legend className="compare-row__legend">
                   <span className="compare-row__flag">
@@ -233,7 +239,9 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
                   <p className="compare-row__side">
                     <span className="compare-row__who">{t.scan.compare.device}</span>
                     {row.a === null ? (
-                      <span className="compare-row__missing">{t.scan.compare.notFound(sideName('a'))}</span>
+                      <span className="compare-row__missing">
+                        {t.scan.compare.notFound(sideName('a'))}
+                      </span>
                     ) : (
                       <ReadingText item={row.a} fields={row.fields} currency={currency} />
                     )}
@@ -241,7 +249,9 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
                   <p className="compare-row__side">
                     <span className="compare-row__who">{t.scan.compare.server}</span>
                     {row.b === null ? (
-                      <span className="compare-row__missing">{t.scan.compare.notFound(sideName('b'))}</span>
+                      <span className="compare-row__missing">
+                        {t.scan.compare.notFound(sideName('b'))}
+                      </span>
                     ) : (
                       <ReadingText item={row.b} fields={row.fields} currency={currency} />
                     )}
@@ -275,7 +285,11 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
             <p>
               <span aria-hidden="true">{'⚠'}</span> {v.totalsDiffer}
             </p>
-            <TotalsTable device={session.device.draft} server={session.server.draft} fields={result.totals.fields} />
+            <TotalsTable
+              device={session.device.draft}
+              server={session.server.draft}
+              fields={result.totals.fields}
+            />
             <div className="compare-row__choices">
               {(['a', 'b'] as const).map((side) => (
                 <label key={side} className="compare-choice">
@@ -325,7 +339,11 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
         {confirming ? (
           <div className="stack" data-testid="compare-confirm">
             <Notice role="alert">{v.editsWarning}</Notice>
-            <button type="button" className="button button--block" onClick={() => onUse(choices, totalsChosen)}>
+            <button
+              type="button"
+              className="button button--block"
+              onClick={() => onUse(choices, totalsChosen)}
+            >
               {v.editsConfirm}
             </button>
             <button

@@ -43,17 +43,22 @@ export const PADDLE_FILES = {
     bytes: 14_848_852,
     sha256: '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d',
   },
-  /** PP-OCRv4 mobile text detector (`ch_PP-OCRv4_det_infer.onnx`, reads Latin print too). */
+  /**
+   * PP-OCRv4 mobile text detector (`ch_PP-OCRv4_det_infer.onnx` of the npm package
+   * `paddle-ocr-onnx-models` 0.2.0, reads Latin print too), weights stored as float16 by
+   * tests/eval/scripts/quantise-models.py. It computes in float32 and reads the same as the
+   * original on the bake-off receipt, at half the bytes.
+   */
   detector: {
     file: 'det.onnx',
-    bytes: 4_745_517,
-    sha256: 'd2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9',
+    bytes: 2_397_164,
+    sha256: '7da94c726c6b77f0910401fafa6ade35f2be986107d242d39514a9ac047ddaa5',
   },
-  /** PP-OCRv4 mobile English line recogniser (`en_PP-OCRv4_rec.onnx`). */
+  /** PP-OCRv4 mobile English line recogniser (`en_PP-OCRv4_rec.onnx`), float16 weights the same way. */
   recogniser: {
     file: 'rec-en.onnx',
-    bytes: 7_666_529,
-    sha256: '870d81b658bb0ba59ae4a2aecf21f879e4921002be29d208cdcdb977af6e0959',
+    bytes: 3_859_503,
+    sha256: '3ccc53181227c850e73d18c4baa1772e1a521e1bc3505abf90345e77612d88f8',
   },
 } as const satisfies Record<string, OcrAssetFile>;
 

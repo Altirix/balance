@@ -33,7 +33,8 @@ export function totalsValue(draft: ScanDraft, field: CompareTotalsField): string
       return groups
         .map((g) => {
           const rate = g.rate === undefined ? '' : ` ${g.rate}%`;
-          const tax = g.tax_minor === undefined ? '' : ` ${formatAmount(g.tax_minor, draft.currency)}`;
+          const tax =
+            g.tax_minor === undefined ? '' : ` ${formatAmount(g.tax_minor, draft.currency)}`;
           return `${g.code}${rate}${tax}`;
         })
         .join(', ');

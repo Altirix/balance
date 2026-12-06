@@ -19,9 +19,14 @@ export {
   PADDLE_READING,
   RECEIPT_READINGS,
   STRAIGHT_PAPER_WIDTH,
+  paperOutline,
+  preparationSteps,
   prepareReceiptImage,
   prepareReceiptReadings,
+  prepareReceiptView,
+  type OutlinePoint,
   type PreparedReceiptReadings,
+  type ReceiptPreparationView,
   type ReceiptReadingOptions,
 } from './prepare';
 export {

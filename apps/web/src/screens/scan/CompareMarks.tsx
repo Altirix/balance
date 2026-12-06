@@ -72,7 +72,12 @@ export function LineMark({ info, currency, open, onToggle, onPick, onSettle }: L
         </p>
       ) : null}
       {open ? (
-        <div id={panelId} className="compare-panel" role="group" aria-label={r.markName(text, name)}>
+        <div
+          id={panelId}
+          className="compare-panel"
+          role="group"
+          aria-label={r.markName(text, name)}
+        >
           {only ? (
             <>
               <p className="compare-panel__only">
@@ -163,7 +168,11 @@ export function TotalsMark({ marks, open, onToggle, onPick, onSettle }: TotalsMa
   const text = totals.resolved ? r.checked : r.totalsMark;
   const panelId = `${markButtonId('totals')}-panel`;
   return (
-    <div className="compare-mark" data-state={totals.resolved ? 'resolved' : 'open'} data-kind="totals">
+    <div
+      className="compare-mark"
+      data-state={totals.resolved ? 'resolved' : 'open'}
+      data-kind="totals"
+    >
       <button
         id={markButtonId('totals')}
         type="button"
@@ -182,7 +191,12 @@ export function TotalsMark({ marks, open, onToggle, onPick, onSettle }: TotalsMa
         </span>
       </button>
       {open ? (
-        <div id={panelId} className="compare-panel" role="group" aria-label={r.markName(text, r.totalsName)}>
+        <div
+          id={panelId}
+          className="compare-panel"
+          role="group"
+          aria-label={r.markName(text, r.totalsName)}
+        >
           <TotalsTable device={marks.device} server={marks.server} fields={totals.fields} />
           <div className="compare-panel__actions">
             <button type="button" className="button button--secondary" onClick={() => onPick('a')}>
@@ -213,8 +227,17 @@ export function CompareSummary({ marks, onNext, onCompareAll }: SummaryProps) {
   const totalsOpen = marks.unresolved.includes('totals');
   const done = marks.unresolved.length === 0;
   return (
-    <section className="compare-summary" aria-label={t.scan.compare.view.readers} data-testid="compare-summary">
-      <p role="status" className="compare-summary__text" data-testid="compare-count" data-count={marks.unresolvedLines}>
+    <section
+      className="compare-summary"
+      aria-label={t.scan.compare.view.readers}
+      data-testid="compare-summary"
+    >
+      <p
+        role="status"
+        className="compare-summary__text"
+        data-testid="compare-count"
+        data-count={marks.unresolvedLines}
+      >
         <span className="compare-mark__icon" aria-hidden="true">
           {done ? '✓' : '⚠'}
         </span>{' '}

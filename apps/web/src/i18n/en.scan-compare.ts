@@ -55,7 +55,8 @@ export const compare = {
       n === 1
         ? 'One photo is sent. It counts as one more scan of the day for this group.'
         : `${n} photos are sent. They count as one more scan of the day for this group.`,
-    fewer: (max: number) => `This server reads up to ${max} photos. Only the first ${max} are sent.`,
+    fewer: (max: number) =>
+      `This server reads up to ${max} photos. Only the first ${max} are sent.`,
     send: 'Send the photos and compare',
     cancel: 'Not now',
     cancelHint: 'The reading from this device stays as it is.',
@@ -73,7 +74,8 @@ export const compare = {
     title: 'Compare the two readings',
     back: 'Back to the review',
     backButton: 'Back',
-    intro: 'Choose the reading to keep for each line that differs. Lines both readers agree on are kept as they are.',
+    intro:
+      'Choose the reading to keep for each line that differs. Lines both readers agree on are kept as they are.',
     readers: 'The two readings',
     lines: (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`,
     linesTotal: (amount: string) => `Lines add up to ${amount}`,
@@ -107,7 +109,8 @@ export const compare = {
     leaveLine: 'leave the line out',
     totalsTitle: 'Totals and tax table',
     totalsAgree: 'The totals and the tax table agree.',
-    totalsDiffer: 'The readers differ on the totals or the tax table. Choose one reading for all of them.',
+    totalsDiffer:
+      'The readers differ on the totals or the tax table. Choose one reading for all of them.',
     totalsDevice: 'Use the totals from the device',
     totalsServer: 'Use the totals from the server',
     footer: (sum: string, printed: string) =>
@@ -126,7 +129,10 @@ export const compare = {
 
   review: {
     summary: (lines: number, totals: boolean) => {
-      const n = lines === 1 ? 'The two readings differ on 1 line' : `The two readings differ on ${lines} lines`;
+      const n =
+        lines === 1
+          ? 'The two readings differ on 1 line'
+          : `The two readings differ on ${lines} lines`;
       if (lines > 0) return totals ? `${n} and on the totals.` : `${n}.`;
       return 'The two readings differ on the totals.';
     },

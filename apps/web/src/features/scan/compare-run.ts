@@ -25,7 +25,11 @@ export async function readOnThisDevice(input: {
   photos?: readonly ScanPhoto[];
   currency: string;
   signal: AbortSignal;
-  onStage: (stage: DeviceStage, share: number | null, photo: { index: number; count: number } | null) => void;
+  onStage: (
+    stage: DeviceStage,
+    share: number | null,
+    photo: { index: number; count: number } | null,
+  ) => void;
 }): Promise<SecondOutcome> {
   const key = filesKey(input.files);
   if (input.files.length === 1 && input.files[0] !== undefined) {
@@ -41,7 +45,8 @@ export async function readOnThisDevice(input: {
       reading: { draft: out.draft, warnings: out.warnings, info: out.info, key },
     };
   }
-  const photos = input.photos ?? addPhotos(emptyPhotoList, input.files, SCAN_MAX_PHOTOS).list.photos;
+  const photos =
+    input.photos ?? addPhotos(emptyPhotoList, input.files, SCAN_MAX_PHOTOS).list.photos;
   const out = await runStitch({
     photos,
     currency: input.currency,

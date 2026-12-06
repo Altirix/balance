@@ -11,7 +11,7 @@ import { defineConfig } from '@playwright/test';
  * for the whole run, so these specs must never run at the same time as each other. They get
  * their own project with one worker. Every other spec runs in parallel.
  */
-const SCAN_SPECS = /\/(27|28|29|32|33|34|35)-[^/]+\.spec\.ts$/;
+const SCAN_SPECS = /\/(27|28|29|32|33|34|35|36)-[^/]+\.spec\.ts$/;
 
 export default defineConfig({
   testDir: 'specs',

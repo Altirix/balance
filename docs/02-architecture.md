@@ -1402,6 +1402,36 @@ Browser support and limits:
 - The thresholds are guesses. They were set on drawn pictures and a fake camera, not on phones. They are named constants in one file, ready to tune.
 - Moving closer or further between photos changes the scale, which the travel match does not model.
 
+### 13.4 Compare of the two readings
+
+The reader on the device (13.1) and the server scan (13.2) both give a `ScanDraft`. The compare view lets the member see both and build one result. It is a choice, never automatic.
+
+```mermaid
+flowchart TD
+  R["Review of one reading"] --> E{"Which reading is missing?"}
+  E -->|"Server"| C["Words and a tap (consent)"]
+  E -->|"Device"| D["Read on the device"]
+  C --> S["Normal server scan: limits, progress, cancel"]
+  S --> V["Compare view"]
+  D --> V
+  V -->|"Use this result"| M["Review with marks"]
+  V -->|"Back"| R
+  M -->|"Compare all"| V
+```
+
+| Part | Detail |
+|---|---|
+| Core | `packages/core/src/receipt/compare/`. Pure, integer money. `compareScanDrafts(a, b)` aligns the lines in receipt order and returns rows: `equal`, `different` (with the fields: name, price, quantity, tax code, coupon), `only_a`, `only_b`. Each row has a stable id such as `a3b4`, `a5`, `b7`. |
+| Alignment | A weighted longest common subsequence in `align.ts`. A pair scores from the price in minor units, the tax code, the coupon flag, and a name similarity that tolerates OCR noise. The name alone never makes a pair. Identical repeated lines pair in order. Order is never shuffled. |
+| Checks | `checkScanDraft` uses `receiptDraftFromScan`, `checkReceiptTotal`, and `scanTaxWarnings`: the lines against the printed total, each code against its tax group, and the item and coupon counts. The result says which draft balances (`a`, `b`, `both`, `neither`). |
+| Merge | `mergeScanDrafts(a, b, choices)` builds one draft from a choice for each row (a side, or `drop`) and one choice for the totals block and the tax table. It is checked with the `ScanDraft` schema and `receiptDraftFromScan` again. `takeAll('a' or 'b')` and `defaultChoices` make the usual choices. |
+| App state | `features/scan/compare.ts`. The two readings and the choices live in memory in the scan screen, next to the review draft. They hold drafts, never photos, and they are not stored with the expense. A reload loses them with the photos. A reading is kept only for the photos it was made from (`filesKey`). |
+| Second reading | `features/scan/compare-run.ts` calls the normal readers: `runScan` (limits, stages, cancel, failures, the photo cap of the server) and `runOnDevice` or `runStitch`. A failure or cancel goes back to the review as it was. |
+| Consent | `CompareConsent.tsx` shows `PrivacyHint`, the same component and strings as the capture view, for the provider of the server. The photos are sent only after the tap. |
+| Views | `CompareView.tsx`: a header for each reading, one row for each line that differs (a radio group), runs of equal lines folded behind "n lines agree", a choice for the totals, "Use all from ...", and a footer that runs the core merge and checks on every choice. |
+| Marks | After "Use this result", each review line carries its row id. `CompareMarks.tsx` shows "Readers differ" (icon and words) under a line, with both readings side by side and one tap to take either. A line only one reader found has "Keep" and "Remove". A line that is not in the review shows as its own mark. The totals and tax table have a mark too. The top of the review counts the open marks and jumps to the next. A choice, a hand edit, or "Looks right" settles a mark. Saving with open marks asks once. |
+| Capture setting | "Read both ways and compare" on the capture view, off by default. It reads on the device, shows the consent step, reads on the server, and opens the compare view. |
+
 ## 14. Tests
 
 | Layer | Where | Tool | Notes |

@@ -1,24 +1,28 @@
 import {
   fuseReadings,
+  paperOutline,
+  preparationSteps,
   prepareReceiptReadings,
   readReceiptLayout,
-  RECEIPT_READINGS,
   type GreyImage,
   type OcrPage,
+  type OutlinePoint,
   type ReceiptLayoutPage,
 } from '@balance/core';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
 import { failureFromImageError, type ScanFailure } from '../failure';
 import { OCR_MAX_SIDE } from '../ocr/constants';
-import { deviceEngine, OcrError, type OcrEngine } from '../ocr/engine';
+import { deviceEngine } from '../ocr/device';
+import { OcrError, type OcrEngine, type OcrEngineKind } from '../ocr/engine';
 import type { DeviceStage } from '../ocr/run';
-import { deviceReadingCount } from '../readings';
+import { deviceReadingCount, readingsFor } from '../readings';
 import type { PhotoRead } from './photos';
 
 /*
  * One photo of a receipt, from a picked file to a page of lines (04 Algorithms 3.10): the existing
  * image pipeline (upright, no metadata), the pixels, `prepareReceiptReadings` of core (the paper
- * made straight, pen strokes removed, one picture for each reading), the reader for each picture,
+ * made straight, pen strokes removed, one picture for each reading: one grey picture for
+ * PaddleOCR, up to three thresholded ones for Tesseract), the reader for each picture,
  * the layout reader for each text, then `fuseReadings`, which lets the readings vote. Each big
  * buffer is let go as soon as the next step has it, so a phone holds one photo at a time. The
  * picture goes nowhere: this file makes no request.
@@ -41,7 +45,10 @@ export interface PageDeps {
   engine?: OcrEngine;
   /** Lets the page paint between two heavy steps. */
   yieldToUi?: () => Promise<void>;
-  /** How many readings to make of the photo. Default: the rule of `deviceReadingCount`. */
+  /**
+   * How many readings to make of the photo with Tesseract. Default: the rule of
+   * `deviceReadingCount`. PaddleOCR reads each photo once (`readingsFor`).
+   */
   readings?: number;
 }
 
@@ -52,6 +59,28 @@ export interface ReadPhotoInput {
   index: number;
   signal: AbortSignal;
   onStage: (stage: DeviceStage, share: number | null) => void;
+  /** Asks for the prepared picture of the photo (see `PreparedPhoto`). Absent: none is kept. */
+  onPrepared?: (prepared: PreparedPhoto) => void;
+}
+
+/**
+ * The picture that the reader read for a photo, for a viewer (only made when asked for): the
+ * same PNG the engine got, after the paper was straightened and the preparation of the engine.
+ * In memory only: the caller lets it go by dropping it. Never stored.
+ */
+export interface PreparedPhoto {
+  /** 0-based place of the photo in the list. */
+  index: number;
+  /** The picture as the engine got it (grey PNG). */
+  image: Blob;
+  width: number;
+  height: number;
+  /** The preparation steps, as `preparationSteps` of core names them. */
+  steps: readonly string[];
+  /** Where the paper was found on the upright photo, or null when it was not. */
+  outline: readonly OutlinePoint[] | null;
+  /** The engine that read it. */
+  engine: OcrEngineKind;
 }
 
 /** A read, or the news that the member cancelled. */
@@ -137,6 +166,10 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
     await yieldToUi();
     let pictures: (GreyImage | null)[];
     let decoded: DecodedPixels | null = null;
+    const kind: OcrEngineKind = engine.kind ?? 'tesseract';
+    const readings = readingsFor(kind, deps.readings ?? deviceReadingCount());
+    let outline: readonly OutlinePoint[] | null = null;
+    let straightened = false;
     try {
       const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
         maxSide: OCR_MAX_SIDE,
@@ -145,18 +178,10 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
       decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
       if (signal.aborted) return { kind: 'cancelled' };
       await yieldToUi();
-      const count = Math.max(
-        1,
-        Math.min(RECEIPT_READINGS.length, deps.readings ?? deviceReadingCount()),
-      );
-      pictures = [
-        ...prepareReceiptReadings(
-          decoded.rgba,
-          decoded.width,
-          decoded.height,
-          RECEIPT_READINGS.slice(0, count),
-        ).images,
-      ];
+      const made = prepareReceiptReadings(decoded.rgba, decoded.width, decoded.height, readings);
+      pictures = [...made.images];
+      straightened = made.edges !== null;
+      if (input.onPrepared !== undefined && made.edges !== null) outline = paperOutline(made.edges);
       // The big pixel buffer is not needed once the grey pictures exist.
       decoded.release();
       decoded = null;
@@ -188,6 +213,17 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
         break;
       }
       if (signal.aborted) return { kind: 'cancelled' };
+      if (k === 0 && input.onPrepared !== undefined) {
+        input.onPrepared({
+          index: input.index,
+          image,
+          width: picture.width,
+          height: picture.height,
+          steps: preparationSteps(readings[0] ?? {}, straightened),
+          outline,
+          engine: kind,
+        });
+      }
       let page: OcrPage;
       try {
         page = await engine.recognize(image, {

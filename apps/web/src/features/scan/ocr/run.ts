@@ -3,6 +3,7 @@ import {
   parseReceiptText,
   readReceiptLayout,
   type OcrPage,
+  type ReceiptLayoutPage,
   type ReceiptTextWarning,
 } from '@balance/core';
 import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
@@ -10,8 +11,8 @@ import { ImageError, prepareImage, type PreparedImage } from '../../attachments/
 import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import { failureFromImageError, type ScanFailure } from '../failure';
 import { draftFromLayout } from '../layout-draft';
-import { readPhoto, type PageDeps } from '../stitch/read-page';
-import { downloadReader, isReaderCached, ReaderDownloadError } from './assets';
+import { readPhoto, type PageDeps, type PreparedPhoto } from '../stitch/read-page';
+import { ReaderDownloadError, type downloadReader } from './assets';
 import {
   OCR_CHECK_LINE_CHARS,
   OCR_CHECK_LINES_MAX,
@@ -20,8 +21,9 @@ import {
   OCR_LOW_MEAN_CONFIDENCE,
   OCR_MAX_SIDE,
 } from './constants';
-import { deviceEngine, OcrError, type OcrEngine } from './engine';
-import { prepareForOcr } from './prepare';
+import { deviceEngine, deviceReader } from './device';
+import { OcrError, type OcrEngine } from './engine';
+import { ocrScale, prepareForOcr } from './prepare';
 
 /** Where an on-device scan is. `download` has a share from 0 to 1, `reading` too. */
 export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
@@ -58,6 +60,11 @@ export interface DeviceScanInput {
   currency: string;
   signal: AbortSignal;
   onStage: (stage: DeviceStage, share: number | null) => void;
+  /**
+   * Asks for the picture the reader read, for a viewer (see `PreparedPhoto`). Only made when
+   * given; in memory only.
+   */
+  onPrepared?: (prepared: PreparedPhoto) => void;
 }
 
 export interface DeviceScanDeps extends Pick<
@@ -149,22 +156,23 @@ export function draftFromPage(page: OcrPage, currency: string): DeviceDraft | nu
 }
 
 /**
- * The draft of a photo with coded rows, from the readings of core that vote. Null when the photo
- * cannot be read this way or gives no item: the caller then keeps the plain reading it has.
+ * One photo through the page reader of the stitch (straight paper, the preparation of the
+ * engine, readings that vote for Tesseract). The photo is already upright and small.
  */
-async function readCoded(
+async function readPrepared(
   input: DeviceScanInput,
   prepared: PreparedImage,
   engine: OcrEngine,
   deps: DeviceScanDeps,
-): Promise<DeviceDraft | 'cancelled' | null> {
-  const out = await readPhoto(
+): Promise<Awaited<ReturnType<typeof readPhoto>>> {
+  return readPhoto(
     {
       file: prepared.blob,
       currency: input.currency,
       index: 0,
       signal: input.signal,
       onStage: input.onStage,
+      ...(input.onPrepared === undefined ? {} : { onPrepared: input.onPrepared }),
     },
     {
       ...(deps.decode === undefined ? {} : { decode: deps.decode }),
@@ -176,9 +184,11 @@ async function readCoded(
       engine,
     },
   );
-  if (out.kind === 'cancelled') return 'cancelled';
-  if (out.kind === 'bad') return null;
-  const made = draftFromLayout([out.layout], input.currency);
+}
+
+/** The draft of a read page with coded rows, from its layout. Null when it gives no item. */
+function codedDraft(layout: ReceiptLayoutPage, currency: string): DeviceDraft | null {
+  const made = draftFromLayout([layout], currency);
   if (made === null) return null;
   return {
     draft: made.built.draft,
@@ -194,9 +204,11 @@ async function readCoded(
 }
 
 /**
- * One scan on the device (D33): the existing image pipeline, a grey and larger copy, the OCR
- * engine, then the text parser of core. The image goes nowhere: this function makes no request
- * but the first download of the reader files from the app's own origin. Never throws.
+ * One scan on the device (D33): the existing image pipeline, then the reader of the device.
+ * PaddleOCR reads the straightened grey photo once; Tesseract reads a grey and larger copy, and
+ * a photo with coded rows again the stitch way. Then the parsers of core. The image goes nowhere:
+ * this function makes no request but the first download of the reader files from the app's own
+ * origin. Never throws.
  */
 export async function runOnDevice(
   input: DeviceScanInput,
@@ -205,31 +217,28 @@ export async function runOnDevice(
   const engine = deps.engine ?? deviceEngine;
   const { signal } = input;
   const failed = (failure: ScanFailure): DeviceOutcome => ({ kind: 'failed', failure });
+  const imageFailure = (error: unknown): DeviceOutcome =>
+    failed(error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' });
   try {
     input.onStage('preparing', null);
-    let image: Blob;
     let prepared: PreparedImage;
     try {
       prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
         maxSide: OCR_MAX_SIDE,
       });
-      if (signal.aborted) return { kind: 'cancelled' };
-      image = await (deps.prepareForOcr ?? prepareForOcr)(prepared.blob);
     } catch (error) {
       if (signal.aborted) return { kind: 'cancelled' };
-      return failed(
-        error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' },
-      );
+      return imageFailure(error);
     }
     if (signal.aborted) return { kind: 'cancelled' };
 
-    const cached = await (deps.isCached ?? (() => isReaderCached()))();
+    const cached = await (deps.isCached ?? (() => deviceReader.isCached()))();
     if (!cached) {
       const online = (deps.online ?? (() => navigator.onLine))();
       if (!online) return failed({ kind: 'reader_offline' });
       input.onStage('download', 0);
       try {
-        await (deps.download ?? downloadReader)({
+        await (deps.download ?? ((o) => deviceReader.download(o)))({
           signal,
           onProgress: (share) => input.onStage('download', share),
         });
@@ -243,6 +252,43 @@ export async function runOnDevice(
       }
     }
     if (signal.aborted) return { kind: 'cancelled' };
+
+    // PaddleOCR reads each photo once, straightened and grey: the page reader of the stitch,
+    // then the layout of a coded receipt or the plain parser.
+    if (engine.kind === 'paddle') {
+      const out = await readPrepared(input, prepared, engine, deps);
+      if (out.kind === 'cancelled') return { kind: 'cancelled' };
+      if (out.kind === 'bad') return failed(out.failure);
+      if (out.layout.codedRows >= SCAN_STITCH_MIN_CODED_ROWS) {
+        const made = codedDraft(out.layout, input.currency);
+        if (made !== null) return { kind: 'done', ...made };
+      }
+      const plain = draftFromPage(out.ocr, input.currency);
+      if (plain === null) return failed({ kind: 'not_receipt' });
+      return { kind: 'done', ...plain };
+    }
+
+    // Tesseract: a grey and larger copy first.
+    let image: Blob;
+    try {
+      image = await (deps.prepareForOcr ?? prepareForOcr)(prepared.blob);
+    } catch (error) {
+      if (signal.aborted) return { kind: 'cancelled' };
+      return imageFailure(error);
+    }
+    if (signal.aborted) return { kind: 'cancelled' };
+    if (input.onPrepared !== undefined) {
+      const scale = ocrScale(prepared.width, prepared.height);
+      input.onPrepared({
+        index: 0,
+        image,
+        width: Math.max(1, Math.round(prepared.width * scale)),
+        height: Math.max(1, Math.round(prepared.height * scale)),
+        steps: ['grey', 'scaled'],
+        outline: null,
+        engine: 'tesseract',
+      });
+    }
 
     let page;
     try {
@@ -266,9 +312,12 @@ export async function runOnDevice(
     // removed, readings that vote). A page with no codes keeps the plain parser, as it was.
     const coded = readReceiptLayout(page, { currency: input.currency, locale: 'en' }, 0).codedRows;
     if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
-      const upgraded = await readCoded(input, prepared, engine, deps);
-      if (upgraded === 'cancelled') return { kind: 'cancelled' };
-      if (upgraded !== null) return { kind: 'done', ...upgraded };
+      const out = await readPrepared(input, prepared, engine, deps);
+      if (out.kind === 'cancelled') return { kind: 'cancelled' };
+      if (out.kind === 'ok') {
+        const upgraded = codedDraft(out.layout, input.currency);
+        if (upgraded !== null) return { kind: 'done', ...upgraded };
+      }
     }
     const read = draftFromPage(page, input.currency);
     if (read === null) return failed({ kind: 'not_receipt' });

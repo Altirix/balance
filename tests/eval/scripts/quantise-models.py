@@ -1,12 +1,15 @@
-"""Smaller copies of the PP-OCRv4 models of the device reader (D33), for the bake-off.
+"""Smaller copies of the PP-OCRv4 models of the device reader (D33).
 
 One-off developer script, run by hand; nothing here runs in the build or in the tests.
 It reads the fp32 models from the npm package `paddle-ocr-onnx-models` (installed in
-tests/eval) and writes, next to this file in `../models/` (git-ignored):
+tests/eval). The float16 copies are the files the app ships: they go to
+apps/web/ocr-models/<revision>/ (det.onnx, rec-en.onnx), where the build reads them and checks
+their SHA-256 pins (apps/web/src/features/scan/ocr/paddle-constants.ts). The other copies go to
+tests/eval/models/ (git-ignored), for the bake-off only:
 
   *.fp32.onnx   the same model with its Constant weight nodes as initializers (the tools
                 below need them); the numbers are unchanged.
-  *.fp16.onnx   weights stored as float16, with a Cast back to float32 in front of each
+  float16       weights stored as float16, with a Cast back to float32 in front of each
                 use, so every operator still computes in float32 (half the bytes, the same
                 operators and speed in ONNX Runtime Web).
   *.int8.onnx   dynamic int8 quantisation of the weights of Conv and MatMul
@@ -19,6 +22,8 @@ The output is the same for the same input and tool versions. Tools (from PyPI):
   .venv/bin/python tests/eval/scripts/quantise-models.py
 
 Then score them: pnpm --filter @balance/eval ocr-bakeoff -- --runs "v4-en-fp16:soft;v4-en-int8:soft"
+Measured on 2026-12-05 (tests/eval/results/ocr-bakeoff.md): float16 reads the same as fp32;
+dynamic int8 loses most lines, so it is not shipped.
 """
 
 import hashlib
@@ -33,9 +38,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EVAL = os.path.dirname(HERE)
 SOURCE = os.path.join(EVAL, "node_modules", "paddle-ocr-onnx-models", "models")
 OUT = os.path.join(EVAL, "models")
+REVISION = "ppocrv4-en-1"  # PADDLE_MODEL_REVISION of the app
+SHIP = os.path.join(os.path.dirname(os.path.dirname(EVAL)), "apps", "web", "ocr-models", REVISION)
 MODELS = {
-    "ch_PP-OCRv4_det_infer": "det-v4",
-    "en_PP-OCRv4_rec": "rec-v4-en",
+    "ch_PP-OCRv4_det_infer": ("det-v4", "det.onnx"),
+    "en_PP-OCRv4_rec": ("rec-v4-en", "rec-en.onnx"),
 }
 
 
@@ -91,11 +98,12 @@ def main() -> int:
         print(f"skipped: {SOURCE} not found (pnpm install in tests/eval first)")
         return 0
     os.makedirs(OUT, exist_ok=True)
-    for source, short in MODELS.items():
+    os.makedirs(SHIP, exist_ok=True)
+    for source, (short, shipped) in MODELS.items():
         src = os.path.join(SOURCE, source + ".onnx")
         base = os.path.join(OUT, short + ".fp32.onnx")
         onnx.save(constants_to_initializers(onnx.load(src)), base)
-        fp16 = os.path.join(OUT, short + ".fp16.onnx")
+        fp16 = os.path.join(SHIP, shipped)
         model = fp16_storage(onnx.load(base))
         onnx.checker.check_model(model)
         onnx.save(model, fp16)

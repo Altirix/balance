@@ -47,12 +47,13 @@ export const MODELS: readonly ModelSpec[] = [
     dict: null,
     detLimit: 1600,
   },
-  // Smaller copies of v4-en made by scripts/quantise-models.py into tests/eval/models (git-ignored).
+  // Smaller copies of v4-en made by scripts/quantise-models.py. The float16 pair is the one the
+  // app ships (apps/web/ocr-models); the int8 ones are in tests/eval/models (git-ignored).
   {
     id: 'v4-en-fp16',
-    title: 'PP-OCRv4 det + rec (en), weights stored as float16',
-    det: ['.', 'models/det-v4.fp16.onnx'],
-    rec: ['.', 'models/rec-v4-en.fp16.onnx'],
+    title: 'PP-OCRv4 det + rec (en), weights stored as float16 (shipped by the app)',
+    det: ['.', '../../apps/web/ocr-models/ppocrv4-en-1/det.onnx'],
+    rec: ['.', '../../apps/web/ocr-models/ppocrv4-en-1/rec-en.onnx'],
     dict: null,
     detLimit: 1600,
   },
@@ -67,7 +68,7 @@ export const MODELS: readonly ModelSpec[] = [
   {
     id: 'v4-en-fp16det-int8rec',
     title: 'PP-OCRv4 det (float16 weights) + rec (en, dynamic int8)',
-    det: ['.', 'models/det-v4.fp16.onnx'],
+    det: ['.', '../../apps/web/ocr-models/ppocrv4-en-1/det.onnx'],
     rec: ['.', 'models/rec-v4-en.int8.onnx'],
     dict: null,
     detLimit: 1600,

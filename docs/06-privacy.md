@@ -70,6 +70,8 @@ flowchart LR
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
 | Hosted receipt scan | API, for one scan job | The photos of that scan, in order, and fixed reading instructions. The operator's API key. The provider also sees the server's own IP address. A receipt photo can show personal data: the shop and its address, the date and time, what was bought, and often the last digits of a card or a loyalty number. | Group name, member names, the group link, other events, user IP addresses, device IDs | Only with `SCAN_PROVIDER=anthropic` in the operator's `config/api.env`. Off by default. Each scan is a choice of the member in the app: "Read on the server". The on-device reader is the default and sends nothing. The server does not store the photos after the job. Anthropic's own terms set what it keeps. Photo budgets per IP and per group cap the volume. |
 
+Comparing the two readers adds no new flow. "Compare with the server reading" sends the photos like any other server scan. It never starts by itself. The app shows the same words as the capture view first. They say when the photos go on to Anthropic. Nothing is sent until the member taps "Send the photos and compare". "Read both ways and compare" is off by default and asks again before the photos go. "Compare with the reading on this device" sends nothing. Both readings and the choices stay in memory with the review draft. The photos are never stored, and the expense keeps only the final lines.
+
 ## 3a. Group delete and inactive groups
 
 | Question | Answer |

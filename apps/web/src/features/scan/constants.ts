@@ -42,6 +42,19 @@ export const SCAN_STITCH_MIN_CODED_ROWS = 3;
  */
 export const SCAN_READINGS = 2;
 
+/**
+ * The reader of this device by default (D33, 02 Architecture 13): `paddle` (PaddleOCR PP-OCRv4
+ * in ONNX Runtime Web) or `tesseract`. Tesseract stays as the fallback when PaddleOCR cannot
+ * start (no WebAssembly SIMD, too little memory, its files not had offline before first use).
+ */
+export const SCAN_DEFAULT_ENGINE: 'paddle' | 'tesseract' = 'paddle';
+
+/**
+ * A device with this many gigabytes of memory or fewer (`navigator.deviceMemory`) uses Tesseract:
+ * one PaddleOCR reading peaks at several hundred megabytes in the worker.
+ */
+export const SCAN_PADDLE_MIN_MEMORY_GB = 2;
+
 /** A device with this many cores or fewer reads each photo once. */
 export const SCAN_FEW_CORES = 4;
 

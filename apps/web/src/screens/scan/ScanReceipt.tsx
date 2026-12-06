@@ -30,7 +30,7 @@ import {
 } from '../../features/scan/compare';
 import { readOnTheServer, readOnThisDevice } from '../../features/scan/compare-run';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
-import { deviceEngine } from '../../features/scan/ocr/engine';
+import { deviceEngine } from '../../features/scan/ocr/device';
 import { useReaderState } from '../../features/scan/ocr/reader-state';
 import { runOnDevice, type DeviceStage } from '../../features/scan/ocr/run';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
@@ -543,7 +543,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
           return;
         }
         if (path === 'server') {
-          if (sent.length < files.length) notes.push(t.scan.stitch.limitDropped(sent.length, serverMax));
+          if (sent.length < files.length)
+            notes.push(t.scan.stitch.limitDropped(sent.length, serverMax));
           if (out.shrunk === true) notes.push(t.scan.stitch.shrunk);
         }
         have = withReading(have, path, { ...out.reading, key });
@@ -617,7 +618,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
 
   /** A change that the compare makes to the review. It keeps the "edited" mark of the member. */
   const programmatic = (next: ReviewState) => {
-    const edited = review !== null && fresh.current !== null && linesPrint(review) !== fresh.current;
+    const edited =
+      review !== null && fresh.current !== null && linesPrint(review) !== fresh.current;
     setReview(next);
     if (!edited) fresh.current = linesPrint(next);
   };

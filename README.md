@@ -27,6 +27,7 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 - **Flexible splits (F03).** Split a cost equally, by exact amounts, by percent, by weight, or by item. Rounding uses the largest remainder method, so the shares always add up to the total.
 - **Receipt scan and item assign (F14).** Take a photo of a receipt, check the items, then tap names and items. Everyone can pick their own lines on their own phone at the same time. Tax and tip are shared in proportion.
 - **Guided receipt camera.** Scan a long receipt with the camera in the app. It outlines the paper, says when to hold still or move closer, and takes overlapping photos as you move down. The photos stay on your phone.
+- **Compare two readings of a receipt.** Read it on your phone and on the server, then see both side by side. Lines where the readers disagree are marked in the review. One tap takes either reading. The photos go to the server only after you read where they go and tap.
 
 <p align="center">
   <img src="docs/img/screens/07-receipt-assign.png" width="200" alt="Assigning receipt items to members">
@@ -156,6 +157,8 @@ docker compose -f deploy/compose.yaml build
 ```bash
 docker compose -f deploy/compose.yaml up -d
 ```
+
+On NixOS, use the flake and its module instead. [deploy/nixos.md](deploy/nixos.md) explains it.
 
 ## Documentation
 
