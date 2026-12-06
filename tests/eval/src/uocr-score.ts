@@ -10,9 +10,11 @@
  *     [--mode boxes|text] [--merged] [--verbose]
  *
  * The model writes one block per printed row: `<BLOCK>label[x0, y0, x1, y1]<FORK>text`, with the
- * box in 0 to 999 of the picture. `boxes` (the default) hands the rows with their boxes to the
- * layout reader, like an OCR engine; `text` hands only the text, one row per line. `--merged`
- * reads all pages of the answer as one page instead of merging them (the model's own merge).
+ * box in 0 to 999 of the picture. A table block (`<table>` HTML with one box) is split into one
+ * line per row, each with an equal slice of the table's box. `boxes` (the default) hands the
+ * lines with their boxes to the layout reader, like an OCR engine; `text` hands only the text,
+ * one row per line. `--merged` reads all pages of the answer as one page instead of merging them
+ * (the model's own merge).
  *
  * The answers hold receipt data: keep them outside the repository.
  */
@@ -57,16 +59,36 @@ function plain(text: string): string {
     .trim();
 }
 
-/** One page of the answer as OCR lines. Rows with no block header keep the text only. */
+/** Lines with an equal slice each of a block's box, top to bottom. */
+function sliced(texts: readonly string[], x0: number, y0: number, x1: number, y1: number) {
+  const step = (y1 - y0) / Math.max(1, texts.length);
+  return texts.map((text, i) => ({
+    text,
+    bbox: { x0, x1, y0: Math.round(y0 + i * step), y1: Math.round(y0 + (i + 1) * step) },
+  }));
+}
+
+/**
+ * One page of the answer as OCR lines. A block of several rows (a table, or text on more than
+ * one line) gives one line per row. Text before the first block header has no box.
+ */
 export function answerPage(answer: string): OcrPage {
-  const lines: OcrLine[] = [];
+  const blocks: string[] = [];
   for (const raw of answer.split('\n')) {
     const row = raw.trim();
     if (row === '') continue;
-    const m = BLOCK.exec(row);
+    if (row.startsWith('<BLOCK>') || blocks.length === 0) blocks.push(row);
+    else blocks[blocks.length - 1] += `\n${row}`;
+  }
+  const lines: OcrLine[] = [];
+  for (const block of blocks) {
+    const m = BLOCK.exec(block.split('\n')[0] ?? '');
+    const body = m === null ? block : [m[6] ?? '', ...block.split('\n').slice(1)].join('\n');
+    const rows = (body.includes('<tr') ? body.split(/<\/tr>/) : body.split('\n'))
+      .map(plain)
+      .filter((t) => t !== '');
     if (m === null) {
-      const text = plain(row);
-      if (text !== '') lines.push({ text });
+      for (const text of rows) lines.push({ text });
       continue;
     }
     const [x0, y0, x1, y1] = [m[2], m[3], m[4], m[5]].map(Number) as [
@@ -75,8 +97,7 @@ export function answerPage(answer: string): OcrPage {
       number,
       number,
     ];
-    const text = plain(m[6] ?? '');
-    if (text !== '') lines.push({ text, bbox: { x0, y0, x1, y1 } });
+    lines.push(...sliced(rows, x0, y0, x1, y1));
   }
   return { lines, width: SIDE, height: SIDE };
 }

@@ -110,6 +110,51 @@ async function openReview(draft = gbpDraft(), warnings: never[] = []) {
   return router;
 }
 
+describe('Back between add expense and scan (no loop)', () => {
+  it('goes up: list, add, scan, Back, Back lands on the list, and keeps what was typed', async () => {
+    const router = renderAt('/expenses');
+    await userEvent.click(await screen.findByRole('link', { name: /^Add (the first )?expense$/ }));
+    expect(router.state.location.pathname).toBe('/group/add');
+    await userEvent.type(await screen.findByLabelText(en.expenses.form.description), 'Taxi');
+    await userEvent.click(await screen.findByRole('link', { name: s.entry.button }));
+    expect(await screen.findByRole('heading', { level: 1, name: s.capture.title })).toBeVisible();
+
+    // Back on Scan pops to the same Add entry: the form still holds the description.
+    await userEvent.click(screen.getByRole('link', { name: s.capture.back }));
+    expect(router.state.location.pathname).toBe('/group/add');
+    expect(router.state.historyAction).toBe('POP');
+    expect(await screen.findByLabelText(en.expenses.form.description)).toHaveValue('Taxi');
+
+    // Back on Add goes up to the list it was opened from, not to Scan again.
+    await userEvent.click(screen.getByRole('link', { name: en.expenses.common.back }));
+    expect(router.state.location.pathname).toBe('/expenses');
+    expect(router.state.historyAction).toBe('POP');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.screens.expenses.title }),
+    ).toBeVisible();
+  });
+
+  it('from the group home, Add then Scan then Back twice lands on the group home', async () => {
+    const router = renderAt('/group');
+    await userEvent.click(
+      await screen.findByRole('link', { name: /^\+?\s?Add (the first )?expense$/ }),
+    );
+    await userEvent.click(await screen.findByRole('link', { name: s.entry.button }));
+    await userEvent.click(await screen.findByRole('link', { name: s.capture.back }));
+    await userEvent.click(await screen.findByRole('link', { name: en.expenses.common.back }));
+    expect(router.state.location.pathname).toBe('/group');
+  });
+
+  it('opened straight from a link (no trail), Back on Scan opens Add, and Back on Add the list', async () => {
+    const router = renderAt('/group/scan');
+    await userEvent.click(await screen.findByRole('link', { name: s.capture.back }));
+    expect(router.state.location.pathname).toBe('/group/add');
+    expect(router.state.historyAction).toBe('REPLACE');
+    await userEvent.click(await screen.findByRole('link', { name: en.expenses.common.back }));
+    expect(router.state.location.pathname).toBe('/expenses');
+  });
+});
+
 describe('the entry on the add expense screen', () => {
   it('shows "Scan receipt" when the server scans, and opens the scan screen', async () => {
     const router = renderAt('/group/add');
