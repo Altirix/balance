@@ -1,17 +1,5 @@
 import { formatDecimalMinor } from '../../import/decimal';
 import { currencyExponent } from '../../money/currency';
-import {
-  EDGE,
-  EDGE_LINES,
-  EDGE_ROWS,
-  GAP,
-  MIN_MATCHED,
-  MIN_SCORE,
-  placePhoto,
-  type ConsensusNode,
-  type Placement,
-  type Reading,
-} from './align';
 import { checkReceiptLayout, lineLabel, type LayoutCheckOptions } from './checks';
 import { voteLines } from './fuse';
 import { betterPlace, type LinePlace, type PagePoint, type StripPlacement } from './position';
@@ -30,38 +18,41 @@ import type {
 
 /*
  * Merge of several photos of one long receipt (04 Algorithms section 3.10). The photos are
- * joined as text, not as pictures. The merge keeps one list of receipt lines (the consensus),
- * each with every reading the photos gave of it, and places the photos on it one by one, the
- * best placed photo first, by a sequence alignment of lines (align.ts). A photo may overlap the
- * others by any amount, from none to all of it, and come in any order: a repeated photo, a step
- * back up the receipt, or a photo that overlaps one two places back each land where their lines
- * are, and add only the lines the consensus has not.
+ * joined as text, not as pictures: the lines of each photo are aligned with the lines of the
+ * others, and a run of lines that two photos share is one overlap. The photos may come in any
+ * order. Lines that two photos share are kept once.
  *
- * One matching line is no proof of an overlap: a receipt may list the same item many times. A
- * placement needs a run of lines, and when more than one placement fits, each is kept as a
- * candidate merge; the candidate that agrees with the receipt's own numbers (the printed count,
- * the total, the tax table, the savings) wins. When the numbers do not decide, the lines are kept
- * and flagged. Two photos with nothing in common are joined in the order they were taken, and
- * a second copy of the lines at such a seam is doubtful: the checks keep or drop it.
+ * One matching line is no proof of an overlap: a receipt may list the same item many times. The
+ * alignment of a photo's last lines with another photo's first lines must hold a run of lines,
+ * and when more than one alignment fits, the one that agrees with the printed count and total
+ * wins. Two neighbouring photos with no shared run give a warning, never a guess.
  *
- * Pure. Bounded: a page has at most a few hundred lines, photos are at most a dozen or two, and
- * at most `MAX_STATES` candidate merges are kept at once.
+ * Pure. Bounded: a page has at most a few hundred lines, and the order search tries every order
+ * only for at most `MAX_ORDER_PAGES` photos (a greedy chain past that).
  */
 
-/** Alternative placements of one photo that the merge keeps as candidates. */
+/** Penalty of a line that one photo has inside an overlap and the other has not. */
+const GAP = 1.5;
+/** Penalty of a line cut at the edge of a photo. */
+const EDGE = 0.5;
+/** Lines at the bottom of the upper photo that may be cut off (unmatched) at its edge. */
+const EDGE_ROWS = 5;
+/** Fewest matched lines of an overlap. */
+const MIN_MATCHED = 2;
+/** Lowest score of an overlap. */
+const MIN_SCORE = 6;
+/** Alternative overlaps of one seam that the checks try. */
 const MAX_ALTERNATIVES = 2;
-/** A placement within this score of the best one is kept as a candidate. */
+/** An alternative within this score of the best one is tried. */
 const ALTERNATIVE_MARGIN = 4;
-/** Most candidate merges kept at once. */
-const MAX_STATES = 16;
+/** Most combinations of seam alternatives tried. */
+const MAX_COMBINATIONS = 32;
+/** Every order is tried up to this many photos with lines. */
+const MAX_ORDER_PAGES = 8;
 /** Most characters that the edge of a photo cuts off a name. */
 const NAME_CUT_CHARS = 5;
-/** Placements looked at for one on a single line. */
-const MAX_TRACED = 12;
-/** A placement on at most this many lines is not sure: joining apart is a candidate too. */
-const WEAK_RUN = 3;
-/** Longest run of lines compared across a seam with no overlap, for a second copy. */
-const MAX_REPEAT_RUN = 8;
+/** Score bonus of an order that ends with the photo of the totals. */
+const END_BONUS = 5;
 
 /** One way that the bottom of photo P overlaps the top of photo Q. */
 interface Overlap {
@@ -189,6 +180,98 @@ export function overlapsOf(p: readonly LayoutLine[], q: readonly LayoutLine[]): 
   return found;
 }
 
+/** Best overlap score of P above Q, or 0. */
+function bestScore(list: readonly Overlap[]): number {
+  return list[0]?.score ?? 0;
+}
+
+/** The order of the photos with lines: the one with the most overlap, the totals last. */
+function findOrder(
+  ids: readonly number[],
+  scores: ReadonlyMap<string, number>,
+  pages: readonly ReceiptLayoutPage[],
+): number[] {
+  const score = (a: number, b: number): number => scores.get(`${a}>${b}`) ?? 0;
+  const value = (order: readonly number[]): number => {
+    let v = 0;
+    for (let k = 1; k < order.length; k += 1)
+      v += score(order[k - 1] as number, order[k] as number);
+    const last = order[order.length - 1];
+    if (last !== undefined && pages[last]?.hasEnd === true) v += END_BONUS;
+    return v;
+  };
+  if (ids.length <= 1) return [...ids];
+  if (ids.length <= MAX_ORDER_PAGES) {
+    let best: number[] = [...ids];
+    let bestValue = value(best);
+    const perm = [...ids];
+    const walk = (k: number): void => {
+      if (k === perm.length) {
+        const v = value(perm);
+        if (v > bestValue) {
+          bestValue = v;
+          best = [...perm];
+        }
+        return;
+      }
+      for (let i = k; i < perm.length; i += 1) {
+        [perm[k], perm[i]] = [perm[i] as number, perm[k] as number];
+        walk(k + 1);
+        [perm[k], perm[i]] = [perm[i] as number, perm[k] as number];
+      }
+    };
+    walk(0);
+    return best;
+  }
+  // Greedy: start with the photo that nothing overlaps from above, then the best next one.
+  const left = new Set(ids);
+  let start = ids[0] as number;
+  let low = Number.POSITIVE_INFINITY;
+  for (const b of ids) {
+    let into = 0;
+    for (const a of ids) if (a !== b) into = Math.max(into, score(a, b));
+    if (into < low) {
+      low = into;
+      start = b;
+    }
+  }
+  const order = [start];
+  left.delete(start);
+  while (left.size > 0) {
+    const at = order[order.length - 1] as number;
+    let next = [...left][0] as number;
+    for (const b of left) if (score(at, b) > score(at, next)) next = b;
+    order.push(next);
+    left.delete(next);
+  }
+  return order;
+}
+
+/**
+ * One line from its readings in two photos: each field by vote (`voteLines`), and the name cut
+ * at the edge of a photo made whole.
+ */
+function combine(a: LayoutLine, b: LayoutLine): LayoutLine {
+  const voted = voteLines([a, b]);
+  // A name cut at the edge of a photo is a little shorter: then the longer reading wins. A much
+  // longer one holds noise around the name: then the shorter one wins.
+  const ka = key(a.name);
+  const kb = key(b.name);
+  let name = voted.name;
+  if (ka === '' || kb === '') name = ka === '' ? b.name : a.name;
+  else if (ka !== kb && (ka.includes(kb) || kb.includes(ka))) {
+    const [short, long] = ka.length < kb.length ? [a.name, b.name] : [b.name, a.name];
+    name = Math.abs(ka.length - kb.length) <= NAME_CUT_CHARS ? long : short;
+  }
+  return {
+    ...voted,
+    name,
+    page: (a.confidence ?? 0) >= (b.confidence ?? 0) ? a.page : b.page,
+    // The place is the better placed reading: farther from the edge of its photo.
+    place: betterPlace(a.place ?? null, b.place ?? null),
+  };
+}
+
 /** A line of photo `id`, with its page and the page of its place set to that photo. */
 function onPage(line: LayoutLine, id: number): LayoutLine {
   const place = line.place ?? null;
@@ -213,14 +296,14 @@ function median(values: readonly number[]): number {
 
 /**
  * Where each photo with lines sits in the joined view (04 Algorithms 3.12), in strip widths. A
- * photo goes under the one above it by the median shift of the lines the two share; with no
- * shared line that has a place on both, it goes right under it. Photos with no size are left
+ * photo goes under the one above it by the median shift of the lines their overlap matched; with
+ * no matched line that has a place on both, it goes right under it. Photos with no size are left
  * out; the next one goes under the last placed one.
  */
 function placeStrips(
   order: readonly number[],
   pages: readonly ReceiptLayoutPage[],
-  seams: readonly (readonly (readonly [number, number])[] | null)[],
+  seams: readonly (Overlap | null)[],
 ): StripPlacement[] {
   const out: StripPlacement[] = [];
   let last: { page: number; top: number; aspect: number } | null = null;
@@ -234,7 +317,7 @@ function placeStrips(
       const above = pages[last.page];
       if (seam !== null && above !== undefined && last.page === order[k - 1]) {
         const shifts: number[] = [];
-        for (const [pa, qa] of seam) {
+        for (const [pa, qa] of seam.pairs) {
           const ya = middle(above.lines[pa]?.place, last.aspect);
           const yb = middle(pages[id]?.lines[qa]?.place, aspect);
           if (ya !== null && yb !== null) shifts.push(ya - yb);
@@ -279,6 +362,98 @@ function numbersItsLines(pages: readonly ReceiptLayoutPage[]): boolean {
   const all = pages.flatMap((p) => p.lines);
   const numbered = all.filter((l) => l.itemNumber !== null).length;
   return all.length >= NUMBERED_MIN_LINES && numbered >= NUMBERED_SHARE * all.length;
+}
+
+/** Lines this close to the top or bottom of a photo lie at its edge, where print is least sharp. */
+const EDGE_LINES = 2;
+
+/** The lines of a join, and the lines it left out (seen only at the edge of one photo). */
+interface Joined {
+  readonly lines: LayoutLine[];
+  readonly dropped: LayoutLine[];
+  /** Lines that two photos both have. */
+  readonly twice: Set<LayoutLine>;
+}
+
+/**
+ * The lines of the photos in an order, with one chosen overlap at each seam. A line inside an
+ * overlap that only one photo has is doubtful (the checks keep or drop it); when that photo has
+ * it at its edge (the last `EDGE_LINES` lines of the upper photo, the first of the lower one)
+ * and the other photo has the place well inside it, the line is left out: it is most likely a
+ * neighbour read twice or noise at the edge of the paper.
+ */
+function joinLines(
+  order: readonly number[],
+  pages: readonly ReceiptLayoutPage[],
+  seams: readonly (Overlap | null)[],
+): Joined {
+  const first = order[0];
+  const dropped: LayoutLine[] = [];
+  const twice = new Set<LayoutLine>();
+  if (first === undefined) return { lines: [], dropped, twice };
+  let out: LayoutLine[] = (pages[first]?.lines ?? []).map((l) => onPage(l, first));
+  /** Index in `out` of each line of the previous photo. */
+  let where: number[] = out.map((_l, i) => i);
+  for (let k = 1; k < order.length; k += 1) {
+    const id = order[k] as number;
+    const q = (pages[id]?.lines ?? []).map((l) => onPage(l, id));
+    const overlap = seams[k - 1] ?? null;
+    if (overlap === null) {
+      const base = out.length;
+      out = [...out, ...q];
+      where = q.map((_l, i) => base + i);
+      continue;
+    }
+    const pairs = overlap.pairs;
+    const firstPair = pairs[0] as readonly [number, number];
+    const lastPair = pairs[pairs.length - 1] as readonly [number, number];
+    const startAt = where[firstPair[0]] ?? out.length;
+    const next: LayoutLine[] = out.slice(0, startAt);
+    const qIndex = new Array<number>(q.length).fill(-1);
+    // The index in the upper photo of each place in `out`, for the edge rule.
+    const upperCount = where.length;
+    const upperAt = new Map<number, number>();
+    where.forEach((pos, i) => upperAt.set(pos, i));
+    let pos = startAt;
+    let qi = firstPair[1];
+    for (const [pa, qa] of pairs) {
+      const target = where[pa] ?? pos;
+      // Lines of the upper photo inside the overlap that the lower one has not: doubtful.
+      for (; pos < target; pos += 1) {
+        const line = out[pos] as LayoutLine;
+        const i = upperAt.get(pos);
+        if (i !== undefined && i >= upperCount - EDGE_LINES && qa >= EDGE_LINES) dropped.push(line);
+        else next.push({ ...line, doubtful: true });
+      }
+      // Lines of the lower photo inside the overlap that the upper one has not: doubtful.
+      for (; qi < qa; qi += 1) {
+        const line = q[qi] as LayoutLine;
+        if (qi < EDGE_LINES && pa < upperCount - EDGE_LINES) {
+          dropped.push(line);
+          continue;
+        }
+        qIndex[qi] = next.length;
+        next.push({ ...line, doubtful: true });
+      }
+      qIndex[qa] = next.length;
+      const both = combine(out[target] as LayoutLine, q[qa] as LayoutLine);
+      twice.add(both);
+      next.push(both);
+      pos = target + 1;
+      qi = qa + 1;
+    }
+    // Lines of the upper photo under the last match are cut at its edge: the lower photo has
+    // them. Lines of the lower photo under the overlap are new.
+    for (qi = lastPair[1] + 1; qi < q.length; qi += 1) {
+      qIndex[qi] = next.length;
+      next.push(q[qi] as LayoutLine);
+    }
+    // Lines of the lower photo above the overlap are copies of lines above: no place of their own.
+    const top = qIndex[firstPair[1]] ?? 0;
+    out = next;
+    where = qIndex.map((x) => (x < 0 ? top : x));
+  }
+  return { lines: out, dropped, twice };
 }
 
 /** Totals of the photos: for each field the value most photos read, the lower photo on a tie. */
@@ -402,332 +577,6 @@ function settleTotals(
 }
 
 /**
- * One line from all its readings: each field by vote (`voteLines`), the name cut at the edge of a
- * photo made whole, and the better placed reading's place.
- */
-function combine(readings: readonly LayoutLine[], doubtful: boolean): LayoutLine {
-  const first = readings[0] as LayoutLine;
-  if (readings.length === 1) return doubtful === first.doubtful ? first : { ...first, doubtful };
-  const voted = voteLines(readings);
-  // A name cut at the edge of a photo is a little shorter: then the longer reading wins. A much
-  // longer one holds noise around the name: then the shorter one wins.
-  let name = voted.name;
-  for (const line of readings) {
-    const kn = key(name);
-    const kl = key(line.name);
-    if (kn === '') {
-      name = line.name;
-      continue;
-    }
-    if (kl === '' || kl === kn) continue;
-    if (kl.includes(kn) && kl.length - kn.length <= NAME_CUT_CHARS) name = line.name;
-    else if (kn.includes(kl) && kn.length - kl.length > NAME_CUT_CHARS) name = line.name;
-  }
-  let place: LinePlace | null = null;
-  for (const line of readings) place = betterPlace(place, line.place ?? null);
-  return { ...voted, name, doubtful, place };
-}
-
-/** One placed photo of a candidate merge. */
-interface MergeStep {
-  readonly page: number;
-  /** Placements the photo had to choose from (0: it shares nothing, joined in capture order). */
-  readonly options: number;
-  readonly matched: number;
-  /** New lines it added. */
-  readonly added: number;
-}
-
-/** One candidate merge of the photos placed so far. */
-interface MergeState {
-  readonly nodes: readonly ConsensusNode[];
-  readonly score: number;
-  /** Readings left out: seen only at the edge of one photo where another shows the place. */
-  readonly dropped: readonly Reading[];
-  readonly steps: readonly MergeStep[];
-}
-
-/** The lines of the pages, each on its page, and a cached similarity of two readings. */
-function readingsOf(pages: readonly ReceiptLayoutPage[]) {
-  const lines = pages.map((p, id) => p.lines.map((l) => onPage(l, id)));
-  const cache = new Map<number, Float64Array>();
-  const count = pages.length;
-  const line = (r: Reading): LayoutLine => (lines[r.page] as LayoutLine[])[r.index] as LayoutLine;
-  const similar = (a: Reading, b: Reading): number => {
-    const nb = lines[b.page]?.length ?? 0;
-    const k = a.page * count + b.page;
-    let table = cache.get(k);
-    if (table === undefined) {
-      table = new Float64Array((lines[a.page]?.length ?? 0) * nb).fill(Number.NaN);
-      cache.set(k, table);
-    }
-    const at = a.index * nb + b.index;
-    let v = table[at] as number;
-    if (Number.isNaN(v)) {
-      v = seamSimilarity(line(a), line(b));
-      table[at] = v;
-    }
-    return v;
-  };
-  /** How alike two consensus lines are: the best pair of their readings. */
-  const nodeSimilar = (a: ConsensusNode, b: ConsensusNode): number => {
-    let best = Number.NEGATIVE_INFINITY;
-    for (const x of a.readings) for (const y of b.readings) best = Math.max(best, similar(x, y));
-    return best;
-  };
-  return { lines, line, similar, nodeSimilar };
-}
-
-type Readings = ReturnType<typeof readingsOf>;
-
-/**
- * The placements of photo `page` on a candidate merge, best first. `weak`: placements on a
- * single matched line too (an overlap of one line, or a run too noisy to place on its own).
- */
-function placementsOf(
-  state: MergeState,
-  page: number,
-  r: Readings,
-  max: number,
-  weak = false,
-): Placement[] {
-  const m = r.lines[page]?.length ?? 0;
-  const nodes = state.nodes;
-  const seams = new Set(gapsOf(nodes).map((k) => k + 1));
-  return placePhoto(
-    nodes.length,
-    m,
-    (i, j) => {
-      let best = Number.NEGATIVE_INFINITY;
-      for (const x of (nodes[i] as ConsensusNode).readings) {
-        best = Math.max(best, r.similar(x, { page, index: j }));
-      }
-      return best;
-    },
-    (i) => (nodes[i] as ConsensusNode).readings.length === 1,
-    weak ? Number.POSITIVE_INFINITY : ALTERNATIVE_MARGIN,
-    max,
-    (i) => seams.has(i),
-    weak ? { matched: 1, score: LINE_MATCH_MIN } : undefined,
-  );
-}
-
-/** The candidate merge with photo `page` placed by `placement`. */
-function applyPlacement(
-  state: MergeState,
-  page: number,
-  placement: Placement,
-  options: number,
-  r: Readings,
-): MergeState {
-  const nodes = state.nodes;
-  const m = r.lines[page]?.length ?? 0;
-  const out: ConsensusNode[] = [];
-  const dropped = [...state.dropped];
-  let added = 0;
-  const fresh = (index: number, doubtful = false): ConsensusNode => {
-    added += 1;
-    return { readings: [{ page, index }], doubtful };
-  };
-  const atEdge = (x: Reading): boolean =>
-    x.index < EDGE_LINES || x.index >= (r.lines[x.page]?.length ?? 0) - EDGE_LINES;
-  const seams = new Set(gapsOf(nodes).map((k) => k + 1));
-  const [i0, j0] = placement.first;
-  // Above the shared part: the consensus lines above it (unless they are cut copies), then the
-  // photo's own new lines (unless they are copies).
-  out.push(...nodes.slice(0, placement.head === 'dropNodes' ? placement.headFrom : i0));
-  if (placement.head === 'extend' || placement.head === 'dropNodes') {
-    for (let j = 0; j < j0; j += 1) out.push(fresh(j));
-  }
-  for (const step of placement.steps) {
-    if (step.kind === 'match') {
-      const node = nodes[step.node] as ConsensusNode;
-      out.push({ readings: [...node.readings, { page, index: step.line }], doubtful: false });
-    } else if (step.kind === 'skip') {
-      // A line the consensus has and this photo has not, inside the shared part.
-      const node = nodes[step.node] as ConsensusNode;
-      const only = node.readings[0] as Reading;
-      if (node.readings.length > 1) out.push(node);
-      else if (atEdge(only) && step.line >= EDGE_LINES && step.line < m - EDGE_LINES) {
-        dropped.push(only);
-      } else out.push({ ...node, doubtful: true });
-    } else {
-      // A line this photo has and the consensus has not, inside the shared part. At a seam that
-      // no photo spanned, it is a line that no photo had shown.
-      if (seams.has(step.node)) {
-        out.push(fresh(step.line));
-        continue;
-      }
-      const near = nodes[step.node] ?? nodes[step.node - 1];
-      const edge = step.line < EDGE_LINES || step.line >= m - EDGE_LINES;
-      if (edge && near !== undefined && near.readings.some((x) => !atEdge(x))) {
-        dropped.push({ page, index: step.line });
-      } else out.push(fresh(step.line, true));
-    }
-  }
-  const [i1, j1] = placement.last;
-  if (placement.tail === 'extend' || placement.tail === 'dropNodes') {
-    for (let j = j1; j < m; j += 1) out.push(fresh(j));
-  }
-  out.push(...nodes.slice(placement.tail === 'dropNodes' ? placement.tailTo : i1));
-  return {
-    nodes: out,
-    score: state.score + placement.score,
-    dropped,
-    steps: [...state.steps, { page, options, matched: placement.matched, added }],
-  };
-}
-
-/**
- * The candidate merge with photo `page` joined where it shares no run of lines: in the order the
- * photos were taken (right under the lowest line of the photos taken before it, or right above
- * the first line of the photos taken after it), and at the end when it shows the end of the
- * receipt.
- */
-function placeApart(
-  state: MergeState,
-  page: number,
-  pages: readonly ReceiptLayoutPage[],
-  r: Readings,
-): MergeState {
-  const nodes = state.nodes;
-  const lowest = new Map<number, number>();
-  const highest = new Map<number, number>();
-  nodes.forEach((node, k) => {
-    for (const x of node.readings) {
-      if (!lowest.has(x.page)) lowest.set(x.page, k);
-      highest.set(x.page, k);
-    }
-  });
-  let at = nodes.length;
-  if (pages[page]?.hasEnd !== true) {
-    const before = [...highest.keys()].filter((p) => p < page);
-    const after = [...lowest.keys()].filter((p) => p > page);
-    // After everything taken before it: a step back taken earlier does not pull it up.
-    if (before.length > 0) at = Math.max(...before.map((p) => highest.get(p) as number)) + 1;
-    else if (after.length > 0) at = Math.min(...after.map((p) => lowest.get(p) as number));
-  }
-  const m = r.lines[page]?.length ?? 0;
-  const own: ConsensusNode[] = [];
-  for (let j = 0; j < m; j += 1) own.push({ readings: [{ page, index: j }], doubtful: false });
-  return {
-    nodes: [...nodes.slice(0, at), ...own, ...nodes.slice(at)],
-    score: state.score,
-    dropped: state.dropped,
-    steps: [...state.steps, { page, options: 0, matched: 0, added: m }],
-  };
-}
-
-/** For each page, the first and last consensus line it has a reading of. */
-function spans(nodes: readonly ConsensusNode[]): Map<number, [number, number]> {
-  const out = new Map<number, [number, number]>();
-  nodes.forEach((node, k) => {
-    for (const x of node.readings) {
-      const s = out.get(x.page);
-      if (s === undefined) out.set(x.page, [k, k]);
-      else s[1] = k;
-    }
-  });
-  return out;
-}
-
-/**
- * The seams that no photo spans: after consensus line k, no photo has a reading both at or above
- * k and below it. Something may be missing there.
- */
-function gapsOf(nodes: readonly ConsensusNode[]): number[] {
-  const s = [...spans(nodes).values()];
-  const out: number[] = [];
-  for (let k = 0; k + 1 < nodes.length; k += 1) {
-    if (!s.some(([a, b]) => a <= k && b >= k + 1)) out.push(k);
-  }
-  return out;
-}
-
-/**
- * The consensus with the second copy at each seam with no overlap marked doubtful: the longest
- * run of lines (up to `MAX_REPEAT_RUN`) right above the seam that the lines right under it repeat.
- * Two photos with one line in common, or with a run too short or too noisy to place them, give
- * such a copy. The checks keep or drop it by the printed numbers.
- */
-function markSeamCopies(nodes: readonly ConsensusNode[], r: Readings): ConsensusNode[] {
-  const out = [...nodes];
-  for (const k of gapsOf(nodes)) {
-    let run = 0;
-    for (let len = Math.min(MAX_REPEAT_RUN, k + 1, nodes.length - k - 1); len >= 1; len -= 1) {
-      let all = true;
-      for (let t = 0; t < len && all; t += 1) {
-        const a = nodes[k - len + 1 + t] as ConsensusNode;
-        const b = nodes[k + 1 + t] as ConsensusNode;
-        all = r.nodeSimilar(a, b) >= LINE_MATCH_MIN;
-      }
-      if (all) {
-        run = len;
-        break;
-      }
-    }
-    for (let t = 0; t < run; t += 1) {
-      const node = out[k + 1 + t] as ConsensusNode;
-      if (node.readings.length === 1) out[k + 1 + t] = { ...node, doubtful: true };
-    }
-  }
-  return out;
-}
-
-/** Where each photo is on the receipt: by its first and last line in the consensus. */
-function photoOrder(nodes: readonly ConsensusNode[], ids: readonly number[]): number[] {
-  const where = spans(nodes);
-  const far: [number, number] = [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
-  return [...ids].sort((a, b) => {
-    const sa = where.get(a) ?? far;
-    const sb = where.get(b) ?? far;
-    return sa[0] - sb[0] || sa[1] - sb[1] || a - b;
-  });
-}
-
-/** The order with the photos of no lines: the ones with totals last, the others first. */
-function withEmpty(
-  lineOrder: readonly number[],
-  empty: readonly number[],
-  pages: readonly ReceiptLayoutPage[],
-): number[] {
-  return [
-    ...empty.filter((id) => !(pages[id]?.hasEnd ?? false)),
-    ...lineOrder,
-    ...empty.filter((id) => pages[id]?.hasEnd ?? false),
-  ];
-}
-
-/**
- * True when a line was read by two photos or more, each at its edge, the one above at its bottom
- * and the one below at its top, and by none inside it. Then the photos may show one printed line,
- * or two equal lines one under the other (the same item bought twice) that the merge read as one:
- * a second copy goes to the checks, kept only when the printed numbers need it.
- */
-function atSeamOnly(node: ConsensusNode, r: Readings): boolean {
-  if (new Set(node.readings.map((x) => x.page)).size < 2) return false;
-  let bottom = false;
-  let top = false;
-  for (const x of node.readings) {
-    const n = r.lines[x.page]?.length ?? 0;
-    const atTop = x.index < EDGE_LINES;
-    const atBottom = x.index >= n - EDGE_LINES;
-    if (!atTop && !atBottom) return false;
-    if (atTop && !atBottom) top = true;
-    if (atBottom && !atTop) bottom = true;
-  }
-  return top && bottom;
-}
-
-/** A candidate merge checked against the printed numbers. */
-interface Finished {
-  readonly state: MergeState;
-  readonly result: ReturnType<typeof checkReceiptLayout>;
-  readonly unnumbered: readonly LayoutLine[];
-  readonly ok: number;
-}
-
-/**
  * Merges the pages that the layout reader read from several photos of one receipt, in any
  * order, into one list of lines and one totals block, then runs the checks. `pages` are in the
  * order the photos were taken; `order` in the result says which is where on the receipt.
@@ -738,13 +587,29 @@ export function mergeReceiptPages(
 ): MergedReceipt {
   const warnings: ReceiptLayoutWarning[] = [];
   const numbered = numbersItsLines(pages);
-  const r = readingsOf(pages);
   const withLines: number[] = [];
   const empty: number[] = [];
   pages.forEach((page, id) => {
     if (page.lines.length > 0) withLines.push(id);
     else empty.push(id);
   });
+  const overlaps = new Map<string, Overlap[]>();
+  const scores = new Map<string, number>();
+  for (const a of withLines) {
+    for (const b of withLines) {
+      if (a === b) continue;
+      const list = overlapsOf(pages[a]?.lines ?? [], pages[b]?.lines ?? []);
+      overlaps.set(`${a}>${b}`, list);
+      scores.set(`${a}>${b}`, bestScore(list));
+    }
+  }
+  const lineOrder = findOrder(withLines, scores, pages);
+  // Photos with no lines: the ones with totals go last, the others first.
+  const order = [
+    ...empty.filter((id) => !(pages[id]?.hasEnd ?? false)),
+    ...lineOrder,
+    ...empty.filter((id) => pages[id]?.hasEnd ?? false),
+  ];
   for (const id of empty) {
     const t = pages[id]?.totals;
     const hasTotals =
@@ -758,179 +623,105 @@ export function mergeReceiptPages(
     }
   }
 
-  // The candidate merges. The first photo: the one with the most lines (the first taken on a tie).
-  let states: MergeState[] = [{ nodes: [], score: 0, dropped: [], steps: [] }];
-  const left = new Set(withLines);
-  const start = withLines.reduce<number | null>(
-    (best, id) =>
-      best === null || (pages[id]?.lines.length ?? 0) > (pages[best]?.lines.length ?? 0)
-        ? id
-        : best,
-    null,
-  );
-  if (start !== null) {
-    states = [placeApart(states[0] as MergeState, start, pages, r)];
-    left.delete(start);
-  }
-  while (left.size > 0) {
-    // The next photo: the one the best candidate places best; else the first taken of the rest.
-    const top = states[0] as MergeState;
-    let next = Math.min(...left);
-    let nextScore = Number.NEGATIVE_INFINITY;
-    for (const id of [...left].sort((a, b) => a - b)) {
-      const score = placementsOf(top, id, r, 1)[0]?.score ?? Number.NEGATIVE_INFINITY;
-      if (score > nextScore) {
-        next = id;
-        nextScore = score;
-      }
+  // Alternatives of each seam.
+  const seamOptions: (Overlap | null)[][] = [];
+  const seamInfo: LayoutSeam[] = [];
+  for (let k = 1; k < lineOrder.length; k += 1) {
+    const a = lineOrder[k - 1] as number;
+    const b = lineOrder[k] as number;
+    const list = overlaps.get(`${a}>${b}`) ?? [];
+    if (list.length === 0) {
+      seamOptions.push([null]);
+      seamInfo.push({ above: a, below: b, matched: 0, score: 0 });
+      warnings.push({
+        code: 'pages_not_overlapping',
+        message: `Photos may not overlap between photo ${a + 1} and photo ${b + 1}: lines may be missing between them.`,
+        pages: [a, b],
+      });
+      continue;
     }
-    // DEBUG
-    if ((globalThis as { MERGE_DEBUG?: boolean }).MERGE_DEBUG === true) {
-      const o = placementsOf(top, next, r, MAX_ALTERNATIVES);
-      console.log(
-        'add',
-        next,
-        'opts',
-        o
-          .map(
-            (x) =>
-              `${x.score.toFixed(2)} m${x.matched} ${x.head}/${x.tail} first${x.first} last${x.last} ${x.steps
-                .filter((s) => s.kind !== 'match')
-                .map((s) => s.kind[0] + s.node + ':' + s.line)
-                .join(',')}`,
-          )
-          .join(' || '),
-        'nodes',
-        top.nodes.length,
-      );
-    }
-    const grown: MergeState[] = [];
-    for (const state of states) {
-      const options = placementsOf(state, next, r, MAX_ALTERNATIVES);
-      // A short or missing overlap is not sure: the photo joined in capture order, and on its
-      // best single line, are candidates too. The printed numbers choose.
-      const best = options[0];
-      if (best === undefined || best.matched <= WEAK_RUN) {
-        grown.push(placeApart(state, next, pages, r));
-        const single = placementsOf(state, next, r, MAX_TRACED, true).find((o) => o.matched === 1);
-        if (single !== undefined) {
-          // One line is no proof: it scores nothing, so only the printed numbers can choose it.
-          grown.push(applyPlacement(state, next, { ...single, score: 0 }, 1, r));
-        }
-      }
-      for (const o of options) grown.push(applyPlacement(state, next, o, options.length, r));
-    }
-    grown.sort((a, b) => b.score - a.score);
-    states = grown.slice(0, MAX_STATES);
-    left.delete(next);
+    const top = list[0] as Overlap;
+    const alts = list
+      .filter((o) => top.score - o.score <= ALTERNATIVE_MARGIN)
+      .filter(
+        (o, i, all) =>
+          all.findIndex((x) => x.pairs.length === o.pairs.length && x.pCut === o.pCut) === i,
+      )
+      .slice(0, MAX_ALTERNATIVES);
+    seamOptions.push(alts);
+    seamInfo.push({ above: a, below: b, matched: top.pairs.length, score: top.score });
   }
 
   const settled = settleTotals(
-    mergeTotals(
-      withEmpty(photoOrder((states[0] as MergeState).nodes, withLines), empty, pages),
-      pages,
-    ),
+    mergeTotals(order, pages),
     pages.flatMap((p) => p.lines),
     options,
   );
   const totals = settled.totals;
   warnings.push(...settled.warnings);
-
-  // Each candidate checked against the printed numbers.
-  const finished: Finished[] = states.map((state) => {
-    const nodes = markSeamCopies(state.nodes, r);
-    const lines: LayoutLine[] = [];
-    const nodeOf: ConsensusNode[] = [];
-    for (const node of nodes) {
-      const line = combine(node.readings.map(r.line), node.doubtful);
-      lines.push(line);
-      nodeOf.push(node);
-      if (atSeamOnly(node, r)) {
-        lines.push({ ...line, speculative: true, doubtful: false });
-        nodeOf.push(node);
+  // Try the combinations of seam alternatives; keep the one the checks like best.
+  let best: {
+    result: ReturnType<typeof checkReceiptLayout>;
+    dropped: LayoutLine[];
+    unnumbered: LayoutLine[];
+    ok: number;
+    score: number;
+    pick: number[];
+  } | null = null;
+  const combos: number[][] = [[]];
+  for (const opts of seamOptions) {
+    const nextCombos: number[][] = [];
+    for (const c of combos) {
+      for (let x = 0; x < opts.length; x += 1) {
+        if (nextCombos.length < MAX_COMBINATIONS) nextCombos.push([...c, x]);
       }
     }
+    combos.splice(0, combos.length, ...nextCombos);
+  }
+  for (const pick of combos) {
+    const chosen = pick.map((x, k) => seamOptions[k]?.[x] ?? null);
+    const joined = joinLines(lineOrder, pages, chosen);
     // On a receipt that numbers its lines, a line with no number that only one photo has is
     // most likely noise, a size or weight row read as a price, or half of a line read twice.
     const unnumbered = numbered
-      ? lines.filter((l, k) => l.itemNumber === null && nodeOf[k]?.readings.length === 1)
+      ? joined.lines.filter((l) => l.itemNumber === null && !joined.twice.has(l))
       : [];
-    const kept = unnumbered.length === 0 ? lines : lines.filter((l) => !unnumbered.includes(l));
-    const result = checkReceiptLayout(kept, totals, options);
-    return { state, result, unnumbered, ok: result.checks.filter((c) => c.ok).length };
-  });
-  // The most checks that pass; then the best placements; then the most lines kept.
-  finished.sort(
-    (a, b) =>
-      b.ok - a.ok || b.state.score - a.state.score || b.result.lines.length - a.result.lines.length,
-  );
-  const final = finished[0] as Finished;
-  const chosen = final.state;
-  const exponent = currencyExponent(options.currency);
-
-  const lineOrder = photoOrder(chosen.nodes, withLines);
-  // Photos with no lines: the ones with totals go last, the others first.
-  const order = withEmpty(lineOrder, empty, pages);
-
-  // The seams of neighbouring photos: the lines they share.
-  const seamPairs: ((readonly [number, number])[] | null)[] = [];
-  const seamInfo: LayoutSeam[] = [];
-  for (let k = 1; k < lineOrder.length; k += 1) {
-    const a = lineOrder[k - 1] as number;
-    const b = lineOrder[k] as number;
-    const pairs: [number, number][] = [];
-    let score = 0;
-    for (const node of chosen.nodes) {
-      const x = node.readings.find((y) => y.page === a);
-      const y = node.readings.find((z) => z.page === b);
-      if (x === undefined || y === undefined) continue;
-      pairs.push([x.index, y.index]);
-      score += r.similar(x, y);
+    const lines =
+      unnumbered.length === 0 ? joined.lines : joined.lines.filter((l) => !unnumbered.includes(l));
+    const result = checkReceiptLayout(lines, totals, options);
+    const ok = result.checks.filter((c) => c.ok).length;
+    const score = chosen.reduce((n, o) => n + (o?.score ?? 0), 0);
+    if (best === null || ok > best.ok || (ok === best.ok && score > best.score)) {
+      best = { result, dropped: joined.dropped, unnumbered, ok, score, pick };
     }
-    seamPairs.push(pairs.length === 0 ? null : pairs);
-    seamInfo.push({ above: a, below: b, matched: pairs.length, score });
   }
-  for (const k of gapsOf(chosen.nodes)) {
-    const above = chosen.nodes[k]?.readings[0]?.page ?? 0;
-    const below = chosen.nodes[k + 1]?.readings[0]?.page ?? 0;
-    warnings.push({
-      code: 'pages_not_overlapping',
-      message: `Photos may not overlap between photo ${above + 1} and photo ${below + 1}: lines may be missing between them.`,
-      pages: [above, below],
-    });
-  }
-  for (const step of chosen.steps) {
-    if (step.options > 1) {
-      const above = lineOrder[lineOrder.indexOf(step.page) - 1] ?? step.page;
+  const final = best ?? {
+    result: checkReceiptLayout([], totals, options),
+    dropped: [],
+    unnumbered: [],
+    ok: 0,
+    score: 0,
+    pick: [],
+  };
+  final.pick.forEach((x, k) => {
+    const opts = seamOptions[k] ?? [];
+    if (opts.length > 1) {
+      const info = seamInfo[k] as LayoutSeam;
+      const chosen = opts[x];
+      seamInfo[k] = { ...info, matched: chosen?.pairs.length ?? 0, score: chosen?.score ?? 0 };
       warnings.push({
         code: 'seam_ambiguous',
-        message: `Photos ${above + 1} and ${step.page + 1} overlap in more than one way (the same items repeat); the overlap of ${step.matched} lines agrees best with the printed totals. Check the lines there.`,
-        pages: [above, step.page],
+        message: `Photos ${info.above + 1} and ${info.below + 1} overlap in more than one way (the same items repeat); the overlap of ${chosen?.pairs.length ?? 0} lines agrees best with the printed totals. Check the lines there.`,
+        pages: [info.above, info.below],
       });
     }
-    if (step.options > 0 && step.added === 0 && chosen.steps[0]?.page !== step.page) {
-      warnings.push({
-        code: 'page_redundant',
-        message: `Photo ${step.page + 1} shows no line that the other photos do not show; it was used to check their readings.`,
-        pages: [step.page],
-      });
-    }
-  }
-  // A candidate with other lines that the printed numbers like just as much: the lines are kept.
-  const tied = finished.find(
-    (f) => f !== final && f.ok === final.ok && f.result.lines.length < final.result.lines.length,
-  );
-  if (tied !== undefined) {
-    warnings.push({
-      code: 'seam_ambiguous',
-      message: `The photos can be joined in more than one way, and the printed numbers do not tell which: ${final.result.lines.length - tied.result.lines.length} more lines are kept. Check for lines read twice.`,
-    });
-  }
-  for (const x of chosen.dropped) {
+  });
+  const exponent = currencyExponent(options.currency);
+  for (const line of final.dropped) {
     warnings.push({
       code: 'seam_line_dropped',
-      message: `${lineLabel(r.line(x), exponent)}: seen only at the edge of one photo, where the other photo shows the same place without it; left out. Check it.`,
-      pages: [x.page],
+      message: `${lineLabel(line, exponent)}: seen only at the edge of one photo, where the other photo shows the same place without it; left out. Check it.`,
+      pages: [line.page],
     });
   }
   for (const line of final.unnumbered) {
@@ -940,7 +731,11 @@ export function mergeReceiptPages(
       pages: [line.page],
     });
   }
-  const placements = placeStrips(lineOrder, pages, seamPairs);
+  const placements = placeStrips(
+    lineOrder,
+    pages,
+    final.pick.map((x, k) => seamOptions[k]?.[x] ?? null),
+  );
   return {
     ...final.result,
     warnings: [...warnings, ...final.result.warnings],

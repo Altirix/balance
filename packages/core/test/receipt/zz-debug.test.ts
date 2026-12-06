@@ -18,6 +18,6 @@ it('debug', () => {
   while (i < want.length && i < got.length && got[i]?.replace('?', '') === want[i]) i += 1;
   console.log('diff at', i, 'want', want.slice(Math.max(0, i - 3), i + 6).join(' '));
   console.log('diff at', i, 'got ', got.slice(Math.max(0, i - 3), i + 6).join(' '));
-  console.log('order', m.order.join(','));
+  console.log('order', m.order.join(','), 'checks', m.checks.map((c) => c.name + (c.ok ? '+' : '-')).join(' '));
   console.log(m.warnings.map((w) => `${w.code}: ${w.message}`).join('\n'));
 });
