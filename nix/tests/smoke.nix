@@ -22,7 +22,7 @@ pkgs.runCommand "balance-smoke-${groupCreation}"
       pkgs.curl
       pkgs.jq
     ];
-    inherit site groupCreation;
+    inherit site groupCreation web;
     share = "${server}/share/balance";
   }
   (builtins.readFile ./smoke.sh)
