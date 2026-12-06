@@ -1,7 +1,10 @@
 import { z } from 'zod';
-import { ItemId, MemberId } from './ids';
+import { ItemId, MemberId, UuidV7 } from './ids';
 import {
   ISO_DATE_LENGTH,
+  MAX_RECEIPT_PICTURES,
+  MAX_RECEIPT_PICTURE_TOP,
+  RECEIPT_BOX_SCALE,
   MAX_EXPENSE_ITEM_ROWS,
   MAX_ITEM_QUANTITY,
   MAX_MEMBERS_PER_GROUP,
@@ -298,6 +301,50 @@ export const ItemTaxGroup = z.strictObject({
 /** Tax group type. */
 export type ItemTaxGroup = z.infer<typeof ItemTaxGroup>;
 
+/** One edge of a stored receipt box: 0 to `RECEIPT_BOX_SCALE` (ten-thousandths of the picture). */
+const BoxEdge = z.int().min(0).max(RECEIPT_BOX_SCALE);
+
+/**
+ * A box on a kept receipt picture (02 Architecture 13.5), normalised to the picture and stored as
+ * whole ten-thousandths: `x0` left, `y0` top, `x1` right, `y1` bottom, each 0 to 10,000. The box
+ * has a size: `x0 < x1` and `y0 < y1`. Display only: it never changes money.
+ */
+export const ReceiptBox = z
+  .strictObject({ x0: BoxEdge, y0: BoxEdge, x1: BoxEdge, y1: BoxEdge })
+  .refine((b) => b.x0 < b.x1 && b.y0 < b.y1, 'Expected a box with a size');
+/** Receipt box type. */
+export type ReceiptBox = z.infer<typeof ReceiptBox>;
+
+/**
+ * Where a scanned receipt line was read (02 Architecture 13.5): the index of the picture in
+ * `receipt_pictures` of the same item split, the box of the whole printed item on it (both rows
+ * of a two-row item), and the box of the coupon printed under it, when it has one. Display only.
+ */
+export const ReceiptLinePosition = z.strictObject({
+  picture: z
+    .int()
+    .min(0)
+    .max(MAX_RECEIPT_PICTURES - 1),
+  box: ReceiptBox,
+  coupon: ReceiptBox.optional(),
+});
+/** Receipt line position type. */
+export type ReceiptLinePosition = z.infer<typeof ReceiptLinePosition>;
+
+/**
+ * One kept receipt picture (a processed strip of the scan) of an item split, in receipt order:
+ * the attachment of the expense that holds it, and where its top sits in the joined view of all
+ * strips, in ten-thousandths of the picture width (`RECEIPT_BOX_SCALE` is one width). The
+ * attachment may be missing (not uploaded yet, refused, or removed): the app then shows no peek
+ * for the lines on it. Display only.
+ */
+export const ReceiptPicture = z.strictObject({
+  attachment_id: UuidV7,
+  top: z.int().min(0).max(MAX_RECEIPT_PICTURE_TOP),
+});
+/** Receipt picture type. */
+export type ReceiptPicture = z.infer<typeof ReceiptPicture>;
+
 /**
  * One receipt line for the item split (04 section 3.2). `price` is the line total in minor units
  * (all units of the line, after any line discount). A negative price is a discount line.
@@ -306,7 +353,8 @@ export type ItemTaxGroup = z.infer<typeof ItemTaxGroup>;
  * (I21) and does not count in balances. Sum rules and sign rules are checked in core.
  * `tax_code` (optional) puts the line in the tax group with that code. `coupon` (optional,
  * display only) is a coupon printed under the line and already taken off `price`: the list price
- * is `price + coupon`. Old events have neither field.
+ * is `price + coupon`. Old events have neither field. `position` (optional, display only) says
+ * where a scanned line was read on a kept receipt picture; it never changes money.
  */
 export const ItemSplitLine = z.strictObject({
   item_id: ItemId,
@@ -314,6 +362,7 @@ export const ItemSplitLine = z.strictObject({
   quantity: z.int().min(1).max(MAX_ITEM_QUANTITY).optional(),
   tax_code: TaxCode.optional(),
   coupon: PositiveMinorAmount.optional(),
+  position: ReceiptLinePosition.optional(),
   assignees: z
     .array(ItemAssignee)
     .max(MAX_MEMBERS_PER_GROUP, { abort: true })
@@ -325,27 +374,56 @@ function uniqueCodes(groups: readonly { code: string }[]): boolean {
   return new Set(groups.map((g) => g.code)).size === groups.length;
 }
 
+/** True when every receipt picture names a different attachment. */
+function uniquePictures(pictures: readonly { attachment_id: string }[]): boolean {
+  return new Set(pictures.map((p) => p.attachment_id)).size === pictures.length;
+}
+
+/**
+ * Check (structural cross-field, I24): every line position names a picture of `receipt_pictures`
+ * (its index is below the length of the list; no list means no position).
+ */
+export function positionsNamePictures(inputs: {
+  items: readonly { position?: { picture: number } | undefined }[];
+  receipt_pictures?: readonly unknown[] | undefined;
+}): boolean {
+  const count = inputs.receipt_pictures?.length ?? 0;
+  return inputs.items.every((l) => l.position === undefined || l.position.picture < count);
+}
+
 /**
  * Item split input: receipt lines plus receipt-level discount, tax, service charge, and tip
  * (04 section 3). `service` is optional, so events from before the service field existed stay valid; absent means 0.
  * `tax` is the whole tax of the receipt. `tax_groups` (optional, at most
  * `MAX_RECEIPT_TAX_GROUPS`, each code once) says which part of it belongs to the lines of each tax
  * code. The rest is untyped tax, shared as before. Absent or empty: the receipt folds exactly as
- * before tax groups existed. Cross-field rules are in core.
+ * before tax groups existed. Cross-field rules are in core. `receipt_pictures` (optional, at most
+ * `MAX_RECEIPT_PICTURES`, each attachment once) lists the kept receipt pictures in receipt order;
+ * line positions point into it (I24). Display only: money never reads it.
  */
-export const ItemSplitInputs = z.strictObject({
-  items: z.array(ItemSplitLine).max(MAX_RECEIPT_ITEMS, { abort: true }).min(1),
-  discount: NonNegativeMinorAmount,
-  tax: NonNegativeMinorAmount,
-  tax_included: z.boolean(),
-  tax_groups: z
-    .array(ItemTaxGroup)
-    .max(MAX_RECEIPT_TAX_GROUPS, { abort: true })
-    .refine(uniqueCodes, 'Duplicate tax code')
-    .optional(),
-  service: NonNegativeMinorAmount.optional(),
-  tip: NonNegativeMinorAmount,
-});
+export const ItemSplitInputs = z
+  .strictObject({
+    items: z.array(ItemSplitLine).max(MAX_RECEIPT_ITEMS, { abort: true }).min(1),
+    discount: NonNegativeMinorAmount,
+    tax: NonNegativeMinorAmount,
+    tax_included: z.boolean(),
+    tax_groups: z
+      .array(ItemTaxGroup)
+      .max(MAX_RECEIPT_TAX_GROUPS, { abort: true })
+      .refine(uniqueCodes, 'Duplicate tax code')
+      .optional(),
+    service: NonNegativeMinorAmount.optional(),
+    tip: NonNegativeMinorAmount,
+    receipt_pictures: z
+      .array(ReceiptPicture)
+      .max(MAX_RECEIPT_PICTURES, { abort: true })
+      .refine(uniquePictures, 'Duplicate receipt picture')
+      .optional(),
+  })
+  .refine(positionsNamePictures, {
+    message: 'A line position names no receipt picture',
+    path: ['items'],
+  });
 
 /** Split rule with method-specific inputs, discriminated on `method`. */
 export const Split = z.discriminatedUnion('method', [

@@ -4,8 +4,12 @@ import {
   IsoDate,
   ItemSplitInputs,
   MAX_MINOR_AMOUNT,
+  MAX_RECEIPT_PICTURES,
+  MAX_RECEIPT_PICTURE_TOP,
   MAX_RECEIPT_TAX_GROUPS,
   MinorAmount,
+  RECEIPT_BOX_SCALE,
+  ReceiptBox,
   Rate,
   TaxCode,
   TaxRatePercent,
@@ -85,5 +89,98 @@ describe('primitives', () => {
     expect(
       ItemSplitInputs.safeParse({ ...taxed, tax_groups: [{ code: 'A', amount: -1 }] }).success,
     ).toBe(false);
+  });
+
+  describe('receipt positions and pictures (I24)', () => {
+    const line = {
+      item_id: '01900000-0000-7000-8000-000000000001',
+      price: 899,
+      assignees: [],
+    };
+    const base = { discount: 0, tax: 0, tax_included: false, tip: 0 };
+    const picture = (n: number) => ({
+      attachment_id: `01900000-0000-7000-8000-00000000010${n}`,
+      top: n * 20_000,
+    });
+    const box = { x0: 100, y0: 2000, x1: 9000, y1: 2600 };
+
+    it('keeps inputs without positions valid', () => {
+      expect(ItemSplitInputs.safeParse({ ...base, items: [line] }).success).toBe(true);
+      expect(
+        ItemSplitInputs.safeParse({ ...base, items: [line], receipt_pictures: [] }).success,
+      ).toBe(true);
+    });
+
+    it('takes a line position that names a picture, with a coupon box', () => {
+      const ok = {
+        ...base,
+        items: [{ ...line, position: { picture: 1, box, coupon: { ...box, y0: 2600, y1: 2900 } } }],
+        receipt_pictures: [picture(0), picture(1)],
+      };
+      expect(ItemSplitInputs.safeParse(ok).success).toBe(true);
+    });
+
+    it('refuses a position whose picture index is not in the list', () => {
+      const none = { ...base, items: [{ ...line, position: { picture: 0, box } }] };
+      expect(ItemSplitInputs.safeParse(none).success).toBe(false);
+      const past = {
+        ...none,
+        receipt_pictures: [picture(0)],
+        items: [{ ...line, position: { picture: 1, box } }],
+      };
+      expect(ItemSplitInputs.safeParse(past).success).toBe(false);
+      const over = {
+        ...past,
+        items: [{ ...line, position: { picture: MAX_RECEIPT_PICTURES, box } }],
+      };
+      expect(ItemSplitInputs.safeParse(over).success).toBe(false);
+    });
+
+    it('checks box bounds and size', () => {
+      expect(ReceiptBox.safeParse(box).success).toBe(true);
+      expect(
+        ReceiptBox.safeParse({ x0: 0, y0: 0, x1: RECEIPT_BOX_SCALE, y1: RECEIPT_BOX_SCALE })
+          .success,
+      ).toBe(true);
+      for (const bad of [
+        { ...box, x1: RECEIPT_BOX_SCALE + 1 },
+        { ...box, y0: -1 },
+        { ...box, x0: 9000 },
+        { ...box, y1: 2000 },
+        { ...box, x0: 0.5 },
+        { x0: 1, y0: 1, x1: 2 },
+        { ...box, extra: 1 },
+      ]) {
+        expect(ReceiptBox.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+      }
+    });
+
+    it('checks the picture list: count, unique attachments, top bound', () => {
+      const pics = Array.from({ length: MAX_RECEIPT_PICTURES + 1 }, (_, i) => picture(i));
+      expect(
+        ItemSplitInputs.safeParse({ ...base, items: [line], receipt_pictures: pics }).success,
+      ).toBe(false);
+      expect(
+        ItemSplitInputs.safeParse({
+          ...base,
+          items: [line],
+          receipt_pictures: [picture(0), picture(0)],
+        }).success,
+      ).toBe(false);
+      expect(
+        ItemSplitInputs.safeParse({
+          ...base,
+          items: [line],
+          receipt_pictures: [{ ...picture(0), top: MAX_RECEIPT_PICTURE_TOP + 1 }],
+        }).success,
+      ).toBe(false);
+      expect(
+        ItemSplitInputs.safeParse({
+          ...base,
+          items: [line],
+          receipt_pictures: [{ attachment_id: 'not-an-id', top: 0 }],
+        }).success,
+      ).toBe(false);
+    });
   });
 });

@@ -250,9 +250,21 @@ describe('evaluateReview', () => {
 describe('review draft storage', () => {
   it('keeps and restores a review, and drops it on request', () => {
     const s = withTitle(reviewFromScan(restaurantDraft(), [{ code: 'total_missing' }], defaults()));
-    saveReviewDraft(g.groupId, { ...s, keepPhoto: true });
+    saveReviewDraft(g.groupId, { ...s, keepOriginals: true, keepWhole: true });
     const back = loadReviewDraft(g.groupId);
-    expect(back).toEqual({ ...s, keepPhoto: false });
+    // The originals are not kept with the draft; the scan index and positions of the lines are
+    // memory only (the pictures are gone after a reload).
+    expect(back).toEqual({
+      ...s,
+      keepOriginals: false,
+      keepWhole: true,
+      lines: s.lines.map((l) => {
+        const { scanIndex, position, ...rest } = l;
+        void scanIndex;
+        void position;
+        return rest;
+      }),
+    });
     clearReviewDraft(g.groupId);
     expect(loadReviewDraft(g.groupId)).toBeNull();
   });

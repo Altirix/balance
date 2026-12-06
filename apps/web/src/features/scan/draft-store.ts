@@ -189,8 +189,10 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
       readerNotes: Array.isArray(s.readerNotes) ? s.readerNotes.filter(isText) : [],
       merge: mergeOf(s.merge),
       serverPhotos: wholeOrNull(s.serverPhotos) ?? 0,
-      // The photo is not kept with the draft, so the choice is off after a reload.
-      keepPhoto: false,
+      // The pictures are not kept with the draft: after a reload there is none to keep.
+      keepPicture: s.keepPicture !== false,
+      keepWhole: s.keepWhole === true,
+      keepOriginals: false,
       title: s.title,
       date: s.date,
       categoryId: s.categoryId,

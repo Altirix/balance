@@ -6,6 +6,8 @@
  * Amounts are signed integer minor units. A coupon is a line with a negative amount.
  */
 
+import type { LinePlace, PagePoint, StripPlacement } from './position';
+
 /** One item or coupon line of a receipt. */
 export interface LayoutLine {
   /** Item name as printed (cleaned). Empty when no name row was read. */
@@ -39,6 +41,12 @@ export interface LayoutLine {
    * keep or drop it.
    */
   readonly doubtful: boolean;
+  /**
+   * Where the line was read: the photo and the box of all its rows on that photo's processed
+   * picture, normalised. Absent or null when the OCR gave no boxes or no picture size. A line
+   * that two photos share keeps the better placed reading (farther from the photo edge).
+   */
+  readonly place?: LinePlace | null;
 }
 
 /** One row of a printed tax summary table ("A 20.00% 163.74 32.74"). */
@@ -82,6 +90,14 @@ export interface ReceiptLayoutPage {
   readonly hasEnd: boolean;
   /** Count of rows read as tax-coded item rows: tells whether the layout fits the receipt. */
   readonly codedRows: number;
+  /** Height over width of the picture read, when its size is known. */
+  readonly aspect?: number | null;
+  /**
+   * The bottom of the totals block on this photo, normalised (0 top, 1 bottom): the row of the
+   * printed total and the totals rows right under it (04 Algorithms 3.12). Null when no total was
+   * read or the picture has no size.
+   */
+  readonly totalsEnd?: number | null;
 }
 
 /** Codes of the merge and check warnings. */
@@ -191,4 +207,11 @@ export interface MergedReceipt extends LayoutCheckResult {
   /** Input page indexes, top of the receipt first. */
   readonly order: readonly number[];
   readonly seams: readonly LayoutSeam[];
+  /**
+   * Where each photo with lines sits in the joined view of the receipt, top first, from the
+   * overlaps (04 Algorithms 3.12). Photos without a known size are left out.
+   */
+  readonly placements: readonly StripPlacement[];
+  /** The bottom of the totals block on the receipt, or null when no photo read a total. */
+  readonly totalsEnd: PagePoint | null;
 }

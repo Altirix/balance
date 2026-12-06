@@ -71,6 +71,32 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       break;
     }
     case 'item': {
+      // I24: receipt positions point at a kept picture and stay inside it. Never money.
+      const pictures = split.inputs.receipt_pictures ?? [];
+      const ids: string[] = [];
+      for (const p of pictures) {
+        if (ids.includes(p.attachment_id)) {
+          out.push({ invariant: 'I24', message: 'receipt picture twice' });
+        }
+        ids.push(p.attachment_id);
+      }
+      if (pictures.length > 5) out.push({ invariant: 'I24', message: 'too many receipt pictures' });
+      for (const line of split.inputs.items) {
+        if (line.position === undefined) continue;
+        const boxes = [line.position.box];
+        if (line.position.coupon !== undefined) boxes.push(line.position.coupon);
+        const inPicture = line.position.picture >= 0 && line.position.picture < pictures.length;
+        const boxesOk = boxes.every(
+          (b) =>
+            b.x0 >= 0 &&
+            b.y0 >= 0 &&
+            b.x1 <= 10_000 &&
+            b.y1 <= 10_000 &&
+            b.x0 < b.x1 &&
+            b.y0 < b.y1,
+        );
+        if (!inPicture || !boxesOk) out.push({ invariant: 'I24', message: 'bad receipt position' });
+      }
       // M5 review, U1: at most MAX_RECEIPT_ASSIGNEE_ENTRIES assignee entries over all lines.
       const entries = split.inputs.items.reduce((n, i) => n + i.assignees.length, 0);
       if (entries > MAX_RECEIPT_ASSIGNEE_ENTRIES) {

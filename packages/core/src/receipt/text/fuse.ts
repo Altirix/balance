@@ -128,6 +128,8 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
     confidence: Math.max(...lines.map(weight)),
     sourceLines: best.sourceLines,
     doubtful: lines.every((l) => l.doubtful),
+    // The place of the best reading, else of any reading that has one.
+    place: best.place ?? lines.find((l) => (l.place ?? null) !== null)?.place ?? null,
   };
 }
 
@@ -335,5 +337,8 @@ export function fuseReadings(
     totals: voteTotals(readings.map((r) => r.totals)),
     hasEnd: readings.some((r) => r.hasEnd),
     codedRows: Math.max(...readings.map((r) => r.codedRows)),
+    // Every reading is of the same paper: the first one that knows gives the size and the end.
+    aspect: readings.find((r) => (r.aspect ?? null) !== null)?.aspect ?? null,
+    totalsEnd: readings.find((r) => (r.totalsEnd ?? null) !== null)?.totalsEnd ?? null,
   };
 }

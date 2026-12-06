@@ -13,6 +13,7 @@ import { pay } from './en.pay';
 import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { receipt } from './en.receipt';
+import { pictures } from './en.receipt-pictures';
 import { recurring } from './en.recurring';
 import { scan } from './en.scan';
 import { security } from './en.security';
@@ -35,6 +36,7 @@ export const en = {
   groupDelete,
   members,
   pay,
+  pictures,
   presets,
   rates,
   receipt,

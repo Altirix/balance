@@ -6,11 +6,14 @@ import {
   type ReceiptLayoutPage,
 } from '@balance/core';
 import type { ScanWarning } from '@balance/schema';
+import type { ScanPlaces } from './places';
 
 /** The draft of coded pages (one photo or several), with the outlier rule of the server scan. */
 export interface LayoutDraft {
   built: LayoutScanDraft;
   warnings: ScanWarning[];
+  /** Where each item was read, where each strip sits, and the end of the totals (13.5). */
+  places: ScanPlaces;
 }
 
 /**
@@ -28,5 +31,10 @@ export function draftFromLayout(
   for (const index of outlierItemIndexes(built.draft.items.map((i) => i.line_minor))) {
     warnings.push({ code: 'item_amount_outlier', index });
   }
-  return { built, warnings };
+  const places: ScanPlaces = {
+    items: built.item_positions,
+    placements: merged.placements,
+    totalsEnd: merged.totalsEnd,
+  };
+  return { built, warnings, places };
 }
