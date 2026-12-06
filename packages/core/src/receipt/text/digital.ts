@@ -5,17 +5,17 @@ import { scaleGrey, type GreyImage } from './image';
  * receipt, the picture inside a PDF, or a rendered PDF page. They need no paper search, no
  * straightening, no pen removal and no row levelling, and those steps can hurt them (a white
  * app screen has no paper edge; levelling bends straight rows). Such a picture is told by its
- * background: a large share of pixels that are exactly white, and almost no pixels that are
- * nearly white. A camera photo of white paper is never exactly white over large areas: sensor
- * noise, shade and compression spread it over many near values. Anything else, a dark mode app
- * screen included, fails safe to the photo path.
+ * background: a large share of pixels that are white (253 to 255 in each channel), and almost
+ * no pixels that are nearly white (235 to 252). A camera photo of white paper is never white
+ * over large areas: sensor noise, shade and compression spread it over many near values.
+ * Anything else, a dark mode app screen included, fails safe to the photo path.
  *
  * Pure.
  */
 
-/** Share of sampled pixels that must be exactly white (or fully transparent). */
+/** Share of sampled pixels that must be white (or fully transparent). */
 export const DIGITAL_WHITE_SHARE = 0.45;
-/** Most share of sampled pixels that may be nearly but not exactly white. */
+/** Most share of sampled pixels that may be nearly white. */
 export const DIGITAL_NEAR_WHITE_SHARE = 0.03;
 /** Fewest pixels sampled for the test; a smaller picture is not judged digital. */
 const DIGITAL_MIN_SAMPLES = 2_000;
@@ -23,6 +23,11 @@ const DIGITAL_MIN_SAMPLES = 2_000;
 const DIGITAL_MAX_SAMPLES = 60_000;
 /** Lowest channel value that counts as nearly white. */
 const NEAR_WHITE = 235;
+/**
+ * Lowest channel value that counts as white. Screens and screenshot tools leave pixels one step
+ * off white (254) in spread patterns; a camera's paper is never that flat.
+ */
+const WHITE = 253;
 
 /** True when the RGBA picture looks born digital: a screenshot or a rendered document. */
 export function looksDigital(rgba: ArrayLike<number>, width: number, height: number): boolean {
@@ -44,8 +49,9 @@ export function looksDigital(rgba: ArrayLike<number>, width: number, height: num
       const r = rgba[i] ?? 0;
       const g = rgba[i + 1] ?? 0;
       const b = rgba[i + 2] ?? 0;
-      if (r === 255 && g === 255 && b === 255 && a === 255) white += 1;
-      else if (Math.min(r, g, b) >= NEAR_WHITE) near += 1;
+      const low = Math.min(r, g, b);
+      if (low >= WHITE && a === 255) white += 1;
+      else if (low >= NEAR_WHITE) near += 1;
     }
   }
   if (samples < DIGITAL_MIN_SAMPLES) return false;
