@@ -10,7 +10,7 @@ import type { ReceiptLayoutPage, LayoutLine, LayoutTotals, LayoutTaxGroup } from
 import { buildRows, readSource, type Row } from './rows';
 import { normaliseBox, unionBox, type LinePlace, type NormBox } from './position';
 import type { OcrBox, OcrPage, ReceiptTextOptions } from './types';
-import { digitCount, foldWords, letterCount, splitWords } from './words';
+import { digitCount, foldWords, isDigit, isUpper, letterCount, splitWords } from './words';
 
 /*
  * Coded item layout reader (D33, 04 Algorithms section 3.10). Many shop receipts print each line
@@ -48,14 +48,6 @@ const TAIL_WORDS = 5;
 const MIN_SAME_ROW_NAME_LETTERS = 6;
 /** Rows between a name row and its code row (a stray pen stroke row may sit between). */
 const NAME_REACH = 2;
-
-function isDigit(ch: string | undefined): boolean {
-  return ch !== undefined && ch >= '0' && ch <= '9';
-}
-
-function isUpper(ch: string | undefined): boolean {
-  return ch !== undefined && ch >= 'A' && ch <= 'Z';
-}
 
 /** Digits that OCR swaps with letters inside an item number. */
 const NUMBER_CONFUSABLE: Readonly<Record<string, string>> = {
@@ -405,6 +397,9 @@ function percentWord(word: string): number | null {
   return bp <= 10_000 ? bp : null;
 }
 
+/** Minor units a printed tax may be off from the rate times the net and still fit. */
+const TAX_ROW_SLACK = 2;
+
 /** Tax on a net amount at a rate (basis points), the two usual roundings. */
 function taxOn(net: number, bp: number): [number, number] {
   const exact = (net * bp) / 10_000;
@@ -454,7 +449,6 @@ function taxRow(
   let net: number | null = null;
   let tax: number | null = null;
   let gross: number | null = null;
-  const slack = 2;
   if (amounts.length >= 3) {
     const [a, b, c] = amounts.slice(-3) as [number, number, number];
     if (a + b === c) [net, tax, gross] = [a, b, c];
@@ -465,9 +459,9 @@ function taxRow(
     const [a, b] = amounts.slice(-2) as [number, number];
     if (rate === 0) {
       if (b === 0) [net, tax, gross] = [a, 0, a];
-    } else if (near(b, taxOn(a, rate), slack)) [net, tax, gross] = [a, b, a + b];
-    else if (near(b, taxOn(a - b, rate), slack)) [gross, tax, net] = [a, b, a - b];
-    else if (near(a, taxOn(b, rate), slack)) [tax, net, gross] = [a, b, a + b];
+    } else if (near(b, taxOn(a, rate), TAX_ROW_SLACK)) [net, tax, gross] = [a, b, a + b];
+    else if (near(b, taxOn(a - b, rate), TAX_ROW_SLACK)) [gross, tax, net] = [a, b, a - b];
+    else if (near(a, taxOn(b, rate), TAX_ROW_SLACK)) [tax, net, gross] = [a, b, a + b];
   }
   if (net === null && amounts.length === 1) {
     const a = amounts[0] as number;
@@ -481,7 +475,7 @@ function taxRow(
   return { code, rateBasisPoints: rate, netMinor: net, taxMinor: tax, grossMinor: gross };
 }
 
-/** The first integer word after the start (a count such as `= 45`). */
+/** The last whole number word of the row, of 1 to 4 digits (a count such as `= 45`). */
 function countIn(words: readonly string[]): number | null {
   for (let i = words.length - 1; i >= 0; i -= 1) {
     const w = (words[i] ?? '').replace(/^[=:#]+|[=:.]+$/g, '');
@@ -492,7 +486,7 @@ function countIn(words: readonly string[]): number | null {
   return null;
 }
 
-/** Reads one row. `inTable` is true after a tax table header. */
+/** Reads one row on its own. The caller tells a tax table row from the rows around it. */
 export function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
   if (text.trim() === '') return { t: 'skip' };
   const marks = layout.base.table.decimalMarks;

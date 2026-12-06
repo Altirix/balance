@@ -328,6 +328,11 @@ describe('R5 keyword rows', () => {
     const r = parse(['Pasta 10.00', 'Total 10.00', 'Tip 2.00', 'Total 12.00', 'Visa 12.00']);
     expect(r.draft).toMatchObject({ tip_minor: 200, total_minor: 1200 });
     expect(codes(r)).toEqual([]);
+    // Of two equal totals the last is used: its amount, read with an O for a 0, is the one checked.
+    expect(parse(['Pasta 10.00', 'Total 10.00', 'Total 1O.00']).warnings).toContainEqual({
+      code: 'amount_corrected',
+      line: 2,
+    });
   });
 
   it('ignores extras below the chosen total, except a tax row when none is above', () => {
@@ -476,6 +481,10 @@ describe('R9 sum check and tax', () => {
   it('warns when the tax cannot be placed', () => {
     const r = parse(['Pasta 10.00', 'Tax 0.80', 'Total 12.00']);
     expect(codes(r)).toEqual(['total_mismatch', 'tax_included_unknown']);
+    // A tax row that says it is included places the tax when the sums do not.
+    const hinted = parse(['Pasta 10.00', 'VAT incl 0.80', 'Total 12.00']);
+    expect(hinted.draft.tax_included).toBe(true);
+    expect(codes(hinted)).toEqual(['total_mismatch']);
   });
 
   it('uses the subtotal to place the tax when an item was missed', () => {

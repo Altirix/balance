@@ -1,5 +1,6 @@
+import { formatDecimalMinor } from '../../import/decimal';
 import { currencyExponent } from '../../money/currency';
-import { checkReceiptLayout, formatMinor, type LayoutCheckOptions } from './checks';
+import { checkReceiptLayout, lineLabel, type LayoutCheckOptions } from './checks';
 import { voteLines } from './fuse';
 import { betterPlace, type LinePlace, type PagePoint, type StripPlacement } from './position';
 import { key, LINE_MATCH_MIN, lineSimilarity } from './similarity';
@@ -333,7 +334,7 @@ function receiptTotalsEnd(
 }
 
 /** Share of lines with an item number from which a receipt counts as one that numbers its lines. */
-export const NUMBERED_SHARE = 0.7;
+const NUMBERED_SHARE = 0.7;
 /** Fewest lines read before the share of numbered lines is trusted. */
 const NUMBERED_MIN_LINES = 10;
 
@@ -499,10 +500,8 @@ const TABLE_CODE_LINES = 2;
  * - No printed total (or one that the other numbers contradict), but the total before tax plus
  *   the tax is confirmed by the payment or by the tax table (its nets and its taxes add up to
  *   them): the total is that sum.
- *
- * Exported for the tests.
  */
-export function settleTotals(
+function settleTotals(
   totals: LayoutTotals,
   lines: readonly LayoutLine[],
   options: LayoutCheckOptions,
@@ -549,7 +548,7 @@ export function settleTotals(
       out = { ...out, totalMinor: sum };
       warnings.push({
         code: 'total_derived',
-        message: `${total === null ? 'No total was read' : `The total was read as ${formatMinor(total, exponent)}`}; the total before tax ${formatMinor(excl, exponent)} plus the tax ${formatMinor(tax, exponent)} is ${formatMinor(sum, exponent)}, which ${byPayment ? 'the payment' : 'the tax table'} confirms.`,
+        message: `${total === null ? 'No total was read' : `The total was read as ${formatDecimalMinor(total, exponent)}`}; the total before tax ${formatDecimalMinor(excl, exponent)} plus the tax ${formatDecimalMinor(tax, exponent)} is ${formatDecimalMinor(sum, exponent)}, which ${byPayment ? 'the payment' : 'the tax table'} confirms.`,
         expected: sum,
         ...(total === null ? {} : { actual: total, difference: sum - total }),
       });
@@ -700,18 +699,16 @@ export function mergeReceiptPages(
   });
   const exponent = currencyExponent(options.currency);
   for (const line of final.dropped) {
-    const name = line.name === '' ? 'no name' : line.name;
     warnings.push({
       code: 'seam_line_dropped',
-      message: `${name} ${formatMinor(line.lineMinor, exponent)}: seen only at the edge of one photo, where the other photo shows the same place without it; left out. Check it.`,
+      message: `${lineLabel(line, exponent)}: seen only at the edge of one photo, where the other photo shows the same place without it; left out. Check it.`,
       pages: [line.page],
     });
   }
   for (const line of final.unnumbered) {
-    const name = line.name === '' ? 'no name' : line.name;
     warnings.push({
       code: 'line_unnumbered_dropped',
-      message: `${name} ${formatMinor(line.lineMinor, exponent)}: read in one photo only and with no item number, where the other lines have one; left out. Add it if it is an item.`,
+      message: `${lineLabel(line, exponent)}: read in one photo only and with no item number, where the other lines have one; left out. Add it if it is an item.`,
       pages: [line.page],
     });
   }

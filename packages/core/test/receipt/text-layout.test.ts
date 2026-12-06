@@ -292,7 +292,7 @@ describe('mergeReceiptPages on 7 synthetic photos with OCR noise', () => {
 describe('mergeReceiptPages with repeated items', () => {
   const X = ['KS AGAVE 2X736ML', '1189671 1x 7.99 7.99 Z'];
   const F = ['FLAMIN CHICK 1.5KG', '3857 1x 9.99 9.99 Z'];
-  const Fmisread = ['FLAMIN CHICK 1.5KG', '3857 1x 9.99 9.98 Z'];
+  const Fmisread = ['FLAMIN CHICK 1.5KG', '3857 1x 9.98 Z'];
   const J = ['JOE S MOZZ 1.6KG', '592207 1x 8.69 8.69 Z'];
 
   it('one matching line is no overlap', () => {
@@ -305,8 +305,9 @@ describe('mergeReceiptPages with repeated items', () => {
   });
 
   it('chooses the overlap that agrees with the printed count and total', () => {
-    // The receipt: X F F F J. The upper photo ends in three F (the last one misread), the lower
-    // starts at the second F. Aligning by score alone drops one F.
+    // The receipt: X F F F J. The upper photo ends in three F (the last one misread, with no
+    // unit price to check it by), the lower starts at the second F. The best scored overlap
+    // cuts the misread F at the photo edge and drops one F; the printed count and total refuse it.
     const a = readReceiptLayout([...X, ...F, ...F, ...Fmisread].join('\n'), GBP, 0);
     const b = readReceiptLayout(
       [...F, ...F, ...J, 'TOTAL 46.65', 'TOTAL NUMBER OF ITEMS SOLD = 5'].join('\n'),
@@ -314,11 +315,11 @@ describe('mergeReceiptPages with repeated items', () => {
       1,
     );
     const options = overlapsOf(a.lines, b.lines);
-    expect(options.length).toBeGreaterThan(1);
+    expect(options.map((o) => o.pCut)).toEqual([1, 0]);
     const merged = mergeReceiptPages([a, b], GBP);
     expect(merged.lines.map((l) => l.lineMinor)).toEqual([799, 999, 999, 999, 869]);
     expect(merged.checks.every((c) => c.ok)).toBe(true);
-    expect(merged.warnings.map((w) => w.code)).toContain('seam_ambiguous');
+    expect(merged.warnings.map((w) => w.code)).toEqual(['seam_ambiguous', 'line_amount_repaired']);
   });
 });
 
@@ -417,6 +418,49 @@ describe('checkReceiptLayout', () => {
       expected: 648,
       actual: 643,
     });
+  });
+
+  it('counts the quantity of each line toward the printed item count', () => {
+    const r = checkReceiptLayout(
+      [line(300, 'Z', { quantity: 3 }), line(100, 'Z'), line(-50, 'Z')],
+      totals({ totalMinor: 350, itemsSold: 4 }),
+      GBP,
+    );
+    expect(r.checks.find((c) => c.name === 'items_sold')).toEqual({
+      name: 'items_sold',
+      expected: 4,
+      actual: 4,
+      ok: true,
+    });
+  });
+
+  it('tells the tax mode from the tax table rows when no total decides', () => {
+    const r = checkReceiptLayout(
+      [line(1200, 'A'), line(500, 'Z')],
+      totals({
+        taxGroups: [
+          { code: 'A', rateBasisPoints: 2000, netMinor: 1000, taxMinor: 200, grossMinor: 1200 },
+          { code: 'Z', rateBasisPoints: 0, netMinor: 500, taxMinor: 0, grossMinor: 500 },
+        ],
+      }),
+      GBP,
+    );
+    expect(r.pricesIncludeTax).toBe(true);
+  });
+
+  it('takes the nearer total for the tax mode only when the lines are off by under a quarter of the gap', () => {
+    // Before tax 1000, paid 1200: the gap between the two targets is 200.
+    const mode = (sum: number) =>
+      checkReceiptLayout(
+        [line(sum, null)],
+        totals({ totalMinor: 1200, totalExclMinor: 1000, taxMinor: 200 }),
+        GBP,
+      ).pricesIncludeTax;
+    expect(mode(1000)).toBe(false);
+    expect(mode(1049)).toBe(false);
+    expect(mode(1050)).toBeNull();
+    expect(mode(1151)).toBe(true);
+    expect(mode(1150)).toBeNull();
   });
 
   it('links a coupon to the item above it, and warns for a coupon with none', () => {
