@@ -305,7 +305,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Currency | The currency picker of the expense form. A foreign currency shows the rate section of the expense form (provider rate, or "Enter my own rate"). |
 | Total check | "Total on the receipt" and a live check. A match shows a tick. A gap shows the difference and two fixes: "Add an adjustment line" (one line with the difference, to assign like any item) or "Use the sum of the lines" (the printed total becomes the sum). Saving waits until the total matches. |
 | Expense fields | Description, date, category, and who paid (one person or several, as in the expense form). |
-| Keep the photo | "Keep the photo with the expense" is off at the start. On: the photo goes through the normal photo queue after the save. Off: the photo is thrown away. |
+| Keep the pictures | Device path: "Keep the receipt picture" is on at the start. It keeps the processed strips, cut from the first item to the totals, as photos of the expense. "Keep the whole receipt" keeps the strips uncut. "Keep the original photos too" is off at the start. The screen says that kept pictures are visible to everyone in the group. Server path with one photo: "Keep the photo with the expense", off at the start, as before. More pictures than an expense holds: the screen says so and the expense is saved without pictures. See g1b. |
 | Start over | Throws the draft away and goes back to the camera view. |
 
 | Refusal or failure | Message ends with |
@@ -328,7 +328,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 
 | Question | Answer |
 |---|---|
-| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. The photo is stored as an attachment only when the member turns on "Keep the photo". |
+| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. On the device path the processed picture is kept with the expense unless the member turns it off, and the originals only when the member turns that on. On the server path the photo is stored only when the member turns on "Keep the photo with the expense". |
 | A finished job answers once. What if the member leaves the review? | The draft waits in the session storage of the tab, as text fields only (never the image). A reload or a step back shows it again with a note. It is removed on save or "Start over". |
 | Are scanned words safe? | They are shown as text in fields and lines. They never run as markup. The member checks them before saving. |
 | Does the scan change balances? | No. Only the saved expense does, and an open receipt adds 0 until every line has a member. |
@@ -373,6 +373,18 @@ After "Use this result", the review itself shows where the readers disagree.
 | Totals mark | "Readers differ on the totals or the tax table", with both readings and one tap to take either. |
 | Totals bar | The bar that stays in view shows whether the lines add up to the printed total, and follows every change. |
 | Save | Saving with open marks is allowed. The app asks once: "N lines still differ between the readers. Save anyway?". The marks and the second reading are not saved with the expense. |
+| Back | "Back" from the compare view also leaves the marks on the review. |
+| Hand edits | Switching a line edited by hand to a reader's side asks first: "You changed this line by hand. Taking a reading replaces your change." with "Replace my change" and a way to keep it. |
+
+#### g1b. See what the reader sees, and where each line came from
+
+| Step | What the member sees and does |
+|---|---|
+| Viewer | "See what the reader sees" on the photos panel, the camera review, and the review. It opens on a dark screen. "Original" shows the photo with the paper outline. "Processed" shows the flattened, straightened picture the reader read, with the steps in words. "Joined" shows all processed pictures one under another in receipt order. Zoom with the buttons, a pinch, or the keys; drag to pan; "Next" and "Previous" move between photos. Escape closes it. On the server path the viewer is called "See what will be sent" and shows exactly the pictures that go to the server. |
+| Lines in the viewer | In "Processed" and "Joined", each read line has an outline. A tap on it closes the viewer and puts the cursor in that line's name in the list. |
+| Peek | Each read line has a small magnifier at the start of the row, "Show where this line was read". Hold it on a phone, or hover with a mouse: a magnified crop of the receipt around that line appears above or below the row, with the line outlined and the rest dimmed. Let go to close it. A tap, Enter, or Space keeps it open; Escape or a second tap closes it. A line added by hand, or read only by the server with no device reading to match, has no magnifier. |
+| Compare | A mark that is open shows the same crop beside the two readings. |
+| After save | The assign screen and the expense show the same magnifier for each line, from the kept picture. On the expense, holding the row itself peeks too. "See the receipt picture" opens the joined pictures. Every member sees them after sync. A picture that was removed shows no peek. |
 
 #### g2. Assign items
 

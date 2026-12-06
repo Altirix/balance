@@ -12,7 +12,12 @@ import {
 } from '../src/features/scan/keep-pictures';
 import { joinedPlaces } from '../src/features/scan/places';
 import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
-import { keepSummary, saveReceipt, type SavePictures } from '../src/features/scan/save';
+import {
+  keepSummary,
+  saveReceipt,
+  type SavePictureDeps,
+  type SavePictures,
+} from '../src/features/scan/save';
 import { boxInCrop, peekRect, peekSide } from '../src/features/receipt-pictures/peek';
 import {
   clampView,
@@ -240,7 +245,7 @@ describe('saving a receipt with its pictures', () => {
   }
 
   it('keeps the cropped processed picture, names it on the expense, and stores each line position', async () => {
-    const cut = vi.fn((image: Blob) => Promise.resolve(image));
+    const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
     const prepare = vi.fn(() => fakePrepared('strip', 900, 650));
     const id = await saveReceipt(
       {
@@ -267,8 +272,8 @@ describe('saving a receipt with its pictures', () => {
     expect(p.amount).toBe(840);
     // The cut is the items to the totals.
     expect(cut).toHaveBeenCalledTimes(1);
-    const range = cut.mock.calls[0]?.[1] as unknown as { y0: number; y1: number };
-    expect(range.y1).toBeLessThan(0.62);
+    const range = cut.mock.calls[0]?.[1];
+    expect(range?.y1).toBeLessThan(0.62);
     // The picture is stored under the ID the expense names; the original is not kept.
     const rows = await getDb().attachments.toArray();
     expect(rows.map((r) => [r.id, r.owner_id])).toEqual([[picture?.attachment_id, id]]);
@@ -276,7 +281,7 @@ describe('saving a receipt with its pictures', () => {
   });
 
   it('keeps the whole receipt and the originals when asked', async () => {
-    const cut = vi.fn((image: Blob) => Promise.resolve(image));
+    const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
     const prepare = vi.fn(() => fakePrepared('x'));
     await saveReceipt(
       {
@@ -450,4 +455,3 @@ describe('peek and viewer geometry', () => {
     expect(zoomView(fit, content, 0.1)).toEqual(fit);
   });
 });
-

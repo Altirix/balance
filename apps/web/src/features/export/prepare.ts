@@ -216,7 +216,11 @@ function withoutReceiptPictures(e: ExportEvent): ExportEvent {
   const payload = e.payload as { split?: { method?: string; inputs?: Record<string, unknown> } };
   const split = payload.split;
   if (split?.method !== 'item' || split.inputs === undefined) return e;
-  const { receipt_pictures: pictures, items, ...rest } = split.inputs as {
+  const {
+    receipt_pictures: pictures,
+    items,
+    ...rest
+  } = split.inputs as {
     receipt_pictures?: unknown;
     items?: Record<string, unknown>[];
   };
