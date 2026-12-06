@@ -72,6 +72,9 @@ function foreignExpense(amount: number, payer: string, ids: readonly string[], r
  * `taxed` (04 section 3.11): 0 no tax fields (the old shape), 1 lines coded A (20%) and Z (0%)
  * with tax on top, 2 the same plus untyped tax, 3 the same with prices that include the tax.
  * Shares of a complete receipt come from the plain reference, so both folds check them.
+ * `pictures` (02 Architecture 13.5): 0 no receipt pictures (the old shape), 1 to 3 that many kept
+ * pictures, with a position on each line but the last and a coupon box on the first. Positions
+ * are display data: the shares above never read them.
  */
 function receiptExpense(
   itemsTotal: number,
@@ -81,6 +84,7 @@ function receiptExpense(
   mask: number,
   rate: number | null,
   taxed: number,
+  pictures = 0,
 ) {
   const prices = allocate(
     itemsTotal,
@@ -95,6 +99,15 @@ function receiptExpense(
       item_id,
       price: prices[i] as number,
       ...(taxed === 0 ? {} : { tax_code: codes[i] as string }),
+      ...(pictures > 0 && (i < itemIds.length - 1 || i === 0)
+        ? {
+            position: {
+              picture: i % pictures,
+              box: { x0: 100, y0: 1000 + 600 * i, x1: 9600, y1: 1500 + 600 * i },
+              ...(i === 0 ? { coupon: { x0: 100, y0: 1500, x1: 9600, y1: 1700 } } : {}),
+            },
+          }
+        : {}),
       assignees: on ? [{ member_id: member, weight: 1 }] : [],
     };
   });
@@ -118,6 +131,14 @@ function receiptExpense(
           ],
         }),
     tip: 0,
+    ...(pictures > 0
+      ? {
+          receipt_pictures: Array.from({ length: pictures }, (_, k) => ({
+            attachment_id: uid(KIND.entity, 900_000 + mask * 4 + k),
+            top: k * 25_000,
+          })),
+        }
+      : {}),
   };
   const open = items.some((l) => l.assignees.length === 0);
   const shares: [string, number][] = open
@@ -403,6 +424,7 @@ export function runProgram(
               s.b,
               s.flag ? 2 : null,
               (s.a >> 2) % 4,
+              (s.a >> 4) % 4,
             ),
           ),
         );

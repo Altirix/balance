@@ -8,7 +8,8 @@ import type { ReceiptLayoutWords } from './locale';
 import { localeTable } from './locale';
 import type { ReceiptLayoutPage, LayoutLine, LayoutTotals, LayoutTaxGroup } from './layout-types';
 import { buildRows, readSource, type Row } from './rows';
-import type { OcrPage, ReceiptTextOptions } from './types';
+import { normaliseBox, unionBox, type LinePlace, type NormBox } from './position';
+import type { OcrBox, OcrPage, ReceiptTextOptions } from './types';
 import { digitCount, foldWords, letterCount, splitWords } from './words';
 
 /*
@@ -793,7 +794,24 @@ export function readReceiptLayout(
   }
   const exponent = currencyExponent(options.currency);
   const layout = prepareLayout(prepareLocale(localeTable(options.locale)));
-  const rows: Row[] = buildRows(readSource(input).lines);
+  const source = readSource(input).lines;
+  const rows: Row[] = buildRows(source);
+  const size = pictureSize(input);
+  /** The place of a line from its OCR lines: their boxes joined, on this page. */
+  const placeOf = (indexes: readonly number[]): LinePlace | null => {
+    if (size === null) return null;
+    let box: NormBox | null = null;
+    for (const i of indexes) {
+      const b = source[i]?.box ?? null;
+      const norm = b === null ? null : normaliseBox(b, size.width, size.height);
+      if (norm !== null) box = box === null ? norm : unionBox(box, norm);
+    }
+    return box === null ? null : { page, box };
+  };
+  /** The read of each row, for the end of the totals block. */
+  const kinds: LayoutRow['t'][] = [];
+  /** Rows that read a printed total, with the amount. */
+  const totalRows: { row: number; minor: number }[] = [];
   const lines: LayoutLine[] = [];
   let totals: {
     -readonly [K in keyof LayoutTotals]: LayoutTotals[K];
@@ -828,6 +846,8 @@ export function readReceiptLayout(
       read = { t: pendingKw.kw, minor: read.line };
     }
     pendingKw = null;
+    kinds[r] = read.t;
+    if (read.t === 'total') totalRows.push({ row: r, minor: read.minor });
     switch (read.t) {
       case 'kwhead':
         pendingKw = { kw: read.kw, row: r };
@@ -927,6 +947,7 @@ export function readReceiptLayout(
           sourceLines,
           page,
           doubtful: false,
+          place: placeOf(sourceLines),
         });
         if (!negative) lastItem = lines.length - 1;
         break;
@@ -934,5 +955,63 @@ export function readReceiptLayout(
     }
   }
   totals = { ...totals, taxGroups: groups };
-  return { lines, totals, hasEnd, codedRows };
+  return {
+    lines,
+    totals,
+    hasEnd,
+    codedRows,
+    aspect: size === null ? null : size.height / size.width,
+    totalsEnd: totalsEndOf(rows, source, kinds, totalRows, totals.totalMinor, size),
+  };
+}
+
+/** The size of the picture of an OCR page, when it gives a usable one. */
+function pictureSize(input: OcrPage | string): { width: number; height: number } | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const { width, height } = input;
+  if (typeof width !== 'number' || typeof height !== 'number') return null;
+  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+    ? { width, height }
+    : null;
+}
+
+/** Rows that belong to the totals block when they come right under the total. */
+const TOTALS_BLOCK: ReadonlySet<LayoutRow['t']> = new Set([
+  'total',
+  'excl',
+  'tax',
+  'taxhead',
+  'taxrow',
+  'count',
+  'savings',
+]);
+
+/**
+ * The bottom of the totals block, normalised (04 Algorithms 3.12): the first row that printed the
+ * total (a card slip may repeat it lower down), and the totals rows right under it (total before
+ * tax, tax, the tax table, the item count, the savings). Any other row ends the block: a payment
+ * row, a card slip, a message. Null when no total was read or the page has no size.
+ */
+function totalsEndOf(
+  rows: readonly Row[],
+  source: readonly { box: OcrBox | null }[],
+  kinds: readonly LayoutRow['t'][],
+  totalRows: readonly { row: number; minor: number }[],
+  total: number | null,
+  size: { width: number; height: number } | null,
+): number | null {
+  if (size === null || total === null) return null;
+  const first = totalRows.find((t) => t.minor === total);
+  if (first === undefined) return null;
+  let last = first.row;
+  while (last + 1 < rows.length && TOTALS_BLOCK.has(kinds[last + 1] as LayoutRow['t'])) last += 1;
+  let bottom: number | null = null;
+  for (let r = first.row; r <= last; r += 1) {
+    for (const i of rows[r]?.lines ?? []) {
+      const b = source[i]?.box ?? null;
+      const norm = b === null ? null : normaliseBox(b, size.width, size.height);
+      if (norm !== null) bottom = bottom === null ? norm.y1 : Math.max(bottom, norm.y1);
+    }
+  }
+  return bottom;
 }

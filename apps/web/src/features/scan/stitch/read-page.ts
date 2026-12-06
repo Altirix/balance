@@ -3,6 +3,7 @@ import {
   paperOutline,
   preparationSteps,
   prepareReceiptReadings,
+  prepareReceiptView,
   readReceiptLayout,
   type GreyImage,
   type OcrPage,
@@ -79,6 +80,9 @@ export interface PreparedPhoto {
   steps: readonly string[];
   /** Where the paper was found on the upright photo, or null when it was not. */
   outline: readonly OutlinePoint[] | null;
+  /** Size of the upright photo that `outline` is in (pixels). */
+  photoWidth: number;
+  photoHeight: number;
   /** The engine that read it. */
   engine: OcrEngineKind;
 }
@@ -170,6 +174,7 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
     const readings = readingsFor(kind, deps.readings ?? deviceReadingCount());
     let outline: readonly OutlinePoint[] | null = null;
     let straightened = false;
+    let photoSize = { width: 0, height: 0 };
     try {
       const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
         maxSide: OCR_MAX_SIDE,
@@ -177,6 +182,7 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
       if (signal.aborted) return { kind: 'cancelled' };
       decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
       if (signal.aborted) return { kind: 'cancelled' };
+      photoSize = { width: decoded.width, height: decoded.height };
       await yieldToUi();
       const made = prepareReceiptReadings(decoded.rgba, decoded.width, decoded.height, readings);
       pictures = [...made.images];
@@ -221,6 +227,8 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
           height: picture.height,
           steps: preparationSteps(readings[0] ?? {}, straightened),
           outline,
+          photoWidth: photoSize.width,
+          photoHeight: photoSize.height,
           engine: kind,
         });
       }
@@ -243,12 +251,52 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
         continue;
       }
       await yieldToUi();
-      first ??= page;
-      pages.push(readReceiptLayout(page, { currency: input.currency, locale: 'en' }, input.index));
+      // The size of the picture read makes each line's box a normalised position (13.5).
+      const sized: OcrPage = { ...page, width: picture.width, height: picture.height };
+      first ??= sized;
+      pages.push(readReceiptLayout(sized, { currency: input.currency, locale: 'en' }, input.index));
     }
     if (first === null) return bad({ kind: 'reader_no_text' });
     return { kind: 'ok', ocr: first, layout: fuseReadings(pages) };
   } catch {
     return signal.aborted ? { kind: 'cancelled' } : bad({ kind: 'unknown' });
+  }
+}
+
+/**
+ * The picture the reader would read of a photo, made before any reading, for the viewer
+ * (02 Architecture 13.5): the same image pipeline and the same preparation of the first reading
+ * as `readPhoto`. Null when the photo cannot be prepared. In memory only; no request.
+ */
+export async function previewPhoto(file: Blob, deps: PageDeps = {}): Promise<PreparedPhoto | null> {
+  const engine = deps.engine ?? deviceEngine;
+  const kind: OcrEngineKind = engine.kind ?? 'tesseract';
+  const [reading] = readingsFor(kind, 1);
+  let decoded: DecodedPixels | null = null;
+  try {
+    const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(file, {
+      maxSide: OCR_MAX_SIDE,
+    });
+    decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
+    const view = prepareReceiptView(decoded.rgba, decoded.width, decoded.height, reading);
+    const size = { width: decoded.width, height: decoded.height };
+    decoded.release();
+    decoded = null;
+    const image = await (deps.encode ?? encodeWithCanvas)(view.image);
+    return {
+      index: 0,
+      image,
+      width: view.image.width,
+      height: view.image.height,
+      steps: view.steps,
+      outline: view.outline,
+      photoWidth: size.width,
+      photoHeight: size.height,
+      engine: kind,
+    };
+  } catch {
+    return null;
+  } finally {
+    decoded?.release();
   }
 }

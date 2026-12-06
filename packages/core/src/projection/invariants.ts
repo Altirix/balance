@@ -1,10 +1,12 @@
-import type {
-  ExpenseCreatedPayload,
-  MemberPeriod,
-  Payer,
-  Share,
-  SettlementCreatedPayload,
-  Split,
+import {
+  MAX_RECEIPT_PICTURES,
+  RECEIPT_BOX_SCALE,
+  type ExpenseCreatedPayload,
+  type MemberPeriod,
+  type Payer,
+  type Share,
+  type SettlementCreatedPayload,
+  type Split,
 } from '@balance/schema';
 import { convertMinor } from '../fx/convert';
 import { FxError } from '../fx/errors';
@@ -89,6 +91,7 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       break;
     }
     case 'item': {
+      out.push(...receiptPositionViolations(split.inputs));
       if (amount !== undefined) {
         const { items, discount, tax, tax_included, tip } = split.inputs;
         const receipt =
@@ -103,6 +106,41 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
     }
     case 'equal':
       break;
+  }
+  return out;
+}
+
+/**
+ * Checks I24 (02 Architecture 13.5): at most `MAX_RECEIPT_PICTURES` receipt pictures, each
+ * attachment once, and every line position names one of them with boxes inside the picture
+ * (0 to `RECEIPT_BOX_SCALE`, with a size). The schema checks the same; the fold checks it again
+ * so a projection never holds a position that points nowhere. Positions never change money.
+ */
+export function receiptPositionViolations(
+  inputs: Extract<Split, { method: 'item' }>['inputs'],
+): InvariantViolation[] {
+  const pictures = inputs.receipt_pictures ?? [];
+  const out: InvariantViolation[] = [];
+  if (pictures.length > MAX_RECEIPT_PICTURES) {
+    out.push({ invariant: 'I24', message: `${pictures.length} receipt pictures` });
+  }
+  if (new Set(pictures.map((p) => p.attachment_id)).size !== pictures.length) {
+    out.push({ invariant: 'I24', message: 'a receipt picture is listed twice' });
+  }
+  const boxOk = (b: { x0: number; y0: number; x1: number; y1: number }): boolean =>
+    [b.x0, b.y0, b.x1, b.y1].every(
+      (n) => Number.isSafeInteger(n) && n >= 0 && n <= RECEIPT_BOX_SCALE,
+    ) &&
+    b.x0 < b.x1 &&
+    b.y0 < b.y1;
+  for (const line of inputs.items) {
+    const p = line.position;
+    if (p === undefined) continue;
+    if (!Number.isSafeInteger(p.picture) || p.picture < 0 || p.picture >= pictures.length) {
+      out.push({ invariant: 'I24', message: `line ${line.item_id} names no receipt picture` });
+    } else if (!boxOk(p.box) || (p.coupon !== undefined && !boxOk(p.coupon))) {
+      out.push({ invariant: 'I24', message: `line ${line.item_id} has a box outside its picture` });
+    }
   }
   return out;
 }

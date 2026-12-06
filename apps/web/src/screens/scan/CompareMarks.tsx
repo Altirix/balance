@@ -2,6 +2,7 @@ import type { CompareSide, RowChoice } from '@balance/core';
 import { t } from '../../i18n';
 import type { MarkInfo, ReviewMarks } from '../../features/scan/compare';
 import { ReadingText, TotalsTable } from './CompareParts';
+import { PeekCanvas, type PeekTarget } from '../receipt-pictures/LinePeek';
 
 /*
  * The marks of the review: where the two readers disagree, in place. A mark is a button with an
@@ -33,10 +34,27 @@ interface LineMarkProps {
   onToggle: () => void;
   onPick: (choice: RowChoice) => void;
   onSettle: () => void;
+  /** Where the line was read, shown beside the two readings. Null: no picture. */
+  peek?: PeekTarget | null;
+  /** A side waiting for a yes, because the line was changed by hand. Null: none. */
+  confirm?: RowChoice | null;
+  onConfirm?: () => void;
+  onCancelConfirm?: () => void;
 }
 
 /** One mark with its panel. */
-export function LineMark({ info, currency, open, onToggle, onPick, onSettle }: LineMarkProps) {
+export function LineMark({
+  info,
+  currency,
+  open,
+  onToggle,
+  onPick,
+  onSettle,
+  peek = null,
+  confirm = null,
+  onConfirm,
+  onCancelConfirm,
+}: LineMarkProps) {
   const r = t.scan.compare.review;
   const c = t.scan.compare;
   const { row } = info;
@@ -78,6 +96,29 @@ export function LineMark({ info, currency, open, onToggle, onPick, onSettle }: L
           role="group"
           aria-label={r.markName(text, name)}
         >
+          {peek !== null ? (
+            <figure className="compare-panel__peek" data-testid="compare-peek">
+              <figcaption>{t.pictures.peek.besideReadings}</figcaption>
+              <PeekCanvas target={peek} />
+            </figure>
+          ) : null}
+          {confirm !== null ? (
+            <div className="stack" role="alert" data-testid="compare-confirm">
+              <p className="compare-panel__only">{r.confirmEdited}</p>
+              <div className="compare-panel__actions">
+                <button type="button" className="button" onClick={onConfirm}>
+                  {confirm === 'drop' ? r.confirmRemove : r.confirmReplace}
+                </button>
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  onClick={onCancelConfirm}
+                >
+                  {r.confirmKeep}
+                </button>
+              </div>
+            </div>
+          ) : null}
           {only ? (
             <>
               <p className="compare-panel__only">

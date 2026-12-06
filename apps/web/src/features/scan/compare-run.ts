@@ -3,6 +3,7 @@ import { filesKey, type Reading } from './compare';
 import { runOnDevice, type DeviceStage } from './ocr/run';
 import { runScan, type ScanLimits, type ScanStage } from './run';
 import { addPhotos, emptyPhotoList, type ScanPhoto } from './stitch/photos';
+import type { PreparedPhoto } from './stitch/read-page';
 import { runStitch } from './stitch/run';
 import type { GroupAuth } from '../../api/client';
 import { SCAN_MAX_PHOTOS } from './constants';
@@ -30,6 +31,8 @@ export async function readOnThisDevice(input: {
     share: number | null,
     photo: { index: number; count: number } | null,
   ) => void;
+  /** The picture the reader read of each photo (in memory only), by the photo's file. */
+  onPrepared?: (file: File, prepared: PreparedPhoto) => void;
 }): Promise<SecondOutcome> {
   const key = filesKey(input.files);
   if (input.files.length === 1 && input.files[0] !== undefined) {
@@ -38,11 +41,20 @@ export async function readOnThisDevice(input: {
       currency: input.currency,
       signal: input.signal,
       onStage: (stage, share) => input.onStage(stage, share, null),
+      ...(input.onPrepared === undefined
+        ? {}
+        : { onPrepared: (p: PreparedPhoto) => input.onPrepared?.(input.files[0] as File, p) }),
     });
     if (out.kind !== 'done') return out;
     return {
       kind: 'done',
-      reading: { draft: out.draft, warnings: out.warnings, info: out.info, key },
+      reading: {
+        draft: out.draft,
+        warnings: out.warnings,
+        info: out.info,
+        key,
+        ...(out.places === undefined ? {} : { places: out.places }),
+      },
     };
   }
   const photos =
@@ -52,6 +64,14 @@ export async function readOnThisDevice(input: {
     currency: input.currency,
     signal: input.signal,
     onStage: (stage, share, at) => input.onStage(stage, share, at),
+    ...(input.onPrepared === undefined
+      ? {}
+      : {
+          onPrepared: (id: string, p: PreparedPhoto) => {
+            const photo = photos.find((x) => x.id === id);
+            if (photo !== undefined) input.onPrepared?.(photo.file, p);
+          },
+        }),
   });
   if (out.kind !== 'done') return out;
   return {
@@ -62,6 +82,7 @@ export async function readOnThisDevice(input: {
       info: out.info,
       merge: out.merge,
       key,
+      ...(out.places === undefined ? {} : { places: out.places }),
     },
   };
 }

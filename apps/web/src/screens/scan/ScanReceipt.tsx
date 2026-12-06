@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { loadLastCurrency } from '../../features/currency/last';
 import { selectableMembers } from '../../features/expenses/members';
@@ -14,6 +14,9 @@ import type { ScanFailure } from '../../features/scan/failure';
 import {
   applyRow,
   applyTotals,
+  attachRows,
+  lineEdited,
+  rowPosition,
   chooseRow,
   chooseTotals,
   filesKey,
@@ -43,8 +46,22 @@ import {
   type PhotoList,
 } from '../../features/scan/stitch/photos';
 import { runStitch } from '../../features/scan/stitch/run';
+import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
+import type { ScanPlaces } from '../../features/scan/places';
+import { pictureBitmap } from '../../features/receipt-pictures/bitmap';
+import {
+  viewerProcessed,
+  type ViewerPhoto,
+  type ViewerProcessed,
+} from '../../features/receipt-pictures/viewer';
 import { t } from '../../i18n';
-import { runScan, scanMaxPhotos, type ScanStage } from '../../features/scan/run';
+import {
+  runScan,
+  scanMaxPhotos,
+  sentImages,
+  type ScanLimits,
+  type ScanStage,
+} from '../../features/scan/run';
 import {
   emptyReview,
   reviewFromScan,
@@ -63,7 +80,7 @@ import { CaptureView, type ScanMode } from './CaptureView';
 import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
 import { PhotosPanel } from './PhotosPanel';
-import { ReviewView } from './ReviewView';
+import { ReviewView, type ReviewPictures } from './ReviewView';
 import { usePhotoThumbs } from './usePhotoThumbs';
 
 type Phase =
@@ -112,6 +129,53 @@ function failureSentence(failure: ScanFailure): string {
   const kind = failure.kind === 'quota' || failure.kind === 'busy' ? 'unknown' : failure.kind;
   const text = t.scan.failure[kind];
   return `${text.title}. ${text.body}`;
+}
+
+/**
+ * The photos as a server scan would send them, for the viewer: exactly the pictures of
+ * `sentImages`, made once for the list.
+ */
+function sentMaker(
+  files: readonly File[],
+  limits: ScanLimits,
+): (index: number) => Promise<ViewerProcessed | null> {
+  let job: ReturnType<typeof sentImages> | null = null;
+  return async (index) => {
+    job ??= sentImages(files, limits);
+    const upload = (await job).uploads[index];
+    if (upload === undefined) return null;
+    const bitmap = await pictureBitmap(upload.blob);
+    if (bitmap === null) return null;
+    return {
+      picture: { image: upload.blob, width: bitmap.width, height: bitmap.height },
+      outline: null,
+      photoWidth: bitmap.width,
+      photoHeight: bitmap.height,
+      steps: [],
+    };
+  };
+}
+
+/** The photos of a viewer before or after a reading, on one path. */
+export function viewerPhotos(
+  files: readonly File[],
+  prepared: ReadonlyMap<Blob, PreparedPhoto>,
+  kind: 'device' | 'server',
+  limits: ScanLimits | null,
+): ViewerPhoto[] {
+  const sent = kind === 'server' && limits !== null ? sentMaker(files, limits) : null;
+  return files.map((file, i) => {
+    const known = kind === 'device' ? (prepared.get(file) ?? null) : null;
+    return {
+      key: `${i}:${file.name}:${file.size}:${file.lastModified}`,
+      original: file,
+      processed: known === null ? null : viewerProcessed(known),
+      make:
+        sent !== null
+          ? () => sent(i)
+          : () => previewPhoto(file).then((p) => (p === null ? null : viewerProcessed(p))),
+    };
+  });
 }
 
 function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults {
@@ -167,6 +231,12 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const fresh = useRef<string | null>(null);
   // Where to go back to when a read of the photos is cancelled or fails.
   const before = useRef<{ list: PhotoList; review: ReviewState | null } | null>(null);
+  // The pictures the reader read of each photo, by the photo's file. In memory only: never stored,
+  // never sent. Kept with the expense only when the member keeps the receipt picture.
+  const [prepared, setPrepared] = useState<ReadonlyMap<Blob, PreparedPhoto>>(() => new Map());
+  const keepPrepared = useCallback((file: Blob, picture: PreparedPhoto) => {
+    setPrepared((m) => new Map(m).set(file, picture));
+  }, []);
 
   // A draft that waits in the tab session is kept up to date while the member edits it.
   useEffect(() => {
@@ -209,15 +279,23 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         return;
       }
       const defaults = defaultsFor(ctx, false);
+      const places: ScanPlaces | undefined = 'places' in outcome ? outcome.places : undefined;
       const reading: Reading = {
         draft: outcome.draft,
         warnings: outcome.warnings,
         key: filesKey([file]),
         ...('info' in outcome ? { info: outcome.info } : {}),
+        ...(places === undefined ? {} : { places }),
       };
       setReadings((r) => withReading(r, path, reading));
       if ('info' in outcome) {
-        startReview(reviewFromScan(outcome.draft, outcome.warnings, defaults, outcome.info), file);
+        startReview(
+          reviewFromScan(outcome.draft, outcome.warnings, defaults, {
+            ...outcome.info,
+            ...(places === undefined ? {} : { positions: places.items }),
+          }),
+          file,
+        );
       } else {
         startReview(reviewFromScan(outcome.draft, outcome.warnings, defaults), file);
       }
@@ -262,6 +340,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
           setPhase({ kind: 'working', path, stage, share, photo: null });
         }
       },
+      onPrepared: (picture) => {
+        if (!controller.signal.aborted) keepPrepared(file, picture);
+      },
     }).then(finish(controller, file, path));
   };
 
@@ -293,6 +374,10 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       onRead: (id, read) => {
         if (!controller.signal.aborted) setList((l) => withRead(l, id, read));
       },
+      onPrepared: (id, picture) => {
+        const photo = next.photos.find((p) => p.id === id);
+        if (!controller.signal.aborted && photo !== undefined) keepPrepared(photo.file, picture);
+      },
     }).then((outcome) => {
       if (abort.current !== controller) return;
       abort.current = null;
@@ -311,6 +396,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       const made = reviewFromScan(outcome.draft, outcome.warnings, defaultsFor(ctx, false), {
         ...outcome.info,
         merge: outcome.merge,
+        ...(outcome.places === undefined ? {} : { positions: outcome.places.items }),
       });
       // What the member typed about the expense stays; the lines are the new reading.
       const old = previous.review;
@@ -330,6 +416,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         info: outcome.info,
         merge: outcome.merge,
         key: filesKey(next.photos.map((p) => p.file)),
+        ...(outcome.places === undefined ? {} : { places: outcome.places }),
       };
       setReadings((r) => withReading(r, 'device', reading));
       startReview(state, null);
@@ -456,7 +543,14 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       setPhase({ kind: 'review' });
       return;
     }
-    setSession(next);
+    if (next !== session && review !== null) {
+      // The lines get their rows now, so the marks show on the review after Back as well as
+      // after "Use this result". The review is the reading of the current side, so it holds the
+      // default choices already.
+      const attached = attachRows(review, next);
+      programmatic(attached);
+      setSession({ ...next, applied: true });
+    } else setSession(next);
     setPhase({ kind: 'compare' });
   };
 
@@ -515,6 +609,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
                   if (!controller.signal.aborted) {
                     setPhase({ kind: 'working', path, stage, share, photo: at });
                   }
+                },
+                onPrepared: (file, picture) => {
+                  if (!controller.signal.aborted) keepPrepared(file, picture);
                 },
               })
             : await readOnTheServer({
@@ -693,6 +790,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     setStitchNotice(null);
     setReadings(noReadings);
     setSession(null);
+    setPrepared(new Map());
     bothRef.current = false;
     pending.current = null;
     fresh.current = null;
@@ -700,6 +798,44 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   };
 
   const back = () => void navigate('/group/add');
+
+  // The pictures of the receipt for the review: the peek of each line, the viewer, and what the
+  // save can keep. Made again only when the photos, the pictures, or the readings change.
+  const reviewPictures = useMemo((): ReviewPictures | null => {
+    if (review === null || !review.scanned) return null;
+    const files =
+      list.photos.length > 0 ? list.photos.map((p) => p.file) : photo !== null ? [photo] : [];
+    if (files.length === 0) return null;
+    const key = filesKey(files);
+    const device = readings.device?.key === key ? readings.device : null;
+    const places = device?.places ?? null;
+    const strips = files.map((f) => {
+      const p = prepared.get(f);
+      return p === undefined ? null : { image: p.image, width: p.width, height: p.height };
+    });
+    const kind = review.source === 'server' ? 'server' : 'device';
+    return {
+      strips,
+      viewer: {
+        photos: viewerPhotos(files, prepared, kind, limits),
+        placements: places?.placements ?? null,
+        kind,
+      },
+      save:
+        places !== null && strips.some((x) => x !== null)
+          ? { strips, placements: places.placements, totalsEnd: places.totalsEnd }
+          : null,
+      originals: files,
+      ...(session === null
+        ? {}
+        : {
+            rowPosition: (rowId: string) => {
+              const row = session.result.rows.find((r) => r.id === rowId);
+              return row === undefined ? null : rowPosition(session, row);
+            },
+          }),
+    };
+  }, [review?.scanned, review?.source, list.photos, photo, readings, prepared, limits, session]);
 
   if (phase.kind === 'working') {
     return (
@@ -781,6 +917,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
                   setSession(next);
                   programmatic(applyRow(review, next, rowId));
                 },
+                isEdited: (rowId: string) => lineEdited(session, review, rowId),
                 onSettle: (id: string) => setSession(settle(session, id)),
                 onTotals: (side: CompareSide) => {
                   const next = chooseTotals(session, side);
@@ -804,6 +941,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
           ) : null
         }
         photo={photo}
+        pictures={reviewPictures}
         restored={restored !== null && photo === null && review.scanned && list.photos.length === 0}
         onStartOver={startOver}
         onTryServer={tryServer}
@@ -844,6 +982,16 @@ function ScanFlow({ ctx, auth }: FlowProps) {
           onPick(files);
         }}
         onCancel={() => setPhase({ kind: 'capture' })}
+        viewer={{
+          kind: serverAvailable && mode === 'server' && !both ? 'server' : 'device',
+          photos: (files) =>
+            viewerPhotos(
+              files,
+              new Map(),
+              serverAvailable && mode === 'server' && !both ? 'server' : 'device',
+              limits,
+            ),
+        }}
         onUnavailable={(code) => {
           setCameraProblem(code);
           setPhase({ kind: 'capture' });

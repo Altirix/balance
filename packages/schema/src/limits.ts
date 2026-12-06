@@ -66,6 +66,26 @@ export const MAX_RECEIPT_ASSIGNEE_ENTRIES = 2_000;
  */
 export const MAX_RECEIPT_TAX_GROUPS = 8;
 
+/**
+ * Scale of a stored receipt position (02 Architecture 13.5): a box on a kept receipt picture is
+ * normalised to the picture (0 to 1) and stored as whole ten-thousandths (0 to 10,000), so it
+ * survives any resize and carries no float. 0 is the left or top edge, 10,000 the right or bottom.
+ */
+export const RECEIPT_BOX_SCALE = 10_000;
+
+/**
+ * Most receipt pictures (processed strips) recorded on one item split. Same value as
+ * `MAX_ATTACHMENTS_PER_OWNER`: each picture is an attachment of the expense.
+ */
+export const MAX_RECEIPT_PICTURES = 5;
+
+/**
+ * Largest `top` of a receipt picture in the joined view, in ten-thousandths of the picture width
+ * (`RECEIPT_BOX_SCALE` is one width). 1,000,000 is 100 widths: far past 12 photos of a long
+ * receipt. A guard against a broken value.
+ */
+export const MAX_RECEIPT_PICTURE_TOP = 1_000_000;
+
 /** Longest tax code of a receipt line, such as `A`, `Z`, `T`, or `TX`. */
 export const MAX_TAX_CODE_LENGTH = 4;
 

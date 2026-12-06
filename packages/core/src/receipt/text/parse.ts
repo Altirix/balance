@@ -13,6 +13,7 @@ import { analyzeRow, prepareLocale, type RowFacts } from './analyze';
 import { cleanName } from './clean';
 import { readReceiptLayout } from './layout';
 import { localeTable, type RowKeyword } from './locale';
+import { positionFromOcrLines } from './position';
 import { buildRows, readSource, type Row } from './rows';
 import type {
   OcrPage,
@@ -690,14 +691,27 @@ export function parseReceiptText(
       warnings: [{ code: 'no_items' }, { code: 'total_missing' }],
       confidence: { mean: null, low_lines: [], check_items: [], check_lines: [] },
       item_lines: [],
+      item_positions: [],
       layout: readReceiptLayout(input, options),
     };
   }
+  const itemLines = itemSources.map((item) => [...item.lines].sort((a, b) => a - b));
+  const width = typeof input === 'string' ? undefined : input.width;
+  const height = typeof input === 'string' ? undefined : input.height;
+  const sized = typeof width === 'number' && typeof height === 'number' && width > 0 && height > 0;
   return {
     draft: parsed.data,
     warnings: warnings.slice(0, SCAN_MAX_WARNINGS),
     confidence,
-    item_lines: itemSources.map((item) => [...item.lines].sort((a, b) => a - b)),
+    item_lines: itemLines,
+    item_positions: itemLines.map((indexes) =>
+      sized
+        ? positionFromOcrLines(indexes, (i) => {
+            const line = source.lines[i];
+            return line === undefined ? null : { page: 0, box: line.box, width, height };
+          })
+        : null,
+    ),
     layout: readReceiptLayout(input, options),
   };
 }

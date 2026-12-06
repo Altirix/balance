@@ -24,6 +24,7 @@ import {
 import { deviceEngine, deviceReader } from './device';
 import { OcrError, type OcrEngine } from './engine';
 import { ocrScale, prepareForOcr } from './prepare';
+import { onePhotoPlaces, type ScanPlaces } from '../places';
 
 /** Where an on-device scan is. `download` has a share from 0 to 1, `reading` too. */
 export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
@@ -50,7 +51,14 @@ export interface DeviceReviewInfo {
 }
 
 export type DeviceOutcome =
-  | { kind: 'done'; draft: ScanDraft; warnings: ScanWarning[]; info: DeviceReviewInfo }
+  | {
+      kind: 'done';
+      draft: ScanDraft;
+      warnings: ScanWarning[];
+      info: DeviceReviewInfo;
+      /** Where each item was read (13.5). Absent: no positions. */
+      places?: ScanPlaces;
+    }
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
 
@@ -97,6 +105,8 @@ export interface DeviceDraft {
   draft: ScanDraft;
   warnings: ScanWarning[];
   info: DeviceReviewInfo;
+  /** Where each item was read (02 Architecture 13.5). Empty when the page has no size. */
+  places?: ScanPlaces;
 }
 
 /** Warnings of the server list and the parser notes, split. */
@@ -125,7 +135,12 @@ function splitWarnings(source: readonly ReceiptTextWarning[]): {
  * The draft and the review info of one page of text: the core text parser, the outlier rule of
  * the server scan, and the lines to check. Null when the text holds no item. Pure.
  */
-export function draftFromPage(page: OcrPage, currency: string): DeviceDraft | null {
+export function draftFromPage(
+  page: OcrPage,
+  currency: string,
+  /** Places of joined photos from the item lines. Default: the page is one photo (photo 0). */
+  placesOf?: (itemLines: readonly (readonly number[])[]) => ScanPlaces,
+): DeviceDraft | null {
   const result = parseReceiptText(page, { currency, locale: 'en' });
   if (result.draft.items.length === 0) return null;
   const { warnings, notes } = splitWarnings(result.warnings);
@@ -152,6 +167,10 @@ export function draftFromPage(page: OcrPage, currency: string): DeviceDraft | nu
       suggestServer,
       readerNotes: [],
     },
+    places:
+      placesOf === undefined
+        ? onePhotoPlaces(result.item_positions, page, result.layout.totalsEnd ?? null)
+        : placesOf(result.item_lines),
   };
 }
 
@@ -200,6 +219,7 @@ function codedDraft(layout: ReceiptLayoutPage, currency: string): DeviceDraft | 
       suggestServer: false,
       readerNotes: made.built.mergeWarnings.map((w) => w.message),
     },
+    places: made.places,
   };
 }
 
@@ -277,20 +297,24 @@ export async function runOnDevice(
       return imageFailure(error);
     }
     if (signal.aborted) return { kind: 'cancelled' };
-    if (input.onPrepared !== undefined) {
-      const scale = ocrScale(prepared.width, prepared.height);
-      input.onPrepared({
-        index: 0,
-        image,
-        width: Math.max(1, Math.round(prepared.width * scale)),
-        height: Math.max(1, Math.round(prepared.height * scale)),
-        steps: ['grey', 'scaled'],
-        outline: null,
-        engine: 'tesseract',
-      });
-    }
+    const scale = ocrScale(prepared.width, prepared.height);
+    const plainSize = {
+      width: Math.max(1, Math.round(prepared.width * scale)),
+      height: Math.max(1, Math.round(prepared.height * scale)),
+    };
+    const plainPicture: PreparedPhoto = {
+      index: 0,
+      image,
+      ...plainSize,
+      steps: ['grey', 'scaled'],
+      outline: null,
+      photoWidth: prepared.width,
+      photoHeight: prepared.height,
+      engine: 'tesseract',
+    };
+    input.onPrepared?.(plainPicture);
 
-    let page;
+    let page: OcrPage;
     try {
       page = await engine.recognize(image, {
         signal,
@@ -307,6 +331,8 @@ export async function runOnDevice(
       return failed({ kind: 'unknown' });
     }
     if (page.lines.length === 0) return failed({ kind: 'reader_no_text' });
+    // The size of the picture read makes each line's box a normalised position (13.5).
+    page = { ...page, ...plainSize };
 
     // A page with coded item rows is read again the better way (straight paper, pen strokes
     // removed, readings that vote). A page with no codes keeps the plain parser, as it was.
@@ -318,6 +344,8 @@ export async function runOnDevice(
         const upgraded = codedDraft(out.layout, input.currency);
         if (upgraded !== null) return { kind: 'done', ...upgraded };
       }
+      // The plain reading stays: its positions are on the plain picture, so that is the one shown.
+      input.onPrepared?.(plainPicture);
     }
     const read = draftFromPage(page, input.currency);
     if (read === null) return failed({ kind: 'not_receipt' });

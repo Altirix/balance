@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader';
-import { joinPreview, type CameraPiece } from '../../features/scan/camera/preview';
+import { joinPreview, piecesToFiles, type CameraPiece } from '../../features/scan/camera/preview';
+import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
+import { ReceiptViewer } from '../receipt-pictures/ReceiptViewer';
 import { t } from '../../i18n';
 import { Notice } from '../expenses/fields';
 
@@ -14,6 +16,8 @@ interface CameraReviewProps {
   onRetake: (index: number) => void;
   onRemove: (index: number) => void;
   onCancel: () => void;
+  /** "What the reader sees" before reading. Absent: no viewer. */
+  viewer?: { kind: 'device' | 'server'; photos: (files: File[]) => ViewerPhoto[] };
 }
 
 /**
@@ -29,9 +33,15 @@ export function CameraReview({
   onRetake,
   onRemove,
   onCancel,
+  viewer,
 }: CameraReviewProps) {
   const r = t.scan.camera.review;
   const [preview, setPreview] = useState<string | null | 'none'>(null);
+  const [viewing, setViewing] = useState(false);
+  const viewerPhotos = useMemo(
+    () => (viewer === undefined || !viewing ? [] : viewer.photos(piecesToFiles(pieces))),
+    [viewer, viewing, pieces],
+  );
 
   // The joined preview, made again when the photos change, and freed when it is replaced.
   useEffect(() => {
@@ -70,6 +80,25 @@ export function CameraReview({
         <div className="scan-camera__joined">
           <img src={preview} alt={r.previewAlt} data-testid="camera-joined" />
         </div>
+      ) : null}
+      {viewer !== undefined && pieces.length > 0 ? (
+        <button
+          type="button"
+          className="button button--secondary receipt-viewer-open"
+          data-testid="camera-viewer-open"
+          onClick={() => setViewing(true)}
+        >
+          {viewer.kind === 'server' ? t.pictures.viewer.openSent : t.pictures.viewer.open}
+        </button>
+      ) : null}
+      {viewing && viewer !== undefined && viewerPhotos.length > 0 ? (
+        <ReceiptViewer
+          photos={viewerPhotos}
+          placements={null}
+          lines={[]}
+          kind={viewer.kind}
+          onClose={() => setViewing(false)}
+        />
       ) : null}
       <ol className="scan-photos" data-testid="camera-pieces">
         {pieces.map((piece, i) => (

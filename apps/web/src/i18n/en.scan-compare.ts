@@ -165,5 +165,9 @@ export const compare = {
     saveAnyway: 'Save anyway',
     keepChecking: 'Keep checking',
     ghostLabel: (name: string) => `${name}, not in the review`,
+    confirmEdited: 'You changed this line by hand. Taking a reading replaces your change.',
+    confirmReplace: 'Replace my change',
+    confirmRemove: 'Remove the line',
+    confirmKeep: 'Keep my change',
   },
 };

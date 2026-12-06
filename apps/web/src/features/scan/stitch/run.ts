@@ -1,4 +1,4 @@
-import type { OcrLine, ReceiptLayoutPage } from '@balance/core';
+import type { OcrPage, ReceiptLayoutPage } from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import { t } from '../../../i18n';
 import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
@@ -7,6 +7,7 @@ import { draftFromLayout } from '../layout-draft';
 import { ReaderDownloadError, type downloadReader } from '../ocr/assets';
 import { deviceReader } from '../ocr/device';
 import { draftFromPage, type DeviceReviewInfo, type DeviceStage } from '../ocr/run';
+import { joinedPlaces, type ScanPlaces } from '../places';
 import type { ReviewMerge } from '../review';
 import { readPhoto, type PageDeps, type PreparedPhoto } from './read-page';
 import type { PhotoRead, ScanPhoto } from './photos';
@@ -25,6 +26,8 @@ export interface StitchDraft {
   warnings: ScanWarning[];
   info: DeviceReviewInfo;
   merge: ReviewMerge;
+  /** Where each item was read, by photo of the list (02 Architecture 13.5). */
+  places?: ScanPlaces;
 }
 
 export type StitchOutcome =
@@ -85,11 +88,11 @@ export function assembleStitch(
   currency: string,
 ): ({ kind: 'done' } & StitchDraft) | { kind: 'failed'; failure: ScanFailure } {
   const unreadable: ReviewMerge['unreadable'] = [];
-  const readable: { ocr: readonly OcrLine[]; layout: ReceiptLayoutPage }[] = [];
+  const readable: { ocr: OcrPage; layout: ReceiptLayoutPage; photo: number }[] = [];
   const badIndexes = new Set<number>();
   photos.forEach((p, i) => {
     if (p.read?.kind === 'ok') {
-      readable.push({ ocr: p.read.ocr.lines, layout: p.read.layout });
+      readable.push({ ocr: p.read.ocr, layout: p.read.layout, photo: i });
     } else {
       badIndexes.add(i);
       unreadable.push({ photo: i + 1, reason: p.read?.failure.kind ?? 'unknown' });
@@ -108,7 +111,7 @@ export function assembleStitch(
     const pages = photos.map((p) => (p.read?.kind === 'ok' ? p.read.layout : EMPTY_PAGE));
     const made = draftFromLayout(pages, currency);
     if (made === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
-    const { built, warnings } = made;
+    const { built, warnings, places } = made;
     // A photo that failed is reported by its own line, not twice.
     const messages = built.mergeWarnings
       .filter(
@@ -121,12 +124,19 @@ export function assembleStitch(
       warnings,
       info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, readerNotes: [] },
       merge: { photos: photos.length, unreadable, messages },
+      places,
     };
   }
 
   // No item codes: the plain reader on the lines of the photos in the order they are listed.
-  const joined = { lines: readable.flatMap((r) => r.ocr) };
-  const read = draftFromPage(joined, currency);
+  const joined = { lines: readable.flatMap((r) => r.ocr.lines) };
+  const read = draftFromPage(joined, currency, (itemLines) =>
+    joinedPlaces(
+      readable.map((r) => ({ photo: r.photo, page: r.ocr })),
+      itemLines,
+      readable.map((r) => r.layout.totalsEnd ?? null),
+    ),
+  );
   if (read === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
   return {
     kind: 'done',

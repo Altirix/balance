@@ -19,6 +19,7 @@ import {
   scanTaxWarnings,
 } from '../tax';
 import type { LayoutLine, LayoutTotals, ReceiptLayoutWarning } from './layout-types';
+import type { ItemPosition } from './position';
 
 /*
  * The scan draft of a coded layout reading (04 Algorithms sections 3.10 and 3.11): the lines and
@@ -53,6 +54,26 @@ export interface LayoutScanDraft {
   readonly mergeWarnings: readonly ReceiptLayoutWarning[];
   /** For each draft item, the indexes of the reading's lines it came from (item, then coupons). */
   readonly item_lines: readonly (readonly number[])[];
+  /**
+   * For each draft item, where it was read: the place of its item line, and the box of its first
+   * coupon when that coupon was read on the same photo. Null when the line has no place.
+   */
+  readonly item_positions: readonly (ItemPosition | null)[];
+}
+
+/** The position of a draft item from the reading lines it came from (item line first). */
+function itemPosition(
+  lines: readonly LayoutLine[],
+  indexes: readonly number[],
+): ItemPosition | null {
+  const [first, ...coupons] = indexes;
+  const place = first === undefined ? null : (lines[first]?.place ?? null);
+  if (place === null) return null;
+  for (const c of coupons) {
+    const cp = lines[c]?.place ?? null;
+    if (cp !== null && cp.page === place.page) return { ...place, coupon: cp.box };
+  }
+  return { page: place.page, box: place.box };
 }
 
 /** Layout warning codes that the standard scan warnings do not cover. */
@@ -266,6 +287,7 @@ export function layoutScanDraft(
       warnings: [{ code: 'no_items' }, { code: 'total_missing' }],
       mergeWarnings,
       item_lines: [],
+      item_positions: [],
     };
   }
   return {
@@ -273,5 +295,6 @@ export function layoutScanDraft(
     warnings: capped(warnings, parsed.data),
     mergeWarnings,
     item_lines: itemLines,
+    item_positions: itemLines.map((indexes) => itemPosition(reading.lines, indexes)),
   };
 }

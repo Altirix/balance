@@ -11,6 +11,7 @@ import {
   type ReceiptMismatchResolution,
   type ReceiptScanInput,
   type ReceiptTotalCheck,
+  type ItemPosition,
 } from '@balance/core';
 import {
   MAX_ITEM_LABEL_LENGTH,
@@ -87,6 +88,8 @@ export interface DeviceReviewExtras {
   readerNotes?: readonly string[];
   /** Set when several photos were stitched. */
   merge?: ReviewMerge | null;
+  /** Where each draft item was read, by item index (02 Architecture 13.5). */
+  positions?: readonly (ItemPosition | null)[];
 }
 
 /** One line of the review as the person sees it: text fields. */
@@ -109,6 +112,18 @@ export interface ReviewLine {
    * Never saved with the expense.
    */
   rowId?: string;
+  /**
+   * Where the line was read (02 Architecture 13.5): the photo of the list (0-based) and the box
+   * of the whole printed item on its processed picture, normalised. Absent for a line typed by
+   * hand or read only by the server with no device reading to map it to. An edit of the text or
+   * the price keeps it. In memory only: a kept draft drops it.
+   */
+  position?: ItemPosition;
+  /**
+   * Index of the scan item this line came from, so a second reading can give it its compare row.
+   * -1 for the discount line of the scan. Absent for a line added by hand.
+   */
+  scanIndex?: number;
 }
 
 /** One row of the tax table of the review (04 section 3.11): text fields. */
@@ -163,7 +178,15 @@ export interface ReviewState {
   merge: ReviewMerge | null;
   /** Photos the server read for this draft. 0 when the draft did not come from the server. */
   serverPhotos: number;
-  keepPhoto: boolean;
+  /**
+   * "Keep the receipt picture": the processed strips of the device reading are kept with the
+   * expense (02 Architecture 9.6). On by default; it only applies when such strips exist.
+   */
+  keepPicture: boolean;
+  /** "Keep the whole receipt": no crop to the items and totals. Off by default. */
+  keepWhole: boolean;
+  /** "Keep the original photos too". Off by default. */
+  keepOriginals: boolean;
   title: string;
   date: string;
   categoryId: string;
@@ -211,7 +234,9 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     readerNotes: [],
     merge: null,
     serverPhotos: 0,
-    keepPhoto: false,
+    keepPicture: true,
+    keepWhole: false,
+    keepOriginals: false,
     title: '',
     date: defaults.date,
     categoryId: categoryById('other').entityId,
@@ -281,12 +306,16 @@ export function reviewFromScan(
     line.coupon = amountText(item.coupon_minor, currency);
     line.taxCode = item.tax_code ?? '';
     line.warnings = device?.checkItems.includes(i) ? [...own, 'item_check'] : own;
+    line.scanIndex = i;
+    const position = device?.positions?.[i] ?? null;
+    if (position !== null) line.position = position;
   }
   if (draft.discount_minor > 0) {
     state = newLine(state, 'discount');
     const line = state.lines[state.lines.length - 1] as ReviewLine;
     line.name = t.scan.review.discountName;
     line.price = amountToInputText(draft.discount_minor, currency);
+    line.scanIndex = -1;
   }
   return {
     ...state,

@@ -1,6 +1,7 @@
 import { currencyExponent } from '../../money/currency';
 import { checkReceiptLayout, formatMinor, type LayoutCheckOptions } from './checks';
 import { voteLines } from './fuse';
+import { betterPlace, type LinePlace, type PagePoint, type StripPlacement } from './position';
 import { key, LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
 export { LINE_MATCH_MIN, lineSimilarity } from './similarity';
@@ -242,7 +243,93 @@ function combine(a: LayoutLine, b: LayoutLine): LayoutLine {
     const [short, long] = ka.length < kb.length ? [a.name, b.name] : [b.name, a.name];
     name = Math.abs(ka.length - kb.length) <= NAME_CUT_CHARS ? long : short;
   }
-  return { ...voted, name, page: (a.confidence ?? 0) >= (b.confidence ?? 0) ? a.page : b.page };
+  return {
+    ...voted,
+    name,
+    page: (a.confidence ?? 0) >= (b.confidence ?? 0) ? a.page : b.page,
+    // The place is the better placed reading: farther from the edge of its photo.
+    place: betterPlace(a.place ?? null, b.place ?? null),
+  };
+}
+
+/** A line of photo `id`, with its page and the page of its place set to that photo. */
+function onPage(line: LayoutLine, id: number): LayoutLine {
+  const place = line.place ?? null;
+  return { ...line, page: id, place: place === null ? null : { ...place, page: id } };
+}
+
+/** The middle height of a place in strip widths, given the height over width of its photo. */
+function middle(place: LinePlace | null | undefined, aspect: number): number | null {
+  return place === null || place === undefined
+    ? null
+    : ((place.box.y0 + place.box.y1) / 2) * aspect;
+}
+
+/** The median of a non-empty list. */
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((x, y) => x - y);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? (sorted[mid] as number)
+    : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+}
+
+/**
+ * Where each photo with lines sits in the joined view (04 Algorithms 3.12), in strip widths. A
+ * photo goes under the one above it by the median shift of the lines their overlap matched; with
+ * no matched line that has a place on both, it goes right under it. Photos with no size are left
+ * out; the next one goes under the last placed one.
+ */
+function placeStrips(
+  order: readonly number[],
+  pages: readonly ReceiptLayoutPage[],
+  seams: readonly (Overlap | null)[],
+): StripPlacement[] {
+  const out: StripPlacement[] = [];
+  let last: { page: number; top: number; aspect: number } | null = null;
+  order.forEach((id, k) => {
+    const aspect = pages[id]?.aspect ?? null;
+    if (aspect === null || !(aspect > 0)) return;
+    let top = 0;
+    if (last !== null) {
+      top = last.top + last.aspect;
+      const seam = k > 0 ? (seams[k - 1] ?? null) : null;
+      const above = pages[last.page];
+      if (seam !== null && above !== undefined && last.page === order[k - 1]) {
+        const shifts: number[] = [];
+        for (const [pa, qa] of seam.pairs) {
+          const ya = middle(above.lines[pa]?.place, last.aspect);
+          const yb = middle(pages[id]?.lines[qa]?.place, aspect);
+          if (ya !== null && yb !== null) shifts.push(ya - yb);
+        }
+        if (shifts.length > 0) top = last.top + median(shifts);
+      }
+    }
+    out.push({ page: id, top });
+    last = { page: id, top, aspect };
+  });
+  return out;
+}
+
+/**
+ * The bottom of the totals block on the receipt: of the photos that read one, the highest in the
+ * joined view (a card slip under the totals never moves it down). Null when no placed photo read
+ * a total.
+ */
+function receiptTotalsEnd(
+  placements: readonly StripPlacement[],
+  pages: readonly ReceiptLayoutPage[],
+): PagePoint | null {
+  let best: { point: PagePoint; at: number } | null = null;
+  for (const p of placements) {
+    const page = pages[p.page];
+    const y = page?.totalsEnd ?? null;
+    const aspect = page?.aspect ?? null;
+    if (y === null || aspect === null) continue;
+    const at = p.top + y * aspect;
+    if (best === null || at < best.at) best = { point: { page: p.page, y }, at };
+  }
+  return best === null ? null : best.point;
 }
 
 /** Share of lines with an item number from which a receipt counts as one that numbers its lines. */
@@ -284,12 +371,12 @@ function joinLines(
   const dropped: LayoutLine[] = [];
   const twice = new Set<LayoutLine>();
   if (first === undefined) return { lines: [], dropped, twice };
-  let out: LayoutLine[] = (pages[first]?.lines ?? []).map((l) => ({ ...l, page: first }));
+  let out: LayoutLine[] = (pages[first]?.lines ?? []).map((l) => onPage(l, first));
   /** Index in `out` of each line of the previous photo. */
   let where: number[] = out.map((_l, i) => i);
   for (let k = 1; k < order.length; k += 1) {
     const id = order[k] as number;
-    const q = (pages[id]?.lines ?? []).map((l) => ({ ...l, page: id }));
+    const q = (pages[id]?.lines ?? []).map((l) => onPage(l, id));
     const overlap = seams[k - 1] ?? null;
     if (overlap === null) {
       const base = out.length;
@@ -628,11 +715,18 @@ export function mergeReceiptPages(
       pages: [line.page],
     });
   }
+  const placements = placeStrips(
+    lineOrder,
+    pages,
+    final.pick.map((x, k) => seamOptions[k]?.[x] ?? null),
+  );
   return {
     ...final.result,
     warnings: [...warnings, ...final.result.warnings],
     totals,
     order,
     seams: seamInfo,
+    placements,
+    totalsEnd: receiptTotalsEnd(placements, pages),
   };
 }

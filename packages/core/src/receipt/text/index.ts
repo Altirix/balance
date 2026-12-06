@@ -64,6 +64,28 @@ export type {
   LayoutTaxGroup,
 } from './layout-types';
 export { receiptTextLocales } from './locale';
+export {
+  RECEIPT_CROP_MARGIN,
+  betterPlace,
+  edgeDistance,
+  fromStoredBox,
+  normaliseBox,
+  positionFromOcrLines,
+  rebaseBox,
+  receiptCrop,
+  stackStrips,
+  toStoredBox,
+  unionBox,
+  type ItemPosition,
+  type LinePlace,
+  type NormBox,
+  type PagePoint,
+  type PlacedOcrLine,
+  type ReceiptCropInput,
+  type StripCut,
+  type StripPlacement,
+  type StripShape,
+} from './position';
 export type {
   OcrBox,
   OcrLine,

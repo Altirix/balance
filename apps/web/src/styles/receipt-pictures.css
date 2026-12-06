@@ -1,0 +1,232 @@
+/* The receipt pictures: the peek of a line and the viewer of what the reader sees. */
+
+/* A row that holds a peek: the panel is placed against it, above or below. */
+.line-peek-row {
+  position: relative;
+}
+
+.line-peek {
+  flex: none;
+  display: inline-flex;
+}
+
+.line-peek__handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-touch);
+  min-height: var(--size-touch);
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  cursor: zoom-in;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.line-peek__handle[aria-pressed='true'] {
+  background: var(--color-info-bg);
+  border-color: var(--color-primary);
+}
+
+.line-peek__icon {
+  width: 22px;
+  height: 22px;
+}
+
+.line-peek__pop {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 30;
+  max-width: 28rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+
+.line-peek__pop--above {
+  bottom: 100%;
+  margin-bottom: var(--space-1);
+}
+
+.line-peek__pop--below {
+  top: 100%;
+  margin-top: var(--space-1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .line-peek__pop {
+    animation: line-peek-in 120ms ease-out;
+  }
+}
+
+@keyframes line-peek-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.line-peek__canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-skeleton);
+}
+
+.line-peek__note {
+  margin: 0;
+  padding: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* The crop beside the two readings of a mark. */
+.compare-panel__peek {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.compare-panel__peek > figcaption {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* The viewer: a dark backdrop over the whole screen. */
+.receipt-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  background: #000;
+  color: #fff;
+}
+
+.receipt-viewer__panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 60rem;
+  min-height: 0;
+  padding: var(--space-3);
+  gap: var(--space-2);
+}
+
+.receipt-viewer__bar,
+.receipt-viewer__nav,
+.receipt-viewer__modes,
+.receipt-viewer__zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.receipt-viewer__bar,
+.receipt-viewer__nav {
+  justify-content: space-between;
+}
+
+.receipt-viewer__title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.receipt-viewer__counter,
+.receipt-viewer__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.receipt-viewer__button {
+  min-height: var(--size-touch);
+  min-width: var(--size-touch);
+  padding: 0 var(--space-3);
+  border: 1px solid #fff;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.receipt-viewer__button[aria-pressed='true'] {
+  background: #fff;
+  color: #000;
+}
+
+.receipt-viewer__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.receipt-viewer__button:focus-visible {
+  outline-color: #fff;
+}
+
+.receipt-viewer__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.receipt-viewer__body:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.receipt-viewer__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.receipt-viewer__outline {
+  fill: none;
+  stroke: #3ddc84;
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.receipt-viewer__line {
+  fill: rgb(61 220 132 / 0.12);
+  stroke: #ffd400;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.receipt-viewer__line:hover,
+.receipt-viewer__line:focus-visible {
+  fill: rgb(255 212 0 / 0.25);
+  stroke-width: 3;
+  outline: none;
+}
+
+.receipt-viewer__status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+/* The link to the viewer on the scan screens and the expense. */
+.receipt-viewer-open {
+  justify-self: start;
+}
