@@ -13,7 +13,10 @@ import type { CompareField, CompareRow, CompareTotalsField } from './types';
 const MATCH_MIN = 8;
 
 function nameKey(text: string): string {
-  return text.normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return text
+    .normalize('NFKC')
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 function distance(a: string, b: string): number {

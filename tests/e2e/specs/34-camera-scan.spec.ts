@@ -5,7 +5,7 @@ import { expect, PHONE, test, type Device } from '../support/fixtures.ts';
 
 /*
  * The guided receipt camera (F14, 02 Architecture 13.3) with Chromium's fake camera and the REAL
- * reader. The test draws a long coded receipt, makes a video of it scrolling down (an MJPEG file:
+ * reader (PaddleOCR in ONNX Runtime Web). The test draws a long coded receipt, makes a video of it scrolling down (an MJPEG file:
  * hold at the top, move down, hold, move down, hold), and starts a second Chromium that plays the
  * file as its camera. The app guides, takes three photos by itself when about a third of the last
  * photo is still in view, shows the joined preview, and reads the photos one by one.
@@ -161,7 +161,6 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
   appUrl,
 }, testInfo) => {
   test.setTimeout(480_000);
-  watch.allowConsole.push(/Estimating resolution as/);
 
   // The video of the receipt, made at test time with the canvas of a plain page.
   const painter = await newDevice('painter');
@@ -249,6 +248,11 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
 
     // Nothing left the device, and no photo is in the session storage.
     expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);
+    // PaddleOCR read the photos (its files, not Tesseract's), from the app origin only.
+    const reader = watch.requests.filter((u) => u.includes('/ocr/'));
+    expect(reader.some((u) => u.includes('/ocr/ppocrv4-en-1-ort1.31.1/'))).toBe(true);
+    expect(reader.some((u) => u.includes('/ocr/7.0.0/'))).toBe(false);
+    expect(reader.every((u) => new URL(u).origin === new URL(appUrl).origin)).toBe(true);
     const stored = await page.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
     expect(stored).not.toContain('receipt-camera');
     expect(stored).not.toContain('data:image');

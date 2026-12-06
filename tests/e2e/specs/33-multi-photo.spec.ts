@@ -3,10 +3,11 @@ import { openTab, startFlat } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
- * Several photos of one long receipt (F14), with the REAL OCR engine in the test browser. The
- * test draws three overlapping pictures of one coded receipt (item number, quantity, price, tax
- * code), reads them on the device, and checks that the photos join into one list: the item count
- * and the total of the whole receipt. The photos are given out of order on purpose.
+ * Several photos of one long receipt (F14), with the REAL OCR engine (PaddleOCR in ONNX Runtime
+ * Web) in the test browser. The test draws three overlapping pictures of one coded receipt (item
+ * number, quantity, price, tax code), reads them on the device, and checks that the photos join
+ * into one list: the item count and the total of the whole receipt. The photos are given out of
+ * order on purpose.
  *
  * What this proves: the wiring of the stitch (one photo at a time, text merge, review summary,
  * add and remove a photo), and that nothing leaves the device. It does not prove accuracy on
@@ -102,7 +103,6 @@ test('three overlapping photos of one receipt join into one list with the right 
   appUrl,
 }) => {
   test.setTimeout(420_000);
-  watch.allowConsole.push(/Estimating resolution as/);
   const { a } = await startFlat(newDevice, watch);
   await openScan(a.page);
   await expect(a.page.getByTestId('scan-stitch-tip')).toContainText(
@@ -146,6 +146,9 @@ test('three overlapping photos of one receipt join into one list with the right 
   // Nothing left the device, and no photo is in the session storage.
   expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);
   const reader = watch.requests.filter((u) => u.includes('/ocr/'));
+  // PaddleOCR read the photos (its files, not Tesseract's), from the app origin only.
+  expect(reader.some((u) => u.includes('/ocr/ppocrv4-en-1-ort1.31.1/'))).toBe(true);
+  expect(reader.some((u) => u.includes('/ocr/7.0.0/'))).toBe(false);
   expect(reader.every((u) => u.startsWith(appUrl))).toBe(true);
   const stored = await a.page.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
   expect(stored).not.toContain('photo-');

@@ -11,7 +11,11 @@ import {
 } from '../../src/index';
 import { fcParams } from '../support/fc-config';
 
-const item = (name: string, line_minor: number, over: Partial<ScanDraftItem> = {}): ScanDraftItem => ({
+const item = (
+  name: string,
+  line_minor: number,
+  over: Partial<ScanDraftItem> = {},
+): ScanDraftItem => ({
   name,
   quantity: 1,
   unit_minor: line_minor,

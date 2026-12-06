@@ -16,5 +16,6 @@ header {
 	Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	Permissions-Policy "accelerometer=(), ambient-light-sensor=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(self), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()"
 	Cross-Origin-Opener-Policy "same-origin"
+	Cross-Origin-Embedder-Policy "require-corp"
 	-Server
 }

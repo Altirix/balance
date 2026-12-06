@@ -161,7 +161,12 @@ export function reviewFromSession(
   base: ReviewState,
   choices: MergeChoices = session.choices,
 ): ReviewState {
-  const merged = mergeScanDrafts(session.device.draft, session.server.draft, choices, session.result);
+  const merged = mergeScanDrafts(
+    session.device.draft,
+    session.server.draft,
+    choices,
+    session.result,
+  );
   const origins: { row: CompareRow; side: CompareSide; index: number }[] = [];
   for (const row of session.result.rows) {
     const choice = choiceOf(choices, row.id);
@@ -174,8 +179,14 @@ export function reviewFromSession(
       .warnings.filter((w) => w.index === o.index)
       .map((w) => ({ ...w, index: k })),
   );
-  warnings.push(...sideDraft(session, choices.totals).warnings.filter((w) => w.index === undefined));
-  const defaults: ReviewDefaults = { date: base.date, payerId: base.payerId, currency: base.currency };
+  warnings.push(
+    ...sideDraft(session, choices.totals).warnings.filter((w) => w.index === undefined),
+  );
+  const defaults: ReviewDefaults = {
+    date: base.date,
+    payerId: base.payerId,
+    currency: base.currency,
+  };
   const fresh = reviewFromScan(merged, warnings, defaults);
   let n = 0;
   const lines = fresh.lines.map((line): ReviewLine => {
@@ -239,7 +250,11 @@ export function applyRow(state: ReviewState, session: CompareSession, rowId: str
 /** Puts the totals block and the tax table of the chosen side into the review. */
 export function applyTotals(state: ReviewState, session: CompareSession): ReviewState {
   const reading = sideDraft(session, session.choices.totals);
-  const defaults: ReviewDefaults = { date: state.date, payerId: state.payerId, currency: state.currency };
+  const defaults: ReviewDefaults = {
+    date: state.date,
+    payerId: state.payerId,
+    currency: state.currency,
+  };
   const fresh = reviewFromScan(reading.draft, reading.warnings, defaults);
   const discount = fresh.lines.find((l) => l.kind === 'discount');
   const lines = state.lines.filter((l) => l.rowId !== TOTALS_ID);
@@ -267,7 +282,11 @@ export function applyTotals(state: ReviewState, session: CompareSession): Review
 }
 
 /** Sets the choice of one row. */
-export function chooseRow(session: CompareSession, rowId: string, choice: RowChoice): CompareSession {
+export function chooseRow(
+  session: CompareSession,
+  rowId: string,
+  choice: RowChoice,
+): CompareSession {
   return {
     ...session,
     choices: { ...session.choices, rows: { ...session.choices.rows, [rowId]: choice } },
@@ -276,9 +295,7 @@ export function chooseRow(session: CompareSession, rowId: string, choice: RowCho
 
 /** Settles a mark with "Looks right": what the review shows now stays. */
 export function settle(session: CompareSession, id: string): CompareSession {
-  return session.settled.includes(id)
-    ? session
-    : { ...session, settled: [...session.settled, id] };
+  return session.settled.includes(id) ? session : { ...session, settled: [...session.settled, id] };
 }
 
 /** Sets the side of the totals block and the tax table. */

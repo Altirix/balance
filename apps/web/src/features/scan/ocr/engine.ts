@@ -107,7 +107,7 @@ export function linesOf(blocks: TesseractBlock[] | null): OcrLine[] {
   return lines;
 }
 
-function classify(error: unknown): OcrError {
+export function classifyOcrError(error: unknown): OcrError {
   if (error instanceof OcrError) return error;
   const text = error instanceof Error ? error.message : String(error);
   return new OcrError(OCR_MEMORY_ERROR.test(text) ? 'memory' : 'failed', { cause: error });
@@ -121,7 +121,12 @@ export interface RecognizeOptions {
   onReading?: (share: number) => void;
 }
 
+/** Which reader an engine runs. It picks the picture preparation (`readingsFor`). */
+export type OcrEngineKind = 'tesseract' | 'paddle';
+
 export interface OcrEngine {
+  /** The reader behind the engine now. Absent means Tesseract (test fakes). */
+  readonly kind?: OcrEngineKind;
   recognize(image: Blob, options: RecognizeOptions): Promise<OcrPage>;
   /** Ends the worker now. Safe to call at any time. */
   terminate(): Promise<void>;
@@ -186,6 +191,7 @@ export function createOcrEngine(deps: EngineDeps = {}): OcrEngine {
   }
 
   return {
+    kind: 'tesseract',
     get alive() {
       return worker !== null;
     },
@@ -217,7 +223,7 @@ export function createOcrEngine(deps: EngineDeps = {}): OcrEngine {
             try {
               worker = await make();
             } catch (error) {
-              const code = classify(error);
+              const code = classifyOcrError(error);
               throw code.code === 'memory' ? code : new OcrError('load', { cause: error });
             }
           }
@@ -227,7 +233,7 @@ export function createOcrEngine(deps: EngineDeps = {}): OcrEngine {
             const result = await worker.recognize(image, {}, { blocks: true, text: false });
             return { lines: linesOf(result.data.blocks) };
           } catch (error) {
-            throw classify(error);
+            throw classifyOcrError(error);
           }
         })();
         work.catch(() => undefined);
@@ -240,7 +246,7 @@ export function createOcrEngine(deps: EngineDeps = {}): OcrEngine {
         )) {
           await terminate();
         }
-        throw classify(error);
+        throw classifyOcrError(error);
       } finally {
         if (timer !== null) clearTimer(timer);
         if (onAbort !== null) options.signal.removeEventListener('abort', onAbort);
@@ -252,5 +258,8 @@ export function createOcrEngine(deps: EngineDeps = {}): OcrEngine {
   };
 }
 
-/** The engine of the page. One worker for the whole app. */
-export const deviceEngine: OcrEngine = createOcrEngine();
+/**
+ * The Tesseract engine of the page. One worker for the whole app. The app reads through
+ * `deviceEngine` of device.ts, which picks PaddleOCR or this one.
+ */
+export const tesseractEngine: OcrEngine = createOcrEngine();

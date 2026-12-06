@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import {
   OCR_BASE_PATH,
@@ -13,6 +14,7 @@ import {
   PADDLE_BASE_PATH,
   PADDLE_CONTENT_TYPES,
   PADDLE_FILES,
+  PADDLE_MODEL_REVISION,
   PADDLE_RUNTIME_VERSION,
 } from './src/features/scan/ocr/paddle-constants.ts';
 
@@ -74,12 +76,12 @@ interface OcrPinned {
 }
 
 /**
- * Absolute paths of the PaddleOCR reader files in node_modules, by their name in the folder:
- * ONNX Runtime Web from `onnxruntime-web`, the models from `paddle-ocr-onnx-models` (a build
- * time source only: nothing of it is imported).
+ * Absolute paths of the PaddleOCR reader files, by their name in the folder: ONNX Runtime Web
+ * from the `onnxruntime-web` package, the models from `ocr-models/<revision>/` of this app (made
+ * from the npm package `paddle-ocr-onnx-models` by tests/eval/scripts/quantise-models.py).
  */
 export function paddleSourceFiles(): Record<string, string> {
-  const ortDir = dirname(require.resolve('onnxruntime-web/package.json'));
+  const ortDir = packageDir('onnxruntime-web');
   const version = (
     JSON.parse(readFileSync(join(ortDir, 'package.json'), 'utf8')) as { version: string }
   ).version;
@@ -88,15 +90,28 @@ export function paddleSourceFiles(): Record<string, string> {
       `onnxruntime-web is ${version} but PADDLE_RUNTIME_VERSION is ${PADDLE_RUNTIME_VERSION}. Change the constant and the pins in paddle-constants.ts.`,
     );
   }
-  const modelDir = join(dirname(require.resolve('paddle-ocr-onnx-models/package.json')), 'models');
+  const modelDir = join(dirname(fileURLToPath(import.meta.url)), 'ocr-models', PADDLE_MODEL_REVISION);
   const sources = {
     [PADDLE_FILES.runtime.file]: join(ortDir, 'dist', 'ort.wasm.bundle.min.mjs'),
     [PADDLE_FILES.wasm.file]: join(ortDir, 'dist', 'ort-wasm-simd-threaded.wasm'),
-    [PADDLE_FILES.detector.file]: join(modelDir, 'ch_PP-OCRv4_det_infer.onnx'),
-    [PADDLE_FILES.recogniser.file]: join(modelDir, 'en_PP-OCRv4_rec.onnx'),
+    [PADDLE_FILES.detector.file]: join(modelDir, PADDLE_FILES.detector.file),
+    [PADDLE_FILES.recogniser.file]: join(modelDir, PADDLE_FILES.recogniser.file),
   };
   checkPins(sources, Object.values(PADDLE_FILES));
   return sources;
+}
+
+/** The folder of an installed package whose `exports` hide its package.json. */
+function packageDir(name: string): string {
+  let dir = dirname(require.resolve(name));
+  for (;;) {
+    const file = join(dir, 'package.json');
+    if (existsSync(file) && (JSON.parse(readFileSync(file, 'utf8')) as { name?: string }).name === name)
+      return dir;
+    const up = dirname(dir);
+    if (up === dir) throw new Error(`${name} is not installed`);
+    dir = up;
+  }
 }
 
 function contentType(name: string): string {

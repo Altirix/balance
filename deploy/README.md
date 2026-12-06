@@ -1,9 +1,12 @@
 # Balance deployment
 
+This guide runs Balance with Docker Compose, on any system with Docker. On NixOS, use the flake and its module instead: see [nixos.md](nixos.md).
+
 | File | Purpose |
 |---|---|
 | `deploy/compose.yaml` | Services, networks, volumes, ports. No secrets. Has a check for placeholder passwords. |
 | `deploy/Dockerfile` | One file, three image targets: `api`, `worker`, `web`. |
+| `deploy/nixos.md`, `flake.nix`, `nix/` | The NixOS route: packages, the `services.balance` module, and its checks. |
 | `.dockerignore` | Keeps tests, docs, and `config/*.env` out of the build context. |
 | `config/postgres.env.example` | Template for database settings. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |

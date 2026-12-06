@@ -474,7 +474,11 @@ export function ReviewView({
           <p className="field__hint">{r.linesCurrency(currency)}</p>
           <ul className="scan-lines">
             {(marks?.ghosts[''] ?? []).map((g) => (
-              <li key={`ghost-${g.row.id}`} className="scan-line scan-line--ghost" data-testid="compare-ghost-row">
+              <li
+                key={`ghost-${g.row.id}`}
+                className="scan-line scan-line--ghost"
+                data-testid="compare-ghost-row"
+              >
                 {renderMark(g)}
               </li>
             ))}
@@ -498,160 +502,170 @@ export function ReviewView({
               const mark = markOf(line);
               return (
                 <Fragment key={line.key}>
-                <li className="scan-line" data-kind={line.kind} data-mark={mark === undefined ? undefined : mark.resolved ? 'resolved' : 'open'}>
-                  <div className="scan-line__main">
-                    {isItem ? (
-                      <span className="sr-only">{lineLabel(line, i + 1)}</span>
-                    ) : (
-                      <span className="scan-line__label">{lineLabel(line, i + 1)}</span>
-                    )}
-                    <div className="field scan-line__name">
-                      <label className="sr-only" htmlFor={`${base}-name`}>
-                        {r.itemName}
-                      </label>
-                      <input
-                        id={`${base}-name`}
-                        className="input"
-                        value={line.name}
-                        title={line.name === '' ? undefined : line.name}
-                        placeholder={r.itemName}
-                        maxLength={MAX_ITEM_LABEL_LENGTH}
-                        autoComplete="off"
-                        onChange={(e) =>
-                          onChange((s) => editLine(s, line.key, { name: e.target.value }))
-                        }
-                        aria-invalid={issue?.name ? true : undefined}
-                        aria-describedby={issue?.name ? `${base}-name-error` : undefined}
-                      />
-                    </div>
-                    <div className="scan-line__price">
-                      <MoneyField
-                        id={`${base}-price`}
-                        label={r.itemPrice}
-                        hideLabel
-                        unit=""
-                        value={line.price}
-                        onChange={(price) => onChange((s) => editLine(s, line.key, { price }))}
-                        error={priceError}
-                        hint={line.kind === 'discount' ? r.discountHint : undefined}
-                      />
-                    </div>
-                    {showChip ? (
-                      <button
-                        type="button"
-                        className="chip scan-chip"
-                        data-code={line.taxCode === '' ? 'none' : line.taxCode}
-                        aria-label={r.taxChipLabel(
-                          lineName(line),
-                          line.taxCode === '' ? null : line.taxCode,
-                        )}
-                        title={r.taxChipTitle}
-                        onClick={() =>
-                          onChange((s) =>
-                            editLine(s, line.key, { taxCode: nextTaxCode(s, line.taxCode) }),
-                          )
-                        }
-                      >
-                        {line.taxCode === '' ? '-' : line.taxCode}
-                      </button>
-                    ) : null}
-                    {isItem ? (
-                      <button
-                        type="button"
-                        className="button button--secondary scan-line__more"
-                        data-filled={hasDetail ? 'true' : undefined}
-                        aria-expanded={detailsOpen}
-                        aria-controls={detailsId}
-                        aria-label={r.lineDetails(lineName(line))}
-                        disabled={hasProblem}
-                        onClick={() => setDetailChoice((c) => ({ ...c, [line.key]: !detailsOpen }))}
-                      >
-                        <span aria-hidden="true">{detailsOpen ? '\u25B4' : '\u25BE'}</span>
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="button button--secondary scan-line__delete"
-                      aria-label={r.deleteLine(lineName(line))}
-                      onClick={() => {
-                        onChange((s) => deleteLine(s, line.key));
-                        document.getElementById(IDS.addLine)?.focus();
-                      }}
-                    >
-                      {'×'}
-                    </button>
-                  </div>
-                  {mark === undefined ? null : renderMark(mark)}
-                  {issue?.name ? (
-                    <p id={`${base}-name-error`} className="field__error">
-                      {r.nameInvalid}
-                    </p>
-                  ) : null}
-                  {isItem ? (
-                    <div id={detailsId} className="scan-line__meta" hidden={!detailsOpen}>
-                      <span className="scan-line__tag">
-                        <label htmlFor={`${base}-qty`}>{r.itemQuantity}</label>
+                  <li
+                    className="scan-line"
+                    data-kind={line.kind}
+                    data-mark={mark === undefined ? undefined : mark.resolved ? 'resolved' : 'open'}
+                  >
+                    <div className="scan-line__main">
+                      {isItem ? (
+                        <span className="sr-only">{lineLabel(line, i + 1)}</span>
+                      ) : (
+                        <span className="scan-line__label">{lineLabel(line, i + 1)}</span>
+                      )}
+                      <div className="field scan-line__name">
+                        <label className="sr-only" htmlFor={`${base}-name`}>
+                          {r.itemName}
+                        </label>
                         <input
-                          id={`${base}-qty`}
-                          className="input scan-line__qty"
-                          inputMode="numeric"
+                          id={`${base}-name`}
+                          className="input"
+                          value={line.name}
+                          title={line.name === '' ? undefined : line.name}
+                          placeholder={r.itemName}
+                          maxLength={MAX_ITEM_LABEL_LENGTH}
                           autoComplete="off"
-                          maxLength={SCAN_QUANTITY_TEXT_LENGTH}
-                          value={line.quantity}
-                          onChange={(e) => {
-                            keepOpen(line.key);
-                            onChange((s) =>
-                              editLine(s, line.key, {
-                                quantity: e.target.value.replace(/\D/g, ''),
-                              }),
-                            );
-                          }}
-                          aria-invalid={issue?.quantity ? true : undefined}
-                          aria-describedby={issue?.quantity ? `${base}-qty-error` : undefined}
+                          onChange={(e) =>
+                            onChange((s) => editLine(s, line.key, { name: e.target.value }))
+                          }
+                          aria-invalid={issue?.name ? true : undefined}
+                          aria-describedby={issue?.name ? `${base}-name-error` : undefined}
                         />
-                      </span>
-                      <span className="scan-line__tag scan-line__coupon">
-                        <span aria-hidden="true">{r.itemCoupon}</span>
+                      </div>
+                      <div className="scan-line__price">
                         <MoneyField
-                          id={`${base}-coupon`}
-                          label={r.itemCoupon}
+                          id={`${base}-price`}
+                          label={r.itemPrice}
                           hideLabel
                           unit=""
-                          value={line.coupon}
-                          onChange={(coupon) => {
-                            keepOpen(line.key);
-                            onChange((s) => editLine(s, line.key, { coupon }));
-                          }}
-                          error={couponError}
+                          value={line.price}
+                          onChange={(price) => onChange((s) => editLine(s, line.key, { price }))}
+                          error={priceError}
+                          hint={line.kind === 'discount' ? r.discountHint : undefined}
                         />
-                      </span>
+                      </div>
+                      {showChip ? (
+                        <button
+                          type="button"
+                          className="chip scan-chip"
+                          data-code={line.taxCode === '' ? 'none' : line.taxCode}
+                          aria-label={r.taxChipLabel(
+                            lineName(line),
+                            line.taxCode === '' ? null : line.taxCode,
+                          )}
+                          title={r.taxChipTitle}
+                          onClick={() =>
+                            onChange((s) =>
+                              editLine(s, line.key, { taxCode: nextTaxCode(s, line.taxCode) }),
+                            )
+                          }
+                        >
+                          {line.taxCode === '' ? '-' : line.taxCode}
+                        </button>
+                      ) : null}
+                      {isItem ? (
+                        <button
+                          type="button"
+                          className="button button--secondary scan-line__more"
+                          data-filled={hasDetail ? 'true' : undefined}
+                          aria-expanded={detailsOpen}
+                          aria-controls={detailsId}
+                          aria-label={r.lineDetails(lineName(line))}
+                          disabled={hasProblem}
+                          onClick={() =>
+                            setDetailChoice((c) => ({ ...c, [line.key]: !detailsOpen }))
+                          }
+                        >
+                          <span aria-hidden="true">{detailsOpen ? '\u25B4' : '\u25BE'}</span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="button button--secondary scan-line__delete"
+                        aria-label={r.deleteLine(lineName(line))}
+                        onClick={() => {
+                          onChange((s) => deleteLine(s, line.key));
+                          document.getElementById(IDS.addLine)?.focus();
+                        }}
+                      >
+                        {'×'}
+                      </button>
                     </div>
-                  ) : null}
-                  {issue?.quantity ? (
-                    <p id={`${base}-qty-error`} className="field__error">
-                      {r.quantityInvalid}
-                    </p>
-                  ) : null}
-                  {line.warnings.length > 0 ? (
-                    <ul className="scan-warnings">
-                      {line.warnings.map((code) => (
-                        <li key={code} className="scan-warning">
-                          <span className="scan-warning__prefix">
-                            {state.source === 'device'
-                              ? t.scan.warningPrefixDevice
-                              : t.scan.warningPrefix}
-                          </span>{' '}
-                          {lineWarningText(code, currency)}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-                {(marks?.ghosts[line.key] ?? []).map((g) => (
-                  <li key={`ghost-${g.row.id}`} className="scan-line scan-line--ghost" data-testid="compare-ghost-row">
-                    {renderMark(g)}
+                    {mark === undefined ? null : renderMark(mark)}
+                    {issue?.name ? (
+                      <p id={`${base}-name-error`} className="field__error">
+                        {r.nameInvalid}
+                      </p>
+                    ) : null}
+                    {isItem ? (
+                      <div id={detailsId} className="scan-line__meta" hidden={!detailsOpen}>
+                        <span className="scan-line__tag">
+                          <label htmlFor={`${base}-qty`}>{r.itemQuantity}</label>
+                          <input
+                            id={`${base}-qty`}
+                            className="input scan-line__qty"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            maxLength={SCAN_QUANTITY_TEXT_LENGTH}
+                            value={line.quantity}
+                            onChange={(e) => {
+                              keepOpen(line.key);
+                              onChange((s) =>
+                                editLine(s, line.key, {
+                                  quantity: e.target.value.replace(/\D/g, ''),
+                                }),
+                              );
+                            }}
+                            aria-invalid={issue?.quantity ? true : undefined}
+                            aria-describedby={issue?.quantity ? `${base}-qty-error` : undefined}
+                          />
+                        </span>
+                        <span className="scan-line__tag scan-line__coupon">
+                          <span aria-hidden="true">{r.itemCoupon}</span>
+                          <MoneyField
+                            id={`${base}-coupon`}
+                            label={r.itemCoupon}
+                            hideLabel
+                            unit=""
+                            value={line.coupon}
+                            onChange={(coupon) => {
+                              keepOpen(line.key);
+                              onChange((s) => editLine(s, line.key, { coupon }));
+                            }}
+                            error={couponError}
+                          />
+                        </span>
+                      </div>
+                    ) : null}
+                    {issue?.quantity ? (
+                      <p id={`${base}-qty-error`} className="field__error">
+                        {r.quantityInvalid}
+                      </p>
+                    ) : null}
+                    {line.warnings.length > 0 ? (
+                      <ul className="scan-warnings">
+                        {line.warnings.map((code) => (
+                          <li key={code} className="scan-warning">
+                            <span className="scan-warning__prefix">
+                              {state.source === 'device'
+                                ? t.scan.warningPrefixDevice
+                                : t.scan.warningPrefix}
+                            </span>{' '}
+                            {lineWarningText(code, currency)}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </li>
-                ))}
+                  {(marks?.ghosts[line.key] ?? []).map((g) => (
+                    <li
+                      key={`ghost-${g.row.id}`}
+                      className="scan-line scan-line--ghost"
+                      data-testid="compare-ghost-row"
+                    >
+                      {renderMark(g)}
+                    </li>
+                  ))}
                 </Fragment>
               );
             })}

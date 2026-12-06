@@ -164,6 +164,18 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
     expect(scanOrigins(text, 'apps/web/dist/assets/index.js', allowed)).toHaveLength(1);
   });
 
+  it('names the one link text of the ONNX Runtime file by file, and allows it nowhere else', async () => {
+    const { builtOutputScan } = await privacyConfig();
+    const allowed = builtOutputScan?.allowedPrefixes ?? [];
+    const ort = allowed.filter((a) => a.prefix.startsWith('https://web.dev/'));
+    expect(ort).toHaveLength(1);
+    expect(ort[0]?.onlyIn?.every((f) => f.includes('/ocr/') && f.endsWith('.mjs'))).toBe(true);
+    const text = "w='see https://web.dev/cross-origin-isolation-guide/ for threads'";
+    const file = ort[0]?.onlyIn?.[0] ?? '';
+    expect(scanOrigins(text, file, allowed)).toEqual([]);
+    expect(scanOrigins(text, 'apps/web/dist/assets/paddle.worker.js', allowed)).toHaveLength(1);
+  });
+
   it('flags ws and wss addresses, a protocol relative host, and a scheme joined to a host', () => {
     const none: AllowedPrefix[] = [];
     const found = (text: string) => scanOrigins(text, 'a.ts', none).map((f) => f.url);

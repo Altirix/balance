@@ -4,10 +4,11 @@ import { t } from '../../../i18n';
 import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import type { ScanFailure } from '../failure';
 import { draftFromLayout } from '../layout-draft';
-import { downloadReader, isReaderCached, ReaderDownloadError } from '../ocr/assets';
+import { ReaderDownloadError, type downloadReader } from '../ocr/assets';
+import { deviceReader } from '../ocr/device';
 import { draftFromPage, type DeviceReviewInfo, type DeviceStage } from '../ocr/run';
 import type { ReviewMerge } from '../review';
-import { readPhoto, type PageDeps } from './read-page';
+import { readPhoto, type PageDeps, type PreparedPhoto } from './read-page';
 import type { PhotoRead, ScanPhoto } from './photos';
 
 /*
@@ -45,6 +46,11 @@ export interface StitchInput {
   onStage: StitchProgress;
   /** Called as each photo is read, so a cancel keeps what was done. */
   onRead?: (id: string, read: PhotoRead) => void;
+  /**
+   * Asks for the picture the reader read of each photo, for a viewer (see `PreparedPhoto`). Only
+   * made when given; in memory only.
+   */
+  onPrepared?: (id: string, prepared: PreparedPhoto) => void;
 }
 
 export interface StitchDeps extends PageDeps {
@@ -150,13 +156,13 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
     if (todo.length > 0) {
       const first = photos.indexOf(todo[0] as ScanPhoto);
       const at = { index: first + 1, count };
-      const cached = await (deps.isCached ?? (() => isReaderCached()))();
+      const cached = await (deps.isCached ?? (() => deviceReader.isCached()))();
       if (!cached) {
         const online = (deps.online ?? (() => navigator.onLine))();
         if (!online) return failed({ kind: 'reader_offline' });
         input.onStage('download', 0, at);
         try {
-          await (deps.download ?? downloadReader)({
+          await (deps.download ?? ((o) => deviceReader.download(o)))({
             signal,
             onProgress: (share) => input.onStage('download', share, at),
           });
@@ -182,6 +188,9 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
             index,
             signal,
             onStage: (stage, share) => input.onStage(stage, share, place),
+            ...(input.onPrepared === undefined
+              ? {}
+              : { onPrepared: (p: PreparedPhoto) => input.onPrepared?.(photo.id, p) }),
           },
           deps,
         );

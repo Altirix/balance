@@ -127,9 +127,6 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
-      paddle-ocr-onnx-models:
-        specifier: 0.2.0
-        version: 0.2.0
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)
