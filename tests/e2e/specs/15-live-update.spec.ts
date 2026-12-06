@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   addExpense,
   expenseRow,
+  londonToday,
   openTab,
   parseLink,
   pill,
@@ -12,11 +13,6 @@ import { expect, test } from '../support/fixtures.ts';
 
 /** A live notice reaches the other phone in about this long. A timer pull would take 60 s. */
 const LIVE_MS = 3_000;
-
-/** Today in Europe/London as `YYYY-MM-DD` (the zone of the test phones and of the group). */
-function londonToday(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
-}
 
 /** Resolves when the page has an open stream answer (status 200) for its group. */
 function streamOpened(page: Page): Promise<unknown> {

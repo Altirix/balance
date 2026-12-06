@@ -288,7 +288,8 @@ function unstorable(id: string): AppendResult {
   return failure(id, 'invalid', 'INVARIANT_VIOLATION', UNSTORABLE_REASON);
 }
 
-const ABORTED_REASON = 'Not stored: another event in this push failed';
+/** The reason of an event that is fine alone but was not stored because another one is not. */
+export const ABORTED_REASON = 'Not stored: another event in this push failed';
 
 /** Fixed reason of a batch event that would open one import batch too many. */
 export const BATCH_OPEN_LIMIT_REASON =
@@ -819,7 +820,7 @@ export interface CreateGroupDevice {
 }
 
 /**
- * Input of `createGroup`: the token hash, the client's `group.created` event, optional follow-up
+ * Input of `createGroupWithEvents`: the token hash, the client's `group.created` event, optional follow-up
  * events for the same group (such as the creator's `member.added`), and an optional device row.
  */
 export interface CreateGroupInput {
@@ -853,7 +854,7 @@ export async function createGroupWithEvents(
 ): Promise<AppendResult[]> {
   const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
-    throw new TypeError('createGroup needs a group.created event');
+    throw new TypeError('createGroupWithEvents needs a group.created event');
   // The group row copies fields of the first event, so check storability before any insert.
   const all = [event, ...followUp];
   if (!all.every(isStorable)) {
@@ -909,17 +910,6 @@ export async function createGroupWithEvents(
   options.loader.remember(event.group_id, out.loaded);
   options.instance?.recordCommitted({ groups: 1, bytes: out.newBytes });
   return out.results;
-}
-
-/** Creates a group with only its `group.created` event at seq 1. See `createGroupWithEvents`. */
-export async function createGroup(
-  db: Database,
-  input: CreateGroupInput,
-  options: CreateGroupOptions,
-): Promise<AppendResult> {
-  const [result] = await createGroupWithEvents(db, input, options);
-  if (result === undefined) throw new Error('Group event was not appended');
-  return result;
 }
 
 /**

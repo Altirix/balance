@@ -1,8 +1,5 @@
-/** Group token sizes and the create limit live in packages/schema, shared with the web client. */
-export { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH, MAX_INITIAL_MEMBERS } from '@balance/schema';
-
-/** Bytes in a stored token hash (SHA-256). Matches the `groups_token_hash_len` check. */
-export const TOKEN_HASH_BYTES = 32;
+/** Group token sizes live in packages/schema, shared with the web client. */
+export { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH } from '@balance/schema';
 
 /** Request header that carries the group token (02 Architecture section 5.6). */
 export const AUTH_HEADER = 'Authorization';

@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import {
+  addDays,
   expectBalances,
+  londonToday,
   openTab,
   readBalances,
   serverLog,
@@ -19,21 +21,11 @@ function noon(date: string): string {
   return `${date}T12:00:00.000Z`;
 }
 
-/** Today in Europe/London as `YYYY-MM-DD` (the zone of the test phones and of the group). */
-function londonToday(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
-}
-
 /** The date `k` months later. A day that the month lacks moves to the month end (D18). */
 function addMonths(date: string, k: number): string {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
   const monthEnd = new Date(Date.UTC(year, month + k, 0)).getUTCDate();
   return iso(year, month + k, Math.min(day, monthEnd));
-}
-
-function addDays(date: string, k: number): string {
-  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
-  return iso(year, month, day + k);
 }
 
 /** Waits until the server log holds an event of this type (the pill can say Synced too early). */

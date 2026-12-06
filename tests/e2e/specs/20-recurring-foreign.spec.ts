@@ -1,5 +1,6 @@
 import {
   expectBalances,
+  londonToday,
   openTab,
   readBalances,
   serverLog,
@@ -7,11 +8,6 @@ import {
   syncByReload,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
-
-/** Today in Europe/London as `YYYY-MM-DD` (the zone of the test phones and of the group). */
-function londonToday(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
-}
 
 /** The clock instant at noon UTC of a date, as the worker tick gets it. The group zone is London. */
 function noon(date: string): string {

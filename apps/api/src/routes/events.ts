@@ -16,6 +16,7 @@ import {
 } from '../auth/group-auth';
 import type { Database } from '../db/client';
 import {
+  ABORTED_REASON,
   appendEvents,
   commitEventUnits,
   CommitWorkRefusedError,
@@ -44,9 +45,6 @@ export const EVENTS_PATH = '/groups/:id/events';
 
 /** Fixed reason of a pushed event that does not match the event schema. No request data in it. */
 export const SCHEMA_INVALID_REASON = 'Event does not match the event schema';
-
-/** The reason of an event that is fine alone but was not stored because another one is not. */
-const ABORTED_REASON = 'Not stored: another event in this push failed';
 
 /** The envelope of a push before its events are checked one by one. */
 const PushEnvelope = z.strictObject({

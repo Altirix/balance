@@ -9,12 +9,9 @@ describe('countWords', () => {
 });
 
 describe('findEmDashes', () => {
-  it('uses the real em dash code point', () => {
-    expect(EM_DASH).toBe('\u2014');
-  });
-
   it('flags an em dash in prose with its line number', () => {
-    const md = ['First line.', `Second ${EM_DASH} line.`, 'Third line.'].join('\n');
+    // The literal code point, so a wrong EM_DASH constant fails here.
+    const md = ['First line.', 'Second \u2014 line.', 'Third line.'].join('\n');
     expect(findEmDashes(md)).toEqual([
       { kind: 'em-dash', line: 2, message: 'em dash (U+2014) in prose' },
     ]);
