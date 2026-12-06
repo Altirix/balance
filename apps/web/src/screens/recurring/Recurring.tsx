@@ -59,8 +59,8 @@ export function Recurring() {
       ) : null}
 
       {bills.length === 0 ? (
-        <div className="empty">
-          <p>{r.empty}</p>
+        <div className="empty-state">
+          <p className="empty-state__title">{r.empty}</p>
           <p className="field__hint">{r.emptyHint}</p>
         </div>
       ) : (

@@ -7,6 +7,7 @@ import { formatAmount } from '../../features/settlements/money';
 import { DEFAULT_RANGE_KEY, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { PeriodControl } from '../../components/PeriodControl';
 import { BudgetSection } from './BudgetSection';
 import { CategoryChart } from './CategoryChart';
@@ -44,7 +45,7 @@ export function Summary() {
 
   return (
     <section aria-labelledby="screen-title" className="summary">
-      <h1 id="screen-title">{t.screens.summaries.title}</h1>
+      <PageHeader title={t.screens.summaries.title} />
       <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} />
       {key === 'custom' ? (
         <div className="summary__custom">

@@ -34,7 +34,7 @@ export function SettleUp() {
   if (session.status !== 'ready') {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.balances.settle.title}</h1>
+        <PageHeader title={t.balances.settle.title} />
       </section>
     );
   }
@@ -47,7 +47,7 @@ function SettleBody({ group, memberId }: { group: GroupRow; memberId: string }) 
   if (!state || !view) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.balances.settle.title}</h1>
+        <PageHeader title={t.balances.settle.title} />
       </section>
     );
   }

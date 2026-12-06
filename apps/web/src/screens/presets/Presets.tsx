@@ -63,8 +63,8 @@ export function Presets() {
       ) : null}
 
       {presets.length === 0 ? (
-        <div className="empty">
-          <p>{p.empty}</p>
+        <div className="empty-state">
+          <p className="empty-state__title">{p.empty}</p>
           <p className="field__hint">{p.emptyHint}</p>
           <Link className="button button--secondary" to="/group/add">
             {p.emptyAction}

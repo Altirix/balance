@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { formatAmount, formatWithBase, sharesSymbol } from '../../features/currency/format';
@@ -36,7 +37,7 @@ export function Expenses() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.screens.expenses.title}</h1>
+        <PageHeader title={t.screens.expenses.title} />
       </section>
     );
   }
@@ -95,11 +96,11 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
 
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">{t.screens.expenses.title}</h1>
+      <PageHeader title={t.screens.expenses.title} />
 
       {rows.length === 0 ? (
-        <div className="empty">
-          <p>{s.empty}</p>
+        <div className="empty-state">
+          <p className="empty-state__title">{s.empty}</p>
           <Link className="button" to="/group/add">
             {s.emptyAction}
           </Link>
@@ -119,8 +120,8 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
             <FilterBar ctx={ctx} rows={rows} filters={filters} onChange={setFilter} />
           ) : null}
           {filtered.length === 0 ? (
-            <div className="empty">
-              <p>{s.noMatches}</p>
+            <div className="empty-state">
+              <p className="empty-state__title">{s.noMatches}</p>
               <button
                 type="button"
                 className="button button--secondary"

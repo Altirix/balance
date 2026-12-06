@@ -11,6 +11,7 @@ import { nameProblem } from '../../group/name-check';
 import { useGroupSession } from '../../group/session';
 import { ChevronRightIcon } from '../../components/icons';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { filterByName, FILTER_FROM } from '../members/filter';
 import './who-are-you.css';
 
@@ -95,7 +96,7 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
   return (
     <section aria-labelledby="screen-title">
       <p className="eyebrow">{s.opened(group.name)}</p>
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} />
       <p>{s.hint}</p>
 
       {list && list.members.length > FILTER_FROM ? (

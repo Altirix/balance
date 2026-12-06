@@ -12,6 +12,7 @@ import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
 import { CheckCircleIcon } from '../../components/icons';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { BalanceList } from './BalanceList';
 import { SMALL_GROUP } from './collapse';
 import { PaymentDetail } from './PaymentDetail';
@@ -26,7 +27,7 @@ export function GroupHome() {
   if (session.status !== 'ready') {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.screens.groupHome.title}</h1>
+        <PageHeader title={t.screens.groupHome.title} />
       </section>
     );
   }
@@ -54,7 +55,7 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
   if (!state || !view) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.screens.groupHome.title}</h1>
+        <PageHeader title={t.screens.groupHome.title} />
         <p role="status" className="field__hint">
           {s.loading}
         </p>
@@ -88,21 +89,19 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
   }
   return (
     <section aria-labelledby="screen-title" className="balances">
-      <header className="balances__top">
-        <div className="balances__top-text">
-          <h1 id="screen-title" className="balances__title">
-            {t.screens.groupHome.title}
-          </h1>
-          {view.hasExpenses ? <MyBalance view={view} /> : null}
-        </div>
-        <button
-          type="button"
-          className="button button--secondary balances__share"
-          onClick={() => void share()}
-        >
-          {s.shareLink}
-        </button>
-      </header>
+      <PageHeader
+        title={t.screens.groupHome.title}
+        action={
+          <button
+            type="button"
+            className="button button--secondary page-header__button"
+            onClick={() => void share()}
+          >
+            {s.shareLink}
+          </button>
+        }
+      />
+      {view.hasExpenses ? <MyBalance view={view} /> : null}
       <p role="status" className="field__hint balances__note">
         {shareNote}
       </p>
