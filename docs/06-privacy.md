@@ -1,6 +1,6 @@
 # 06 Privacy
 
-This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8, O10).
+This file says what Balance stores, who can read it, and what leaves the server. It rests on decisions D01, D03, D12, D19, D20, D22, D24, D33, O3, O4, and O8 of [00 Decisions](00-decisions.md).
 
 ## 1. The guarantee
 
@@ -8,8 +8,8 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 |---|---|
 | No accounts | No user table in the schema. Access uses a 128-bit group link. The server stores only its hash (D01). |
 | No email | No email field in any Zod schema. A schema test fails if a field name contains "email". |
-| No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. |
-| No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. |
+| No tracking | No analytics package. The Content-Security-Policy starts from `default-src 'none'` and allows only the app's own origin, so the browser blocks third-party origins. |
+| No third-party scripts | CI loads the built app in a browser. The check fails on any request to another origin. |
 | No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. |
 | Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser: PaddleOCR on ONNX Runtime Web, or Tesseract on a weak device or when PaddleOCR cannot start. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files and models come from the app's own origin, once: about 21 MB for PaddleOCR, about 7 MB for Tesseract. They are pinned by SHA-256 and kept in the browser's Cache Storage. No CDN and no third party is contacted; e2e tests fail on any request to another origin. The processed picture the viewer shows stays in memory until the save. It is kept with the expense only as section 2 says. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved, the member starts over, the member leaves the group on this device, or the group is deleted. "Back" keeps it until the tab closes. |
 | Receipt images stay on operator hardware, by default | The server scan is off by default. With the local provider it uses a vision model on the operator's GPU (D20). No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code has a closed security review. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. The operator can choose the hosted provider instead. Then the photos of a server scan go to Anthropic (section 3). |
@@ -73,6 +73,20 @@ flowchart LR
 
 Comparing the two readers adds no new flow. "Compare with the server reading" sends the photos like any other server scan. It never starts by itself. The app shows the same words as the capture view first. They say when the photos go on to Anthropic. Nothing is sent until the member taps "Send the photos and compare". "Read both ways and compare" is off by default and asks again before the photos go. "Compare with the reading on this device" sends nothing. Both readings and the choices stay in memory with the review draft. The expense keeps the final lines, and the kept pictures of section 3b. The photos for the server get the same re-encode as attachments. It removes all metadata (place, time, camera) before they leave the device.
 
+## 3a. Group delete and inactive groups
+
+| Question | Answer |
+|---|---|
+| Who can delete a group? | Any link holder, with the PIN grant when a PIN is set. They type the group name to confirm. |
+| What goes? | Every event, member, expense, file, PIN grant, device date, and recurring bill row of the group. Files go from object storage too. |
+| What stays? | Two hashes in the tombstone, and copies in backups until the backup cycle ends (section 7). |
+| What do other devices do? | On the next pull, push, or stream they get 410 and remove the group and its data, also changes not sent yet. They show "This group was deleted". |
+| What counts as activity for O3? | An accepted event by a member, or a tap on "Keep group". Reads and recurring posts by the worker do not count, so a recurring bill cannot keep an abandoned group alive. |
+| When is an inactive group deleted? | After 24 months with no activity, and at least 30 days after the warning was first recorded. The app shows "This group will be deleted on DATE unless someone adds an entry" with "Keep group". |
+| Are read times stored? | No. The server never stores when a group was read. |
+
+The operator sets the periods in the `retention` section of `config/limits.json`, or turns retention off.
+
 ## 3b. Kept receipt pictures
 
 After a scan on the device, the expense can keep the receipt picture. Kept pictures are visible to everyone in the group, and the screen says so before the save.
@@ -87,19 +101,17 @@ After a scan on the device, the expense can keep the receipt picture. Kept pictu
 | Can it be removed? | A member removes it like any photo. The lines then show no peek. A JSON restore does not bring pictures back. |
 | Can it be turned off? | Yes. "Keep the receipt picture" off keeps no picture. |
 
-## 3a. Group delete and inactive groups
+## 3c. The operator tool
 
-| Question | Answer |
+The server operator can already read the database. `balance-admin` adds convenience, not new access. It reads nothing that a database query could not read. It never prints token hashes, grant hashes, PIN hashes, or the database URL. It cannot make a join link for an existing group, because only a hash of the token is stored.
+
+| What the operator can list | Detail |
 |---|---|
-| Who can delete a group? | Any link holder, with the PIN grant when a PIN is set. They type the group name to confirm. |
-| What goes? | Every event, member, expense, file, PIN grant, device date, and recurring bill row of the group. Files go from object storage too. |
-| What stays? | Two hashes in the tombstone, and copies in backups until the backup cycle ends (section 7). |
-| What do other devices do? | On the next pull, push, or stream they get 410 and remove the group and its data, also changes not sent yet. They show "This group was deleted". |
-| What counts as activity for O3? | An accepted event by a member, or a tap on "Keep group". Reads and recurring posts by the worker do not count, so a recurring bill cannot keep an abandoned group alive. |
-| When is an inactive group deleted? | After 24 months with no activity, and at least 30 days after the warning was first recorded. The app shows "This group will be deleted on DATE unless someone adds an entry" with "Keep group". |
-| Are read times stored? | No. The server never stores when a group was read. |
+| Per group | ID, name, created date, time of the newest event, member counts, expense count, event count, bytes of events and files, whether a PIN is set, and the state. |
+| Per group, in `show` | Member names, currencies used, counts by event type, open import batches. No expense text, amount, payment detail, or photo, unless the operator asks for the last events and sees the warning. |
+| For the instance | Groups by state, totals against the caps, and groups created per month. |
 
-The operator sets the periods in the `retention` section of `config/limits.json`, or turns retention off.
+`groups create` prints the join link of a new group once, and does not store or log it. `groups delete` uses the same delete as a member does. `GROUP_CREATION=operator` lets only the operator create groups. It changes who can start a group, and nothing about what the server stores.
 
 ## 4. What we never collect
 
@@ -147,25 +159,13 @@ flowchart TD
 
 > Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "Read on the server", the photo goes to our server. The operator chooses where it is read: on the operator's own hardware, or by the Claude API of Anthropic. In the second case the photo leaves our server. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
 
-### The operator tool
-
-The server operator can already read the database. `balance-admin` adds convenience, not new access. It does not read anything that a database query could not read. It never prints token hashes, grant hashes, PIN hashes, or the database URL, and it cannot make a join link for an existing group, because only a hash of the token is stored.
-
-| What the operator can list | Detail |
-|---|---|
-| Per group | ID, name, created date, time of the newest event, member counts, expense count, event count, bytes of events and files, whether a PIN is set, and the state. |
-| Per group, in `show` | Member names, currencies used, counts by event type, open import batches. No expense text, amount, payment detail, or photo, unless the operator asks for the last events and sees the warning. |
-| For the instance | Groups by state, totals against the caps, and groups created per month. |
-
-`groups create` prints the join link of a new group once, and does not store or log it. `groups delete` uses the same delete as a member does. `GROUP_CREATION=operator` lets only the operator create groups. It changes who can start a group, and nothing about what the server stores.
-
 ## 7. Honest limits
 
 | Limit | What it means | Plan |
 |---|---|---|
 | No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Review after v1. |
 | Server operator access | A self-hoster or host admin with database access can read events. | Self-host is possible. Licence per O1. |
-| IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | Compose files disable reverse proxy access logs by default. |
+| IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | The shipped Caddyfile keeps no access log. |
 | Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation exist. |
 | A link holder can set a PIN | A holder of a leaked link with no PIN set can set a PIN and lock out members who have no grant. | Same trust as today: a holder can already change all data. The operator can clear `pin_hash`. |
 | Wrong PINs can block new devices for a while | A holder of a leaked link can use up the group PIN budgets (wrong PINs and PIN checks). Devices that already entered the PIN are not affected. | A member with a grant rotates the link. That refills the group budgets. |

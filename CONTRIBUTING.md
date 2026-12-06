@@ -1,0 +1,49 @@
+# Contributing
+
+Thank you for helping. This page lists what a change needs before review.
+
+## Before you start
+
+- Read [docs/00-decisions.md](docs/00-decisions.md). Its decisions and glossary win when two documents disagree.
+- For a large change, open an issue first, so that we can agree on the approach.
+- Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Do not open a public issue for it.
+
+## Set up
+
+You need Node 22 (see `.nvmrc`) and pnpm 10. [README.md](README.md#run-it-locally) shows how to run the app.
+
+```bash
+pnpm install
+```
+
+## Checks
+
+CI runs these. Run them before you open a pull request:
+
+| Check                                | Command                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Format                               | `pnpm format:check` (fix with `pnpm format`)                                                                  |
+| Lint                                 | `pnpm lint`                                                                                                   |
+| Types                                | `pnpm typecheck`                                                                                              |
+| Unit tests, privacy guards, layering | `pnpm test`                                                                                                   |
+| Docs                                 | `pnpm --filter @balance/tools-docs lint:docs`                                                                 |
+| End-to-end tests                     | `pnpm --filter @balance/e2e exec playwright test --trace off`                                                 |
+| Third-party requests                 | `pnpm --filter @balance/web build`, then `pnpm --filter @balance/tools-ci audit:requests --dir apps/web/dist` |
+
+Run one package with `pnpm vitest run --project @balance/core`.
+
+## Rules that the checks enforce
+
+| Rule                                                          | Where it is explained                                                    |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `packages/core` stays pure: no I/O, no clock, no random       | [Architecture](docs/02-architecture.md), section 2                       |
+| Money is integer minor units, never a float                   | [Algorithms](docs/04-algorithms.md), section 1                           |
+| Events are never changed or deleted. A change is a new event. | [Data model](docs/03-data-model.md), sections 3 and 4                    |
+| No analytics, ads, trackers, or third-party origins           | [Privacy](docs/06-privacy.md), and `tools/ci/privacy-guards.config.json` |
+| Docs: short plain sentences, no em dashes, valid Mermaid      | [docs/README.md](docs/README.md), section 3                              |
+
+A new event field or event type needs a schema change in `packages/schema` and a test. Old events must still fold.
+
+## Licence
+
+Balance is under the [GNU AGPL v3.0](LICENSE). By sending a change, you agree that it is published under the same licence.
