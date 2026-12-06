@@ -1,6 +1,6 @@
-import { categoryById, CATEGORY_PALETTE, type CategoryColor } from '@balance/schema';
 import { allocate, compareMemberIds } from '../money/allocate';
 import { isOpenReceipt } from '../projection/invariants';
+import { resolveCategory, type CategoryInfo } from './category';
 import type { ProjectionState } from '../projection/state';
 import { OTHER_CATEGORY_ID, PERCENT_TOTAL } from './constants';
 import type {
@@ -14,42 +14,6 @@ import type {
 
 /** The parts of the projection that a summary reads. */
 export type SummarySource = Pick<ProjectionState, 'group' | 'members' | 'expenses' | 'categories'>;
-
-const COLOR_TOKENS = Object.keys(CATEGORY_PALETTE) as CategoryColor[];
-
-/** Stable colour for a custom category, from its id. Integer hash, so every device agrees. */
-function customColor(id: string): CategoryColor {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) % 1_000_003;
-  }
-  return COLOR_TOKENS[hash % COLOR_TOKENS.length] as CategoryColor;
-}
-
-interface CategoryInfo {
-  readonly categoryId: string;
-  readonly name: string;
-  readonly icon: string;
-  readonly color: CategoryColor;
-}
-
-/**
- * Resolves an expense category id. A custom category in the state wins, then a seed id, and
- * anything else becomes "other". The id is any string: expenses may carry a UUID or a seed id.
- */
-function resolveCategory(state: SummarySource, id: string): CategoryInfo {
-  const custom = Object.hasOwn(state.categories, id) ? state.categories[id] : undefined;
-  if (custom !== undefined) {
-    return {
-      categoryId: id,
-      name: custom.data.name,
-      icon: custom.data.icon,
-      color: customColor(id),
-    };
-  }
-  const seed = categoryById(id);
-  return { categoryId: seed.id, name: seed.label, icon: seed.icon, color: seed.color };
-}
 
 function inRange(date: string, range: SummaryRange): boolean {
   return (range.from === null || date >= range.from) && (range.to === null || date <= range.to);

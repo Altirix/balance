@@ -1,26 +1,63 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { createMemoryRouter, type RouteObject } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { deleteExpense, updateExpense } from '../src/features/expenses/actions';
-import { LONG_PRESS_MS } from '../src/features/receipt-assign/constants';
+import { saveAssignments } from '../src/features/receipt-assign/actions';
+import { ASSIGN_ROUTE_PATTERN, LONG_PRESS_MS } from '../src/features/receipt-assign/constants';
+import { ReceiptAssign } from '../src/screens/receipt-assign';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';
 
+// The real writer, watched: a tap that the screen sends to the outbox goes through it.
+vi.mock('../src/features/receipt-assign/actions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/features/receipt-assign/actions')>();
+  return { ...actual, saveAssignments: vi.fn(actual.saveAssignments) };
+});
+const writes = vi.mocked(saveAssignments);
+
+beforeEach(() => {
+  writes.mockClear();
+});
 afterEach(resetAll);
 
 const s = en.receipt.assign;
 
-function renderAssign(expenseId: string) {
-  const router = createMemoryRouter(routes, {
+/** The routes with the assign screen given its own pause before taps are written. */
+function withTapWindow(list: readonly RouteObject[], ms: number): RouteObject[] {
+  return list.map((route) =>
+    route.path === ASSIGN_ROUTE_PATTERN
+      ? { ...route, element: <ReceiptAssign tapWindowMs={ms} /> }
+      : route.children === undefined
+        ? route
+        : ({ ...route, children: withTapWindow(route.children, ms) } as RouteObject),
+  );
+}
+
+function renderAssign(expenseId: string, tapWindowMs?: number) {
+  const list = tapWindowMs === undefined ? routes : withTapWindow(routes, tapWindowMs);
+  const router = createMemoryRouter(list, {
     initialEntries: [`/group/expenses/${expenseId}/assign`],
   });
-  render(<App router={router} />);
-  return router;
+  const view = render(<App router={router} />);
+  return Object.assign(router, { unmount: view.unmount });
+}
+
+/**
+ * Closes the screen. The tap queue writes what still waits when the screen goes away, and its
+ * writer starts in the next microtask, so after this every tap that was not discarded has
+ * reached `saveAssignments`. No wait on the clock.
+ */
+async function closeScreen(router: { unmount: () => void }) {
+  await act(async () => {
+    router.unmount();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
 }
 
 /** The toggle button of a line, by the start of its accessible name. */
@@ -115,8 +152,12 @@ describe('assign screen: tapping', () => {
     await screen.findByRole('button', { name: /^Pizza, / });
     await userEvent.dblClick(line('Pizza'));
     expect(screen.getByRole('button', { name: 'Pizza, £12.00, no one yet' })).toBeVisible();
-    await new Promise((r) => setTimeout(r, 700));
-    expect(await tapEvents()).toHaveLength(0);
+    // A later tap is written after anything the double tap left: the outbox then holds only it.
+    await userEvent.click(line('Water'));
+    await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
+    expect(rowsOf((await tapEvents())[0])).toEqual([
+      { item_id: g.lineIds.Water, member_id: g.ana, weight: 1 },
+    ]);
   });
 
   it('the member switcher lets any member assign for any member', async () => {
@@ -203,12 +244,13 @@ describe('assign screen: tapping', () => {
     fireEvent.click(salad);
     expect(screen.getByRole('group', { name: s.sharesGroup('Salad') })).toBeVisible();
     expect(line('Salad')).toHaveAttribute('aria-pressed', 'false');
-    await new Promise((r) => setTimeout(r, 450));
-    expect(await tapEvents()).toHaveLength(0);
-    // A short press still toggles.
+    // A short press still toggles. Its event is the only one: the long press queued nothing.
     await userEvent.click(salad);
     expect(line('Salad')).toHaveAttribute('aria-pressed', 'true');
-    void g;
+    await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
+    expect(rowsOf((await tapEvents())[0])).toEqual([
+      { item_id: g.lineIds.Salad, member_id: g.ana, weight: 1 },
+    ]);
   });
 
   it('works with the keyboard: Tab to a line, Enter and Space toggle', async () => {
@@ -333,7 +375,7 @@ describe('assign screen: offline and a receipt that changes under it', () => {
 
   it('an expense deleted while the screen is open shows a clear state and queues no more taps', async () => {
     const g = await seedReceipt();
-    renderAssign(g.expenseId);
+    const router = renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
     await userEvent.click(line('Pizza'));
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
@@ -343,18 +385,23 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(s.deletedBody);
     expect(screen.queryByRole('button', { name: /^Pizza, / })).toBeNull();
     expect(screen.getByRole('link', { name: s.deletedLink })).toHaveAttribute('href', '/expenses');
-    await new Promise((r) => setTimeout(r, 450));
+    await closeScreen(router);
+    expect(writes).toHaveBeenCalledTimes(1);
     expect(await tapEvents()).toHaveLength(1);
   });
 
   it('taps that wait when the expense is deleted are not queued', async () => {
     const g = await seedReceipt();
-    renderAssign(g.expenseId);
+    const router = renderAssign(g.expenseId, 60_000);
     await screen.findByRole('button', { name: /^Pizza, / });
+    // The tap waits in the queue for the pause; the delete arrives before it is written. The pause
+    // is long here, so a busy machine cannot write the tap before the delete lands.
     await userEvent.click(line('Pizza'));
     await deleteExpense({ groupId: g.groupId, memberId: g.ben }, g.expenseId, 1);
     expect(await screen.findByRole('heading', { name: s.deletedTitle })).toBeVisible();
-    await new Promise((r) => setTimeout(r, 500));
+    // Closing the screen writes every tap that still waits: the discarded one must not be among them.
+    await closeScreen(router);
+    expect(writes).not.toHaveBeenCalled();
     expect(await tapEvents()).toHaveLength(0);
   });
 

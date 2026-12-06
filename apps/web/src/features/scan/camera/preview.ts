@@ -16,8 +16,6 @@ export interface CameraPiece {
   readonly still: Blob;
   /** The small picture of the same view, or null. */
   readonly preview: Blob | null;
-  /** Object URL of `preview` for the strip, or null. Freed when the piece goes. */
-  readonly url: string | null;
   /** Travel from the photo before as a share of the picture height, or null when unknown. */
   readonly advance: number | null;
   /** Row profile of the live view when the photo was taken, for the travel. */

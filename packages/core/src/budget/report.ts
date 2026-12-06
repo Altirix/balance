@@ -1,4 +1,4 @@
-import { categoryById, isSeedCategory } from '@balance/schema';
+import { resolveCategory } from '../summary/category';
 import { PERCENT_TOTAL } from '../summary/constants';
 import type { Summary } from '../summary/types';
 import type { BudgetRecord, ProjectionState } from '../projection/state';
@@ -54,17 +54,6 @@ export function liveBudgets(state: Pick<ProjectionState, 'budgets'>): BudgetReco
     );
 }
 
-/** The summary key and display of a stored category ID, as `summarize` resolves it. */
-function categoryOf(
-  state: Pick<ProjectionState, 'categories'>,
-  id: string,
-): { key: string; name: string; icon: string } {
-  const custom = isSeedCategory(id) ? undefined : state.categories[id];
-  if (custom !== undefined) return { key: id, name: custom.data.name, icon: custom.data.icon };
-  const seed = categoryById(id);
-  return { key: seed.id, name: seed.label, icon: seed.icon };
-}
-
 /**
  * Spending against the budgets (F15-A4). `month` is the `summarize` result for one calendar
  * month. A budget applies to every month, so the same amounts serve any month. A category budget
@@ -89,8 +78,9 @@ export function budgetReport(
       };
       continue;
     }
-    const info = categoryOf(state, scope);
-    const spent = month.byCategory.find((c) => c.categoryId === info.key)?.total ?? 0;
+    // The same resolver as the summary, so the budget and the spending never disagree.
+    const info = resolveCategory(state, scope);
+    const spent = month.byCategory.find((c) => c.categoryId === info.categoryId)?.total ?? 0;
     categories.push({
       ...budgetProgress(budget.data.amount, spent),
       budgetId: budget.id,

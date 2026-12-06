@@ -90,6 +90,13 @@ describe('add expense form', () => {
     await userEvent.clear(amount);
     await userEvent.type(amount, '-5');
     expect(screen.getByText(e.form.errors.amountNegative)).toBeVisible();
+
+    // A pasted "£-5" keeps its minus: the field says to use Refund instead of saving £5.
+    await userEvent.clear(amount);
+    await userEvent.click(amount);
+    await userEvent.paste('£-5');
+    expect(amount).toHaveValue('-5');
+    expect(screen.getByText(e.form.errors.amountNegative)).toBeVisible();
   });
 
   it('starts in the group currency with a currency picker and no rate section', async () => {

@@ -5,6 +5,7 @@ import type { ReceiptPicture } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { fetchPhoto, type FetchOutcome } from '../../features/attachments/fetch';
 import { asPhotoRow } from '../../features/attachments/types';
+import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 
 /** A kept receipt picture as the peek sees it: ready, coming in, or not available. */
@@ -78,6 +79,9 @@ export function useStoredPictures(
       return outcome === 'missing' || outcome === 'error' ? null : 'loading';
     });
   }, [idsKey, rows, state.attachments, outcomes]);
+
+  // The decodes of the kept pictures stay while the expense is on screen, for every peek.
+  useHeldPictures(pictures.map((p) => (p === null || p === 'loading' ? null : p.image)));
 
   return { pictures, tops: list.map((p) => p.top) };
 }

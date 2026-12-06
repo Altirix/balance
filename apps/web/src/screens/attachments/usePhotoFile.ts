@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useObjectUrl } from '../../components/useObjectUrl';
 import { getDb } from '../../db/schema';
 import { fetchPhoto, type FetchOutcome, type RemotePhoto } from '../../features/attachments/fetch';
 import { touchViewed } from '../../features/attachments/local';
@@ -26,19 +27,9 @@ export function usePhotoFile(
   const { id } = photo;
   const row = useLiveQuery(async () => (await db.blobs.get(id)) ?? null, [id, db], undefined);
   const blob = row?.blob ?? null;
-  const [url, setUrl] = useState<string | null>(null);
+  const url = useObjectUrl(blob);
   const [outcome, setOutcome] = useState<FetchOutcome | 'idle'>('idle');
   const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (blob === null) {
-      setUrl(null);
-      return;
-    }
-    const made = URL.createObjectURL(blob);
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
-  }, [blob]);
 
   useEffect(() => {
     if (row === undefined || row !== null || !canFetch) return;

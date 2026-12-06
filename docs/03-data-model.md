@@ -239,7 +239,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). At most `quota.maxBatchBytes` (default 32 MiB) counted bytes (`BATCH_SIZE_LIMIT`, API). |
 | Open batches | At most `quota.maxOpenBatchesPerGroup` (default 2) batches of a group wait for a commit at once (`BATCH_OPEN_LIMIT`, API). A batch whose newest event is older than `quota.openBatchMaxAgeDays` (default 7) does not count. It can still commit or be closed. |
 | Who closes an open batch | Any member, on any device, with `batch.rolled_back`. Same trust as a rollback of a committed batch: any link holder can undo any change, and the log shows who did it. |
-| Custom category | `category.created` adds one. `category.updated` renames it or changes the icon. `category.archived` takes it out of the pickers. Expenses keep an archived category, and summaries and the activity log still show its name. |
+| Custom category | `category.created` adds one. `category.updated` renames it or changes the icon. `category.archived` takes it out of the pickers. Expenses keep an archived category, and summaries and the activity log still show its name. A new custom category cannot use the ID of a default category (I25). |
 | `budget.set` | The monthly budget of the group (`category_id` null) or of one category, default or custom. `amount` is in minor units of the base currency, above 0. It applies to every calendar month. The first `budget.set` of a scope creates the budget at version 1. A later one replaces the amount and clears the tombstone. Last writer wins (D07). |
 | Budget entity ID | Derived from the group ID and the scope (core `budgetEntityId`), so two devices that set the same budget offline write to one entity. The second first set gets version 2 and the conflict flag. A group restored from a JSON export keeps its mapped IDs, so a device uses the budget the state already has for the scope (`budgetIdFor`). |
 | `budget.cleared` | Sets the tombstone `cleared`. The scope has no budget until the next `budget.set`. A rollback can bring the amount back. |
@@ -447,6 +447,7 @@ Version 1 declared six projection stores (`members`, `expenses`, and others) tha
 | I22 | A group has at most one budget entity for each scope (the whole group, or one category). The scope of a budget never changes. A budget amount is above 0. | schema, core |
 | I23 | Item split tax groups: each code once, every line code names a group, the group amounts sum to at most the tax, and a group with tax has lines that sum above 0. | schema, core |
 | I24 | Item split receipt pictures: at most 5, each attachment once. Every line position names a picture in the list, and each box lies inside the picture (0 to 10,000) with a size. A position never changes an amount. | schema, core (both folds) |
+| I25 | A custom category never takes the ID of a default category. A `category.created` with such an ID is rejected. Summaries, budgets, and lists read a category ID with one resolver, where a default ID always means the default category. | core (both folds) |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

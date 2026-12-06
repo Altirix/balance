@@ -1,4 +1,4 @@
-import type { StoredEvent } from '@balance/schema';
+import { DEFAULT_CATEGORIES, type StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -87,7 +87,10 @@ function checkLog(events: readonly StoredEvent[], sizes: readonly number[], cut:
   }
 }
 
-/** Damages a valid log: drops one event, or changes the version, entity, seq or payload of one. */
+/**
+ * Damages a valid log: drops one event, or changes the version, entity, seq or payload of one, or
+ * gives a new custom category the ID of a default category (I25).
+ */
 function damaged(
   events: readonly StoredEvent[],
   kind: number,
@@ -109,6 +112,13 @@ function damaged(
     }
     case 3:
       return out.map((x, j) => (j === i ? { ...x, seq: e.seq + 1 + (value % 3) } : x));
+    case 5: {
+      const created = out.filter((x) => x.type === 'category.created');
+      const target = created[value % Math.max(1, created.length)];
+      const seed = DEFAULT_CATEGORIES[value % DEFAULT_CATEGORIES.length]?.entityId;
+      if (target === undefined || seed === undefined) return out;
+      return out.map((x) => (x === target ? { ...x, entity_id: seed } : x));
+    }
     default: {
       // Another payload of the same type: schema-valid, but maybe not valid in this place.
       const same = out.filter((x) => x.type === e.type);
@@ -151,7 +161,7 @@ describe('fold equals the reference fold (F2)', { timeout: 300_000 }, () => {
           groupHistory.map((h) => h.events),
           steps(30).map((p) => runProgram(p).events),
         ),
-        fc.nat({ max: 4 }),
+        fc.nat({ max: 5 }),
         fc.nat(),
         fc.nat(),
         (events, kind, where, value) => {
