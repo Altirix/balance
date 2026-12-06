@@ -79,6 +79,8 @@ export interface CompareSession {
   choices: MergeChoices;
   /** Marks the member settled with "Looks right", or by editing the line by hand. */
   settled: readonly string[];
+  /** True once the choices are in the review. Only then do the lines carry marks. */
+  applied: boolean;
 }
 
 /** Starts a compare. Null when the two readings are in different currencies. */
@@ -87,7 +89,14 @@ export function startSession(readings: Readings, current: CompareSide): CompareS
   if (device === null || server === null) return null;
   if (device.draft.currency !== server.draft.currency) return null;
   const result = compareScanDrafts(device.draft, server.draft);
-  return { device, server, result, choices: defaultChoices(result, current), settled: [] };
+  return {
+    device,
+    server,
+    result,
+    choices: defaultChoices(result, current),
+    settled: [],
+    applied: false,
+  };
 }
 
 /** True when the member has dealt with this mark. */

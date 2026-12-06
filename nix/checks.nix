@@ -69,7 +69,8 @@ let
   };
 
   # Builds what the module generates for one configuration: the systemd units, the admin wrapper and, with Caddy, the
-  # Caddy config (checked with `caddy adapt`). Evaluating the toplevel's drvPath runs every assertion of the system.
+  # Caddy config (checked with `caddy adapt`), and the whole system (what `nixos-rebuild build` makes), which also runs
+  # every assertion.
   moduleCheck =
     name: config:
     let
@@ -80,7 +81,7 @@ let
     in
     pkgs.runCommand "balance-module-${name}"
       {
-        toplevel = builtins.unsafeDiscardStringContext sys.config.system.build.toplevel.drvPath;
+        toplevel = sys.config.system.build.toplevel;
         api = unit "balance-api.service";
         worker = unit "balance-worker.service";
         migrate = unit "balance-migrate.service";

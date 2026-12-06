@@ -4,7 +4,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
-import { Notice } from '../expenses/fields';
+import { Notice, Switch } from '../expenses/fields';
+import { PrivacyHint } from './PrivacyHint';
 
 /** Which reader the member chose. */
 export type ScanMode = 'device' | 'server';
@@ -33,6 +34,9 @@ interface CaptureViewProps {
   /** One photo from the camera, or one or more from the gallery. */
   onPick: (files: File[]) => void;
   onByHand: () => void;
+  /** "Read both ways and compare": off by default. Shown only when the server scan is on. */
+  both?: boolean;
+  onBothChange?: (both: boolean) => void;
 }
 
 /** First view: take or choose a photo of the receipt, or enter the items by hand. */
@@ -47,11 +51,15 @@ export function CaptureView({
   online,
   onPick,
   onByHand,
+  both = false,
+  onBothChange,
 }: CaptureViewProps) {
   const c = t.scan.capture;
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
-  const active: ScanMode = serverAvailable ? mode : 'device';
+  const bothWays = serverAvailable && both;
+  // Reading both ways starts on this device.
+  const active: ScanMode = serverAvailable && !bothWays ? mode : 'device';
   const hosted = provider === 'anthropic';
   // Reading on the server takes several photos when the server says so.
   const manyOnServer = active === 'server' && serverMaxPhotos > 1;
@@ -86,6 +94,7 @@ export function CaptureView({
                   type="radio"
                   className="scan-choice__input"
                   name="scan-mode"
+                  disabled={bothWays}
                   checked={active === 'device'}
                   onChange={() => onModeChange('device')}
                 />
@@ -97,6 +106,7 @@ export function CaptureView({
                   type="radio"
                   className="scan-choice__input"
                   name="scan-mode"
+                  disabled={bothWays}
                   checked={active === 'server'}
                   onChange={() => onModeChange('server')}
                 />
@@ -157,9 +167,15 @@ export function CaptureView({
             </button>
           </>
         )}
-        <p className="field__hint" data-testid="scan-privacy">
-          {active === 'device' ? c.privacyDevice : hosted ? c.privacyHosted : c.privacy}
-        </p>
+        {serverAvailable && onBothChange !== undefined ? (
+          <Switch
+            label={t.scan.compare.bothWays.label}
+            hint={hosted ? t.scan.compare.bothWays.hintHosted : t.scan.compare.bothWays.hint}
+            checked={both}
+            onChange={onBothChange}
+          />
+        ) : null}
+        <PrivacyHint path={active} hosted={hosted} />
         {blocked ? null : (
           <p className="field__hint" data-testid="scan-stitch-tip">
             {active === 'device'
