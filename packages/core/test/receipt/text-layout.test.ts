@@ -9,7 +9,7 @@ import {
   type OcrPage,
 } from '../../src/index';
 import { readPriceWord } from '../../src/receipt/text/layout';
-import { overlapsOf } from '../../src/receipt/text/merge';
+import { overlapsOf, seamSimilarity } from '../../src/receipt/text/merge';
 import { receiptText, syntheticPages, TRUTH } from './fixtures/uk-warehouse-pages';
 
 const GBP = { currency: 'GBP', locale: 'en' } as const;
@@ -320,6 +320,44 @@ describe('mergeReceiptPages with repeated items', () => {
     expect(merged.lines.map((l) => l.lineMinor)).toEqual([799, 999, 999, 999, 869]);
     expect(merged.checks.every((c) => c.ok)).toBe(true);
     expect(merged.warnings.map((w) => w.code)).toEqual(['seam_ambiguous', 'line_amount_repaired']);
+  });
+});
+
+describe('mergeReceiptPages with look-alike lines', () => {
+  // Names one letter apart, item numbers and amounts one digit apart: near evidence on every
+  // field for every pair. A seam match needs one field read exactly the same.
+  const L = (k: number) => [`CHEDDAR 40${k}G`, `10000${k} 1x 4.1${k} 4.1${k} Z`];
+  const page = (ks: number[], id: number) => readReceiptLayout(ks.flatMap(L).join('\n'), GBP, id);
+
+  it('does not match two look-alike lines on near evidence alone', () => {
+    const [one, two] = page([1, 2], 0).lines as [LayoutLine, LayoutLine];
+    expect(seamSimilarity(one, two)).toBeLessThan(2.5);
+    // One exact field is enough: here the amount, with the name and item number misread.
+    expect(
+      seamSimilarity(one, { ...two, lineMinor: one.lineMinor, unitMinor: null }),
+    ).toBeGreaterThanOrEqual(2.5);
+    expect(seamSimilarity(one, one)).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it.each([
+    [
+      [1, 2, 3, 4],
+      [3, 4, 5, 6],
+    ],
+    [
+      [1, 2, 3, 4, 5],
+      [4, 5, 6, 7, 8],
+    ],
+    [
+      [2, 3, 4, 5, 6],
+      [5, 6, 7, 8],
+    ],
+  ])('joins %j and %j at the right seam, in either order', (as, bs) => {
+    const truth = [...new Set([...as, ...bs])].map((k) => 410 + k);
+    const a = page(as, 0);
+    const b = page(bs, 1);
+    expect(mergeReceiptPages([a, b], GBP).lines.map((l) => l.lineMinor)).toEqual(truth);
+    expect(mergeReceiptPages([b, a], GBP).lines.map((l) => l.lineMinor)).toEqual(truth);
   });
 });
 

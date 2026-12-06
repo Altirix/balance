@@ -13,16 +13,9 @@ import { fcParams } from '../support/fc-config';
 import { itemReceipt, partialItemReceipt, type ItemReceipt } from '../support/item-receipts';
 import { referenceReceipt } from '../projection/reference/item-split';
 import * as legacy from './legacy-item';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(run: () => unknown): string | null {
-  try {
-    run();
-    return null;
-  } catch (error) {
-    if (error instanceof SplitError) return error.code;
-    throw error;
-  }
-}
+const codeOf = codeOfFor(SplitError);
 
 const split = (inputs: ItemSplitInputs): Split => ({ method: 'item', inputs });
 
@@ -226,7 +219,7 @@ describe('tax groups', () => {
       tax_groups: [{ code: 'A', amount: 200 }],
       tip: 0,
     };
-    expect(codeOf(() => itemSplitPreview(base))).toBeNull();
+    expect(codeOf(() => itemSplitPreview(base))).toBeUndefined();
     expect(codeOf(() => itemSplitPreview({ ...base, tax_groups: [] }))).toBe(
       'ITEM_TAX_CODE_UNKNOWN',
     );

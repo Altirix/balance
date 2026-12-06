@@ -117,7 +117,7 @@ function damaged(
       const target = created[value % Math.max(1, created.length)];
       const seed = DEFAULT_CATEGORIES[value % DEFAULT_CATEGORIES.length]?.entityId;
       if (target === undefined || seed === undefined) return out;
-      return out.map((x) => (x === target ? { ...x, entity_id: seed } : x));
+      return out.map((x) => (x === target ? ({ ...x, entity_id: seed } as StoredEvent) : x));
     }
     default: {
       // Another payload of the same type: schema-valid, but maybe not valid in this place.

@@ -21,7 +21,6 @@ export interface DecimalRate {
 /** Same pattern as the schema `Rate`: plain digits, an optional fraction, no sign or exponent. */
 const RATE_PATTERN = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 
-
 function digitCount(value: bigint): number {
   return value.toString().length;
 }

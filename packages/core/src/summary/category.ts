@@ -1,4 +1,9 @@
-import { categoryById, CATEGORY_PALETTE, isSeedCategory, type CategoryColor } from '@balance/schema';
+import {
+  categoryById,
+  CATEGORY_PALETTE,
+  isSeedCategory,
+  type CategoryColor,
+} from '@balance/schema';
 import type { ProjectionState } from '../projection/state';
 
 /** A stored category ID as every screen shows it: summaries, budgets, lists, and exports. */

@@ -3,7 +3,7 @@ import { currencyExponent } from '../../money/currency';
 import { checkReceiptLayout, lineLabel, type LayoutCheckOptions } from './checks';
 import { voteLines } from './fuse';
 import { betterPlace, type LinePlace, type PagePoint, type StripPlacement } from './position';
-import { key, LINE_MATCH_MIN, lineSimilarity } from './similarity';
+import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
 export { LINE_MATCH_MIN, lineSimilarity } from './similarity';
 import type {
@@ -64,6 +64,25 @@ interface Overlap {
 }
 
 /**
+ * How alike two lines are for a seam between two photos. `lineSimilarity`, with one more rule: a
+ * seam match needs one field read exactly the same, the amount, the item number, or the name.
+ * Look-alike lines (names that differ by a letter, amounts and item numbers one digit apart) all
+ * pass `lineSimilarity` on the near evidence alone, and then any line matches any other and two
+ * short photos can be joined in the wrong place. A misread field is still fine as long as another
+ * one agrees exactly.
+ */
+export function seamSimilarity(a: LayoutLine, b: LayoutLine): number {
+  const s = lineSimilarity(a, b);
+  if (s < LINE_MATCH_MIN) return s;
+  const others = amountReadings(b);
+  const exact =
+    amountReadings(a).some((x) => others.includes(x)) ||
+    (a.itemNumber !== null && a.itemNumber === b.itemNumber) ||
+    (key(a.name).length >= 3 && key(a.name) === key(b.name));
+  return exact ? s : LINE_MATCH_MIN - 1;
+}
+
+/**
  * The overlaps of the end of `p` with the start of `q`, best first. Semi-global alignment: the
  * lines of P above the overlap and of Q below it are free; inside it, a line that one photo has
  * and the other has not costs `GAP`.
@@ -86,7 +105,7 @@ export function overlapsOf(p: readonly LayoutLine[], q: readonly LayoutLine[]): 
   }
   for (let i = 0; i < n; i += 1) {
     const row: number[] = [];
-    for (let j = 0; j < m; j += 1) row.push(lineSimilarity(p[i] as LayoutLine, q[j] as LayoutLine));
+    for (let j = 0; j < m; j += 1) row.push(seamSimilarity(p[i] as LayoutLine, q[j] as LayoutLine));
     sim.push(row);
   }
   for (let i = 0; i <= n; i += 1) {

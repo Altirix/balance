@@ -2,7 +2,6 @@ import fc from 'fast-check';
 import type { StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
-  ProjectionError,
   computeBalances,
   project,
   receiptPositionViolations,
@@ -19,6 +18,7 @@ import {
 } from './builders';
 import { runProgram, steps } from './program';
 import * as ref from './reference/index';
+import { codeOfFor } from '../support/errors';
 
 /*
  * Receipt positions and pictures on an item split (I24, 02 Architecture 13.5): optional display
@@ -84,16 +84,7 @@ function withPositions(payer: string, other: string) {
   };
 }
 
-function codeOf(run: () => unknown): string | null {
-  try {
-    run();
-    return null;
-  } catch (error) {
-    const code = (error as { code?: unknown }).code;
-    if (error instanceof ProjectionError || typeof code === 'string') return code as string;
-    throw error;
-  }
-}
+const codeOf = codeOfFor();
 
 function sameAsReference(events: readonly StoredEvent[]): void {
   expect(project(events)).toEqual(ref.project(events));

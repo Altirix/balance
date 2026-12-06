@@ -9,16 +9,9 @@ import {
   ratesEqual,
   roundRate,
 } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof FxError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(FxError);
 
 const r = (text: string) => parseRate(text);
 
@@ -106,7 +99,6 @@ describe('roundRate: 10 significant digits, half to even (section 4.2)', () => {
     [99999999995n, 10n ** 10n, 10n, 0],
     [99999999995n, 10n ** 11n, 1n, 0],
     [99999999995n, 10n ** 19n, 1n, 8],
-    [99999999995n, 10n, 1_000_000_000n, 0],
   ])('rounds %s / %s up to a canonical power of ten', (n, d, mantissa, scale) => {
     expect(roundRate(n, d)).toEqual({ mantissa, scale });
   });

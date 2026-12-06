@@ -179,7 +179,7 @@ describe('the kept part of the receipt', () => {
         ...input,
       });
       expect(plan.cropped).toBe(false);
-      expect(plan.cuts).toEqual([{ page: 0, y0: 0, y1: 1 }]);
+      expect(plan.cuts).toEqual([{ page: 0, y0: 0, y1: 1, offset: 0, height: 2 }]);
     }
   });
 
@@ -257,7 +257,8 @@ describe('the kept part of the receipt', () => {
     ).toBe(1);
   });
 
-  it('never plans more pictures than an expense can name', () => {
+  it('never plans more pictures than an expense can name, and says how much is left out', () => {
+    // Seven tall strips, end to end: two together would be too tall to stay readable.
     const pages = Array.from({ length: MAX_RECEIPT_PICTURES + 2 }, (_, page) => page);
     const plan = planKeptPictures({
       placements: pages.map((page) => ({ page, top: page * 2 })),
@@ -266,8 +267,61 @@ describe('the kept part of the receipt', () => {
       totalsEnd: null,
       whole: true,
     });
-    expect(plan.cuts.map((c) => c.page)).toEqual(pages.slice(0, MAX_RECEIPT_PICTURES));
+    expect(plan.pictures.map((p) => p.parts.map((c) => c.page))).toEqual(
+      pages.slice(0, MAX_RECEIPT_PICTURES).map((page) => [page]),
+    );
     expect(plan.tops).toHaveLength(MAX_RECEIPT_PICTURES);
+    expect(plan).toMatchObject({ strips: pages.length, needed: pages.length });
+    // A line on a strip that is not kept has no position.
+    const last = { page: pages.length - 1, box: { x0: 0, y0: 0.4, x1: 1, y1: 0.45 } };
+    expect(storedPosition(last, plan)).toBeNull();
+    expect(storedPosition({ ...last, page: 0 }, plan)?.picture).toBe(0);
+  });
+
+  it('joins neighbouring short strips in their places when a receipt has more than fit', () => {
+    // Eight strips one width tall, each 0.8 under the one before (a fifth overlaps).
+    const pages = Array.from({ length: 8 }, (_, page) => page);
+    const input = {
+      placements: pages.map((page) => ({ page, top: page * 0.8 })),
+      aspects: new Map(pages.map((page) => [page, 1])),
+      positions: [],
+      totalsEnd: null,
+      whole: true,
+    };
+    const plan = planKeptPictures(input);
+    // Three strips make a picture 2.6 widths tall: 600 px wide at 1600 px tall, still readable.
+    expect(plan.pictures.map((p) => p.parts.map((c) => c.page))).toEqual([
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7],
+    ]);
+    expect(plan.pictures.map((p) => p.aspect)).toEqual(
+      [2.6, 2.6, 1.8].map((a) => expect.closeTo(a, 9)),
+    );
+    expect(plan).toMatchObject({ strips: 8, needed: 3 });
+    expect(plan.cuts).toHaveLength(8);
+    expect(plan.tops).toEqual([0, 24_000, 48_000]);
+    // A line keeps its place: on photo 4, halfway down, it is halfway down picture 1.
+    const pos = storedPosition({ page: 4, box: { x0: 0.1, y0: 0.5, x1: 0.9, y1: 0.55 } }, plan);
+    expect(pos?.picture).toBe(1);
+    expect(pos?.box.y0).toBe(Math.round(((0.8 + 0.5) / 2.6) * 10_000));
+    expect(pos?.box.x0).toBe(1_000);
+    // Narrow strips lose no width by joining up to their own size: four of 400 px fit 3.4 widths.
+    const narrow = planKeptPictures({ ...input, widths: new Map(pages.map((p) => [p, 400])) });
+    expect(narrow.pictures.map((p) => p.parts.length)).toEqual([4, 4]);
+  });
+
+  it('keeps each strip its own picture while they fit', () => {
+    const pages = Array.from({ length: MAX_RECEIPT_PICTURES }, (_, page) => page);
+    const plan = planKeptPictures({
+      placements: pages.map((page) => ({ page, top: page * 0.8 })),
+      aspects: new Map(pages.map((page) => [page, 1])),
+      positions: [],
+      totalsEnd: null,
+      whole: true,
+    });
+    expect(plan.pictures.map((p) => p.parts.length)).toEqual(pages.map(() => 1));
+    expect(plan).toMatchObject({ strips: MAX_RECEIPT_PICTURES, needed: MAX_RECEIPT_PICTURES });
   });
 
   it('counts the pictures against the limit of one expense', () => {
@@ -338,8 +392,99 @@ describe('saving a receipt with its pictures', () => {
       getDb(),
       { cut, prepare },
     );
-    expect(cut.mock.calls[0]?.[1]).toEqual({ page: 0, y0: 0, y1: 1 });
+    expect(cut.mock.calls[0]?.[1]).toMatchObject({ page: 0, y0: 0, y1: 1 });
     expect(await getDb().attachments.count()).toBe(3);
+  });
+
+  /** `count` strips of `aspect` widths, each `step` widths under the one before. */
+  const manyStrips = (count: number, aspect: number, step: number): SavePictures => ({
+    strips: Array.from({ length: count }, (_, i) => ({
+      image: new Blob([`strip ${i}`], { type: 'image/png' }),
+      width: 900,
+      height: 900 * aspect,
+    })),
+    placements: Array.from({ length: count }, (_, page) => ({ page, top: page * step })),
+    totalsEnd: null,
+  });
+
+  it('joins short strips of a long receipt so all of it is kept, each line in its place', async () => {
+    const state = { ...placedReview(), keepWhole: true };
+    const many = manyStrips(8, 1, 0.8);
+    expect(keepSummary(state, many, 0)).toMatchObject({
+      strips: 3,
+      needed: 3,
+      allStrips: 8,
+      keptStrips: 8,
+      fits: true,
+    });
+    const join = vi.fn<NonNullable<SavePictureDeps['join']>>(() =>
+      Promise.resolve(new Blob(['joined'])),
+    );
+    const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
+    await saveReceipt(
+      {
+        state,
+        ...who(),
+        baseCurrency: 'GBP',
+        groupMemberIds: ids(),
+        rate: null,
+        photo: null,
+        pictures: many,
+      },
+      getDb(),
+      { cut, join, prepare: () => fakePrepared('x') },
+    );
+    expect(cut).not.toHaveBeenCalled();
+    expect(join.mock.calls.map(([parts]) => parts.length)).toEqual([3, 3, 2]);
+    expect(join.mock.calls[0]?.[0][1]).toMatchObject({ image: many.strips[1]?.image, offset: 0.8 });
+    const p = await payload();
+    if (p.split.method !== 'item') throw new Error('not a receipt');
+    expect(p.split.inputs.receipt_pictures?.map((r) => r.top)).toEqual([0, 24_000, 48_000]);
+    // Tea is 0.3 down photo 0, the top of the first picture of 2.6 widths.
+    expect(p.split.inputs.items[0]?.position).toMatchObject({
+      picture: 0,
+      box: { y0: Math.round((0.3 / 2.6) * 10_000) },
+    });
+    expect(await getDb().attachments.count()).toBe(3);
+  });
+
+  it('keeps the first pictures of a receipt too long to fit, and no position past them', async () => {
+    const base = { ...placedReview(), keepWhole: true };
+    // Cake was read on the last photo, which is not kept.
+    let seen = 0;
+    const state: ReviewState = {
+      ...base,
+      lines: base.lines.map((l) => {
+        if (l.kind !== 'item') return l;
+        seen += 1;
+        return seen === 2 ? { ...l, position: { page: 6, box: CAKE.box } } : l;
+      }),
+    };
+    const many = manyStrips(7, 2, 2);
+    expect(keepSummary(state, many, 0)).toMatchObject({
+      strips: MAX_RECEIPT_PICTURES,
+      needed: 7,
+      allStrips: 7,
+      keptStrips: MAX_RECEIPT_PICTURES,
+      fits: true,
+    });
+    await saveReceipt(
+      {
+        state,
+        ...who(),
+        baseCurrency: 'GBP',
+        groupMemberIds: ids(),
+        rate: null,
+        photo: null,
+        pictures: many,
+      },
+      getDb(),
+      { cut: (b) => Promise.resolve(b), prepare: () => fakePrepared('x') },
+    );
+    const p = await payload();
+    if (p.split.method !== 'item') throw new Error('not a receipt');
+    expect(p.split.inputs.receipt_pictures).toHaveLength(MAX_RECEIPT_PICTURES);
+    expect(p.split.inputs.items.map((i) => i.position?.picture ?? null)).toEqual([0, null]);
   });
 
   it('saves the expense with no picture when the pictures pass the limit of one expense', async () => {

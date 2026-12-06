@@ -25,16 +25,9 @@ import {
   settlementPayload,
   uid,
 } from '../projection/builders';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(run: () => unknown): string | undefined {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof RosterError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(RosterError);
 
 const open = (join: string): MemberPeriod => ({ join_date: join, leave_date: null });
 const closed = (join: string, leave: string): MemberPeriod => ({

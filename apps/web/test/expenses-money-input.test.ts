@@ -43,9 +43,10 @@ describe('money input', () => {
       ok: true,
       amount: -150,
     });
-    expect(
-      parseAmountText(cleanAmountText('5-'), 'GBP', { allowNegative: true }),
-    ).toMatchObject({ ok: false, error: 'invalid' });
+    expect(parseAmountText(cleanAmountText('5-'), 'GBP', { allowNegative: true })).toMatchObject({
+      ok: false,
+      error: 'invalid',
+    });
   });
 
   it('parses with core: integer minor units, no floats', () => {

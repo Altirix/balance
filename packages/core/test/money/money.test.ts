@@ -15,16 +15,9 @@ import {
   zero,
   type Money,
 } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof MoneyError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(MoneyError);
 
 const amount = fc.integer({ min: -MONEY_MAX_ABS, max: MONEY_MAX_ABS });
 

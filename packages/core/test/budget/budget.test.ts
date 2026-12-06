@@ -210,10 +210,18 @@ describe('budget report', () => {
       uid(KIND.entity, 950),
       body(
         'expense.created',
-        expensePayload(4_000, ana, [[ana, 2_000], [ben, 2_000]], {
-          category_id: FOOD,
-          expense_date: '2026-03-02',
-        }),
+        expensePayload(
+          4_000,
+          ana,
+          [
+            [ana, 2_000],
+            [ben, 2_000],
+          ],
+          {
+            category_id: FOOD,
+            expense_date: '2026-03-02',
+          },
+        ),
       ),
     );
     log.add(budgetIdFor(log.state, FOOD), body('budget.set', { category_id: FOOD, amount: 3_000 }));
@@ -222,7 +230,11 @@ describe('budget report', () => {
       ...log.state,
       categories: {
         ...log.state.categories,
-        [FOOD]: { ...Object.values(log.state.categories)[0], id: FOOD, data: { name: 'Mine', icon: 'paw' } },
+        [FOOD]: {
+          ...Object.values(log.state.categories)[0],
+          id: FOOD,
+          data: { name: 'Mine', icon: 'paw' },
+        },
       },
     } as typeof log.state;
     expect(resolveCategory(state, FOOD)).toMatchObject({ categoryId: 'food', custom: false });

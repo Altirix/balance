@@ -297,6 +297,16 @@ export function KeepChoices({ state, hasStrips, keep, originals, onChange }: Kee
           {t.pictures.keep.visible}
         </p>
       ) : null}
+      {keep.fits && keep.strips > 0 && keep.keptStrips > keep.strips ? (
+        <p className="field__hint" data-testid="scan-keep-joined">
+          {t.pictures.keep.joined}
+        </p>
+      ) : null}
+      {keep.fits && keep.strips > 0 && keep.needed > keep.strips ? (
+        <div data-testid="scan-keep-partial">
+          <Notice role="status">{t.pictures.keep.partial(keep.strips, keep.needed)}</Notice>
+        </div>
+      ) : null}
       {!keep.fits ? (
         <div data-testid="scan-keep-too-many">
           <Notice role="alert">
