@@ -40,7 +40,7 @@ export interface PrepareOptions {
    * or `PAPER_WIDTH`. Null: no scaling.
    */
   readonly paperWidth?: number | null;
-  /** Stretch the contrast (only without `straighten`). Default true. */
+  /** Stretch the contrast. Default true. */
   readonly contrast?: boolean;
   /**
    * Remove ball pen strokes (straightened only): the blue threshold of `balancedGrey`, or null

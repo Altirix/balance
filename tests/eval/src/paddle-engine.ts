@@ -1,27 +1,21 @@
 /**
  * A PaddleOCR style reader for the OCR bake-off: a DB text detector and a CTC recogniser, both
  * ONNX files from npm packages, run with ONNX Runtime (onnxruntime-node, native, or
- * onnxruntime-web, the WebAssembly build a phone browser would run). Eval only: nothing here
- * ships. The post-processing is in ocr-boxes.ts.
+ * onnxruntime-web, the WebAssembly build the app runs). The reading itself is the shared code
+ * of core (`readOcrBoxes`, packages/core/src/receipt/ocr), the same as in the app's worker; this
+ * file only loads the runtime and the model files.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import {
-  DB_DEFAULTS,
-  EN_CHARSET,
   charsetOf,
-  ctcDecode,
-  cutStrip,
-  dbBoxes,
-  detectorSize,
-  detectorTensor,
-  scaleBox,
-  spaceByGaps,
+  readOcrBoxes,
   type DbOptions,
-  type Picture,
+  type OcrModelSession,
+  type OcrPicture,
   type ReadBox,
-} from './ocr-boxes';
+} from '@balance/core';
 
 /** A model pair of the bake-off. */
 export interface ModelSpec {
@@ -53,6 +47,31 @@ export const MODELS: readonly ModelSpec[] = [
     dict: null,
     detLimit: 1600,
   },
+  // Smaller copies of v4-en made by scripts/quantise-models.py into tests/eval/models (git-ignored).
+  {
+    id: 'v4-en-fp16',
+    title: 'PP-OCRv4 det + rec (en), weights stored as float16',
+    det: ['.', 'models/det-v4.fp16.onnx'],
+    rec: ['.', 'models/rec-v4-en.fp16.onnx'],
+    dict: null,
+    detLimit: 1600,
+  },
+  {
+    id: 'v4-en-int8',
+    title: 'PP-OCRv4 det + rec (en), dynamic int8',
+    det: ['.', 'models/det-v4.int8.onnx'],
+    rec: ['.', 'models/rec-v4-en.int8.onnx'],
+    dict: null,
+    detLimit: 1600,
+  },
+  {
+    id: 'v4-en-fp16det-int8rec',
+    title: 'PP-OCRv4 det (float16 weights) + rec (en, dynamic int8)',
+    det: ['.', 'models/det-v4.fp16.onnx'],
+    rec: ['.', 'models/rec-v4-en.int8.onnx'],
+    dict: null,
+    detLimit: 1600,
+  },
   {
     id: 'v5-mobile',
     title: 'PP-OCRv5 mobile det + PP-OCRv5 mobile rec (multilingual)',
@@ -64,14 +83,7 @@ export const MODELS: readonly ModelSpec[] = [
 ];
 
 /** The part of the ONNX Runtime API used here (the same in the Node and the web build). */
-interface Tensor {
-  readonly dims: readonly number[];
-  readonly data: Float32Array;
-}
-interface Session {
-  readonly inputNames: readonly string[];
-  readonly outputNames: readonly string[];
-  run(feeds: Record<string, unknown>): Promise<Record<string, Tensor>>;
+interface Session extends OcrModelSession {
   release?(): Promise<void>;
 }
 export interface Ort {
@@ -105,6 +117,18 @@ export function packageFile(from: string, pkg: string, file: string): string | n
   }
 }
 
+/**
+ * Path of a model file: `[package, file]` in node_modules, or `['.', file]` for a file made
+ * locally (for example by `quantise-models.py`), relative to the eval folder.
+ */
+function modelPath(from: string, ref: readonly [string, string]): string | null {
+  if (ref[0] === '.') {
+    const path = join(from, ref[1]);
+    return existsSync(path) ? path : null;
+  }
+  return packageFile(from, ref[0], ref[1]);
+}
+
 /** Times of the last `read`, in ms. */
 export interface ReadTimes {
   det: number;
@@ -114,20 +138,17 @@ export interface ReadTimes {
 export interface PaddleReader {
   readonly spec: ModelSpec;
   readonly modelBytes: number;
-  read(pic: Picture, options?: { detLimit?: number; db?: Partial<DbOptions> }): Promise<ReadBox[]>;
+  read(
+    pic: OcrPicture,
+    options?: { detLimit?: number; db?: Partial<DbOptions> },
+  ): Promise<ReadBox[]>;
   readonly times: ReadTimes;
 }
 
-/** Strip height of the recognisers. */
-const REC_HEIGHT = 48;
-/** Widest strip. */
-const REC_MAX_WIDTH = 1600;
 /** Narrowest batch. PaddleOCR pads to 320; 128 read the same on the test receipt and is faster. */
 const REC_MIN_WIDTH = Number(process.env.BAKEOFF_REC_MIN_WIDTH ?? 128);
 /** Gap (in character pitches) read as a dropped space; 0 keeps the recogniser's text. */
 const SPACE_FACTOR = Number(process.env.BAKEOFF_SPACE_FACTOR ?? 1.6);
-/** Strips per recogniser run. */
-const REC_BATCH = 8;
 
 export async function createReader(
   ort: Ort,
@@ -135,91 +156,44 @@ export async function createReader(
   from: string,
   sessionOptions: Record<string, unknown> = {},
 ): Promise<PaddleReader | null> {
-  const detPath = packageFile(from, spec.det[0], spec.det[1]);
-  const recPath = packageFile(from, spec.rec[0], spec.rec[1]);
+  const detPath = modelPath(from, spec.det);
+  const recPath = modelPath(from, spec.rec);
   if (detPath === null || recPath === null) return null;
   const detBytes = readFileSync(detPath);
   const recBytes = readFileSync(recPath);
-  const det = await ort.InferenceSession.create(new Uint8Array(detBytes), sessionOptions);
-  const rec = await ort.InferenceSession.create(new Uint8Array(recBytes), sessionOptions);
-  let charset: readonly string[] | null = null;
+  const detector = await ort.InferenceSession.create(new Uint8Array(detBytes), sessionOptions);
+  const recogniser = await ort.InferenceSession.create(new Uint8Array(recBytes), sessionOptions);
   const dictPath = spec.dict === null ? null : packageFile(from, spec.dict[0], spec.dict[1]);
   const times: ReadTimes = { det: 0, rec: 0 };
+  const models = {
+    detector,
+    recogniser,
+    tensor: (data: Float32Array, dims: readonly number[]) => new ort.Tensor('float32', data, dims),
+    ...(dictPath === null
+      ? {}
+      : { charset: (classes: number) => charsetOf(readFileSync(dictPath, 'utf8'), classes) }),
+  };
 
   const read = async (
-    pic: Picture,
+    pic: OcrPicture,
     options: { detLimit?: number; db?: Partial<DbOptions> } = {},
   ): Promise<ReadBox[]> => {
     const t0 = Date.now();
-    const { w, h } = detectorSize(pic.width, pic.height, options.detLimit ?? spec.detLimit);
-    const input = new ort.Tensor('float32', detectorTensor(pic, w, h), [1, 3, h, w]);
-    const detOut = await det.run({ [det.inputNames[0] as string]: input });
-    const map = detOut[det.outputNames[0] as string] as Tensor;
-    const mh = map.dims[2] as number;
-    const mw = map.dims[3] as number;
-    const boxes = dbBoxes(map.data, mw, mh, { ...DB_DEFAULTS, ...options.db }).map((b) => ({
-      ...scaleBox(b, pic.width / mw, pic.height / mh),
-      score: b.score,
-    }));
-    const t1 = Date.now();
-    // Recognition in batches of strips of like width.
-    const order = boxes
-      .map((b, i) => ({ i, ratio: b.width / Math.max(1, b.height) }))
-      .sort((a, b) => a.ratio - b.ratio);
-    const results: ReadBox[] = new Array<ReadBox>(boxes.length);
-    for (let s = 0; s < order.length; s += REC_BATCH) {
-      const batch = order.slice(s, s + REC_BATCH);
-      const widest = Math.min(
-        REC_MAX_WIDTH,
-        Math.max(REC_MIN_WIDTH, ...batch.map((b) => Math.ceil(REC_HEIGHT * b.ratio))),
-      );
-      const planeWidth = Math.ceil(widest / 8) * 8;
-      const data = new Float32Array(batch.length * 3 * REC_HEIGHT * planeWidth);
-      const widths: number[] = [];
-      batch.forEach((b, k) => {
-        widths.push(
-          cutStrip(
-            pic,
-            boxes[b.i] as (typeof boxes)[number],
-            REC_HEIGHT,
-            planeWidth,
-            data,
-            k * 3 * REC_HEIGHT * planeWidth,
-            planeWidth,
-          ),
-        );
-      });
-      const tensor = new ort.Tensor('float32', data, [batch.length, 3, REC_HEIGHT, planeWidth]);
-      const out = (await rec.run({ [rec.inputNames[0] as string]: tensor }))[
-        rec.outputNames[0] as string
-      ] as Tensor;
-      const steps = out.dims[1] as number;
-      const classes = out.dims[2] as number;
-      if (charset === null) {
-        charset =
-          dictPath === null ? EN_CHARSET : charsetOf(readFileSync(dictPath, 'utf8'), classes);
-      }
-      batch.forEach((b, k) => {
-        const used = Math.max(1, Math.round((steps * (widths[k] as number)) / planeWidth));
-        const text = ctcDecode(
-          out.data,
-          steps,
-          classes,
-          charset as readonly string[],
-          k * steps * classes,
-          used,
-        );
-        const box = boxes[b.i] as (typeof boxes)[number];
-        results[b.i] = {
-          box,
-          text: SPACE_FACTOR > 0 ? spaceByGaps(text, SPACE_FACTOR) : text.text,
-          confidence: text.confidence,
-        };
-      });
-    }
+    let t1 = t0;
+    const boxes = await readOcrBoxes(
+      models,
+      pic,
+      {
+        detLimit: options.detLimit ?? spec.detLimit,
+        ...(options.db === undefined ? {} : { db: options.db }),
+        recMinWidth: REC_MIN_WIDTH,
+        spaceFactor: SPACE_FACTOR,
+      },
+      { onDetected: () => (t1 = Date.now()) },
+    );
     times.det = t1 - t0;
     times.rec = Date.now() - t1;
-    return results;
+    return boxes;
   };
   return { spec, modelBytes: detBytes.length + recBytes.length, read, times };
 }

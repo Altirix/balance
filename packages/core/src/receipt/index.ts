@@ -61,3 +61,5 @@ export {
 } from './tax';
 export * from './text/index';
 export * from './capture/index';
+export * from './ocr/index';
+export * from './compare/index';

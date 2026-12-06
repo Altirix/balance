@@ -51,7 +51,7 @@ const DEFAULT_THRESHOLD = 170;
 /** One way to prepare a photo for a reading. */
 export type ReceiptReadingOptions = Pick<
   PrepareOptions,
-  'paperWidth' | 'inkBlue' | 'band' | 'threshold'
+  'paperWidth' | 'inkBlue' | 'band' | 'threshold' | 'contrast'
 >;
 
 /**
@@ -65,6 +65,14 @@ export const RECEIPT_READINGS: readonly ReceiptReadingOptions[] = [
   { band: 240, inkBlue: 0.08 },
   { band: 240, inkBlue: null, paperWidth: 1000 },
 ];
+
+/**
+ * The preparation for the PaddleOCR reader of the device (D33, 02 Architecture 13): the paper
+ * made straight and the rows level as for Tesseract, but grey, with no hard threshold. The
+ * threshold breaks the dot print at the paper's left edge and on curled paper, and this reader
+ * was trained on grey photos. Measured in the eval package (`ocr-bakeoff`).
+ */
+export const PADDLE_READING: ReceiptReadingOptions = { band: 360, inkBlue: null, threshold: null };
 
 /** The earlier preparation: crop the sides to the paper box, even the light, scale. */
 function legacy(
@@ -115,7 +123,7 @@ function straighten(
       ? Math.round(paperMid)
       : (reading.paperWidth ?? STRAIGHT_PAPER_WIDTH);
   const rect = rectifyPaper(grey, edges, { width: target });
-  let image = stretchContrast(rect.image);
+  let image = reading.contrast === false ? rect.image : stretchContrast(rect.image);
   image = shearRows(image, rowSlopes(image, reading.band ?? DEFAULT_BAND));
   const threshold = reading.threshold === undefined ? DEFAULT_THRESHOLD : reading.threshold;
   if (threshold !== null) image = blurThreshold(image, threshold);

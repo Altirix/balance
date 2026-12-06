@@ -24,18 +24,25 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import {
+  PADDLE_READING,
   RECEIPT_READINGS,
   fuseReadings,
   greyFromRgba,
   layoutScanDraft,
+  pictureFromGrey,
+  rgbFromRgba,
+  toOcrPage,
   mergeReceiptPages,
   prepareReceiptReadings,
   readReceiptLayout,
   type GreyImage,
+  type OcrGrouping,
   type OcrPage,
+  type OcrPicture,
+  type ReadBox,
   type ReceiptLayoutPage,
+  type ReceiptReadingOptions,
 } from '@balance/core';
-import { toOcrPage, rgbFromRgba, type Grouping, type Picture, type ReadBox } from './ocr-boxes';
 import {
   MODELS,
   createReader,
@@ -85,16 +92,35 @@ const DEFAULT_RUNS = [
 interface Reading {
   readonly engine: string;
   readonly input: string;
-  readonly grouping: Grouping;
+  readonly grouping: OcrGrouping;
+  /** Longest side of the detector input, or undefined for the engine default. */
+  readonly detLimit: number | undefined;
 }
+
+/**
+ * The preparations of core by input name. `straight1..3` are `RECEIPT_READINGS` (the Tesseract
+ * path); `soft` is the straightened grey with no threshold (`PADDLE_READING`); the others vary it.
+ */
+const INPUTS: Readonly<Record<string, ReceiptReadingOptions>> = {
+  straight1: RECEIPT_READINGS[0] as ReceiptReadingOptions,
+  straight2: RECEIPT_READINGS[1] as ReceiptReadingOptions,
+  straight3: RECEIPT_READINGS[2] as ReceiptReadingOptions,
+  soft: PADDLE_READING,
+  'soft-flat': { ...PADDLE_READING, contrast: false },
+  'soft-w1200': { ...PADDLE_READING, paperWidth: 1200 },
+  'soft-native': { ...PADDLE_READING, paperWidth: null },
+  'soft-t200': { ...PADDLE_READING, threshold: 200 },
+};
 
 function parseReading(text: string): Reading {
   const [head, tail] = text.split('/');
-  const [engine, input] = (head ?? '').split(':');
+  const [engine, rest] = (head ?? '').split(':');
+  const [input, limit] = (rest ?? 'straight1').split('@');
   return {
     engine: engine ?? '',
     input: input ?? 'straight1',
     grouping: tail === 'seg' ? 'segments' : 'rows',
+    detLimit: limit === undefined ? undefined : Number(limit),
   };
 }
 
@@ -171,29 +197,33 @@ async function main(): Promise<void> {
   } finally {
     await browser.close();
   }
-  const prepared: GreyImage[][] = [];
-  const prepMs: number[] = [];
-  for (const photo of decoded) {
-    const t = Date.now();
-    prepared.push([
-      ...prepareReceiptReadings(photo.rgba, photo.width, photo.height, RECEIPT_READINGS).images,
-    ]);
-    prepMs.push((Date.now() - t) / RECEIPT_READINGS.length);
-  }
-  const greyPicture = (g: GreyImage): Picture => ({
-    width: g.width,
-    height: g.height,
-    channels: 1,
-    data: g.data,
-  });
-  const inputPicture = (i: number, input: string): Picture => {
+  // The preparations of each photo, made once per input name on first use.
+  const prepared = new Map<string, GreyImage[]>();
+  const prepMs = new Map<string, number[]>();
+  const preparedFor = (input: string): GreyImage[] => {
+    const hit = prepared.get(input);
+    if (hit !== undefined) return hit;
+    const reading = INPUTS[input];
+    if (reading === undefined) throw new Error(`unknown input ${input}`);
+    const images: GreyImage[] = [];
+    const ms: number[] = [];
+    for (const photo of decoded) {
+      const t = Date.now();
+      images.push(
+        prepareReceiptReadings(photo.rgba, photo.width, photo.height, [reading]).images[0] as GreyImage,
+      );
+      ms.push(Date.now() - t);
+    }
+    prepared.set(input, images);
+    prepMs.set(input, ms);
+    return images;
+  };
+  const prepTime = (input: string, i: number): number => prepMs.get(input)?.[i] ?? 0;
+  const inputPicture = (i: number, input: string): OcrPicture => {
     const photo = decoded[i] as (typeof decoded)[number];
     if (input === 'raw') return rgbFromRgba(photo.rgba, photo.width, photo.height);
-    if (input === 'grey') return greyPicture(greyFromRgba(photo.rgba, photo.width, photo.height));
-    const k = Number(input.replace('straight', '')) - 1;
-    const image = prepared[i]?.[k];
-    if (image === undefined) throw new Error(`unknown input ${input}`);
-    return greyPicture(image);
+    if (input === 'grey') return pictureFromGrey(greyFromRgba(photo.rgba, photo.width, photo.height));
+    return pictureFromGrey(preparedFor(input)[i] as GreyImage);
   };
 
   // Engines, made on first use.
@@ -202,7 +232,7 @@ async function main(): Promise<void> {
   const cache = new Map<string, ReadResult>();
 
   const readAll = async (r: Reading): Promise<ReadResult | null> => {
-    const key = `${r.engine}:${r.input}`;
+    const key = `${r.engine}:${r.input}${r.detLimit === undefined ? '' : `@${r.detLimit}`}`;
     const hit = cache.get(key);
     if (hit !== undefined) return hit;
     const pages: OcrPage[] = [];
@@ -243,7 +273,7 @@ async function main(): Promise<void> {
           { blocks: true, text: false },
         );
         const page = { lines: tesseractLines(result) };
-        ms.push(Date.now() - t + (r.input.startsWith('straight') ? (prepMs[i] ?? 0) : 0));
+        ms.push(Date.now() - t + prepTime(r.input, i));
         pages.push(page);
         rowPages.push(page);
       }
@@ -267,9 +297,12 @@ async function main(): Promise<void> {
         const pic = inputPicture(i, r.input);
         const t = Date.now();
         boxes.push(
-          await reader.read(pic, detLimit === undefined ? {} : { detLimit: Number(detLimit) }),
+          await reader.read(
+            pic,
+            (r.detLimit ?? detLimit) === undefined ? {} : { detLimit: Number(r.detLimit ?? detLimit) },
+          ),
         );
-        ms.push(Date.now() - t + (r.input.startsWith('straight') ? (prepMs[i] ?? 0) : 0));
+        ms.push(Date.now() - t + prepTime(r.input, i));
         if (verbose)
           console.log(
             `  ${key} photo ${i + 1}: ${pic.width}x${pic.height}, detector ${reader.times.det} ms, recogniser ${reader.times.rec} ms, ${boxes[i]?.length ?? 0} boxes`,
@@ -319,7 +352,7 @@ async function main(): Promise<void> {
         }
         const res =
           reading.grouping === 'segments'
-            ? (cache.get(`${reading.engine}:${reading.input}/seg`) ?? base)
+            ? (cache.get(`${reading.engine}:${reading.input}${reading.detLimit === undefined ? '' : `@${reading.detLimit}`}/seg`) ?? base)
             : base;
         results.push(res);
       }

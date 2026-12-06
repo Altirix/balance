@@ -1,7 +1,8 @@
-import { readReceiptLayout } from '@balance/core';
+/* The device reader's pure parts (D33): detector post-processing, strips, CTC, rows. */
 import { describe, expect, it } from 'vitest';
 import {
   EN_CHARSET,
+  OcrReadStopped,
   axisBox,
   charsetOf,
   ctcDecode,
@@ -10,15 +11,17 @@ import {
   detectorSize,
   groupRows,
   minAreaRect,
+  readOcrBoxes,
+  readReceiptLayout,
   scaleBox,
   spaceByGaps,
   toOcrPage,
-  unclip,
+  unclipBox,
+  type OcrModelSession,
+  type OcrModelTensor,
   type ReadBox,
   type RotatedBox,
-} from '../src/ocr-boxes';
-import { moneyFixes, rawQuality } from '../src/bakeoff-score';
-import type { TruthLine } from '../src/receipt-truth';
+} from '../../src/index';
 
 /** A flat box at (x, y) of the given size. */
 function flat(x: number, y: number, w: number, h: number, angle = 0): RotatedBox {
@@ -95,7 +98,7 @@ describe('dbBoxes', () => {
 
 describe('box helpers', () => {
   it('grows, scales, and bounds a box', () => {
-    expect(unclip(flat(0, 0, 10, 10), 2).width).toBeCloseTo(20);
+    expect(unclipBox(flat(0, 0, 10, 10), 2).width).toBeCloseTo(20);
     const s = scaleBox(flat(10, 10, 20, 10), 2, 3);
     expect(s.width).toBeCloseTo(40);
     expect(s.height).toBeCloseTo(30);
@@ -201,67 +204,96 @@ describe('the adapter to the layout reader', () => {
   });
 });
 
-describe('bake-off scores', () => {
-  const truth: TruthLine[] = [
-    {
-      name: 'KS BUTTER',
-      itemNumber: '1111',
-      quantity: 1,
-      unitMinor: 500,
-      lineMinor: 500,
-      taxCode: 'Z',
-    },
-    {
-      name: '',
-      itemNumber: '2222',
-      quantity: 1,
-      unitMinor: 100,
-      lineMinor: -100,
-      taxCode: 'Z',
-      discountOf: 0,
-    },
-  ];
 
-  it('finds truth amounts, numbers, and names in the engine text', () => {
-    const q = rawQuality(
-      [
-        {
-          lines: [{ text: 'KS BUTTER' }, { text: '1111 1x 5.00 5.00 Z' }, { text: '2222 1.00-Z' }],
-        },
-      ],
-      truth,
+describe('readOcrBoxes', () => {
+  // A fake detector that marks one text region, and a fake recogniser that reads "A1" in each
+  // strip. Both count their runs and the disposed outputs.
+  function fakes() {
+    const disposed: string[] = [];
+    const out = (name: string, dims: number[], data: Float32Array): OcrModelTensor => ({
+      dims,
+      data,
+      dispose: () => disposed.push(name),
+    });
+    const detector: OcrModelSession = {
+      inputNames: ['x'],
+      outputNames: ['map'],
+      run: (feeds) => {
+        const input = feeds.x as { dims: number[] };
+        const [, , h, w] = input.dims as [number, number, number, number];
+        const map = new Float32Array(w * h);
+        for (let y = 10; y < 20; y += 1) for (let x = 8; x < 56; x += 1) map[y * w + x] = 0.9;
+        return Promise.resolve({ map: out('det', [1, 1, h, w], map) });
+      },
+    };
+    const recogniser: OcrModelSession = {
+      inputNames: ['x'],
+      outputNames: ['probs'],
+      run: (feeds) => {
+        const input = feeds.x as { dims: number[] };
+        const n = input.dims[0] as number;
+        const steps = 4;
+        const classes = EN_CHARSET.length + 1;
+        const probs = new Float32Array(n * steps * classes);
+        // Steps: 'A' (class 18), blank, '1' (class 2), blank.
+        for (let k = 0; k < n; k += 1) {
+          probs[k * steps * classes + 18] = 0.9;
+          probs[k * steps * classes + classes] = 0.9;
+          probs[k * steps * classes + 2 * classes + 2] = 0.8;
+          probs[k * steps * classes + 3 * classes] = 0.9;
+        }
+        return Promise.resolve({ probs: out('rec', [n, steps, classes], probs) });
+      },
+    };
+    const tensor = (data: Float32Array, dims: readonly number[]) => ({ data, dims });
+    return { detector, recogniser, tensor, disposed };
+  }
+  const pic = { width: 64, height: 32, channels: 1 as const, data: new Uint8Array(64 * 32) };
+
+  it('detects, reads each box, and lets every output go', async () => {
+    const models = fakes();
+    const shares: number[] = [];
+    let found = -1;
+    const boxes = await readOcrBoxes(
+      models,
+      pic,
+      { detLimit: 64 },
+      { onProgress: (s) => shares.push(s), onDetected: (n) => (found = n) },
     );
-    expect(q).toMatchObject({ amounts: 2, numbers: 2, names: 1, namesExpected: 1, rows: 3 });
-    expect(rawQuality([{ lines: [{ text: '15.00 11111' }] }], truth).amounts).toBe(0);
+    expect(found).toBe(1);
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]?.text).toBe('A1');
+    expect(boxes[0]?.confidence).toBeCloseTo(0.85);
+    expect(models.disposed).toEqual(['det', 'rec']);
+    expect(shares[0]).toBe(0);
+    expect(shares[shares.length - 1]).toBe(1);
+    expect(toOcrPage(boxes).lines[0]?.text).toBe('A1');
   });
 
-  it('counts the edits that change money', () => {
-    const line = (lineMinor: number, discountOf: number | null) => ({
-      name: 'X',
-      itemNumber: null,
-      quantity: 1,
-      unitMinor: null,
-      lineMinor,
-      altLineMinor: null,
-      taxCode: 'Z',
-      discountOf,
-      confidence: null,
-      sourceLines: [0],
-      page: 0,
-      doubtful: false,
-    });
-    const fixes = moneyFixes(
-      [line(510, null), line(-100, null), line(300, null)],
-      truth,
-      [0, 1, -1],
+  it('stops between runs when asked', async () => {
+    const models = fakes();
+    let runs = 0;
+    await expect(
+      readOcrBoxes(models, pic, { detLimit: 64 }, { stopped: () => (runs += 1) > 1 }),
+    ).rejects.toBeInstanceOf(OcrReadStopped);
+    expect(models.disposed).toEqual(['det']);
+  });
+
+  it('takes the class list from a function of the class count', async () => {
+    const models = fakes();
+    let asked = 0;
+    const boxes = await readOcrBoxes(
+      {
+        ...models,
+        charset: (classes) => {
+          asked = classes;
+          return EN_CHARSET.map((c) => c.toLowerCase());
+        },
+      },
+      pic,
+      { detLimit: 64 },
     );
-    expect(fixes).toEqual({
-      missing: 0,
-      wrongAmount: 1,
-      extra: 1,
-      unlinkedCoupons: 1,
-      total: 3,
-      wrongCode: 0,
-    });
+    expect(asked).toBe(EN_CHARSET.length + 1);
+    expect(boxes[0]?.text).toBe('a1');
   });
 });

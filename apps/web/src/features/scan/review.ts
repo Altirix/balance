@@ -104,6 +104,11 @@ export interface ReviewLine {
   /** Tax code of the line (a code of the tax table), or empty for none. Items only. */
   taxCode: string;
   warnings: LineWarningCode[];
+  /**
+   * Id of the compare row this line came from, while the two readings are compared in memory.
+   * Never saved with the expense.
+   */
+  rowId?: string;
 }
 
 /** One row of the tax table of the review (04 section 3.11): text fields. */
