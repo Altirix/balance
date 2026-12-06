@@ -406,5 +406,43 @@ describe('tax helpers', () => {
     ];
     expect(inferTaxCodes(lines, groups, false)).toEqual({ codes: ['A', 'Z', 'Z'], inferred: [2] });
     expect(inferTaxCodes(lines, [{ code: 'A' }, { code: 'Z' }], false).inferred).toEqual([]);
+    // Two groups are short (A by 3.00, Z by 5.00): open lines of 1.00 and 2.00 fill A as a set,
+    // but neither line fits a gap alone, so no code is guessed.
+    expect(
+      inferTaxCodes(
+        [
+          { line_minor: 100, tax_code: null },
+          { line_minor: 200, tax_code: null },
+        ],
+        [
+          { code: 'A', net_minor: 300 },
+          { code: 'Z', net_minor: 500 },
+        ],
+        false,
+      ),
+    ).toEqual({ codes: [null, null], inferred: [] });
+  });
+
+  it('allows half a minor unit of rounding per line before it says the rate does not fit', () => {
+    const rateWarnings = (taxMinor: number) =>
+      scanTaxWarnings({
+        currency: 'GBP',
+        items: [1001, 1001, 1001, 1001].map((line_minor) => ({
+          name: 'Tea',
+          quantity: 1,
+          unit_minor: line_minor,
+          line_minor,
+          tax_code: 'A',
+        })),
+        tax_minor: taxMinor,
+        tip_minor: 0,
+        discount_minor: 0,
+        total_minor: 4004 + taxMinor,
+        tax_groups: [{ code: 'A', rate: '20', tax_minor: taxMinor }],
+      }).filter((w) => w.code === 'tax_rate_mismatch');
+    // 20% of 40.04 is 8.01. Four lines may round 2 units apart from it, not 3.
+    expect(rateWarnings(803)).toEqual([]);
+    expect(rateWarnings(799)).toEqual([]);
+    expect(rateWarnings(804)).toEqual([{ code: 'tax_rate_mismatch', tax_code: 'A' }]);
   });
 });

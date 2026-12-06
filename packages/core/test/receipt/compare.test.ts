@@ -95,6 +95,28 @@ describe('compareScanDrafts', () => {
     const a = draft([item('Pasta', 900)]);
     const b = draft([item('Wine', 1200)]);
     expect(compareScanDrafts(a, b).rows.map((x) => x.kind)).toEqual(['only_a', 'only_b']);
+    // A name that is only half alike does not make up for a different price.
+    const c = draft([item('Pastry', 1200)]);
+    expect(compareScanDrafts(a, c).rows.map((x) => x.kind)).toEqual(['only_a', 'only_b']);
+  });
+
+  it('pairs a repeated line by its tax code and its coupon, not by position', () => {
+    const byCode = compareScanDrafts(
+      draft([item('Milk', 120, { tax_code: 'B' }), item('Milk', 120, { tax_code: 'A' })]),
+      draft([item('Milk', 120, { tax_code: 'B' })]),
+    );
+    expect(byCode.rows.map((x) => [x.kind, x.aIndex, x.bIndex])).toEqual([
+      ['equal', 0, 0],
+      ['only_a', 1, null],
+    ]);
+    const byCoupon = compareScanDrafts(
+      draft([item('Beer', 350, { coupon_minor: 50 }), item('Beer', 350)]),
+      draft([item('Beer', 350, { coupon_minor: 50 })]),
+    );
+    expect(byCoupon.rows.map((x) => [x.kind, x.aIndex, x.bIndex])).toEqual([
+      ['equal', 0, 0],
+      ['only_a', 1, null],
+    ]);
   });
 
   it('says which draft balances', () => {

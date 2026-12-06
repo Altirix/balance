@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  betterPlace,
   edgeDistance,
   fromStoredBox,
   fuseReadings,
@@ -7,6 +8,7 @@ import {
   mergeReceiptPages,
   parseReceiptText,
   readReceiptLayout,
+  RECEIPT_CROP_MARGIN,
   rebaseBox,
   receiptCrop,
   stackStrips,
@@ -180,7 +182,7 @@ describe('positions through the merge of 7 overlapping photos', () => {
     expect(edgeDistance(inBelow)).toBeGreaterThan(edgeDistance(inTop));
     expect(c?.place?.page).toBe(1);
     expect(c?.place?.box).toEqual(inBelow);
-    // Item A is at the top edge of both: the tie keeps the upper photo.
+    // Item A is at the top of both, a little farther from the edge on the shorter upper photo.
     expect(merged.lines.find((l) => l.itemNumber === '100001')?.place?.page).toBe(0);
   });
 
@@ -275,6 +277,17 @@ describe('position helpers', () => {
     expect(toStoredBox({ x0: 0.5, y0: 0.5, x1: 0.50001, y1: 0.6 })).toBeNull();
   });
 
+  it('keeps the reading farther from the top or bottom edge, the first on a tie', () => {
+    const at = (page: number, y0: number, y1: number) => ({
+      page,
+      box: { x0: 0, y0, x1: 1, y1 },
+    });
+    expect(betterPlace(at(0, 0.02, 0.1), at(1, 0.4, 0.5))?.page).toBe(1);
+    expect(betterPlace(at(0, 0.4, 0.5), at(1, 0.85, 0.97))?.page).toBe(0);
+    expect(betterPlace(at(0, 0.25, 0.5), at(1, 0.5, 0.75))?.page).toBe(0);
+    expect(betterPlace(null, at(1, 0.1, 0.2))?.page).toBe(1);
+  });
+
   it('keeps the whole receipt when no total was found', () => {
     expect(
       receiptCrop({
@@ -284,6 +297,43 @@ describe('position helpers', () => {
         totalsEnd: null,
       }),
     ).toBeNull();
+  });
+
+  it('crops from the first item to the lowest of the totals end and the items, with a margin', () => {
+    // Three strips stacked: tops 0, 2 and 4 strip widths.
+    const placements = stackStrips([
+      { page: 0, aspect: 2 },
+      { page: 1, aspect: 2 },
+      { page: 2, aspect: 1 },
+    ]);
+    const aspects = new Map([
+      [0, 2],
+      [1, 2],
+      [2, 1],
+    ]);
+    const cuts = receiptCrop({
+      placements,
+      aspects,
+      positions: [
+        // The first item starts at 1.0 in the joined view.
+        { page: 0, box: { x0: 0, y0: 0.5, x1: 1, y1: 0.6 } },
+        null,
+        // A coupon printed under the totals end (2.4) reaches down to 2.6.
+        {
+          page: 1,
+          box: { x0: 0, y0: 0.1, x1: 1, y1: 0.2 },
+          coupon: { x0: 0, y0: 0.25, x1: 1, y1: 0.3 },
+        },
+      ],
+      totalsEnd: { page: 1, y: 0.2 },
+    });
+    const m = RECEIPT_CROP_MARGIN;
+    const round = (n: number) => Math.round(n * 1e9) / 1e9;
+    // Strip 2 holds none of the kept part and is left out.
+    expect(cuts?.map((c) => [c.page, round(c.y0), round(c.y1)])).toEqual([
+      [0, round((1 - m) / 2), 1],
+      [1, 0, round((2.6 + m - 2) / 2)],
+    ]);
   });
 
   it('never cuts an item off, even under a total read too high', () => {

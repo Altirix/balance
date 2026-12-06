@@ -34,6 +34,12 @@ import { lineSimilarity, LINE_MATCH_MIN, nameRatio } from '../../src/receipt/tex
 
 const GBP = { currency: 'GBP', locale: 'en' } as const;
 
+/**
+ * The full preparation of a synthetic photo takes about a second alone and several on a busy
+ * machine: more than the default limit of 5 seconds.
+ */
+const PICTURE_TIMEOUT_MS = 30_000;
+
 /** Paper edges of the synthetic photo: x of the left and right edge at row y. */
 const left = (y: number): number => 100 - y * 0.05;
 const right = (y: number): number => 300 + y * 0.05;
@@ -166,7 +172,7 @@ describe('blurThreshold', () => {
   });
 });
 
-describe('prepareReceiptReadings and prepareReceiptImage', () => {
+describe('prepareReceiptReadings and prepareReceiptImage', { timeout: PICTURE_TIMEOUT_MS }, () => {
   it('gives one straight picture per reading, the paper found once', () => {
     const rgba = photo();
     const r = prepareReceiptReadings(rgba, 400, 600, RECEIPT_READINGS);
@@ -193,75 +199,79 @@ describe('prepareReceiptReadings and prepareReceiptImage', () => {
   });
 });
 
-describe('the preparation of the PaddleOCR reader, and the view of a prepared photo', () => {
-  it('gives the straightened grey with no threshold, and leaves the Tesseract readings as they were', () => {
-    const rgba = photo();
-    const [paddle, tesseract] = prepareReceiptReadings(rgba, 400, 600, [
-      PADDLE_READING,
-      RECEIPT_READINGS[0] ?? {},
-    ]).images;
-    // Grey: more than two levels. Tesseract's: black and white only.
-    expect(new Set(paddle?.data).size).toBeGreaterThan(2);
-    expect(new Set(tesseract?.data)).toEqual(new Set([0, 255]));
-    expect(paddle?.width).toBe(tesseract?.width);
-    // The same pictures as before the option existed: the Tesseract path is unchanged.
-    const before = prepareReceiptReadings(rgba, 400, 600, RECEIPT_READINGS.slice(0, 1)).images[0];
-    expect(before?.data).toEqual(tesseract?.data);
-  });
+describe(
+  'the preparation of the PaddleOCR reader, and the view of a prepared photo',
+  { timeout: PICTURE_TIMEOUT_MS },
+  () => {
+    it('gives the straightened grey with no threshold, and leaves the Tesseract readings as they were', () => {
+      const rgba = photo();
+      const [paddle, tesseract] = prepareReceiptReadings(rgba, 400, 600, [
+        PADDLE_READING,
+        RECEIPT_READINGS[0] ?? {},
+      ]).images;
+      // Grey: more than two levels. Tesseract's: black and white only.
+      expect(new Set(paddle?.data).size).toBeGreaterThan(2);
+      expect(new Set(tesseract?.data)).toEqual(new Set([0, 255]));
+      expect(paddle?.width).toBe(tesseract?.width);
+      // The same pictures as before the option existed: the Tesseract path is unchanged.
+      const before = prepareReceiptReadings(rgba, 400, 600, RECEIPT_READINGS.slice(0, 1)).images[0];
+      expect(before?.data).toEqual(tesseract?.data);
+    });
 
-  it('keeps the contrast of the straightened paper when asked', () => {
-    const rgba = photo();
-    const [stretched, flat] = prepareReceiptReadings(rgba, 400, 600, [
-      PADDLE_READING,
-      { ...PADDLE_READING, contrast: false },
-    ]).images;
-    expect(flat?.data).not.toEqual(stretched?.data);
-    const darkest = (image: GreyImage | undefined) =>
-      (image?.data ?? new Uint8Array()).reduce((m, v) => Math.min(m, v), 255);
-    expect(darkest(flat)).toBeGreaterThan(darkest(stretched));
-  });
+    it('keeps the contrast of the straightened paper when asked', () => {
+      const rgba = photo();
+      const [stretched, flat] = prepareReceiptReadings(rgba, 400, 600, [
+        PADDLE_READING,
+        { ...PADDLE_READING, contrast: false },
+      ]).images;
+      expect(flat?.data).not.toEqual(stretched?.data);
+      const darkest = (image: GreyImage | undefined) =>
+        (image?.data ?? new Uint8Array()).reduce((m, v) => Math.min(m, v), 255);
+      expect(darkest(flat)).toBeGreaterThan(darkest(stretched));
+    });
 
-  it('gives the picture the reader would read, the paper outline on the photo, and the steps', () => {
-    const rgba = photo();
-    const view = prepareReceiptView(rgba, 400, 600, PADDLE_READING);
-    const read = prepareReceiptReadings(rgba, 400, 600, [PADDLE_READING]);
-    expect(view.image.data).toEqual(read.images[0]?.data);
-    expect(view.steps).toEqual([
-      'grey_balanced',
-      'paper_straightened',
-      'contrast',
-      'rows_levelled',
-    ]);
-    const outline = view.outline ?? [];
-    expect(outline).toHaveLength(4);
-    // Near the drawn paper (within a cell of the paper map, 16 px): top left about (98, 40),
-    // bottom right about (328, 560).
-    const near = (a: number | undefined, b: number) =>
-      expect(Math.abs((a ?? 0) - b)).toBeLessThan(16);
-    near(outline[0]?.x, left(40));
-    near(outline[0]?.y, 40);
-    near(outline[2]?.x, right(560));
-    near(outline[2]?.y, 560);
-    expect(
-      paperOutline(read.edges ?? { left: { a: 0, b: 0 }, right: { a: 0, b: 0 }, y0: 0, y1: 0 }),
-    ).toEqual(outline);
-  });
+    it('gives the picture the reader would read, the paper outline on the photo, and the steps', () => {
+      const rgba = photo();
+      const view = prepareReceiptView(rgba, 400, 600, PADDLE_READING);
+      const read = prepareReceiptReadings(rgba, 400, 600, [PADDLE_READING]);
+      expect(view.image.data).toEqual(read.images[0]?.data);
+      expect(view.steps).toEqual([
+        'grey_balanced',
+        'paper_straightened',
+        'contrast',
+        'rows_levelled',
+      ]);
+      const outline = view.outline ?? [];
+      expect(outline).toHaveLength(4);
+      // Near the drawn paper (within a cell of the paper map, 16 px): top left about (98, 40),
+      // bottom right about (328, 560).
+      const near = (a: number | undefined, b: number) =>
+        expect(Math.abs((a ?? 0) - b)).toBeLessThan(16);
+      near(outline[0]?.x, left(40));
+      near(outline[0]?.y, 40);
+      near(outline[2]?.x, right(560));
+      near(outline[2]?.y, 560);
+      expect(
+        paperOutline(read.edges ?? { left: { a: 0, b: 0 }, right: { a: 0, b: 0 }, y0: 0, y1: 0 }),
+      ).toEqual(outline);
+    });
 
-  it('names every step, and the earlier preparation when no paper is found', () => {
-    expect(preparationSteps(RECEIPT_READINGS[1] ?? {}, true)).toEqual([
-      'grey_balanced',
-      'pen_removed',
-      'paper_straightened',
-      'contrast',
-      'rows_levelled',
-      'threshold',
-    ]);
-    const flat = new Uint8ClampedArray(200 * 200 * 4).fill(90);
-    const view = prepareReceiptView(flat, 200, 200);
-    expect(view.outline).toBeNull();
-    expect(view.steps).toEqual(['grey', 'paper_cropped', 'shade_evened', 'contrast', 'scaled']);
-  });
-});
+    it('names every step, and the earlier preparation when no paper is found', () => {
+      expect(preparationSteps(RECEIPT_READINGS[1] ?? {}, true)).toEqual([
+        'grey_balanced',
+        'pen_removed',
+        'paper_straightened',
+        'contrast',
+        'rows_levelled',
+        'threshold',
+      ]);
+      const flat = new Uint8ClampedArray(200 * 200 * 4).fill(90);
+      const view = prepareReceiptView(flat, 200, 200);
+      expect(view.outline).toBeNull();
+      expect(view.steps).toEqual(['grey', 'paper_cropped', 'shade_evened', 'contrast', 'scaled']);
+    });
+  },
+);
 
 describe('forcedChoices', () => {
   it('takes the only set of choices that balances', () => {
@@ -500,11 +510,106 @@ describe('mergeReceiptPages repairs the totals block', () => {
     );
     expect(merged.lines).toHaveLength(12);
     expect(merged.warnings.map((w) => w.code)).toContain('line_unnumbered_dropped');
+    // Under 10 lines the share of numbered lines is not trusted: nothing is left out.
+    const short = [...numbered.slice(0, 5), line({ name: 'wy 219%', lineMinor: 4262 })];
+    expect(mergeReceiptPages([page(short)], { currency: 'GBP' }).lines).toHaveLength(6);
   });
 
   it('keeps lines with no number on a receipt that prints none', () => {
     const plain = Array.from({ length: 12 }, (_x, k) => line({ lineMinor: 100 + k }));
     expect(mergeReceiptPages([page(plain)], { currency: 'GBP' }).lines).toHaveLength(12);
+  });
+
+  it('keeps a table code that one line alone contradicts', () => {
+    const merged = mergeReceiptPages(
+      [
+        page([lines[0] as LayoutLine, lines[2] as LayoutLine], {
+          taxGroups: [
+            { code: 'F', rateBasisPoints: 2000, netMinor: 1000, taxMinor: 200, grossMinor: 1200 },
+            { code: 'Z', rateBasisPoints: 0, netMinor: 700, taxMinor: 0, grossMinor: 700 },
+          ],
+        }),
+      ],
+      { currency: 'GBP' },
+    );
+    expect(merged.totals.taxGroups.map((g) => g.code)).toEqual(['F', 'Z']);
+    expect(merged.warnings.map((w) => w.code)).not.toContain('tax_table_code_repaired');
+  });
+
+  it('derives a missing total from the tax table, but never replaces a printed one on the table alone', () => {
+    const table = {
+      totalExclMinor: 2200,
+      taxMinor: 300,
+      taxGroups: [
+        { code: 'A', rateBasisPoints: 2000, netMinor: 1500, taxMinor: 300, grossMinor: 1800 },
+        { code: 'Z', rateBasisPoints: 0, netMinor: 700, taxMinor: 0, grossMinor: 700 },
+      ],
+    };
+    const total = (printed: number | null) =>
+      mergeReceiptPages([page(lines, { ...table, totalMinor: printed })], { currency: 'GBP' })
+        .totals.totalMinor;
+    expect(total(null)).toBe(2500);
+    expect(total(2600)).toBe(2600);
+  });
+});
+
+describe('mergeReceiptPages at a seam', () => {
+  // Lines that share no field, so only the same line matches itself.
+  const STOCK = [
+    ['BREAD', '118204', 129],
+    ['MILK', '254391', 347],
+    ['EGGS', '370856', 586],
+    ['APPLES', '493027', 712],
+    ['CHEESE', '561748', 953],
+    ['BUTTER', '682519', 1268],
+    ['COFFEE', '749163', 1474],
+    ['ORANGES', '835672', 1839],
+  ] as const;
+  const item = (k: number, over: Partial<LayoutLine> = {}): LayoutLine => {
+    const [name, itemNumber, lineMinor] = STOCK[k - 1] as (typeof STOCK)[number];
+    return line({ name, itemNumber, lineMinor, ...over });
+  };
+  const noise = line({ name: 'SMUDGE', itemNumber: '907030', lineMinor: 4321 });
+  const names = (lines: readonly LayoutLine[]) => lines.map((l) => l.name);
+  const stock = (...ks: number[]) => ks.map((k) => STOCK[k - 1]?.[0]);
+
+  it('drops a line only the upper photo has in its last two lines, where the lower one shows the place', () => {
+    const upper = page([item(1), item(2), item(3), item(4), noise, item(5)]);
+    const lower = page([item(3), item(4), item(5), item(6), item(7)]);
+    const merged = mergeReceiptPages([upper, lower], GBP);
+    expect(names(merged.lines)).toEqual(stock(1, 2, 3, 4, 5, 6, 7));
+    expect(merged.warnings.filter((w) => w.code === 'seam_line_dropped')).toHaveLength(1);
+  });
+
+  it('drops a line only the lower photo has in its first two lines, and keeps one further in as doubtful', () => {
+    const upper = page([item(1), item(2), item(3), item(4), item(5), item(6), item(7)]);
+    const edge = page([item(3), noise, item(4), item(5), item(6), item(7), item(8)]);
+    expect(names(mergeReceiptPages([upper, edge], GBP).lines)).toEqual(
+      stock(1, 2, 3, 4, 5, 6, 7, 8),
+    );
+    const inside = page([item(3), item(4), item(5), noise, item(6), item(7), item(8)]);
+    const merged = mergeReceiptPages([upper, inside], GBP);
+    expect(names(merged.lines)).toEqual([...stock(1, 2, 3, 4, 5), 'SMUDGE', ...stock(6, 7, 8)]);
+    expect(merged.warnings.map((w) => w.code)).toContain('seam_line_kept');
+  });
+
+  it('makes a name cut at the photo edge whole, but not one with noise around it', () => {
+    const upper = page([item(1), item(2), item(3, { name: 'PORK BELL' })]);
+    const lower = page([item(2), item(3, { name: 'PORK BELLY' }), item(4)]);
+    expect(mergeReceiptPages([upper, lower], GBP).lines[2]?.name).toBe('PORK BELLY');
+    const noisy = page([item(2), item(3, { name: 'Ee PORK BELL 0.50 wy' }), item(4)]);
+    expect(mergeReceiptPages([upper, noisy], GBP).lines[2]?.name).toBe('PORK BELL');
+  });
+
+  it('takes a totals field from the lower photo when two photos read it differently', () => {
+    const upper = page([item(1), item(2), item(3), item(4)], { totalMinor: 2700 });
+    const lower = page([item(3), item(4), item(5), item(6), item(7)], { totalMinor: 2800 });
+    for (const input of [
+      [upper, lower],
+      [lower, upper],
+    ]) {
+      expect(mergeReceiptPages(input, GBP).totals.totalMinor).toBe(2800);
+    }
   });
 });
 
