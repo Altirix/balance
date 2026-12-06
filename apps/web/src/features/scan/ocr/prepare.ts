@@ -1,4 +1,5 @@
 import { OCR_GREY_SCALE, OCR_GREY_WEIGHTS, OCR_MAX_UPSCALE, OCR_MIN_LONG_SIDE } from './constants';
+import { canvasPng, releaseCanvas } from '../canvas';
 
 /** The scale for a photo: small photos grow up to `OCR_MIN_LONG_SIDE`, never more than the cap. */
 export function ocrScale(width: number, height: number): number {
@@ -28,11 +29,11 @@ export function toGrey(data: Uint8ClampedArray): void {
  */
 export async function prepareForOcr(image: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(image);
+  const canvas = document.createElement('canvas');
   try {
     const scale = ocrScale(bitmap.width, bitmap.height);
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -45,12 +46,9 @@ export async function prepareForOcr(image: Blob): Promise<Blob> {
     const pixels = ctx.getImageData(0, 0, width, height);
     toGrey(pixels.data);
     ctx.putImageData(pixels, 0, 0);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    canvas.width = 0;
-    canvas.height = 0;
-    if (blob === null) throw new Error('no png');
-    return blob;
+    return await canvasPng(canvas);
   } finally {
     bitmap.close();
+    releaseCanvas(canvas);
   }
 }

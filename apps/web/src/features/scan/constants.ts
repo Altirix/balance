@@ -3,11 +3,6 @@
 /** Route of the scan screen. It starts at the capture view and ends at the review view. */
 export const SCAN_ROUTE = '/group/scan';
 
-/** Route of the assign screen of a receipt (02 Architecture 13). */
-export function receiptAssignPath(expenseId: string): string {
-  return `/group/expenses/${encodeURIComponent(expenseId)}/assign`;
-}
-
 /** Milliseconds between two reads of a scan job. */
 export const SCAN_POLL_INTERVAL_MS = 2_000;
 

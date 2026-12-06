@@ -56,6 +56,20 @@ describe('applyPreset', () => {
     expect(r.warnings[0]?.memberId).toBe('C');
   });
 
+  it('drops an inactive member with a 0 weight too, so the split names no inactive member', () => {
+    const preset = weightPreset([
+      ['A', 2000],
+      ['B', 1000],
+      ['C', 0],
+    ]);
+    const r = applyPreset(preset, 300, 'EUR', ['A', 'B']);
+    expect(r.ok && r.split.method !== 'item' && r.split.inputs.participants).toEqual([
+      { member_id: 'A', thousandths: 2000 },
+      { member_id: 'B', thousandths: 1000 },
+    ]);
+    expect(r.ok && r.warnings.map((w) => [w.code, w.memberId])).toEqual([['MEMBER_DROPPED', 'C']]);
+  });
+
   it('does not change the saved preset', () => {
     const copy = structuredClone(rent);
     applyPreset(rent, 9999, 'EUR', ['A']);

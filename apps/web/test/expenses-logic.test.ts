@@ -10,9 +10,11 @@ import {
 } from '../src/features/expenses/expense-draft';
 import { defaultParticipantIds } from '../src/features/expenses/members';
 import {
+  draftFromSplit,
   evaluateSplit,
   newItemLine,
   selectMethod,
+  toggleIncluded,
   type SplitDraft,
 } from '../src/features/expenses/split-draft';
 import { loadState } from '../src/group/local';
@@ -202,6 +204,62 @@ describe('item split: wireframe case', () => {
     expect(mismatch.valid).toBe(false);
     expect(mismatch.split.error).toBe('RECEIPT_TOTAL_MISMATCH');
   });
+
+  it('refuses an empty receipt and a line with no name', () => {
+    const ids = [newId(), newId()];
+    const ctx = { total: null, refund: false, currency: 'GBP', groupMemberIds: ids };
+    const empty: SplitDraft = { ...base(ids, ids[0] as string).split, method: 'item' };
+    const none = evaluateSplit(empty, ctx);
+    expect(none.error).toBe('NO_ASSIGNED_ITEMS');
+    expect(none.valid).toBe(false);
+
+    const line = { ...newItemLine('  '), price: '10.00', assignees: [ids[0] as string] };
+    const unnamed = evaluateSplit({ ...empty, items: { ...empty.items, lines: [line] } }, ctx);
+    expect(unnamed.itemErrors.lines[line.id]?.name).not.toBeNull();
+    expect(unnamed.error).toBeNull();
+    expect(unnamed.valid).toBe(false);
+    const named = { ...line, name: 'Soup' };
+    expect(evaluateSplit({ ...empty, items: { ...empty.items, lines: [named] } }, ctx).valid).toBe(
+      true,
+    );
+  });
+});
+
+describe('split draft editing', () => {
+  it('a member who joins a weight split starts at weight 1; one who leaves keeps the text', () => {
+    const [a, b, c] = [newId(), newId(), newId()];
+    const draft: SplitDraft = {
+      ...base([a, b], a).split,
+      method: 'weight',
+      weight: { [a]: '2', [b]: '' },
+    };
+    const added = toggleIncluded(draft, c, [a, b, c]);
+    expect(added.included).toEqual([a, b, c]);
+    expect(added.weight).toEqual({ [a]: '2', [b]: '', [c]: '1' });
+    const removed = toggleIncluded(added, a, [a, b, c]);
+    expect(removed.included).toEqual([b, c]);
+    expect(removed.weight[a]).toBe('2');
+  });
+
+  it('reopens a saved item split with empty fields for a zero discount, tax, and tip', () => {
+    const ids = [newId()];
+    const line = { ...newItemLine('Soup'), price: '10.00', assignees: [ids[0] as string] };
+    const split: SplitDraft = {
+      ...base(ids, ids[0] as string).split,
+      method: 'item',
+      items: { lines: [line], discount: '', tax: '', taxIncluded: false, tip: '1.50' },
+    };
+    const saved = evaluateSplit(split, {
+      total: null,
+      refund: false,
+      currency: 'GBP',
+      groupMemberIds: ids,
+    }).split;
+    if (saved === null) throw new Error('split not valid');
+    const again = draftFromSplit(saved, 'GBP', { [line.id]: 'Soup' });
+    expect(again.items).toMatchObject({ discount: '', tax: '', tip: '1.50', service: '' });
+    expect(again.items.lines).toMatchObject([{ id: line.id, name: 'Soup', price: '10.00' }]);
+  });
 });
 
 describe('selectMethod and validation', () => {
@@ -229,6 +287,9 @@ describe('selectMethod and validation', () => {
     const e = evaluateSplit(exact, ctx);
     expect(e.balance).toEqual({ kind: 'short', unit: 'money', gap: 1000 });
     expect(e.error).toBe('SHARES_SUM_MISMATCH');
+    // A refund is typed positive: the gap is the same, not the sum of both sizes.
+    const refund = evaluateSplit(exact, { ...ctx, total: -4800, refund: true });
+    expect(refund.balance).toEqual({ kind: 'short', unit: 'money', gap: 1000 });
     const percent: SplitDraft = {
       ...exact,
       method: 'percent',

@@ -19,7 +19,6 @@ import {
   type ReviewState,
 } from '../src/features/scan/review';
 import { saveReceipt, ScanSaveError } from '../src/features/scan/save';
-import { lineWarningText } from '../src/screens/scan/review-text';
 import { getDb } from '../src/db/schema';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
@@ -93,22 +92,33 @@ describe('reviewFromScan', () => {
     expect(s.warnings.map(warningPlace)).toEqual(['tax', 'total', 'tip', 'currency']);
   });
 
-  it('clears a line warning when that field is edited', () => {
-    const s = reviewFromScan(gbpDraft(), [{ code: 'item_price_invalid', index: 1 }], defaults());
-    const key = s.lines[1]?.key ?? '';
-    expect(editLine(s, key, { name: 'Pie' }).lines[1]?.warnings).toEqual(['item_price_invalid']);
-    expect(editLine(s, key, { price: '2.00' }).lines[1]?.warnings).toEqual([]);
-  });
-
-  it('puts the outlier warning on its line, with its text, and clears it on a price edit (M5 review, U11)', () => {
-    const s = reviewFromScan(gbpDraft(), [{ code: 'item_amount_outlier', index: 1 }], defaults());
-    expect(s.lines[1]?.warnings).toEqual(['item_amount_outlier']);
-    expect(s.warnings).toEqual([]);
-    expect(lineWarningText('item_amount_outlier', 'GBP')).toBe(
-      'This price is far above the other lines. Check it against the receipt.',
+  it('clears a line warning only when its own field is edited', () => {
+    const s = reviewFromScan(
+      gbpDraft(),
+      [
+        { code: 'item_price_invalid', index: 1 },
+        { code: 'item_amount_outlier', index: 1 },
+      ],
+      defaults(),
+      // The on-device reader doubts line 1 too.
+      { checkItems: [1], checkLines: [], notes: [], suggestServer: false },
     );
+    expect(s.warnings).toEqual([]);
     const key = s.lines[1]?.key ?? '';
-    expect(editLine(s, key, { name: 'Pie' }).lines[1]?.warnings).toEqual(['item_amount_outlier']);
+    expect(s.lines[1]?.warnings).toEqual([
+      'item_price_invalid',
+      'item_amount_outlier',
+      'item_check',
+    ]);
+    expect(editLine(s, key, { quantity: '2' }).lines[1]?.warnings).toEqual([
+      'item_price_invalid',
+      'item_amount_outlier',
+      'item_check',
+    ]);
+    expect(editLine(s, key, { name: 'Pie' }).lines[1]?.warnings).toEqual([
+      'item_price_invalid',
+      'item_amount_outlier',
+    ]);
     expect(editLine(s, key, { price: '2.00' }).lines[1]?.warnings).toEqual([]);
   });
 
@@ -237,6 +247,28 @@ describe('evaluateReview', () => {
     const big = editLine(s, s.lines[3]?.key ?? '', { price: '99.00' });
     expect(evaluateReview(big, ctx()).ready).toBe(false);
     expect(evaluateReview(s, ctx()).draft?.discount).toBe(300);
+  });
+
+  it('does not save a receipt that adds up to nothing', () => {
+    let s = withTitle(
+      reviewFromScan(gbpDraft({ total_minor: null, tax_minor: 0 }), [], defaults()),
+    );
+    const sum = evaluateReview(s, ctx()).computed ?? 0;
+    s = newLine(s, 'discount');
+    s = editLine(s, s.lines[s.lines.length - 1]?.key ?? '', { price: (sum / 100).toFixed(2) });
+    const e = evaluateReview(s, ctx());
+    expect(e.computed).toBe(0);
+    expect(e.ready).toBe(false);
+  });
+
+  it('lets a coupon take a line down to zero, but not below', () => {
+    const s = withTitle(reviewFromScan(gbpDraft({ total_minor: null }), [], defaults()));
+    const line = s.lines[1] as ReviewState['lines'][number];
+    const equal = evaluateReview(editLine(s, line.key, { coupon: line.price }), ctx());
+    expect(equal.lineIssues[line.key]).toBeUndefined();
+    expect(equal.ready).toBe(true);
+    const over = editLine(s, line.key, { coupon: (Number(line.price) + 0.01).toFixed(2) });
+    expect(evaluateReview(over, ctx()).lineIssues[line.key]?.coupon).toBe(true);
   });
 
   it('limits the number of lines', () => {

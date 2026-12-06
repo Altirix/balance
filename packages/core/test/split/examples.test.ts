@@ -1,3 +1,4 @@
+import type { Split } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { computeShares, splitAmongPayers, validatePayerLines } from '../../src/index';
 import { equalSplit, exactSplit, mid, percentSplitOf, weightSplitOf } from './helpers';
@@ -9,71 +10,63 @@ function amounts(lines: readonly { member_id: string; amount: number }[]): numbe
 }
 
 describe('section 2.4 worked examples', () => {
-  it('1 USD 10000 equal A, B, C gives 3334, 3333, 3333 (tie to A)', () => {
-    expect(amounts(computeShares(10000, equalSplit(['A', 'B', 'C']), context))).toEqual([
-      3334, 3333, 3333,
-    ]);
-  });
-
-  it('2 JPY 1000 equal A, B, C gives 334, 333, 333', () => {
-    expect(amounts(computeShares(1000, equalSplit(['A', 'B', 'C']), context))).toEqual([
-      334, 333, 333,
-    ]);
-  });
-
-  it('3 KWD 10000 equal A, B, C gives 3334, 3333, 3333', () => {
-    expect(amounts(computeShares(10000, equalSplit(['A', 'B', 'C']), context))).toEqual([
-      3334, 3333, 3333,
-    ]);
-  });
-
-  it('4 GBP 125000 percent 4000, 6000 gives 50000, 75000', () => {
-    const split = percentSplitOf([
-      ['A', 4000],
-      ['B', 6000],
-    ]);
-    expect(amounts(computeShares(125000, split, context))).toEqual([50000, 75000]);
-  });
-
-  it('5 GBP 125001 percent 4000, 6000 gives 50000, 75001 (B has the larger remainder)', () => {
-    const split = percentSplitOf([
-      ['A', 4000],
-      ['B', 6000],
-    ]);
-    expect(amounts(computeShares(125001, split, context))).toEqual([50000, 75001]);
-  });
-
-  it('6 EUR 9999 percent 5000, 2500, 2500 gives 4999, 2500, 2500', () => {
-    const split = percentSplitOf([
-      ['A', 5000],
-      ['B', 2500],
-      ['C', 2500],
-    ]);
-    expect(amounts(computeShares(9999, split, context))).toEqual([4999, 2500, 2500]);
-  });
-
-  it('7 EUR 10000 weight 2000, 1000, 1000 gives 5000, 2500, 2500', () => {
-    const split = weightSplitOf([
-      ['A', 2000],
-      ['B', 1000],
-      ['C', 1000],
-    ]);
-    expect(amounts(computeShares(10000, split, context))).toEqual([5000, 2500, 2500]);
-  });
-
-  it('8 EUR 10000 exact 4000, 3500, 2500 gives 4000, 3500, 2500', () => {
-    const split = exactSplit([
-      ['A', 4000],
-      ['B', 3500],
-      ['C', 2500],
-    ]);
-    expect(amounts(computeShares(10000, split, context))).toEqual([4000, 3500, 2500]);
-  });
-
-  it('9 USD -10000 equal refund gives -3334, -3333, -3333', () => {
-    expect(amounts(computeShares(-10000, equalSplit(['A', 'B', 'C']), context))).toEqual([
-      -3334, -3333, -3333,
-    ]);
+  const ABC = ['A', 'B', 'C'];
+  it.each<[string, number, Split, number[]]>([
+    ['1 USD equal (tie to A)', 10000, equalSplit(ABC), [3334, 3333, 3333]],
+    ['2 JPY equal', 1000, equalSplit(ABC), [334, 333, 333]],
+    ['3 KWD equal', 10000, equalSplit(ABC), [3334, 3333, 3333]],
+    [
+      '4 GBP percent',
+      125000,
+      percentSplitOf([
+        ['A', 4000],
+        ['B', 6000],
+      ]),
+      [50000, 75000],
+    ],
+    // B has the larger remainder.
+    [
+      '5 GBP percent',
+      125001,
+      percentSplitOf([
+        ['A', 4000],
+        ['B', 6000],
+      ]),
+      [50000, 75001],
+    ],
+    [
+      '6 EUR percent',
+      9999,
+      percentSplitOf([
+        ['A', 5000],
+        ['B', 2500],
+        ['C', 2500],
+      ]),
+      [4999, 2500, 2500],
+    ],
+    [
+      '7 EUR weight',
+      10000,
+      weightSplitOf([
+        ['A', 2000],
+        ['B', 1000],
+        ['C', 1000],
+      ]),
+      [5000, 2500, 2500],
+    ],
+    [
+      '8 EUR exact',
+      10000,
+      exactSplit([
+        ['A', 4000],
+        ['B', 3500],
+        ['C', 2500],
+      ]),
+      [4000, 3500, 2500],
+    ],
+    ['9 USD equal refund', -10000, equalSplit(ABC), [-3334, -3333, -3333]],
+  ])('example %s', (_name, total, split, expected) => {
+    expect(amounts(computeShares(total, split, context))).toEqual(expected);
   });
 
   it('returns member IDs with the shares, in member ID order', () => {

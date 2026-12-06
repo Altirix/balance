@@ -202,6 +202,7 @@ describe('scanImageMetadata on WebP', () => {
     ]);
     const { found, clean } = scanImageMetadata(dirty);
     expect(clean).toBe(false);
+    expect(scanImageMetadata(riff([vp8x(0x02, 4, 4), PICTURE])).found).toEqual(['animation flag']);
     expect(found).toEqual(
       expect.arrayContaining([
         'ICCP flag',
@@ -224,7 +225,7 @@ describe('scanImageMetadata on WebP', () => {
 });
 
 describe('scanImageMetadata on JPEG', () => {
-  it('accepts JFIF with picture segments only', () => {
+  it('accepts JFIF with picture segments only, and a stuffed 0xFF 0x00 in the picture data', () => {
     expect(scanImageMetadata(jpeg([JFIF, SOF]))).toEqual({
       container: 'jpeg',
       found: [],
@@ -250,10 +251,6 @@ describe('scanImageMetadata on JPEG', () => {
     );
     const cut = jpeg([JFIF, SOF]);
     expect(scanImageMetadata(cut.slice(0, cut.length - 2)).found).toContain('no end marker');
-  });
-
-  it('does not read a stuffed 0xFF 0x00 in picture data as a marker', () => {
-    expect(scanImageMetadata(jpeg([JFIF, SOF])).clean).toBe(true);
   });
 });
 
@@ -291,6 +288,8 @@ describe('scrubImageMetadata', () => {
     expect(scanImageMetadata(clean).clean).toBe(true);
     expect(readDeclaredSize(clean, 'jpeg')).toEqual({ width: 40, height: 30 });
     expect(clean).toEqual(jpeg([JFIF, SOF]));
+    const thumb = segment(0xe0, [...ascii('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 2, 2, 9, 9, 9, 9]);
+    expect(scrubImageMetadata(jpeg([thumb, SOF]))).toEqual(jpeg([SOF]));
   });
 
   it('leaves a clean file as it is and an unknown file untouched', () => {

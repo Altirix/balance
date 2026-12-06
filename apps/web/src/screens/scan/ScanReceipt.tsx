@@ -124,6 +124,18 @@ function linesPrint(state: ReviewState): string {
   return JSON.stringify({ lines, tax, taxIncluded, taxGroups, service, tip, total });
 }
 
+/** A new reading of the photos: the lines are new, what the member typed about the expense stays. */
+function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
+  if (old === null) return made;
+  return {
+    ...made,
+    title: old.title,
+    date: old.date,
+    categoryId: old.categoryId,
+    payerId: old.payerId,
+  };
+}
+
 /** A failure of a photo run as one sentence for the review, which stays where it is. */
 function failureSentence(failure: ScanFailure): string {
   const kind = failure.kind === 'quota' || failure.kind === 'busy' ? 'unknown' : failure.kind;
@@ -176,6 +188,12 @@ export function viewerPhotos(
           : () => previewPhoto(file).then((p) => (p === null ? null : viewerProcessed(p))),
     };
   });
+}
+
+/** The photos of the receipt in memory: the list, or the one picked photo. Empty after a reload. */
+function photosInMemory(photos: PhotoList['photos'], photo: File | null): File[] {
+  if (photos.length > 0) return photos.map((p) => p.file);
+  return photo === null ? [] : [photo];
 }
 
 function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults {
@@ -257,6 +275,32 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     document.getElementById('scan-title')?.focus();
   }, [phase.kind]);
 
+  /** Starts a read of the photos: a read still running is cancelled first. */
+  const beginRun = (): AbortController => {
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    return controller;
+  };
+
+  /**
+   * A read of the photos failed. With no review yet the failure view shows; else the review stays
+   * as it was and the reason shows above the photos.
+   */
+  const failBack = (
+    previous: { list: PhotoList; review: ReviewState | null },
+    failure: ScanFailure,
+    path: ScanMode,
+  ) => {
+    if (previous.review === null) {
+      setPhase({ kind: 'failed', failure, path });
+      return;
+    }
+    setList(previous.list);
+    setStitchNotice(failureSentence(failure));
+    setPhase({ kind: 'review' });
+  };
+
   const startReview = useCallback((state: ReviewState, file: File | null) => {
     fresh.current = linesPrint(state);
     // A new reading ends the compare of the old one.
@@ -304,9 +348,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   };
 
   const scanFile = (file: File, path: ScanMode) => {
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
+    const controller = beginRun();
     setLastFile(file);
     before.current = null;
     setStitchNotice(null);
@@ -352,9 +394,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
    * failure with a review on screen goes back to that review as it was.
    */
   const stitch = (next: PhotoList, dropped = 0) => {
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
+    const controller = beginRun();
     const previous = { list, review };
     before.current = previous;
     // The server takes one photo: after photos were joined it has nothing to retry with.
@@ -383,14 +423,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       abort.current = null;
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'failed') {
-        if (previous.review === null) {
-          setPhase({ kind: 'failed', failure: outcome.failure, path: 'device' });
-          return;
-        }
-        // The review stays as it was; the reason shows above the photos.
-        setList(previous.list);
-        setStitchNotice(failureSentence(outcome.failure));
-        setPhase({ kind: 'review' });
+        failBack(previous, outcome.failure, 'device');
         return;
       }
       const made = reviewFromScan(outcome.draft, outcome.warnings, defaultsFor(ctx, false), {
@@ -398,18 +431,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         merge: outcome.merge,
         ...(outcome.places === undefined ? {} : { positions: outcome.places.items }),
       });
-      // What the member typed about the expense stays; the lines are the new reading.
-      const old = previous.review;
-      const state =
-        old === null
-          ? made
-          : {
-              ...made,
-              title: old.title,
-              date: old.date,
-              categoryId: old.categoryId,
-              payerId: old.payerId,
-            };
+      const state = keepExpenseFields(made, previous.review);
       const reading: Reading = {
         draft: outcome.draft,
         warnings: outcome.warnings,
@@ -442,9 +464,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       else setPhase({ kind: 'failed', failure, path: 'server' });
       return;
     }
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
+    const controller = beginRun();
     const previous = { list, review };
     before.current = previous;
     setLastFile(null);
@@ -468,32 +488,14 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       abort.current = null;
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'failed') {
-        if (previous.review === null) {
-          setPhase({ kind: 'failed', failure: outcome.failure, path: 'server' });
-          return;
-        }
-        // The review stays as it was; the reason shows above the photos.
-        setList(previous.list);
-        setStitchNotice(failureSentence(outcome.failure));
-        setPhase({ kind: 'review' });
+        failBack(previous, outcome.failure, 'server');
         return;
       }
       const made: ReviewState = {
         ...reviewFromScan(outcome.draft, outcome.warnings, defaultsFor(ctx, false)),
         serverPhotos: count,
       };
-      // What the member typed about the expense stays; the lines are the new reading.
-      const old = previous.review;
-      const state =
-        old === null
-          ? made
-          : {
-              ...made,
-              title: old.title,
-              date: old.date,
-              categoryId: old.categoryId,
-              payerId: old.payerId,
-            };
+      const state = keepExpenseFields(made, previous.review);
       const [only] = next.photos;
       setReadings((r) =>
         withReading(r, 'server', {
@@ -521,8 +523,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   };
 
   /** The photos of the receipt that are in memory now. Empty after a reload. */
-  const filesNow = (): File[] =>
-    list.photos.length > 0 ? list.photos.map((p) => p.file) : photo !== null ? [photo] : [];
+  const filesNow = (): File[] => photosInMemory(list.photos, photo);
 
   /** After "Read both ways" read on the device: ask before the photos go to the server. */
   const askToSend = (files: File[], reading: Reading) => {
@@ -562,9 +563,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
    */
   const runCompare = (files: File[], start: Readings, consented: boolean) => {
     if (review === null || files.length === 0) return;
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
+    const controller = beginRun();
     before.current = { list, review };
     setStitchNotice(null);
     const key = filesKey(files);
@@ -803,8 +802,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   // save can keep. Made again only when the photos, the pictures, or the readings change.
   const reviewPictures = useMemo((): ReviewPictures | null => {
     if (review === null || !review.scanned) return null;
-    const files =
-      list.photos.length > 0 ? list.photos.map((p) => p.file) : photo !== null ? [photo] : [];
+    const files = photosInMemory(list.photos, photo);
     if (files.length === 0) return null;
     const key = filesKey(files);
     const device = readings.device?.key === key ? readings.device : null;

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItemPosition } from '@balance/core';
-import { compareScanDrafts } from '@balance/core';
 import { ExpenseCreatedPayload, MAX_RECEIPT_PICTURES } from '@balance/schema';
 import { getDb } from '../src/db/schema';
 import { attachRows, lineEdited, startSession, type Reading } from '../src/features/scan/compare';
@@ -229,6 +228,48 @@ describe('the kept part of the receipt', () => {
     expect(storedPosition(null, plan)).toBeNull();
   });
 
+  it('numbers stored positions by kept picture, not by photo, when a photo is left out', () => {
+    const plan = planKeptPictures({
+      placements: [
+        { page: 0, top: 0 },
+        { page: 1, top: 1.5 },
+        { page: 2, top: 3 },
+      ],
+      aspects: new Map([
+        [0, 2],
+        [1, 2],
+        [2, 2],
+      ]),
+      // Photo 0 is the shop header only: the first item is on photo 1.
+      positions: [
+        { page: 1, box: { x0: 0, y0: 0.5, x1: 1, y1: 0.55 } },
+        { page: 2, box: { x0: 0, y0: 0.2, x1: 1, y1: 0.25 } },
+      ],
+      totalsEnd: { page: 2, y: 0.4 },
+      whole: false,
+    });
+    expect(plan.cuts.map((c) => c.page)).toEqual([1, 2]);
+    expect(
+      storedPosition({ page: 1, box: { x0: 0, y0: 0.5, x1: 1, y1: 0.55 } }, plan)?.picture,
+    ).toBe(0);
+    expect(
+      storedPosition({ page: 2, box: { x0: 0, y0: 0.2, x1: 1, y1: 0.25 } }, plan)?.picture,
+    ).toBe(1);
+  });
+
+  it('never plans more pictures than an expense can name', () => {
+    const pages = Array.from({ length: MAX_RECEIPT_PICTURES + 2 }, (_, page) => page);
+    const plan = planKeptPictures({
+      placements: pages.map((page) => ({ page, top: page * 2 })),
+      aspects: new Map(pages.map((page) => [page, 2])),
+      positions: [],
+      totalsEnd: null,
+      whole: true,
+    });
+    expect(plan.cuts.map((c) => c.page)).toEqual(pages.slice(0, MAX_RECEIPT_PICTURES));
+    expect(plan.tops).toHaveLength(MAX_RECEIPT_PICTURES);
+  });
+
   it('counts the pictures against the limit of one expense', () => {
     expect(keptCount(MAX_RECEIPT_PICTURES, 0).fits).toBe(true);
     expect(keptCount(3, 3)).toEqual({ count: 6, fits: false });
@@ -391,7 +432,6 @@ describe('compare rows and positions', () => {
     expect(server.lines.some((l) => l.position)).toBe(false);
     const attached = attachRows(server, session);
     expect(attached.lines.map((l) => l.position)).toEqual([TEA, CAKE]);
-    expect(compareScanDrafts(gbpDraft(), SERVER).rows.length).toBeGreaterThan(0);
   });
 
   it('knows when a marked line was changed by hand', () => {

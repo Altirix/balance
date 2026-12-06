@@ -1,9 +1,4 @@
-import {
-  computeBalances,
-  splitAmongPayers,
-  validateExpenseInvariants,
-  validatePayerLines,
-} from '@balance/core';
+import { computeBalances, splitAmongPayers, validateExpenseInvariants } from '@balance/core';
 import { ClientEvent, MemberId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addExpense } from '../src/features/expenses/actions';
@@ -24,8 +19,6 @@ import {
   type PayersDraft,
 } from '../src/features/expenses/payers-draft';
 import { loadState } from '../src/group/local';
-import { en } from '../src/i18n/en';
-import { payerErrorMessage } from '../src/screens/expenses/messages';
 import { resetAll } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
 
@@ -141,15 +134,13 @@ describe('several payers: save is blocked until the lines add up', () => {
 
     const none = evaluateExpense(draftOf(g, {}, { entry: 'equal', included: [] }), ctxOf(g));
     expect(none.payers?.error).toBe('NO_PAYERS');
-    expect(payerErrorMessage('NO_PAYERS')).toBe(en.expenses.form.payers.errors.NO_PAYERS);
   });
 
-  it('maps every code that payer validation can throw to a string', () => {
-    const errors = en.expenses.form.payers.errors;
-    for (const code of Object.keys(errors) as (keyof typeof errors)[]) {
-      expect(payerErrorMessage(code)).toBe(errors[code]);
-    }
-    expect(() => validatePayerLines(100, [], { memberIds: [] })).toThrow();
+  it('a payer field with 0 is not a payer line', async () => {
+    const g = await seedWithDan();
+    const evaluation = evaluateExpense(draftOf(g, {}, exact(g, '60.00', '0')), ctxOf(g));
+    expect(evaluation.valid).toBe(true);
+    expect(evaluation.payers?.lines?.map((l) => l.member_id)).toEqual([g.ana]);
   });
 
   it('keeps entered amounts when the total changes and shows the difference', async () => {
@@ -219,6 +210,9 @@ describe('several payers: editing and switching back', () => {
       { member_id: g.ben, amount: 6000, base_amount: 6000 },
     ]);
     expect(enterSeveral(g.ben, 6000, 'GBP').amounts).toEqual({ [g.ben]: '60.00' });
+    // On a tie the first member in ID order stays.
+    const tie = draftOf(g, {}, exact(g, '30.00', '30.00')).payers;
+    expect(leadPayer(tie, 'GBP')).toBe([g.ana, g.ben].sort()[0]);
   });
 });
 

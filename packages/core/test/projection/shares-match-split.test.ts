@@ -177,10 +177,11 @@ describe('SHARES_MATCH_SPLIT', () => {
   });
 
   it('rejects a share for a member outside the split, and a dropped participant', () => {
+    // C's row is 0 and A and B are right, so only the extra row is wrong.
     const added = expense(900, equalSplit([A, B]), [
-      [A, 300],
-      [B, 300],
-      [C, 300],
+      [A, 450],
+      [B, 450],
+      [C, 0],
     ]);
     expect(codes(added)).toEqual(['SHARES_MATCH_SPLIT']);
     const dropped = expense(900, equalSplit([A, B, C]), [
@@ -202,6 +203,20 @@ describe('SHARES_MATCH_SPLIT', () => {
       ),
     ).toEqual([]);
     expect(codes(expense(1, split, [[A, 1]]))).toEqual(['SHARES_MATCH_SPLIT']);
+  });
+
+  it('counts a service charge in the receipt total (I14)', () => {
+    const withService = {
+      ...RECEIPT,
+      inputs: { ...RECEIPT.inputs, service: 300 },
+    } as Split;
+    expect(codes(computed(8115, withService, [A, B, C]))).toEqual([]);
+    const short = expense(7815, withService, [
+      [A, 2418],
+      [B, 3274],
+      [C, 2123],
+    ]);
+    expect(codes(short)).toEqual(['I14']);
   });
 
   it('rejects split inputs that computeShares refuses, with the split error code', () => {
@@ -322,6 +337,6 @@ describe('SHARES_MATCH_SPLIT in the fold', () => {
       [ben, 500],
     ]);
     log.add(uid(KIND.entity, 901), body('expense.created', e));
-    expect(log.state.expenses[uid(KIND.entity, 901)]).toBeDefined();
+    expect(log.state.expenses[uid(KIND.entity, 901)]?.data.shares).toEqual(e.shares);
   });
 });

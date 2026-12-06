@@ -149,6 +149,17 @@ describe('BASE_MATCHES_RATE (D11, section 4.3)', () => {
   });
 });
 
+describe('I12 in the base currency', () => {
+  it('rejects line base amounts that differ from the amounts, even when the totals agree', () => {
+    const e = expensePayload(100, A, [
+      [A, 50],
+      [B, 50],
+    ]) as ExpenseCreatedPayload;
+    expect(codes(withShareBases(e, [60, 40]), 'EUR')).toEqual(['I12']);
+    expect(codes({ ...e, base_amount: 90 }, 'EUR')).toContain('I12');
+  });
+});
+
 describe('BASE_MATCHES_RATE in the fold', () => {
   it('accepts a converted expense and rejects a tampered base amount', () => {
     const { log, ana, ben } = richGroup();

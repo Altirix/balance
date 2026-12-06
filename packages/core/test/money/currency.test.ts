@@ -1,3 +1,4 @@
+import { CURRENCIES } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   CURRENCY_EXPONENTS,
@@ -54,6 +55,11 @@ describe('currency table', () => {
 
   it('is frozen', () => {
     expect(Object.isFrozen(CURRENCY_EXPONENTS)).toBe(true);
+  });
+
+  it('has every currency the app offers, with the same minor units as the schema list', () => {
+    const offered = CURRENCIES.map((c) => [c.code, c.minorUnits]);
+    expect(offered.map(([code]) => [code, CURRENCY_EXPONENTS[code as string]])).toEqual(offered);
   });
 
   it('returns codes sorted ascending', () => {

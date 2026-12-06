@@ -12,12 +12,12 @@ import {
   type ItemPosition,
   type RowChoice,
 } from '@balance/core';
-import type { ScanDraft, ScanDraftItem, ScanWarning } from '@balance/schema';
-import { amountToInputText } from '../expenses/format';
+import type { ScanDraft, ScanWarning } from '@balance/schema';
 import type { DeviceReviewInfo } from './ocr/run';
 import type { ScanPlaces } from './places';
 import {
   reviewFromScan,
+  scanLineFields,
   type ReviewDefaults,
   type ReviewLine,
   type ReviewMerge,
@@ -180,20 +180,23 @@ export function lineEdited(session: CompareSession, state: ReviewState, rowId: s
   const row = session.result.rows.find((r) => r.id === rowId);
   if (line === undefined || row === undefined) return false;
   const item = chosenItem(row, choiceOf(session.choices, rowId));
-  return item !== null && !sameFields(fieldsOf(item, state.currency), line);
+  return item !== null && !sameFields(scanLineFields(item, state.currency), line);
 }
 
-/** The text fields of a review line for a scan item. */
-function fieldsOf(item: ScanDraftItem, currency: string) {
+/** The totals block and the tax table of `fresh` (a review of one draft) put into `state`. */
+function withTotalsOf(state: ReviewState, fresh: ReviewState): ReviewState {
   return {
-    name: item.name,
-    quantity: item.quantity > 1 ? String(item.quantity) : '',
-    price: item.line_minor === 0 ? '' : amountToInputText(item.line_minor, currency),
-    coupon:
-      item.coupon_minor === undefined || item.coupon_minor === 0
-        ? ''
-        : amountToInputText(item.coupon_minor, currency),
-    taxCode: item.tax_code ?? '',
+    ...state,
+    currency: fresh.currency,
+    tax: fresh.tax,
+    taxIncluded: fresh.taxIncluded,
+    taxGroups: fresh.taxGroups,
+    nextGroupKey: fresh.nextGroupKey,
+    printedItemCount: fresh.printedItemCount,
+    printedSavings: fresh.printedSavings,
+    service: fresh.service,
+    tip: fresh.tip,
+    total: fresh.total,
   };
 }
 
@@ -247,19 +250,9 @@ export function reviewFromSession(
     return { ...line, rowId: origin.row.id, ...(position === null ? {} : { position }) };
   });
   return {
-    ...base,
+    ...withTotalsOf(base, fresh),
     lines,
     nextKey: fresh.nextKey,
-    currency: fresh.currency,
-    tax: fresh.tax,
-    taxIncluded: fresh.taxIncluded,
-    taxGroups: fresh.taxGroups,
-    nextGroupKey: fresh.nextGroupKey,
-    printedItemCount: fresh.printedItemCount,
-    printedSavings: fresh.printedSavings,
-    service: fresh.service,
-    tip: fresh.tip,
-    total: fresh.total,
     warnings: fresh.warnings,
     scanned: true,
   };
@@ -274,7 +267,7 @@ export function applyRow(state: ReviewState, session: CompareSession, rowId: str
   if (item === null) {
     return at < 0 ? state : { ...state, lines: state.lines.filter((_, i) => i !== at) };
   }
-  const fields = fieldsOf(item, state.currency);
+  const fields = scanLineFields(item, state.currency);
   const position = rowPosition(session, row);
   if (at >= 0) {
     // The line keeps its position; a line with none takes the row's.
@@ -327,19 +320,9 @@ export function applyTotals(state: ReviewState, session: CompareSession): Review
     nextKey += 1;
   }
   return {
-    ...state,
+    ...withTotalsOf(state, fresh),
     lines,
     nextKey,
-    currency: fresh.currency,
-    tax: fresh.tax,
-    taxIncluded: fresh.taxIncluded,
-    taxGroups: fresh.taxGroups,
-    nextGroupKey: fresh.nextGroupKey,
-    printedItemCount: fresh.printedItemCount,
-    printedSavings: fresh.printedSavings,
-    service: fresh.service,
-    tip: fresh.tip,
-    total: fresh.total,
     warnings: fresh.warnings.filter((w) => w.index === undefined),
   };
 }
@@ -372,7 +355,7 @@ function totalsPrint(state: ReviewState): string {
   return JSON.stringify({ tax, taxIncluded, service, tip, total, groups });
 }
 
-function sameFields(a: ReturnType<typeof fieldsOf>, line: ReviewLine): boolean {
+function sameFields(a: ReturnType<typeof scanLineFields>, line: ReviewLine): boolean {
   return (
     a.name === line.name &&
     a.quantity === line.quantity &&
@@ -404,7 +387,7 @@ export function syncAfterEdit(
     }
     const row = next.result.rows.find((r) => r.id === line.rowId);
     const item = row === undefined ? null : chosenItem(row, choiceOf(next.choices, row.id));
-    if (item !== null && !sameFields(fieldsOf(item, after.currency), line)) {
+    if (item !== null && !sameFields(scanLineFields(item, after.currency), line)) {
       next = settle(next, line.rowId);
     }
   }

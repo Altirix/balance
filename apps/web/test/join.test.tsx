@@ -122,7 +122,7 @@ describe('join by link', () => {
     await openLink();
     renderAt('/g');
     await screen.findByRole('heading', { level: 1, name: en.screens.groupHome.title });
-    expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBeTruthy();
+    expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(log.creatorId);
   });
 
   it('"I am not listed. Add me" queues a valid member.added and selects it', async () => {

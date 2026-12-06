@@ -1,5 +1,6 @@
 import { previewLayout, type RowProfile } from '@balance/core';
 import { PREVIEW_DEFAULT_ADVANCE, PREVIEW_JPEG_QUALITY, PREVIEW_WIDTH } from './config';
+import { canvasBlob, releaseCanvas } from '../canvas';
 
 /*
  * The photos of the receipt camera in memory, and the joined preview for the member
@@ -57,14 +58,11 @@ export async function joinPreview(pieces: readonly CameraPiece[]): Promise<Blob 
     bitmaps.forEach((b, i) => {
       ctx.drawImage(b, 0, layout.tops[i] ?? 0, PREVIEW_WIDTH, heights[i] ?? 0);
     });
-    return await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', PREVIEW_JPEG_QUALITY),
-    );
+    return await canvasBlob(canvas, 'image/jpeg', PREVIEW_JPEG_QUALITY);
   } catch {
     return null;
   } finally {
     for (const b of bitmaps) b.close();
-    canvas.width = 0;
-    canvas.height = 0;
+    releaseCanvas(canvas);
   }
 }

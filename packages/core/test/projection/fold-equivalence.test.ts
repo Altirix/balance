@@ -181,10 +181,9 @@ describe('fold equals the reference fold (F2)', { timeout: 300_000 }, () => {
         const base = deepFreeze(project(events.slice(0, at)));
         const copy = structuredClone(base);
         const next = applyEvents(base, events);
-        const view = applyPending(next, events.slice(at).map(toClientEvent)).state;
+        // Any write to a frozen object throws, so a fold that changes its input fails here.
         applyPending(deepFreeze(next), events.slice(at).map(toClientEvent));
         expect(base).toEqual(copy);
-        expect(view).toBeDefined();
       }),
       fcParams(),
     );

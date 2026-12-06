@@ -144,6 +144,10 @@ describe('editing codes and groups', () => {
     expect(removed.lines.filter((l) => l.taxCode === 'Z')).toHaveLength(0);
     // The tax that no group holds is shared as before; the table still adds up to the tax.
     expect(evaluateReview(removed, ctx()).draft?.tax_groups).toHaveLength(1);
+    // Removing one of two rows with the same code leaves the code on its lines.
+    const twice = editTaxGroup(addTaxGroup(base), `g${base.nextGroupKey}`, { code: 'Z' });
+    const one = deleteTaxGroup(twice, z.key);
+    expect(one.lines.filter((l) => l.taxCode === 'Z')).toHaveLength(31);
   });
 
   it('refuses a code used twice or a rate that is not a percent', () => {

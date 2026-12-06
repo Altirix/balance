@@ -240,8 +240,9 @@ describe('the review with the pictures of a device reading', () => {
       'true',
     );
     expect(within(viewer).getByText(/paper flattened and straightened/)).toBeVisible();
-    // The read lines are outlined, and each is a button.
+    // The read lines are outlined, and each is a button inside a group a screen reader can enter.
     expect(within(viewer).getAllByTestId('receipt-viewer-line').length).toBeGreaterThanOrEqual(2);
+    expect(within(viewer).getByTestId('receipt-viewer-svg')).toHaveAttribute('role', 'group');
     await userEvent.click(within(viewer).getByRole('button', { name: p.viewer.joined }));
     expect(viewer).toHaveAttribute('data-mode', 'joined');
     await userEvent.click(within(viewer).getByRole('button', { name: p.viewer.zoomIn }));

@@ -84,7 +84,6 @@ describe('step 2, the members', () => {
     renderAt('/more/import');
     await pick('payments');
     expect(await screen.findByRole('heading', { name: s.members.title })).toBeVisible();
-    expect(s.steps.progress(2, 3)).toBeTruthy();
     expect(screen.getByText(s.steps.progress(2, 3))).toBeVisible();
     const ana = screen.getByLabelText(s.members.choiceLabel('Ana')) as HTMLSelectElement;
     const cleo = screen.getByLabelText(s.members.choiceLabel('Cleo')) as HTMLSelectElement;

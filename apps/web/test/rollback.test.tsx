@@ -69,7 +69,7 @@ async function confirmUndo(sentence: string) {
 
 describe('restore before an older change', () => {
   it('uses a clearer label and warns that later changes are removed', async () => {
-    const { log, dinner, id } = dinnerLog();
+    const { log, dinner } = dinnerLog();
     log.add({
       type: 'expense.updated',
       entity_type: 'expense',
@@ -91,7 +91,6 @@ describe('restore before an older change', () => {
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(within(dialog).getByText(u.dropsLater)).toBeVisible();
     expect(within(dialog).getByRole('button', { name: u.confirmRestoreBefore })).toBeVisible();
-    expect(id).toBeTruthy();
   });
 
   it('shows no extra line for the newest change of an item', async () => {
