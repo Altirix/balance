@@ -64,10 +64,7 @@ export function pdfPageKind(page: PdfPageFacts): PdfPageKind {
   const inches = (page.width * page.height) / (POINTS_PER_INCH * POINTS_PER_INCH);
   const dense = inches > 0 && page.chars / inches >= PDF_TEXT_MIN_DENSITY;
   if (page.chars >= PDF_TEXT_MIN_CHARS && dense) return 'text';
-  const covered = page.pictures.reduce(
-    (n, p) => n + pictureShare(p, page.width, page.height),
-    0,
-  );
+  const covered = page.pictures.reduce((n, p) => n + pictureShare(p, page.width, page.height), 0);
   if (covered >= PDF_PICTURE_MIN_SHARE) return 'picture';
   return page.chars > 0 ? 'text' : 'empty';
 }
@@ -76,7 +73,8 @@ export function pdfPageKind(page: PdfPageFacts): PdfPageKind {
 function largest(page: PdfPageFacts): PdfPagePicture | null {
   let best: PdfPagePicture | null = null;
   for (const p of page.pictures) {
-    if (best === null || Math.abs(p.width * p.height) > Math.abs(best.width * best.height)) best = p;
+    if (best === null || Math.abs(p.width * p.height) > Math.abs(best.width * best.height))
+      best = p;
   }
   return best;
 }

@@ -64,6 +64,7 @@ The [documentation index](docs/README.md) lists every document in these three pa
 
 - **Flexible splits.** Split a cost equally, by exact amounts, by percent, by weight, or by item. Shares always add up to the total.
 - **Receipt scan.** Take a photo of a receipt and check the items. Then tap names and items to say who had what. Everyone can pick their own lines on their own phone at the same time. Tax and tip are shared in proportion.
+- **Receipt PDFs and screenshots.** Got the receipt as a PDF from the shop's app? Pick the file. The app reads the PDF's own text on your phone, so the lines are exact. A long screenshot of a receipt works too.
 - **Guided receipt camera.** Scan a long receipt with the camera in the app. It outlines the paper and says when to hold still or move closer. It takes overlapping photos as you move down.
 - **Compare two readings.** Read a receipt on your phone and on the server, then see both side by side. Lines where the readers disagree are marked, and one tap takes either reading.
 - **See where each line came from.** Hold the magnifier next to a scanned line to see that spot. The expense keeps a cleaned-up picture of the receipt. It is cut at the totals, so the card slip is left out.

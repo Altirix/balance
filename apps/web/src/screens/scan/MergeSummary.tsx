@@ -32,8 +32,7 @@ export function MergeSummary({ merge, items }: MergeSummaryProps) {
         : pieces.image
           ? [p.image]
           : pieces.pictured.map((page) => p.pictured(page));
-  const ownText =
-    pieces?.kind === 'pdf' && !pieces.image && pieces.pictured.length < pieces.pages;
+  const ownText = pieces?.kind === 'pdf' && !pieces.image && pieces.pictured.length < pieces.pages;
   const notes = [
     ...how,
     ...merge.unreadable.map((u) => s.unreadable(u.photo, reasonText(u.reason))),

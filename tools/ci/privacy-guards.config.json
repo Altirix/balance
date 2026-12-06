@@ -115,7 +115,7 @@
     "_paymentHosts": "Hosts that the payment link builders may open on the device (D22). Never contacted by the server. A host in the payment config that is not here fails the test."
   },
   "builtOutputScan": {
-    "_doc": "The built web app (apps/web/dist, with the ocr/ reader files) read as text. Skipped when the folder does not exist. The allowed prefixes are the labels and dead defaults that the bundled libraries hold. The three jsdelivr defaults of the Tesseract files and the one warning link of the ONNX Runtime file are named by file. The .wasm and .onnx files are binary and not read; their text holds only operator documentation links.",
+    "_doc": "The built web app (apps/web/dist, with the ocr/ reader files and the pdfjs/ files) read as text. Skipped when the folder does not exist. The allowed prefixes are the labels and dead defaults that the bundled libraries hold. The three jsdelivr defaults of the Tesseract files and the one warning link of the ONNX Runtime file are named by file. The .wasm and .onnx files are binary and not read; their text holds only operator documentation links.",
     "path": "apps/web/dist",
     "extensions": [".js", ".mjs", ".css", ".html", ".svg", ".json", ".webmanifest"],
     "allowedPrefixes": [
@@ -138,6 +138,44 @@
         "prefix": "https://web.dev/cross-origin-isolation-guide/",
         "onlyIn": ["apps/web/dist/ocr/ppocrv4-en-1-ort1.31.1/ort.wasm.bundle.min.mjs"],
         "reason": "Text of an ONNX Runtime Web console warning (threads need cross-origin isolation). Never fetched. The runtime has no CDN default: the worker gives it its WebAssembly bytes and same origin paths (D33)."
+      },
+      {
+        "prefix": "http://www.xfa.org/schema/",
+        "onlyIn": ["apps/web/dist/assets/pdf.worker-*.js"],
+        "reason": "XFA namespace names in the PDF library's worker (02 Architecture 13.6). Labels, not requests. The app turns XFA forms off."
+      },
+      {
+        "prefix": "http://ns.adobe.com/xdp/",
+        "onlyIn": ["apps/web/dist/assets/pdf.worker-*.js"],
+        "reason": "XDP namespace name in the PDF library's worker. A label, not a request."
+      },
+      {
+        "prefix": "http://ns.adobe.com/xfdf/",
+        "onlyIn": ["apps/web/dist/assets/pdf.worker-*.js"],
+        "reason": "XFDF namespace name in the PDF library's worker. A label, not a request."
+      },
+      {
+        "prefix": "http://ns.adobe.com/xmpmeta/",
+        "onlyIn": ["apps/web/dist/assets/pdf.worker-*.js"],
+        "reason": "XMP namespace name in the PDF library's worker. A label, not a request."
+      },
+      {
+        "prefix": "http://${e}",
+        "exact": true,
+        "onlyIn": ["apps/web/dist/assets/pdfjs-*.js", "apps/web/dist/assets/pdf.worker-*.js"],
+        "reason": "The PDF library adds a scheme to a link text that starts with www. Links in a PDF are never opened: the app draws pages on a canvas only."
+      },
+      {
+        "prefix": "http://example.com",
+        "exact": true,
+        "onlyIn": ["apps/web/dist/assets/pdfjs-*.js"],
+        "reason": "Base of a URL parse in the PDF library. Never contacted."
+      },
+      {
+        "prefix": "https://foo.bar",
+        "exact": true,
+        "onlyIn": ["apps/web/dist/assets/pdfjs-*.js"],
+        "reason": "Base of a URL parse in the PDF library. Never contacted."
       },
       {
         "prefix": "http://www.w3.org/",

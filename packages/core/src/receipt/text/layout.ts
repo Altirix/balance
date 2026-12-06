@@ -2,7 +2,7 @@ import { MAX_MINOR_AMOUNT, SCAN_MAX_ITEMS } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
 import { ReceiptError } from '../errors';
 import { matchKeyword, prepareLocale, wordMatches, type PreparedLocale } from './analyze';
-import { isRateWord, parseAmountWord } from './amount';
+import { isRateWord, joinSplitDecimals, parseAmountWord } from './amount';
 import { cleanName } from './clean';
 import type { ReceiptLayoutWords } from './locale';
 import { localeTable } from './locale';
@@ -374,7 +374,7 @@ type LayoutRow =
   | { readonly t: 'excl'; readonly minor: number }
   | { readonly t: 'tax'; readonly minor: number }
   | { readonly t: 'payment'; readonly minor: number }
-  | { readonly t: 'count'; readonly count: number }
+  | { readonly t: 'count'; readonly count: number | null }
   | { readonly t: 'savings'; readonly minor: number; readonly coupons: number | null };
 
 /** Reads a percent word ("20.00%", "0%") as basis points. */
@@ -430,7 +430,8 @@ function weightRow(words: readonly string[]): boolean {
     if (w === '@') at = true;
     for (const unit of WEIGHT_UNITS) {
       if (w.endsWith(`/${unit}`)) at = true;
-      const glued = w.length > unit.length && w.endsWith(unit) && numberish(w.slice(0, -unit.length));
+      const glued =
+        w.length > unit.length && w.endsWith(unit) && numberish(w.slice(0, -unit.length));
       if (glued || (w === unit && numberish(words[i - 1] ?? ''))) weight = true;
     }
   }
@@ -531,7 +532,7 @@ function countIn(words: readonly string[]): number | null {
 export function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
   if (text.trim() === '') return { t: 'skip' };
   const marks = layout.base.table.decimalMarks;
-  const words = splitWords(text);
+  const words = joinSplitDecimals(splitWords(text), exponent);
   const folded = foldWords(text);
   if (hasPhrase(folded, layout.paymentBlock) || masked(text)) return { t: 'block' };
   // A weight row under its item: the weight and the price per kilogram are no line (D7).
@@ -541,8 +542,8 @@ export function readLayoutRow(text: string, exponent: number, layout: PreparedLa
 
   // Count and savings rows first: their numbers are not item amounts.
   if (hasPhrase(folded, layout.itemCount)) {
-    const n = countIn(words);
-    return n === null ? { t: 'skip' } : { t: 'count', count: n };
+    // An unread number still marks the row, so the totals block reaches past it.
+    return { t: 'count', count: countIn(words) };
   }
   if (hasPhrase(folded, layout.savings)) {
     let amount: number | null = null;
@@ -802,8 +803,12 @@ function codedLabel(
       break;
     }
   }
-  // D4: a table row, `Bananas 2 0.50 [0%] 1.00`: a bare count right before the unit price.
-  if (!quantitySeen && unitAt > numberAt + 1 && line !== null) {
+  // D4: a table row, `Bananas 2 0.50 [0%] 1.00`: a bare count right before the unit price. It
+  // wins over a count read earlier in the name (`Screws 4x40 2 3.45 6.90`) that does not give
+  // the line.
+  const unread =
+    !quantitySeen || (unit !== null && line !== null && quantity * unit !== Math.abs(line));
+  if (unread && unitAt > numberAt + 1 && line !== null) {
     const count = Number(words[unitAt - 1] ?? '');
     const word = words[unitAt - 1] ?? '';
     const isCount = word.length >= 1 && word.length <= 2 && [...word].every((ch) => isDigit(ch));
@@ -981,6 +986,7 @@ export function readReceiptLayout(
         if (read.minor > 0) totals.paymentMinor = read.minor;
         break;
       case 'count':
+        if (read.count === null) break;
         hasEnd = true;
         closed = true;
         totals.itemsSold = read.count;

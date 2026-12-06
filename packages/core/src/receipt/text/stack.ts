@@ -109,10 +109,14 @@ export function stackReceiptPages(
     previous = end === undefined ? null : { page: id, line: end };
   });
   const totals = stackTotals(pages);
-  const result = checkReceiptLayout(linkLayoutCoupons(lines), totals, { currency: options.currency });
+  const result = checkReceiptLayout(linkLayoutCoupons(lines), totals, {
+    currency: options.currency,
+  });
   const order = pages.map((_, i) => i);
   const shapes = pages.flatMap((p, i) =>
-    p.aspect !== undefined && p.aspect !== null && p.aspect > 0 ? [{ page: i, aspect: p.aspect }] : [],
+    p.aspect !== undefined && p.aspect !== null && p.aspect > 0
+      ? [{ page: i, aspect: p.aspect }]
+      : [],
   );
   const placements = stackStrips(shapes);
   let totalsEnd: PagePoint | null = null;

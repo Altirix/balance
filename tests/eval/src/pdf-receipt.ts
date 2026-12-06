@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+// The app modules below name browser types; this script runs them in Node with a browser page.
 /*
  * Reads a receipt PDF or a long screenshot on this computer with the app's own code path
  * (02 Architecture 13.6): `planPicked`'s steps (`readPdf` with pdf.js, `tallPictureStrips`),
@@ -31,16 +33,32 @@ import {
   type GreyImage,
   type OcrPage,
 } from '@balance/core';
-import { pdfjsDocument, type PdfjsDocument, type PdfjsOps } from '../../../apps/web/src/features/scan/pdf/adapter';
-import { DIGITAL_READ_WIDTH } from '../../../apps/web/src/features/scan/pdf/constants';
-import { readPdf, type PdfPiece } from '../../../apps/web/src/features/scan/pdf/read';
-import { stripFiles, tallPictureStrips, type RgbaPicture } from '../../../apps/web/src/features/scan/pdf/tall';
-import type { OcrEngine } from '../../../apps/web/src/features/scan/ocr/engine';
-import { readPhoto, type DecodedPixels } from '../../../apps/web/src/features/scan/stitch/read-page';
-import type { PhotoRead } from '../../../apps/web/src/features/scan/stitch/photos';
-import { assembleStitch, type StitchPieces } from '../../../apps/web/src/features/scan/stitch/run';
+import {
+  assembleStitch,
+  DIGITAL_READ_WIDTH,
+  pdfjsDocument,
+  readPdf,
+  readPhoto,
+  stripFiles,
+  tallPictureStrips,
+  type DecodedPixels,
+  type OcrEngine,
+  type PdfjsDocument,
+  type PdfjsOps,
+  type PdfPiece,
+  type PhotoRead,
+  type RgbaPicture,
+  type StitchPieces,
+} from '../../../apps/web/src/features/scan/pdf/eval-entry';
 import { createReader, loadRuntime, MODELS, type PaddleReader } from './paddle-engine';
 import { decode, load, ROOT, type Browser } from './receipt-photos';
+
+declare global {
+  // The app's settings read Vite's `import.meta.env`; `src/vite-env.mjs` gives them an empty one.
+  interface ImportMeta {
+    readonly env: Readonly<Record<string, string | boolean | undefined>>;
+  }
+}
 
 const EVAL_ROOT = join(ROOT, 'tests/eval');
 
@@ -157,14 +175,23 @@ function report(
   const sum = lines + service + tax + draft.tip_minor - draft.discount_minor;
   console.log(
     `items ${draft.items.length}, lines ${money(lines)}, service ${money(service)}, discount ${money(draft.discount_minor)}, tax ${money(draft.tax_minor)}${draft.tax_included === true ? ' (included)' : ''}, sum ${money(sum)}, printed total ${money(draft.total_minor)}${
-      draft.total_minor === null ? '' : sum === draft.total_minor ? ' (matches)' : ` (off by ${money(sum - draft.total_minor)})`
+      draft.total_minor === null
+        ? ''
+        : sum === draft.total_minor
+          ? ' (matches)'
+          : ` (off by ${money(sum - draft.total_minor)})`
     }`,
   );
   if ((draft.tax_groups ?? []).length > 0) {
-    console.log(`tax groups ${(draft.tax_groups ?? []).map((g) => `${g.code} ${g.rate}% ${money(g.net_minor)}/${money(g.tax_minor)}`).join(', ')}`);
+    console.log(
+      `tax groups ${(draft.tax_groups ?? []).map((g) => `${g.code} ${g.rate}% ${money(g.net_minor)}/${money(g.tax_minor)}`).join(', ')}`,
+    );
   }
-  if (draft.savings_minor !== null && draft.savings_minor !== undefined) console.log(`savings ${money(draft.savings_minor)}`);
-  console.log(`warnings: ${done.warnings.map((w) => w.code).join(', ') || 'none'}; notes: ${done.merge.messages.length}`);
+  if (draft.savings_minor !== null && draft.savings_minor !== undefined)
+    console.log(`savings ${money(draft.savings_minor)}`);
+  console.log(
+    `warnings: ${done.warnings.map((w) => w.code).join(', ') || 'none'}; notes: ${done.merge.messages.length}`,
+  );
 }
 
 async function main(): Promise<void> {
@@ -180,7 +207,8 @@ async function main(): Promise<void> {
   const aspect = aspectText === null ? undefined : Number(aspectText);
   const ort = loadRuntime('node', EVAL_ROOT);
   const spec = MODELS.find((m) => m.id === 'v4-en-fp16');
-  const reader = ort === null || spec === undefined ? null : await createReader(ort, spec, EVAL_ROOT);
+  const reader =
+    ort === null || spec === undefined ? null : await createReader(ort, spec, EVAL_ROOT);
   if (reader === null) {
     console.log('skipped: onnxruntime-node or the reader models are not installed');
     return;
@@ -194,7 +222,11 @@ async function main(): Promise<void> {
       OPS: PdfjsOps;
     };
     const out = await readPdf(
-      { file: new File([bytes], 'receipt.pdf', { type: 'application/pdf' }), currency: 'GBP', signal: new AbortController().signal },
+      {
+        file: new File([bytes], 'receipt.pdf', { type: 'application/pdf' }),
+        currency: 'GBP',
+        signal: new AbortController().signal,
+      },
       {
         open: async (data) =>
           pdfjsDocument(
@@ -226,7 +258,10 @@ async function main(): Promise<void> {
     return;
   }
 
-  const playwright = load<{ chromium: { launch(): Promise<Browser> } }>('tests/e2e', '@playwright/test');
+  const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
+    'tests/e2e',
+    '@playwright/test',
+  );
   if (playwright === null) {
     console.log('skipped: Playwright (tests/e2e) is not installed');
     return;
@@ -234,7 +269,11 @@ async function main(): Promise<void> {
   const browser = await playwright.chromium.launch();
   try {
     const picture = await decode(browser, bytes);
-    const rgba = new Uint8ClampedArray(picture.rgba.buffer, picture.rgba.byteOffset, picture.rgba.length);
+    const rgba = new Uint8ClampedArray(
+      picture.rgba.buffer,
+      picture.rgba.byteOffset,
+      picture.rgba.length,
+    );
     const whole: RgbaPicture = { rgba, width: picture.width, height: picture.height };
     if (args.includes('--before')) {
       // The earlier path: the whole picture made to fit 2048 pixels, the paper preparation, one
@@ -248,15 +287,37 @@ async function main(): Promise<void> {
       const page = await engine.recognize(keep(image), { signal: new AbortController().signal });
       const sized = { ...page, width: image.width, height: image.height };
       const layout = readReceiptLayout(sized, { currency: 'GBP', locale: 'en' }, 0);
-      report('before (whole, 2048, paper preparation)', [{ read: { kind: 'ok', ocr: sized, layout } }], null, quiet);
+      report(
+        'before (whole, 2048, paper preparation)',
+        [{ read: { kind: 'ok', ocr: sized, layout } }],
+        null,
+        quiet,
+      );
       return;
     }
     const strips = tallPictureStrips(whole, false, aspect);
-    const files = strips === null ? [new File([keep(whole)], 'photo.png', { type: 'image/png' })] : await stripFiles(whole, strips, { encode: (px, w, h) => Promise.resolve(keep({ rgba: px, width: w, height: h })) }, 'shot');
+    const files =
+      strips === null
+        ? [new File([keep(whole)], 'photo.png', { type: 'image/png' })]
+        : await stripFiles(
+            whole,
+            strips,
+            { encode: (px, w, h) => Promise.resolve(keep({ rgba: px, width: w, height: h })) },
+            'shot',
+          );
     const pieces: StitchPieces | null =
       strips === null ? null : { review: { kind: 'screenshot', strips: strips.length } };
-    console.log(`picture ${whole.width}x${whole.height}, strips ${strips === null ? 'none' : strips.map((s) => s.y1 - s.y0).join('/')}`);
-    await readParts(`after, read width ${width}`, (files ?? []).map((file) => ({ file, read: null })), pieces, engine, width, quiet);
+    console.log(
+      `picture ${whole.width}x${whole.height}, strips ${strips === null ? 'none' : strips.map((s) => s.y1 - s.y0).join('/')}`,
+    );
+    await readParts(
+      `after, read width ${width}`,
+      (files ?? []).map((file) => ({ file, read: null })),
+      pieces,
+      engine,
+      width,
+      quiet,
+    );
   } finally {
     await browser.close();
   }

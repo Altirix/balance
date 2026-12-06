@@ -76,7 +76,9 @@ export function digitalGrey(
   for (let p = 0, i = 0; p < data.length; p += 1, i += 4) {
     const a = (rgba[i + 3] ?? 255) / 255;
     const v =
-      ((rgba[i] ?? 0) * WEIGHTS[0] + (rgba[i + 1] ?? 0) * WEIGHTS[1] + (rgba[i + 2] ?? 0) * WEIGHTS[2]) /
+      ((rgba[i] ?? 0) * WEIGHTS[0] +
+        (rgba[i + 1] ?? 0) * WEIGHTS[1] +
+        (rgba[i + 2] ?? 0) * WEIGHTS[2]) /
       1000;
     data[p] = Math.round(v * a + 255 * (1 - a));
   }

@@ -4,7 +4,11 @@ import { join, relative, resolve } from 'node:path';
 /** One allowed start of an http:// or https:// text. */
 export interface AllowedPrefix {
   prefix: string;
-  /** When set, the prefix is allowed only in these files (relative to the repository root). */
+  /**
+   * When set, the prefix is allowed only in these files (relative to the repository root). A `*`
+   * stands for any characters but a slash: the content hash of a built file
+   * (`apps/web/dist/assets/pdfjs-*.js`).
+   */
   onlyIn?: string[];
   /** When true, the text must be the prefix and nothing more (a bare scheme in a message). */
   exact?: boolean;
@@ -153,9 +157,18 @@ const RELATIVE_URL = /(?<=['"`(=,])\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s'"`)<>\\]*
 const JOINED_SCHEME = /['"`](?:https?|wss?):['"`]\s*\+/g;
 
 /** Every http(s)://, ws(s)://, `//host`, or joined scheme text in `text` that no allowed prefix covers. */
+/** True when `file` is `pattern`, where a `*` in the pattern is any run of characters but `/`. */
+export function fileMatches(pattern: string, file: string): boolean {
+  if (!pattern.includes('*')) return pattern === file;
+  const parts = pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${parts.join('[^/]*')}$`).test(file);
+}
+
 export function scanOrigins(text: string, file: string, allowed: AllowedPrefix[]): OriginFinding[] {
   const findings: OriginFinding[] = [];
-  const prefixes = allowed.filter((a) => a.onlyIn === undefined || a.onlyIn.includes(file));
+  const prefixes = allowed.filter(
+    (a) => a.onlyIn === undefined || a.onlyIn.some((pattern) => fileMatches(pattern, file)),
+  );
   text.split(/\r?\n/).forEach((lineText, i) => {
     for (const pattern of [SCHEME_URL, RELATIVE_URL, JOINED_SCHEME]) {
       for (const m of lineText.matchAll(pattern)) {

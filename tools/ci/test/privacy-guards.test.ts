@@ -9,6 +9,7 @@ import {
   scanBuiltOutput,
   disallowedCspSources,
   fieldWords,
+  fileMatches,
   matchesDeniedName,
   paymentHostsIn,
   scanManifests,
@@ -174,6 +175,24 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
     const file = ort[0]?.onlyIn?.[0] ?? '';
     expect(scanOrigins(text, file, allowed)).toEqual([]);
     expect(scanOrigins(text, 'apps/web/dist/assets/paddle.worker.js', allowed)).toHaveLength(1);
+  });
+
+  it('allows the namespace names of the PDF library in its two built files only', async () => {
+    const { builtOutputScan } = await privacyConfig();
+    const allowed = builtOutputScan?.allowedPrefixes ?? [];
+    const text = "n='http://www.xfa.org/schema/xfa-data/';b=new URL(e,'https://foo.bar')";
+    expect(scanOrigins(text, 'apps/web/dist/assets/pdf.worker-D1ZGPCaH.js', allowed)).toHaveLength(
+      1,
+    );
+    expect(scanOrigins(text, 'apps/web/dist/assets/pdfjs-B6WRkujM.js', allowed)).toHaveLength(1);
+    expect(scanOrigins(text, 'apps/web/dist/assets/index-B6WRkujM.js', allowed)).toHaveLength(2);
+    // A `*` never crosses a folder, and an exact entry allows no longer address.
+    expect(
+      fileMatches('apps/web/dist/assets/pdfjs-*.js', 'apps/web/dist/assets/pdfjs-a/b.js'),
+    ).toBe(false);
+    expect(
+      scanOrigins("u='https://foo.bar.example/x'", 'apps/web/dist/assets/pdfjs-x.js', allowed),
+    ).toHaveLength(1);
   });
 
   it('flags ws and wss addresses, a protocol relative host, and a scheme joined to a host', () => {

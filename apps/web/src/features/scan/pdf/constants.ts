@@ -37,7 +37,7 @@ export const PDF_PICTURE_STRIP_ASPECT = 2;
 export const TALL_PICTURE_ASPECT = 2.2;
 
 /** Most height over width of one strip of a tall picture. */
-export const TALL_STRIP_ASPECT = 1.2;
+export const TALL_STRIP_ASPECT = 1;
 
 /** Most strips of one tall picture; a longer one is read in fewer, taller strips. */
 export const TALL_MAX_STRIPS = 24;
@@ -46,7 +46,7 @@ export const TALL_MAX_STRIPS = 24;
  * Width a digital picture (screenshot, PDF picture) is scaled to before the reader reads it, in
  * pixels. Small print is made larger; measured in the eval package (`pdf-receipt`).
  */
-export const DIGITAL_READ_WIDTH = 1200;
+export const DIGITAL_READ_WIDTH = 1480;
 
 /** Version of pdf.js. The build stops when the package is another version. */
 export const PDF_VERSION = '6.5.438';

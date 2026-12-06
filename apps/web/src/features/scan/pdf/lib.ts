@@ -1,5 +1,11 @@
 import { canvasPng, rgbaPng, releaseCanvas } from '../canvas';
-import { pdfjsDocument, type PdfjsDocument, type PdfjsOps, type PdfjsPage, type PdfjsViewport } from './adapter';
+import {
+  pdfjsDocument,
+  type PdfjsDocument,
+  type PdfjsOps,
+  type PdfjsPage,
+  type PdfjsViewport,
+} from './adapter';
 import { PDF_ASSET_BASE } from './constants';
 import { PdfReadError, type PdfDeps, type PdfDocument } from './read';
 
@@ -52,9 +58,11 @@ async function renderStrip(
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(height));
   try {
-    const task = (page as unknown as {
-      render(params: Record<string, unknown>): { promise: Promise<void> };
-    }).render({
+    const task = (
+      page as unknown as {
+        render(params: Record<string, unknown>): { promise: Promise<void> };
+      }
+    ).render({
       canvas,
       viewport,
       // Moves the strip to the top of the canvas.

@@ -656,6 +656,54 @@ The kept crop runs over the joined strips:
 
 ---
 
+### 3.13 PDF receipts, screenshots and digital layouts
+
+Some shops send the receipt as a PDF or show it in their app. The scan reads these too ([02 Architecture](02-architecture.md) section 13.6). Code: `packages/core/src/receipt/text/pdf-text.ts`, `pdf-plan.ts`, `digital.ts` and `stack.ts`, and `apps/web/src/features/scan/pdf/`. Tests: `text-digital.test.ts` (core) and `scan-pdf.test.ts` (web).
+
+**From the text layer to rows** (`ocrPageFromTextItems`). The PDF library gives positioned text items. Each has a string, a matrix and a width.
+
+| Step | Rule |
+|---|---|
+| Place | The item's matrix times the view matrix of the rendering gives its baseline, its direction and its size in pixels. |
+| Direction | The main direction is the one with the most characters. Items more than 20 degrees off it are left out (a stamp, a margin note). A page whose text runs sideways or upside down is turned by quarter turns first (`textRotation`). |
+| Lines | Items whose baselines are within 0.4 of the smaller font size are one line. Their runs are sorted left to right, whatever their order in the file. So right to left text reads in its visual order, as on paper. |
+| Spaces | The letter gap is the median gap between single glyphs, when there are 3 or more. Else it is 0.12 of the size. A gap wider than the letter gap plus 0.12 of the size is a space. So a word split into glyphs joins again. |
+| Columns | A gap of 1.6 font sizes or more starts a new cell. Each cell is one OCR line with its box. The layout reader rebuilds rows from the boxes, as for a photo. |
+| Text | Ligatures (fi, fl, ffi and the like) become their letters. Soft hyphens, zero width characters and byte order marks are dropped. No-break spaces and tabs become spaces. |
+| Confidence | 100. The engine is `pdf-text`. |
+
+**How each page is read** (`pdfPageKind`).
+
+| Page | Rule |
+|---|---|
+| Text | At least 20 characters and 0.5 characters per square inch. Read from its text layer. |
+| Picture | Less text, and pictures that cover at least a quarter of the page. Rendered and read by the device reader, like a photo. A scan is already flat, so no paper edges are looked for. Grain on a full page scan could pass for an edge. The light is evened out and the contrast stretched. |
+| Empty | Neither. Skipped. A PDF with no page to read is "nothing readable". |
+| Slid picture | Every page has little text and draws the same tall picture (same pixels, same size, at least 1.5 page heights), each at another height (`paginatedImage`). The picture is read once, whole, as a long screenshot. |
+
+**Digital pictures** (`looksDigital`). A screenshot or a PDF picture has no paper to find. It is told by its pixels, on a grid of at most 60,000 samples. At least 45 percent are white (253 to 255 in each channel) or transparent. At most 3 percent are nearly white (235 to 252). A camera photo fails: noise and shade spread its white paper over many values. A dark mode screen fails too, and keeps the photo path. Only a PNG is judged on its own pixels. A JPEG or WebP goes the photo path. A digital picture is made grey, transparent pixels on white, and scaled to 1480 pixels wide (`DIGITAL_READ_WIDTH`). Small print is made larger. There is no straightening, no pen removal and no row levelling.
+
+**Tall pictures and tall pages.** Some digital pictures are more than 2.2 widths tall. They are cut into strips of at most 1 width (`tallPictureStrips`). Each cut is in the middle of the blank band nearest the strip's end. So no printed row is cut (`blankStrips`, `gapStrips`). A row is blank when its grey values spread by 10 or less. A strip is cut at the limit only when its lower half has no blank row. A tall PDF page is rendered in strips cut between its line boxes (`boxStrips`). Each strip is at most 2 widths tall and 4.2 million pixels.
+
+**Joining.** Pages and strips never show the same line twice, so there is no overlap search. Their lines are joined into one page (`joinPieces` in the app). Each part is scaled to the width of the first and put below the one before. The receipt is read once from that page. So a tax table or a discount that a break cuts keeps its context. Two equal lines one after the other stay two lines. Each place found is given back to the part it is on, for the viewer and the peek. `stackReceiptPages` in core joins layout pages the same way. It also repairs one row cut by a break. A line may sit in the bottom 4 percent of one page and the top 4 percent of the next. If the two read alike, it is kept once. Pages read from their own text are never repaired.
+
+**Rules for digital layouts.** These rules are in the text parser and the coded layout reader. Every till paper fixture still passes.
+
+| Rule | What it does |
+|---|---|
+| D1 | A total closes the item list only when items were read before it. A delivery order prints its total at the top, so the list starts after it. |
+| D2 | Fees map to service: delivery fee, delivery charge, marketplace fee, booking fee, small order fee, platform fee, packaging fee. They are shared like a service charge. |
+| D3 | Rows named promotion, promotions or price cut are discounts. A negative one right under an item is that item's discount. Anywhere else it is a receipt level discount. A currency sign on an amount (`£1.20`) is part of the amount. |
+| D4 | Table columns: description, quantity, unit price, a VAT rate or code, total. A count and a unit price before the line amount are read as such only when the count times the unit price is the line. That reading wins over a size in the name (`4x40`). A rate column right before the amount is no count. |
+| D5 | A receipt with no items but a printed total (a ride, a ticket) gives one item named from the total's label, at the total. |
+| D6 | "Total discount" and "Total discounts" are savings, like "Total savings". The savings are checked against the discounts. |
+| D7 | A weight row (`0.438 kg @ £15.99/kg`) with no amount at its end is not an item. |
+| D8 | A tax table with spaced rates (`A 0 % 13.91 0.00`) is read. A line whose code letter is in that table counts as a coded row. When the table's sales add up to the total, tax is included. A total before tax equal to the total, with tax, is dropped. |
+| D9 | A number of up to 3 digits that ends a name right before the amount is part of the name (`Tomatoes 400`). A longer one is a product code and is dropped. A discount row's percent is never a count. |
+| D10 | The reader can set a gap inside a number of a screenshot (`1.5 8`). A one decimal number followed by one digit is joined (`1.58`). This is done only at the end of a row, and only when the row has no other amount. Elsewhere the gap may part two columns. |
+
+A total printed twice (at the top and on the payment line) counts once. Numbers that are not money (distances, times, dates) have no currency form and are not amounts.
+
 ### 3.14 Joining the photos of a long receipt
 
 A long receipt is read from several photos. `mergeReceiptPages` in core joins their lines into one list. Code: `packages/core/src/receipt/text/merge.ts` and `align.ts`. Tests: `merge.test.ts` and `merge-simulation.test.ts`.

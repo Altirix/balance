@@ -23,7 +23,7 @@ That is all you need. The rest of this guide explains each step and the other fe
 | [2. Add an expense](#2-add-an-expense) | Amount, description, who paid, date, category |
 | [3. Choose how to split](#3-choose-how-to-split) | Equal, Exact, Percent, Weight, Item, presets |
 | [4. Several payers and refunds](#4-several-payers-and-refunds) | When more than one person paid, or money came back |
-| [5. Scan a receipt](#5-scan-a-receipt) | Photos or the camera, check the lines, compare two readers |
+| [5. Scan a receipt](#5-scan-a-receipt) | Photos, a PDF or the camera, check the lines, compare two readers |
 | [6. Say who had what](#6-say-who-had-what) | Assign receipt items to people |
 | [7. Balances and settling up](#7-balances-and-settling-up) | Suggested payments, pay links, mark as paid |
 | [8. Members](#8-members) | Add people, move out, move back in |
@@ -140,13 +140,21 @@ To scan a receipt:
 1. Tap **"Add expense"**, then **"Scan receipt"** at the top.
 2. Choose one way to get the photos:
    - **"Take a photo"** opens your camera for one photo.
-   - **"Choose a photo"** picks photos you already took. You can choose several for a long receipt.
+   - **"Photo or PDF"** picks photos you already took, or one PDF or screenshot of the receipt. You can choose several photos for a long receipt.
    - **"Scan with camera"** guides you down a long receipt. See below.
 3. Wait while the app reads the receipt. Keep the screen open.
 4. Check every line on the "Check the receipt" screen. Fix what is wrong.
 5. Tap **"Save and choose who had what"**.
 
 If the scan does not work, tap **"Enter the items by hand"**.
+
+### A receipt as a PDF or a screenshot
+
+Got the receipt as a PDF from the shop's app? Pick the file with **"Photo or PDF"**. The app reads the PDF's own text, so the lines are exact. It still shows them for you to check. A page that is only a picture of a receipt is read like a photo, and the review says so.
+
+A long screenshot of a receipt in a shop's app works too. Pick it on its own. The app cuts it into parts and reads them in order.
+
+The PDF stays on your phone. Pick one PDF at a time, and not together with photos. A PDF can have up to 12 pages and 10 MB. A PDF with a password cannot be read.
 
 ### Where the receipt is read
 

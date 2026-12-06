@@ -61,7 +61,9 @@ export async function planPicked(
         nextId: out.pieces.length + 1,
       },
       pieces: { review: out.review },
-      prepared: out.pieces.flatMap((p) => (p.prepared === null ? [] : [[p.file, p.prepared] as const])),
+      prepared: out.pieces.flatMap((p) =>
+        p.prepared === null ? [] : [[p.file, p.prepared] as const],
+      ),
     };
   }
   const [only] = files;
