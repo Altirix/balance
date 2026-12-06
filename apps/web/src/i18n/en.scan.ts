@@ -1,7 +1,9 @@
 import type { ScanWarningCode } from '@balance/schema';
+import { compare } from './en.scan-compare';
 
 /** Strings of the receipt scan (F14). Merged into `en` as `scan`. */
 export const scan = {
+  compare,
   entry: {
     button: 'Scan receipt',
     hint: 'Take a photo and we read the items for you.',

@@ -16,6 +16,7 @@ export {
   type PreparedReceiptImage,
 } from './image';
 export {
+  PADDLE_READING,
   RECEIPT_READINGS,
   STRAIGHT_PAPER_WIDTH,
   prepareReceiptImage,

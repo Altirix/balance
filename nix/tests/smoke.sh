@@ -104,10 +104,10 @@ fi
 
 if command -v balance-admin >/dev/null; then
   step "balance-admin groups create, then a join through the API"
-  out=$(GROUP_CREATION=$groupCreation balance-admin groups create --name 'Smoke test' --currency EUR \
+  created=$(GROUP_CREATION=$groupCreation balance-admin groups create --name 'Smoke test' --currency EUR \
     --member Alice --member Bob --base-url http://localhost:18080)
-  echo "$out" | sed 's/t=[^&]*/t=<token>/'
-  link=$(grep -o 'http://localhost:18080/g#[^ ]*' <<<"$out")
+  echo "${created//t=*&/t=<token>&}"
+  link=$(grep -o 'http://localhost:18080/g#[^ ]*' <<<"$created")
   fragment=${link#*#}
   token=$(tr '&' '\n' <<<"$fragment" | sed -n 's/^t=//p')
   group=$(tr '&' '\n' <<<"$fragment" | sed -n 's/^g=//p')
