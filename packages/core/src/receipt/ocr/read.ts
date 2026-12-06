@@ -196,7 +196,8 @@ export async function readOcrBoxes(
       for (const t of Object.values(recOut)) t.dispose?.();
     }
     hooks.onProgress?.(
-      DETECTOR_SHARE + ((1 - DETECTOR_SHARE) * Math.min(order.length, s + batchSize)) / order.length,
+      DETECTOR_SHARE +
+        ((1 - DETECTOR_SHARE) * Math.min(order.length, s + batchSize)) / order.length,
     );
   }
   hooks.onProgress?.(1);

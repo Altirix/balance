@@ -90,7 +90,11 @@ export function paddleSourceFiles(): Record<string, string> {
       `onnxruntime-web is ${version} but PADDLE_RUNTIME_VERSION is ${PADDLE_RUNTIME_VERSION}. Change the constant and the pins in paddle-constants.ts.`,
     );
   }
-  const modelDir = join(dirname(fileURLToPath(import.meta.url)), 'ocr-models', PADDLE_MODEL_REVISION);
+  const modelDir = join(
+    dirname(fileURLToPath(import.meta.url)),
+    'ocr-models',
+    PADDLE_MODEL_REVISION,
+  );
   const sources = {
     [PADDLE_FILES.runtime.file]: join(ortDir, 'dist', 'ort.wasm.bundle.min.mjs'),
     [PADDLE_FILES.wasm.file]: join(ortDir, 'dist', 'ort-wasm-simd-threaded.wasm'),
@@ -106,7 +110,10 @@ function packageDir(name: string): string {
   let dir = dirname(require.resolve(name));
   for (;;) {
     const file = join(dir, 'package.json');
-    if (existsSync(file) && (JSON.parse(readFileSync(file, 'utf8')) as { name?: string }).name === name)
+    if (
+      existsSync(file) &&
+      (JSON.parse(readFileSync(file, 'utf8')) as { name?: string }).name === name
+    )
       return dir;
     const up = dirname(dir);
     if (up === dir) throw new Error(`${name} is not installed`);

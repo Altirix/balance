@@ -204,7 +204,6 @@ describe('the adapter to the layout reader', () => {
   });
 });
 
-
 describe('readOcrBoxes', () => {
   // A fake detector that marks one text region, and a fake recogniser that reads "A1" in each
   // strip. Both count their runs and the disposed outputs.

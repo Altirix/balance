@@ -83,4 +83,3 @@ export function toOcrPage(boxes: readonly ReadBox[], grouping: OcrGrouping = 'ro
   }
   return { lines };
 }
-

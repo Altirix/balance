@@ -143,4 +143,3 @@ export function detectorTensor(pic: OcrPicture, w: number, h: number): Float32Ar
   }
   return out;
 }
-

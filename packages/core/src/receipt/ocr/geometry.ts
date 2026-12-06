@@ -163,4 +163,3 @@ export function axisBox(box: RotatedBox): OcrBox {
     y1: Math.max(...c.map((p) => p.y)),
   };
 }
-

@@ -31,6 +31,7 @@ COPY apps/worker/package.json apps/worker/
 COPY packages/core/package.json packages/core/
 COPY packages/schema/package.json packages/schema/
 COPY tests/e2e/package.json tests/e2e/
+COPY tests/eval/package.json tests/eval/
 COPY tools/ci/package.json tools/ci/
 COPY tools/docs/package.json tools/docs/
 

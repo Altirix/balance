@@ -120,4 +120,4 @@ export const OCR_CHECK_LINES_MAX = 8;
 export const OCR_CHECK_LINE_CHARS = 60;
 
 /** Text of an engine error that means the device ran out of memory. */
-export const OCR_MEMORY_ERROR = /memory|oom|out of bounds|allocation|rangeerror/i;
+export const OCR_MEMORY_ERROR = /memory|oom|out of bounds|allocat|rangeerror/i;
