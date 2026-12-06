@@ -137,16 +137,19 @@ describe('openGroupStream', () => {
 describe('service worker and the stream', () => {
   it('caches only the on-device readers at runtime, and its navigation fallback never covers the API', () => {
     const workbox = pwaOptions.workbox ?? {};
-    // The runtime routes are the reader files of the two readers (D33). No API response and no
-    // stream is cached.
+    // The runtime routes are the reader files of the two readers (D33) and the PDF reader's
+    // files (13.6). No API response and no stream is cached.
     const patterns = (workbox.runtimeCaching ?? []).map(
       (r) => r.urlPattern as (o: { url: URL; sameOrigin: boolean }) => boolean,
     );
-    expect(patterns).toHaveLength(2);
+    expect(patterns).toHaveLength(3);
     const at = (path: string) =>
       patterns.some((p) => p({ url: new URL(path, 'https://app.example'), sameOrigin: true }));
     expect(at('/ocr/7.0.0/worker.min.js')).toBe(true);
     expect(at('/ocr/ppocrv4-en-1-ort1.31.1/det.onnx')).toBe(true);
+    expect(at('/pdfjs/6.5.438/cmaps/UniJIS-UCS2-H.bcmap')).toBe(true);
+    expect(at('/assets/pdf.worker-D1ZGPCaH.js')).toBe(true);
+    expect(at('/assets/index-D1ZGPCaH.js')).toBe(false);
     expect(at('/v1/groups/x/stream')).toBe(false);
     const deny = workbox.navigateFallbackDenylist ?? [];
     expect(deny.some((r) => r.test('/v1/groups/0190a0b2-0000-7000-8000-000000000000/stream'))).toBe(

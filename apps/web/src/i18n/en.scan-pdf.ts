@@ -11,13 +11,13 @@ export const pdf = {
     `PDF, ${pages} ${pages === 1 ? 'page' : 'pages'}, ${items} ${items === 1 ? 'item' : 'items'}`,
   ownText: "Read from the PDF's own text",
   ownTextHint: 'The lines are exact. Still check them against the receipt.',
-  pictured: (page: number) => `This page was a picture, so it was read like a photo (page ${page}).`,
+  pictured: (page: number) =>
+    `This page was a picture, so it was read like a photo (page ${page}).`,
   image:
     'This PDF holds one long picture of the receipt, so it was read like a photo. Check the items.',
   screenshot: (strips: number) =>
     `A long screenshot, read in ${strips} parts. Check the items where the parts meet.`,
-  screenshotSummary: (items: number) =>
-    `Screenshot, ${items} ${items === 1 ? 'item' : 'items'}`,
+  screenshotSummary: (items: number) => `Screenshot, ${items} ${items === 1 ? 'item' : 'items'}`,
   failure: {
     pdf_too_large: {
       title: 'The PDF is too big',
@@ -41,7 +41,7 @@ export const pdf = {
     },
     pdf_mixed: {
       title: 'Pick a PDF or photos',
-      body: 'A scan reads one PDF, or photos, but not both at once. Pick the PDF on its own, or only the photos.',
+      body: 'A scan reads one PDF, or photos, but not both at once. Try again with the PDF on its own, or only the photos.',
     },
   },
 } as const;

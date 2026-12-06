@@ -114,7 +114,12 @@ function mergeOf(value: unknown): ReviewMerge | null {
     bad.push({ photo: u.photo, reason: u.reason });
   }
   const pieces = piecesOf(value.pieces);
-  return { photos, unreadable: bad, messages: [...messages], ...(pieces === null ? {} : { pieces }) };
+  return {
+    photos,
+    unreadable: bad,
+    messages: [...messages],
+    ...(pieces === null ? {} : { pieces }),
+  };
 }
 
 function piecesOf(value: unknown): ReviewPieces | null {

@@ -359,6 +359,34 @@ export function trailingAmount(
   return { amount: { minor, corrected: amount.corrected, code: amount.code ?? code }, start };
 }
 
+/** A number with one decimal (`1.5`, `12,3`): the left part of a split amount. */
+const SHORT_DECIMAL = /^-?\d{1,5}[.,]\d$/;
+
+/**
+ * The words with a last digit split off a money amount joined again (`1.5 8` to `1.58`): the
+ * reader sets such a gap inside a number of a screenshot (13.6). Only for two decimal places,
+ * and only one digit after a number with one decimal.
+ */
+export function joinSplitDecimals(words: readonly string[], exponent: number): string[] {
+  if (exponent !== 2) return [...words];
+  // A row with another amount is left as read: there the gap may part two columns.
+  const money = words.filter((w) => /\d[.,]\d\d$/.test(w.replace(/[A-Z*#]$/, ''))).length;
+  if (money > 0) return [...words];
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i] ?? '';
+    const next = words[i + 1] ?? '';
+    // Only the amount at the end of the row, or before one code letter.
+    const rest = words.length - (i + 2);
+    const last = rest === 0 || (rest === 1 && isFlagWord(words[i + 2] ?? ''));
+    if (last && SHORT_DECIMAL.test(w) && next.length === 1 && isDigit(next)) {
+      out.push(w + next);
+      i += 1;
+    } else out.push(w);
+  }
+  return out;
+}
+
 /** A whole quantity from 1 to `SCAN_MAX_QUANTITY` written as 1 or 2 digits, or null. */
 export function quantityWord(word: string): number | null {
   if (word.length < 1 || word.length > 2 || !isDigit(word[0])) return null;

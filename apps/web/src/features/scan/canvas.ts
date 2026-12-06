@@ -25,7 +25,11 @@ export function releaseCanvas(canvas: HTMLCanvasElement | OffscreenCanvas): void
 }
 
 /** A PNG of RGBA pixels. Throws when the browser cannot make one. The canvas is let go. */
-export async function rgbaPng(rgba: Uint8ClampedArray, width: number, height: number): Promise<Blob> {
+export async function rgbaPng(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

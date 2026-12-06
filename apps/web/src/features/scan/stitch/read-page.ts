@@ -4,6 +4,7 @@ import {
   looksDigital,
   paperOutline,
   preparationSteps,
+  prepareReceiptImage,
   prepareReceiptReadings,
   prepareReceiptView,
   readReceiptLayout,
@@ -68,6 +69,11 @@ export interface ReadPhotoInput {
   onStage: (stage: DeviceStage, share: number | null) => void;
   /** Asks for the prepared picture of the photo (see `PreparedPhoto`). Absent: none is kept. */
   onPrepared?: (prepared: PreparedPhoto) => void;
+  /**
+   * A page of a scanned PDF (13.6): already flat, so no paper edges are looked for. On a scan
+   * that the paper fills, grain and the page border can pass for edges and turn the picture.
+   */
+  flat?: boolean;
 }
 
 /**
@@ -209,6 +215,13 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
           ),
         ];
         digital = true;
+      } else if (input.flat === true) {
+        // The light evened out and the contrast stretched, at the size it was rendered.
+        const flat = prepareReceiptImage(decoded.rgba, decoded.width, decoded.height, {
+          straighten: false,
+          paperWidth: null,
+        });
+        pictures = [flat.image];
       } else {
         const made = prepareReceiptReadings(decoded.rgba, decoded.width, decoded.height, readings);
         pictures = [...made.images];

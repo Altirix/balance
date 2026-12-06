@@ -199,7 +199,8 @@ describe('capture and progress', () => {
     expect(camera).toHaveAttribute('accept', 'image/*');
     expect(camera).toHaveAttribute('capture', 'environment');
     const gallery = screen.getByTestId('scan-file-input');
-    expect(gallery).toHaveAttribute('accept', 'image/*');
+    // The gallery also takes a receipt PDF (13.6).
+    expect(gallery).toHaveAttribute('accept', 'image/*,application/pdf');
     expect(gallery).not.toHaveAttribute('capture');
     // With the server scan on, the member chooses. The device reader is the default.
     expect(await screen.findByRole('radio', { name: /^Read on this device/ })).toBeChecked();
@@ -418,6 +419,12 @@ describe('messages for every refusal and failure', () => {
     [{ kind: 'reader_no_text' }, s.failure.reader_no_text.body],
     [{ kind: 'reader_timeout' }, s.failure.reader_timeout.body],
     [{ kind: 'unknown' }, s.failure.unknown.body],
+    [{ kind: 'pdf_too_large' }, s.failure.pdf_too_large.body],
+    [{ kind: 'pdf_too_many_pages' }, s.failure.pdf_too_many_pages.body],
+    [{ kind: 'pdf_locked' }, s.failure.pdf_locked.body],
+    [{ kind: 'pdf_damaged' }, s.failure.pdf_damaged.body],
+    [{ kind: 'pdf_empty' }, s.failure.pdf_empty.body],
+    [{ kind: 'pdf_mixed' }, s.failure.pdf_mixed.body],
   ];
 
   it('covers every failure kind', () => {

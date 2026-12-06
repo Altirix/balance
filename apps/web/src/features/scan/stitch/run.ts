@@ -1,7 +1,6 @@
 import {
-  mergeReceiptPages,
+  readReceiptLayout,
   stackReceiptPages,
-  type OcrLine,
   type OcrPage,
   type ReceiptLayoutPage,
 } from '@balance/core';
@@ -17,6 +16,7 @@ import { joinedPlaces, type ScanPlaces } from '../places';
 import type { ReviewMerge, ReviewPieces } from '../review';
 import { readPhoto, type PageDeps, type PreparedPhoto } from './read-page';
 import type { PhotoRead, ScanPhoto } from './photos';
+import { joinPieces, placesOnParts } from './pieces';
 
 /*
  * Several photos of one receipt to one draft (04 Algorithms 3.10). The photos are read one at a
@@ -104,7 +104,6 @@ export function assembleStitch(
   currency: string,
   pieces: StitchPieces | null = null,
 ): ({ kind: 'done' } & StitchDraft) | { kind: 'failed'; failure: ScanFailure } {
-  const from = pieces === null ? {} : { pieces: pieces.review };
   const unreadable: ReviewMerge['unreadable'] = [];
   const readable: { ocr: OcrPage; layout: ReceiptLayoutPage; photo: number }[] = [];
   const badIndexes = new Set<number>();
@@ -124,17 +123,12 @@ export function assembleStitch(
     };
   }
 
+  if (pieces !== null) return assemblePieces(readable, photos.length, unreadable, currency, pieces);
+
   const coded = readable.reduce((n, r) => n + r.layout.codedRows, 0);
   if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
     const pages = photos.map((p) => (p.read?.kind === 'ok' ? p.read.layout : EMPTY_PAGE));
-    const exact = photos.map((p) => p.read?.kind === 'ok' && p.read.exact === true);
-    const made = draftFromLayout(
-      pages,
-      currency,
-      pieces === null
-        ? mergeReceiptPages
-        : (all, options) => stackReceiptPages(all, { ...options, exact }),
-    );
+    const made = draftFromLayout(pages, currency);
     if (made === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
     const { built, warnings, places } = made;
     // A photo that failed is reported by its own line, not twice.
@@ -148,15 +142,13 @@ export function assembleStitch(
       draft: built.draft,
       warnings,
       info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, readerNotes: [] },
-      merge: { photos: photos.length, unreadable, messages, ...from },
+      merge: { photos: photos.length, unreadable, messages },
       places,
     };
   }
 
   // No item codes: the plain reader on the lines of the photos in the order they are listed.
-  const joined = {
-    lines: pieces === null ? readable.flatMap((r) => r.ocr.lines) : stackedLines(readable),
-  };
+  const joined = { lines: readable.flatMap((r) => r.ocr.lines) };
   const read = draftFromPage(joined, currency, (itemLines) =>
     joinedPlaces(
       readable.map((r) => ({ photo: r.photo, page: r.ocr })),
@@ -174,33 +166,49 @@ export function assembleStitch(
     merge: {
       photos: photos.length,
       unreadable,
-      messages: readable.length > 1 && pieces === null ? [t.scan.stitch.joinedNote] : [],
-      ...from,
+      messages: readable.length > 1 ? [t.scan.stitch.joinedNote] : [],
     },
   };
 }
 
 /**
- * The lines of parts that follow one another, each part's boxes moved below the part before, so
- * the plain reader's rows keep the order of the parts. A part with no size gives no boxes.
+ * The draft of the parts of one PDF or one long screenshot (13.6): their lines are one page
+ * (`joinPieces`), read once by the layout reader and, with item codes, checked against the
+ * printed totals, else by the plain reader. No overlap search, no join note.
  */
-function stackedLines(parts: readonly { ocr: OcrPage }[]): OcrLine[] {
-  const sized = parts.every((p) => (p.ocr.height ?? 0) > 0);
-  let top = 0;
-  const out: OcrLine[] = [];
-  for (const { ocr } of parts) {
-    for (const line of ocr.lines) {
-      const box = line.bbox ?? null;
-      if (!sized || box === null) {
-        const { bbox: _drop, ...rest } = line;
-        out.push(rest);
-      } else {
-        out.push({ ...line, bbox: { ...box, y0: box.y0 + top, y1: box.y1 + top } });
-      }
+function assemblePieces(
+  readable: readonly { ocr: OcrPage; photo: number }[],
+  count: number,
+  unreadable: ReviewMerge['unreadable'],
+  currency: string,
+  pieces: StitchPieces,
+): ({ kind: 'done' } & StitchDraft) | { kind: 'failed'; failure: ScanFailure } {
+  const joined = joinPieces(readable);
+  const merge: ReviewMerge = { photos: count, unreadable, messages: [], pieces: pieces.review };
+  const layout = readReceiptLayout(joined.page, { currency, locale: 'en' }, 0);
+  if (layout.codedRows >= SCAN_STITCH_MIN_CODED_ROWS) {
+    const made = draftFromLayout([layout], currency, stackReceiptPages);
+    if (made !== null) {
+      return {
+        kind: 'done',
+        draft: made.built.draft,
+        warnings: made.warnings,
+        info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, readerNotes: [] },
+        merge: { ...merge, messages: made.built.mergeWarnings.map((w) => w.message) },
+        places: placesOnParts(made.places, joined),
+      };
     }
-    top += ocr.height ?? 0;
   }
-  return out;
+  const read = draftFromPage(joined.page, currency);
+  if (read === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
+  return {
+    kind: 'done',
+    draft: read.draft,
+    warnings: read.warnings,
+    info: { ...read.info, suggestServer: false },
+    merge,
+    ...(read.places === undefined ? {} : { places: placesOnParts(read.places, joined) }),
+  };
 }
 
 /**
@@ -250,6 +258,8 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
             index,
             signal,
             onStage: (stage, share) => input.onStage(stage, share, place),
+            // Unread parts of a PDF are its scanned pages.
+            ...(input.pieces?.review.kind === 'pdf' ? { flat: true } : {}),
             ...(input.onPrepared === undefined
               ? {}
               : { onPrepared: (p: PreparedPhoto) => input.onPrepared?.(photo.id, p) }),

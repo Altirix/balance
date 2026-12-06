@@ -60,7 +60,12 @@ export interface PdfjsOps {
 }
 
 /** Renders one strip of a page to a PNG, and lets the canvas go. */
-export type PdfjsRender = (page: PdfjsPage, view: PdfjsViewport, top: number, height: number) => Promise<Blob>;
+export type PdfjsRender = (
+  page: PdfjsPage,
+  view: PdfjsViewport,
+  top: number,
+  height: number,
+) => Promise<Blob>;
 
 /** A picture the operator list paints: its id (or inline data) and where it lands. */
 interface Painted {
@@ -101,7 +106,10 @@ export function paintedPictures(
     else if (fn === ops.transform) ctm = multiply(ctm, args as number[]);
     else if (fn === ops.paintImageXObject || fn === ops.paintInlineImageXObject) {
       const ref = args[0];
-      const size = fn === ops.paintImageXObject ? args : [null, (ref as PdfjsImage | null)?.width, (ref as PdfjsImage | null)?.height];
+      const size =
+        fn === ops.paintImageXObject
+          ? args
+          : [null, (ref as PdfjsImage | null)?.width, (ref as PdfjsImage | null)?.height];
       const pixelWidth = Number(size[1] ?? 0);
       const pixelHeight = Number(size[2] ?? 0);
       if (!(pixelWidth > 0 && pixelHeight > 0)) continue;
@@ -132,7 +140,13 @@ function objectOf(page: PdfjsPage, id: string): Promise<PdfjsImage | null> {
 function textItems(items: readonly unknown[]): PdfTextItem[] {
   const out: PdfTextItem[] = [];
   for (const raw of items) {
-    const item = raw as { str?: unknown; transform?: unknown; width?: unknown; height?: unknown; dir?: unknown };
+    const item = raw as {
+      str?: unknown;
+      transform?: unknown;
+      width?: unknown;
+      height?: unknown;
+      dir?: unknown;
+    };
     if (typeof item.str !== 'string' || !Array.isArray(item.transform)) continue;
     out.push({
       str: item.str,
@@ -174,8 +188,15 @@ export function pdfjsDocument(doc: PdfjsDocument, ops: PdfjsOps, render: PdfjsRe
         items,
         rotate: page.rotate,
         viewport: (scale, rotation) => {
-          const v = scale === 1 && rotation === page.rotate ? upright : page.getViewport({ scale, rotation });
-          return { transform: v.transform.slice(0, 6) as unknown as PdfMatrix, width: v.width, height: v.height };
+          const v =
+            scale === 1 && rotation === page.rotate
+              ? upright
+              : page.getViewport({ scale, rotation });
+          return {
+            transform: v.transform.slice(0, 6) as unknown as PdfMatrix,
+            width: v.width,
+            height: v.height,
+          };
         },
       };
     },

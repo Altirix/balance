@@ -20,6 +20,7 @@ import {
   type PdfTextItem,
   type ReceiptLayoutPage,
 } from '../../src/index';
+import { joinSplitDecimals } from '../../src/receipt/text/amount';
 
 /*
  * Digital receipts (04 Algorithms 3.13): a PDF's text layer as an OCR page, pages that follow one
@@ -128,9 +129,7 @@ describe('ocrPageFromTextItems: lines from a text layer', () => {
 
   it('spells out ligatures and drops invisible characters', () => {
     expect(pdfItemText('ﬁsh oﬀer­')).toBe('fish offer');
-    expect(texts(pageOf([item('Saﬀron ﬁllet 3.00', 40, 700)]))).toEqual([
-      'Saffron fillet 3.00',
-    ]);
+    expect(texts(pageOf([item('Saﬀron ﬁllet 3.00', 40, 700)]))).toEqual(['Saffron fillet 3.00']);
     expect(pdfTextChars([item(' ​ ', 0, 0), item('ab c', 0, 0)])).toBe(3);
   });
 
@@ -358,8 +357,14 @@ describe('screenshots and tall pictures', () => {
       if (k > 0) expect(s.y0).toBe(strips[k - 1]?.y1);
     }
     // A picture with no blank row is cut at the most height.
-    const solid = { width: 10, height: 50, data: Uint8Array.from({ length: 500 }, (_, i) => i % 7) };
-    expect(blankStrips({ ...solid, data: solid.data.map((v, i) => (i % 2 === 0 ? 0 : 200)) }, 20)).toEqual([
+    const solid = {
+      width: 10,
+      height: 50,
+      data: Uint8Array.from({ length: 500 }, (_, i) => i % 7),
+    };
+    expect(
+      blankStrips({ ...solid, data: solid.data.map((v, i) => (i % 2 === 0 ? 0 : 200)) }, 20),
+    ).toEqual([
       { y0: 0, y1: 20 },
       { y0: 20, y1: 40 },
       { y0: 40, y1: 50 },
@@ -370,7 +375,8 @@ describe('screenshots and tall pictures', () => {
     const boxes = [10, 40, 70, 100, 130, 160, 190].map((y) => ({ y0: y, y1: y + 14 }));
     const strips = boxStrips(220, boxes, 90);
     for (const s of strips) {
-      for (const b of boxes) expect(b.y1 <= s.y0 || b.y0 >= s.y1 || (b.y0 >= s.y0 && b.y1 <= s.y1)).toBe(true);
+      for (const b of boxes)
+        expect(b.y1 <= s.y0 || b.y0 >= s.y1 || (b.y0 >= s.y0 && b.y1 <= s.y1)).toBe(true);
     }
     expect(strips.map((s) => s.y1 - s.y0).every((h) => h <= 90)).toBe(true);
     expect(boxStrips(80, boxes.slice(0, 2), 90)).toEqual([{ y0: 0, y1: 80 }]);
@@ -513,7 +519,7 @@ const APP_RECEIPT = [
   '12 Example Street, Southtown',
 ];
 
-describe('digital receipt layouts in the coded reader (D4, D6 to D8)', () => {
+describe('digital receipt layouts in the coded reader (D4, D6 to D10)', () => {
   it('reads a supermarket app receipt: multibuy, discounts on their items, weight row, VAT table', () => {
     const { page, built } = coded(APP_RECEIPT);
     // D8: the lines with a code of the page's own tax table count as coded rows.
@@ -581,9 +587,52 @@ describe('digital receipt layouts in the coded reader (D4, D6 to D8)', () => {
     expect(page.totals.totalExclMinor).toBeNull();
   });
 
+  it('D4: a size such as 4x40 in a name is no quantity when the columns say otherwise', () => {
+    const { page } = coded([
+      'Wood screws 4x40   2   £4.10   20%   £8.20',
+      'Wall plugs   1   £1.80   20%   £1.80',
+      'Subtotal   £10.00',
+      'VAT   £1.67',
+      'Total   £10.00',
+    ]);
+    expect(page.lines.map((l) => [l.name, l.quantity, l.unitMinor, l.lineMinor])).toEqual([
+      // The name cleaner spaces the multiplication sign out, as on till paper.
+      ['Wood screws 4 x 40', 2, 410, 820],
+      ['Wall plugs', 1, 180, 180],
+    ]);
+  });
+
+  it('D10: joins a last digit split off the only amount of a row, and nothing else', () => {
+    expect(joinSplitDecimals(['1.5', '8', 'A'], 2)).toEqual(['1.58', 'A']);
+    expect(joinSplitDecimals(['Bananas', '0.4', '7'], 2)).toEqual(['Bananas', '0.47']);
+    // Another amount in the row: the gap may part two columns.
+    expect(joinSplitDecimals(['1', 'x', '3.49', '3.4', '9', 'Z'], 2)).toEqual([
+      '1',
+      'x',
+      '3.49',
+      '3.4',
+      '9',
+      'Z',
+    ]);
+    // Not at the end, three decimals, or a currency with no cents.
+    expect(joinSplitDecimals(['1.5', '8', 'kg', 'pack'], 2)).toEqual(['1.5', '8', 'kg', 'pack']);
+    expect(joinSplitDecimals(['0.79', '0'], 2)).toEqual(['0.79', '0']);
+    expect(joinSplitDecimals(['1.5', '8'], 0)).toEqual(['1.5', '8']);
+    const page = readReceiptLayout(
+      ['Granola 1.99 A', 'Bananas', '1.5 8 A', 'TOTAL 3.57'].join('\n'),
+      {
+        currency: 'GBP',
+        locale: 'en',
+      },
+    );
+    expect(page.lines.map((l) => l.lineMinor)).toEqual([199, 158]);
+  });
+
   it('D9: keeps a short number that ends a name, and drops a long product code', () => {
     const page = readReceiptLayout(
-      ['Tomatoes 400 0.89 A', 'Batteries AA 4 3.20 B', 'Grapes 0071234 1.49 A', 'TOTAL 5.58'].join('\n'),
+      ['Tomatoes 400 0.89 A', 'Batteries AA 4 3.20 B', 'Grapes 0071234 1.49 A', 'TOTAL 5.58'].join(
+        '\n',
+      ),
       { currency: 'GBP', locale: 'en' },
     );
     expect(page.lines.map((l) => [l.name, l.itemNumber, l.lineMinor])).toEqual([

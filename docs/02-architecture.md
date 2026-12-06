@@ -1536,6 +1536,43 @@ flowchart LR
 | After save | The peek and the joined viewer read the stored strips: from the device file store, or fetched once from the server. They work after sync and offline once fetched. Editing the expense keeps the positions of the lines that stay. A removed or missing strip shows no peek; the positions stay in the event. |
 | Code | `features/scan/places.ts`, `features/scan/keep-pictures.ts`, `features/scan/keep-pictures-canvas.ts`, `features/scan/save.ts`, `features/receipt-pictures/`, `screens/receipt-pictures/`. |
 
+### 13.6 PDF receipts and screenshots
+
+Some shops send the receipt as a PDF in their app or by email. Others show it on a screen of their app. The scan reads both on the device. The rules are in [04 Algorithms](04-algorithms.md) section 3.13.
+
+```mermaid
+flowchart LR
+  F["Picked file"] --> K{"Kind"}
+  K -->|"PDF"| P["pdf.js in a worker:<br/>text layer, pictures"]
+  K -->|"tall PNG screenshot"| S["Strips cut at blank rows"]
+  K -->|"photos"| O["Photo path (13.1)"]
+  P -->|"text page"| T["Lines from the text,<br/>page rendered for the viewer"]
+  P -->|"scanned page"| R["Rendered, read like a photo"]
+  P -->|"one slid picture"| S
+  S --> R
+  T --> J["One joined page, read once"]
+  R --> J
+  J --> V["Review (13.5)"]
+```
+
+| Part | Detail |
+|---|---|
+| Input | The file picker takes `image/*,application/pdf`. Its label is "Photo or PDF". One PDF per scan. A PDF picked with photos, or two PDFs, shows "Pick a PDF or photos". A file with no type and a name ending in `.pdf` is a PDF. The screen has no drop area, so there is no drag and drop. |
+| Limits | `features/scan/pdf/constants.ts`: at most 10 MB (`PDF_MAX_BYTES`) and 12 pages (`PDF_MAX_PAGES`), at most 24 rendered strips. Each has its own message: too big, too many pages, locked (a password or encryption), damaged, nothing to read. |
+| Library | `pdfjs-dist` 6.5.438 (Apache-2.0), pinned. `pdf/lib.ts` loads it with a dynamic import at the first PDF, so the entry chunk does not grow. Its worker is a module worker bundled by Vite (`pdf/pdf.worker.ts`), on the app's own origin. |
+| Data files | Standard fonts, character maps, image decoders (WebAssembly) and colour profiles are copied at build time to `/pdfjs/6.5.438/` by `apps/web/pdf-assets.ts`, with their licences. The build stops when the package is another version. The scripting engine and the decoders for browsers without WebAssembly are left out. |
+| CSP | Fonts are drawn as paths (`disableFontFace`), no system fonts, no XFA, no scripts in the PDF. A page is only ever drawn to a canvas. There is no viewer, no text layer DOM and no annotation layer. WebAssembly runs under `'wasm-unsafe-eval'` as for the device reader. |
+| Cache | The pdf.js code chunk, its worker and the data files are not in the service worker precache. A cache-first runtime route keeps each one after its first use (`balance-pdfjs-6.5.438`). |
+| Text pages | `ocrPageFromTextItems` makes an OCR page with confidence 100 and engine `pdf-text`. The page is rendered about 1400 pixels wide (scale 1 to 4) with the same view matrix, so each line's box is on the rendering. A tall page is rendered in strips cut between lines, each at most 4.2 million pixels. Each canvas is let go once its PNG is made. |
+| Scanned pages | A page with little text and a large picture is rendered and read by the device reader (13.1), with no search for paper edges: a scan is flat. The review says "This page was a picture, so it was read like a photo". |
+| Slid picture | Some apps slide one tall receipt picture across the pages. The app takes that picture once from the PDF library and reads it as a long screenshot. |
+| Screenshots | One picked PNG that looks digital and is more than 2.2 widths tall is cut into strips at blank rows. Each strip is read without the paper preparation, made 1480 pixels wide. A photo, a JPEG, or a dark screen keeps the photo path. |
+| Join | The parts follow one another, so there is no overlap search. Their lines are joined into one page and read once (`stitch/pieces.ts`). Two equal lines stay two lines. The places are given back to the parts for the viewer and the peek. |
+| Review | The summary reads "PDF, 2 pages, 14 items" and "Read from the PDF's own text". No second reading is offered. The totals check and all edits stay. The photos panel is hidden: the parts of one file are not edited one by one. |
+| Pictures | The rendered pages are the processed pictures: the viewer, the peek, the compare view and the kept pictures use them, with the default crop of 13.5. |
+| Privacy | The PDF never leaves the device. Only when the member compares with the server reader (13.4) are the rendered page pictures sent, through the image path of 13.2 that strips all metadata. The PDF file and its metadata are never sent. |
+| Code | `features/scan/pdf/` (`run.ts`, `read.ts`, `adapter.ts`, `lib.ts`, `tall.ts`, `constants.ts`), `features/scan/stitch/pieces.ts`, `screens/scan/MergeSummary.tsx`. Eval: `pnpm --filter @balance/eval pdf-receipt <file>`. |
+
 ## 14. Tests
 
 | Layer | Where | Tool | Notes |

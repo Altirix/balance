@@ -35,7 +35,12 @@ const A4 = { width: 595, height: 842 };
 const PITCH = 0.6;
 
 /** One printed line: cells at x positions (points), on a baseline `y` from the top. */
-function row(y: number, cells: readonly (readonly [number, string])[], size = 9, height = A4.height): PdfTextItem[] {
+function row(
+  y: number,
+  cells: readonly (readonly [number, string])[],
+  size = 9,
+  height = A4.height,
+): PdfTextItem[] {
   return cells.map(([x, str]) => ({
     str,
     transform: [size, 0, 0, size, x, height - y] as const,
@@ -45,9 +50,24 @@ function row(y: number, cells: readonly (readonly [number, string])[], size = 9,
 }
 
 /** A till receipt in two columns: name at the left, price at the right. */
-function till(lines: readonly (readonly [string, string])[], top = 60, step = 14, height = A4.height): PdfTextItem[] {
+function till(
+  lines: readonly (readonly [string, string])[],
+  top = 60,
+  step = 14,
+  height = A4.height,
+): PdfTextItem[] {
   return lines.flatMap(([name, price], i) =>
-    row(top + i * step, price === '' ? [[60, name]] : [[60, name], [300, price]], 9, height),
+    row(
+      top + i * step,
+      price === ''
+        ? [[60, name]]
+        : [
+            [60, name],
+            [300, price],
+          ],
+      9,
+      height,
+    ),
   );
 }
 
@@ -62,7 +82,10 @@ interface FakePage {
 const png = () => new Blob(['png'], { type: 'image/png' });
 
 /** A PdfDocument over fake pages; `renders` records each strip drawn. */
-function fakeDoc(pages: readonly FakePage[], picture: { rgba: Uint8ClampedArray; width: number; height: number } | null = null) {
+function fakeDoc(
+  pages: readonly FakePage[],
+  picture: { rgba: Uint8ClampedArray; width: number; height: number } | null = null,
+) {
   const renders: { index: number; top: number; height: number; scale: number }[] = [];
   let closed = false;
   const doc: PdfDocument = {
@@ -97,7 +120,8 @@ const depsOf = (doc: PdfDocument | Error): PdfDeps => ({
   encode: () => Promise.resolve(png()),
 });
 
-const pdfFile = (bytes = 10) => new File([new Uint8Array(bytes)], 'receipt.pdf', { type: 'application/pdf' });
+const pdfFile = (bytes = 10) =>
+  new File([new Uint8Array(bytes)], 'receipt.pdf', { type: 'application/pdf' });
 
 async function readFake(pages: readonly FakePage[], picture: Parameters<typeof fakeDoc>[1] = null) {
   const fake = fakeDoc(pages, picture);
@@ -187,24 +211,39 @@ describe('readPdf: a PDF to parts', () => {
     for (let i = 0; i < 150; i += 1) lines.push([`Item ${i + 1}`, '1.00']);
     lines.push(['TOTAL', '150.00']);
     const height = 151 * 14 + 120;
-    const { out, renders } = await readFake([{ items: till(lines, 60, 14, height), width: 400, height }]);
+    const { out, renders } = await readFake([
+      { items: till(lines, 60, 14, height), width: 400, height },
+    ]);
     if (out.kind !== 'ok') throw new Error(out.kind);
     expect(out.pieces.length).toBeGreaterThan(1);
     expect(renders.length).toBe(out.pieces.length);
     for (const r of renders) expect(r.height * 1400).toBeLessThanOrEqual(4_200_000);
     // Every line is in exactly one strip.
-    const texts = out.pieces.flatMap((p) => (p.read?.kind === 'ok' ? p.read.ocr.lines.map((l) => l.text) : []));
+    const texts = out.pieces.flatMap((p) =>
+      p.read?.kind === 'ok' ? p.read.ocr.lines.map((l) => l.text) : [],
+    );
     expect(texts.filter((t) => t.startsWith('Item '))).toHaveLength(150);
     const done = assembleStitch(readsOf(out), 'GBP', { review: out.review });
     if (done.kind !== 'done') throw new Error(done.kind);
     // Equal-looking lines at a strip edge are kept: strips of a text page cut no row.
-    expect(done.draft.items.map((i) => i.name).slice(98, 101)).toEqual(['Item 99', 'Item 100', 'Item 101']);
+    expect(done.draft.items.map((i) => i.name).slice(98, 101)).toEqual([
+      'Item 99',
+      'Item 100',
+      'Item 101',
+    ]);
     expect(done.draft.items).toHaveLength(150);
     expect(done.draft.total_minor).toBe(15000);
   });
 
   it('leaves a scanned page for the photo reader and names it', async () => {
-    const scan: PdfPagePicture = { pixelWidth: 1240, pixelHeight: 1754, x: 0, y: 0, width: 595, height: 842 };
+    const scan: PdfPagePicture = {
+      pixelWidth: 1240,
+      pixelHeight: 1754,
+      x: 0,
+      y: 0,
+      width: 595,
+      height: 842,
+    };
     const { out } = await readFake([{ items: till(NARROW) }, { items: [], pictures: [scan] }]);
     if (out.kind !== 'ok') throw new Error(out.kind);
     expect(out.review).toEqual({ kind: 'pdf', pages: 2, pictured: [2], image: false });
@@ -221,7 +260,14 @@ describe('readPdf: a PDF to parts', () => {
       if (y % 20 < 8 || y % 20 >= 12) continue;
       for (let x = 10; x < 90; x += 1) rgba.fill(0, (y * width + x) * 4, (y * width + x) * 4 + 3);
     }
-    const slid = (y: number): PdfPagePicture => ({ pixelWidth: width, pixelHeight: height, x: 0, y, width: 595, height: 2526 });
+    const slid = (y: number): PdfPagePicture => ({
+      pixelWidth: width,
+      pixelHeight: height,
+      x: 0,
+      y,
+      width: 595,
+      height: 2526,
+    });
     const { out } = await readFake(
       [0, -842, -1684].map((y) => ({ items: [], pictures: [slid(y)] })),
       { rgba, width, height },
@@ -234,19 +280,30 @@ describe('readPdf: a PDF to parts', () => {
 
   it('says why a PDF cannot be read', async () => {
     const signal = new AbortController().signal;
-    const big = { size: PDF_MAX_BYTES + 1, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) } as unknown as Blob;
+    const big = {
+      size: PDF_MAX_BYTES + 1,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
+    } as unknown as Blob;
     const fake = fakeDoc([{ items: till(NARROW) }]);
     expect(await readPdf({ file: big, currency: 'GBP', signal }, depsOf(fake.doc))).toEqual({
       kind: 'failed',
       failure: { kind: 'pdf_too_large' },
     });
-    const many = fakeDoc(Array.from({ length: PDF_MAX_PAGES + 1 }, () => ({ items: till(NARROW) })));
+    const many = fakeDoc(
+      Array.from({ length: PDF_MAX_PAGES + 1 }, () => ({ items: till(NARROW) })),
+    );
     const tooMany = await readPdf({ file: pdfFile(), currency: 'GBP', signal }, depsOf(many.doc));
     expect(tooMany).toEqual({ kind: 'failed', failure: { kind: 'pdf_too_many_pages' } });
     expect(many.closed()).toBe(true);
-    const locked = await readPdf({ file: pdfFile(), currency: 'GBP', signal }, depsOf(new PdfReadError('locked')));
+    const locked = await readPdf(
+      { file: pdfFile(), currency: 'GBP', signal },
+      depsOf(new PdfReadError('locked')),
+    );
     expect(locked).toEqual({ kind: 'failed', failure: { kind: 'pdf_locked' } });
-    const damaged = await readPdf({ file: pdfFile(), currency: 'GBP', signal }, depsOf(new Error('bad xref')));
+    const damaged = await readPdf(
+      { file: pdfFile(), currency: 'GBP', signal },
+      depsOf(new Error('bad xref')),
+    );
     expect(damaged).toEqual({ kind: 'failed', failure: { kind: 'pdf_damaged' } });
     const blank = fakeDoc([{ items: [] }]);
     const empty = await readPdf({ file: pdfFile(), currency: 'GBP', signal }, depsOf(blank.doc));
@@ -256,7 +313,7 @@ describe('readPdf: a PDF to parts', () => {
   it('turns a sideways page so its text reads upright', async () => {
     // The slip is drawn turned a quarter: its text runs up the page.
     const items: PdfTextItem[] = till(NARROW).map((i) => {
-      const [, , , , x, y] = i.transform;
+      const [, , , , x = 0, y = 0] = i.transform;
       // Turned a quarter to the left: each next line sits to the right of the one before.
       return { ...i, transform: [0, 9, -9, 0, 100 + (A4.height - y), x] as const };
     });
@@ -285,16 +342,35 @@ describe('readPdf: a PDF to parts', () => {
 });
 
 describe('pictures in the operator list', () => {
-  const OPS = { save: 10, restore: 11, transform: 12, paintImageXObject: 85, paintInlineImageXObject: 86 };
+  const OPS = {
+    save: 10,
+    restore: 11,
+    transform: 12,
+    paintImageXObject: 85,
+    paintInlineImageXObject: 86,
+  };
   it('follows the matrix through save, transform and restore', () => {
     const fn = [OPS.save, OPS.transform, OPS.paintImageXObject, OPS.restore, OPS.paintImageXObject];
-    const args = [[], [320, 0, 0, 3557, 137, -2735], ['img_p0_1', 737, 8192], [], ['g_d0_img_p1_1', 10, 10]];
+    const args = [
+      [],
+      [320, 0, 0, 3557, 137, -2735],
+      ['img_p0_1', 737, 8192],
+      [],
+      ['g_d0_img_p1_1', 10, 10],
+    ];
     const out = paintedPictures(fn, args, OPS);
     expect(out[0]).toEqual({
       ref: 'img_p0_1',
       picture: { pixelWidth: 737, pixelHeight: 8192, x: 137, y: -2735, width: 320, height: 3557 },
     });
-    expect(out[1]?.picture).toEqual({ pixelWidth: 10, pixelHeight: 10, x: 0, y: 0, width: 1, height: 1 });
+    expect(out[1]?.picture).toEqual({
+      pixelWidth: 10,
+      pixelHeight: 10,
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    });
   });
 });
 
@@ -304,7 +380,8 @@ describe('tall pictures', () => {
     const rgba = new Uint8ClampedArray(width * height * 4).fill(255);
     for (let y = 0; y < height; y += 1) {
       if (y % 30 < 10 || y % 30 >= 18) continue;
-      for (let x = 20; x < width - 20; x += 3) rgba.fill(30, (y * width + x) * 4, (y * width + x) * 4 + 3);
+      for (let x = 20; x < width - 20; x += 3)
+        rgba.fill(30, (y * width + x) * 4, (y * width + x) * 4 + 3);
     }
     return rgba;
   }
@@ -319,7 +396,8 @@ describe('tall pictures', () => {
     expect(tallPictureStrips({ rgba: screenshot(200, 300), width: 200, height: 300 })).toBeNull();
     // A camera photo: no exact white, so not digital.
     const photo = new Uint8ClampedArray(width * height * 4);
-    for (let i = 0; i < photo.length; i += 4) photo.fill(200 + ((i / 4) % 37), i, i + 3).fill(255, i + 3, i + 4);
+    for (let i = 0; i < photo.length; i += 4)
+      photo.fill(200 + ((i / 4) % 37), i, i + 3).fill(255, i + 3, i + 4);
     expect(tallPictureStrips({ rgba: photo, width, height })).toBeNull();
   });
 
@@ -349,12 +427,18 @@ describe('the picked files', () => {
       kind: 'failed',
       failure: { kind: 'pdf_mixed' },
     });
-    expect(await planPicked([photo, photo], { currency: 'GBP', signal })).toEqual({ kind: 'photos' });
+    expect(await planPicked([photo, photo], { currency: 'GBP', signal })).toEqual({
+      kind: 'photos',
+    });
   });
 
   it('gives the parts of a PDF as a photo list, text pages already read', async () => {
     const fake = fakeDoc([{ items: till(NARROW) }]);
-    const plan = await planPicked([pdfFile()], { currency: 'GBP', signal }, { pdf: depsOf(fake.doc) });
+    const plan = await planPicked(
+      [pdfFile()],
+      { currency: 'GBP', signal },
+      { pdf: depsOf(fake.doc) },
+    );
     if (plan.kind !== 'pieces') throw new Error(plan.kind);
     expect(plan.list.photos.map((p) => [p.id, p.read?.kind])).toEqual([['p1', 'ok']]);
     expect(plan.prepared).toHaveLength(1);
@@ -378,10 +462,14 @@ describe('the picked files', () => {
     if (plan.kind !== 'pieces') throw new Error(plan.kind);
     expect(plan.pieces.review).toEqual({ kind: 'screenshot', strips: plan.list.photos.length });
     expect(plan.list.photos.length).toBeGreaterThan(1);
-    expect(plan.list.photos.every((p) => p.read === null && p.file.type === 'image/png')).toBe(true);
+    expect(plan.list.photos.every((p) => p.read === null && p.file.type === 'image/png')).toBe(
+      true,
+    );
     // A JPEG is never cut: it cannot be judged digital.
     const jpeg = new File(['x'], 'shot.jpg', { type: 'image/jpeg' });
-    expect(await planPicked([jpeg], { currency: 'GBP', signal }, { tall })).toEqual({ kind: 'photos' });
+    expect(await planPicked([jpeg], { currency: 'GBP', signal }, { tall })).toEqual({
+      kind: 'photos',
+    });
   });
 });
 
@@ -398,7 +486,12 @@ describe('the pdf.js files', () => {
     expect(paths).toContain(`${base}wasm/openjpeg.wasm`);
     expect(paths.some((p) => p.includes('quickjs') || p.includes('nowasm'))).toBe(false);
     expect(pdfFileLeftOut('quickjs-eval.wasm')).toBe(true);
-    const pkg = JSON.parse(readFileSync(sources[`${base}LICENSE`]?.replace(/LICENSE$/, 'package.json') as string, 'utf8')) as {
+    const pkg = JSON.parse(
+      readFileSync(
+        sources[`${base}LICENSE`]?.replace(/LICENSE$/, 'package.json') as string,
+        'utf8',
+      ),
+    ) as {
       version: string;
       license: string;
     };
@@ -415,7 +508,8 @@ describe('the pdf.js files', () => {
     );
     expect(route).toBeDefined();
     const match = route?.urlPattern as (o: { url: URL; sameOrigin: boolean }) => boolean;
-    const at = (path: string, sameOrigin = true) => match({ url: new URL(`https://b.example${path}`), sameOrigin });
+    const at = (path: string, sameOrigin = true) =>
+      match({ url: new URL(`https://b.example${path}`), sameOrigin });
     expect(at(`${PDF_ASSET_BASE}cmaps/UniJIS-UCS2-H.bcmap`)).toBe(true);
     expect(at('/assets/pdfjs-AbC123_x.js')).toBe(true);
     expect(at('/assets/pdf.worker-AbC123.js')).toBe(true);

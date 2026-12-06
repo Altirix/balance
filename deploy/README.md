@@ -581,6 +581,19 @@ The app reads receipts on the phone (D33). The build puts the reader files in `/
 | Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
 | Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR, and the app falls back to Tesseract. |
 
+### PDF reader files
+
+The app reads receipt PDFs on the phone with pdf.js (Apache-2.0, see `apps/web/ocr-models/NOTICE.md`). The PDF never goes to the server.
+
+| Fact | Detail |
+|---|---|
+| Code | Two hashed files in `/assets/`: `pdfjs-<hash>.js` (about 445 kB, 134 kB gzip) and the worker `pdf.worker-<hash>.js` (about 1.2 MB). The app loads them only when someone picks a PDF. |
+| Data | `/pdfjs/6.5.438/` holds about 3 MB in about 200 files: `standard_fonts/` (`.pfb`, `.ttf`), `cmaps/` (`.bcmap`), `wasm/` (`.wasm`, `.js`), `iccs/` (`.icc`) and the `LICENSE`. A PDF fetches only the files it needs, often none. |
+| Caddy | `handle /pdfjs/*` serves the folder with `Cache-Control: public, max-age=31536000, immutable`. A missing file is a 404. `/assets/*` already has the same rule. |
+| Service worker | None of these files is in the precache. The service worker keeps each one in the cache `balance-pdfjs-6.5.438` after its first use, so a PDF opens offline once the reader has run. |
+| Headers | No new header. The CSP already allows same origin scripts, workers, fetches and `'wasm-unsafe-eval'`. |
+| Another server | Serve `/pdfjs/` as static files with the same cache header. Send `.js` as JavaScript and `.wasm` as `application/wasm`. Never answer a missing file there with `index.html`. |
+
 ## Receipt scan (optional, your own GPU)
 
 The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional, and there are two kinds. This section covers the local one: a vision model on your own GPU (decision D20). The photo goes to the runtime and nowhere else. The hosted kind is in the [next section](#receipt-scan-with-the-claude-api-optional-hosted).

@@ -415,25 +415,24 @@ function itemShape(
   let name = words;
   let quantity = 1;
   let unit: number | null = null;
+  // D4: table columns, `Name 2 0.50 1.00` (quantity, unit price, line), maybe with a VAT rate
+  // or code column between: the quantity times the unit price must be the line. Checked first:
+  // the exact product is a stronger sign than a size such as `4x40` in the name.
+  const cols = tableColumns(words, amount.minor, exponent, locale);
+  if (cols !== null && nameLetters(words.slice(0, cols.start)) >= 2) {
+    return {
+      t: 'item',
+      name: itemName(words.slice(0, cols.start)),
+      quantity: cols.quantity,
+      unit: cols.unit,
+      amount,
+    };
+  }
   const tail = quantityTail(words, exponent, locale);
   if (tail !== null && nameLetters(words.slice(0, tail.start)) >= 2) {
     name = words.slice(0, tail.start);
     quantity = tail.quantity ?? 1;
     unit = tail.weight ? null : tail.unit;
-  }
-  if (tail === null) {
-    // D4: table columns, `Name 2 0.50 1.00` (quantity, unit price, line), maybe with a VAT rate
-    // or code column between: the quantity times the unit price must be the line.
-    const cols = tableColumns(words, amount.minor, exponent, locale);
-    if (cols !== null && nameLetters(words.slice(0, cols.start)) >= 2) {
-      return {
-        t: 'item',
-        name: itemName(words.slice(0, cols.start)),
-        quantity: cols.quantity,
-        unit: cols.unit,
-        amount,
-      };
-    }
   }
   const lead = leadingQuantity(name);
   if (lead !== null && (tail === null || tail.quantity === null || tail.quantity === 1)) {

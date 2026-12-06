@@ -23,7 +23,9 @@ const FOLDERS = ['standard_fonts', 'cmaps', 'wasm', 'iccs'] as const;
 
 /** True for a file of a copied folder that is not shipped. */
 export function pdfFileLeftOut(name: string): boolean {
-  return name.startsWith('quickjs') || name.endsWith('_nowasm_fallback.js') || name.includes('QUICKJS');
+  return (
+    name.startsWith('quickjs') || name.endsWith('_nowasm_fallback.js') || name.includes('QUICKJS')
+  );
 }
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -58,7 +60,9 @@ export function pdfSourceFiles(): Record<string, string> {
 
 function contentType(path: string): string {
   const ext = extname(path);
-  return ext === '' ? 'text/plain; charset=utf-8' : (CONTENT_TYPES[ext] ?? 'application/octet-stream');
+  return ext === ''
+    ? 'text/plain; charset=utf-8'
+    : (CONTENT_TYPES[ext] ?? 'application/octet-stream');
 }
 
 export function pdfAssets(): Plugin {

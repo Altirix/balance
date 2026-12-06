@@ -67,7 +67,10 @@ export interface PdfPageData {
   /** The page's own rotation (0, 90, 180, 270). */
   rotate: number;
   /** The view matrix and size in pixels at this scale and clockwise rotation (`PageViewport`). */
-  viewport: (scale: number, rotation: number) => { transform: PdfMatrix; width: number; height: number };
+  viewport: (
+    scale: number,
+    rotation: number,
+  ) => { transform: PdfMatrix; width: number; height: number };
 }
 
 /** What to render of a page: the view, and the rows `top` to `top + height` of it. */
@@ -126,7 +129,10 @@ export function renderScale(width: number): number {
 
 /** Most rows of one strip of a rendering `width` pixels wide. */
 export function stripHeight(width: number, aspect: number): number {
-  return Math.max(1, Math.floor(Math.min(width * aspect, PDF_MAX_STRIP_PIXELS / Math.max(1, width))));
+  return Math.max(
+    1,
+    Math.floor(Math.min(width * aspect, PDF_MAX_STRIP_PIXELS / Math.max(1, width))),
+  );
 }
 
 /**
@@ -165,7 +171,9 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
       doc = await deps.open(bytes);
     } catch (error) {
       if (signal.aborted) return { kind: 'cancelled' };
-      return fail(error instanceof PdfReadError && error.code === 'locked' ? 'pdf_locked' : 'pdf_damaged');
+      return fail(
+        error instanceof PdfReadError && error.code === 'locked' ? 'pdf_locked' : 'pdf_damaged',
+      );
     }
     if (doc.pageCount > PDF_MAX_PAGES) return fail('pdf_too_many_pages');
     if (doc.pageCount < 1) return fail('pdf_empty');
@@ -241,19 +249,28 @@ async function textPieces(
   const width = Math.round(view.width);
   const height = Math.round(view.height);
   const whole = ocrPageFromTextItems(page.items, { viewport: view.transform, width, height });
-  const boxes = whole.lines.flatMap((l) => (l.bbox === null || l.bbox === undefined ? [] : [l.bbox]));
+  const boxes = whole.lines.flatMap((l) =>
+    l.bbox === null || l.bbox === undefined ? [] : [l.bbox],
+  );
   const strips = boxStrips(height, boxes, stripHeight(width, PDF_TEXT_STRIP_ASPECT));
   const pieces: PdfPiece[] = [];
   for (const strip of strips) {
     const part = stripPage(whole, strip);
     if (part.lines.length === 0) continue;
     const at = first + pieces.length;
-    const image = await doc.render(index, { scale, rotation, top: strip.y0, height: strip.y1 - strip.y0 });
+    const image = await doc.render(index, {
+      scale,
+      rotation,
+      top: strip.y0,
+      height: strip.y1 - strip.y0,
+    });
     const layout = readReceiptLayout(part, { currency, locale: 'en' }, at);
     const size = { width, height: strip.y1 - strip.y0 };
     pieces.push({
-      file: new File([image], `pdf-page-${index + 1}-${pieces.length + 1}.png`, { type: 'image/png' }),
-      read: { kind: 'ok', ocr: part, layout, exact: true },
+      file: new File([image], `pdf-page-${index + 1}-${pieces.length + 1}.png`, {
+        type: 'image/png',
+      }),
+      read: { kind: 'ok', ocr: part, layout },
       prepared: {
         index: at,
         image,

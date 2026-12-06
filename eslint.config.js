@@ -105,6 +105,8 @@ export default tseslint.config(
             'apps/web/test/costco-support.ts -> packages/core/test/receipt/fixtures/uk-warehouse.truth.json',
             // The stitch tests read the synthetic OCR pages of the same receipt (7 photos).
             'apps/web/test/stitch-support.ts -> packages/core/test/receipt/fixtures/uk-warehouse-pages',
+            // The PDF eval script runs the app's PDF and strip reading in Node, through one entry.
+            'tests/eval/src/pdf-receipt.ts -> apps/web/src/features/scan/pdf/eval-entry',
           ],
         },
       ],
