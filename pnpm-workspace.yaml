@@ -3,3 +3,8 @@ packages:
   - 'apps/*'
   - 'tools/*'
   - 'tests/*'
+
+# pdf.js asks for a native canvas package for Node only. The app renders in the browser and the
+# eval script reads text and image data, so it is not installed.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
