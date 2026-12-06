@@ -2,9 +2,7 @@
 
 This document specifies the money algorithms in `packages/core` (D17).
 Client and server run the same code. All results must be identical on both.
-[00-decisions.md](00-decisions.md) is the source of truth.
-
-All worked examples are machine-verified with a reference script.
+Decisions and terms are in [00 Decisions](00-decisions.md).
 
 ## Contents
 
@@ -233,7 +231,7 @@ flowchart TD
 | Discount line | A negative line lowers the subtotal of its members. A member whose subtotal is below 0 (only discount lines) blocks counting (`ITEM_SUBTOTAL_NEGATIVE`). |
 | Receipt rules | At least 1 line, total above 0, item sum above 0 (`NO_ASSIGNED_ITEMS`), discount at most the item sum (`ITEM_DISCOUNT_EXCEEDS_ITEMS`), I14 (`RECEIPT_TOTAL_MISMATCH`). They hold for open receipts too. |
 | Currencies | Zero-decimal (JPY) and three-decimal (KWD) currencies use the same integer rules. |
-| AI scan (F14) | The scan fills lines. The same rules apply after the member review (D20). |
+| Receipt scan (F14) | The scan fills lines. The same rules apply after the member review (D20). |
 
 ### 3.3 Worked receipt (EUR, members A, B, C)
 
@@ -1133,7 +1131,7 @@ Catch-up example: monthly anchor 2026-09-15. Last posted run 2026-09-15. The wor
 | 2026-12-15 | No | | Wait |
 | 2026-11-15 (retry after crash) | Yes | `bill1:2026-11-15` | Unique conflict. Skip. |
 
-### 8.4 Rules the docs did not fix
+### 8.4 Further rules of the code
 
 `packages/core/src/recurrence` uses these rules. Change them here first.
 

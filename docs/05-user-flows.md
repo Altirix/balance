@@ -1,6 +1,6 @@
 # 05 User flows and wireframes
 
-This document follows [00-decisions.md](00-decisions.md). Feature IDs (F01 to F16) and decision IDs (D01 to D25) come from that file.
+This document follows [00-decisions.md](00-decisions.md). Feature IDs (F01 to F16), decision IDs (D01 to D34), and terms come from that file.
 
 ## 1. Personas
 
@@ -57,7 +57,15 @@ flowchart LR
 
 The form pre-fills the base currency from the device locale. You enter your name once, so "Who are you" is skipped. Add other members later, or on the form with the Enter key.
 
-When the operator has closed group creation (`GROUP_CREATION=operator`, D34), the landing screen hides "Create group" and "Restore from a file". It says: "New groups are created by the person who runs this server. Ask them for a link." The create screen shows the same sentence in place of the form. The operator makes the group in a terminal and sends the join link. The person opens the link and picks their name as in any join. A device that does not know the mode yet shows the form. If the server answers 403 `group_creation_closed`, the app shows the same sentence and keeps what the person typed out of storage. Restore from a file makes a new group, so it is closed too. The operator can set the mode to open for the time of a restore, then set it back.
+When the operator has closed group creation (`GROUP_CREATION=operator`, D34), the app reads it from `GET /v1/instance`.
+
+| Part | Behaviour |
+|---|---|
+| Landing screen | Hides "Create group" and "Restore from a file". Says: "New groups are created by the person who runs this server. Ask them for a link." |
+| Create screen | Shows the same sentence in place of the form. |
+| A device that does not know the mode yet | Shows the form. On 403 `group_creation_closed` it shows the same sentence. It does not store what the person typed. |
+| Joining | The operator makes the group in a terminal and sends the join link. The person opens it and picks their name as in any join. |
+| Restore from a file | Makes a new group, so it is closed too. The operator can open creation for the time of a restore. |
 
 | Measure | Target |
 |---|---|
@@ -281,12 +289,12 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 |---|---|
 | Entry | "Scan receipt" on the Add expense screen. It always shows, also offline, because the default reader runs on the device. `GET /v1/scan/status` only decides if the server choice is offered. The answer is kept for the session. |
 | Choice | With the server scan off or not reachable: no choice, the photo is read on the device. With the server scan on: "Read on this device" (default, private, works offline once the reader is downloaded) and "Read on the server (better with hard receipts)". |
-| First use | The first time, the reader files (about 7 MB) come from the app's own origin. The capture view says "Getting the reader ready, about N MB, once". The progress view shows the percent. Later scans use the copy on the device, also offline. Offline with no copy: the screen says so and offers "Enter the items by hand". |
+| First use | The first time, the reader files come from the app's own origin: about 21 MB, or about 7 MB for the smaller reader of a weak device. The capture view says "Getting the reader ready, about N MB, once". The progress view shows the percent. Later scans use the copy on the device, also offline. Offline with no copy: the screen says so and offers "Enter the items by hand". |
 | Capture | "Take a photo" opens the camera. "Choose a photo" opens the gallery. "Enter the items by hand" opens the review with no lines filled. |
 | Scan with camera | Device path only. A live view with the paper outlined and one short instruction, also read out by screen readers. The first photo comes by itself when the picture is sharp, flat, and still. The member then moves down slowly. A photo comes each time about a third of the last one is still in view. "You moved too far. Go back up a little" shows when the overlap is lost. The shutter button always works, and auto capture can be turned off. "Done" ends it. |
 | Check the photos | After "Done": the photos joined one under another, as a preview only. Each photo has "Retake" and "Remove". "Add more photos" goes back to the camera. "Read the receipt" reads each photo, as with photos from the gallery. |
 | No camera | A browser that cannot open the camera, a refused permission, or a camera that fails gives a plain message. "Take a photo" and "Choose a photo" stay as before. |
-| Several photos | Device path only. A long receipt takes several photos. "Choose a photo" takes many at once. After the first photo, the review has "Add another photo" and a list of the photos in order, each with "Retake" and "Remove". The tip says: overlap each photo with the last by a few lines, any order works. Up to 12 photos. The server path takes one photo and the capture view says so. |
+| Several photos | Device path only. A long receipt takes several photos. "Choose a photo" takes many at once. After the first photo, the review has "Add another photo" and a list of the photos in order, each with "Retake" and "Remove". The tip says: overlap each photo with the last by a few lines, any order works. Up to 12 photos. The server path takes as many photos as the server allows (`max_photos`): one by default for a local runtime, up to 12 for the hosted reader. The capture view says how many. |
 | Prepare | The app resizes the photo and removes EXIF and other metadata. For the server, within the limits that the status answer gives. For the device reader, the photo is also made grey and, if small, larger. |
 | Progress | A bar and the stage in words. Device: getting the reader ready (with percent), starting the reader, reading. Server: preparing, sending, waiting in line, reading (the app reads the job every 2 seconds). "Cancel" stops the run, ends the reader worker, and goes back to the camera view. A device run stops by itself after 2 minutes. |
 | Review | The draft as a list the member can edit. See the table below. |
@@ -670,7 +678,7 @@ Every state has a text label. Colour is never the only signal.
 | Separator | Accept "." and ",". Show the device locale format. |
 | Decimals | Follow the ISO 4217 minor units. GBP has 2. JPY has 0. |
 | Storage | Integer minor units. No floating point (D09). |
-| Sign | Expense amounts must be above 0. Balances show + and -. |
+| Sign | An expense amount is above 0. A refund is stored as a negative amount (D31). Balances show + and -. |
 | Paste | Remove symbols and spaces. Show the cleaned value. |
 | Currency | Always show the code or symbol beside the amount. |
 | Split fields | Show the remaining amount live. Block save until it is 0. |
