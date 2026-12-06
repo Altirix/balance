@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ScanLimits } from '@balance/schema';
 import { prepareImage } from '../src/features/attachments/image';
-import { sentImages } from '../src/features/scan/run';
+import { sentImages, type ScanLimits } from '../src/features/scan/run';
 
 /*
  * The photos of a server scan can go to a third-party reader, so they must leave the device

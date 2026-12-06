@@ -11,7 +11,6 @@ import {
   receiptCrop,
   stackStrips,
   toStoredBox,
-  type LayoutLine,
   type NormBox,
   type OcrLine,
   type OcrPage,

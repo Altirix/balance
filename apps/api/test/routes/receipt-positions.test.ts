@@ -131,7 +131,10 @@ describe('receipt positions on pushed expenses', () => {
       // Positions with no picture list at all.
       { ...good, receipt_pictures: undefined },
       // Six pictures: one past the cap.
-      { ...good, receipt_pictures: Array.from({ length: 6 }, () => ({ attachment_id: newId(), top: 0 })) },
+      {
+        ...good,
+        receipt_pictures: Array.from({ length: 6 }, () => ({ attachment_id: newId(), top: 0 })),
+      },
       // The same picture twice.
       {
         ...good,

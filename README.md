@@ -28,6 +28,7 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 - **Receipt scan and item assign (F14).** Take a photo of a receipt, check the items, then tap names and items. Everyone can pick their own lines on their own phone at the same time. Tax and tip are shared in proportion.
 - **Guided receipt camera.** Scan a long receipt with the camera in the app. It outlines the paper, says when to hold still or move closer, and takes overlapping photos as you move down. The photos stay on your phone.
 - **Compare two readings of a receipt.** Read it on your phone and on the server, then see both side by side. Lines where the readers disagree are marked in the review. One tap takes either reading. The photos go to the server only after you read where they go and tap.
+- **See where each line came from.** Hold the magnifier next to a scanned line to peek at that spot on the receipt. A viewer shows the original photo, the flattened picture the reader read, and all photos joined. The expense keeps the flattened picture. It is cut at the totals, so the card slip is left out. Every member can peek after sync. The original photos are not kept unless you ask.
 
 <p align="center">
   <img src="docs/img/screens/07-receipt-assign.png" width="200" alt="Assigning receipt items to members">
