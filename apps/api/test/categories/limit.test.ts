@@ -55,6 +55,14 @@ function archived(g: Group, source: ClientEvent): ClientEvent {
   });
 }
 
+function renamed(g: Group, source: ClientEvent, baseVersion: number, name: string): ClientEvent {
+  return ClientEvent.parse({
+    ...body(g, source.entity_id, baseVersion),
+    type: 'category.updated',
+    payload: { name, icon: 'tag' },
+  });
+}
+
 function rollback(g: Group, source: ClientEvent, baseVersion: number): ClientEvent {
   return ClientEvent.parse({
     ...body(g, source.entity_id, baseVersion),
@@ -142,6 +150,19 @@ describe('custom category limit (server side)', () => {
     expect(res.status).toBe(422);
     const answer = (await res.json()) as Rejected;
     expect(answer.results[0]).toMatchObject({ id: undo.id, code: 'CATEGORY_LIMIT' });
+  });
+
+  it('takes a rollback to an archived version when the group is full: no place is taken', async () => {
+    const g = await createGroup(app);
+    const made = await fill(g);
+    const first = made[0] as ClientEvent;
+    const archive = archived(g, first);
+    expect((await push(app, g, [archive])).status).toBe(200);
+    // A rename keeps the category archived. Then a new category fills the place again.
+    expect((await push(app, g, [renamed(g, first, 2, 'Renamed')])).status).toBe(200);
+    expect((await push(app, g, [created(g, 'Takes the place')])).status).toBe(200);
+    // Back to the archived version: the category stays archived, so the limit does not apply.
+    expect((await push(app, g, [rollback(g, archive, 3)])).status).toBe(200);
   });
 
   it('takes a rollback of an archive while the group has room', async () => {

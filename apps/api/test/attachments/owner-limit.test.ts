@@ -63,12 +63,12 @@ async function photo(g: Group, ownerId: string): Promise<ClientEvent> {
   });
 }
 
-function removal(g: Group, attachmentId: string): ClientEvent {
+function removal(g: Group, attachmentId: string, baseVersion = 1): ClientEvent {
   return ClientEvent.parse({
     id: newId(),
     group_id: g.id,
     entity_id: attachmentId,
-    base_version: 1,
+    base_version: baseVersion,
     author_kind: 'member',
     author_member_id: CREATOR,
     device_id: DEVICE,
@@ -208,6 +208,22 @@ describe('photo limit of one expense (server side)', () => {
       code: 'ATTACHMENT_LIMIT',
     });
     expect(await eventCount(g)).toBe(before);
+  });
+
+  it('takes a rollback to a removed version when the expense is full: no photo comes back', async () => {
+    const g = await createGroup(app);
+    const owner = await expense(g);
+    const first = await photo(g, owner);
+    expect((await push(app, g, [first])).status).toBe(200);
+    const removed = removal(g, first.entity_id);
+    expect((await push(app, g, [removed])).status).toBe(200);
+    expect((await push(app, g, [rollback(g, first.entity_id, first.id, 2)])).status).toBe(200);
+    expect((await push(app, g, [removal(g, first.entity_id, 3)])).status).toBe(200);
+    for (let i = 0; i < MAX_ATTACHMENTS_PER_OWNER; i++) {
+      expect((await push(app, g, [await photo(g, owner)])).status).toBe(200);
+    }
+    // Back to the first removal: the photo stays removed, so the limit does not apply.
+    expect((await push(app, g, [rollback(g, first.entity_id, removed.id, 4)])).status).toBe(200);
   });
 
   it('takes a rollback of a removal while the expense has room', async () => {

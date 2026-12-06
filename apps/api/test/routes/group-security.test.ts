@@ -454,6 +454,9 @@ describe('link rotation', () => {
     expect(
       (await post(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body)).status,
     ).toBe(200);
+    // Device B unlocks with the new link before the retry arrives.
+    const grantB = newGroupToken();
+    expect((await unlock(app, g, newToken, PIN, grantB, DEVICE_B)).status).toBe(200);
     // The response was lost. The device retries with what it saved before the call.
     const retry = await post(
       app,
@@ -464,6 +467,8 @@ describe('link rotation', () => {
     expect(retry.status).toBe(200);
     expect(await retry.json()).toEqual({ pin_set: true });
     expect((await pullAs(app, g, { token: newToken, grant: grantA2 })).status).toBe(200);
+    // The retry revoked no grant: B still syncs.
+    expect((await pullAs(app, g, { token: newToken, grant: grantB })).status).toBe(200);
     // A retry with the old credentials cannot undo or redo it.
     await expectCode(
       await post(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body),
