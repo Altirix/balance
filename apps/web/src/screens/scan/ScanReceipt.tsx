@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useGoUp } from '../../features/navigation/up';
 import { loadLastCurrency } from '../../features/currency/last';
 import { selectableMembers } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
@@ -802,7 +803,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     setPhase({ kind: 'capture' });
   };
 
-  const back = () => void navigate('/group/add');
+  // Up to the form it was opened from (features/navigation/up.ts): a pop, so the form keeps what
+  // was typed and its own Back still leads to where it was opened from.
+  const back = useGoUp('/group/add');
 
   // The pictures of the receipt for the review: the peek of each line, the viewer, and what the
   // save can keep. Made again only when the photos, the pictures, or the readings change.

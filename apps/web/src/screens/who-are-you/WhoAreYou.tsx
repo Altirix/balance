@@ -97,7 +97,7 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
     <section aria-labelledby="screen-title">
       <p className="eyebrow">{s.opened(group.name)}</p>
       <PageHeader title={s.title} />
-      <p>{s.hint}</p>
+      <p className="who__hint">{s.hint}</p>
 
       {list && list.members.length > FILTER_FROM ? (
         <div className="field who__filter">
@@ -117,7 +117,7 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
       ) : null}
 
       {list ? (
-        <ul className="member-list" aria-label={s.listLabel}>
+        <ul className="who__list" aria-label={s.listLabel}>
           {(list.members.length > FILTER_FROM
             ? filterByName(list.members, query, (x) => x.name)
             : list.members

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { t } from '../../i18n';
 import type { ActivityEntry } from '../../features/activity';
 import { clockOf } from './days';
+import { ChildLink } from '../../components/ChildLink';
 
 interface Props {
   entry: ActivityEntry;
@@ -122,9 +123,9 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
         ) : null}
         {device === null ? null : <p className="activity-entry__device">{device}</p>}
         {path !== null && entry.target !== null ? (
-          <Link className="activity-link-button" to={path}>
+          <ChildLink className="activity-link-button" to={path}>
             {entry.target.label}
-          </Link>
+          </ChildLink>
         ) : null}
       </div>
 

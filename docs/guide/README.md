@@ -92,7 +92,7 @@ To add a photo of the bill, use **"Add photo"** or **"Take photo"** under **Phot
 
 To change or remove an expense, open it from the **Expenses** tab. Tap **"Edit"** or **"Delete"**. The activity log keeps the history.
 
-On the Expenses tab you can search, and filter by category or by payer. **"Mine"** shows only the expenses you are part of.
+On the Expenses tab you can search, and filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in.
 
 ## 3. Choose how to split
 

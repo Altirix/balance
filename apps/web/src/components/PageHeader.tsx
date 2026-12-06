@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon } from './icons';
 
@@ -8,9 +9,13 @@ interface PageHeaderProps {
   title: ReactNode;
   /** Id of the h1, for `aria-labelledby` on the screen section. Default `screen-title`. */
   titleId?: string;
-  /** Route of the screen this one came from. Omit it on a top-level screen: no back button. */
+  /**
+   * The fixed parent of this screen. Omit it on a top-level screen: no back button. Back is "up"
+   * (features/navigation/up.ts): to the origin a link passed, else to this parent; it pops the
+   * history when the parent is the entry below, and replaces this entry otherwise.
+   */
   backTo?: string;
-  /** Router state passed with the back link. */
+  /** Router state given to the parent when Back has to open it again (not a pop). */
   backState?: unknown;
   /** For a view that is not a route: a back button that calls this instead of a link. */
   onBack?: () => void;
@@ -38,14 +43,24 @@ export function PageHeader({
   titleFocusable = false,
   titleRef,
 }: PageHeaderProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const up = backTo === undefined ? null : upTarget(location.state, backTo, backState);
   return (
     <div className="page-header">
-      {backTo !== undefined ? (
+      {up !== null ? (
         <Link
-          to={backTo}
-          state={backState}
+          to={up.to}
+          state={up.state}
+          replace
           className="icon-button icon-button--framed"
           aria-label={backLabel}
+          onClick={(event) => {
+            // Read again at the tap: the trail may have moved since this header was drawn.
+            if (backTo === undefined || !upTarget(location.state, backTo, backState).pop) return;
+            event.preventDefault();
+            void navigate(-1);
+          }}
         >
           <ChevronLeftIcon />
         </Link>

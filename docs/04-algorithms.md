@@ -1,5 +1,7 @@
 # 04 Algorithms
 
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
+
 This document specifies the money algorithms in `packages/core` (D17).
 Client and server run the same code. All results must be identical on both.
 Decisions and terms are in [00 Decisions](00-decisions.md).

@@ -16,7 +16,7 @@
 
 .boot__bar {
   min-height: 56px;
-  padding: env(safe-area-inset-top) 16px 0;
+  padding-top: env(safe-area-inset-top);
   background: var(--color-header-bg, #1f3a5f);
   color: var(--color-on-header, #ffffff);
 }
@@ -24,9 +24,17 @@
 .boot__bar-inner {
   display: flex;
   align-items: center;
+  gap: 8px;
   max-width: 640px;
   min-height: 56px;
   margin: 0 auto;
+  padding: 0 16px;
+}
+
+.boot__mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
 }
 
 .boot__name {

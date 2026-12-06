@@ -1,6 +1,8 @@
-# Balance deployment
+# Run a Balance server
 
-This guide runs Balance with Docker Compose, on any system with Docker and Compose v2. On NixOS, use the packages and the NixOS module in [Altirix/nix-packages](https://github.com/Altirix/nix-packages) instead. Its `balance/README.md` explains them.
+This is the operator guide: how to run Balance for your own groups. It starts with a quick start that ends with your first group. The reference follows.
+
+This guide uses Docker Compose, on any system with Docker and Compose v2. On NixOS, use the packages and the NixOS module in [Altirix/nix-packages](https://github.com/Altirix/nix-packages) instead. Its `balance/README.md` explains them. The [quick start on NixOS](#quick-start-on-nixos) below repeats the few commands you need first.
 
 The stack has one public service, Caddy, which serves the web app and sends `/v1` to the API. The API, the worker, PostgreSQL, and MinIO have no published port.
 
@@ -15,30 +17,29 @@ flowchart LR
   worker -->|"HTTPS, daily rates"| rates["Frankfurter"]
 ```
 
-| Section | For |
+| Part | Sections |
 |---|---|
-| [Status](#status) | What the project has and has not run |
-| [Start](#start) | The short path to a running stack |
-| [First deploy checklist](#first-deploy-checklist) | Step by step checks of a first deploy, with backups |
-| [Passwords](#passwords) to [Same origin only](#same-origin-only) | Reference for each part: images, worker, files, delete, operator tool, proxy, limits, receipt scan |
+| Get started | [Quick start](#quick-start), [Operator tool: create and manage groups](#operator-tool-create-and-manage-groups) |
+| Before you rely on it | [Status](#status), [First deploy checklist](#first-deploy-checklist), [Backups and updates](#backups-and-updates) |
+| The stack | [Stack reference](#stack-reference): services, ports, files, local runs |
+| Settings | [Passwords](#passwords), [The client IP and the proxy](#the-client-ip-and-the-proxy), [Same origin only](#same-origin-only) |
+| Receipt readers | [On-device reader files](#on-device-reader-files) (the default), [Receipt scan on your own GPU](#receipt-scan-optional-your-own-gpu), [Receipt scan with the Claude API](#receipt-scan-with-the-claude-api-optional-hosted) |
+| Parts of the stack | [Images](#images), [Migrations](#migrations), [The attachment bucket and its user](#the-attachment-bucket-and-its-user), [Update the pinned images](#update-the-pinned-images), [Recurring bill worker](#recurring-bill-worker), [Attachment storage](#attachment-storage), [Live updates](#live-updates-server-sent-events) |
+| Limits and retention | [Limits](#limits), [Group delete and retention](#group-delete-and-retention) |
+| Troubleshooting | [Errors that a client can see](#errors-that-a-client-can-see-on-a-full-server), [Reasons that a scan fails](#reasons-that-a-scan-fails), [Failure details of the hosted provider](#failure-details-of-the-hosted-provider), [exit codes of the operator tool](#list-inspect-and-delete-groups) |
 
-## Status
+## Quick start
 
-The deploy files are checked but have not been run by the project. Please run the checklist once and report what fails.
+These steps start the stack with Docker Compose and make your first group. The project has not built these images or started this stack yet. Expect to fix small things on the first build. [Status](#status) lists what was run.
 
-| Part | State |
-|---|---|
-| Images (`deploy/Dockerfile`) | Not built yet. Every `COPY` path was checked against the file layout. |
-| Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
-| Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
-| Operator tool | Tested against an in-memory database only. |
-| Local receipt scan (`deploy/compose.scan.yaml`) | Not started yet. The scan code ran only against fake runtimes. |
-| Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
-| What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
+**1. Get the code.** Run every later command from the repository root.
 
-## Start
+```bash
+git clone https://github.com/Altirix/balance.git
+cd balance
+```
 
-Run every command from the repository root. Copy each template to its real name:
+**2. Copy each settings template to its real name.**
 
 ```bash
 cp config/postgres.env.example config/postgres.env
@@ -49,7 +50,7 @@ cp config/worker.env.example config/worker.env
 cp config/web.env.example config/web.env
 ```
 
-Then edit them:
+**3. Set your domain and the passwords.** Make each password with `openssl rand -base64 24` (see [Passwords](#passwords)).
 
 | Setting | Where |
 |---|---|
@@ -57,22 +58,198 @@ Then edit them:
 | Database password | `POSTGRES_PASSWORD` in `postgres.env`, and the same password inside `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env` |
 | MinIO root password | `MINIO_ROOT_PASSWORD` in `minio.env` |
 | Bucket user | `MINIO_APP_USER` and `MINIO_APP_PASSWORD` in `minio.env`, and the same two values as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY` in `api.env` and `worker.env`. Never put the MinIO root user there. |
+| Who may create groups | `GROUP_CREATION` in `api.env`: `open` (the default) or `operator`. See [Only the operator creates groups](#only-the-operator-creates-groups). |
 
-Build the images and start the stack:
+**4. Build the images and start the stack.**
 
 ```bash
 docker compose -f deploy/compose.yaml build
 docker compose -f deploy/compose.yaml up -d
 ```
 
-Check it:
+**5. Check it.** The long running services must read `healthy`. Wait up to two minutes.
 
 ```bash
 docker compose -f deploy/compose.yaml ps
 docker compose -f deploy/compose.yaml logs --no-log-pipe migrate api
 ```
 
-Stop it. The data stays in the volumes:
+**6. Create the first group.** Use your own group name, currency, member names, and site address:
+
+```bash
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 3" --currency GBP --member Ana --member Ben --base-url https://balance.example.org
+```
+
+The tool prints the join link once. Copy it and send it to the members. They open it and pick their name. The [user guide](../docs/guide/README.md) shows them the rest.
+
+With `GROUP_CREATION=open`, people can also create groups themselves on the start page of your site.
+
+For a careful first deploy, with a check after each step and a backup drill, follow the [First deploy checklist](#first-deploy-checklist).
+
+### Quick start on NixOS
+
+Import `nixosModules.balance` from [Altirix/nix-packages](https://github.com/Altirix/nix-packages). Its `balance/README.md` has the flake input, a minimal host configuration, and every `services.balance.*` option. The options you set first:
+
+| Option | Meaning |
+|---|---|
+| `services.balance.enable` | `true` |
+| `services.balance.domain` | The public host name, for example `balance.example.org`. Caddy gets a certificate for it. |
+| `services.balance.groupCreation` | `"open"` (the default) or `"operator"`. The same as `GROUP_CREATION`. |
+
+After `nixos-rebuild switch`, create the first group. `balance-admin` is on the system path. Run it with `sudo`: it starts a short unit as the service user, with the API's settings.
+
+```sh
+sudo balance-admin groups create --name "Flat 3" --currency GBP --member Ana --member Ben
+```
+
+## Operator tool: create and manage groups
+
+`balance-admin` is a command-line tool for the person who runs the server. There is no web admin page. It reads the same database settings as the API, never starts the HTTP server, opens one short connection, and exits. It adds convenience, not new access: the operator can already read the database (`docs/06-privacy.md`).
+
+| Where | How to run it |
+|---|---|
+| NixOS | `sudo balance-admin COMMAND`. The module puts it on the system path. It runs as the service user, with the API's settings and credentials. |
+| Docker Compose | `docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts COMMAND`. The `api` container already holds `DATABASE_URL`, `LIMITS_FILE`, and the object storage settings. Without a TTY, add `-T` after `exec`. |
+| A machine with Node and the repository | `pnpm --filter @balance/api admin COMMAND`, with the settings of the API in the environment. |
+
+`--help` prints every command and option. That text is the source of truth for this section.
+
+### Create a group
+
+On NixOS:
+
+```sh
+sudo balance-admin groups create --name "Flat 3" --currency GBP --member Ana --member Ben
+```
+
+With Docker Compose:
+
+```sh
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 3" --currency GBP --member Ana --member Ben --base-url https://balance.example.org
+```
+
+The tool prints the group ID and the join link:
+
+```text
+Created group GROUP_ID.
+Join link (shown once; only a hash of the token is stored, so it cannot be shown again):
+https://balance.example.org/g#t=TOKEN&g=GROUP_ID
+```
+
+| Option | Required | Meaning |
+|---|---|---|
+| `--name` | Yes | The group name. |
+| `--currency` | Yes | The group currency, as an ISO code such as `GBP` or `EUR`. It cannot change later. |
+| `--member` | Yes, one or more | One member name. Repeat it for each member. The first one is shown as the creator. |
+| `--base-url` | Unless `PUBLIC_BASE_URL` is set | The public address of your site, the one people type in the browser. `http` or `https`, with no path. The option wins over the setting. |
+| `--time-zone` | No | An IANA name such as `Europe/London`. The group uses it for its calendar. The default is `UTC`. |
+
+The link is shown once. The server stores only a hash of the token, so no tool can show the link again. Copy it before you close the terminal. If it is lost before anyone opened it, delete the group and create it again.
+
+`groups create` works in both group creation modes. The server caps still apply: at a cap it makes no group and exits with code 6.
+
+Set `PUBLIC_BASE_URL` in `config/api.env` to leave `--base-url` out. On NixOS, `services.balance.baseUrl` sets it for you, and it defaults to `https://` plus your domain, so `--base-url` is not needed there.
+
+### Hand out the join link
+
+| Step | Detail |
+|---|---|
+| Send it privately | Use a direct message to the members. Anyone with the link can open the group and add themselves. |
+| Members open it | On their phone, in the browser. The app asks "Who are you?" and they tap their name. A person who is not listed taps "I am not listed. Add me". |
+| Point them to the guide | The [user guide](../docs/guide/README.md) starts with a five step quick start. |
+| Guard it | A member can set a group PIN in "Settings and privacy". A new device must then enter it. |
+| A leaked link | A member taps "Get a new link" in "Settings and privacy". The old link stops working at once. The tool cannot do this. |
+
+### Only the operator creates groups
+
+| Mode | Who can create a group | Docker Compose, in `config/api.env` | NixOS |
+|---|---|---|---|
+| `open` (default) | Anyone who reaches the site, on its start page. The operator too, with `groups create`. | `GROUP_CREATION=open` | `services.balance.groupCreation = "open";` |
+| `operator` | Only the operator, with `balance-admin groups create`. | `GROUP_CREATION=operator` | `services.balance.groupCreation = "operator";` |
+
+The API reads the mode at start. With Compose, run `docker compose -f deploy/compose.yaml up -d api` after you edit `api.env`. On NixOS, `nixos-rebuild switch` restarts it.
+
+With `operator`:
+
+| Effect | Detail |
+|---|---|
+| `POST /v1/groups` | Answers `403 group_creation_closed` before it reads the token or spends a budget. Nothing is stored. |
+| The app | Reads `GET /v1/instance`. It hides "Create group" and "Restore from a file" and says: "New groups are created by the person who runs this server. Ask them for a link." An app that has not asked yet shows the form, and shows the same sentence when the server answers 403. |
+| Existing groups | Joining, syncing, pushing, exports, delete, and link rotation are unchanged. |
+| Restore from a file and the JSON import | Both make a new group with `POST /v1/groups`, so both are refused. The Splitwise import works inside an existing group and is not affected. To restore a file, set `GROUP_CREATION=open`, restart the API, let the member restore, then set it back. |
+| Your own groups | `balance-admin groups create` works in both modes. |
+
+### List, inspect, and delete groups
+
+On NixOS:
+
+```sh
+sudo balance-admin groups list
+sudo balance-admin groups list --sort activity --inactive-days 90
+sudo balance-admin groups show GROUP_ID
+sudo balance-admin groups delete GROUP_ID
+sudo balance-admin groups delete GROUP_ID --yes
+sudo balance-admin stats
+```
+
+With Docker Compose:
+
+```sh
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts --help
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --sort activity --inactive-days 90
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --json --limit 50
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups show GROUP_ID
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID --yes
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts stats
+```
+
+| Command | Result |
+|---|---|
+| `groups list` | One row per group: ID, name, created date, time of the newest event, members (active/archived), expenses, events, event bytes, file bytes, PIN set, state. `--sort created\|activity\|size\|events`, `--limit N`, `--inactive-days N`, `--json`. It reads in pages, so many groups need little memory. |
+| `groups show ID` | The same fields, member names, currencies, counts by event type, open import batches. It prints no expense text, amount, payment detail, or photo. `--events N` prints the last N events as stored JSON, with a warning that this is member data. `--json` prints JSON. |
+| `groups create` | Makes a group and prints its join link once. See [Create a group](#create-a-group). |
+| `groups delete ID --yes` | Deletes a group like a member delete: tombstone, 410 for every client, files and rows removed. Without `--yes` it prints what it would delete and exits with code 5. If the object store is down, the group is still marked deleted and the worker finishes the purge. |
+| `stats` | Groups by state, events and bytes against the instance caps, files and bytes against the file cap, groups created per month for 12 months. `--json` prints JSON. |
+
+What the tool cannot do:
+
+- It cannot make a join link for an existing group. The server keeps only a hash of the token. Send a new link with `groups create`, or ask a member to rotate the link in the app.
+- It never prints token hashes, grant hashes, PIN hashes, or the database URL.
+- "State" is `active`, `pending DATE`, or `deleting`. `pending DATE` means the retention warning period, with the planned date. `deleting` means marked deleted, purge not finished. A group whose purge ended has no row. `stats` counts its tombstone.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | Failed |
+| 2 | Usage error or invalid value |
+| 3 | Configuration error |
+| 4 | Group not found |
+| 5 | `--yes` missing |
+| 6 | Refused because the server is at a cap |
+
+**Tested so far.** The tool has tests against an in-memory database. It has not been run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres.
+
+## Status
+
+The deploy files are checked but have not been run by the project. Please run the checklist once and report what fails.
+
+| Part | State |
+|---|---|
+| Images (`deploy/Dockerfile`) | Not built yet. Every `COPY` path was checked against the file layout. |
+| Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
+| Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
+| Operator tool | Tested against an in-memory database here. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
+| Local receipt scan (`deploy/compose.scan.yaml`) | Not started yet. The scan code ran only against fake runtimes. |
+| Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
+| What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
+
+## Stack reference
+
+The [quick start](#quick-start) copies the settings and starts the stack. This section holds the rest: how to stop it, local runs, the start order, the ports, and the files.
+
+To stop the stack, run this. The data stays in the volumes:
 
 ```bash
 docker compose -f deploy/compose.yaml down
@@ -145,7 +322,7 @@ Do these steps in order. Stop at the first step that fails, and fix it before yo
 
 Steps 10 to 12 are optional. Skip them when you do not use the local receipt scan.
 
-**Step 1: copy the env files and set real passwords.** Copy and edit them as in [Start](#start). Then search for placeholders:
+**Step 1: copy the env files and set real passwords.** Copy and edit them as in the [quick start](#quick-start). Then search for placeholders:
 
 ```bash
 grep -l 'change-me' config/postgres.env config/minio.env config/api.env config/migrate.env config/worker.env
@@ -317,6 +494,39 @@ tar tzf "$HOME/balance-drill-minio.tgz" | head
 
 The volume `balance_caddydata` holds the certificates. Back it up the same way when you want to keep them. A real restore of the files needs a stopped stack and a fresh volume. This drill does not cover it.
 
+## Backups and updates
+
+### Backups
+
+Back up the database and the attachment files together. A database row without its file shows as "not found" in the app. A file without its row is never served.
+
+| What | In the Compose stack | How |
+|---|---|---|
+| Database | Volume `balance_pgdata`, service `postgres` | `pg_dump` in the `postgres` container. Step 13 of the [checklist](#first-deploy-checklist) has the command. |
+| Attachment files | Volume `balance_miniodata` | Archive the volume, as in step 13. With the `filesystem` driver, back up the folder `OBJECT_STORAGE_PATH`. |
+| Certificates | Volume `balance_caddydata` | Optional. Caddy gets new certificates on its own. |
+| Settings | `config/*.env`, `config/limits.json` | Keep a private copy. The env files hold passwords. |
+
+Run the backup on a schedule and keep the copies off the server. A deleted group stays in old backups until they expire.
+
+**Restore is not written yet.** The drill of step 13 restores the dump into a scratch database only. A full restore needs a stopped `api` and `worker`. Then load the dump into an empty database, and the files into a fresh volume. Try it on a spare machine before you need it.
+
+On NixOS, the "Backups" section of the module's README shows a backup with `services.postgresqlBackup` and restic.
+
+### Updates
+
+1. Take a database backup. Migrations only go forward.
+2. Get the new code with `git pull`.
+3. Build and start again. Compose runs `migrate` before the new `api` (see [Migrations](#migrations)).
+4. Check `ps` and the logs, as in step 5 of the [quick start](#quick-start).
+
+```bash
+docker compose -f deploy/compose.yaml build
+docker compose -f deploy/compose.yaml up -d
+```
+
+The base images are pinned by digest. [Update the pinned images](#update-the-pinned-images) says how to move them. On NixOS, follow "Upgrades and rollbacks" in the module's README.
+
 ## Passwords
 
 The example files hold placeholder passwords that start with `change-me`. Replace every one of them, also the password inside `DATABASE_URL`. A good way to make one:
@@ -330,248 +540,7 @@ Two checks stop a start with a placeholder:
 - The API refuses to start when `DATABASE_URL`, `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, or `OBJECT_STORAGE_SECRET_KEY` still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
 - Compose runs a small `preflight` service first. If `postgres.env` or `minio.env` still holds a placeholder (`MINIO_APP_PASSWORD` too), it fails and Postgres and MinIO do not start.
 
-For local work only, the development settings of [Start](#start) accept the placeholders. Never use them on a server.
-
-## Images
-
-| Service | Image | What it holds | Runs as |
-|---|---|---|---|
-| `api` and `migrate` | `balance-api` (target `api`) | Node 22 and the TypeScript source. Started with `node --import tsx`. | user `node`, read-only root, `/tmp` in memory |
-| `worker` | `balance-worker` (target `worker`) | Same, plus the API source (it imports `@balance/api/store`). | user `node`, read-only root, `/tmp` in memory |
-| `web` | `balance-web` (target `web`) | Caddy, the built app in `/srv/web`, `config/Caddyfile`. | user `balance` (10001), read-only root, volumes for `/data` and `/config` |
-
-| Topic | Detail |
-|---|---|
-| No JavaScript build | The API and worker have no build step. The images run TypeScript through `tsx`, a dev dependency, so the install keeps dev dependencies. The images are larger than a compiled build would be. |
-| pnpm | The build runs `corepack enable`. Corepack takes the pnpm version from `packageManager` in the root `package.json`. The install uses `--frozen-lockfile`. |
-| Node | `node:22-alpine`, pinned by digest. Same major version as `.nvmrc`. |
-| Source is part of the image | A code change needs `docker compose build`. |
-| Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
-| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. |
-| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret and no other API setting. It refuses a placeholder password. |
-| Caddy admin | The admin API is off (`admin off`). The health check asks `http://127.0.0.1:8080/healthz`. |
-| Request size | Caddy refuses a `/v1` body over 3 MB (the largest API body is a 2 MiB photo). The scan upload route allows 21 MB. |
-
-## Migrations
-
-| Question | Answer |
-|---|---|
-| Who runs them? | The one-shot `migrate` service: `node --import tsx src/db/migrate.ts` in the API image. |
-| When? | Before `api` and `worker` start. Both wait for `migrate` to finish without error. |
-| Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. A race is only possible on a start that has a pending migration, and `migrate` has applied it by then. |
-| After an upgrade | `docker compose build`, then `up -d`. Compose runs `migrate` again before the new `api`. |
-
-## The attachment bucket and its user
-
-The API and the worker must not hold the MinIO root login ([M3 security review](../docs/reviews/m3-security-review.md), finding S13). The one-shot `minio-init` service makes a user for them.
-
-| Step | What `minio-init` does, with the root login of `config/minio.env` |
-|---|---|
-| 1 | Makes the bucket `MINIO_BUCKET`, when it is missing. MinIO buckets are private until a policy is set, and nothing here sets a public one. |
-| 2 | Makes the policy `balance-bucket`. It allows get, put, and delete of objects in that bucket, and list, location, and create for that bucket. Nothing else. |
-| 3 | Makes the user `MINIO_APP_USER` with the password `MINIO_APP_PASSWORD`, and attaches the policy. |
-
-| Who | Login |
-|---|---|
-| `minio`, `minio-init` | Root user and password (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`). |
-| `api`, `worker` | `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY`. |
-
-The API still asks for the bucket at its start. The policy allows that request, and an existing bucket answers with a conflict, which the API accepts. To change the app password, edit `minio.env`, `api.env`, and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d minio-init api worker`. The init service sets the new password.
-
-**Not run yet.** `minio-init` has not been started by the project. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
-
-## Update the pinned images
-
-The [M1 security review](../docs/reviews/m1-security-review.md) (finding F9) asks for images pinned by digest. This is the state:
-
-| Image | Where | Pin | Digest |
-|---|---|---|---|
-| `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
-| `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
-| `postgres:17-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:f9cf3e1f...` read on 2026-12-05 |
-| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read. |
-| GitHub Actions | `.github/workflows/ci.yml` | tag only (`actions/checkout@v7` and others) | Open. Not yet pinned to commit SHAs. |
-
-Notes:
-
-- The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
-- The tags `22-alpine`, `2-alpine`, `17-alpine` move to new minor versions. The digest does not. Docker uses the digest.
-- The MinIO tag and the registry `quay.io` have not been checked against the registry. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
-- Dependabot is set up (`.github/dependabot.yml`): each week it proposes updates for GitHub Actions, npm, Docker, and the compose images. It keeps a digest or a SHA current once one is there.
-- To pin an action, read the commit of its tag, for example `gh api repos/actions/checkout/git/ref/tags/v7`, and write `uses: actions/checkout@<full commit SHA> # v7`. If the tag is an annotated tag, read the commit behind it.
-
-To read a digest and pin it:
-
-```bash
-docker buildx imagetools inspect node:22-alpine
-```
-
-```bash
-docker buildx imagetools inspect quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
-```
-
-Copy the line `Digest:` into the `image:` or `ARG` line after `@`.
-
-## Recurring bill worker
-
-The `worker` service posts recurring bills (D18). It runs from the `balance-worker` image (build it first). It applies the database migrations at start, like the API, after the `migrate` service did.
-
-| Setting in `config/worker.env` | Default | Meaning |
-|---|---|---|
-| `WORKER_TICK_SECONDS` | `900` | Pause from the end of one tick to the start of the next. |
-| `WORKER_BATCH_SIZE` | `100` | Due bills read by one query. A tick reads pages until none is left. |
-| `WORKER_HEALTH_FILE` | none (the example sets `/tmp/balance-worker-alive`) | File written after each tick. The compose health check reads its age. |
-| `LIMITS_FILE` | `config/limits.json` | The group quota applies to recurring posts like to a push. |
-| `WORKER_ENV` | `production` | `development` accepts the placeholder password. |
-
-A bill in another currency than the group base currency posts with the provider rate of its run date (see "Bills in a foreign currency" below).
-
-One tick posts at most 400 missed runs of each bill. The rest post on the next tick. More than one worker can run: a bill is posted by one worker at a time, and a run is never posted twice. The worker stops after the bill it is on when it gets `SIGTERM`. Logs hold codes and counts only, never titles, names, or amounts.
-
-### Exchange rates
-
-The worker also fills a cache of public exchange rates (D12, Frankfurter API version 2, ECB reference rates by default, no key). The API serves it at `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`, so browsers never call the provider. The worker needs outbound HTTPS to the provider host only (`api.frankfurter.dev`, unchanged by version 2). The request holds a date, the base currency (`EUR`), the provider key and, with `RATES_FALLBACK=blend`, a list of currency codes, a fixed User-Agent, and nothing else. The provider sees the server's IP address.
-
-| Setting in `config/worker.env` | Default | Meaning |
-|---|---|---|
-| `RATES_ENABLED` | `true` | `false`: the worker never contacts the provider. Clients then use manual rates only. |
-| `RATES_PROVIDER_URL` | `https://api.frankfurter.dev/v2` | Provider base URL with API version. Must be `https` and must not end in `/v1`: version 1 is deprecated, and a `worker.env` that still has the old URL stops the worker at start with a clear message. |
-| `RATES_REFERENCE_PROVIDER` | `ECB` | The one provider whose rates are stored for the currencies it publishes. Frankfurter blends many providers when none is named, and a blend can change for a past day, so the default names the ECB. |
-| `RATES_FALLBACK` | `none` | `blend`: also store rates for currencies the reference provider does not publish, from the blended data, once for each day, with the source `frankfurter-blend`. `none`: those currencies have no server rate and clients use a manual rate. |
-| `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
-| `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
-
-A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused for three days in a row. On the third day the worker accepts the rate as the new reference when the three refused rates agree within the band, and logs `rate band re-anchored`. The worker keeps the refused rates in memory, so a restart restarts the count. To accept a real jump at once, raise the factor, wait for one run, then set it back. Restart the worker after you edit the file.
-
-### Bills in a foreign currency
-
-When a recurring bill is in another currency than the group base currency, the worker reads the stored rates and locks the rate of each run date (D11, D12) before it posts the run. The expense gets that rate with source `provider`, and its base amounts follow section 4.3 of `docs/04-algorithms.md`: the total converts once, then the payer and share lines split the result.
-
-The rule: a run posts only with a final rate (D13). A rate is final when the table has a published day on or after the run date that holds both currencies. The rate used is the one of the run date, or the latest earlier published day within 7 days (weekend, holiday). So a run on a Saturday posts on Monday after the ECB publication, with Friday's rate, and a run today posts after today's publication. Until then the run is not posted, the bill keeps its `next_due`, and the next tick asks again. Later runs of the same bill wait too, so runs post in date order. Waiting is not a failure: the tick log says `recurring run waits for a rate: RATE_PENDING` (or `RATE_TABLE_INVALID` for a stored value that is not a usable rate), and the tick summary counts the bills that wait. With `RATES_ENABLED=false` and no rates in the table, foreign currency bills do not post at all. Base currency bills never wait.
-
-A failed fetch is logged as a code and tried again at the next tick. It never delays the recurring bills. More than one worker can run: rates are stored with idempotent upserts. The read budget for `/v1/rates` is `rate.ratesPerIp` in `config/limits.json`.
-
-## Attachment storage
-
-Attachment files (receipt photos, at most 2 MiB each) live in object storage. The API talks to it through a small port with three adapters. You choose one with `OBJECT_STORAGE_DRIVER` in `config/api.env`.
-
-| Driver | Use it for | Settings |
-|---|---|---|
-| `s3` (default) | The compose stack with MinIO, or any S3 compatible store. | `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` |
-| `filesystem` | One box with no MinIO. Files go in a folder. Back up this folder with the database. | `OBJECT_STORAGE_PATH` |
-| `memory` | Development only. Every file is lost at restart. The API refuses it unless `API_ENV=development`. | none |
-
-For `s3`: set the access key and secret to the bucket user of `config/minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`, made by `minio-init`), never to the MinIO root user. With another S3 store, make a user that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
-
-Rules the API applies on every upload (details in `docs/02-architecture.md`, section 9): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
-
-Group delete removes the database rows and every object under the prefix `<groupId>/`. A file that got no `attachment.added` event within 24 hours is an orphan. The worker deletes orphans on every tick with `collectOrphanAttachments` (exported by `@balance/api/store`), one batch at a time, and again while a batch was full. A removed attachment keeps its file, so a rollback can restore it. It goes only with the group.
-
-The worker needs the same `OBJECT_STORAGE_*` settings as the API in `config/worker.env`, and it refuses the placeholder secret unless `WORKER_ENV=development`. The `filesystem` driver works only when the worker sees the same folder as the API.
-
-| Setting in `config/worker.env` | Default | Meaning |
-|---|---|---|
-| `ATTACHMENT_GC_ENABLED` | `true` | `false`: no clean up, and the object storage settings are not needed. |
-| `ATTACHMENT_GC_GRACE_SECONDS` | `86400` | Age after which a file with no event is an orphan (3600 to 2592000). Keep it long: an offline device may send its event late. |
-| `ATTACHMENT_GC_BATCH_SIZE` | `100` | Orphans handled by one call (1 to 1000). |
-| `ATTACHMENT_GC_MAX_BATCHES` | `20` | Most calls in one tick (1 to 1000). A large backlog is spread over ticks. |
-
-An object store that is down is logged as a code (`attachment clean up failed: StorageError`) and never delays the bills, the rates, or the health file. The clean up opens the store at its first run, so the worker starts even when the store is not up yet. If the store fails while a file is deleted, the ledger row is already gone and the object stays until the group is deleted. The log counts those (`objects not deleted`).
-
-Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
-
-## Group delete and retention
-
-A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 10).
-
-```mermaid
-flowchart LR
-  m["Member types the group name"] --> mark["Mark deleted and write tombstone"]
-  w["Worker: idle 24 months and warned 30 days"] --> mark
-  mark --> files["Delete objects"]
-  files --> rows["Delete rows"]
-  rows --> again["Delete objects again"]
-  again --> row["Delete group row"]
-  mark -.->|"from now on"| gone["Every request gets 410 group_deleted"]
-```
-
-| Setting in the `retention` section of `config/limits.json` | Default | Meaning |
-|---|---|---|
-| `enabled` | `true` | `false`: no inactive group is deleted and the API reports no date. Members can still delete a group. |
-| `inactiveMonths` | `24` | Months with no member activity before deletion. At least 3. |
-| `warningDays` | `30` | Days of warning. The worker deletes only when the warning was recorded at least this long ago. 7 to 365, shorter than `inactiveMonths`. |
-| `maxDeletesPerTick` | `20` | Most groups deleted in one tick (unfinished purges first). Most 1000. |
-| `maxClockSkewSeconds` | `300` | When the database clock and the worker clock differ by more, the job skips the tick and logs `clock_skew`. Most 86400. |
-
-| Setting in `config/worker.env` | Default | Meaning |
-|---|---|---|
-| `GROUP_RETENTION_ENABLED` | `true` | `false`: the worker runs no retention job. The job needs the `OBJECT_STORAGE_*` settings, also when `ATTACHMENT_GC_ENABLED=false`. |
-
-What to know:
-
-| Topic | Detail |
-|---|---|
-| Activity | An accepted event by a member, or "Keep group" in the app. Recurring posts by the worker and reads do not count. |
-| Warning | In the last `warningDays` the app shows "This group will be deleted on DATE unless someone adds an entry" with a "Keep group" button. |
-| Clock | All times are read from the database clock. A warning time in the future (the clock moved back) is reset to now. |
-| Crash or store failure | The group stays marked and answers `410`. The retention job finishes the purge on a later tick. With retention off, the rows and files stay until it runs. |
-| Tombstone | The table `deleted_groups` keeps the SHA-256 of the group ID and of the last token, for good. No name, no date. |
-| Logs | Codes and counts only, never group IDs or names. |
-| Backups | A deleted group stays in old backups until they expire. |
-
-## Operator tool
-
-`balance-admin` is a command-line tool for the person who runs the server. There is no web admin page. It reads the same database settings as the API, never starts the HTTP server, opens one short connection, and exits. It adds convenience, not new access: the operator can already read the database (`docs/06-privacy.md`).
-
-**Not run yet.** The tool has tests against an in-memory database. It has not been run in a container or against a real Postgres.
-
-Run it in the `api` container, which already holds `DATABASE_URL`, `LIMITS_FILE`, and the object storage settings:
-
-```sh
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts --help
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --sort activity --inactive-days 90
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --json --limit 50
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups show GROUP_ID
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts stats
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 12" --currency EUR --member Ana --member Ben --base-url https://balance.example.org
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID --yes
-```
-
-Without a TTY, add `-T` after `exec`. On a machine with Node and the repository, `pnpm --filter @balance/api admin groups list` does the same.
-
-| Command | Result |
-|---|---|
-| `groups list` | One row per group: ID, name, created date, time of the newest event, members (active/archived), expenses, events, event bytes, file bytes, PIN set, state. `--sort created\|activity\|size\|events`, `--limit N`, `--inactive-days N`, `--json`. It reads in pages, so many groups need little memory. |
-| `groups show ID` | The same fields, member names, currencies, counts by event type, open import batches. It prints no expense text, amount, payment detail, or photo. `--events N` prints the last N events as stored JSON, with a warning that this is member data. |
-| `groups create` | Makes a group and prints its join link once. It works with both values of `GROUP_CREATION`. `--base-url` is the public address of your site. `--member` is repeated, the first is the creator. `--time-zone` defaults to `UTC`. |
-| `groups delete ID --yes` | Deletes a group like a member delete: tombstone, 410 for every client, files and rows removed. Without `--yes` it prints what it would delete and exits with code 5. If the object store is down, the group is still marked deleted and the worker finishes the purge. |
-| `stats` | Groups by state, events and bytes against the instance caps, files and bytes against the file cap, groups created per month for 12 months. |
-
-What the tool cannot do:
-
-- It cannot make a join link for an existing group. The server keeps only a hash of the token. Send a new link with `groups create`, or ask a member to rotate the link in the app.
-- It never prints token hashes, grant hashes, PIN hashes, or the database URL.
-- "State" is `active`, `pending DATE` (in the retention warning period, with the planned date), or `deleting` (marked deleted, purge not finished). A group whose purge ended has no row. `stats` counts its tombstone.
-
-Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration, 4 group not found, 5 `--yes` missing, 6 refused because the server is at a cap.
-
-### Only the operator creates groups
-
-By default anyone can create a group in the app. To close that, set this in `config/api.env` and restart the API:
-
-```
-GROUP_CREATION=operator
-```
-
-| Effect | Detail |
-|---|---|
-| `POST /v1/groups` | Answers `403 group_creation_closed` before it reads the token or spends a budget. Nothing is stored. |
-| The app | Reads `GET /v1/instance`. It hides "Create group" and "Restore from a file" and says: "New groups are created by the person who runs this server. Ask them for a link." An app that has not asked yet shows the form, and shows the same sentence when the server answers 403. |
-| Existing groups | Joining, syncing, pushing, exports, delete, and link rotation are unchanged. |
-| Restore from a file and the JSON import | Both make a new group with `POST /v1/groups`, so both are refused. The Splitwise import works inside an existing group and is not affected. To restore a file, set `GROUP_CREATION=open`, restart the API, let the member restore, then set it back. |
-| Your own groups | `balance-admin groups create` works in both modes. |
+For local work only, the development settings of the [stack reference](#stack-reference) accept the placeholders. Never use them on a server.
 
 ## The client IP and the proxy
 
@@ -597,89 +566,20 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 
 `TRUST_PROXY=true` still works as an old name for one hop. Prefer `TRUSTED_PROXY_HOPS`.
 
-## Limits
+## Same origin only
 
-`config/limits.json` is JSON, so notes inside it are keys that start with an underscore. Limits live in memory. They reset when the API restarts. The file explains each key. Short summary:
+The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
 
-| Limit | What it protects | Who can feel it |
-|---|---|---|
-| `authFailure` | Slows token guessing. Counts only requests whose token is wrong or missing. | Only the sender of bad requests. A request with a valid token is never refused by it. |
-| `groupCreate` | Group creation for each IP. | People behind one shared IP share it. It only blocks making new groups. |
-| `groupCreateGlobal` | Group creation for the whole server. | Needs many addresses to use up. Only blocks new groups. |
-| `pushPerIp`, `pullPerIp` | A flood from one IP. | People behind one shared IP, and only holders of a valid link. |
-| `pushPerGroup`, `pullPerGroup` | A flood on one group. | Members of that group. Any holder of the link can use it up. This is by design. |
-| `maxInstanceGroups` | Number of groups on the server. Exact. | New groups get `413 instance_full`. |
-| `maxInstanceStorageBytes` | Counted event bytes on the server. Approximate (read every 30 seconds). | New groups and pushes that add events get `413 instance_full`. Uploads, reads, and downloads keep working. |
-| `maxInstanceAttachmentBytes` | Attachment file bytes on the server. Approximate (read every 30 seconds). | A new attachment file gets `413 instance_full`. Pushes, reads, and downloads keep working. |
-| `pinAttemptPerIp`, `pinAttemptPerGroup` | Wrong group PIN entries. A right PIN gives its token back. | Holders of the link who try PINs. A device that holds a PIN grant never needs it to sync. |
-| `pinCheckPerIp`, `pinCheckPerGroup` | Slow PIN hash work. Every unlock, PIN set, change, or removal uses one token, right PIN or wrong. Nothing gives it back. | Devices that enter a PIN. Sync of a device that holds a grant never uses it. A link rotation refills the group budget. |
-| `pinHashSlots` | Memory and CPU: PIN hashes that run at once (`running`, 32 MiB each) and PIN requests that may wait (`queued`). | Over both, a PIN request gets `429` at once, before any hash runs. |
-| `uploadPerIp`, `uploadPerGroup` | Attachment uploads. Buckets of their own, never the push buckets, so a burst of photos cannot stop sync. | Members who upload many photos at once get `429`. Sync keeps working. |
-| `maxAttachmentsPerGroup`, `maxAttachmentBytesPerGroup` | Files and bytes of attachments in one group (500 files, 50 MiB). | That group gets `413 quota_exceeded` for a new file. A repeat of a stored file still gets `200`. |
-| `maxPinGrantsPerGroup` | Rows of PIN grants in one group. | At the cap, a new unlock drops the oldest grant. That device enters the PIN again. |
-| `stream` section | Open live update streams and stream opens (see "Live updates" below). | Over a cap a device gets `429` and pulls every 60 s instead. Pulls never feel it. |
-| `maxTrackedKeys` | Memory of every budget. | Most budgets forget the least recently used key. The four PIN budgets never forget a key in use: when full, a new key gets `429` until one refills. |
-| `groupDeletePerGroup`, `groupDeletePerIp` | Group delete requests (5 an hour for each group, 10 an hour for each IP). Buckets of their own. A wrong group name uses a token too. | Only a holder of a valid link who tries to delete many times. |
-| `upload` section | Attachment bodies held in memory at once (see the table below). | Over a slot cap an upload gets `429` before any byte is read. The app tries again later. |
-| `retention` section | Inactive groups (O3, see "Group delete and retention" below). | Groups with no member activity for 24 months. |
+## On-device reader files
 
-| Setting in the `upload` section of `config/limits.json` | Default | Meaning |
-|---|---|---|
-| `maxInFlight` | `8` | Attachment bodies in flight in one API process. With 2 MiB each, about 16 MiB of memory. |
-| `maxInFlightPerIp` | `2` | Bodies in flight for each client IP (an IPv4 address or an IPv6 /64). The web app uploads one file at a time. |
-| `bodyDeadlineSeconds` | `20` | Most seconds to receive one body after it got a slot. A slower body gets `408 attachment_timeout`. Most 300. |
-| `busyRetrySeconds` | `3` | `Retry-After` of a `429` for a full slot. Most 3600. |
+The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB) and `/ocr/7.0.0/` for Tesseract (about 7 MB). They are not in the service worker precache. A phone downloads one set at its first scan.
 
-Set `maxInstanceStorageBytes` and `maxInstanceAttachmentBytes` so that the two together stay below the size of your disk. Counted bytes are an estimate of disk use, not an exact count. A full file store refuses uploads only, so people can still add and sync expenses.
-
-### Request timeouts
-
-| Setting in `config/api.env` | Default | Meaning |
-|---|---|---|
-| `API_REQUEST_TIMEOUT_SECONDS` | `30` | Most time for a whole request, body included. A slow body cannot hold a request open. |
-| `API_HEADERS_TIMEOUT_SECONDS` | `30` | Most time to receive the request headers. Not above the request timeout. |
-
-A push is also checked again under the group row lock, so a request whose body arrives after a link rotation or a PIN change stores nothing.
-
-These timeouts cover receiving a request. They do not end a live update stream: a stream is a GET with no body. Streams end by their own rules below.
-
-## Live updates (Server-Sent Events)
-
-Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 8.6.
-
-```mermaid
-flowchart LR
-  dev["Devices"] -->|"stream, head seq only"| api["API process"]
-  dev -->|"pull events"| api
-  api -->|"one LISTEN connection"| pg[("Postgres")]
-  worker["Worker"] -->|"append with NOTIFY"| pg
-  api -->|"push with NOTIFY"| pg
-```
-
-| Setting in the `stream` section of `config/limits.json` | Default | Meaning |
-|---|---|---|
-| `maxPerGroup` | `50` | Open streams for one group |
-| `maxPerIp` | `20` | Open streams for one client IP |
-| `maxPerInstance` | `2000` | Open streams for one API process |
-| `openPerIp` | `60` in `60` s | Stream opens for one client IP. Its own bucket: it never uses the pull budget. |
-| `heartbeatSeconds` | `25` | A comment line that keeps idle streams alive through proxies |
-| `recheckSeconds` | `30` | Each stream checks its token and PIN grant again this often |
-| `pollSeconds` | `2` | Head reads while the notice connection to Postgres is down |
-| `retrySeconds` | `3` | Retry hint sent to devices |
-| `busyRetrySeconds` | `30` | `Retry-After` of a `429` for a full cap |
-| `maxLifetimeSeconds` | `3600` | The API closes a stream after this long. The device opens a new one. |
-
-What to know:
-
-| Topic | Detail |
+| Fact | Detail |
 |---|---|
-| Full cap | The API answers `429`. The device pulls every 60 s instead. Sync never stops. |
-| New link or PIN | Open streams of the group close at once. Those devices show "link no longer valid" or ask for the PIN. |
-| Database connections | Each API process uses one extra Postgres connection for `LISTEN`. If it drops, the API polls heads every `pollSeconds` and connects again. |
-| Caddy | The shipped Caddyfile flushes `/v1` at once (`flush_interval -1`) and does not compress the stream. Keep both if you change it. |
-| Another proxy or a CDN | It must not buffer `text/event-stream` and must allow a request to stay open for `maxLifetimeSeconds`. Many CDNs cut idle requests after 100 s. The heartbeat keeps the stream busy. |
-| Shutdown or reload | The API closes every stream. Devices reconnect after `retrySeconds`, with backoff if it keeps failing. |
-| Many people behind one IP | Raise `maxPerIp`. Each open app with a visible tab holds one stream. |
+| Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
+| Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
+| Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
+| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR, and the app falls back to Tesseract. |
 
 ## Receipt scan (optional, your own GPU)
 
@@ -945,20 +845,276 @@ ANTHROPIC_API_KEY=your-key pnpm --filter @balance/eval claude-receipts
 
 Use `--dir` and `--truth` for another folder and truth file. Each photo must be at most 5 MB.
 
-## On-device reader files
+## Images
 
-The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB) and `/ocr/7.0.0/` for Tesseract (about 7 MB). They are not in the service worker precache. A phone downloads one set at its first scan.
+| Service | Image | What it holds | Runs as |
+|---|---|---|---|
+| `api` and `migrate` | `balance-api` (target `api`) | Node 22 and the TypeScript source. Started with `node --import tsx`. | user `node`, read-only root, `/tmp` in memory |
+| `worker` | `balance-worker` (target `worker`) | Same, plus the API source (it imports `@balance/api/store`). | user `node`, read-only root, `/tmp` in memory |
+| `web` | `balance-web` (target `web`) | Caddy, the built app in `/srv/web`, `config/Caddyfile`. | user `balance` (10001), read-only root, volumes for `/data` and `/config` |
 
-| Fact | Detail |
+| Topic | Detail |
 |---|---|
-| Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
-| Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
-| Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
-| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR, and the app falls back to Tesseract. |
+| No JavaScript build | The API and worker have no build step. The images run TypeScript through `tsx`, a dev dependency, so the install keeps dev dependencies. The images are larger than a compiled build would be. |
+| pnpm | The build runs `corepack enable`. Corepack takes the pnpm version from `packageManager` in the root `package.json`. The install uses `--frozen-lockfile`. |
+| Node | `node:22-alpine`, pinned by digest. Same major version as `.nvmrc`. |
+| Source is part of the image | A code change needs `docker compose build`. |
+| Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
+| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. |
+| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret and no other API setting. It refuses a placeholder password. |
+| Caddy admin | The admin API is off (`admin off`). The health check asks `http://127.0.0.1:8080/healthz`. |
+| Request size | Caddy refuses a `/v1` body over 3 MB (the largest API body is a 2 MiB photo). The scan upload route allows 21 MB. |
 
-## Same origin only
+## Migrations
 
-The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
+| Question | Answer |
+|---|---|
+| Who runs them? | The one-shot `migrate` service: `node --import tsx src/db/migrate.ts` in the API image. |
+| When? | Before `api` and `worker` start. Both wait for `migrate` to finish without error. |
+| Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. A race is only possible on a start that has a pending migration, and `migrate` has applied it by then. |
+| After an upgrade | `docker compose build`, then `up -d`. Compose runs `migrate` again before the new `api`. |
+
+## The attachment bucket and its user
+
+The API and the worker must not hold the MinIO root login ([M3 security review](../docs/reviews/m3-security-review.md), finding S13). The one-shot `minio-init` service makes a user for them.
+
+| Step | What `minio-init` does, with the root login of `config/minio.env` |
+|---|---|
+| 1 | Makes the bucket `MINIO_BUCKET`, when it is missing. MinIO buckets are private until a policy is set, and nothing here sets a public one. |
+| 2 | Makes the policy `balance-bucket`. It allows get, put, and delete of objects in that bucket, and list, location, and create for that bucket. Nothing else. |
+| 3 | Makes the user `MINIO_APP_USER` with the password `MINIO_APP_PASSWORD`, and attaches the policy. |
+
+| Who | Login |
+|---|---|
+| `minio`, `minio-init` | Root user and password (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`). |
+| `api`, `worker` | `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY`. |
+
+The API still asks for the bucket at its start. The policy allows that request, and an existing bucket answers with a conflict, which the API accepts. To change the app password, edit `minio.env`, `api.env`, and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d minio-init api worker`. The init service sets the new password.
+
+**Not run yet.** `minio-init` has not been started by the project. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
+
+## Update the pinned images
+
+The [M1 security review](../docs/reviews/m1-security-review.md) (finding F9) asks for images pinned by digest. This is the state:
+
+| Image | Where | Pin | Digest |
+|---|---|---|---|
+| `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
+| `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
+| `postgres:17-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:f9cf3e1f...` read on 2026-12-05 |
+| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read. |
+| GitHub Actions | `.github/workflows/ci.yml` | tag only (`actions/checkout@v7` and others) | Open. Not yet pinned to commit SHAs. |
+
+Notes:
+
+- The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
+- The tags `22-alpine`, `2-alpine`, `17-alpine` move to new minor versions. The digest does not. Docker uses the digest.
+- The MinIO tag and the registry `quay.io` have not been checked against the registry. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
+- Dependabot is set up (`.github/dependabot.yml`): each week it proposes updates for GitHub Actions, npm, Docker, and the compose images. It keeps a digest or a SHA current once one is there.
+- To pin an action, read the commit of its tag, for example `gh api repos/actions/checkout/git/ref/tags/v7`, and write `uses: actions/checkout@<full commit SHA> # v7`. If the tag is an annotated tag, read the commit behind it.
+
+To read a digest and pin it:
+
+```bash
+docker buildx imagetools inspect node:22-alpine
+```
+
+```bash
+docker buildx imagetools inspect quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+```
+
+Copy the line `Digest:` into the `image:` or `ARG` line after `@`.
+
+## Recurring bill worker
+
+The `worker` service posts recurring bills (D18). It runs from the `balance-worker` image (build it first). It applies the database migrations at start, like the API, after the `migrate` service did.
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `WORKER_TICK_SECONDS` | `900` | Pause from the end of one tick to the start of the next. |
+| `WORKER_BATCH_SIZE` | `100` | Due bills read by one query. A tick reads pages until none is left. |
+| `WORKER_HEALTH_FILE` | none (the example sets `/tmp/balance-worker-alive`) | File written after each tick. The compose health check reads its age. |
+| `LIMITS_FILE` | `config/limits.json` | The group quota applies to recurring posts like to a push. |
+| `WORKER_ENV` | `production` | `development` accepts the placeholder password. |
+
+A bill in another currency than the group base currency posts with the provider rate of its run date (see "Bills in a foreign currency" below).
+
+One tick posts at most 400 missed runs of each bill. The rest post on the next tick. More than one worker can run: a bill is posted by one worker at a time, and a run is never posted twice. The worker stops after the bill it is on when it gets `SIGTERM`. Logs hold codes and counts only, never titles, names, or amounts.
+
+### Exchange rates
+
+The worker also fills a cache of public exchange rates (D12, Frankfurter API version 2, ECB reference rates by default, no key). The API serves it at `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`, so browsers never call the provider. The worker needs outbound HTTPS to the provider host only (`api.frankfurter.dev`, unchanged by version 2). The request holds a date, the base currency (`EUR`), the provider key and, with `RATES_FALLBACK=blend`, a list of currency codes, a fixed User-Agent, and nothing else. The provider sees the server's IP address.
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `RATES_ENABLED` | `true` | `false`: the worker never contacts the provider. Clients then use manual rates only. |
+| `RATES_PROVIDER_URL` | `https://api.frankfurter.dev/v2` | Provider base URL with API version. Must be `https` and must not end in `/v1`: version 1 is deprecated, and a `worker.env` that still has the old URL stops the worker at start with a clear message. |
+| `RATES_REFERENCE_PROVIDER` | `ECB` | The one provider whose rates are stored for the currencies it publishes. Frankfurter blends many providers when none is named, and a blend can change for a past day, so the default names the ECB. |
+| `RATES_FALLBACK` | `none` | `blend`: also store rates for currencies the reference provider does not publish, from the blended data, once for each day, with the source `frankfurter-blend`. `none`: those currencies have no server rate and clients use a manual rate. |
+| `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
+| `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
+
+A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused for three days in a row. On the third day the worker accepts the rate as the new reference when the three refused rates agree within the band, and logs `rate band re-anchored`. The worker keeps the refused rates in memory, so a restart restarts the count. To accept a real jump at once, raise the factor, wait for one run, then set it back. Restart the worker after you edit the file.
+
+### Bills in a foreign currency
+
+When a recurring bill is in another currency than the group base currency, the worker reads the stored rates and locks the rate of each run date (D11, D12) before it posts the run. The expense gets that rate with source `provider`, and its base amounts follow section 4.3 of `docs/04-algorithms.md`: the total converts once, then the payer and share lines split the result.
+
+The rule: a run posts only with a final rate (D13). A rate is final when the table has a published day on or after the run date that holds both currencies. The rate used is the one of the run date, or the latest earlier published day within 7 days (weekend, holiday). So a run on a Saturday posts on Monday after the ECB publication, with Friday's rate, and a run today posts after today's publication. Until then the run is not posted, the bill keeps its `next_due`, and the next tick asks again. Later runs of the same bill wait too, so runs post in date order. Waiting is not a failure: the tick log says `recurring run waits for a rate: RATE_PENDING` (or `RATE_TABLE_INVALID` for a stored value that is not a usable rate), and the tick summary counts the bills that wait. With `RATES_ENABLED=false` and no rates in the table, foreign currency bills do not post at all. Base currency bills never wait.
+
+A failed fetch is logged as a code and tried again at the next tick. It never delays the recurring bills. More than one worker can run: rates are stored with idempotent upserts. The read budget for `/v1/rates` is `rate.ratesPerIp` in `config/limits.json`.
+
+## Attachment storage
+
+Attachment files (receipt photos, at most 2 MiB each) live in object storage. The API talks to it through a small port with three adapters. You choose one with `OBJECT_STORAGE_DRIVER` in `config/api.env`.
+
+| Driver | Use it for | Settings |
+|---|---|---|
+| `s3` (default) | The compose stack with MinIO, or any S3 compatible store. | `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` |
+| `filesystem` | One box with no MinIO. Files go in a folder. Back up this folder with the database. | `OBJECT_STORAGE_PATH` |
+| `memory` | Development only. Every file is lost at restart. The API refuses it unless `API_ENV=development`. | none |
+
+For `s3`: set the access key and secret to the bucket user of `config/minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`, made by `minio-init`), never to the MinIO root user. With another S3 store, make a user that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
+
+Rules the API applies on every upload (details in `docs/02-architecture.md`, section 9): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
+
+Group delete removes the database rows and every object under the prefix `<groupId>/`. A file that got no `attachment.added` event within 24 hours is an orphan. The worker deletes orphans on every tick with `collectOrphanAttachments` (exported by `@balance/api/store`), one batch at a time, and again while a batch was full. A removed attachment keeps its file, so a rollback can restore it. It goes only with the group.
+
+The worker needs the same `OBJECT_STORAGE_*` settings as the API in `config/worker.env`, and it refuses the placeholder secret unless `WORKER_ENV=development`. The `filesystem` driver works only when the worker sees the same folder as the API.
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `ATTACHMENT_GC_ENABLED` | `true` | `false`: no clean up, and the object storage settings are not needed. |
+| `ATTACHMENT_GC_GRACE_SECONDS` | `86400` | Age after which a file with no event is an orphan (3600 to 2592000). Keep it long: an offline device may send its event late. |
+| `ATTACHMENT_GC_BATCH_SIZE` | `100` | Orphans handled by one call (1 to 1000). |
+| `ATTACHMENT_GC_MAX_BATCHES` | `20` | Most calls in one tick (1 to 1000). A large backlog is spread over ticks. |
+
+An object store that is down is logged as a code (`attachment clean up failed: StorageError`) and never delays the bills, the rates, or the health file. The clean up opens the store at its first run, so the worker starts even when the store is not up yet. If the store fails while a file is deleted, the ledger row is already gone and the object stays until the group is deleted. The log counts those (`objects not deleted`).
+
+Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
+
+## Live updates (Server-Sent Events)
+
+Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 8.6.
+
+```mermaid
+flowchart LR
+  dev["Devices"] -->|"stream, head seq only"| api["API process"]
+  dev -->|"pull events"| api
+  api -->|"one LISTEN connection"| pg[("Postgres")]
+  worker["Worker"] -->|"append with NOTIFY"| pg
+  api -->|"push with NOTIFY"| pg
+```
+
+| Setting in the `stream` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `maxPerGroup` | `50` | Open streams for one group |
+| `maxPerIp` | `20` | Open streams for one client IP |
+| `maxPerInstance` | `2000` | Open streams for one API process |
+| `openPerIp` | `60` in `60` s | Stream opens for one client IP. Its own bucket: it never uses the pull budget. |
+| `heartbeatSeconds` | `25` | A comment line that keeps idle streams alive through proxies |
+| `recheckSeconds` | `30` | Each stream checks its token and PIN grant again this often |
+| `pollSeconds` | `2` | Head reads while the notice connection to Postgres is down |
+| `retrySeconds` | `3` | Retry hint sent to devices |
+| `busyRetrySeconds` | `30` | `Retry-After` of a `429` for a full cap |
+| `maxLifetimeSeconds` | `3600` | The API closes a stream after this long. The device opens a new one. |
+
+What to know:
+
+| Topic | Detail |
+|---|---|
+| Full cap | The API answers `429`. The device pulls every 60 s instead. Sync never stops. |
+| New link or PIN | Open streams of the group close at once. Those devices show "link no longer valid" or ask for the PIN. |
+| Database connections | Each API process uses one extra Postgres connection for `LISTEN`. If it drops, the API polls heads every `pollSeconds` and connects again. |
+| Caddy | The shipped Caddyfile flushes `/v1` at once (`flush_interval -1`) and does not compress the stream. Keep both if you change it. |
+| Another proxy or a CDN | It must not buffer `text/event-stream` and must allow a request to stay open for `maxLifetimeSeconds`. Many CDNs cut idle requests after 100 s. The heartbeat keeps the stream busy. |
+| Shutdown or reload | The API closes every stream. Devices reconnect after `retrySeconds`, with backoff if it keeps failing. |
+| Many people behind one IP | Raise `maxPerIp`. Each open app with a visible tab holds one stream. |
+
+## Limits
+
+`config/limits.json` is JSON, so notes inside it are keys that start with an underscore. Limits live in memory. They reset when the API restarts. The file explains each key. Short summary:
+
+| Limit | What it protects | Who can feel it |
+|---|---|---|
+| `authFailure` | Slows token guessing. Counts only requests whose token is wrong or missing. | Only the sender of bad requests. A request with a valid token is never refused by it. |
+| `groupCreate` | Group creation for each IP. | People behind one shared IP share it. It only blocks making new groups. |
+| `groupCreateGlobal` | Group creation for the whole server. | Needs many addresses to use up. Only blocks new groups. |
+| `pushPerIp`, `pullPerIp` | A flood from one IP. | People behind one shared IP, and only holders of a valid link. |
+| `pushPerGroup`, `pullPerGroup` | A flood on one group. | Members of that group. Any holder of the link can use it up. This is by design. |
+| `maxInstanceGroups` | Number of groups on the server. Exact. | New groups get `413 instance_full`. |
+| `maxInstanceStorageBytes` | Counted event bytes on the server. Approximate (read every 30 seconds). | New groups and pushes that add events get `413 instance_full`. Uploads, reads, and downloads keep working. |
+| `maxInstanceAttachmentBytes` | Attachment file bytes on the server. Approximate (read every 30 seconds). | A new attachment file gets `413 instance_full`. Pushes, reads, and downloads keep working. |
+| `pinAttemptPerIp`, `pinAttemptPerGroup` | Wrong group PIN entries. A right PIN gives its token back. | Holders of the link who try PINs. A device that holds a PIN grant never needs it to sync. |
+| `pinCheckPerIp`, `pinCheckPerGroup` | Slow PIN hash work. Every unlock, PIN set, change, or removal uses one token, right PIN or wrong. Nothing gives it back. | Devices that enter a PIN. Sync of a device that holds a grant never uses it. A link rotation refills the group budget. |
+| `pinHashSlots` | Memory and CPU: PIN hashes that run at once (`running`, 32 MiB each) and PIN requests that may wait (`queued`). | Over both, a PIN request gets `429` at once, before any hash runs. |
+| `uploadPerIp`, `uploadPerGroup` | Attachment uploads. Buckets of their own, never the push buckets, so a burst of photos cannot stop sync. | Members who upload many photos at once get `429`. Sync keeps working. |
+| `maxAttachmentsPerGroup`, `maxAttachmentBytesPerGroup` | Files and bytes of attachments in one group (500 files, 50 MiB). | That group gets `413 quota_exceeded` for a new file. A repeat of a stored file still gets `200`. |
+| `maxPinGrantsPerGroup` | Rows of PIN grants in one group. | At the cap, a new unlock drops the oldest grant. That device enters the PIN again. |
+| `stream` section | Open live update streams and stream opens (see "Live updates" below). | Over a cap a device gets `429` and pulls every 60 s instead. Pulls never feel it. |
+| `maxTrackedKeys` | Memory of every budget. | Most budgets forget the least recently used key. The four PIN budgets never forget a key in use: when full, a new key gets `429` until one refills. |
+| `groupDeletePerGroup`, `groupDeletePerIp` | Group delete requests (5 an hour for each group, 10 an hour for each IP). Buckets of their own. A wrong group name uses a token too. | Only a holder of a valid link who tries to delete many times. |
+| `upload` section | Attachment bodies held in memory at once (see the table below). | Over a slot cap an upload gets `429` before any byte is read. The app tries again later. |
+| `retention` section | Inactive groups (O3, see "Group delete and retention" below). | Groups with no member activity for 24 months. |
+
+| Setting in the `upload` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `maxInFlight` | `8` | Attachment bodies in flight in one API process. With 2 MiB each, about 16 MiB of memory. |
+| `maxInFlightPerIp` | `2` | Bodies in flight for each client IP (an IPv4 address or an IPv6 /64). The web app uploads one file at a time. |
+| `bodyDeadlineSeconds` | `20` | Most seconds to receive one body after it got a slot. A slower body gets `408 attachment_timeout`. Most 300. |
+| `busyRetrySeconds` | `3` | `Retry-After` of a `429` for a full slot. Most 3600. |
+
+Set `maxInstanceStorageBytes` and `maxInstanceAttachmentBytes` so that the two together stay below the size of your disk. Counted bytes are an estimate of disk use, not an exact count. A full file store refuses uploads only, so people can still add and sync expenses.
+
+### Request timeouts
+
+| Setting in `config/api.env` | Default | Meaning |
+|---|---|---|
+| `API_REQUEST_TIMEOUT_SECONDS` | `30` | Most time for a whole request, body included. A slow body cannot hold a request open. |
+| `API_HEADERS_TIMEOUT_SECONDS` | `30` | Most time to receive the request headers. Not above the request timeout. |
+
+A push is also checked again under the group row lock, so a request whose body arrives after a link rotation or a PIN change stores nothing.
+
+These timeouts cover receiving a request. They do not end a live update stream: a stream is a GET with no body. Streams end by their own rules below.
+
+## Group delete and retention
+
+A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 10).
+
+```mermaid
+flowchart LR
+  m["Member types the group name"] --> mark["Mark deleted and write tombstone"]
+  w["Worker: idle 24 months and warned 30 days"] --> mark
+  mark --> files["Delete objects"]
+  files --> rows["Delete rows"]
+  rows --> again["Delete objects again"]
+  again --> row["Delete group row"]
+  mark -.->|"from now on"| gone["Every request gets 410 group_deleted"]
+```
+
+| Setting in the `retention` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | `false`: no inactive group is deleted and the API reports no date. Members can still delete a group. |
+| `inactiveMonths` | `24` | Months with no member activity before deletion. At least 3. |
+| `warningDays` | `30` | Days of warning. The worker deletes only when the warning was recorded at least this long ago. 7 to 365, shorter than `inactiveMonths`. |
+| `maxDeletesPerTick` | `20` | Most groups deleted in one tick (unfinished purges first). Most 1000. |
+| `maxClockSkewSeconds` | `300` | When the database clock and the worker clock differ by more, the job skips the tick and logs `clock_skew`. Most 86400. |
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `GROUP_RETENTION_ENABLED` | `true` | `false`: the worker runs no retention job. The job needs the `OBJECT_STORAGE_*` settings, also when `ATTACHMENT_GC_ENABLED=false`. |
+
+What to know:
+
+| Topic | Detail |
+|---|---|
+| Activity | An accepted event by a member, or "Keep group" in the app. Recurring posts by the worker and reads do not count. |
+| Warning | In the last `warningDays` the app shows "This group will be deleted on DATE unless someone adds an entry" with a "Keep group" button. |
+| Clock | All times are read from the database clock. A warning time in the future (the clock moved back) is reset to now. |
+| Crash or store failure | The group stays marked and answers `410`. The retention job finishes the purge on a later tick. With retention off, the rows and files stay until it runs. |
+| Tombstone | The table `deleted_groups` keeps the SHA-256 of the group ID and of the last token, for good. No name, no date. |
+| Logs | Codes and counts only, never group IDs or names. |
+| Backups | A deleted group stays in old backups until they expire. |
 
 ## Errors that a client can see on a full server
 

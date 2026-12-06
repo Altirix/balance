@@ -1,5 +1,7 @@
 # 03 Data model
 
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
+
 This document defines the server tables, the events, and the invariants. Terms are in the glossary of [00 Decisions](00-decisions.md).
 Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md), [06 Privacy](06-privacy.md).
 

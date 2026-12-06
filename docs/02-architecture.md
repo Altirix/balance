@@ -1,5 +1,7 @@
 # 02 Architecture
 
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
+
 This document describes the Balance application as it is built. It is for a developer or an operator who is new to the project.
 The code is the source of truth. [00 Decisions](00-decisions.md) gives the reason for each choice (D01 to D34, O1 to O10). Terms are in its glossary.
 
@@ -434,7 +436,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 
 ### 5.8 Operator tool (`balance-admin`)
 
-A command-line tool in `apps/api/src/admin`, outside the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API. It opens one short connection, then exits. It runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`. Operator use is in [deploy/README.md](../deploy/README.md#operator-tool).
+A command-line tool in `apps/api/src/admin`, outside the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API. It opens one short connection, then exits. It runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`. Operator use is in [deploy/README.md](../deploy/README.md#operator-tool-create-and-manage-groups).
 
 | Command | What it does | Where the work happens |
 |---|---|---|
@@ -451,7 +453,7 @@ Notes:
 - `last activity` filters and sorts use `groups.last_activity_at`, the clock of the inactive group rule. The `LAST EVENT` column is the newest event of any author.
 - Delete shares `markGroupDeleted` and `finishGroupPurge` with the member route and the worker. It takes the same row lock and writes the same mark, tombstone, and notice. The tombstone holds hashes only, so it records no actor. The tool runs in another process, so it cannot drop the in-memory scan jobs of the API. They end by their own time limit.
 - Output never holds a token, grant, or PIN hash. A failed query prints the error class and SQLSTATE only.
-- Exit codes are listed in [deploy/README.md](../deploy/README.md#operator-tool).
+- Exit codes are listed in [deploy/README.md](../deploy/README.md#list-inspect-and-delete-groups).
 
 ## 6. apps/worker
 
