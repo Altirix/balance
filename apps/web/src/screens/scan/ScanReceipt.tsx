@@ -11,6 +11,25 @@ import {
   saveReviewDraft,
 } from '../../features/scan/draft-store';
 import type { ScanFailure } from '../../features/scan/failure';
+import {
+  applyRow,
+  applyTotals,
+  chooseRow,
+  chooseTotals,
+  filesKey,
+  noReadings,
+  reviewFromSession,
+  reviewMarks,
+  settle,
+  startSession,
+  syncAfterEdit,
+  withReading,
+  type CompareSession,
+  type Reading,
+  type Readings,
+} from '../../features/scan/compare';
+import { readOnTheServer, readOnThisDevice } from '../../features/scan/compare-run';
+import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
 import { deviceEngine } from '../../features/scan/ocr/engine';
 import { useReaderState } from '../../features/scan/ocr/reader-state';
 import { runOnDevice, type DeviceStage } from '../../features/scan/ocr/run';
@@ -37,6 +56,9 @@ import { syncInputs } from '../../state/sync-status';
 import { browserCamera } from '../../features/scan/camera/browser';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { CameraView } from './CameraView';
+import { CompareConsent } from './CompareConsent';
+import { CompareEntry } from './CompareEntry';
+import { CompareView } from './CompareView';
 import { CaptureView, type ScanMode } from './CaptureView';
 import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
@@ -59,6 +81,10 @@ type Phase =
       photos?: number;
     }
   | { kind: 'failed'; failure: ScanFailure; path: ScanMode }
+  /** Before the photos go to the server for a compare: the words, then a tap. */
+  | { kind: 'consent' }
+  /** The side by side of the two readings. */
+  | { kind: 'compare' }
   | { kind: 'review' };
 
 /** Route "/group/scan": capture, progress, a refusal message, and the review of the receipt. */
@@ -121,6 +147,15 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const [photo, setPhoto] = useState<File | null>(null);
   const abort = useRef<AbortController | null>(null);
   const { groupId } = ctx;
+  // The two readings of the photos in memory, and the compare of them. Never stored, never photos.
+  const [readings, setReadings] = useState<Readings>(noReadings);
+  const [session, setSession] = useState<CompareSession | null>(null);
+  const [compareNotes, setCompareNotes] = useState<string[]>([]);
+  // "Read both ways and compare" on the capture screen. Off by default.
+  const [both, setBoth] = useState(false);
+  const bothRef = useRef(false);
+  // What waits for the tap on the consent step.
+  const pending = useRef<{ files: File[]; have: Readings } | null>(null);
   // The photos of the receipt, in memory only. Each keeps the text its read left, so a photo is
   // read once. Nothing here is stored.
   const [list, setList] = useState<PhotoList>(emptyPhotoList);
@@ -154,6 +189,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
 
   const startReview = useCallback((state: ReviewState, file: File | null) => {
     fresh.current = linesPrint(state);
+    // A new reading ends the compare of the old one.
+    setSession(null);
     setPhoto(file);
     setReview(state);
     setPhase({ kind: 'review' });
@@ -167,15 +204,24 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       abort.current = null;
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'failed') {
+        bothRef.current = false;
         setPhase({ kind: 'failed', failure: outcome.failure, path });
         return;
       }
       const defaults = defaultsFor(ctx, false);
+      const reading: Reading = {
+        draft: outcome.draft,
+        warnings: outcome.warnings,
+        key: filesKey([file]),
+        ...('info' in outcome ? { info: outcome.info } : {}),
+      };
+      setReadings((r) => withReading(r, path, reading));
       if ('info' in outcome) {
         startReview(reviewFromScan(outcome.draft, outcome.warnings, defaults, outcome.info), file);
       } else {
         startReview(reviewFromScan(outcome.draft, outcome.warnings, defaults), file);
       }
+      if (path === 'device') askToSend([file], reading);
     };
   };
 
@@ -278,9 +324,21 @@ function ScanFlow({ ctx, auth }: FlowProps) {
               categoryId: old.categoryId,
               payerId: old.payerId,
             };
+      const reading: Reading = {
+        draft: outcome.draft,
+        warnings: outcome.warnings,
+        info: outcome.info,
+        merge: outcome.merge,
+        key: filesKey(next.photos.map((p) => p.file)),
+      };
+      setReadings((r) => withReading(r, 'device', reading));
       startReview(state, null);
       setStitchNotice(
         dropped > 0 ? t.scan.stitch.limitDropped(next.photos.length, SCAN_MAX_PHOTOS) : null,
+      );
+      askToSend(
+        next.photos.map((p) => p.file),
+        reading,
       );
     });
   };
@@ -350,6 +408,14 @@ function ScanFlow({ ctx, auth }: FlowProps) {
               payerId: old.payerId,
             };
       const [only] = next.photos;
+      setReadings((r) =>
+        withReading(r, 'server', {
+          draft: outcome.draft,
+          warnings: outcome.warnings,
+          serverPhotos: count,
+          key: filesKey(next.photos.map((p) => p.file)),
+        }),
+      );
       startReview(state, count === 1 && only !== undefined ? only.file : null);
       // Never silent: say when photos were left out or made smaller.
       const notes = [
@@ -367,8 +433,198 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     sendToServer(first, dropped);
   };
 
+  /** The photos of the receipt that are in memory now. Empty after a reload. */
+  const filesNow = (): File[] =>
+    list.photos.length > 0 ? list.photos.map((p) => p.file) : photo !== null ? [photo] : [];
+
+  /** After "Read both ways" read on the device: ask before the photos go to the server. */
+  const askToSend = (files: File[], reading: Reading) => {
+    if (!bothRef.current) return;
+    bothRef.current = false;
+    pending.current = { files, have: { device: reading, server: null } };
+    setPhase({ kind: 'consent' });
+  };
+
+  /** Opens the side by side of two readings. */
+  const openCompare = (have: Readings, current: CompareSide) => {
+    const next =
+      session !== null && session.device === have.device && session.server === have.server
+        ? session
+        : startSession(have, current);
+    if (next === null) {
+      setStitchNotice(t.scan.compare.currencyDiffers);
+      setPhase({ kind: 'review' });
+      return;
+    }
+    setSession(next);
+    setPhase({ kind: 'compare' });
+  };
+
+  /**
+   * Reads the photos the other way and opens the compare. The device reading comes first (it needs
+   * no consent), then the server reading after the member has seen the words and tapped. The
+   * server reading is a normal scan: limits, progress, cancel, and failures are the same. A cancel
+   * or a failure goes back to the review as it was, with the reason above the photos.
+   */
+  const runCompare = (files: File[], start: Readings, consented: boolean) => {
+    if (review === null || files.length === 0) return;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    before.current = { list, review };
+    setStitchNotice(null);
+    const key = filesKey(files);
+    const current: CompareSide = review.source === 'server' ? 'b' : 'a';
+    const sameList =
+      list.photos.length === files.length && list.photos.every((p, i) => p.file === files[i]);
+    const notes: string[] = [];
+    const stop = (sentence: string | null) => {
+      if (abort.current !== controller) return;
+      abort.current = null;
+      before.current = null;
+      setStitchNotice(sentence);
+      setPhase({ kind: 'review' });
+    };
+    void (async () => {
+      let have = start;
+      for (const path of ['device', 'server'] as const) {
+        if (have[path] !== null) continue;
+        if (path === 'server') {
+          if (limits === null) {
+            stop(failureSentence({ kind: online ? 'unavailable' : 'offline' }));
+            return;
+          }
+          if (!consented) {
+            abort.current = null;
+            before.current = null;
+            pending.current = { files, have };
+            setPhase({ kind: 'consent' });
+            return;
+          }
+        }
+        setPhase({ kind: 'working', path, stage: 'preparing', share: null, photo: null });
+        const sent = path === 'server' ? files.slice(0, serverMax) : files;
+        const out =
+          path === 'device'
+            ? await readOnThisDevice({
+                files,
+                ...(sameList ? { photos: list.photos } : {}),
+                currency: ctx.currency,
+                signal: controller.signal,
+                onStage: (stage, share, at) => {
+                  if (!controller.signal.aborted) {
+                    setPhase({ kind: 'working', path, stage, share, photo: at });
+                  }
+                },
+              })
+            : await readOnTheServer({
+                files: sent,
+                groupId,
+                auth,
+                limits,
+                signal: controller.signal,
+                onStage: (stage) => {
+                  if (!controller.signal.aborted) {
+                    setPhase({
+                      kind: 'working',
+                      path,
+                      stage,
+                      share: null,
+                      photo: null,
+                      photos: sent.length,
+                    });
+                  }
+                },
+              });
+        if (abort.current !== controller || out.kind === 'cancelled') return;
+        if (out.kind === 'failed') {
+          setReadings(have);
+          stop(failureSentence(out.failure));
+          return;
+        }
+        if (path === 'server') {
+          if (sent.length < files.length) notes.push(t.scan.stitch.limitDropped(sent.length, serverMax));
+          if (out.shrunk === true) notes.push(t.scan.stitch.shrunk);
+        }
+        have = withReading(have, path, { ...out.reading, key });
+      }
+      abort.current = null;
+      before.current = null;
+      setReadings(have);
+      setCompareNotes(notes);
+      openCompare(have, current);
+    })();
+  };
+
+  /** The compare button of the review. */
+  const startCompare = () => {
+    const files = filesNow();
+    const key = filesKey(files);
+    const have: Readings = {
+      device: readings.device?.key === key ? readings.device : null,
+      server: readings.server?.key === key ? readings.server : null,
+    };
+    if (have.device !== null && have.server !== null) {
+      openCompare(have, review?.source === 'server' ? 'b' : 'a');
+      return;
+    }
+    runCompare(files, have, false);
+  };
+
+  /** Photos chosen again after a reload: nothing in memory is of them, so both are read. */
+  const compareWithPhotos = (files: File[]) => {
+    const { list: next } = addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS);
+    setList(next);
+    setReadings(noReadings);
+    setSession(null);
+    runCompare(
+      next.photos.map((p) => p.file),
+      noReadings,
+      false,
+    );
+  };
+
+  const sendForCompare = () => {
+    const p = pending.current;
+    pending.current = null;
+    if (p === null) {
+      setPhase({ kind: 'review' });
+      return;
+    }
+    runCompare(p.files, p.have, true);
+  };
+
+  /** "Use this result": the choices go into the review. */
+  const useResult = (choices: MergeChoices, totalsChosen: boolean) => {
+    if (session === null || review === null) return;
+    const next: CompareSession = {
+      ...session,
+      choices,
+      settled: totalsChosen || session.settled.includes('totals') ? ['totals'] : [],
+      applied: true,
+    };
+    try {
+      const state = reviewFromSession(next, review, choices);
+      setSession(next);
+      setReview(state);
+      fresh.current = linesPrint(state);
+      setStitchNotice(null);
+      setPhase({ kind: 'review' });
+    } catch {
+      setPhase({ kind: 'review' });
+    }
+  };
+
+  /** A change that the compare makes to the review. It keeps the "edited" mark of the member. */
+  const programmatic = (next: ReviewState) => {
+    const edited = review !== null && fresh.current !== null && linesPrint(review) !== fresh.current;
+    setReview(next);
+    if (!edited) fresh.current = linesPrint(next);
+  };
+
   const onPick = (files: File[]) => {
-    const path = serverAvailable ? mode : 'device';
+    const path = serverAvailable && !both ? mode : 'device';
+    bothRef.current = serverAvailable && both;
     if (path === 'server') {
       if (serverMax > 1) {
         readOnServer(files);
@@ -400,6 +656,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const onCancel = () => {
     abort.current?.abort();
     abort.current = null;
+    bothRef.current = false;
     // The reader worker stops with the cancel. Its memory goes back at once.
     void deviceEngine.terminate();
     const back = before.current;
@@ -432,6 +689,10 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     setPhoto(null);
     setList(emptyPhotoList);
     setStitchNotice(null);
+    setReadings(noReadings);
+    setSession(null);
+    bothRef.current = false;
+    pending.current = null;
     fresh.current = null;
     setPhase({ kind: 'capture' });
   };
@@ -466,6 +727,32 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       />
     );
   }
+  if (phase.kind === 'consent') {
+    const have = (pending.current?.files ?? filesNow()).length;
+    return (
+      <CompareConsent
+        photos={Math.min(have, serverMax)}
+        have={have}
+        hosted={hosted}
+        onSend={sendForCompare}
+        onCancel={() => {
+          pending.current = null;
+          setPhase({ kind: 'review' });
+        }}
+      />
+    );
+  }
+  if (phase.kind === 'compare' && session !== null && review !== null) {
+    return (
+      <CompareView
+        session={session}
+        edited={fresh.current !== null && linesPrint(review) !== fresh.current}
+        notes={compareNotes}
+        onUse={useResult}
+        onBack={() => setPhase({ kind: 'review' })}
+      />
+    );
+  }
   if (phase.kind === 'review' && review !== null) {
     // A change of the photos reads the receipt again, on the path that made the draft.
     const change = review.source === 'server' ? sendToServer : stitch;
@@ -473,7 +760,47 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       <ReviewView
         ctx={ctx}
         state={review}
-        onChange={(update) => setReview((s) => (s === null ? s : update(s)))}
+        onChange={(update) => {
+          if (session === null || !session.applied) {
+            setReview((s) => (s === null ? s : update(s)));
+            return;
+          }
+          // A hand edit settles the mark of the line it changes.
+          const next = update(review);
+          setReview(next);
+          setSession(syncAfterEdit(session, review, next));
+        }}
+        marks={session !== null && session.applied ? reviewMarks(session, review) : null}
+        compare={
+          session !== null && session.applied
+            ? {
+                onPick: (rowId: string, choice: RowChoice) => {
+                  const next = chooseRow(session, rowId, choice);
+                  setSession(next);
+                  programmatic(applyRow(review, next, rowId));
+                },
+                onSettle: (id: string) => setSession(settle(session, id)),
+                onTotals: (side: CompareSide) => {
+                  const next = chooseTotals(session, side);
+                  setSession(next);
+                  programmatic(applyTotals(review, next));
+                },
+                onCompareAll: () => setPhase({ kind: 'compare' }),
+              }
+            : undefined
+        }
+        compareEntry={
+          review.scanned &&
+          (review.source === 'server' || (review.source === 'device' && serverAvailable)) ? (
+            <CompareEntry
+              toward={review.source === 'device' ? 'server' : 'device'}
+              hasPhotos={filesNow().length > 0}
+              ready={false}
+              onStart={startCompare}
+              onPick={compareWithPhotos}
+            />
+          ) : null
+        }
         photo={photo}
         restored={restored !== null && photo === null && review.scanned && list.photos.length === 0}
         onStartOver={startOver}
@@ -509,7 +836,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   if (phase.kind === 'camera') {
     return (
       <CameraView
-        max={serverAvailable && mode === 'server' ? serverMax : SCAN_MAX_PHOTOS}
+        max={serverAvailable && mode === 'server' && !both ? serverMax : SCAN_MAX_PHOTOS}
         onDone={(files) => {
           setCameraProblem(null);
           onPick(files);
@@ -541,6 +868,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       online={online}
       onPick={onPick}
       onByHand={byHand}
+      both={both}
+      onBothChange={setBoth}
     />
   );
 }

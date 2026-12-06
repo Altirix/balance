@@ -1,0 +1,233 @@
+import type { CompareSide, RowChoice } from '@balance/core';
+import { t } from '../../i18n';
+import type { MarkInfo, ReviewMarks } from '../../features/scan/compare';
+import { ReadingText, TotalsTable } from './CompareParts';
+
+/*
+ * The marks of the review: where the two readers disagree, in place. A mark is a button with an
+ * icon and words ("Readers differ"). It opens a small panel under the line with both readings and
+ * one tap to take either. Nothing here leaves the screen.
+ */
+
+/** Id of the button of a mark, for the jump to the next one. */
+export const markButtonId = (id: string): string => `scan-mark-${id}`;
+
+/** What the mark says, by kind and state. */
+function markText(info: MarkInfo): string {
+  const r = t.scan.compare.review;
+  if (info.resolved) return r.checked;
+  if (info.row.kind === 'only_a') return r.onlyDevice;
+  if (info.row.kind === 'only_b') return r.onlyServer;
+  return r.mark;
+}
+
+function lineName(info: MarkInfo): string {
+  const name = (info.row.a ?? info.row.b)?.name.trim() ?? '';
+  return name === '' ? t.scan.compare.unnamed : name;
+}
+
+interface LineMarkProps {
+  info: MarkInfo;
+  currency: string;
+  open: boolean;
+  onToggle: () => void;
+  onPick: (choice: RowChoice) => void;
+  onSettle: () => void;
+}
+
+/** One mark with its panel. */
+export function LineMark({ info, currency, open, onToggle, onPick, onSettle }: LineMarkProps) {
+  const r = t.scan.compare.review;
+  const c = t.scan.compare;
+  const { row } = info;
+  const only = row.kind === 'only_a' || row.kind === 'only_b';
+  const side: CompareSide = row.kind === 'only_a' ? 'a' : 'b';
+  const panelId = `${markButtonId(row.id)}-panel`;
+  const name = lineName(info);
+  const text = markText(info);
+  const state = info.resolved ? 'resolved' : 'open';
+  return (
+    <div className="compare-mark" data-state={state} data-kind={row.kind}>
+      <button
+        id={markButtonId(row.id)}
+        type="button"
+        className="compare-mark__toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={r.markName(text, info.present ? name : r.ghostLabel(name))}
+        onClick={onToggle}
+      >
+        <span className="compare-mark__icon" aria-hidden="true">
+          {info.resolved ? '✓' : '⚠'}
+        </span>
+        <span className="compare-mark__text">{text}</span>
+        <span className="compare-mark__caret" aria-hidden="true">
+          {open ? '▴' : '▾'}
+        </span>
+      </button>
+      {!info.present ? (
+        <p className="compare-mark__ghost" data-testid="compare-ghost">
+          <span className="compare-mark__ghost-note">{r.notOnScreen}</span>{' '}
+          <ReadingText item={(row.a ?? row.b)!} fields={[]} currency={currency} />
+        </p>
+      ) : null}
+      {open ? (
+        <div id={panelId} className="compare-panel" role="group" aria-label={r.markName(text, name)}>
+          {only ? (
+            <>
+              <p className="compare-panel__only">
+                {r.onlyHere(side === 'a' ? c.deviceLower : c.serverLower)}{' '}
+                <ReadingText item={(row.a ?? row.b)!} fields={[]} currency={currency} />
+              </p>
+              <div className="compare-panel__actions">
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-pressed={info.explicit && info.choice === side}
+                  onClick={() => onPick(side)}
+                >
+                  {r.keep}
+                </button>
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-pressed={info.explicit && info.choice !== side}
+                  onClick={() => onPick('drop')}
+                >
+                  {r.remove}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <dl className="compare-panel__sides">
+                <div>
+                  <dt>{r.deviceReading}</dt>
+                  <dd>
+                    {row.a === null ? null : (
+                      <ReadingText item={row.a} fields={row.fields} currency={currency} />
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{r.serverReading}</dt>
+                  <dd>
+                    {row.b === null ? null : (
+                      <ReadingText item={row.b} fields={row.fields} currency={currency} />
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              <div className="compare-panel__actions">
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-pressed={info.explicit && info.choice === 'a'}
+                  onClick={() => onPick('a')}
+                >
+                  {r.useDevice}
+                </button>
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-pressed={info.explicit && info.choice === 'b'}
+                  onClick={() => onPick('b')}
+                >
+                  {r.useServer}
+                </button>
+                <button type="button" className="button button--ghost" onClick={onSettle}>
+                  {r.looksRight}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+interface TotalsMarkProps {
+  marks: ReviewMarks;
+  open: boolean;
+  onToggle: () => void;
+  onPick: (side: CompareSide) => void;
+  onSettle: () => void;
+}
+
+/** The mark of the totals block and the tax table. */
+export function TotalsMark({ marks, open, onToggle, onPick, onSettle }: TotalsMarkProps) {
+  const r = t.scan.compare.review;
+  const { totals } = marks;
+  if (!totals.differs) return null;
+  const text = totals.resolved ? r.checked : r.totalsMark;
+  const panelId = `${markButtonId('totals')}-panel`;
+  return (
+    <div className="compare-mark" data-state={totals.resolved ? 'resolved' : 'open'} data-kind="totals">
+      <button
+        id={markButtonId('totals')}
+        type="button"
+        className="compare-mark__toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={r.markName(text, r.totalsName)}
+        onClick={onToggle}
+      >
+        <span className="compare-mark__icon" aria-hidden="true">
+          {totals.resolved ? '✓' : '⚠'}
+        </span>
+        <span className="compare-mark__text">{text}</span>
+        <span className="compare-mark__caret" aria-hidden="true">
+          {open ? '▴' : '▾'}
+        </span>
+      </button>
+      {open ? (
+        <div id={panelId} className="compare-panel" role="group" aria-label={r.markName(text, r.totalsName)}>
+          <TotalsTable device={marks.device} server={marks.server} fields={totals.fields} />
+          <div className="compare-panel__actions">
+            <button type="button" className="button button--secondary" onClick={() => onPick('a')}>
+              {r.totalsDevice}
+            </button>
+            <button type="button" className="button button--secondary" onClick={() => onPick('b')}>
+              {r.totalsServer}
+            </button>
+            <button type="button" className="button button--ghost" onClick={onSettle}>
+              {r.looksRight}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+interface SummaryProps {
+  marks: ReviewMarks;
+  onNext: () => void;
+  onCompareAll: () => void;
+}
+
+/** The count at the top of the review, a jump to the next difference, and the way to the full view. */
+export function CompareSummary({ marks, onNext, onCompareAll }: SummaryProps) {
+  const r = t.scan.compare.review;
+  const totalsOpen = marks.unresolved.includes('totals');
+  const done = marks.unresolved.length === 0;
+  return (
+    <section className="compare-summary" aria-label={t.scan.compare.view.readers} data-testid="compare-summary">
+      <p role="status" className="compare-summary__text" data-testid="compare-count" data-count={marks.unresolvedLines}>
+        <span className="compare-mark__icon" aria-hidden="true">
+          {done ? '✓' : '⚠'}
+        </span>{' '}
+        {done ? r.allChecked : r.summary(marks.unresolvedLines, totalsOpen)}
+      </p>
+      <div className="button-row">
+        <button type="button" className="button" disabled={done} onClick={onNext}>
+          {r.next}
+        </button>
+        <button type="button" className="button button--secondary" onClick={onCompareAll}>
+          {r.all}
+        </button>
+      </div>
+    </section>
+  );
+}

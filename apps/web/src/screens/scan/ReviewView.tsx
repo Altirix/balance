@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MAX_ITEM_LABEL_LENGTH,
@@ -7,6 +7,7 @@ import {
   MIN_YEAR,
   type ScanWarning,
 } from '@balance/schema';
+import type { CompareSide, RowChoice } from '@balance/core';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { baseTotalOf } from '../../features/currency/rate-text';
@@ -15,6 +16,7 @@ import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { selectableMembers } from '../../features/expenses/members';
 import { newPayersDraft, type PayersDraft } from '../../features/expenses/payers-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
+import type { MarkInfo, ReviewMarks } from '../../features/scan/compare';
 import { receiptAssignPath, SCAN_QUANTITY_TEXT_LENGTH } from '../../features/scan/constants';
 import {
   LIVE_TAX_WARNINGS,
@@ -54,6 +56,7 @@ import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
 import { RateSection } from '../expenses/RateSection';
 import { MergeSummary, ReaderNotes } from './MergeSummary';
+import { CompareSummary, LineMark, markButtonId, TotalsMark } from './CompareMarks';
 import { lineDetailsNeeded, totalsBarView } from './review-lines';
 import { dateInZone } from '../../group/events';
 
@@ -89,6 +92,19 @@ interface ReviewViewProps {
   photos?: ReactNode;
   /** True when the server sends photos on to the hosted provider. Changes the words only. */
   hosted?: boolean;
+  /** "Compare with ..." and what it needs. Null when no compare is offered. */
+  compareEntry?: ReactNode;
+  /** Where the two readers disagree, while a second reading is in memory. */
+  marks?: ReviewMarks | null;
+  compare?: ReviewCompareActions | undefined;
+}
+
+/** What the member can do with a mark. The screen above keeps the compare state. */
+export interface ReviewCompareActions {
+  onPick: (rowId: string, choice: RowChoice) => void;
+  onSettle: (id: string) => void;
+  onTotals: (side: CompareSide) => void;
+  onCompareAll: () => void;
 }
 
 /** Warnings of the scan for one place, as plain text with a fixed sentence for each code. */
@@ -147,6 +163,9 @@ export function ReviewView({
   onTryServer,
   photos = null,
   hosted = false,
+  compareEntry = null,
+  marks = null,
+  compare,
 }: ReviewViewProps) {
   const r = t.scan.review;
   const navigate = useNavigate();
@@ -160,6 +179,12 @@ export function ReviewView({
   const [taxOpen, setTaxOpen] = useState<boolean | null>(null);
   // Quantity and coupon of a line: shut until the person opens them, unless they hold a value.
   const [detailChoice, setDetailChoice] = useState<Readonly<Record<string, boolean>>>({});
+
+  // Marks of the compare: which panels are open, the last one visited, and where focus goes next.
+  const [openMarks, setOpenMarks] = useState<Readonly<Record<string, boolean>>>({});
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [askSave, setAskSave] = useState(false);
 
   const baseCurrency = ctx.currency;
   const { currency } = state;
@@ -188,6 +213,51 @@ export function ReviewView({
       ? true
       : baseTotalOf(computed, rateReady.rate, currency, baseCurrency).ok;
   const rateBlocked = foreign && (rateReady === null || !convertible);
+
+  useEffect(() => {
+    if (focusId === null) return;
+    const el = document.getElementById(markButtonId(focusId));
+    el?.focus();
+    el?.scrollIntoView?.({ block: 'center' });
+    setFocusId(null);
+  }, [focusId, state.lines]);
+
+  const toggleMark = (id: string) => setOpenMarks((o) => ({ ...o, [id]: !o[id] }));
+  const visit = (id: string, open = true) => {
+    setCursor(id);
+    setFocusId(id);
+    if (open) setOpenMarks((o) => ({ ...o, [id]: true }));
+  };
+  const nextMark = () => {
+    if (marks === null || marks.unresolved.length === 0) return;
+    const order = [...marks.marks.keys(), ...(marks.totals.differs ? ['totals'] : [])];
+    const from = cursor === null ? -1 : order.indexOf(cursor);
+    const next =
+      order.slice(from + 1).find((id) => marks.unresolved.includes(id)) ?? marks.unresolved[0];
+    if (next !== undefined) visit(next);
+  };
+  const pick = (id: string, choice: RowChoice) => {
+    compare?.onPick(id, choice);
+    visit(id, true);
+  };
+  const markOf = (line: ReviewLine): MarkInfo | undefined =>
+    line.rowId === undefined ? undefined : marks?.marks.get(line.rowId);
+  const renderMark = (info: MarkInfo) => (
+    <LineMark
+      info={info}
+      currency={currency}
+      open={openMarks[info.row.id] === true}
+      onToggle={() => {
+        toggleMark(info.row.id);
+        setCursor(info.row.id);
+      }}
+      onPick={(choice) => pick(info.row.id, choice)}
+      onSettle={() => {
+        compare?.onSettle(info.row.id);
+        visit(info.row.id, true);
+      }}
+    />
+  );
 
   // Typing in the details keeps them open, even when the value is cleared again.
   const keepOpen = (key: string) =>
@@ -237,7 +307,7 @@ export function ReviewView({
     if (first !== undefined && first !== null) document.getElementById(first)?.focus();
   }
 
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent, forced = false) {
     event.preventDefault();
     setAttempted(true);
     setFailed(false);
@@ -249,6 +319,12 @@ export function ReviewView({
       document.getElementById(`${IDS.rate}-own`)?.focus();
       return;
     }
+    // Lines that the readers still disagree on are allowed, but the member is asked once.
+    if (!forced && marks !== null && marks.unresolved.length > 0) {
+      setAskSave(true);
+      return;
+    }
+    setAskSave(false);
     setBusy(true);
     try {
       const expenseId = await saveReceipt({
@@ -304,6 +380,9 @@ export function ReviewView({
             {t.scan.stitch.serverPhotos(state.serverPhotos)}
           </h2>
         ) : null}
+        {marks !== null && compare !== undefined ? (
+          <CompareSummary marks={marks} onNext={nextMark} onCompareAll={compare.onCompareAll} />
+        ) : null}
         {state.merge !== null ? (
           <MergeSummary
             merge={state.merge}
@@ -312,6 +391,7 @@ export function ReviewView({
         ) : null}
         {state.merge === null ? <ReaderNotes notes={state.readerNotes} /> : null}
         {photos}
+        {compareEntry}
         {(state.merge !== null || state.serverPhotos > 1) && photos === null ? (
           <p className="field__hint" data-testid="scan-photos-gone">
             {t.scan.stitch.gone}
@@ -393,6 +473,11 @@ export function ReviewView({
           </h2>
           <p className="field__hint">{r.linesCurrency(currency)}</p>
           <ul className="scan-lines">
+            {(marks?.ghosts[''] ?? []).map((g) => (
+              <li key={`ghost-${g.row.id}`} className="scan-line scan-line--ghost" data-testid="compare-ghost-row">
+                {renderMark(g)}
+              </li>
+            ))}
             {state.lines.map((line, i) => {
               const issue = evaluation.lineIssues[line.key];
               const base = `scan-line-${line.key}`;
@@ -410,8 +495,10 @@ export function ReviewView({
               const hasProblem = issue?.quantity !== undefined || issue?.coupon !== undefined;
               const detailsOpen = hasProblem ? true : (detailChoice[line.key] ?? hasDetail);
               const detailsId = `${base}-more`;
+              const mark = markOf(line);
               return (
-                <li key={line.key} className="scan-line" data-kind={line.kind}>
+                <Fragment key={line.key}>
+                <li className="scan-line" data-kind={line.kind} data-mark={mark === undefined ? undefined : mark.resolved ? 'resolved' : 'open'}>
                   <div className="scan-line__main">
                     {isItem ? (
                       <span className="sr-only">{lineLabel(line, i + 1)}</span>
@@ -494,6 +581,7 @@ export function ReviewView({
                       {'×'}
                     </button>
                   </div>
+                  {mark === undefined ? null : renderMark(mark)}
                   {issue?.name ? (
                     <p id={`${base}-name-error`} className="field__error">
                       {r.nameInvalid}
@@ -559,6 +647,12 @@ export function ReviewView({
                     </ul>
                   ) : null}
                 </li>
+                {(marks?.ghosts[line.key] ?? []).map((g) => (
+                  <li key={`ghost-${g.row.id}`} className="scan-line scan-line--ghost" data-testid="compare-ghost-row">
+                    {renderMark(g)}
+                  </li>
+                ))}
+                </Fragment>
               );
             })}
           </ul>
@@ -589,6 +683,24 @@ export function ReviewView({
         {/* Sticky while the lines scroll. The total check below has the same words for readers. */}
         <TotalsBar check={check} currency={currency} />
 
+        {marks !== null && compare !== undefined ? (
+          <TotalsMark
+            marks={marks}
+            open={openMarks.totals === true}
+            onToggle={() => {
+              toggleMark('totals');
+              setCursor('totals');
+            }}
+            onPick={(side) => {
+              compare.onTotals(side);
+              visit('totals');
+            }}
+            onSettle={() => {
+              compare.onSettle('totals');
+              visit('totals');
+            }}
+          />
+        ) : null}
         <section className="card scan-card" aria-labelledby="scan-extras-title">
           <h2 id="scan-extras-title" className="card__title">
             {r.sectionExtras}
@@ -1010,6 +1122,33 @@ export function ReviewView({
           <p role="alert" className="field__error">
             {t.currency.rate.saveBlocked}
           </p>
+        ) : null}
+        {askSave && marks !== null && marks.unresolved.length > 0 ? (
+          <div className="stack" data-testid="compare-save-ask">
+            <Notice role="alert">
+              {marks.unresolvedLines > 0
+                ? t.scan.compare.review.saveAsk(marks.unresolvedLines)
+                : t.scan.compare.review.saveAskTotals}
+            </Notice>
+            <button
+              type="button"
+              className="button button--block"
+              disabled={busy}
+              onClick={(e) => void save(e as unknown as FormEvent, true)}
+            >
+              {t.scan.compare.review.saveAnyway}
+            </button>
+            <button
+              type="button"
+              className="button button--secondary button--block"
+              onClick={() => {
+                setAskSave(false);
+                nextMark();
+              }}
+            >
+              {t.scan.compare.review.keepChecking}
+            </button>
+          </div>
         ) : null}
         <p className="field__hint">{r.saveHint}</p>
         <button type="submit" className="button button--block" disabled={busy}>
