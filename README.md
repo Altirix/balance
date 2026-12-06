@@ -158,7 +158,7 @@ docker compose -f deploy/compose.yaml build
 docker compose -f deploy/compose.yaml up -d
 ```
 
-On NixOS, use the flake and its module instead. [deploy/nixos.md](deploy/nixos.md) explains it.
+On NixOS, use the packages and the NixOS module in [Altirix/nix-packages](https://github.com/Altirix/nix-packages). Its `balance/README.md` explains them.
 
 ## Documentation
 

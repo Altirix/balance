@@ -12,6 +12,7 @@ import {
   type ItemAssignmentChange,
   type ItemId,
   type MemberId,
+  type ReceiptLinePosition,
   type Split,
 } from '@balance/schema';
 import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/members';
@@ -130,6 +131,8 @@ export interface ReceiptLineView {
   gross: number;
   /** The tax part of `gross`, or inside `price` when the prices include tax. 0 when unknown. */
   tax: number;
+  /** Where the line was read on the kept receipt pictures (13.5), or null. Display only. */
+  position: ReceiptLinePosition | null;
 }
 
 /** Name of each line: the label of the stored item row, else "Item 3". */
@@ -169,6 +172,7 @@ export function receiptLines(
       rate: exact ? lineTax.rate : null,
       gross: exact ? lineTax.gross : line.price,
       tax: exact ? lineTax.tax : 0,
+      position: line.position ?? null,
     };
   });
 }

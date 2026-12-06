@@ -1,0 +1,453 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ItemPosition } from '@balance/core';
+import { compareScanDrafts } from '@balance/core';
+import { ExpenseCreatedPayload, MAX_RECEIPT_PICTURES } from '@balance/schema';
+import { getDb } from '../src/db/schema';
+import { attachRows, lineEdited, startSession, type Reading } from '../src/features/scan/compare';
+import {
+  keptCount,
+  planKeptPictures,
+  positionBoxes,
+  storedPosition,
+} from '../src/features/scan/keep-pictures';
+import { joinedPlaces } from '../src/features/scan/places';
+import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
+import { keepSummary, saveReceipt, type SavePictures } from '../src/features/scan/save';
+import { boxInCrop, peekRect, peekSide } from '../src/features/receipt-pictures/peek';
+import {
+  clampView,
+  fitView,
+  joinedLayout,
+  panView,
+  zoomView,
+} from '../src/features/receipt-pictures/viewer';
+import { fakePrepared } from './attachments-support';
+import { outboxEvents, seedWithDan } from './expenses-support';
+import { resetAll } from './helpers';
+import { gbpDraft } from './scan-support';
+
+/*
+ * The receipt pictures without a screen (02 Architecture 9.6 and 13.5): the positions of the
+ * review lines, the compare rows and their positions, the crop to the items and totals, the
+ * stored positions, the save with pictures and its limit, and the geometry of the peek and the
+ * viewer.
+ */
+
+type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
+let g: Seeded;
+
+beforeEach(async () => {
+  g = await seedWithDan();
+});
+afterEach(async () => {
+  window.sessionStorage.clear();
+  await resetAll();
+});
+
+const defaults = () => ({ date: '2025-11-02', payerId: g.ana, currency: 'GBP' });
+
+/** Positions of Tea (two printed rows, with a coupon) and Cake on photo 0 of a 900 x 1800 strip. */
+const TEA: ItemPosition = {
+  page: 0,
+  box: { x0: 0.05, y0: 0.3, x1: 0.95, y1: 0.36 },
+  coupon: { x0: 0.05, y0: 0.36, x1: 0.95, y1: 0.38 },
+};
+const CAKE: ItemPosition = { page: 0, box: { x0: 0.05, y0: 0.4, x1: 0.95, y1: 0.43 } };
+const PLACES = {
+  items: [TEA, CAKE],
+  placements: [{ page: 0, top: 0 }],
+  // The totals end at 60% of the strip; the card slip is under it.
+  totalsEnd: { page: 0, y: 0.6 },
+};
+
+function placedReview(): ReviewState {
+  return {
+    ...reviewFromScan(gbpDraft(), [], defaults(), {
+      checkItems: [],
+      checkLines: [],
+      notes: [],
+      suggestServer: false,
+      positions: PLACES.items,
+    }),
+    title: 'Shop',
+  };
+}
+
+const strip = () => ({
+  image: new Blob(['strip'], { type: 'image/png' }),
+  width: 900,
+  height: 1800,
+});
+const pictures = (): SavePictures => ({
+  strips: [strip()],
+  placements: PLACES.placements,
+  totalsEnd: PLACES.totalsEnd,
+});
+
+describe('positions of the review lines', () => {
+  it('come from the reading, and an edit of the text or the price keeps them', () => {
+    const s = placedReview();
+    expect(s.lines.map((l) => l.position)).toEqual([TEA, CAKE]);
+    expect(s.lines.map((l) => l.scanIndex)).toEqual([0, 1]);
+    const key = s.lines[0]?.key as string;
+    const edited = editLine(editLine(s, key, { name: 'Green tea' }), key, { price: '5.50' });
+    expect(edited.lines[0]?.position).toEqual(TEA);
+  });
+
+  it('are absent for a line with no position and for a line added by hand', () => {
+    const s = reviewFromScan(gbpDraft(), [], defaults(), {
+      checkItems: [],
+      checkLines: [],
+      notes: [],
+      suggestServer: false,
+      positions: [null, CAKE],
+    });
+    expect(s.lines[0]?.position).toBeUndefined();
+    expect(reviewFromScan(gbpDraft(), [], defaults()).lines.every((l) => !l.position)).toBe(true);
+  });
+
+  it('keep the picture choices: the processed picture on, the whole receipt and originals off', () => {
+    const s = placedReview();
+    expect([s.keepPicture, s.keepWhole, s.keepOriginals]).toEqual([true, false, false]);
+  });
+});
+
+describe('plain path positions of several photos', () => {
+  it('map each item to the photo of its first line and stack the strips', () => {
+    const line = (text: string, y: number) => ({
+      text,
+      confidence: 90,
+      bbox: { x0: 10, y0: y, x1: 890, y1: y + 40 },
+    });
+    const pageA = {
+      lines: [line('Tea 5.00', 100), line('Cake 2.00', 200)],
+      width: 900,
+      height: 900,
+    };
+    const pageB = { lines: [line('Scone 1.50', 300)], width: 900, height: 1800 };
+    const places = joinedPlaces(
+      [
+        { photo: 0, page: pageA },
+        { photo: 2, page: pageB },
+      ],
+      [[0], [1], [2]],
+      [null, 0.5],
+    );
+    expect(places.items.map((p) => p?.page)).toEqual([0, 0, 2]);
+    expect(places.items[2]?.box.y0).toBeCloseTo(300 / 1800);
+    expect(places.placements).toEqual([
+      { page: 0, top: 0 },
+      { page: 2, top: 1 },
+    ]);
+    expect(places.totalsEnd).toEqual({ page: 2, y: 0.5 });
+  });
+});
+
+describe('the kept part of the receipt', () => {
+  const aspects = new Map([[0, 2]]);
+
+  it('keeps only the items to the totals: the payment slip and the header are left out', () => {
+    const plan = planKeptPictures({
+      placements: PLACES.placements,
+      aspects,
+      positions: PLACES.items,
+      totalsEnd: PLACES.totalsEnd,
+      whole: false,
+    });
+    expect(plan.cropped).toBe(true);
+    const [cut] = plan.cuts;
+    expect(cut?.y0).toBeLessThan(0.3);
+    expect(cut?.y0).toBeGreaterThan(0.28);
+    expect(cut?.y1).toBeGreaterThan(0.6);
+    expect(cut?.y1).toBeLessThan(0.62);
+    expect(plan.tops).toEqual([0]);
+  });
+
+  it('keeps the whole receipt when asked, or when no totals were found', () => {
+    for (const input of [
+      { whole: true, totalsEnd: PLACES.totalsEnd },
+      { whole: false, totalsEnd: null },
+    ]) {
+      const plan = planKeptPictures({
+        placements: PLACES.placements,
+        aspects,
+        positions: PLACES.items,
+        ...input,
+      });
+      expect(plan.cropped).toBe(false);
+      expect(plan.cuts).toEqual([{ page: 0, y0: 0, y1: 1 }]);
+    }
+  });
+
+  it('leaves out a strip that holds nothing of the kept part, and gives each kept strip its top', () => {
+    const plan = planKeptPictures({
+      placements: [
+        { page: 0, top: 0 },
+        { page: 1, top: 1.5 },
+        { page: 2, top: 3 },
+      ],
+      aspects: new Map([
+        [0, 2],
+        [1, 2],
+        [2, 2],
+      ]),
+      positions: [
+        { page: 0, box: { x0: 0, y0: 0.5, x1: 1, y1: 0.55 } },
+        { page: 1, box: { x0: 0, y0: 0.5, x1: 1, y1: 0.55 } },
+      ],
+      // The totals end on photo 1; photo 2 is the card slip only.
+      totalsEnd: { page: 1, y: 0.7 },
+      whole: false,
+    });
+    expect(plan.cuts.map((c) => c.page)).toEqual([0, 1]);
+    // Photo 1 starts 1.5 widths below photo 0; the crop starts 1 width down photo 0.
+    expect(plan.tops[0]).toBe(0);
+    expect(plan.tops[1]).toBe(Math.round((1.5 - (1 - 0.012)) * 10_000));
+  });
+
+  it('stores positions rebased to the kept part, and drops what lies outside it', () => {
+    const plan = planKeptPictures({
+      placements: PLACES.placements,
+      aspects,
+      positions: PLACES.items,
+      totalsEnd: PLACES.totalsEnd,
+      whole: false,
+    });
+    const tea = storedPosition(TEA, plan);
+    expect(tea?.picture).toBe(0);
+    const boxes = positionBoxes(tea!);
+    const cut = plan.cuts[0]!;
+    expect(boxes.box.y0).toBeCloseTo((0.3 - cut.y0) / (cut.y1 - cut.y0), 3);
+    expect(boxes.coupon).toBeDefined();
+    expect(storedPosition({ page: 3, box: TEA.box }, plan)).toBeNull();
+    expect(storedPosition({ page: 0, box: { x0: 0, y0: 0.9, x1: 1, y1: 0.95 } }, plan)).toBeNull();
+    expect(storedPosition(null, plan)).toBeNull();
+  });
+
+  it('counts the pictures against the limit of one expense', () => {
+    expect(keptCount(MAX_RECEIPT_PICTURES, 0).fits).toBe(true);
+    expect(keptCount(3, 3)).toEqual({ count: 6, fits: false });
+  });
+});
+
+describe('saving a receipt with its pictures', () => {
+  const who = () => ({ groupId: g.groupId, memberId: g.ana });
+  const ids = () => [g.ana, g.ben, g.chloe, g.dan];
+
+  async function payload() {
+    const event = (await outboxEvents()).find((e) => e.type === 'expense.created');
+    return ExpenseCreatedPayload.parse(event?.payload);
+  }
+
+  it('keeps the cropped processed picture, names it on the expense, and stores each line position', async () => {
+    const cut = vi.fn((image: Blob) => Promise.resolve(image));
+    const prepare = vi.fn(() => fakePrepared('strip', 900, 650));
+    const id = await saveReceipt(
+      {
+        state: placedReview(),
+        ...who(),
+        baseCurrency: 'GBP',
+        groupMemberIds: ids(),
+        rate: null,
+        photo: null,
+        originals: [new Blob(['original'])],
+        pictures: pictures(),
+      },
+      getDb(),
+      { cut, prepare },
+    );
+    const p = await payload();
+    if (p.split.method !== 'item') throw new Error('not a receipt');
+    const [picture] = p.split.inputs.receipt_pictures ?? [];
+    expect(p.split.inputs.receipt_pictures).toHaveLength(1);
+    expect(picture?.top).toBe(0);
+    expect(p.split.inputs.items.map((i) => i.position?.picture)).toEqual([0, 0]);
+    expect(p.split.inputs.items[0]?.position?.coupon).toBeDefined();
+    // Money is the same as with no pictures.
+    expect(p.amount).toBe(840);
+    // The cut is the items to the totals.
+    expect(cut).toHaveBeenCalledTimes(1);
+    const range = cut.mock.calls[0]?.[1] as unknown as { y0: number; y1: number };
+    expect(range.y1).toBeLessThan(0.62);
+    // The picture is stored under the ID the expense names; the original is not kept.
+    const rows = await getDb().attachments.toArray();
+    expect(rows.map((r) => [r.id, r.owner_id])).toEqual([[picture?.attachment_id, id]]);
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the whole receipt and the originals when asked', async () => {
+    const cut = vi.fn((image: Blob) => Promise.resolve(image));
+    const prepare = vi.fn(() => fakePrepared('x'));
+    await saveReceipt(
+      {
+        state: { ...placedReview(), keepWhole: true, keepOriginals: true },
+        ...who(),
+        baseCurrency: 'GBP',
+        groupMemberIds: ids(),
+        rate: null,
+        photo: null,
+        originals: [new Blob(['a']), new Blob(['b'])],
+        pictures: pictures(),
+      },
+      getDb(),
+      { cut, prepare },
+    );
+    expect(cut.mock.calls[0]?.[1]).toEqual({ page: 0, y0: 0, y1: 1 });
+    expect(await getDb().attachments.count()).toBe(3);
+  });
+
+  it('saves the expense with no picture when the pictures pass the limit of one expense', async () => {
+    const state = { ...placedReview(), keepOriginals: true };
+    const originals = Array.from({ length: 5 }, (_, i) => new Blob([`o${i}`]));
+    expect(keepSummary(state, pictures(), originals.length).fits).toBe(false);
+    const prepare = vi.fn(() => fakePrepared('x'));
+    await saveReceipt(
+      {
+        state,
+        ...who(),
+        baseCurrency: 'GBP',
+        groupMemberIds: ids(),
+        rate: null,
+        photo: null,
+        originals,
+        pictures: pictures(),
+      },
+      getDb(),
+      { cut: (b) => Promise.resolve(b), prepare },
+    );
+    const p = await payload();
+    expect(p.split.method === 'item' && p.split.inputs.receipt_pictures).toBeFalsy();
+    expect(await getDb().attachments.count()).toBe(0);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('keeps no processed picture when the choice is off, and none when the cut fails', async () => {
+    for (const [state, cut] of [
+      [{ ...placedReview(), keepPicture: false }, (b: Blob) => Promise.resolve(b)],
+      [placedReview(), () => Promise.reject(new Error('no canvas'))],
+    ] as const) {
+      await saveReceipt(
+        {
+          state,
+          ...who(),
+          baseCurrency: 'GBP',
+          groupMemberIds: ids(),
+          rate: null,
+          photo: null,
+          pictures: pictures(),
+        },
+        getDb(),
+        { cut, prepare: () => fakePrepared('x') },
+      );
+    }
+    const events = (await outboxEvents()).filter((e) => e.type === 'expense.created');
+    expect(events).toHaveLength(2);
+    for (const e of events) {
+      const p = ExpenseCreatedPayload.parse(e.payload);
+      expect(p.split.method === 'item' && p.split.inputs.receipt_pictures).toBeFalsy();
+      expect(p.split.method === 'item' && p.split.inputs.items.some((i) => i.position)).toBe(false);
+    }
+    expect(await getDb().attachments.count()).toBe(0);
+  });
+});
+
+describe('compare rows and positions', () => {
+  const reading = (draft = gbpDraft(), places?: typeof PLACES): Reading => ({
+    draft,
+    warnings: [],
+    key: 'k',
+    ...(places === undefined ? {} : { places }),
+  });
+  const SERVER = gbpDraft({
+    items: [
+      { name: 'Tea', quantity: 2, unit_minor: 250, line_minor: 500 },
+      { name: 'Cake', quantity: 1, unit_minor: 250, line_minor: 250 },
+    ],
+  });
+
+  it('gives the lines their rows as soon as the second reading is in memory', () => {
+    const session = startSession(
+      { device: reading(gbpDraft(), PLACES), server: reading(SERVER) },
+      'a',
+    );
+    if (session === null) throw new Error('no session');
+    const attached = attachRows(placedReview(), session);
+    expect(attached.lines.every((l) => l.rowId !== undefined)).toBe(true);
+    expect(attached.lines.map((l) => l.position)).toEqual([TEA, CAKE]);
+  });
+
+  it('maps the lines of a server review to the positions of the device reading', () => {
+    const session = startSession(
+      { device: reading(gbpDraft(), PLACES), server: reading(SERVER) },
+      'b',
+    );
+    if (session === null) throw new Error('no session');
+    const server = { ...reviewFromScan(SERVER, [], defaults()), source: 'server' as const };
+    expect(server.lines.some((l) => l.position)).toBe(false);
+    const attached = attachRows(server, session);
+    expect(attached.lines.map((l) => l.position)).toEqual([TEA, CAKE]);
+    expect(compareScanDrafts(gbpDraft(), SERVER).rows.length).toBeGreaterThan(0);
+  });
+
+  it('knows when a marked line was changed by hand', () => {
+    const session = startSession(
+      { device: reading(gbpDraft(), PLACES), server: reading(SERVER) },
+      'a',
+    );
+    if (session === null) throw new Error('no session');
+    const attached = attachRows(placedReview(), session);
+    const cake = attached.lines[1]!;
+    expect(lineEdited(session, attached, cake.rowId!)).toBe(false);
+    const edited = editLine(attached, cake.key, { price: '2.20' });
+    expect(lineEdited(session, edited, cake.rowId!)).toBe(true);
+  });
+});
+
+describe('peek and viewer geometry', () => {
+  it('crops around the line with context above and below, inside the picture', () => {
+    const rect = peekRect(TEA.box, TEA.coupon, 900, 1800);
+    expect(rect.y).toBeLessThan(0.3 * 1800);
+    expect(rect.y + rect.h).toBeGreaterThan(0.38 * 1800);
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.x + rect.w).toBeLessThanOrEqual(900);
+    const inCrop = boxInCrop(TEA.box, rect, 900, 1800, 2);
+    expect(inCrop.x).toBeGreaterThan(0);
+    expect(inCrop.y).toBeGreaterThan(0);
+    const edge = peekRect({ x0: 0, y0: 0, x1: 1, y1: 0.01 }, undefined, 900, 1800);
+    expect(edge.y).toBe(0);
+  });
+
+  it('opens above the row when there is room, else below', () => {
+    expect(peekSide(400, 450, 800, 200)).toBe('above');
+    expect(peekSide(100, 150, 800, 200)).toBe('below');
+  });
+
+  it('places strips by the merge offsets, stacks the rest, and keeps zoom and pan inside', () => {
+    const picture = { image: new Blob(['x']), width: 900, height: 1800 };
+    const layout = joinedLayout(
+      [
+        { page: 0, picture, aspect: 2 },
+        { page: 1, picture, aspect: 2 },
+        { page: 2, picture, aspect: 1 },
+      ],
+      [
+        { page: 0, top: 0 },
+        { page: 1, top: 1.5 },
+      ],
+    );
+    expect(layout.strips.map((s) => [s.page, s.y])).toEqual([
+      [0, 0],
+      [1, 1500],
+      [2, 3500],
+    ]);
+    expect(layout.height).toBe(4500);
+    const content = { width: 1000, height: 4500 };
+    const fit = fitView(content);
+    const zoomed = zoomView(fit, content, 4);
+    expect(zoomed.w).toBe(250);
+    expect(panView(zoomed, content, -10_000, 0).x).toBe(0);
+    expect(clampView({ x: 0, y: 0, w: 1, h: 1 }, content).w).toBe(1000 / 8);
+    expect(zoomView(fit, content, 0.1)).toEqual(fit);
+  });
+});
+

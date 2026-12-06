@@ -17,6 +17,8 @@ import {
   Split,
   newId,
   type ItemTaxGroup,
+  type ReceiptLinePosition,
+  type ReceiptPicture,
   type SplitMethod,
 } from '@balance/schema';
 import { nameProblem, type NameProblem } from '../../group/name-check';
@@ -41,6 +43,11 @@ export interface ItemLineDraft {
   taxCode?: string;
   /** Coupon of a saved receipt line, display only. Kept as saved. */
   coupon?: number;
+  /**
+   * Where a saved receipt line was read on the kept receipt pictures (13.5). Display only. Kept
+   * while the line exists, through edits of its name or price; a new line has none.
+   */
+  position?: ReceiptLinePosition;
 }
 
 export interface ItemsDraft {
@@ -53,6 +60,8 @@ export interface ItemsDraft {
   service?: string;
   /** Tax groups of a saved receipt. The form has no field for them and keeps them as saved. */
   taxGroups?: ItemTaxGroup[];
+  /** The kept receipt pictures of a saved receipt (13.5). Kept as saved. */
+  receiptPictures?: ReceiptPicture[];
 }
 
 /** Everything the split editor edits. Each method keeps its own inputs when the tab changes. */
@@ -315,6 +324,7 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
       ...(line.quantity === undefined ? {} : { quantity: line.quantity }),
       ...(line.taxCode === undefined ? {} : { tax_code: line.taxCode }),
       ...(line.coupon === undefined ? {} : { coupon: line.coupon }),
+      ...(line.position === undefined ? {} : { position: line.position }),
       assignees: line.assignees.map((id) => ({
         member_id: MemberId.parse(id),
         weight: line.weights?.[id] ?? 1,
@@ -328,6 +338,9 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
       : { tax_groups: draft.items.taxGroups }),
     ...((service ?? 0) > 0 ? { service: service ?? 0 } : {}),
     tip: tip ?? 0,
+    ...(draft.items.receiptPictures === undefined || draft.items.receiptPictures.length === 0
+      ? {}
+      : { receipt_pictures: draft.items.receiptPictures }),
   };
 
   let preview: ItemSplitPreview;
@@ -473,6 +486,7 @@ export function draftFromSplit(
         tip,
         service,
         tax_groups: taxGroups,
+        receipt_pictures: receiptPictures,
       } = split.inputs;
       const optional = (n: number) => (n === 0 ? '' : amountToInputText(n, currency));
       return {
@@ -489,6 +503,7 @@ export function draftFromSplit(
             ...(i.quantity === undefined ? {} : { quantity: i.quantity }),
             ...(i.tax_code === undefined ? {} : { taxCode: i.tax_code }),
             ...(i.coupon === undefined ? {} : { coupon: i.coupon }),
+            ...(i.position === undefined ? {} : { position: i.position }),
           })),
           discount: optional(discount),
           tax: optional(tax),
@@ -498,6 +513,9 @@ export function draftFromSplit(
           ...(taxGroups === undefined || taxGroups.length === 0
             ? {}
             : { taxGroups: taxGroups.map((g) => ({ ...g })) }),
+          ...(receiptPictures === undefined || receiptPictures.length === 0
+            ? {}
+            : { receiptPictures: receiptPictures.map((p) => ({ ...p })) }),
         },
       };
     }

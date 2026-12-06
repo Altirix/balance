@@ -1,3 +1,4 @@
+import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
@@ -13,15 +14,27 @@ import {
   whoText,
 } from '../../features/receipt-assign/model';
 import { Avatar } from '../expenses/fields';
+import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
+import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
+import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 
 /**
  * Receipt part of the expense detail: who had what, the extras, the state of the receipt,
  * what each member owes so far while it is open, and the Assign items button. It renders nothing
  * for an expense that does not use the item split.
  */
-export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseRecord }) {
+export function ReceiptSummary(props: {
+  state: ProjectionState;
+  record: ExpenseRecord;
+  groupId?: string;
+}) {
   const { state, record } = props;
   const source = readReceipt(state, record.id);
+  const stored = useStoredPictures(
+    props.groupId ?? '',
+    state,
+    source.kind === 'ready' && props.groupId !== undefined ? source.inputs : null,
+  );
   if (source.kind !== 'ready') return null;
   const d = t.receipt.detail;
   const { inputs } = source;
@@ -51,7 +64,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
       ) : null}
       <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
-          <li key={line.id} className="card__row card__row--stack">
+          <ItemRow key={line.id} peek={storedPeekTarget(stored.pictures, line.position)}>
             <span className="card__who">{line.label}</span>
             <span>{money(line.price)}</span>
             <span className="field__hint card__sub">
@@ -67,7 +80,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
                   .join(', ')}
               </span>
             ) : null}
-          </li>
+          </ItemRow>
         ))}
         {extras.map((r) => (
           <li key={r.label} className="card__row">
@@ -76,6 +89,11 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
           </li>
         ))}
       </ul>
+      <StoredReceiptViewer
+        pictures={stored.pictures}
+        tops={stored.tops}
+        lines={lines.map((l) => ({ id: l.id, label: l.label, position: l.position }))}
+      />
       <div className="button-row receipt-open-note">
         <Link className="button" to={assignPath(record.id)}>
           {d.assignButton}
@@ -108,5 +126,24 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
         </>
       ) : null}
     </>
+  );
+}
+
+/**
+ * One saved receipt line. Rows here are not edited, so holding the row itself peeks at where it
+ * was read; the handle at the row start is the way for a keyboard and a screen reader.
+ */
+function ItemRow({ peek, children }: { peek: PeekTarget | null; children: ReactNode }) {
+  const row = useRef<HTMLLIElement>(null);
+  if (peek === null) return <li className="card__row card__row--stack">{children}</li>;
+  return (
+    <li
+      ref={row}
+      className="card__row card__row--stack line-peek-row receipt-item--peek"
+      data-testid="receipt-item-peek-row"
+    >
+      <LinePeek target={peek} holdTarget={row} />
+      {children}
+    </li>
   );
 }

@@ -12,9 +12,12 @@ import {
 } from '../../features/receipt-assign/model';
 import { lineCouponText, lineTaxText } from '../../features/receipt-assign/line-text';
 import { Avatar } from '../expenses/fields';
+import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 
 interface LineRowProps {
   line: ReceiptLineView;
+  /** Where the line was read on the kept receipt picture. Null: no handle. */
+  peek?: PeekTarget | null;
   currency: string;
   /** The member that a tap adds or removes. */
   chosen: AssignMember;
@@ -54,8 +57,12 @@ export function LineRow(props: LineRowProps) {
   };
 
   return (
-    <li className={`assign-line${assigned ? '' : ' assign-line--free'}`}>
+    <li
+      className={`assign-line${assigned ? '' : ' assign-line--free'}${props.peek == null ? '' : ' line-peek-row'}`}
+    >
       <div className="assign-line__row">
+        {/* A long press on the line opens the weights, so the handle is the way to the peek. */}
+        {props.peek == null ? null : <LinePeek target={props.peek} />}
         <button
           type="button"
           className="assign-line__toggle"
