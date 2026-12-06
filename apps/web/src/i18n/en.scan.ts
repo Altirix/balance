@@ -1,9 +1,11 @@
 import type { ScanWarningCode } from '@balance/schema';
 import { compare } from './en.scan-compare';
+import { pdf } from './en.scan-pdf';
 
 /** Strings of the receipt scan (F14). Merged into `en` as `scan`. */
 export const scan = {
   compare,
+  pdf,
   entry: {
     button: 'Scan receipt',
     hint: 'Take a photo and we read the items for you.',
@@ -12,7 +14,6 @@ export const scan = {
     title: 'Scan receipt',
     intro: 'Lay the receipt flat in good light. Take a photo of the whole receipt.',
     take: 'Take a photo',
-    choose: 'Choose a photo',
     byHand: 'Enter the items by hand',
     privacy: 'The photo is read by the server of this app. The server does not keep it.',
     privacyHosted:
@@ -67,10 +68,65 @@ export const scan = {
       blurred: 'Not sharp. Hold still or move back a little',
       hold: 'Hold still. Taking a photo',
       pan: 'Move down the receipt slowly',
-      lost: 'You moved too far. Go back up a little',
+      lost: 'Lost my place. Go back to the last line you see in the strip',
       full: 'That is the most photos. Tap Done',
     },
     manual: 'Auto capture is off. Tap the button to take each photo.',
+    modeLabel: 'How to capture',
+    modes: { sweep: 'Sweep', photos: 'Photos' },
+    modeHint: {
+      sweep:
+        'Best for a long receipt. Tap Start with the top in view and move the phone down steadily. Tap Done at the end, or move off the receipt.',
+      photos: 'One photo at a time. The camera takes each one by itself, or tap the button.',
+    },
+    sweep: {
+      start: 'Start',
+      done: 'Done',
+      ready: 'Put the top of the receipt in view, then tap Start',
+      going: 'Move down the receipt steadily',
+      slower: 'A little slower',
+      lost: 'Keep going',
+      finishing: 'Choosing the sharpest pieces',
+      kept: (n: number) => (n === 1 ? '1 piece kept' : `${n} pieces kept`),
+      stripLabel: 'Pieces kept so far',
+      pieceAlt: (n: number) => `Piece ${n}`,
+      slow: 'This phone is too slow to follow a sweep, so the camera takes photos one at a time instead.',
+      empty: 'The sweep kept no picture of the receipt. Try again with the receipt in view.',
+    },
+    lastPiece: 'The last photo taken. Go back until you see its bottom line.',
+    placedByReading: 'Placed by reading',
+    lowResolution:
+      'The camera gives a small picture. Hold the phone closer so the print is large enough to read.',
+    ringLabel: 'Way to the automatic photo',
+    details: {
+      toggle: 'Details',
+      intro:
+        'These numbers stay on this device. Copy them to share how the camera saw the receipt. No picture is copied.',
+      copy: 'Copy numbers',
+      copied: 'Numbers copied',
+      copyFailed: 'The numbers could not be copied.',
+      none: 'No numbers yet',
+      labels: {
+        mode: 'Mode',
+        fps: 'Looks per second',
+        stream: 'Camera picture',
+        analysis: 'Analysed picture',
+        focus: 'Focus',
+        sharpness: 'Sharpness',
+        sharpBase: 'Sharpness baseline',
+        sharpMin: 'Sharpness needed',
+        motion: 'Motion',
+        motionMax: 'Motion allowed',
+        level: 'Relaxation step',
+        goodShare: 'Share of good looks',
+        reason: 'Last held back by',
+        kept: 'Pieces kept',
+        dropped: 'Frames dropped',
+        travel: 'Travel in picture heights',
+        speed: 'Picture heights a second',
+        sharpRange: 'Sharpness range',
+      },
+    },
     taken: (n: number) => `Photo ${n} taken`,
     retaken: (n: number) => `Photo ${n} taken again`,
     stillFailed: 'The photo could not be taken. Try the button again.',
@@ -241,6 +297,7 @@ export const scan = {
       title: 'Reading took too long',
       body: 'This device was too slow for this photo. Try a closer, flatter photo, or enter the items by hand.',
     },
+    ...pdf.failure,
     unknown: {
       title: 'The scan did not work',
       body: 'Something went wrong. Try again, or enter the items by hand.',
@@ -281,6 +338,24 @@ export const scan = {
     lineLabel: (n: number) => `Line ${n}`,
     discountLabel: (n: number) => `Discount line ${n}`,
     deleteLine: (name: string) => `Delete ${name}`,
+    duplicates: {
+      title: 'Lines that may be read twice',
+      message: (copyFrom: number, copyTo: number, firstFrom: number, firstTo: number) =>
+        `Lines ${copyFrom} to ${copyTo} read the same as lines ${firstFrom} to ${firstTo}. Two photos may show the same part of the receipt.`,
+      mark: 'May be read twice',
+      remove: 'Remove the duplicates',
+      now: 'Now',
+      without: 'Without them',
+      totalAgrees: 'the total agrees',
+      totalDiffers: (diff: string) => `the total is ${diff} off`,
+      noTotal: 'no printed total to check',
+      items: (n: number, printed: number | null) =>
+        printed === null ? `${n} items` : `${n} items, ${printed} printed`,
+      backed: 'The printed numbers agree with the list without them.',
+      kept: 'The printed numbers agree with the list as it is. The same items may have been bought twice.',
+      unsure: 'The printed numbers do not settle it. Check the photos.',
+      removed: (n: number) => `${n} lines removed. The totals are checked again.`,
+    },
     addLine: 'Add line',
     addDiscount: 'Add discount line',
     maxLines: 'This is the most lines a receipt can have.',

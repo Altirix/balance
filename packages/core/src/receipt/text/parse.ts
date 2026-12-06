@@ -8,13 +8,14 @@ import {
 } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
 import { ReceiptError } from '../errors';
-import type { TextAmount } from './amount';
+import { trailingAmount, type TextAmount } from './amount';
 import { analyzeRow, prepareLocale, type RowFacts } from './analyze';
 import { cleanName } from './clean';
 import { readReceiptLayout } from './layout';
 import { localeTable, type RowKeyword } from './locale';
 import { positionFromOcrLines } from './position';
 import { buildRows, readSource, type Row } from './rows';
+import { splitWords } from './words';
 import type {
   OcrPage,
   ReceiptTextConfidence,
@@ -58,6 +59,8 @@ interface Extra {
   readonly corrected: boolean;
   readonly included: boolean;
   readonly code: string | null;
+  /** The printed words of the row before its amount. */
+  readonly label: string;
 }
 
 function lowest(a: number | null, b: number | null): number | null {
@@ -196,7 +199,8 @@ export function parseReceiptText(
     order: number,
   ): void => {
     if (kind === 'info' || kind === 'noise' || kind === 'suggest') return;
-    if (kind === 'payment' || kind === 'total') closed = true;
+    // D1: a total printed above the items (a digital receipt's summary) does not close the list.
+    if (kind === 'payment' || (kind === 'total' && items.length > 0)) closed = true;
     if (kind === 'payment') return;
     let effective: RowKeyword = kind;
     if (kind === 'discount_summary') {
@@ -205,7 +209,10 @@ export function parseReceiptText(
     }
     if (effective === 'discount') discountSeen = true;
     const info = rowsInfo(rowIndexes);
+    const words = splitWords(rows[rowIndexes[0] ?? -1]?.text ?? '');
+    const at = trailingAmount(words, exponent, locale.table.decimalMarks)?.start ?? words.length;
     extras.push({
+      label: words.slice(0, at).join(' '),
       kind: effective,
       minor: amount.minor,
       order,
@@ -482,7 +489,10 @@ export function parseReceiptText(
     }
     if (chosen === null || e.minor >= chosen.minor) chosen = e;
   }
-  const cutoff = chosen === null ? Number.POSITIVE_INFINITY : chosen.order;
+  // D1: a total above the first item is a summary: the fees and discounts under the items count.
+  const firstItemRow = items[0]?.row ?? Number.POSITIVE_INFINITY;
+  const cutoff =
+    chosen === null || chosen.order < firstItemRow ? Number.POSITIVE_INFINITY : chosen.order;
   // A tax row under the total ("incl. VAT 1.68") counts when no tax row is above it.
   const taxAbove = extras.some((e) => e.kind === 'tax' && e.order <= cutoff);
 
@@ -539,6 +549,7 @@ export function parseReceiptText(
       discount = addMinor(discount, -item.line) ?? discount;
       warnings.push({ code: 'item_negative_as_discount', line: item.lines[0] });
       usedExtras.push({
+        label: item.name,
         kind: 'discount',
         minor: item.line,
         order: item.row,
@@ -564,6 +575,27 @@ export function parseReceiptText(
     itemSources.push(item);
   }
   if (truncated) warnings.push({ code: 'items_truncated' });
+  if (draftItems.length === 0 && chosen !== null && chosen.minor > 0) {
+    // D5: a receipt with no item lines (a ride, a fee) is one line of its total, named after the
+    // printed label of the total, so the draft still splits and checks.
+    const label = cleanName(chosen.label);
+    draftItems.push({
+      name: label === '' ? 'Total' : label,
+      quantity: 1,
+      unit_minor: null,
+      line_minor: Math.max(0, chosen.minor + discount - service - tip),
+    });
+    itemSources.push({
+      name: label,
+      quantity: 1,
+      unit: null,
+      line: chosen.minor,
+      lines: [...chosen.lines],
+      confidence: chosen.confidence,
+      corrected: chosen.corrected,
+      row: chosen.order,
+    });
+  }
 
   const total = chosen === null ? null : chosen.minor;
   const itemSum = draftItems.reduce((n, item) => n + item.line_minor, 0);

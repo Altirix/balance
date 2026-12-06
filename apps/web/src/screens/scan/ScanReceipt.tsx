@@ -45,7 +45,8 @@ import {
   withRead,
   type PhotoList,
 } from '../../features/scan/stitch/photos';
-import { runStitch } from '../../features/scan/stitch/run';
+import { runStitch, type StitchPieces } from '../../features/scan/stitch/run';
+import { isPdfFile, planPicked } from '../../features/scan/pdf/run';
 import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
 import type { ScanPlaces } from '../../features/scan/places';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
@@ -245,6 +246,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const [list, setList] = useState<PhotoList>(emptyPhotoList);
   const thumbs = usePhotoThumbs(list.photos);
   const [stitchNotice, setStitchNotice] = useState<string | null>(null);
+  // Set when the list holds the parts of one PDF or one long screenshot (13.6), not photos.
+  const [pieces, setPieces] = useState<StitchPieces | null>(null);
   // Why the guided camera could not start, shown above the photo inputs. Null: no problem.
   const [cameraProblem, setCameraProblem] = useState<CameraErrorCode | null>(null);
   // The lines as the scan made them, to tell whether the member edited them.
@@ -398,7 +401,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
    * photo is read once and keeps its text, so adding one photo reads one photo. A cancel or a
    * failure with a review on screen goes back to that review as it was.
    */
-  const stitch = (next: PhotoList, dropped = 0) => {
+  const stitch = (next: PhotoList, dropped = 0, from: StitchPieces | null = null) => {
     const controller = beginRun();
     const previous = { list, review };
     before.current = previous;
@@ -407,7 +410,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     setStitchNotice(null);
     setList(next);
     setPhase({ kind: 'working', path: 'device', stage: 'preparing', share: null, photo: null });
+    setPieces(from);
     void runStitch({
+      ...(from === null ? {} : { pieces: from }),
       photos: next.photos,
       currency: ctx.currency,
       signal: controller.signal,
@@ -726,6 +731,32 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   };
 
   const onPick = (files: File[]) => {
+    // A PDF or a long screenshot is split into parts first (13.6). A PDF is read on this device.
+    if (serverAvailable && !both && mode === 'server' && !files.some(isPdfFile)) {
+      pickPhotos(files);
+      return;
+    }
+    const controller = beginRun();
+    setPhase({ kind: 'working', path: 'device', stage: 'preparing', share: null, photo: null });
+    void planPicked(files, { currency: ctx.currency, signal: controller.signal }).then((plan) => {
+      if (abort.current !== controller) return;
+      abort.current = null;
+      if (plan.kind === 'cancelled') return;
+      if (plan.kind === 'failed') {
+        setPhase({ kind: 'failed', failure: plan.failure, path: 'device' });
+        return;
+      }
+      if (plan.kind === 'pieces') {
+        for (const [file, picture] of plan.prepared) keepPrepared(file, picture);
+        before.current = null;
+        stitch(plan.list, 0, plan.pieces);
+        return;
+      }
+      pickPhotos(files);
+    });
+  };
+
+  const pickPhotos = (files: File[]) => {
     const path = serverAvailable && !both ? mode : 'device';
     bothRef.current = serverAvailable && both;
     if (path === 'server') {
@@ -795,6 +826,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     setReadings(noReadings);
     setSession(null);
     setPrepared(new Map());
+    setPieces(null);
     bothRef.current = false;
     pending.current = null;
     fresh.current = null;
@@ -953,7 +985,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         hosted={hosted}
         photos={
           (review.source === 'device' || (review.source === 'server' && serverMax > 1)) &&
-          list.photos.length > 0 ? (
+          list.photos.length > 0 &&
+          pieces === null ? (
             <PhotosPanel
               photos={list.photos}
               thumbs={thumbs}

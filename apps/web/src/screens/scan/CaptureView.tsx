@@ -162,9 +162,13 @@ export function CaptureView({
               type="button"
               className="button button--secondary button--block"
               onClick={() => gallery.current?.click()}
+              data-testid="scan-choose"
             >
-              {c.choose}
+              {t.scan.pdf.choose}
             </button>
+            <p className="field__hint" data-testid="scan-pdf-hint">
+              {t.scan.pdf.chooseHint}
+            </p>
           </>
         )}
         {serverAvailable && onBothChange !== undefined ? (
@@ -207,7 +211,7 @@ export function CaptureView({
         <input
           ref={gallery}
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           multiple={several}
           hidden
           aria-label={several ? c.inputLabelMany : c.inputLabel}

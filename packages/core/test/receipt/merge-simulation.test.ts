@@ -133,7 +133,8 @@ describe('merge of photos with equal lines', () => {
     const merged = mergeReceiptPages([page([A, B], 0), page([B, C, D], 1, end)], GBP);
     expect(merged.lines.map((l) => l.lineMinor)).toEqual([110, 220, 220, 330, 440]);
     expect(merged.checks.every((c) => c.ok)).toBe(true);
-    expect(merged.warnings.map((w) => w.code)).toContain('seam_line_split');
+    // Said, so the member checks it.
+    expect(merged.warnings.map((w) => w.code)).toContain('seam_line_kept');
   });
 
   it('reads one line where two photos meet on it when the numbers say so', () => {
@@ -141,6 +142,7 @@ describe('merge of photos with equal lines', () => {
     const merged = mergeReceiptPages([page([A, B], 0), page([B, C, D], 1, end)], GBP);
     expect(merged.lines.map((l) => l.lineMinor)).toEqual([110, 220, 330, 440]);
     expect(merged.checks.every((c) => c.ok)).toBe(true);
+    expect(merged.warnings.map((w) => w.code)).not.toContain('seam_line_split');
   });
 
   it('keeps an item bought again far below', () => {

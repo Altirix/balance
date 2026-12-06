@@ -1,4 +1,10 @@
-import type { OcrPage, ReceiptLayoutPage } from '@balance/core';
+import {
+  mergeReceiptPages,
+  stackReceiptPages,
+  type OcrLine,
+  type OcrPage,
+  type ReceiptLayoutPage,
+} from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import { t } from '../../../i18n';
 import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
@@ -8,7 +14,7 @@ import { ReaderDownloadError, type downloadReader } from '../ocr/assets';
 import { deviceReader } from '../ocr/device';
 import { draftFromPage, type DeviceReviewInfo, type DeviceStage } from '../ocr/run';
 import { joinedPlaces, type ScanPlaces } from '../places';
-import type { ReviewMerge } from '../review';
+import type { ReviewMerge, ReviewPieces } from '../review';
 import { readPhoto, type PageDeps, type PreparedPhoto } from './read-page';
 import type { PhotoRead, ScanPhoto } from './photos';
 
@@ -54,6 +60,16 @@ export interface StitchInput {
    * made when given; in memory only.
    */
   onPrepared?: (id: string, prepared: PreparedPhoto) => void;
+  /** Parts that follow one another with no overlap: the pages and strips of a PDF (13.6). */
+  pieces?: StitchPieces;
+}
+
+/**
+ * Parts of one PDF or one long screenshot: they are joined in order with no overlap search
+ * (`stackReceiptPages`), and the review names where they came from.
+ */
+export interface StitchPieces {
+  review: ReviewPieces;
 }
 
 export interface StitchDeps extends PageDeps {
@@ -86,7 +102,9 @@ const EMPTY_PAGE: ReceiptLayoutPage = {
 export function assembleStitch(
   photos: readonly { read: PhotoRead | null }[],
   currency: string,
+  pieces: StitchPieces | null = null,
 ): ({ kind: 'done' } & StitchDraft) | { kind: 'failed'; failure: ScanFailure } {
+  const from = pieces === null ? {} : { pieces: pieces.review };
   const unreadable: ReviewMerge['unreadable'] = [];
   const readable: { ocr: OcrPage; layout: ReceiptLayoutPage; photo: number }[] = [];
   const badIndexes = new Set<number>();
@@ -109,7 +127,11 @@ export function assembleStitch(
   const coded = readable.reduce((n, r) => n + r.layout.codedRows, 0);
   if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
     const pages = photos.map((p) => (p.read?.kind === 'ok' ? p.read.layout : EMPTY_PAGE));
-    const made = draftFromLayout(pages, currency);
+    const made = draftFromLayout(
+      pages,
+      currency,
+      pieces === null ? mergeReceiptPages : stackReceiptPages,
+    );
     if (made === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
     const { built, warnings, places } = made;
     // A photo that failed is reported by its own line, not twice.
@@ -123,13 +145,15 @@ export function assembleStitch(
       draft: built.draft,
       warnings,
       info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, readerNotes: [] },
-      merge: { photos: photos.length, unreadable, messages },
+      merge: { photos: photos.length, unreadable, messages, ...from },
       places,
     };
   }
 
   // No item codes: the plain reader on the lines of the photos in the order they are listed.
-  const joined = { lines: readable.flatMap((r) => r.ocr.lines) };
+  const joined = {
+    lines: pieces === null ? readable.flatMap((r) => r.ocr.lines) : stackedLines(readable),
+  };
   const read = draftFromPage(joined, currency, (itemLines) =>
     joinedPlaces(
       readable.map((r) => ({ photo: r.photo, page: r.ocr })),
@@ -146,9 +170,33 @@ export function assembleStitch(
     merge: {
       photos: photos.length,
       unreadable,
-      messages: readable.length > 1 ? [t.scan.stitch.joinedNote] : [],
+      messages: readable.length > 1 && pieces === null ? [t.scan.stitch.joinedNote] : [],
+      ...from,
     },
   };
+}
+
+/**
+ * The lines of parts that follow one another, each part's boxes moved below the part before, so
+ * the plain reader's rows keep the order of the parts. A part with no size gives no boxes.
+ */
+function stackedLines(parts: readonly { ocr: OcrPage }[]): OcrLine[] {
+  const sized = parts.every((p) => (p.ocr.height ?? 0) > 0);
+  let top = 0;
+  const out: OcrLine[] = [];
+  for (const { ocr } of parts) {
+    for (const line of ocr.lines) {
+      const box = line.bbox ?? null;
+      if (!sized || box === null) {
+        const { bbox: _drop, ...rest } = line;
+        out.push(rest);
+      } else {
+        out.push({ ...line, bbox: { ...box, y0: box.y0 + top, y1: box.y1 + top } });
+      }
+    }
+    top += ocr.height ?? 0;
+  }
+  return out;
 }
 
 /**
@@ -216,6 +264,7 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
     const done = assembleStitch(
       photos.map((p) => ({ read: p.read ?? reads.get(p.id) ?? null })),
       input.currency,
+      input.pieces ?? null,
     );
     return done;
   } catch {

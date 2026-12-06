@@ -445,6 +445,11 @@ interface MergeState {
   /** Readings left out: seen only at the edge of one photo where another shows the place. */
   readonly dropped: readonly Reading[];
   readonly steps: readonly MergeStep[];
+  /**
+   * Photos that added no line (a photo taken twice, or one inside another). Their readings vote,
+   * but they do not count as a second photo that confirms a line.
+   */
+  readonly echoes: ReadonlySet<number>;
 }
 
 /** The lines of the pages, each on its page, and a cached similarity of two readings. */
@@ -524,6 +529,8 @@ function applyPlacement(
   const m = r.lines[page]?.length ?? 0;
   const out: ConsensusNode[] = [];
   const dropped = [...state.dropped];
+  /** Where the matched lines are in `out`. */
+  const matchedAt: number[] = [];
   let added = 0;
   const fresh = (index: number, doubtful = false): ConsensusNode => {
     added += 1;
@@ -542,12 +549,16 @@ function applyPlacement(
   for (const step of placement.steps) {
     if (step.kind === 'match') {
       const node = nodes[step.node] as ConsensusNode;
-      out.push({ readings: [...node.readings, { page, index: step.line }], doubtful: false });
+      matchedAt.push(out.length);
+      out.push({
+        readings: [...node.readings, { page, index: step.line }],
+        doubtful: node.doubtful,
+      });
     } else if (step.kind === 'skip') {
       // A line the consensus has and this photo has not, inside the shared part.
       const node = nodes[step.node] as ConsensusNode;
       const only = node.readings[0] as Reading;
-      if (node.readings.length > 1) out.push(node);
+      if (node.readings.filter((x) => !state.echoes.has(x.page)).length > 1) out.push(node);
       else if (atEdge(only) && step.line >= EDGE_LINES && step.line < m - EDGE_LINES) {
         dropped.push(only);
       } else out.push({ ...node, doubtful: true });
@@ -570,7 +581,14 @@ function applyPlacement(
     for (let j = j1; j < m; j += 1) out.push(fresh(j));
   }
   out.push(...nodes.slice(placement.tail === 'dropNodes' ? placement.tailTo : i1));
+  // A photo that adds lines is a second view: the lines it shares are no longer doubtful. A
+  // photo that adds none may be the same view again, and confirms nothing.
+  const echo = added === 0;
+  if (!echo) {
+    for (const k of matchedAt) out[k] = { ...(out[k] as ConsensusNode), doubtful: false };
+  }
   return {
+    echoes: echo ? new Set([...state.echoes, page]) : state.echoes,
     nodes: out,
     score: state.score + placement.score,
     dropped,
@@ -614,6 +632,7 @@ function placeApart(
     nodes: [...nodes.slice(0, at), ...own, ...nodes.slice(at)],
     score: state.score,
     dropped: state.dropped,
+    echoes: state.echoes,
     steps: [...state.steps, { page, options: 0, matched: 0, added: m }],
   };
 }
@@ -759,7 +778,7 @@ export function mergeReceiptPages(
   }
 
   // The candidate merges. The first photo: the one with the most lines (the first taken on a tie).
-  let states: MergeState[] = [{ nodes: [], score: 0, dropped: [], steps: [] }];
+  let states: MergeState[] = [{ nodes: [], score: 0, dropped: [], steps: [], echoes: new Set() }];
   const left = new Set(withLines);
   const start = withLines.reduce<number | null>(
     (best, id) =>
@@ -783,26 +802,6 @@ export function mergeReceiptPages(
         next = id;
         nextScore = score;
       }
-    }
-    // DEBUG
-    if ((globalThis as { MERGE_DEBUG?: boolean }).MERGE_DEBUG === true) {
-      const o = placementsOf(top, next, r, MAX_ALTERNATIVES);
-      console.log(
-        'add',
-        next,
-        'opts',
-        o
-          .map(
-            (x) =>
-              `${x.score.toFixed(2)} m${x.matched} ${x.head}/${x.tail} first${x.first} last${x.last} ${x.steps
-                .filter((s) => s.kind !== 'match')
-                .map((s) => s.kind[0] + s.node + ':' + s.line)
-                .join(',')}`,
-          )
-          .join(' || '),
-        'nodes',
-        top.nodes.length,
-      );
     }
     const grown: MergeState[] = [];
     for (const state of states) {

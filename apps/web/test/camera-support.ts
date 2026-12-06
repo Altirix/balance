@@ -75,6 +75,16 @@ export interface FakeCamera extends CameraSource {
   present: boolean;
   /** Whether the session has a torch. */
   hasTorch: boolean;
+  /** Frames held (for a sweep or the sharpest recent look), and how many are still open. */
+  held: number;
+  heldOpen: number;
+  /** Stills made from held frames. */
+  heldStills: number;
+  /** Milliseconds between frames, or null for what the screen asks. */
+  frameDelayMs: number | null;
+  /** The stream size the session reports. */
+  streamWidth: number;
+  streamHeight: number;
 }
 
 /** A fake camera over a drawn receipt. */
@@ -97,6 +107,12 @@ export function fakeCamera(scene: RgbaFrame = receiptScene()): FakeCamera {
     failWith: null,
     present: true,
     hasTorch: false,
+    held: 0,
+    heldOpen: 0,
+    heldStills: 0,
+    frameDelayMs: null,
+    streamWidth: 1080,
+    streamHeight: 1440,
     moveTo(next) {
       y = Math.max(0, Math.min(scene.height - FRAME_HEIGHT, Math.round(next)));
     },
@@ -121,6 +137,36 @@ export function fakeCamera(scene: RgbaFrame = receiptScene()): FakeCamera {
           );
         },
         takePreview: () => Promise.resolve(new Blob([`preview at ${y}`], { type: 'image/jpeg' })),
+        holdFrame: () => {
+          if (stopped) return Promise.resolve(null);
+          camera.held += 1;
+          camera.heldOpen += 1;
+          const at = y;
+          let closed = false;
+          return Promise.resolve({
+            still: () => {
+              camera.heldStills += 1;
+              return Promise.resolve(new Blob([`held at ${at}`], { type: 'image/jpeg' }));
+            },
+            preview: () => Promise.resolve(new Blob([`preview at ${at}`], { type: 'image/jpeg' })),
+            close: () => {
+              if (closed) return;
+              closed = true;
+              camera.heldOpen -= 1;
+            },
+          });
+        },
+        onFrame: (callback, fallbackMs) => {
+          const timer = setTimeout(callback, camera.frameDelayMs ?? fallbackMs);
+          return () => clearTimeout(timer);
+        },
+        settings: () => ({
+          width: camera.streamWidth,
+          height: camera.streamHeight,
+          focus: 'continuous',
+          exposure: false,
+          frameCallback: false,
+        }),
         torch: camera.hasTorch,
         setTorch: (on) => {
           camera.torchCalls.push(on);
