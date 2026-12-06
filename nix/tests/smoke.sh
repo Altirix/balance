@@ -1,6 +1,7 @@
 # End-to-end smoke test of the built packages, run in the Nix build sandbox (no VM, no KVM needed): a throw-away
 # Postgres on a unix socket with peer authentication (as the module sets it up), the migration job, the API, Caddy with
 # the site the module generates, balance-admin and the worker. Run by nix/tests/smoke.nix, which sets the variables.
+# shellcheck shell=bash disable=SC2154 # site, share, web, groupCreation and out come from the derivation.
 set -euo pipefail
 
 work=$TMPDIR/balance
@@ -83,6 +84,20 @@ expected=$(grep -o "Content-Security-Policy \"[^\"]*\"" "$share/security-headers
 [ "$csp" = "Content-Security-Policy: $expected" ] || [ "$csp" = "content-security-policy: $expected" ]
 grep -qi '^permissions-policy: .*camera=(self)' "$work/index.headers"
 grep -qi '^cache-control: no-cache' "$work/index.headers"
+# Cross-origin isolation was tried and removed: no page may send COEP.
+if grep -qi '^cross-origin-embedder-policy:' "$work/index.headers"; then exit 1; fi
+# The on-device reader files under /ocr/ are versioned, so they are cached for a year and carry the same headers.
+for f in det.onnx rec-en.onnx ort-wasm-simd-threaded.wasm ort.wasm.bundle.min.mjs eng.traineddata.gz; do
+  rel=$(cd "$web" && find ocr -name "$f" -print -quit)
+  [ -n "$rel" ] || { echo "missing /ocr/ file $f" >&2; exit 1; }
+  curl -fsS -D "$work/ocr.headers" -o "$work/ocr.body" "http://localhost:18080/$rel"
+  cmp -s "$work/ocr.body" "$web/$rel"
+  grep -qi '^cache-control: public, max-age=31536000, immutable' "$work/ocr.headers"
+  grep -i '^content-security-policy:' "$work/ocr.headers" | tr -d '\r' | grep -qiF "$expected"
+  grep -qi '^cross-origin-opener-policy: same-origin' "$work/ocr.headers"
+  if grep -qi '^cross-origin-embedder-policy:' "$work/ocr.headers"; then exit 1; fi
+  echo "/$rel ok"
+done
 # A client route falls back to index.html and is never cached.
 curl -fsS -D "$work/g.headers" -o /dev/null http://localhost:18080/g
 grep -qi '^cache-control: no-store' "$work/g.headers"

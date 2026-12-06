@@ -2,6 +2,7 @@
 # plus tsx (the TypeScript loader the API and the worker start with), and whatever those need. Dev dependencies, the
 # root's tooling (eslint, vitest, typescript) and type packages go. Sourced by nix/server.nix in the install phase,
 # with the copied tree as the working directory and the workspace folders as arguments.
+# shellcheck shell=bash
 prune_node_modules() {
   local ws name dep target id sibling
   declare -A seen=()
