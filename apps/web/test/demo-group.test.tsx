@@ -144,6 +144,9 @@ describe('inside the demo group (D36)', () => {
     await forgetDeletedGroup(log.groupId);
     expect(await db.groups.get(log.groupId)).toBeUndefined();
     expect((await db.meta.get(DELETED_NOTICE_KEY))?.value).toBe(DEMO_RESET_NOTICE);
+    // A second 410 (stream and pull both hear it) keeps the demo notice.
+    await forgetDeletedGroup(log.groupId);
+    expect((await db.meta.get(DELETED_NOTICE_KEY))?.value).toBe(DEMO_RESET_NOTICE);
     renderAt('/deleted');
     expect(await screen.findByRole('heading', { name: d.reset.title })).toBeVisible();
     expect(screen.getByText(d.reset.body)).toBeVisible();

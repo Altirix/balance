@@ -45,8 +45,14 @@ export type DeletedNotice = 'group' | 'demo';
  * screen that sees the group vanish shows the notice, not the start screen. Safe to call twice.
  */
 export async function wipeDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
-  const demo = ((await db.groups.get(groupId))?.demo ?? null) !== null;
-  await db.meta.put({ key: DELETED_NOTICE_KEY, value: demo ? DEMO_RESET_NOTICE : true });
+  const row = await db.groups.get(groupId);
+  // A second call (the stream and a pull can both hear the 410) finds no row: it keeps the
+  // notice the first call set, so a demo reset still says "reset".
+  const waiting = (await db.meta.get(DELETED_NOTICE_KEY))?.value;
+  if (row !== undefined || waiting === undefined) {
+    const demo = (row?.demo ?? null) !== null;
+    await db.meta.put({ key: DELETED_NOTICE_KEY, value: demo ? DEMO_RESET_NOTICE : true });
+  }
   await leaveGroupOnDevice(groupId, db);
   forgetLastCurrency(groupId);
 }
