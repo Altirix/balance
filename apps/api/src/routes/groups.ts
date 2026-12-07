@@ -1,6 +1,8 @@
 import { Hono, type Context } from 'hono';
 import {
   CreateGroupRequest,
+  DEFAULT_DEMO_RESET_HOURS,
+  type DemoInfo,
   EVENTS_REJECTED_CODE,
   GROUP_CREATION_CLOSED_CODE,
   type CreateGroupResponse,
@@ -21,6 +23,7 @@ import {
 } from '../db/event-store';
 import { GroupDeletedError } from '../db/group-security';
 import { deletionPlannedOn, type RetentionSettings } from '../db/retention';
+import { readCurrentDemo } from '../demo/reset';
 import { errorBody } from '../http/errors';
 import { parseJsonBody } from '../http/request';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
@@ -28,6 +31,7 @@ import type { CreateOutcome, RateLimits } from '../security/rate-limit';
 import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { toPushResult, type PushResultJson } from '../sync/wire';
+import { demoInfo, type DemoSwitch } from './demo';
 
 /** Calendar date `YYYY-MM-DD` of an instant in an IANA time zone (D28). */
 export function localDate(timeZone: string, at: Date = new Date()): string {
@@ -79,6 +83,8 @@ export interface GroupRoutesOptions {
   retention?: RetentionSettings;
   /** Who may create a group. Left out: `open`. */
   groupCreation?: GroupCreationMode;
+  /** The public demo group (D36). Left out: no demo. */
+  demo?: DemoSwitch & { resetHours: number };
 }
 
 /** Fixed text of the 403 of a closed create. */
@@ -89,7 +95,7 @@ export const GROUP_CREATION_CLOSED_MESSAGE =
  * Group routes under the API prefix:
  * `POST /groups` creates a group with a client-made token (D01), retry safe, unless the server
  * is in `GROUP_CREATION=operator` mode (403 `group_creation_closed`);
- * `GET /instance` tells the app that mode;
+ * `GET /instance` tells the app that mode and whether the demo group is on (D36);
  * `GET /groups/:id` returns group metadata for the group of the bearer token.
  */
 export function groupRoutes(
@@ -104,7 +110,10 @@ export function groupRoutes(
 
   // Public settings that the app reads at start. No auth, no database, nothing sensitive.
   routes.get('/instance', (c) => {
-    const body: InstanceResponse = { group_creation: options.groupCreation ?? 'open' };
+    const body: InstanceResponse = {
+      group_creation: options.groupCreation ?? 'open',
+      demo: options.demo?.enabled() ?? false,
+    };
     return c.json(body);
   });
 
@@ -201,6 +210,13 @@ export function groupRoutes(
     return [c.json(body, 201), outcome];
   }
 
+  /** The demo facts of a demo group, from the demo pointer. Null when it no longer points here. */
+  async function groupDemoInfo(groupId: string): Promise<DemoInfo | null> {
+    const current = await readCurrentDemo(db);
+    if (current === null || current.groupId !== groupId) return null;
+    return demoInfo(current, options.demo?.resetHours ?? DEFAULT_DEMO_RESET_HOURS);
+  }
+
   routes.get('/groups/:id', groupAuth(db, limits), async (c) => {
     const group = c.get('group');
     // A token for another group gets the same 401 as a bad token: no group existence leak.
@@ -215,6 +231,7 @@ export function groupRoutes(
       pin_set: group.pinSet,
       deletion_planned_on:
         retention === undefined ? null : await deletionPlannedOn(db, group.id, retention),
+      demo: group.demo ? await groupDemoInfo(group.id) : null,
     };
     return c.json(body);
   });

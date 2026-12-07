@@ -34,7 +34,23 @@ describe('limits file', () => {
     delete base.stream;
     delete base.upload;
     delete (base as { scan?: unknown }).scan;
+    delete (base as { demo?: unknown }).demo;
     expect(parseLimits(JSON.stringify(base))).toEqual(DEFAULT_LIMITS);
+  });
+
+  it('reads the demo section and refuses a reset interval outside 1 to 168 hours (D36)', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as Record<string, unknown>;
+    const demo = (d: Record<string, unknown>) => JSON.stringify({ ...base, demo: d });
+    expect(parseLimits(demo({ resetHours: 1 })).demo).toEqual({
+      ...DEFAULT_LIMITS.demo,
+      resetHours: 1,
+    });
+    expect(parseLimits(demo({ resetHours: 168 })).demo.resetHours).toBe(168);
+    for (const bad of [0, 169, 2.5, '6']) {
+      expect(() => parseLimits(demo({ resetHours: bad }))).toThrow(ConfigError);
+    }
+    expect(() => parseLimits(demo({ maxEventsPerGroup: 0 }))).toThrow(ConfigError);
+    expect(() => parseLimits(demo({ enabled: true }))).toThrow(ConfigError);
   });
 
   it('config/limits.json is valid and equals the built-in defaults', () => {

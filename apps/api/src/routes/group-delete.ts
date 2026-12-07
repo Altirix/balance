@@ -25,6 +25,7 @@ import {
   GroupDeletedError,
 } from '../db/group-security';
 import { keepGroup, type RetentionSettings } from '../db/retention';
+import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { parseJsonBody } from '../http/request';
 import type { ScanService } from '../scan/service';
@@ -78,7 +79,8 @@ export function groupDeleteRoutes(
   const routes = new Hono<GroupAuthEnv>();
   const auth = groupAuth(db, limits);
 
-  routes.post(DELETE_PATH, auth, limits.groupDelete, async (c) => {
+  // Only a reset replaces the public demo group (D36).
+  routes.post(DELETE_PATH, auth, refuseInDemo(), limits.groupDelete, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await parseJsonBody(c, DeleteGroupRequest);

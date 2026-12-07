@@ -19,7 +19,7 @@ That is all you need. The rest of this guide explains each step and the other fe
 
 | Part | What you do there |
 |---|---|
-| [1. Get into a group](#1-get-into-a-group) | Open a link, or create a group |
+| [1. Get into a group](#1-get-into-a-group) | Open a link, create a group, or try the demo |
 | [2. Add an expense](#2-add-an-expense) | Amount, description, who paid, date, category |
 | [3. Choose how to split](#3-choose-how-to-split) | Equal, Exact, Percent, Weight, Item, presets |
 | [4. Several payers and refunds](#4-several-payers-and-refunds) | When more than one person paid, or money came back |
@@ -67,6 +67,10 @@ The start page shows the Balance logo. If the server lets anyone make groups, it
 7. Tap **"Copy link"** or **"Share link"**, and send the link to the others. Then tap **"Continue to group"**.
 
 Some servers let only the person who runs the server create groups. Then the start page says: "New groups are created by the person who runs this server. Ask them for a link." Ask that person for a link, then join as above.
+
+### Try the demo
+
+Some servers show **"Try the demo"** on the start page. It opens a sample group with made-up people and expenses, so you can try the app first. The demo is public: anyone can see and change it, so never put real names or amounts in it. It starts again from the sample data every few hours, and the group shows when. Photos, a PIN, a new link, payment details, imports, and delete are turned off there.
 
 ### Share the link later
 

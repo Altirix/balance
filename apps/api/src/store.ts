@@ -8,6 +8,7 @@ export {
   LOG_LEVELS,
   PLACEHOLDER_PASSWORD_PREFIX,
   loadLimits,
+  parseDemoGroup,
   parseLimits,
   type LimitsConfig,
   type LogLevel,
@@ -67,6 +68,15 @@ export {
   fxRates,
   FX_BLEND_SOURCE,
 } from './db/schema/index';
+export {
+  readCurrentDemo,
+  removeDemoGroup,
+  resetDemoGroup,
+  type CurrentDemo,
+  type DemoResetDeps,
+  type DemoResetOutcome,
+  type DemoResetWhen,
+} from './demo/reset';
 export { createInstanceGuard, InstanceFullError, type InstanceGuard } from './security/instance';
 export { QuotaExceededError, type GroupQuota } from './security/quota';
 export { safeErrorLabel } from './security/safe-error';

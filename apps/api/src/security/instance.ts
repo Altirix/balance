@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { Transaction } from '../db/client';
 import { attachmentObjects, groups } from '../db/schema/index';
@@ -52,6 +52,7 @@ export interface InstanceUsage {
  * Exactness, by design:
  * - Group count is EXACT. Creating a group takes a Postgres advisory lock for the whole
  *   transaction and counts the groups under it, so two creates cannot both take the last place.
+ *   Demo groups (D36) are not counted, and the demo reset does not call this guard.
  *   Creation is rare and has its own instance-wide budget, so the lock costs nothing in practice.
  * - Stored bytes are APPROXIMATE, with one cap for event bytes and one for attachment file bytes.
  *   An exact cap needs one shared counter that every push locks,
@@ -126,7 +127,11 @@ export function createInstanceGuard(options: InstanceGuardOptions): InstanceGuar
   return {
     async assertCanCreateGroup(tx) {
       await tx.execute(sql`select pg_advisory_xact_lock(${GROUP_CREATE_LOCK_KEY})`);
-      const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(groups);
+      // The public demo group (D36) is not counted: it never takes the place of a real group.
+      const [row] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(groups)
+        .where(eq(groups.demo, false));
       if ((row?.n ?? 0) >= quota.maxInstanceGroups) throw new InstanceFullError('groups');
     },
     async assertCanStore(tx, newBytes) {

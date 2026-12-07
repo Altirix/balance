@@ -32,6 +32,7 @@ import {
   storeUnlock,
   utcDate,
 } from '../db/group-security';
+import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import type { ScanService } from '../scan/service';
 import type { PinWorkKind, RateLimits } from '../security/rate-limit';
@@ -183,7 +184,9 @@ export function groupSecurityRoutes(
     return c.json(securityBody(true));
   });
 
-  routes.post(PIN_PATH, withGrant, limits.push, async (c) => {
+  // The public demo group keeps no PIN and keeps its link (D36): one visitor must not lock out
+  // the others, and the start page must not hand out a dead link.
+  routes.post(PIN_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, SetPinRequest);
@@ -225,7 +228,7 @@ export function groupSecurityRoutes(
     return c.json(securityBody(true));
   });
 
-  routes.post(PIN_REMOVE_PATH, withGrant, limits.push, async (c) => {
+  routes.post(PIN_REMOVE_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, RemovePinRequest);
@@ -244,7 +247,7 @@ export function groupSecurityRoutes(
     return c.json(securityBody(false));
   });
 
-  routes.post(LINK_PATH, withGrant, limits.push, async (c) => {
+  routes.post(LINK_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, RotateLinkRequest);

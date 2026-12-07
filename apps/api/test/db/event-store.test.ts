@@ -76,6 +76,7 @@ describe('migrations', () => {
     expect(tables.rows.map((r) => r.table_name)).toEqual([
       'attachment_objects',
       'deleted_groups',
+      'demo_group',
       'devices',
       'events',
       'fx_rates',

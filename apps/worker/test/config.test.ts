@@ -239,4 +239,13 @@ describe('attachment clean up settings', () => {
       WorkerConfigError,
     );
   });
+
+  it('reads DEMO_GROUP like the API: off by default, on or off only (D36)', () => {
+    expect(loadWorkerConfig(good).demoGroup).toBe(false);
+    expect(loadWorkerConfig({ ...good, DEMO_GROUP: 'on' }).demoGroup).toBe(true);
+    expect(loadWorkerConfig({ ...good, DEMO_GROUP: 'OFF' }).demoGroup).toBe(false);
+    expect(() => loadWorkerConfig({ ...good, DEMO_GROUP: 'true' })).toThrow(
+      'DEMO_GROUP must be one of: off, on',
+    );
+  });
 });

@@ -89,6 +89,12 @@
   font-weight: 700;
 }
 
+.landing__demo {
+  width: 100%;
+  max-width: 22rem;
+  text-align: center;
+}
+
 .landing__hint {
   max-width: 24rem;
   margin: 0;

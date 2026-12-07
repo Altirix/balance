@@ -92,6 +92,7 @@ async function run(db: BalanceDb): Promise<JoinResult> {
       cursorSeq,
       grant: info.pin_set ? grant : null,
       pinSet: info.pin_set,
+      demo: info.demo,
     });
     await clearPendingLink(db);
     return {

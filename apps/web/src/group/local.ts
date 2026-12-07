@@ -5,7 +5,13 @@ import {
   type MemberRecord,
   type ProjectionState,
 } from '@balance/core';
-import { MemberAddedPayload, StoredEvent, newId, type ClientEvent } from '@balance/schema';
+import {
+  MemberAddedPayload,
+  StoredEvent,
+  newId,
+  type ClientEvent,
+  type DemoInfo,
+} from '@balance/schema';
 import { getDeviceId, setActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow, type OutboxRow } from '../db/schema';
 import { setPendingCount } from '../state/sync-status';
@@ -37,6 +43,8 @@ export interface SaveGroupInput {
   grant?: string | null;
   /** True when the group has a PIN. */
   pinSet?: boolean;
+  /** Reset facts when this is the public demo group (D36). Leave out for any other group. */
+  demo?: DemoInfo | null;
 }
 
 /**
@@ -59,6 +67,7 @@ export async function saveGroup(input: SaveGroupInput, db: BalanceDb = getDb()):
       pin_set: input.pinSet ?? false,
       next_token: null,
       next_grant: null,
+      demo: input.demo ?? null,
     };
     await db.groups.put(row);
     await db.events.bulkPut([...input.events]);

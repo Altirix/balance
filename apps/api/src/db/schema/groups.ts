@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   char,
   check,
   index,
@@ -20,7 +21,7 @@ import { bytea } from './bytea';
  * post or a read (O3). `retention_warned_at` is when the worker first saw the group inside the
  * warning period; member activity clears it. `deleted_at` marks a group delete (D27, O3) that is
  * in progress: every route treats the group as gone from that commit on, and the purge removes
- * the row at the end (`apps/api/src/groups/delete.ts`).
+ * the row at the end (`apps/api/src/db/group-delete.ts`). `demo` marks the public demo group.
  */
 export const groups = pgTable(
   'groups',
@@ -37,6 +38,12 @@ export const groups = pgTable(
     lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
     retentionWarnedAt: timestamp('retention_warned_at', { withTimezone: true }),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /**
+     * True for a public demo group (D36). Set when the group is made and never changed. A demo
+     * group does not count against `quota.maxInstanceGroups`, is skipped by the retention rule,
+     * and refuses uploads, the server scan, PIN and link changes, and a member delete.
+     */
+    demo: boolean('demo').notNull().default(false),
   },
   (t) => [
     uniqueIndex('groups_token_hash_key').on(t.tokenHash),

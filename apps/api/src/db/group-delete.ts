@@ -15,6 +15,7 @@ import { notifyGroupChanged } from './head-notify';
 import {
   attachmentObjects,
   deletedGroups,
+  demoGroup,
   devices,
   events,
   groups,
@@ -176,17 +177,27 @@ export async function deleteGroupByOperator(
   db: Database,
   groupId: string,
 ): Promise<OperatorDeleteResult> {
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .select({ tokenHash: groups.tokenHash, deletedAt: groups.deletedAt })
-      .from(groups)
-      .where(eq(groups.id, groupId))
-      .for('update');
-    if (row === undefined) return 'not_found';
-    if (row.deletedAt !== null) return 'already_marked';
-    await markGroupDeleted(tx, groupId, row.tokenHash);
-    return 'marked';
-  });
+  return db.transaction((tx) => lockAndMarkDeleted(tx, groupId));
+}
+
+/**
+ * Step 1 with no credential check, inside a transaction that the caller holds: takes the group
+ * row lock and marks the group (`markGroupDeleted`). For the operator delete and the demo reset
+ * (D36), which already decided that the group goes.
+ */
+export async function lockAndMarkDeleted(
+  tx: Transaction,
+  groupId: string,
+): Promise<OperatorDeleteResult> {
+  const [row] = await tx
+    .select({ tokenHash: groups.tokenHash, deletedAt: groups.deletedAt })
+    .from(groups)
+    .where(eq(groups.id, groupId))
+    .for('update');
+  if (row === undefined) return 'not_found';
+  if (row.deletedAt !== null) return 'already_marked';
+  await markGroupDeleted(tx, groupId, row.tokenHash);
+  return 'marked';
 }
 
 /** Deletes every row of a marked group in every table, but not the group row itself. */
@@ -199,6 +210,8 @@ async function purgeGroupRows(tx: Transaction, groupId: string): Promise<void> {
   await tx.delete(devices).where(eq(devices.groupId, groupId));
   await tx.delete(recurringOccurrences).where(eq(recurringOccurrences.groupId, groupId));
   await tx.delete(recurringBills).where(eq(recurringBills.groupId, groupId));
+  // The demo pointer (D36) holds the token of its group: it must not outlive the group.
+  await tx.delete(demoGroup).where(eq(demoGroup.groupId, groupId));
 }
 
 /** Locks the group row when it is marked deleted. False when it is gone or not marked. */
@@ -215,8 +228,9 @@ async function lockMarked(tx: Transaction, groupId: string): Promise<boolean> {
  * Steps 2 to 5: purges a group that `markGroupDeleted` marked. Refuses a group that is not
  * marked, so it can never delete a live group. Safe to call again at any point, and from the API
  * and the worker at once. Throws `StorageError` when the object store fails; the marked row then
- * stays, so the worker tries again. `storage` is null only in tests and tools with no attachment
- * routes, where no object can exist. Returns false when there was nothing to purge.
+ * stays, so the worker tries again. `storage` is null only where no object can exist: tests and
+ * tools with no attachment routes, and demo groups (D36), which refuse every upload. Returns
+ * false when there was nothing to purge.
  */
 export async function finishGroupPurge(
   db: Database,

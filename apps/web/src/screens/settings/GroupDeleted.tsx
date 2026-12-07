@@ -11,6 +11,7 @@ import {
 } from '../../features/export';
 import {
   dismissDeletedNotice,
+  useDeletedNotice,
   useHeldGroup,
   useUnsentCount,
   wipeDeletedGroup,
@@ -25,7 +26,8 @@ const s = t.groupDelete.deleted;
  * "This group was deleted" (D27, O3). Shown once after this device deleted the group, or after
  * any call answered 410 `group_deleted`. The group and its data are already gone from the device,
  * unless the device still held unsent changes (T7): then the data stays here until the member
- * exports a copy and taps "Remove from this device".
+ * exports a copy and taps "Remove from this device". After a reset of the demo group (D36) it
+ * says that the demo was reset instead.
  */
 export function GroupDeleted() {
   const held = useHeldGroup();
@@ -35,14 +37,15 @@ export function GroupDeleted() {
 
 function Notice() {
   const navigate = useNavigate();
+  const demo = useDeletedNotice() === 'demo';
   async function done() {
     await dismissDeletedNotice().catch(() => undefined);
     void navigate('/', { replace: true });
   }
   return (
     <section aria-labelledby="screen-title" className="stack">
-      <PageHeader title={s.title} />
-      <p>{s.body}</p>
+      <PageHeader title={demo ? t.demo.reset.title : s.title} />
+      <p>{demo ? t.demo.reset.body : s.body}</p>
       <p>
         <button type="button" className="button" onClick={() => void done()}>
           {s.home}

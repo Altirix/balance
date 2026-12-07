@@ -56,6 +56,13 @@ interface Fixtures {
   setScan: (control: ScanControl) => Promise<void>;
   /** The photos (types and byte sizes) of each scan that the fake runtime read since `setScan`. */
   scanCalls: () => Promise<ScanCall[]>;
+  /**
+   * Turns the public demo group of the harness on or off (D36). Off is the default, and the
+   * fixture turns it off (which removes the demo group) when the test ends.
+   */
+  setDemo: (on: boolean) => Promise<void>;
+  /** Replaces the demo group now, as `balance-admin demo reset` does. Returns the new group ID. */
+  resetDemo: () => Promise<{ groupId: string; replaced: string | null }>;
 }
 
 function required(name: string): string {
@@ -129,6 +136,30 @@ export const test = base.extend<Fixtures>({
       if (!response.ok)
         throw new Error(`reading the fake scan failed with status ${response.status}`);
       return ((await response.json()) as { calls: ScanCall[] }).calls;
+    });
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  setDemo: async ({}, use) => {
+    const control = required(ENV_CONTROL_URL);
+    const send = async (on: boolean): Promise<void> => {
+      const response = await fetch(`${control}/demo`, {
+        method: 'POST',
+        body: JSON.stringify({ on }),
+      });
+      if (!response.ok) throw new Error(`setting the demo failed with status ${response.status}`);
+    };
+    await use(send);
+    await send(false);
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  resetDemo: async ({}, use) => {
+    const control = required(ENV_CONTROL_URL);
+    await use(async () => {
+      const response = await fetch(`${control}/demo/reset`, { method: 'POST' });
+      if (!response.ok) throw new Error(`resetting the demo failed with status ${response.status}`);
+      return (await response.json()) as { groupId: string; replaced: string | null };
     });
   },
 

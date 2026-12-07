@@ -10,6 +10,7 @@ import {
 } from '@balance/api/store';
 import { createAttachmentGc } from './attachments/gc';
 import { loadWorkerConfig } from './config';
+import { createDemoJob } from './demo/job';
 import { makeLog } from './log';
 import { createFrankfurterProvider } from './rates/frankfurter';
 import { createRateJob } from './rates/job';
@@ -44,9 +45,10 @@ async function main(): Promise<void> {
 
   const gc = config.attachmentGc;
   const retention = limits.retention.enabled ? config.retention : null;
+  const loader = createFoldingStateLoader();
   const worker = createWorker({
     db: dbClient.db,
-    loader: createFoldingStateLoader(),
+    loader,
     quota: limits.quota,
     instance: createInstanceGuard({ quota: limits.quota }),
     batchSize: config.batchSize,
@@ -93,10 +95,18 @@ async function main(): Promise<void> {
             log,
           }),
         }),
+    ...(config.demoGroup
+      ? {
+          demo: createDemoJob({ db: dbClient.db, loader, limits, log }),
+        }
+      : {}),
     ...(config.healthFile === null ? {} : { onTick: heartbeatFile(config.healthFile) }),
   });
   worker.start();
-  log('info', `worker started, tick every ${config.tickSeconds} seconds`);
+  log(
+    'info',
+    `worker started, tick every ${config.tickSeconds} seconds, demo group ${config.demoGroup ? 'on' : 'off'}`,
+  );
 
   let closing = false;
   const shutdown = (signal: string): void => {

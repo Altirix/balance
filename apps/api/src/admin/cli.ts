@@ -8,11 +8,13 @@ import {
   loadConfig,
   loadLimits,
   loadMigrateConfig,
+  parseDemoGroup,
   type LimitsConfig,
 } from '../config';
 import { createDbClient, type Database } from '../db/client';
 import { createGroupWithEvents, EventsRejectedError, GroupExistsError } from '../db/event-store';
 import { deleteGroupByOperator, finishGroupPurge } from '../db/group-delete';
+import { readCurrentDemo, removeDemoGroup, resetDemoGroup } from '../demo/reset';
 import { localDate } from '../routes/groups';
 import { InstanceFullError, createInstanceGuard } from '../security/instance';
 import { QuotaExceededError } from '../security/quota';
@@ -66,6 +68,10 @@ export interface CliDeps {
   stderr: (text: string) => void | Promise<void>;
   /** The `PUBLIC_BASE_URL` setting: the site address that `groups create` uses without `--base-url`. */
   baseUrl?: string;
+  /** The `DEMO_GROUP` setting (D36): `demo reset` runs only when it is on. */
+  demoGroup?: boolean;
+  /** Clock for the dates of the demo sample data. For tests. */
+  now?: () => Date;
 }
 
 export const HELP = `balance-admin: operator tool for a Balance server
@@ -78,6 +84,9 @@ Usage:
                             [--member <name> ...] [--time-zone <IANA>] [--base-url <origin>]
   balance-admin groups delete <id> [--yes]
   balance-admin stats [--json]
+  balance-admin demo status [--json]
+  balance-admin demo reset
+  balance-admin demo remove [--yes]
 
 Reads the same settings as the API: DATABASE_URL, and LIMITS_FILE for caps and retention.
 'groups create' takes the site address from PUBLIC_BASE_URL when --base-url is not given.
@@ -98,12 +107,20 @@ groups create Makes a group and prints its join link once. This works in both gr
 groups delete Deletes a group like a member delete does (tombstone, 410 for every client, files
               removed). Without --yes it prints what it would delete and exits with code 5.
 stats         Totals against the instance caps, and groups created per month.
+demo status   The public demo group: the switch in this environment, the current group, when
+              it was made, and when the worker resets it.
+demo reset    Replaces the demo group with a fresh copy of the sample data at once. Devices that
+              hold the old one see "This group was deleted"; the start page opens the new one.
+              Needs DEMO_GROUP=on in the environment, like the API.
+demo remove   Deletes the demo group and its link, for a server that turns the demo off. Without
+              --yes it prints what it would delete and exits with code 5.
 
 This tool cannot produce a join link for an existing group. Only a hash of the token is stored.
 It never prints token, grant, or PIN hashes, or the database URL.
 
-Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration, 4 group not found,
-5 confirmation needed, 6 refused by a server cap.
+Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration (also demo reset with
+DEMO_GROUP off), 4 group not found (also no demo group), 5 confirmation needed, 6 refused by a
+server cap.
 `;
 
 class UsageError extends Error {}
@@ -300,6 +317,91 @@ async function remove(deps: CliDeps, args: string[]): Promise<number> {
   return EXIT.ok;
 }
 
+/** One line for each fact of the demo group, or JSON. */
+async function demoStatus(deps: CliDeps, args: string[]): Promise<number> {
+  const { values } = parseArgs({ args, options: { json: { type: 'boolean' } } });
+  const current = await readCurrentDemo(deps.db);
+  const facts = {
+    demo_group: deps.demoGroup === true ? 'on' : 'off',
+    reset_hours: deps.limits.demo.resetHours,
+    group_id: current?.groupId ?? null,
+    reset_at: current?.resetAt.toISOString() ?? null,
+    next_reset_at: current?.nextResetAt.toISOString() ?? null,
+    overdue: current?.due ?? false,
+  };
+  if (values.json === true) {
+    await deps.stdout(json(facts));
+    return EXIT.ok;
+  }
+  await deps.stdout(
+    detailLines([
+      ['DEMO_GROUP', `${facts.demo_group} (in this environment)`],
+      ['reset every', `${facts.reset_hours} hours`],
+      ['current group', facts.group_id ?? 'none (made by the first visitor or the worker)'],
+      ['made', facts.reset_at ?? '-'],
+      [
+        'next reset',
+        `${facts.next_reset_at ?? '-'}${facts.overdue ? ' (overdue: is the worker on?)' : ''}`,
+      ],
+    ]),
+  );
+  return EXIT.ok;
+}
+
+async function demoReset(deps: CliDeps, args: string[]): Promise<number> {
+  parseArgs({ args, options: {} });
+  if (deps.demoGroup !== true) {
+    await deps.stderr(
+      'DEMO_GROUP=on is not set in this environment. Turn the demo on for the API and the ' +
+        'worker first. Nothing was changed.\n',
+    );
+    return EXIT.config;
+  }
+  const out = await resetDemoGroup(
+    {
+      db: deps.db,
+      loader: createFoldingStateLoader(),
+      limits: deps.limits,
+      ...(deps.now === undefined ? {} : { now: deps.now }),
+    },
+    'now',
+  );
+  await deps.stdout(
+    `Reset the demo group. New group ${out.demo.groupId}` +
+      `${out.replaced === null ? '' : `, replaced ${out.replaced}`}.\n` +
+      `Next reset: ${out.demo.nextResetAt.toISOString()}.\n`,
+  );
+  if (out.purgeFailures > 0) {
+    await deps.stderr(
+      'The old demo group is gone for every client, but its purge did not finish. The next ' +
+        'reset or the worker finishes it.\n',
+    );
+  }
+  return EXIT.ok;
+}
+
+async function demoRemove(deps: CliDeps, args: string[]): Promise<number> {
+  const { values } = parseArgs({ args, options: { yes: { type: 'boolean' } } });
+  const current = await readCurrentDemo(deps.db);
+  if (current === null) {
+    await deps.stderr('There is no demo group.\n');
+    return EXIT.notFound;
+  }
+  if (values.yes !== true) {
+    await deps.stdout(
+      `Would delete the demo group ${current.groupId} and its link. Every client gets 410 at ` +
+        'once. While DEMO_GROUP=on, the next visitor or worker tick makes a new one.\n' +
+        'Nothing was changed. Run again with --yes to delete.\n',
+    );
+    return EXIT.needsConfirmation;
+  }
+  const removed = await removeDemoGroup(deps.db);
+  await deps.stdout(
+    removed === null ? 'There was no demo group.\n' : `Deleted the demo group ${removed}.\n`,
+  );
+  return EXIT.ok;
+}
+
 const OPERATOR_DEVICE_ID = 'operator-cli';
 
 /** Builds the first events like the web app does: `group.created`, then one `member.added` each. */
@@ -470,6 +572,11 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
       if (second === 'create') return await create(deps, args);
       if (second === 'delete') return await remove(deps, args);
     }
+    if (first === 'demo') {
+      if (second === 'status') return await demoStatus(deps, rest);
+      if (second === 'reset') return await demoReset(deps, rest);
+      if (second === 'remove') return await demoRemove(deps, rest);
+    }
     throw new UsageError('Unknown command. Run balance-admin --help');
   } catch (err) {
     if (err instanceof UsageError) {
@@ -510,9 +617,13 @@ async function main(): Promise<number> {
   }
   let config;
   let limits: LimitsConfig;
+  let demoGroup: boolean;
   try {
     config = loadMigrateConfig();
     limits = loadLimits(process.env.LIMITS_FILE?.trim() || 'config/limits.json');
+    const issues: string[] = [];
+    demoGroup = parseDemoGroup((key) => process.env[key]?.trim() || undefined, issues);
+    if (issues.length > 0) throw new ConfigError(issues);
   } catch (err) {
     if (err instanceof ConfigError) {
       await stderr(`${err.message}\n`);
@@ -529,6 +640,7 @@ async function main(): Promise<number> {
       storage: async () => createObjectStorage(loadConfig().objectStorage),
       stdout,
       stderr,
+      demoGroup,
       ...(process.env.PUBLIC_BASE_URL ? { baseUrl: process.env.PUBLIC_BASE_URL } : {}),
     });
   } finally {

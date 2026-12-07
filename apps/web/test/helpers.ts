@@ -1,4 +1,4 @@
-import type { StoredEvent } from '@balance/schema';
+import type { DemoInfo, StoredEvent } from '@balance/schema';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
 import { buildCreateGroupEvents } from '../src/group/events';
@@ -36,7 +36,7 @@ export function sampleLog(timeZone = 'Europe/London') {
 
 /** Put a group with a chosen member on this device. */
 export async function seedGroup(
-  options: { selected?: boolean; log?: ReturnType<typeof sampleLog> } = {},
+  options: { selected?: boolean; log?: ReturnType<typeof sampleLog>; demo?: DemoInfo } = {},
 ) {
   const log = options.log ?? sampleLog();
   await saveGroup({
@@ -47,6 +47,7 @@ export async function seedGroup(
     events: log.stored,
     cursorSeq: log.stored.length,
     selectedMemberId: options.selected === false ? null : log.creatorId,
+    ...(options.demo === undefined ? {} : { demo: options.demo }),
   });
   await setActiveGroupId(log.groupId);
   return log;
