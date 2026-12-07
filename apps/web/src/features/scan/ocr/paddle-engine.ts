@@ -9,12 +9,7 @@ import {
   PADDLE_FILES,
   PADDLE_MAX_THREADS,
 } from './paddle-constants';
-import type {
-  PaddleFromWorker,
-  PaddleSetup,
-  PaddleToWorker,
-  PaddleUrls,
-} from './paddle-protocol';
+import type { PaddleFromWorker, PaddleSetup, PaddleToWorker, PaddleUrls } from './paddle-protocol';
 
 export function paddleUrls(origin: string): PaddleUrls {
   const at = (file: string): string => new URL(`${PADDLE_BASE_PATH}/${file}`, origin).href;

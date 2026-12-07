@@ -127,7 +127,7 @@ The [documentation index](docs/README.md) lists every document in these three pa
 | Topic | What to expect |
 |---|---|
 | Receipt reading | The default reader runs on your phone and keeps the photos there. It reads English only. The first scan downloads the reader once, about 21 MB. A weak phone uses a smaller, less exact reader of about 7 MB. A long receipt can take tens of seconds a photo. |
-| Server reading | The person who runs your server can turn on an optional server reader. It runs on their own GPU, or on the hosted Claude API of Anthropic. With the hosted choice the photos go to Anthropic, and the app says so before you send. You choose it for each scan. |
+| Server reading | The person who runs your server can turn on an optional server reader: the hosted Claude API of Anthropic. Then the photos go to Anthropic, and the app says so before you send. You choose it for each scan. |
 | Docker deploy | The Docker files have not yet been built or run by the project. Expect to fix small things on the first build. See the [operator guide](deploy/README.md). |
 | Encryption | Group data is not end-to-end encrypted. The server holds it so that phones can sync. Members and the person who runs the server can read it. [Privacy](docs/06-privacy.md) lists what is stored. |
 

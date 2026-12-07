@@ -102,4 +102,3 @@ export function createDeviceReader(deps: DeviceReaderDeps = {}): DeviceReader {
 
 /** The reader of the page. One engine, one worker at a time. */
 export const deviceReader: DeviceReader = createDeviceReader();
-

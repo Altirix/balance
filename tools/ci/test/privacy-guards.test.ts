@@ -36,7 +36,7 @@ describe('privacy guard: no analytics, ads, tracking, or error reporting depende
     const config = await privacyConfig();
     const lock = await readFile(resolve(REPO_ROOT, 'pnpm-lock.yaml'), 'utf8');
     expect(lockfilePackageNames(lock).length).toBeGreaterThan(300);
-    expect(lockfilePackageNames(lock)).toContain('tesseract.js');
+    expect(lockfilePackageNames(lock)).toContain('onnxruntime-web');
     expect(deniedLockfilePackages(lock, config.denyDependencies)).toEqual([]);
   });
 
@@ -152,17 +152,12 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
     expect(filesScanned).toBeGreaterThan(5);
   });
 
-  it('names the three dead jsdelivr defaults by file, and allows no jsdelivr host elsewhere', async () => {
+  it('allows no jsdelivr host anywhere in the built app', async () => {
     const { builtOutputScan } = await privacyConfig();
     const allowed = builtOutputScan?.allowedPrefixes ?? [];
-    const cdn = allowed.filter((a) => a.prefix.includes('jsdelivr'));
-    expect(cdn).toHaveLength(3);
-    for (const a of cdn) expect(a.onlyIn?.every((f) => f.includes('/ocr/'))).toBe(true);
-    const text = "x='https://cdn.jsdelivr.net/npm/tesseract.js@v7/dist/worker.min.js'";
-    expect(
-      scanOrigins(text, 'apps/web/dist/ocr/7.0.0/engine.js', allowed).map((f) => f.url),
-    ).toEqual([]);
-    expect(scanOrigins(text, 'apps/web/dist/assets/index.js', allowed)).toHaveLength(1);
+    expect(allowed.filter((a) => a.prefix.includes('jsdelivr'))).toEqual([]);
+    const text = "x='https://cdn.jsdelivr.net/npm/some-reader@v1/dist/worker.min.js'";
+    expect(scanOrigins(text, 'apps/web/dist/ocr/some-reader/engine.js', allowed)).toHaveLength(1);
   });
 
   it('names the one link text of the ONNX Runtime file by file, and allows it nowhere else', async () => {

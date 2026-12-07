@@ -115,25 +115,10 @@
     "_paymentHosts": "Hosts that the payment link builders may open on the device (D22). Never contacted by the server. A host in the payment config that is not here fails the test."
   },
   "builtOutputScan": {
-    "_doc": "The built web app (apps/web/dist, with the ocr/ reader files and the pdfjs/ files) read as text. Skipped when the folder does not exist. The allowed prefixes are the labels and dead defaults that the bundled libraries hold. The three jsdelivr defaults of the Tesseract files and the one warning link of the ONNX Runtime file are named by file. The .wasm and .onnx files are binary and not read; their text holds only operator documentation links.",
+    "_doc": "The built web app (apps/web/dist, with the ocr/ reader files and the pdfjs/ files) read as text. Skipped when the folder does not exist. The allowed prefixes are the labels and dead defaults that the bundled libraries hold. The one warning link of the ONNX Runtime file is named by file. The .wasm and .onnx files are binary and not read; their text holds only operator documentation links.",
     "path": "apps/web/dist",
     "extensions": [".js", ".mjs", ".css", ".html", ".svg", ".json", ".webmanifest"],
     "allowedPrefixes": [
-      {
-        "prefix": "https://cdn.jsdelivr.net/npm/tesseract.js@v",
-        "onlyIn": ["apps/web/dist/ocr/7.0.0/engine.js"],
-        "reason": "Dead default of the reader loader. It is used only when the worker path option is empty, and the app always passes a same origin URL (D33). The CSP would refuse it."
-      },
-      {
-        "prefix": "https://cdn.jsdelivr.net/npm/tesseract.js-core@v",
-        "onlyIn": ["apps/web/dist/ocr/7.0.0/worker.min.js"],
-        "reason": "Dead default of the reader worker for the core file. The app always passes a same origin core path (D33). The CSP would refuse it."
-      },
-      {
-        "prefix": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/",
-        "onlyIn": ["apps/web/dist/ocr/7.0.0/worker.min.js"],
-        "reason": "Dead default of the reader worker for the language data. The app always passes a same origin language path (D33). The CSP would refuse it."
-      },
       {
         "prefix": "https://web.dev/cross-origin-isolation-guide/",
         "onlyIn": ["apps/web/dist/ocr/ppocrv4-en-1-ort1.31.1/ort.wasm.bundle.min.mjs"],

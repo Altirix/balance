@@ -159,7 +159,7 @@ The PDF stays on your phone. Pick one PDF at a time, and not together with photo
 ### Where the receipt is read
 
 By default the receipt is read **on your phone**. The photo is not sent anywhere.
-The first scan downloads the reader once, about 21 MB. A weak phone gets a smaller reader of about 7 MB. After that, scans work offline.
+The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the server if it is offered.
 
 Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photo goes to the server of the group. The server does not keep it. On some servers the photo goes on to Anthropic's Claude API to be read. The app says so before you choose it. You choose the reader for each scan.
 

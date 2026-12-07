@@ -25,7 +25,7 @@ describe('parseScanConfig', () => {
 
   it('lists the providers of the registry, and refuses any other', () => {
     expect(SCAN_PROVIDERS).toEqual(['anthropic']);
-    for (const name of ['openai', 'ollama', 'x']) {
+    for (const name of ['openai', 'local', 'x']) {
       expect(read({ SCAN_PROVIDER: name }).issues).toEqual([
         'SCAN_PROVIDER must be one of: anthropic',
       ]);

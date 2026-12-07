@@ -241,7 +241,8 @@ export async function readerReady(
   } catch (error) {
     if (signal.aborted) return 'cancelled';
     return {
-      kind: !online() && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
+      kind:
+        !online() && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
     };
   }
   return signal.aborted ? 'cancelled' : null;
@@ -262,7 +263,9 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
     if (todo.length > 0) {
       const first = photos.indexOf(todo[0] as ScanPhoto);
       const at = { index: first + 1, count };
-      const ready = await readerReady(signal, deps, (share) => input.onStage('download', share, at));
+      const ready = await readerReady(signal, deps, (share) =>
+        input.onStage('download', share, at),
+      );
       if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failed(ready);
       for (const photo of todo) {
         if (signal.aborted) return { kind: 'cancelled' };
