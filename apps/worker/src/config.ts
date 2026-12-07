@@ -2,6 +2,7 @@ import {
   ConfigError,
   LOG_LEVELS,
   ORPHAN_GRACE_SECONDS,
+  parseDemoGroup,
   parseObjectStorageConfig,
   PLACEHOLDER_PASSWORD_PREFIX,
   type LogLevel,
@@ -95,6 +96,11 @@ export interface WorkerConfig {
    * the clean up off, the worker never opens the store.
    */
   retention: { objectStorage: ObjectStorageConfig } | null;
+  /**
+   * `DEMO_GROUP=on`: the worker replaces the public demo group when its reset time has passed
+   * (D36). The interval is `demo.resetHours` in the limits file. Same key and values as the API.
+   */
+  demoGroup: boolean;
 }
 
 /** Invalid worker configuration. A `ConfigError`, so one catch handles it and the limits file. */
@@ -250,6 +256,7 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     objectStorage = parseObjectStorageConfig(get, workerEnv === 'development', storageIssues);
     issues.push(...storageIssues.map((i) => i.replaceAll('API_ENV', 'WORKER_ENV')));
   }
+  const demoGroup = parseDemoGroup(get, issues);
   const retention = retentionRaw !== 'false' && objectStorage !== null ? { objectStorage } : null;
   let attachmentGc: AttachmentGcConfig | null = null;
   if (gcRaw !== 'false' && objectStorage !== null) {
@@ -315,5 +322,6 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
     attachmentGc,
     retention,
+    demoGroup,
   };
 }

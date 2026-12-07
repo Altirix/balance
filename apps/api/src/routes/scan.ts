@@ -21,6 +21,7 @@ import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { announcedLength, readCapped } from '../http/capped-body';
+import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
 import { scanIpKey } from '../scan/ip-key';
@@ -285,7 +286,9 @@ export function scanRoutes(
       : c.json(errorBody(SCAN_BUSY_CODE, 'The scan is busy. Try again later.'), 503);
   }
 
-  routes.post(SCAN_PATH, async (c) => {
+  // The public demo group never reaches the provider (D36), whatever SCAN_PROVIDER is: refused
+  // before any budget, body byte, or job.
+  routes.post(SCAN_PATH, refuseInDemo(), async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
 

@@ -1,5 +1,5 @@
 import { Dexie, type EntityTable, type Table } from 'dexie';
-import type { ClientEvent, StoredEvent } from '@balance/schema';
+import type { ClientEvent, DemoInfo, StoredEvent } from '@balance/schema';
 
 /** Database name in IndexedDB. */
 export const DB_NAME = 'balance';
@@ -42,6 +42,12 @@ export interface GroupRow {
    * The data stays until the member removes it; sync is stopped (security review T7).
    */
   deleted_held?: boolean;
+  /**
+   * Reset facts of the public demo group (D36), as the server sent them when this device opened
+   * it; null or missing for any other group. Each reset makes a new group, so they never change.
+   * Not indexed: no new database version.
+   */
+  demo?: DemoInfo | null;
 }
 
 /** `meta`: key-value rows, for example the device ID and app settings. */

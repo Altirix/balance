@@ -7,3 +7,4 @@ export * from './recurring';
 export * from './fx-rates';
 export * from './attachment-objects';
 export * from './deleted-groups';
+export * from './demo-group';

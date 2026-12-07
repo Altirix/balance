@@ -70,6 +70,7 @@ import { MergeSummary, ReaderNotes } from './MergeSummary';
 import { CompareSummary, LineMark, markButtonId, TotalsMark } from './CompareMarks';
 import { lineDetailsNeeded, totalsBarView } from './review-lines';
 import { DeviceCheck, KeepChoices, TaxTable, TotalsList } from './ReviewSections';
+import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { dateInZone } from '../../group/events';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -294,9 +295,12 @@ export function ReviewView({
           },
         ],
   );
-  const originals = pictures?.originals ?? (photo === null ? [] : [photo]);
-  const hasStrips = (pictures?.save?.strips ?? []).some((x) => x !== null);
-  const keep = keepSummary(state, pictures?.save ?? null, originals.length);
+  // The public demo group keeps no pictures (D36): nothing to upload, the reason is shown.
+  const demo = useIsDemoGroup();
+  const originals = demo ? [] : (pictures?.originals ?? (photo === null ? [] : [photo]));
+  const savePictures = demo ? null : (pictures?.save ?? null);
+  const hasStrips = (savePictures?.strips ?? []).some((x) => x !== null);
+  const keep = keepSummary(state, savePictures, originals.length);
 
   const toggleMark = (id: string) => setOpenMarks((o) => ({ ...o, [id]: !o[id] }));
   const visit = (id: string, open = true) => {
@@ -422,9 +426,9 @@ export function ReviewView({
         baseCurrency,
         groupMemberIds,
         rate: rateReady,
-        photo,
+        photo: demo ? null : photo,
         originals,
-        pictures: pictures?.save ?? null,
+        pictures: savePictures,
       });
       void navigate(assignPath(expenseId), { replace: true });
     } catch (error) {
@@ -1053,13 +1057,17 @@ export function ReviewView({
             value={state.categoryId}
             onChange={(categoryId) => set({ categoryId })}
           />
-          <KeepChoices
-            state={state}
-            hasStrips={hasStrips}
-            keep={keep}
-            originals={originals.length}
-            onChange={set}
-          />
+          {demo ? (
+            <DemoRefusal reason={t.demo.refused.pictures} />
+          ) : (
+            <KeepChoices
+              state={state}
+              hasStrips={hasStrips}
+              keep={keep}
+              originals={originals.length}
+              onChange={set}
+            />
+          )}
         </section>
 
         {attempted && !evaluation.ready ? (

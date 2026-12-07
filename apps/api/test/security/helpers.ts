@@ -23,6 +23,7 @@ export function limitsWith(
     retention: PERMISSIVE_TEST_LIMITS.retention,
     scan: PERMISSIVE_TEST_LIMITS.scan,
     rateFetch: PERMISSIVE_TEST_LIMITS.rateFetch,
+    demo: PERMISSIVE_TEST_LIMITS.demo,
   };
 }
 

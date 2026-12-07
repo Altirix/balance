@@ -1,7 +1,9 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useGroupSession } from '../../group/session';
 import { IMPORT_PATH } from '../../features/export/constants';
-import { useGroupCreationClosed } from '../../features/instance';
+import { openDemo } from '../../features/demo';
+import { useDemoAvailable, useGroupCreationClosed } from '../../features/instance';
 import { BrandMark } from '../../components/BrandMark';
 import { ChildLink } from '../../components/ChildLink';
 import { InfoIcon } from '../../components/icons';
@@ -14,12 +16,15 @@ const s = t.screens.landing;
  * Landing: the brand mark, what the app does (the one h1), the privacy points, then the actions:
  * "Create group" and restore on an open server, the operator note on a closed one, and the note
  * that a group link opens a group. A device that already has a group also gets a link back to it.
- * The app bar already names the app, so the name is not repeated here.
+ * The app bar already names the app, so the name is not repeated here. When the server offers
+ * the public demo group (D36), "Try the demo" opens it through the normal join flow, open or
+ * closed server alike.
  */
 export function Landing() {
   const session = useGroupSession();
   const closed = useGroupCreationClosed();
   const hasGroup = session.status === 'ready';
+  const demo = useDemoAvailable();
 
   return (
     <section aria-labelledby="screen-title" className="landing">
@@ -74,7 +79,47 @@ export function Landing() {
         )}
       </div>
 
+      {demo ? <TryDemo /> : null}
+
       <p className="landing__hint">{s.openLinkHint}</p>
     </section>
+  );
+}
+
+/** "Try the demo": stores the demo link as the pending link, then the join screen opens it. */
+function TryDemo() {
+  const d = t.demo.landing;
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function open() {
+    setBusy(true);
+    setFailed(false);
+    if (await openDemo()) {
+      void navigate('/g');
+      return;
+    }
+    setBusy(false);
+    setFailed(true);
+  }
+
+  return (
+    <div className="landing__demo stack">
+      <button
+        type="button"
+        className="button button--block button--secondary"
+        disabled={busy}
+        onClick={() => void open()}
+      >
+        {busy ? d.opening : d.open}
+      </button>
+      <p className="field__hint">{d.hint}</p>
+      {failed ? (
+        <p role="alert" className="field__error">
+          {d.failed}
+        </p>
+      ) : null}
+    </div>
   );
 }

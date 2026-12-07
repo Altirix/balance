@@ -5,6 +5,7 @@ import { budget } from './en.budget';
 import { categories } from './en.categories';
 import { currency } from './en.currency';
 import { groupDelete } from './en.delete';
+import { demo } from './en.demo';
 import { exportData } from './en.export';
 import { expenses } from './en.expenses';
 import { splitwise } from './en.import';
@@ -31,6 +32,7 @@ export const en = {
   budget,
   categories,
   currency,
+  demo,
   exportData,
   expenses,
   groupDelete,

@@ -37,6 +37,8 @@ interface CaptureViewProps {
   /** "Read both ways and compare": off by default. Shown only when the server scan is on. */
   both?: boolean;
   onBothChange?: (both: boolean) => void;
+  /** A short line under the intro, for example why the server reader is not offered. */
+  note?: string | null;
 }
 
 /** First view: take or choose a photo of the receipt, or enter the items by hand. */
@@ -53,6 +55,7 @@ export function CaptureView({
   onByHand,
   both = false,
   onBothChange,
+  note = null,
 }: CaptureViewProps) {
   const c = t.scan.capture;
   const camera = useRef<HTMLInputElement>(null);
@@ -85,6 +88,7 @@ export function CaptureView({
       />
       <div className="stack">
         <p>{c.intro}</p>
+        {note === null ? null : <Notice role="status">{note}</Notice>}
         {serverAvailable ? (
           <fieldset className="fieldset">
             <legend className="fieldset__legend">{c.modeLegend}</legend>

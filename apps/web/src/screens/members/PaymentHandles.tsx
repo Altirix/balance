@@ -9,6 +9,7 @@ import {
   type HandleProblem,
 } from '../../features/pay/handles';
 import { WarningIcon } from '../../components/icons';
+import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { t } from '../../i18n';
 
 interface PaymentHandlesProps {
@@ -45,6 +46,8 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
   // The warning about someone else's details shows when a field has been changed, not before.
   const saved = handleValues(member.data.payment_handles);
   const changed = PROVIDER_ORDER.some((p) => values[p] !== saved[p]);
+  // The public demo group takes no payment details (D36): a stranger's details are a scam risk.
+  const demo = useIsDemoGroup();
 
   async function submit(event: { preventDefault(): void }, confirmed = false) {
     event.preventDefault();
@@ -74,6 +77,15 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
     } finally {
       setBusy(false);
     }
+  }
+
+  if (demo) {
+    return (
+      <section className="member-card" aria-labelledby="handles-title">
+        <h2 id="handles-title">{h.heading}</h2>
+        <DemoRefusal reason={t.demo.refused.paymentDetails} />
+      </section>
+    );
   }
 
   return (

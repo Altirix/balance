@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are nine server tables (migrations `0000` to `0008` in `apps/api/drizzle`). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten server tables (migrations `0000` to `0009` in `apps/api/drizzle`). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram
@@ -42,6 +42,14 @@ erDiagram
     timestamptz last_activity_at "last member event or Keep group"
     timestamptz retention_warned_at "nullable, start of the warning on record"
     timestamptz deleted_at "nullable, delete mark (step 1)"
+    bool demo "public demo group (D36)"
+  }
+  demo_group {
+    smallint id PK "always 1"
+    uuid group_id "the current demo group"
+    text token "in clear, public on purpose"
+    timestamptz reset_at
+    timestamptz next_reset_at
   }
   deleted_groups {
     bytea group_id_hash PK "SHA-256 of the group ID"
@@ -115,7 +123,7 @@ erDiagram
   }
 ```
 
-`deleted_groups` and `fx_rates` belong to no group.
+`deleted_groups` and `fx_rates` belong to no group. `demo_group` points at one group, with no foreign key: the purge of that group deletes the row.
 
 | Index or constraint | Purpose |
 |---|---|
@@ -146,6 +154,13 @@ Group delete and retention. The columns and the table below serve D27 and O3. Se
 | `groups.retention_warned_at` | Worker | The first tick that saw the group in the warning period. Cleared by member activity, and by the worker when it lies in the future (a clock that ran ahead). The worker deletes only when it is at least `warningDays` old. |
 | `groups.deleted_at` | Member delete, worker | Delete mark. Every route answers 410 from this commit on. The row goes in the last purge step. |
 | `deleted_groups` | Same transaction as the mark | Tombstone. Two hashes only: no name, no date, no content. Kept for good, so the ID and the last token cannot come back and late requests get 410. A group made before the M4 security review fixes may hold the last token of an older deleted group; its tombstone then keeps a stand-in token hash, and the older tombstone still answers 410 for that token. |
+
+Public demo group (D36). The column and the table below exist for `DEMO_GROUP=on`. See section 5.9 of [02 Architecture](02-architecture.md).
+
+| Column or table | Written by | Meaning |
+|---|---|---|
+| `groups.demo` | Demo reset | True for a demo group. Such a group is outside the group cap and retention, has the smaller demo quota, and refuses uploads, the server scan, PIN and link changes, delete, imports, and payment handles. |
+| `demo_group` | Demo reset, operator tool | At most one row: the current demo group, its token in clear (the start page hands it out), when it was made, and when the worker replaces it. The only group token stored in clear (D01 holds for every other group). Removed by `balance-admin demo remove` and by the purge of the group it names. |
 
 Every group table has a foreign key to `groups` with `on delete cascade`. The purge still deletes each table by `group_id` in one transaction first. The events trigger allows a delete only for the group named in `balance.purge_group_id`.
 
@@ -411,8 +426,8 @@ The device keeps the log and folds it in memory, like the server. Schema version
 
 | Store | Key | Indexes | Content |
 |---|---|---|---|
-| `groups` | group_id | none | Token, grant, name, base currency, selected member ID, cursor seq, link rotation in flight. On a 410 `group_deleted` the device removes the group from every store, as "Leave group" does. |
-| `meta` | key | none | Device ID, active group, app settings, pending link token, `group_deleted_notice` (shows "This group was deleted" once) |
+| `groups` | group_id | none | Token, grant, name, base currency, selected member ID, cursor seq, link rotation in flight, and `demo` (`resets_at`, `reset_hours`) for the public demo group (D36). On a 410 `group_deleted` the device removes the group from every store, as "Leave group" does. |
+| `meta` | key | none | Device ID, active group, app settings, pending link token, `group_deleted_notice` (shows "This group was deleted" once, or "The demo was reset" when its value is `demo`) |
 | `events` | id | [group_id+seq], [group_id+entity_id] | Confirmed log |
 | `outbox` | id | [group_id+local_order], state | Pending events with state and error |
 | `attachments` | id | owner_id, state, group_id | Photo metadata and lifecycle state |

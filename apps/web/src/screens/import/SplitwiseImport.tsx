@@ -26,6 +26,7 @@ import {
 } from '../../features/import';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { PageHeader } from '../../components/PageHeader';
+import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { t } from '../../i18n';
 import { OpenBatchNotice } from './OpenBatchNotice';
 import { DoneStep } from './DoneStep';
@@ -51,6 +52,16 @@ type Phase =
  */
 export function SplitwiseImport() {
   const ctx = useExpenseScreenContext();
+  // The public demo group takes no imports (D36). The server refuses the batch as well.
+  const demo = useIsDemoGroup();
+  if (demo) {
+    return (
+      <section aria-labelledby="screen-title" className="import stack">
+        <PageHeader title={s.title} backTo={SETTINGS_PATH} backLabel={s.back} />
+        <DemoRefusal reason={t.demo.refused.import} />
+      </section>
+    );
+  }
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title" className="import stack">

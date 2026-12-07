@@ -25,6 +25,14 @@ export interface ScanControl {
   maxPhotos?: number;
 }
 
+/** The demo group switch of the harness (D36). */
+export interface DemoControl {
+  /** Turns the demo group on or off. Off also removes the demo group. */
+  set(on: boolean): Promise<void>;
+  /** Replaces the demo group now, as the operator tool does. */
+  reset(): Promise<{ groupId: string; replaced: string | null }>;
+}
+
 /** What the fake runtime saw of one scan: only counts and types, never the picture. */
 export interface ScanCall {
   mimes: string[];
@@ -47,12 +55,16 @@ export interface ScanCall {
  *                 change what the status says (the defaults are `example` and 1).
  *   GET /scan     the photos of each scan that the fake runtime read since the scan was last
  *                 set: {"calls": [{"mimes": [...], "sizes": [...]}]}.
+ *   POST /demo    body {"on": true}   turns the demo group on (D36); {"on": false} turns it off
+ *                 and removes the demo group. Off is the default.
+ *   POST /demo/reset   replaces the demo group now: {"groupId": "...", "replaced": "..."}.
  */
 export async function startControlServer(
   tick: (now: Date) => Promise<TickResult>,
   seedRates?: (days: Record<string, Record<string, string>>) => Promise<number>,
   setScan?: (control: ScanControl) => void,
   scanCalls?: () => ScanCall[],
+  demo?: DemoControl,
 ): Promise<{ server: Server; port: number }> {
   const server = createServer((req, res) => {
     void (async () => {
@@ -81,6 +93,20 @@ export async function startControlServer(
           setScan(JSON.parse(Buffer.concat(chunks).toString('utf8')) as ScanControl);
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end('{}');
+          return;
+        }
+        if (req.method === 'POST' && url.pathname === '/demo' && demo !== undefined) {
+          const chunks: Buffer[] = [];
+          for await (const chunk of req) chunks.push(chunk as Buffer);
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { on?: unknown };
+          await demo.set(body.on === true);
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end('{}');
+          return;
+        }
+        if (req.method === 'POST' && url.pathname === '/demo/reset' && demo !== undefined) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify(await demo.reset()));
           return;
         }
         const now = new Date(url.searchParams.get('now') ?? '');
