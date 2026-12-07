@@ -5,6 +5,7 @@ import { buildCreateGroupEvents } from '../src/group/events';
 import { saveGroup, toStoredEvent } from '../src/group/local';
 import { resetGroupCreation } from '../src/features/instance';
 import { resetSyncStatus } from '../src/state/sync-status';
+import { resetTrail } from '../src/features/navigation/up';
 
 export const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
 
@@ -14,6 +15,7 @@ export async function resetAll(): Promise<void> {
   await Promise.all(db.tables.map((table) => table.clear()));
   resetSyncStatus();
   resetGroupCreation();
+  resetTrail();
   window.history.replaceState(null, '', '/');
 }
 

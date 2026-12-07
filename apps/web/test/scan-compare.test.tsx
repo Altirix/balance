@@ -62,7 +62,7 @@ const BASE: ScanLimits = {
   scans_per_group_per_day: 20,
 };
 const HOSTED: ScanLimits = { ...BASE, provider: 'anthropic', max_photos: 4 };
-const LOCAL: ScanLimits = { ...BASE, provider: 'ollama', max_photos: 1 };
+const LOCAL: ScanLimits = { ...BASE, provider: 'example', max_photos: 1 };
 
 /** The device reading: 5.00 + 2.00 + 1.40 tax = 8.40. It balances. */
 const DEVICE: ScanDraft = gbpDraft();
@@ -194,7 +194,7 @@ describe('before the photos go to the server', () => {
     expect(scan).not.toHaveBeenCalled();
   });
 
-  it('keeps the words of the own server for the local provider', async () => {
+  it('keeps the generic words for a provider other than the Claude API', async () => {
     status.mockResolvedValue({ ...LOCAL, max_photos: 2 });
     await openDeviceReview();
     await userEvent.click(await toServer());

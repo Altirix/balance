@@ -277,10 +277,14 @@ export function validateMemberPeriods(periods: readonly MemberPeriod[]): Invaria
   return out;
 }
 
-/** Member IDs that a split names: participants or item assignees. */
+/** Member IDs that a split names: participants, or item assignees and the service payer. */
 export function splitMemberIds(split: Split): string[] {
   if (split.method === 'item') {
-    return split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
+    const rule = split.inputs.service_split;
+    return [
+      ...split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id)),
+      ...(rule?.mode === 'member' ? [rule.member_id] : []),
+    ];
   }
   return split.inputs.participants.map((p) => p.member_id);
 }

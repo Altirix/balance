@@ -256,8 +256,8 @@ export function MemberList({
       ) : null}
 
       {alone ? (
-        <div className="empty">
-          <p>{m.alone}</p>
+        <div className="empty-state">
+          <p className="empty-state__title">{m.alone}</p>
           <button type="button" className="button" onClick={() => void share()}>
             {m.shareLink}
           </button>

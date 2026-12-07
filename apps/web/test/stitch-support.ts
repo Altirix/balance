@@ -1,4 +1,4 @@
-import type { OcrPage } from '@balance/core';
+import { PADDLE_READING, type OcrPage } from '@balance/core';
 import { vi } from 'vitest';
 import {
   syntheticPages,
@@ -19,7 +19,7 @@ export function fakePhoto(index: number): File {
 
 export interface FakeReader {
   deps: StitchDeps;
-  /** Photo indexes in the order the reader read them, once for each reading. */
+  /** Photo indexes in the order the reader read them. */
   recognized: number[];
   release: ReturnType<typeof vi.fn>;
   terminate: ReturnType<typeof vi.fn>;
@@ -34,18 +34,15 @@ export function fakeReader(
   options: {
     fail?: Readonly<Record<number, OcrError['code']>>;
     onRecognize?: (n: number) => void;
-    /** Photos whose reads after the first one throw an engine error. */
-    failLater?: Readonly<Record<number, OcrError['code']>>;
-    /** Readings of each photo. Default 2, as on a device with room. */
-    readings?: number;
   } = {},
 ): FakeReader {
   const recognized: number[] = [];
   const release = vi.fn();
   const terminate = vi.fn(() => Promise.resolve());
-  const seen = new Map<number, number>();
   let current = '0';
   const engine: OcrEngine = {
+    id: 'fake',
+    reading: PADDLE_READING,
     alive: false,
     terminate,
     async recognize(image) {
@@ -53,17 +50,12 @@ export function fakeReader(
       recognized.push(index);
       options.onRecognize?.(recognized.length);
       const code = options.fail?.[index];
-      const nth = seen.get(index) ?? 0;
-      seen.set(index, nth + 1);
       if (code !== undefined) throw new OcrError(code);
-      const later = options.failLater?.[index];
-      if (later !== undefined && nth > 0) throw new OcrError(later);
       return pages[index] ?? { lines: [] };
     },
   };
   const deps: StitchDeps = {
     engine,
-    readings: options.readings ?? 2,
     isCached: () => Promise.resolve(true),
     online: () => true,
     yieldToUi: () => Promise.resolve(),

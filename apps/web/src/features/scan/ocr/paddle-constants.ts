@@ -37,7 +37,7 @@ export const PADDLE_FILES = {
     bytes: 77_024,
     sha256: '51bd7168175767324ab0acfcfc4ca94a096a3826e3ebac9ccc4f195eb865f8dd',
   },
-  /** The WebAssembly of ONNX Runtime. It needs SIMD; a device without it uses Tesseract. */
+  /** The WebAssembly of ONNX Runtime. It needs SIMD: a device without it cannot run this reader. */
   wasm: {
     file: 'ort-wasm-simd-threaded.wasm',
     bytes: 14_848_852,
@@ -69,17 +69,32 @@ export const PADDLE_CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.onnx': 'application/octet-stream',
 };
 
-/** Cache Storage name of this version. It shares the prefix of the Tesseract cache. */
+/** Cache Storage name of this version, with the prefix of every reader cache. */
 export const PADDLE_CACHE_NAME = `balance-ocr-${PADDLE_VERSION}`;
 
-/** Longest side of the detector input. The bake-off read best at 1600 (see the eval package). */
+/*
+ * The detector sides this reader may use. Measured on the bake-off receipt
+ * (tests/eval/results/ocr-bakeoff.md, "Preparation for PaddleOCR"), 56 lines:
+ *   1600 px: 54/56 found, 2 money fixes (the default);
+ *   1280 px: 54/56 found, 3 money fixes (the low memory plan);
+ *    960 px: 53/56 found, 8 money fixes. Not allowed: a bad reading is worse than none.
+ * There is no smaller plan. A device that cannot run 1280 px gets no reading on the device.
+ */
+
+/** Longest side of the detector input. The bake-off read best at 1600. */
 export const PADDLE_DET_LIMIT = 1_600;
 
 /**
- * A smaller detector input for a device with little memory: the detector's buffers grow with
- * the square of the side.
+ * The detector side for a device with `PADDLE_LOW_MEMORY_GB` or less: the detector's buffers grow
+ * with the square of the side. The smallest side allowed (see above).
  */
 export const PADDLE_DET_LIMIT_LOW_MEMORY = 1_280;
+
+/**
+ * A device with this many gigabytes of memory or fewer (`navigator.deviceMemory`) uses
+ * `PADDLE_DET_LIMIT_LOW_MEMORY`. One reading peaks at a few hundred megabytes in the worker.
+ */
+export const PADDLE_LOW_MEMORY_GB = 4;
 
 /** Most threads of ONNX Runtime when the page is cross-origin isolated (else 1). */
 export const PADDLE_MAX_THREADS = 4;

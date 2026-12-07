@@ -19,6 +19,7 @@ import { NotFound } from './NotFound';
 import { RESTORE_LIST } from './list-model';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
+import { navigateUp } from '../../features/navigation/up';
 
 /** Expense detail: every field, the shares, Edit, and Delete with a confirmation. */
 export function ExpenseDetail() {
@@ -56,7 +57,7 @@ export function ExpenseDetail() {
         expenseId,
         record?.version ?? 0,
       );
-      void navigate('/expenses', { replace: true });
+      navigateUp(navigate, '/expenses');
     } catch {
       setFailed(true);
       setBusy(false);

@@ -20,8 +20,6 @@ import {
   DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
   DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
   DEFAULT_SCAN_BUSY_RETRY_SECONDS,
-  DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
-  DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS,
   DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
   DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
   DEFAULT_SCAN_JOB_TTL_SECONDS,
@@ -65,7 +63,8 @@ import {
   MIN_SCAN_JOB_TTL_SECONDS,
 } from '@balance/schema';
 import { z } from 'zod';
-import { parseScanConfig, type ScanRuntimeConfig } from './scan/config';
+import { parseScanConfig } from './scan/config';
+import type { ScanConfig } from './scan/provider';
 import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
@@ -120,10 +119,10 @@ export interface ApiConfig {
   /** Most milliseconds to receive the request headers (Node `headersTimeout`). */
   headersTimeoutMs: number;
   /**
-   * Receipt scan runtime (D20), or null when the scan is off. Off is the default: with no
-   * `SCAN_RUNTIME_URL` the scan routes answer 404. Holds the optional runtime key: never log it.
+   * Receipt scan (D20), or null when the scan is off. Off is the default: with no `SCAN_PROVIDER`
+   * the scan routes answer 404. Holds the key of the provider: never log it.
    */
-  scan: ScanRuntimeConfig | null;
+  scan: ScanConfig | null;
 }
 
 export class ConfigError extends Error {
@@ -574,9 +573,9 @@ const RateFetchLimitsSchema = z.strictObject({
 });
 
 /**
- * Defaults of the optional `scan` section: the GPU budget of the receipt scan. They match
- * config/limits.json, which a test keeps in step. The runtime settings (URL, model, timeout,
- * queue, concurrency) are not here: they are in config/scan.env.
+ * Defaults of the optional `scan` section: the budgets and limits of the receipt scan. They match
+ * config/limits.json, which a test keeps in step. The provider settings (key, model, timeout,
+ * queue, concurrency) are not here: they are in config/api.env.
  */
 export const DEFAULT_SCAN_LIMITS = {
   perGroupPerDay: DEFAULT_SCAN_PER_GROUP_PER_DAY,
@@ -593,10 +592,6 @@ export const DEFAULT_SCAN_LIMITS = {
   maxRetainedJobs: DEFAULT_SCAN_MAX_RETAINED_JOBS,
   maxActiveJobsPerIp: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
   maxActiveJobsPerGroup: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
-  gpuSecondsPerIp: {
-    max: DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
-    windowSeconds: DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS,
-  },
   maxPhotos: SCAN_MAX_PHOTOS,
   maxTotalImageBytes: DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES,
   apiImagesPerIp: {
@@ -630,7 +625,6 @@ const ScanLimitsSchema = z.strictObject({
   maxRetainedJobs: positiveInt.max(MAX_SCAN_RETAINED_JOBS).default(SC.maxRetainedJobs),
   maxActiveJobsPerIp: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerIp),
   maxActiveJobsPerGroup: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerGroup),
-  gpuSecondsPerIp: Budget.default({ ...SC.gpuSecondsPerIp }),
   maxPhotos: positiveInt.max(SCAN_MAX_PHOTOS).default(SC.maxPhotos),
   maxTotalImageBytes: positiveInt.max(MAX_SCAN_TOTAL_IMAGE_BYTES).default(SC.maxTotalImageBytes),
   apiImagesPerIp: Budget.default({ ...SC.apiImagesPerIp }),

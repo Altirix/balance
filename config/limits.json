@@ -123,9 +123,9 @@
     "_maxDueSharePercent": "Optional. When at least 5 groups and more than this percent of the live groups are due for deletion at once, the worker deletes none in that tick and logs due_share. A clock that jumped ahead makes many groups due together. Check the clocks, then raise the value for one run if the groups are truly inactive. 100 turns the check off."
   },
   "scan": {
-    "_doc": "Optional section. The GPU budget of the receipt scan (D20). It applies only when the scan is on (config/scan.env). Jobs and images live in memory of one API process and are lost on restart. Run one API process, or use sticky routing (deploy/README.md). The runtime settings (URL, model, timeout, queue length, concurrency) are in config/scan.env, not here.",
+    "_doc": "Optional section. The limits and photo budgets of the server receipt reader (D20). They apply only when the scan is on (SCAN_PROVIDER in config/api.env). Jobs and images live in memory of one API process and are lost on restart. Run one API process, or use sticky routing (deploy/README.md). The provider settings (key, model, timeout, queue length, concurrency) are in config/api.env, not here.",
     "perGroupPerDay": 20,
-    "_perGroupPerDay": "Scans for each group in one day (a token bucket that refills evenly over 24 hours, so a group can use all of it at once). Over it gives 429 scan_quota_exceeded with Retry-After. The count is in memory and resets on restart. A scan that failed because the runtime was not reachable gives its place back. Most 10000.",
+    "_perGroupPerDay": "Scans for each group in one day (a token bucket that refills evenly over 24 hours, so a group can use all of it at once). Over it gives 429 scan_quota_exceeded with Retry-After. The count is in memory and resets on restart. A scan that failed because the provider was not reachable gives its place back. Most 10000.",
     "perIp": { "max": 20, "windowSeconds": 3600 },
     "_perIp": "Scan requests for each client IP. Counted before the image is read. Over it gives 429 rate_limited.",
     "maxImageBytes": 2097152,
@@ -133,7 +133,7 @@
     "maxImageSide": 4096,
     "_maxImageSide": "Most pixels on one side of a scan image. Over it gives 422 scan_image_dimensions. Most 16384.",
     "maxImagePixels": 8000000,
-    "_maxImagePixels": "Most pixels of a scan image (width times height). Guards the memory of the runtime. Over it gives 422 scan_image_dimensions. Most 50000000.",
+    "_maxImagePixels": "Most pixels of a scan image (width times height). Guards the memory of the API. Over it gives 422 scan_image_dimensions. Most 50000000.",
     "maxInFlight": 4,
     "_maxInFlight": "Most scan image bodies that this API process reads at once. Over it gives 429 before any body byte is read.",
     "maxInFlightPerIp": 1,
@@ -152,16 +152,14 @@
     "_maxActiveJobsPerIp": "Most jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56). Over it gives 429 rate_limited with Retry-After, before the image is read. Most 100.",
     "maxActiveJobsPerGroup": 2,
     "_maxActiveJobsPerGroup": "Most jobs that wait or run for each group. Over it gives 429 rate_limited with Retry-After, before the image is read. Most 100.",
-    "gpuSecondsPerIp": { "max": 600, "windowSeconds": 3600 },
-    "_gpuSecondsPerIp": "GPU seconds for each client IP key (IPv4 address, or IPv6 /56). Each job takes the seconds it ran when it ends. An empty bucket gives 429 rate_limited with Retry-After to new scans of that key. Queued jobs run in turn across IP keys, so one key never holds the whole queue. Used by the local runtime only.",
     "maxPhotos": 12,
-    "_maxPhotos": "Most photos of one receipt in one scan job, sent as one multipart upload. The hosted provider (SCAN_PROVIDER=anthropic) takes up to 12. The local runtime always takes 1, whatever this value. From 1 to 12.",
+    "_maxPhotos": "Most photos of one receipt in one scan job, sent as one multipart upload. A provider may take fewer: the scan takes the smaller of the two. The Claude API provider (SCAN_PROVIDER=anthropic) takes up to 12. From 1 to 12.",
     "maxTotalImageBytes": 12000000,
     "_maxTotalImageBytes": "Most bytes of all photos of one job, counted while the body streams. Each photo still obeys maxImageBytes. Over it gives 413 scan_image_too_large. Most 20000000, because Caddy refuses a scan upload over 21 MB (config/Caddyfile).",
     "apiImagesPerIp": { "max": 60, "windowSeconds": 3600 },
-    "_apiImagesPerIp": "Photos sent to the hosted provider for each client IP key (IPv4 address, or IPv6 /56). A job takes one for each photo when it is queued. An empty bucket gives 429 rate_limited with Retry-After. Used only with SCAN_PROVIDER=anthropic, in place of gpuSecondsPerIp. The provider bills each photo: this caps the cost one client can cause.",
+    "_apiImagesPerIp": "Photos sent to the provider for each client IP key (IPv4 address, or IPv6 /56). A job takes one for each photo when it is queued. An empty bucket gives 429 rate_limited with Retry-After. A hosted provider bills each photo: this caps the cost one client can cause. At least maxPhotos.",
     "apiImagesPerGroup": { "max": 120, "windowSeconds": 3600 },
-    "_apiImagesPerGroup": "Photos sent to the hosted provider for each group. Same rules as apiImagesPerIp."
+    "_apiImagesPerGroup": "Photos sent to the provider for each group. Same rules as apiImagesPerIp."
   },
   "rateFetch": {
     "_doc": "Optional section. Settings of the worker rate job (M3 security review, S12).",

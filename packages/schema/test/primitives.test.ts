@@ -11,6 +11,8 @@ import {
   RECEIPT_BOX_SCALE,
   ReceiptBox,
   Rate,
+  ServiceSplit,
+  ServiceSplitMode,
   TaxCode,
   TaxRatePercent,
   TimeZone,
@@ -181,6 +183,48 @@ describe('primitives', () => {
           receipt_pictures: [{ attachment_id: 'not-an-id', top: 0 }],
         }).success,
       ).toBe(false);
+    });
+  });
+
+  describe('service split (I26)', () => {
+    const line = {
+      item_id: '01900000-0000-7000-8000-000000000001',
+      price: 899,
+      assignees: [],
+    };
+    const base = { items: [line], discount: 0, tax: 0, tax_included: false, service: 400, tip: 0 };
+    const member = '01900000-0000-7000-8000-000000000201';
+
+    it('keeps inputs without a rule valid, as before the field existed', () => {
+      const parsed = ItemSplitInputs.safeParse(base);
+      expect(parsed.success).toBe(true);
+      expect(parsed.data && 'service_split' in parsed.data).toBe(false);
+    });
+
+    it('takes each mode, and a member for one person', () => {
+      expect(ServiceSplitMode.options).toEqual(['proportional', 'equal', 'member']);
+      for (const rule of [
+        { mode: 'proportional' },
+        { mode: 'equal' },
+        { mode: 'member', member_id: member },
+      ]) {
+        expect(ItemSplitInputs.safeParse({ ...base, service_split: rule }).success).toBe(true);
+      }
+    });
+
+    it('refuses an unknown mode, a missing or bad member, and extra keys', () => {
+      for (const rule of [
+        { mode: 'half' },
+        { mode: 'member' },
+        { mode: 'member', member_id: 'not-an-id' },
+        { mode: 'equal', member_id: member },
+        { mode: 'proportional', share: 1 },
+        'equal',
+        null,
+      ]) {
+        expect(ServiceSplit.safeParse(rule).success).toBe(false);
+        expect(ItemSplitInputs.safeParse({ ...base, service_split: rule }).success).toBe(false);
+      }
     });
   });
 });

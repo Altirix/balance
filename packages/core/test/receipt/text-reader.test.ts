@@ -203,19 +203,19 @@ describe(
   'the preparation of the PaddleOCR reader, and the view of a prepared photo',
   { timeout: PICTURE_TIMEOUT_MS },
   () => {
-    it('gives the straightened grey with no threshold, and leaves the Tesseract readings as they were', () => {
+    it('gives the straightened grey with no threshold, and leaves the thresholded readings as they were', () => {
       const rgba = photo();
-      const [paddle, tesseract] = prepareReceiptReadings(rgba, 400, 600, [
+      const [paddle, thresholded] = prepareReceiptReadings(rgba, 400, 600, [
         PADDLE_READING,
         RECEIPT_READINGS[0] ?? {},
       ]).images;
-      // Grey: more than two levels. Tesseract's: black and white only.
+      // Grey: more than two levels. The thresholded one: black and white only.
       expect(new Set(paddle?.data).size).toBeGreaterThan(2);
-      expect(new Set(tesseract?.data)).toEqual(new Set([0, 255]));
-      expect(paddle?.width).toBe(tesseract?.width);
-      // The same pictures as before the option existed: the Tesseract path is unchanged.
+      expect(new Set(thresholded?.data)).toEqual(new Set([0, 255]));
+      expect(paddle?.width).toBe(thresholded?.width);
+      // The same pictures as before the option existed.
       const before = prepareReceiptReadings(rgba, 400, 600, RECEIPT_READINGS.slice(0, 1)).images[0];
-      expect(before?.data).toEqual(tesseract?.data);
+      expect(before?.data).toEqual(thresholded?.data);
     });
 
     it('keeps the contrast of the straightened paper when asked', () => {

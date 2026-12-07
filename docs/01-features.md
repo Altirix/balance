@@ -1,5 +1,7 @@
 # 01 Features
 
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
+
 This file lists the 16 features of Balance. All 16 are built.
 Each feature card gives the goal, the scope, the decisions it rests on ([00 Decisions](00-decisions.md)), and acceptance criteria.
 The criteria say how to tell that a feature works.
@@ -411,7 +413,7 @@ sequenceDiagram
 |---|---|
 | Goal | Turn a receipt photo into items. Assign each item to members. |
 | User story | As a diner, I scan the receipt. I tap a name, then tap items. Any member can assign items for any member. |
-| In scope | Device reader (D33). Optional server reader (D20): a local vision model on the operator GPU, or the hosted Claude API. Guided camera. One or several photos of one receipt. Compare of two readings. Review step. Tap-to-assign. Kept receipt pictures with line positions. Scan quota and queue. |
+| In scope | Device reader (D33). Optional server reader (D20): the hosted Claude API, with one interface for other providers (D35). Guided camera. One or several photos of one receipt. A receipt PDF or a long app screenshot, read on the device. Compare of two readings. Review step. Tap-to-assign. Kept receipt pictures with line positions. Scan quota and queue. |
 | Out of scope (v1) | Scan history for model training. Scan with no review. Languages other than English. |
 | Decisions | D19, D20, D21, D33 |
 | Depends on | F03, F09 |
@@ -433,7 +435,7 @@ flowchart LR
 | F14-A1 | The device reader keeps the photos on the device. With a local server reader, the photos stay on the operator's network. With the hosted reader, they go to Anthropic, and the app says so before it sends them. The member needs no API key. |
 | F14-A2 | Both readers return the same draft shape: items, tax, tip, and total. |
 | F14-A3 | The member can edit every value before saving. |
-| F14-A4 | Tax and tip split in proportion to the assigned items. |
+| F14-A4 | Tax and tip split in proportion to the assigned items. The service charge does too, unless the receipt says otherwise (F14-A15). |
 | F14-A5 | The saved shares sum to the receipt total once every item has a member. |
 | F14-A6 | A failed scan leaves the member able to enter items by hand. |
 | F14-A7 | Any member can assign items to any member. A receipt with an item that has no member is an open receipt and adds 0 to balances. |
@@ -442,6 +444,9 @@ flowchart LR
 | F14-A10 | A scan quota and a queue limit protect the server reader. Over the limit, the app shows a clear refusal. |
 | F14-A11 | The member can compare a device reading and a server reading line by line, and take either side. Photos go to the server only after a tap. |
 | F14-A12 | The expense can keep the processed receipt picture, cut at the totals, and the position of each line. Every member can see where a line was read. |
+| F14-A13 | The member can pick a receipt PDF. A page with text is read from that text, with no OCR, and the review says so. A page that is only a picture is read like a photo. The PDF never leaves the device. Too big, too many pages, locked, damaged and empty files each get a plain message. |
+| F14-A14 | A long screenshot of a shop app's receipt is cut into parts at blank rows and read in order. A camera photo is never cut this way. |
+| F14-A15 | Each receipt can say how its service charge is split: in proportion (the default), equally between everyone with an item, or one person pays it all. The choice shows on the scan review and the receipt form. It is kept when the expense is edited. |
 
 ### F15 Category and spending summaries
 

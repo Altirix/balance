@@ -8,6 +8,7 @@ import {
   serverLog,
   startFlat,
   syncByReload,
+  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -41,7 +42,7 @@ test('A archives a member while offline, B sees it, pickers hide them, and resto
   expect(await pickerNames(a.page)).toEqual(['Ana', 'Ben', 'Chloe']);
 
   // A archives Chloe with no network. The confirm step says what happens.
-  await a.context.setOffline(true);
+  await goOffline(a.page);
   await openMembers(a.page);
   await a.page.getByRole('button', { name: 'Manage Chloe' }).click();
   await a.page.getByRole('button', { name: 'Archive member' }).click();

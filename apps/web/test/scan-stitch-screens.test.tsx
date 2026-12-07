@@ -80,7 +80,7 @@ function stitched(photos = 3, over: Partial<Extract<StitchOutcome, { kind: 'done
     info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
     merge: {
       photos,
-      unreadable: [{ photo: 3, reason: 'reader_memory' }],
+      unreadable: [{ photo: 3, reason: 'reader_timeout' }],
       messages: [MESSAGE],
     },
     ...over,
@@ -182,7 +182,7 @@ describe('reading several photos', () => {
     expect(screen.getByTestId('scan-merge-summary')).toHaveTextContent('3 photos, 2 items');
     const notes = within(screen.getByTestId('scan-merge-warnings')).getAllByRole('listitem');
     expect(notes.map((n) => n.textContent)).toEqual([
-      st.unreadable(3, s.failure.reader_memory.title),
+      st.unreadable(3, s.failure.reader_timeout.title),
       MESSAGE,
     ]);
     // Several photos have no keep photo choice.
@@ -218,13 +218,13 @@ describe('reading several photos', () => {
   });
 
   it('shows a failure of all photos on the failure screen', async () => {
-    stitch.mockResolvedValue({ kind: 'failed', failure: { kind: 'reader_memory' } });
+    stitch.mockResolvedValue({ kind: 'failed', failure: { kind: 'reader_unavailable' } });
     renderScan();
     await userEvent.upload(await screen.findByTestId('scan-file-input'), [
       photo('a.jpg'),
       photo('b.jpg'),
     ]);
-    expect(await screen.findByText(s.failure.reader_memory.title)).toBeVisible();
+    expect(await screen.findByText(s.failure.reader_unavailable.title)).toBeVisible();
     // No server offer: the server takes one photo.
     expect(screen.queryByRole('button', { name: s.failure.tryServer })).toBeNull();
   });
@@ -363,7 +363,7 @@ describe('the kept draft of a stitched receipt', () => {
       suggestServer: false,
       merge: {
         photos: 7,
-        unreadable: [{ photo: 2, reason: 'reader_memory' }],
+        unreadable: [{ photo: 2, reason: 'reader_timeout' }],
         messages: [MESSAGE],
       },
     });

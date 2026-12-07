@@ -24,7 +24,7 @@ export { createFrameAnalyzer, type FrameAnalysis, type FrameAnalyzer } from './a
 export {
   afterCapture,
   initialCaptureState,
-  pictureIssue,
+  framingIssue,
   stepCapture,
   type CaptureOptions,
   type CaptureState,
@@ -32,3 +32,38 @@ export {
   type GuidanceCode,
 } from './guide';
 export { previewLayout, type PreviewLayout, type PreviewPiece } from './layout';
+export {
+  initialTriggerState,
+  quantile,
+  stepTrigger,
+  triggerAfterShutter,
+  type TriggerLook,
+  type TriggerNumbers,
+  type TriggerSample,
+  type TriggerState,
+  type TriggerStep,
+  type TriggerWait,
+} from './trigger';
+export {
+  chooseSweepFrames,
+  initialSweepState,
+  stepSweep,
+  stepSweepLook,
+  sweepNumbers,
+  type SweepEnd,
+  type SweepFrame,
+  type SweepLook,
+  type SweepNumbers,
+  type SweepPace,
+  type SweepState,
+  type SweepStep,
+} from './sweep';
+export {
+  addStats,
+  emptyCaptureStats,
+  setStatsFacts,
+  shortNumber,
+  statsSummary,
+  type CaptureStats,
+  type StatRange,
+} from './diagnostics';

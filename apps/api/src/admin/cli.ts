@@ -64,6 +64,8 @@ export interface CliDeps {
   storage: () => Promise<ObjectStorage>;
   stdout: (text: string) => void | Promise<void>;
   stderr: (text: string) => void | Promise<void>;
+  /** The `PUBLIC_BASE_URL` setting: the site address that `groups create` uses without `--base-url`. */
+  baseUrl?: string;
 }
 
 export const HELP = `balance-admin: operator tool for a Balance server
@@ -73,11 +75,12 @@ Usage:
                             [--inactive-days N] [--json]
   balance-admin groups show <id> [--events N] [--json]
   balance-admin groups create --name <name> --currency <ISO> --member <name>
-                            [--member <name> ...] [--time-zone <IANA>] --base-url <origin>
+                            [--member <name> ...] [--time-zone <IANA>] [--base-url <origin>]
   balance-admin groups delete <id> [--yes]
   balance-admin stats [--json]
 
 Reads the same settings as the API: DATABASE_URL, and LIMITS_FILE for caps and retention.
+'groups create' takes the site address from PUBLIC_BASE_URL when --base-url is not given.
 'groups delete' also needs the OBJECT_STORAGE_* settings. It never starts the HTTP server.
 
 groups list   One row per group. Sorts: created (newest first), activity (longest idle first),
@@ -90,7 +93,8 @@ groups show   The same fields plus member names, currencies, event counts by typ
               --events N prints the last N events as stored JSON. That is member data.
 groups create Makes a group and prints its join link once. This works in both group creation
               modes. The link cannot be shown again: only a hash of the group token is stored.
-              --base-url is the public address of the site, the address people use in the browser
+              --base-url is the public address of the site, the address people use in the browser.
+              It is needed unless PUBLIC_BASE_URL is set, and it wins over that setting.
 groups delete Deletes a group like a member delete does (tombstone, 410 for every client, files
               removed). Without --yes it prints what it would delete and exits with code 5.
 stats         Totals against the instance caps, and groups created per month.
@@ -360,18 +364,23 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
   if (values.member === undefined || values.member.length === 0) {
     throw new UsageError('--member is required: the first member is the creator');
   }
-  if (values['base-url'] === undefined) {
-    throw new UsageError('--base-url is required, the public address of the site');
+  const baseUrl = values['base-url'] ?? deps.baseUrl;
+  if (baseUrl === undefined || baseUrl === '') {
+    throw new UsageError(
+      '--base-url is required, the public address of the site (or set PUBLIC_BASE_URL)',
+    );
   }
   let origin: string;
   try {
-    const url = new URL(values['base-url']);
+    const url = new URL(baseUrl);
     if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search !== '') {
       throw new Error('shape');
     }
     origin = url.origin;
   } catch {
-    throw new UsageError('--base-url must be an http or https address with no path');
+    throw new UsageError(
+      '--base-url (or PUBLIC_BASE_URL) must be an http or https address with no path',
+    );
   }
   if (!isKnownTimeZone(values['time-zone'] ?? 'UTC')) {
     throw new UsageError('Invalid group:\n  time_zone: Unknown time zone');
@@ -520,6 +529,7 @@ async function main(): Promise<number> {
       storage: async () => createObjectStorage(loadConfig().objectStorage),
       stdout,
       stderr,
+      ...(process.env.PUBLIC_BASE_URL ? { baseUrl: process.env.PUBLIC_BASE_URL } : {}),
     });
   } finally {
     await client.close();

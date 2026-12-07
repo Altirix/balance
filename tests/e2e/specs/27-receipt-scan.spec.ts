@@ -63,6 +63,26 @@ test('with the server scan off the scan button still shows, with no error and no
   await expect(a.page.getByRole('alert')).toHaveCount(0);
 });
 
+test('Back from Scan receipt and then from Add expense lands on the expenses list, with no loop', async ({
+  newDevice,
+  watch,
+}) => {
+  const { a } = await startFlat(newDevice, watch);
+  await openAddExpense(a.page);
+  await a.page.getByLabel('Description').fill('Taxi');
+  await a.page.getByRole('link', { name: 'Scan receipt' }).click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+  await a.page.getByRole('link', { name: 'Back to add expense' }).click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  // Back popped to the same form: what was typed is still there.
+  await expect(a.page.getByLabel('Description')).toHaveValue('Taxi');
+  await a.page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
+  // The browser Back from the list leaves the expenses (no Add, Scan, Add, Scan in between).
+  await a.page.goBack();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeHidden();
+});
+
 test('a scan, a fixed total, and two phones that assign items at the same time', async ({
   newDevice,
   watch,

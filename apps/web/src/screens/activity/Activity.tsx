@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { getDeviceId } from '../../db/identity';
 import { useGroupSession } from '../../group/session';
 import {
@@ -84,7 +85,7 @@ export function Activity() {
 
   return (
     <section aria-labelledby="screen-title" className="activity">
-      <h1 id="screen-title">{a.title}</h1>
+      <PageHeader title={a.title} />
       <p className="activity-hint">{a.undo.hint}</p>
       <div className="activity-chips" role="group" aria-label={a.filtersLabel}>
         {FILTER_KEYS.map((key) => (
@@ -107,7 +108,9 @@ export function Activity() {
       ) : null}
 
       {model === undefined ? null : filtered.length === 0 ? (
-        <p className="activity-empty">{filter === 'all' ? a.empty : a.emptyFiltered}</p>
+        <div className="empty-state">
+          <p className="empty-state__title">{filter === 'all' ? a.empty : a.emptyFiltered}</p>
+        </div>
       ) : (
         <>
           <ul className="activity-list" aria-label={a.listLabel}>

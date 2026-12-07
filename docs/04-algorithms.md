@@ -1,5 +1,7 @@
 # 04 Algorithms
 
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
+
 This document specifies the money algorithms in `packages/core` (D17).
 Client and server run the same code. All results must be identical on both.
 Decisions and terms are in [00 Decisions](00-decisions.md).
@@ -181,7 +183,7 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 ## 3. Item split with tax, tip, discount
 
-Features F03 and F14: item split, tax and tip in proportion, receipt rules, tap-to-assign events, and on-device scan (section 3.10). Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
+Features F03 and F14: item split, tax and tip in proportion, receipt rules, tap-to-assign events, and on-device scan (section 3.10). The service charge split is in section 3.16. Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
 
 ### 3.1 Flow
 
@@ -197,7 +199,7 @@ flowchart TD
   O --> T
   B -- "Yes" --> D["For each line: allocate(price, assignees, weights)"]
   D --> F["Subtotal s(m) for each member = sum of line parts"]
-  F --> G["discount, tax, service, tip: each allocate(amount, members, s)"]
+  F --> G["discount, tax, tip: each allocate(amount, members, s). Service: by its rule (3.16)"]
   G --> H["share(m) = s(m) + discount(m) + tax(m) + service(m) + tip(m)"]
   H --> K["Shares sum to the receipt total. The expense counts."]
 ```
@@ -216,13 +218,14 @@ flowchart TD
 | Tax code of a line | 1 to 4 letters or digits, optional | Puts the line in the tax group with that code (section 3.11). |
 | Tax groups | Up to 8, optional | Code, optional rate, and tax amount of each code (section 3.11). Absent: as before. |
 | Coupon of a line | Integer > 0, optional | Display only. Already taken off the price. List price = price + coupon. |
-| Service | Integer >= 0, optional | Service charge. Spread in proportion to `s(m)`. Absent in events from before the service field existed means 0. |
+| Service | Integer >= 0, optional | Service charge, or a delivery or booking fee. Spread in proportion to `s(m)` unless the service split says otherwise (section 3.16). Absent in events from before the service field existed means 0. |
+| Service split | Optional | `proportional`, `equal`, or `member` with a member ID (section 3.16). Absent means `proportional`. |
 | Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
 | Total | Integer > 0 | `sum(prices) - discount + tax + service + tip` (tax term is 0 if tax included) (I14). |
 
 | Rule | Value |
 |---|---|
-| Proportional base | Discount, untyped tax, service, and tip all use `s(m)`, the item subtotal of each member. Tax of a group follows its lines (section 3.11). |
+| Proportional base | Discount, untyped tax, and tip all use `s(m)`, the item subtotal of each member. So does the service, unless its rule says otherwise (section 3.16). Tax of a group follows its lines (section 3.11). |
 | Separate allocation | Each adjustment line has its own `allocate()` call. The UI shows each part for each member. |
 | Tie-break | Equal remainders: lower member ID first (G5), as in every `allocate()` call. |
 | Fairness bound | Each member part of each adjustment differs from `amount x s(m) / sum(s)` by less than 1 minor unit (P2). |
@@ -653,6 +656,148 @@ The kept crop runs over the joined strips:
 | Stored positions | Each box is moved and scaled to the cut strip, then to its place on the kept picture, then stored in whole ten-thousandths. The `top` of each picture is its new start in the joined view. A line on a strip that is not kept has no position. |
 
 ---
+
+### 3.13 PDF receipts, screenshots and digital layouts
+
+Some shops send the receipt as a PDF or show it in their app. The scan reads these too ([02 Architecture](02-architecture.md) section 13.6). Code: `packages/core/src/receipt/text/pdf-text.ts`, `pdf-plan.ts`, `digital.ts` and `stack.ts`, and `apps/web/src/features/scan/pdf/`. Tests: `text-digital.test.ts` (core) and `scan-pdf.test.ts` (web).
+
+**From the text layer to rows** (`ocrPageFromTextItems`). The PDF library gives positioned text items. Each has a string, a matrix and a width.
+
+| Step | Rule |
+|---|---|
+| Place | The item's matrix times the view matrix of the rendering gives its baseline, its direction and its size in pixels. |
+| Direction | The main direction is the one with the most characters. Items more than 20 degrees off it are left out (a stamp, a margin note). A page whose text runs sideways or upside down is turned by quarter turns first (`textRotation`). |
+| Lines | Items whose baselines are within 0.4 of the smaller font size are one line. Their runs are sorted left to right, whatever their order in the file. So right to left text reads in its visual order, as on paper. |
+| Spaces | The letter gap is the median gap between single glyphs, when there are 3 or more. Else it is 0.12 of the size. A gap wider than the letter gap plus 0.12 of the size is a space. So a word split into glyphs joins again. |
+| Columns | A gap of 1.6 font sizes or more starts a new cell. Each cell is one OCR line with its box. The layout reader rebuilds rows from the boxes, as for a photo. |
+| Text | Ligatures (fi, fl, ffi and the like) become their letters. Soft hyphens, zero width characters and byte order marks are dropped. No-break spaces and tabs become spaces. |
+| Confidence | 100. The engine is `pdf-text`. |
+
+**How each page is read** (`pdfPageKind`).
+
+| Page | Rule |
+|---|---|
+| Text | At least 20 characters and 0.5 characters per square inch. Read from its text layer. |
+| Picture | Less text, and pictures that cover at least a quarter of the page. Rendered and read by the device reader, like a photo. A scan is already flat, so no paper edges are looked for. Grain on a full page scan could pass for an edge. The light is evened out and the contrast stretched. |
+| Empty | Neither. Skipped. A PDF with no page to read is "nothing readable". |
+| Slid picture | Every page has little text and draws the same tall picture (same pixels, same size, at least 1.5 page heights), each at another height (`paginatedImage`). The picture is read once, whole, as a long screenshot. |
+
+**Digital pictures** (`looksDigital`). A screenshot or a PDF picture has no paper to find. It is told by its pixels, on a grid of at most 60,000 samples. At least 45 percent are white (253 to 255 in each channel) or transparent. At most 3 percent are nearly white (235 to 252). A camera photo fails: noise and shade spread its white paper over many values. A dark mode screen fails too, and keeps the photo path. Only a PNG is judged on its own pixels. A JPEG or WebP goes the photo path. A digital picture is made grey, transparent pixels on white, and scaled to 1480 pixels wide (`DIGITAL_READ_WIDTH`). Small print is made larger. There is no straightening, no pen removal and no row levelling.
+
+**Tall pictures and tall pages.** Some digital pictures are more than 2.2 widths tall. They are cut into strips of at most 1 width (`tallPictureStrips`). Each cut is in the middle of the blank band nearest the strip's end. So no printed row is cut (`blankStrips`, `gapStrips`). A row is blank when its grey values spread by 10 or less. A row is also blank when each pixel is within 10 of the value its column has in most rows. So a frame line down the side of an app's receipt does not make every row look printed. A strip is cut at the limit only when its lower half has no blank row. A tall PDF page is rendered in strips cut between its line boxes (`boxStrips`). Each strip is at most 2 widths tall and 4.2 million pixels.
+
+**Joining.** Pages and strips never show the same line twice, so there is no overlap search. Their lines are joined into one page (`joinPieces` in the app). Each part is scaled to the width of the first and put below the one before. The receipt is read once from that page. So a tax table or a discount that a break cuts keeps its context. Two equal lines one after the other stay two lines. Each place found is given back to the part it is on, for the viewer and the peek. `stackReceiptPages` in core joins layout pages the same way. It also repairs one row cut by a break. A line may sit in the bottom 4 percent of one page and the top 4 percent of the next. If the two read alike, it is kept once. Pages read from their own text are never repaired.
+
+**Rules for digital layouts.** These rules are in the text parser and the coded layout reader. Every till paper fixture still passes.
+
+| Rule | What it does |
+|---|---|
+| D1 | A total closes the item list only when items were read before it. A delivery order prints its total at the top, so the list starts after it. |
+| D2 | Fees map to service: delivery fee, delivery charge, marketplace fee, booking fee, small order fee, platform fee, packaging fee. They are shared like a service charge. |
+| D3 | Rows named promotion, promotions or price cut are discounts. A negative one right under an item is that item's discount. Anywhere else it is a receipt level discount. A currency sign on an amount (`£1.20`) is part of the amount. |
+| D4 | Table columns: description, quantity, unit price, a VAT rate or code, total. A count and a unit price before the line amount are read as such only when the count times the unit price is the line. That reading wins over a size in the name (`4x40`). A rate column right before the amount is no count. |
+| D5 | A receipt with no items but a printed total (a ride, a ticket) gives one item named from the total's label, at the total. |
+| D6 | "Total discount" and "Total discounts" are savings, like "Total savings". The savings are checked against the discounts. |
+| D7 | A weight row (`0.438 kg @ £15.99/kg`) with no amount at its end is not an item. |
+| D8 | A tax table with spaced rates (`A 0 % 13.91 0.00`) is read. A line whose code letter is in that table counts as a coded row. When the table's sales add up to the total, tax is included. A total before tax equal to the total, with tax, is dropped. |
+| D9 | A number of up to 3 digits that ends a name right before the amount is part of the name (`Tomatoes 400`). A longer one is a product code and is dropped. A discount row's percent is never a count. |
+| D10 | The reader can set a gap inside a number of a screenshot (`1.5 8`). A one decimal number followed by one digit is joined (`1.58`). In a row with no other amount, this is done only at the end of the row. In a row with other amounts the gap may part two columns, so the join needs a check from the row. The joined amount equals another amount of the row (`1x 3.49 3.4 9 Z`, `8.00 -8.0 0 Z`), or it is zero at the end of the row (`VAT 0% 25.80 0.0 0`). A rebate row keeps its minus sign this way. |
+| D11 | The reader can also set a gap after the first digits of a total (`TOTAL 45 4.75`). A total or payment row keeps the short number joined in front (454.75) only when the printed parts confirm it: the total before tax plus the tax, or the gross of every tax group. A rate read with the letter O (`O%`) is a rate of 0. |
+
+A total printed twice (at the top and on the payment line) counts once. Numbers that are not money (distances, times, dates) have no currency form and are not amounts.
+
+### 3.14 Joining the photos of a long receipt
+
+A long receipt is read from several photos. `mergeReceiptPages` in core joins their lines into one list. Code: `packages/core/src/receipt/text/merge.ts` and `align.ts`. Tests: `merge.test.ts` and `merge-simulation.test.ts`.
+
+Photos can overlap by any amount, from nothing to nearly all. They can come in any order. One can be taken twice, after a step back, or two places back. The merge does not trust the order or the overlap. It aligns lines.
+
+The merge keeps one list of lines, the consensus. Each line holds the readings the photos gave of it. It starts with the photo with the most lines. Each next photo is the one that lines up best with the list so far. It is placed by a sequence alignment with gaps:
+
+| Step | Rule |
+|---|---|
+| Match | Two lines match when they are alike: the same item number, the same amount, a like name. The score of a match is how alike they are. |
+| Gap | A line that one side has inside the shared part costs 1.5. Such a line is kept, and marked doubtful. |
+| Ends | The photo may land above the list, below it, across one end, or wholly inside it. Its lines past the end of the list are new lines, at a tiny cost. Up to 5 lines at an edge inside the list are copies cut at the edge of a photo, at 0.5 each. |
+| Seams | Where two parts were joined with no photo across them, new lines may come in, like at the ends. |
+| Enough | A placement needs 2 matched lines and a score of 6. |
+| Weak | With 3 matched lines or fewer, two more choices are tried: the photo set apart in capture order, and a one line overlap. The receipt facts choose between them. |
+| Nothing new | A photo that adds no line is noted ("shows no line that the other photos do not show"). Its readings still vote. It does not count as a second view that confirms a doubtful line. |
+
+A beam of up to 16 candidate lists goes through the photos. Each candidate keeps up to 2 placements of each photo within 4 points of the best. At the end every candidate is checked against the printed facts. These are the item count, the tax group sums, the total, and the savings. The candidate with the most facts that agree wins. On a tie, the best score wins, then the most lines.
+
+Lines read on two photos vote for their text and amount. A doubtful line is kept or dropped by the facts. When the facts cannot decide, it is kept and flagged for the member to check.
+
+Equal lines are not always copies. The same item is often bought twice in a row, or again further down. Rules:
+
+- Two equal lines inside one photo are two lines. A photo never matches itself.
+- At a seam no photo spans, a second copy of a repeated run is doubtful. The facts decide.
+- A line read only at the edges of two photos may be one line or two. A second copy is tried. It is kept only when the facts need it ("listed twice. Check it").
+
+A simulation tests this with no phone. The synthetic warehouse receipt is cut into windows with any overlap from 0 to 95 percent. Windows come out of order, repeated, after a step back, or two places back. Names, digits, and item numbers are misread. Rows are lost or cut at the edges. Items are bought twice in a row or again far below. On a fixed set of 300 captures, 238 show every line. The earlier merge only joined the bottom of one photo to the top of the next. It gave the right list for 79 of them (33 percent). The alignment gives it for 232 (97.5 percent). The rest are two photos swapped that share no line, and a misread sign. And a copy placed next to the wrong one of two equal lines, where the totals agree either way.
+
+The review then checks for duplicates (`findRepeatedRuns` in `receipt/repeats.ts`). A run of 2 or more lines that repeats an earlier run line for line is marked. Two lines are the same when the amounts are equal. The item numbers must be equal too, or the names at least 80 percent alike. One repeated line is never marked. The review shows the printed total and item count now and without the copy. It removes the copy only on a tap.
+
+### 3.15 The receipt camera: trigger and sweep
+
+The camera of [02 Architecture](02-architecture.md) section 13.3 asks core when to take a photo. Code: `packages/core/src/receipt/capture/`. Every number is in `config.ts` with a note on how it was chosen.
+
+The trigger of photo mode (`trigger.ts`):
+
+| Rule | Value |
+|---|---|
+| Sharp | At least 0.7 times the sharp end (the 80th percentile) of the session's looks of the last 3 seconds. Never under 0.02. |
+| Steady | At most 1.5 times the calm half (the median) of the recent motion, or the old fixed bar of 3.5, whichever is more. Never more than 4 times that bar before the last step, so a fast scroll does not become the calm. |
+| Hold | 60 percent of the looks of the last half second are good, and at least 2 looks. One bad look does not start the hold again. |
+| Relax | After 1.5 seconds on paper with no photo, the bar comes down a step every half second: sharp 0.15 lower, steady 0.75 wider. From the second step a framing issue no longer holds it back. At the third step, 3 seconds in, the photo is taken. |
+| Best frame | The sharpest look of the last 1.5 seconds is held at full size. A photo uses it when the look now is under 0.85 of it. |
+| Next photo | When about a third of the last photo is still in view, the move counts as one relaxation step, and steadiness is not needed. At least 0.7 seconds between photos. |
+| Lost | No photo while the place is lost. After 2.5 seconds lost on paper, one photo, placed by reading. |
+
+The sweep (`sweep.ts`):
+
+| Rule | Value |
+|---|---|
+| Travel | The row profile of each look is matched with the look before. The shifts add up to the travel, in picture heights. A look that does not match adds nothing and is unsure. |
+| Keep | The sharpest frame of each fifth of a picture height of travel. Unsure frames: the sharpest of each 0.6 seconds. The first frame and the newest stay, so both ends are shown. At most 30 frames: the one whose loss leaves the smallest gap goes. |
+| Choose | From the top, the farthest frame within 0.65 picture heights that is at least 0.8 as sharp as the sharpest in reach. That keeps about 35 percent overlap. Steps under 0.15 add too little and are skipped. The last frame shows the bottom. A gap wider than a picture takes the nearest frame past it. Every unsure frame is kept. At most the photo limit, in the order they were taken. |
+| Pace | Faster than 0.45 picture heights a second, or more than 60 percent of the last second's looks under 0.7 of the sweep's sharp end: "A little slower". |
+| End | A second with no paper, or 3 seconds still after a picture height of travel. Or Done. |
+| Slow phone | Under 4 looks a second after 1.5 seconds: photos instead. |
+
+Tests: `capture-trigger.test.ts` runs made up looks. They show a hand that is never still, a dim room, a slow steady scroll, and a fast scroll that stops. In each a photo comes within 3 seconds. `capture-sweep.test.ts` checks the choice on tables and on 300 random sweeps that go back and forth. Every row is covered, and neighbours share at least 35 percent. The count stays under the cap. The chosen frames are sharper than the frames on offer.
+
+### 3.16 Service charge: in proportion, equally, or one person
+
+A receipt has one service amount (`service`): a service charge, a delivery fee, or a booking fee. The scan readers put such a fee there (rule D2 of the PDF reader). Several fees on one receipt are added into this one amount, so the rule covers them together. The tip is a separate amount and stays in proportion. Each receipt can say how the service is split (`service_split`, I26). Discount, tax, and tip are not changed by it: they stay in proportion. Code: `serviceParts` in `packages/core/src/split/item.ts`. Tests: `packages/core/test/split/service-split.test.ts` and `packages/core/test/projection/service-split.test.ts`.
+
+| Rule | Who pays the service |
+|---|---|
+| `proportional` (default) | `allocate(service, members, s(m))`, as before the rule existed. |
+| `equal` | `allocate(service, members, w)` with `w(m) = 1` for each member with a weight above 0 on a line that has a member, else 0. |
+| `member` | The named member pays all of it. The other members pay none. |
+
+| Case | Rule |
+|---|---|
+| Field absent | `proportional`. Every stored event folds to the same shares as before. |
+| Service is 0 | Every rule gives 0 to everyone. `member` adds no share line. The app does not write the field. |
+| Remainder | `equal` leaves at most one unit per member. The units go to the lowest member IDs (G5), as in every `allocate()` call. |
+| Shared item | A member on a shared item counts once for `equal`, whatever the weight. A weight of 0 does not count. |
+| `member` with no item | The member still pays the whole service and gets a share line with it. It is the member's own choice to cover the fee. |
+| `member` not in the group | Refused, like an assignee from outside (`UNKNOWN_MEMBER` in the split, `UNKNOWN_REFERENCE` in the fold, I06). |
+| Open receipt, `equal` | The preview spreads the service over the members who have items now. The open part carries none of it. The receipt counts 0 until every line has a member (I21). |
+| Nobody has an item yet | `equal`: the whole service stays in the open part, like the `proportional` rule with no item value. `member`: the named member carries it in the preview. |
+
+Worked example (GBP). Ana had items for 30.00 and Ben for 10.00. The service charge is 4.00.
+
+| Rule | Ana service | Ben service | Ana share | Ben share |
+|---|---|---|---|---|
+| `proportional` | 3.00 | 1.00 | 33.00 | 11.00 |
+| `equal` | 2.00 | 2.00 | 32.00 | 12.00 |
+| `member` Ben | 0.00 | 4.00 | 30.00 | 14.00 |
+| `member` Chloe (no item) | 0.00 | 0.00 | 30.00 | 10.00, and Chloe 4.00 |
+
+With a service of 4.01 and `equal`, Ana gets 2.01 when her member ID is the lower one.
 
 ## 4. Currency conversion
 
@@ -1189,10 +1334,11 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 | P27 | Import | Balances | A random ledger written as a Splitwise file and imported gives, per currency, each member's total balance row exactly, after a fold with the real projection |
 | P28 | Import | Idempotent | The same file, options, and ID sequence give an equal plan, events included |
 | P29 | Import | Zero sum | After import, balances sum to 0 per currency and in the base currency |
-| P30 | Item | Fairness | Each member part of discount, tax, service, and tip differs from its exact proportion of `s(m)` by less than 1 minor unit |
+| P30 | Item | Fairness | Each member part of discount, tax, service (in proportion), and tip differs from its exact proportion of `s(m)` by less than 1 minor unit |
 | P31 | Item | Receipt payload | A built receipt expense (open or counted, any rate) passes every invariant; shares and base shares sum exactly; an open receipt has shares equal to its payers |
 | P32 | Assign | Convergence | Concurrent `expense.items_assigned` events in any seq order give, for each line and member, the last row by seq; the real fold equals the reference fold; balances sum to 0 |
 | P33 | Assign | Commute | Two seq orders that keep the order of rows on the same line and member give the same lines and shares |
+| P34 | Item | Service split | The service parts sum to the service. `equal`: parts of members with an item differ by at most 1 minor unit, and the others get 0. `member`: that member gets all of it. An absent rule gives exactly the shares of `proportional` and of the item split before the field existed. Core equals the plain reference for every rule |
 
 ---
 

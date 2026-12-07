@@ -13,10 +13,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createAnthropicRuntime } from '../../src/scan/anthropic';
+import { createAnthropicRuntime, type AnthropicScanConfig } from '../../src/scan/anthropic';
 import { parseScanConfig } from '../../src/scan/config';
 import { buildDraft, parseModelOutput } from '../../src/scan/output';
-import type { ScanImage } from '../../src/scan/runtime';
+import type { ScanImage } from '../../src/scan/provider';
 
 const LIVE = process.env.SCAN_LIVE_TEST === '1' && (process.env.ANTHROPIC_API_KEY ?? '') !== '';
 
@@ -119,7 +119,7 @@ async function scan(images: readonly ScanImage[]) {
   const config = parseScanConfig((key) => env[key], issues);
   expect(issues).toEqual([]);
   if (config === null) throw new Error('no scan config');
-  const runtime = createAnthropicRuntime({ config });
+  const runtime = createAnthropicRuntime({ config: config as AnthropicScanConfig });
   const answer = await runtime.infer(images, AbortSignal.timeout(config.timeoutMs));
   const output = parseModelOutput(answer);
   expect(output).not.toBeNull();

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { joinFromPendingLink, unlockPendingLink } from '../../group/join';
 import { readSession } from '../../group/session';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { PinEntry } from '../security/PinEntry';
 
 type View = 'loading' | 'invalid' | 'unreachable' | 'pin';
@@ -61,9 +62,12 @@ export function JoinLink() {
   }
   if (view === 'loading') {
     return (
-      <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.app.name}</h1>
-        <p role="status">{s.loading}</p>
+      <section aria-labelledby="screen-title" aria-busy="true">
+        {/* The app bar names the app, so the heading says what is happening. */}
+        <PageHeader title={s.loadingTitle} />
+        <p role="status" className="screen__lead">
+          {s.loading}
+        </p>
       </section>
     );
   }
@@ -71,7 +75,7 @@ export function JoinLink() {
   return (
     <section aria-labelledby="screen-title" className="stack">
       <div>
-        <h1 id="screen-title">{unreachable ? s.unreachableTitle : s.invalidTitle}</h1>
+        <PageHeader title={unreachable ? s.unreachableTitle : s.invalidTitle} />
         <p role="alert">{unreachable ? s.unreachableBody : s.invalidBody}</p>
       </div>
       <div className="button-row">

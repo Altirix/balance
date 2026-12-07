@@ -31,30 +31,11 @@ export const SCAN_MAX_PHOTOS = 12;
 export const SCAN_STITCH_MIN_CODED_ROWS = 3;
 
 /**
- * Readings of each photo on this device: the photo is prepared and read this many ways, and the
- * readings vote (`fuseReadings` of core). Each one costs one more run of the reader. Core has 3
- * preparations; 2 is the default.
+ * The reader of this device (D33, 02 Architecture 13.1): an id of `OCR_READERS` in
+ * `ocr/readers.ts`. PaddleOCR (PP-OCRv4 in ONNX Runtime Web). There is no fallback reader: a
+ * device that cannot run it gets the message that the receipt cannot be read on this device.
  */
-export const SCAN_READINGS = 2;
-
-/**
- * The reader of this device by default (D33, 02 Architecture 13): `paddle` (PaddleOCR PP-OCRv4
- * in ONNX Runtime Web) or `tesseract`. Tesseract stays as the fallback when PaddleOCR cannot
- * start (no WebAssembly SIMD, too little memory, its files not had offline before first use).
- */
-export const SCAN_DEFAULT_ENGINE: 'paddle' | 'tesseract' = 'paddle';
-
-/**
- * A device with this many gigabytes of memory or fewer (`navigator.deviceMemory`) uses Tesseract:
- * one PaddleOCR reading peaks at several hundred megabytes in the worker.
- */
-export const SCAN_PADDLE_MIN_MEMORY_GB = 2;
-
-/** A device with this many cores or fewer reads each photo once. */
-export const SCAN_FEW_CORES = 4;
-
-/** A device with this many gigabytes of memory or fewer (`navigator.deviceMemory`) reads once. */
-export const SCAN_LOW_MEMORY_GB = 4;
+export const SCAN_DEVICE_READER = 'paddle';
 
 /** Longest side of the small picture of a photo in the list. */
 export const SCAN_THUMB_SIDE = 160;

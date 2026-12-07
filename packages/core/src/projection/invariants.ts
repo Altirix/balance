@@ -15,7 +15,7 @@ import { formatRate, parseRate, type DecimalRate } from '../fx/rate';
 import { isCurrencyCode } from '../money/currency';
 import { computeShares, itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import { SplitError, type SplitErrorCode } from '../split/errors';
-import { itemAssignmentIssue, openReceiptError } from '../split/item';
+import { itemAssignmentIssue, itemSplitMemberIds, openReceiptError } from '../split/item';
 import { PERCENT_SPLIT_TOTAL } from './constants';
 import type { InvariantViolation } from './errors';
 
@@ -464,11 +464,9 @@ export function validateMemberPeriods(periods: readonly MemberPeriod[]): Invaria
   return out;
 }
 
-/** Member IDs that a split names: participants or item assignees. */
+/** Member IDs that a split names: participants, or item assignees and the service payer (I26). */
 export function splitMemberIds(split: Split): string[] {
-  if (split.method === 'item') {
-    return split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
-  }
+  if (split.method === 'item') return itemSplitMemberIds(split.inputs);
   return split.inputs.participants.map((p) => p.member_id);
 }
 

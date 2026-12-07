@@ -1,7 +1,8 @@
 # Third-party files of the device reader
 
-The web app ships these files under `/ocr/` (02 Architecture section 13.1). They are not
-our code. Their licences allow us to ship them.
+The web app ships these files under `/ocr/` (02 Architecture section 13.1) and the PDF reader
+under `/assets/` and `/pdfjs/` (section 13.6). They are not our code. Their licences allow us
+to ship them.
 
 ## PaddleOCR models (Apache-2.0)
 
@@ -43,7 +44,23 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Tesseract (Apache-2.0)
+## pdf.js (Apache-2.0)
 
-The Tesseract reader files (`tesseract.js`, `tesseract.js-core`, `@tesseract.js-data/eng`) are
-copied from npm at build time under their Apache-2.0 licence.
+The PDF reader is the npm package `pdfjs-dist` 6.5.438 by Mozilla, pinned exactly. Nothing in
+it is changed and nothing is stored in this folder.
+
+- Code: the library and its worker are bundled from npm at build time into
+  `/assets/pdfjs-<hash>.js` and `/assets/pdf.worker-<hash>.js`. Licence: Apache License 2.0,
+  the same text as `LICENSE-Apache-2.0.txt` next to this file.
+- Data: `apps/web/pdf-assets.ts` copies these folders of the package to
+  `/pdfjs/6.5.438/`, each with the licence files the package puts next to them:
+  - `LICENSE`: the Apache License 2.0 of pdf.js.
+  - `standard_fonts/`: the Foxit fonts (BSD-style, `LICENSE_FOXIT`) and the Liberation fonts
+    (SIL Open Font License, `LICENSE_LIBERATION`).
+  - `cmaps/`: the Adobe character maps (BSD-style, `LICENSE`).
+  - `iccs/`: a colour profile (CC0 1.0, `LICENSE`).
+  - `wasm/`: the decoders OpenJPEG (BSD 2-clause, `LICENSE_OPENJPEG`), JBIG2 from PDFium
+    (BSD-style, `LICENSE_JBIG2`) and qcms (MIT, `LICENSE_QCMS`), each built by pdf.js
+    (`LICENSE_PDFJS_*`).
+- Left out: the scripting engine (`quickjs*`, the app never runs a PDF's scripts) and the
+  `*_nowasm_fallback.js` decoders for browsers with no WebAssembly.

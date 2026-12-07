@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useGoUp } from '../../features/navigation/up';
 import { loadLastCurrency } from '../../features/currency/last';
 import { selectableMembers } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
@@ -33,7 +33,7 @@ import {
 } from '../../features/scan/compare';
 import { readOnTheServer, readOnThisDevice } from '../../features/scan/compare-run';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
-import { deviceEngine } from '../../features/scan/ocr/device';
+import { deviceReader } from '../../features/scan/ocr/device';
 import { useReaderState } from '../../features/scan/ocr/reader-state';
 import { runOnDevice, type DeviceStage } from '../../features/scan/ocr/run';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
@@ -45,7 +45,8 @@ import {
   withRead,
   type PhotoList,
 } from '../../features/scan/stitch/photos';
-import { runStitch } from '../../features/scan/stitch/run';
+import { runStitch, type StitchPieces } from '../../features/scan/stitch/run';
+import { isPdfFile, planPicked } from '../../features/scan/pdf/run';
 import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
 import type { ScanPlaces } from '../../features/scan/places';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
@@ -137,6 +138,7 @@ export function keepExpenseFields(made: ReviewState, old: ReviewState | null): R
     categoryId: old.categoryId,
     payerId: old.payerId,
     payers: old.payers,
+    serviceSplit: old.serviceSplit,
   };
 }
 
@@ -212,7 +214,6 @@ function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults
 }
 
 function ScanFlow({ ctx, auth }: FlowProps) {
-  const navigate = useNavigate();
   const limits = useScanLimits();
   const online = syncInputs.use().online;
   const reader = useReaderState();
@@ -246,6 +247,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const [list, setList] = useState<PhotoList>(emptyPhotoList);
   const thumbs = usePhotoThumbs(list.photos);
   const [stitchNotice, setStitchNotice] = useState<string | null>(null);
+  // Set when the list holds the parts of one PDF or one long screenshot (13.6), not photos.
+  const [pieces, setPieces] = useState<StitchPieces | null>(null);
   // Why the guided camera could not start, shown above the photo inputs. Null: no problem.
   const [cameraProblem, setCameraProblem] = useState<CameraErrorCode | null>(null);
   // The lines as the scan made them, to tell whether the member edited them.
@@ -271,7 +274,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   useEffect(
     () => () => {
       abort.current?.abort();
-      void deviceEngine.terminate();
+      void deviceReader.terminate();
     },
     [],
   );
@@ -399,7 +402,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
    * photo is read once and keeps its text, so adding one photo reads one photo. A cancel or a
    * failure with a review on screen goes back to that review as it was.
    */
-  const stitch = (next: PhotoList, dropped = 0) => {
+  const stitch = (next: PhotoList, dropped = 0, from: StitchPieces | null = null) => {
     const controller = beginRun();
     const previous = { list, review };
     before.current = previous;
@@ -408,7 +411,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     setStitchNotice(null);
     setList(next);
     setPhase({ kind: 'working', path: 'device', stage: 'preparing', share: null, photo: null });
+    setPieces(from);
     void runStitch({
+      ...(from === null ? {} : { pieces: from }),
       photos: next.photos,
       currency: ctx.currency,
       signal: controller.signal,
@@ -727,6 +732,32 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   };
 
   const onPick = (files: File[]) => {
+    // A PDF or a long screenshot is split into parts first (13.6). A PDF is read on this device.
+    if (serverAvailable && !both && mode === 'server' && !files.some(isPdfFile)) {
+      pickPhotos(files);
+      return;
+    }
+    const controller = beginRun();
+    setPhase({ kind: 'working', path: 'device', stage: 'preparing', share: null, photo: null });
+    void planPicked(files, { currency: ctx.currency, signal: controller.signal }).then((plan) => {
+      if (abort.current !== controller) return;
+      abort.current = null;
+      if (plan.kind === 'cancelled') return;
+      if (plan.kind === 'failed') {
+        setPhase({ kind: 'failed', failure: plan.failure, path: 'device' });
+        return;
+      }
+      if (plan.kind === 'pieces') {
+        for (const [file, picture] of plan.prepared) keepPrepared(file, picture);
+        before.current = null;
+        stitch(plan.list, 0, plan.pieces);
+        return;
+      }
+      pickPhotos(files);
+    });
+  };
+
+  const pickPhotos = (files: File[]) => {
     const path = serverAvailable && !both ? mode : 'device';
     bothRef.current = serverAvailable && both;
     if (path === 'server') {
@@ -762,7 +793,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     abort.current = null;
     bothRef.current = false;
     // The reader worker stops with the cancel. Its memory goes back at once.
-    void deviceEngine.terminate();
+    void deviceReader.terminate();
     const back = before.current;
     before.current = null;
     if (back !== null && back.review !== null) {
@@ -796,13 +827,16 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     setReadings(noReadings);
     setSession(null);
     setPrepared(new Map());
+    setPieces(null);
     bothRef.current = false;
     pending.current = null;
     fresh.current = null;
     setPhase({ kind: 'capture' });
   };
 
-  const back = () => void navigate('/group/add');
+  // Up to the form it was opened from (features/navigation/up.ts): a pop, so the form keeps what
+  // was typed and its own Back still leads to where it was opened from.
+  const back = useGoUp('/group/add');
 
   // The pictures of the receipt for the review: the peek of each line, the viewer, and what the
   // save can keep. Made again only when the photos, the pictures, or the readings change.
@@ -849,7 +883,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         share={phase.share}
         photo={phase.photo}
         photos={phase.photos ?? 1}
-        provider={limits?.provider ?? 'ollama'}
+        provider={limits?.provider}
         onCancel={onCancel}
       />
     );
@@ -952,7 +986,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         hosted={hosted}
         photos={
           (review.source === 'device' || (review.source === 'server' && serverMax > 1)) &&
-          list.photos.length > 0 ? (
+          list.photos.length > 0 &&
+          pieces === null ? (
             <PhotosPanel
               photos={list.photos}
               thumbs={thumbs}
@@ -1014,7 +1049,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         },
       }}
       serverAvailable={serverAvailable}
-      provider={limits?.provider ?? 'ollama'}
+      provider={limits?.provider}
       serverMaxPhotos={serverMax}
       mode={mode}
       onModeChange={setMode}

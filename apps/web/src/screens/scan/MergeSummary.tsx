@@ -21,17 +21,43 @@ function reasonText(reason: string): string {
  */
 export function MergeSummary({ merge, items }: MergeSummaryProps) {
   const s = t.scan.stitch;
+  const p = t.scan.pdf;
+  const { pieces } = merge;
+  // A PDF or one long screenshot (13.6): how it was read comes first.
+  const how: string[] =
+    pieces === undefined
+      ? []
+      : pieces.kind === 'screenshot'
+        ? [p.screenshot(pieces.strips)]
+        : pieces.image
+          ? [p.image]
+          : pieces.pictured.map((page) => p.pictured(page));
+  const ownText = pieces?.kind === 'pdf' && !pieces.image && pieces.pictured.length < pieces.pages;
   const notes = [
+    ...how,
     ...merge.unreadable.map((u) => s.unreadable(u.photo, reasonText(u.reason))),
     ...merge.messages,
   ];
+  const heading =
+    pieces === undefined
+      ? s.summary(merge.photos, items)
+      : pieces.kind === 'pdf'
+        ? p.summary(pieces.pages, items)
+        : p.screenshotSummary(items);
   return (
     <section className="stack" aria-labelledby="scan-merge-title" data-testid="scan-merge">
       <h2 id="scan-merge-title" className="card__title" data-testid="scan-merge-summary">
-        {s.summary(merge.photos, items)}
+        {heading}
       </h2>
+      {ownText ? (
+        <p className="field__hint" data-testid="scan-pdf-text">
+          {p.ownText}. {p.ownTextHint}
+        </p>
+      ) : null}
       {notes.length === 0 ? (
-        <p className="field__hint">{s.mergeNone}</p>
+        pieces === undefined ? (
+          <p className="field__hint">{s.mergeNone}</p>
+        ) : null
       ) : (
         <>
           <p className="field__hint">{s.mergeHeading}</p>

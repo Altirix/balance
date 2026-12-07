@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { addExpense, downloadFile, joinAs, openTab, pill, startFlat } from '../support/app.ts';
+import {
+  addExpense,
+  downloadFile,
+  joinAs,
+  openTab,
+  pill,
+  startFlat,
+  goOffline,
+} from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /** Counts the rows of the device database that hold group data (one group per phone here). */
@@ -49,7 +57,7 @@ test('a member deletes the group: online phones lose the data, an offline phone 
   );
 
   // C goes offline and adds an expense that waits on the phone.
-  await c.context.setOffline(true);
+  await goOffline(c.page);
   await openTab(c.page, 'Expenses');
   await addExpense(c.page, { title: 'Taxi', amount: '30.00', paidBy: 'Chloe' });
   await expect(pill(c.page)).toContainText('1 waiting');

@@ -26,3 +26,19 @@ export const PREVIEW_JPEG_QUALITY = 0.8;
 
 /** Milliseconds the screen shows that a photo was just taken. */
 export const SHUTTER_FLASH_MS = 400;
+
+/**
+ * Least milliseconds between two looks during a sweep. The sweep looks at every new video frame
+ * where the browser says when one comes, up to about 20 a second: enough to follow a hand, and
+ * the analysis of a small picture takes a few milliseconds.
+ */
+export const SWEEP_LOOK_MS = 50;
+/**
+ * Milliseconds of a sweep before its frame rate is judged against `SWEEP_MIN_FPS` (core): the
+ * first looks of a camera are often slow.
+ */
+export const SWEEP_FPS_GRACE_MS = 1_500;
+/** Milliseconds of the short vibration when a photo is taken, where the phone can vibrate. */
+export const CAPTURE_VIBRATE_MS = 30;
+/** Milliseconds over which the looks per second are measured for the details. */
+export const FPS_WINDOW_MS = 2_000;

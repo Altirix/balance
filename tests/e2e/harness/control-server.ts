@@ -19,8 +19,8 @@ export interface ScanControl {
   failure?: string | null;
   /** Milliseconds that the fake runtime waits before it answers, to keep a job running. */
   delayMs?: number;
-  /** Who the status says reads the photos. Default `ollama`. */
-  provider?: 'ollama' | 'anthropic';
+  /** Who the status says reads the photos. Default `example`: any provider but the Claude API. */
+  provider?: 'example' | 'anthropic';
   /** Photos that one scan takes, as the status says (1 to 12). Default 1. */
   maxPhotos?: number;
 }
@@ -44,7 +44,7 @@ export interface ScanCall {
  *                 sets the fake scan runtime. The scan is OFF until a test turns it on, and
  *                 no real model is ever called. A body of {} changes nothing; {"on": false}
  *                 turns the scan off and clears the canned answer. `provider` and `maxPhotos`
- *                 change what the status says (the defaults are `ollama` and 1).
+ *                 change what the status says (the defaults are `example` and 1).
  *   GET /scan     the photos of each scan that the fake runtime read since the scan was last
  *                 set: {"calls": [{"mimes": [...], "sizes": [...]}]}.
  */

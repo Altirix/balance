@@ -6,13 +6,14 @@ import {
   estimateTravel,
   greyInto,
   initialCaptureState,
-  pictureIssue,
+  framingIssue,
   previewLayout,
   rowProfile,
   sharpness,
   stepCapture,
   trackTravel,
   type CaptureOptions,
+  type CaptureState,
   type FrameAnalysis,
   type RgbaFrame,
 } from '../../src/receipt/index';
@@ -47,7 +48,7 @@ describe('paper view', () => {
     expect(Math.abs(a.paper?.skewDegrees ?? 99)).toBeLessThan(2);
     expect(a.paper?.keystone ?? 99).toBeLessThan(0.05);
     expect(a.motion).toBe(0);
-    expect(pictureIssue(a, config)).toBeNull();
+    expect(framingIssue(a, config)).toBeNull();
     // The outline is in shares of the picture.
     const [tl, tr, br, bl] = a.paper?.corners ?? [];
     expect(tl?.x ?? 0).toBeCloseTo(40 / 320, 1);
@@ -60,7 +61,7 @@ describe('paper view', () => {
     const table = mapPixels(straight(), () => [150, 110, 70]);
     const a = look(table);
     expect(a.paper).toBeNull();
-    expect(pictureIssue(a, config)).toBe('find');
+    expect(framingIssue(a, config)).toBe('find');
   });
 
   it('tells a turned sheet', () => {
@@ -71,7 +72,7 @@ describe('paper view', () => {
     });
     const a = look(turned);
     expect(a.paper?.skewDegrees ?? 0).toBeGreaterThan(9);
-    expect(pictureIssue(a, config)).toBe('turn');
+    expect(framingIssue(a, config)).toBe('turn');
   });
 
   it('tells a tilted phone: the sheet is wider at the near end', () => {
@@ -83,17 +84,17 @@ describe('paper view', () => {
     const a = look(tilted);
     expect(a.paper?.keystone ?? 0).toBeGreaterThan(config.keystoneMax);
     expect(Math.abs(a.paper?.skewDegrees ?? 99)).toBeLessThan(2);
-    expect(pictureIssue(a, config)).toBe('flat');
+    expect(framingIssue(a, config)).toBe('flat');
   });
 
   it('asks to move closer to a small sheet, and back from one past the sides', () => {
     const far = receiptScene({ height: H, left: () => 120, right: () => 200 });
-    expect(pictureIssue(look(far), config)).toBe('closer');
+    expect(framingIssue(look(far), config)).toBe('closer');
     const near = receiptScene({ height: H, left: () => -10, right: () => 330 });
     const a = look(near);
     // Paper from side to side: either no edges, or edges at the sides.
     expect(a.paper === null || a.paper.touchesSides || a.paper.fill > config.fillMax).toBe(true);
-    if (a.paper !== null) expect(pictureIssue(a, config)).toBe('back');
+    if (a.paper !== null) expect(framingIssue(a, config)).toBe('back');
   });
 });
 
@@ -102,19 +103,19 @@ describe('light, glare, and cover', () => {
     const dark = mapPixels(straight(), ([r, g, b]) => [r * 0.2, g * 0.2, b * 0.2]);
     const a = look(dark);
     expect(a.brightness).toBeLessThan(config.darkLevel);
-    expect(pictureIssue(a, config)).toBe('dark');
+    expect(framingIssue(a, config)).toBe('dark');
   });
 
   it('tells a glare spot on grey paper, but not white paper on its own', () => {
     const greyPaper = mapPixels(straight(), (c) => (c[0] === 235 ? ([205, 202, 198] as Rgb) : c));
     expect(look(greyPaper).glare).toBeLessThan(config.glareMax);
-    expect(pictureIssue(look(greyPaper), config)).toBeNull();
+    expect(framingIssue(look(greyPaper), config)).toBeNull();
     const glare = mapPixels(greyPaper, (c, x, y) =>
       ((x - 160) / 50) ** 2 + ((y - 200) / 40) ** 2 < 1 ? [255, 255, 255] : c,
     );
     const a = look(glare);
     expect(a.glare).toBeGreaterThan(config.glareMax);
-    expect(pictureIssue(a, config)).toBe('glare');
+    expect(framingIssue(a, config)).toBe('glare');
     // Paper that is white all over is not glare.
     const white = mapPixels(straight(), (c) => (c[0] === 235 ? ([255, 255, 255] as Rgb) : c));
     expect(look(white).glare).toBe(0);
@@ -127,7 +128,7 @@ describe('light, glare, and cover', () => {
     );
     const a = look(finger);
     expect(a.cover).toBeGreaterThan(config.coverMax);
-    expect(pictureIssue(a, config)).toBe('covered');
+    expect(framingIssue(a, config)).toBe('covered');
   });
 });
 
@@ -135,9 +136,9 @@ describe('sharpness and motion', () => {
   it('scores a blurred picture below a sharp one, and blank paper as unknown', () => {
     const sharp = sharpness(greyInto(straight()), config);
     const soft = sharpness(greyInto(blur(straight(), 2, 3)), config);
-    expect(sharp ?? 0).toBeGreaterThan(config.sharpnessMin);
-    expect(soft ?? 1).toBeLessThan(config.sharpnessMin);
-    expect(pictureIssue(look(blur(straight(), 2, 3)), config)).toBe('blurred');
+    // The trigger judges sharpness against the session: the blurred one is under its bar.
+    expect(soft ?? 1).toBeLessThan((sharp ?? 0) * config.sharpRatio);
+    expect(framingIssue(look(blur(straight(), 2, 3)), config)).toBeNull();
     const blank = mapPixels(crop(scene, 100, 64), () => [235, 232, 228]);
     expect(sharpness(greyInto(blank), config)).toBeNull();
   });
@@ -145,7 +146,8 @@ describe('sharpness and motion', () => {
   it('uses the detail crop for sharpness when given', () => {
     const analyzer = createFrameAnalyzer();
     const a = analyzer.analyze(straight(), blur(crop(scene, 200, 100), 2, 3));
-    expect(a.sharpness ?? 1).toBeLessThan(config.sharpnessMin);
+    const b = createFrameAnalyzer().analyze(straight(), crop(scene, 200, 100));
+    expect(a.sharpness ?? 1).toBeLessThan((b.sharpness ?? 0) * config.sharpRatio);
   });
 
   it('measures motion between two looks and none for the same picture', () => {
@@ -154,7 +156,7 @@ describe('sharpness and motion', () => {
     expect(analyzer.analyze(straight()).motion).toBe(0);
     const moved = analyzer.analyze(crop(scene, 110, H));
     expect(moved.motion ?? 0).toBeGreaterThan(config.motionMax);
-    expect(pictureIssue(moved, config)).toBe('still');
+    expect(framingIssue(moved, config)).toBeNull();
     // A pause forgets the last look.
     analyzer.reset();
     expect(analyzer.analyze(straight()).motion).toBeNull();
@@ -210,64 +212,80 @@ describe('travel between photos', () => {
 
 describe('the shutter', () => {
   const pan: CaptureOptions = { config, auto: true, max: 12 };
+  /** Steps of one look repeated every 120 ms from `t0`, up to `until`. */
+  function run(state: CaptureState, a: FrameAnalysis, t0: number, until: number, o = pan) {
+    let s = state;
+    for (let t = t0; t <= until; t += 120) {
+      const step = stepCapture(s, a, t, o);
+      if (step.capture) return { step, at: t };
+      s = step.state;
+    }
+    return { step: stepCapture(s, a, until, o), at: null };
+  }
 
-  it('takes the first photo after the hold, and not before', () => {
-    const a = look(straight());
-    const s1 = stepCapture(initialCaptureState, a, 1_000, pan);
-    expect(s1).toMatchObject({ guidance: 'hold', capture: false });
-    const s2 = stepCapture(s1.state, a, 1_000 + config.holdFirstMs - 1, pan);
-    expect(s2.capture).toBe(false);
-    const s3 = stepCapture(s2.state, a, 1_000 + config.holdFirstMs, pan);
-    expect(s3.capture).toBe(true);
-    // A bad look starts the hold again.
-    const dark = look(mapPixels(straight(), ([r, g, b]) => [r * 0.2, g * 0.2, b * 0.2]));
-    const s4 = stepCapture(s2.state, dark, 1_000 + config.holdFirstMs, pan);
-    expect(s4).toMatchObject({ guidance: 'dark', capture: false });
-    expect(s4.state.goodSince).toBeNull();
+  it('takes the first photo of a good still picture within half a second', () => {
+    const { step, at } = run(initialCaptureState, look(straight()), 1_000, 4_000);
+    expect(step.capture).toBe(true);
+    expect((at ?? 0) - 1_000).toBeLessThanOrEqual(config.holdWindowMs);
+  });
+
+  it('a dark look says so, and with paper in view a photo still comes in bounded time', () => {
+    const dark = look(mapPixels(straight(), ([r, g, b]) => [r * 0.25, g * 0.25, b * 0.25]));
+    const first = stepCapture(initialCaptureState, dark, 0, pan);
+    expect(first.guidance).toBe('dark');
+    const { at } = run(initialCaptureState, dark, 0, 10_000);
+    const bound = config.relaxAfterMs + config.relaxSteps * config.relaxStepMs;
+    expect(at).not.toBeNull();
+    expect(at ?? Infinity).toBeLessThanOrEqual(bound + 120);
   });
 
   it('never takes a photo by itself with auto capture off', () => {
-    const a = look(straight());
-    const s1 = stepCapture(initialCaptureState, a, 0, { ...pan, auto: false });
-    const s2 = stepCapture(s1.state, a, 10_000, { ...pan, auto: false });
-    expect(s2).toMatchObject({ guidance: 'hold', capture: false });
+    const { at, step } = run(initialCaptureState, look(straight()), 0, 10_000, {
+      ...pan,
+      auto: false,
+    });
+    expect(at).toBeNull();
+    expect(step.guidance).toBe('hold');
   });
 
-  it('guides down the receipt and takes the next photo at about a third overlap', () => {
-    const first = afterCapture(initialCaptureState, look(straight()));
+  it('guides down the receipt and takes the next photo at about a third overlap, still or not', () => {
+    const first = afterCapture(initialCaptureState, look(straight()), 0);
     expect(first.taken).toBe(1);
     // Half way: keep going.
-    const half = stepCapture(first, look(crop(scene, 100 + 150, H)), 0, pan);
+    const half = stepCapture(first, look(crop(scene, 100 + 150, H)), 1_000, pan);
     expect(half.guidance).toBe('pan');
+    expect(half.capture).toBe(false);
     expect(half.progress ?? 0).toBeGreaterThan(0.4);
     expect(half.progress ?? 1).toBeLessThan(0.7);
-    // About 30 percent left: hold, then the photo.
-    const at = look(crop(scene, 100 + 290, H));
-    const hold = stepCapture(half.state, at, 1_000, pan);
-    expect(hold.guidance).toBe('hold');
-    expect(hold.travel?.overlap ?? 0).toBeLessThan(config.captureOverlapMax);
-    expect(hold.travel?.overlap ?? 0).toBeGreaterThan(config.lostOverlap);
-    const shot = stepCapture(hold.state, at, 1_000 + config.holdNextMs, pan);
-    expect(shot.capture).toBe(true);
-    expect(shot.progress ?? 0).toBeGreaterThan(0.95);
+    // About 30 percent left, the picture still moving: the photo comes without a wait.
+    const analyzer = createFrameAnalyzer();
+    analyzer.analyze(crop(scene, 100 + 280, H));
+    const moving = analyzer.analyze(crop(scene, 100 + 290, H));
+    expect(moving.motion ?? 0).toBeGreaterThan(config.motionMax);
+    let s = half.state;
+    let shot: ReturnType<typeof stepCapture> | null = null;
+    for (let t = 1_120; t < 2_000 && shot === null; t += 120) {
+      const step = stepCapture(s, moving, t, pan);
+      if (step.capture) shot = step;
+      s = step.state;
+    }
+    expect(shot).not.toBeNull();
+    expect(shot?.travel?.overlap ?? 0).toBeLessThan(config.captureOverlapMax);
+    expect(shot?.travel?.overlap ?? 0).toBeGreaterThan(config.lostOverlap);
+    expect(shot?.progress ?? 0).toBeGreaterThan(0.95);
   });
 
-  it('says the overlap is lost when the phone went too far, and finds it again', () => {
-    const first = afterCapture(initialCaptureState, look(straight()));
-    const far = stepCapture(first, look(crop(scene, 100 + 395, H)), 0, pan);
+  it('says the overlap is lost, finds it again, and takes one photo placed by reading', () => {
+    const first = afterCapture(initialCaptureState, look(straight()), 0);
+    const far = stepCapture(first, look(crop(scene, 100 + 395, H)), 1_000, pan);
     expect(far.guidance).toBe('lost');
     expect(far.capture).toBe(false);
-    const back = stepCapture(far.state, look(crop(scene, 100 + 280, H)), 0, pan);
-    expect(back.guidance).toBe('hold');
-  });
-
-  it('asks the member to hold still in the band while the picture moves', () => {
-    const first = afterCapture(initialCaptureState, look(straight()));
-    const analyzer = createFrameAnalyzer();
-    analyzer.analyze(crop(scene, 100 + 270, H));
-    const moving = analyzer.analyze(crop(scene, 100 + 290, H));
-    const s = stepCapture({ ...first, travel: 270 }, moving, 0, pan);
-    expect(s).toMatchObject({ guidance: 'still', capture: false });
+    const back = stepCapture(far.state, look(crop(scene, 100 + 280, H)), 1_120, pan);
+    expect(back.guidance).not.toBe('lost');
+    const { step, at } = run(first, look(crop(scene, 100 + 395, H)), 1_000, 8_000);
+    expect(at).not.toBeNull();
+    expect((at ?? 0) - 1_000).toBeGreaterThanOrEqual(config.lostCaptureMs);
+    expect(step.trigger.placedByReading).toBe(true);
   });
 
   it('stops at the most photos', () => {
@@ -276,12 +294,10 @@ describe('the shutter', () => {
   });
 
   it('retakes a photo in place when it overlaps the one before', () => {
-    const before = afterCapture(initialCaptureState, look(straight()));
+    const before = afterCapture(initialCaptureState, look(straight()), 0);
     const retake: CaptureOptions = { ...pan, mode: 'retake' };
-    const at = look(crop(scene, 100 + 120, H));
-    const s1 = stepCapture(before, at, 0, retake);
-    expect(s1.guidance).toBe('hold');
-    expect(stepCapture(s1.state, at, config.holdNextMs, retake).capture).toBe(true);
+    const { at } = run(before, look(crop(scene, 100 + 120, H)), 1_000, 4_000, retake);
+    expect(at).not.toBeNull();
   });
 });
 

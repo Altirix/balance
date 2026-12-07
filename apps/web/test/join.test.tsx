@@ -306,11 +306,18 @@ describe('settings: this device', () => {
 });
 
 describe('landing', () => {
-  it('shows the value statement, privacy promise and link note', () => {
+  it('shows the headline, value statement, privacy points and link note', () => {
     renderAt('/');
     const t = en.screens.landing;
+    // The app bar names the app; the page heading says what it does, and is the only h1.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: en.app.name })).toBeNull();
+    expect(screen.getByRole('link', { name: en.app.name })).toHaveAttribute('href', '/');
     expect(screen.getByText(t.valueStatement)).toBeVisible();
-    expect(screen.getByText(t.privacyPromise)).toBeVisible();
+    const main = screen.getByRole('main');
+    const points = within(main).getAllByRole('listitem');
+    expect(points.map((p) => p.textContent)).toEqual([...t.points]);
     expect(screen.getByText(t.openLinkHint)).toBeVisible();
     expect(screen.getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
   });

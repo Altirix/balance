@@ -1,6 +1,7 @@
 import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import { divRound } from '../../money/rounding';
 import {
+  isRateWord,
   parseAmountWord,
   quantityWord,
   trailingAmount,
@@ -361,6 +362,38 @@ function leadingQuantity(words: readonly string[]): { quantity: number; from: nu
   return null;
 }
 
+/**
+ * The quantity and unit price columns at the end of a label (D4): `2 0.50` or `0.50 2`, after
+ * skipping a rate (`20%`) or code word, when their product is the line amount. Null otherwise.
+ */
+function tableColumns(
+  words: readonly string[],
+  line: number,
+  exponent: number,
+  locale: PreparedLocale,
+): { start: number; quantity: number; unit: number } | null {
+  const marks = locale.table.decimalMarks;
+  let end = words.length;
+  const last = words[end - 1] ?? '';
+  if (isRateWord(last) || (last.length === 1 && last >= 'A' && last <= 'Z')) end -= 1;
+  if (end < 3 || line <= 0) return null;
+  const a = words[end - 2] ?? '';
+  const b = words[end - 1] ?? '';
+  const forward = { q: quantityWord(a), u: parseAmountWord(b, exponent, marks) };
+  if (forward.q !== null && forward.u !== null && forward.u.minor * forward.q === line) {
+    if (!(exponent > 0 && !b.includes('.') && !b.includes(','))) {
+      return { start: end - 2, quantity: forward.q, unit: forward.u.minor };
+    }
+  }
+  const back = { u: parseAmountWord(a, exponent, marks), q: quantityWord(b) };
+  if (back.q !== null && back.u !== null && back.u.minor * back.q === line) {
+    if (!(exponent > 0 && !a.includes('.') && !a.includes(','))) {
+      return { start: end - 2, quantity: back.q, unit: back.u.minor };
+    }
+  }
+  return null;
+}
+
 /** Letters of the label that are not operators or flags. */
 function nameLetters(words: readonly string[]): number {
   let n = 0;
@@ -382,6 +415,19 @@ function itemShape(
   let name = words;
   let quantity = 1;
   let unit: number | null = null;
+  // D4: table columns, `Name 2 0.50 1.00` (quantity, unit price, line), maybe with a VAT rate
+  // or code column between: the quantity times the unit price must be the line. Checked first:
+  // the exact product is a stronger sign than a size such as `4x40` in the name.
+  const cols = tableColumns(words, amount.minor, exponent, locale);
+  if (cols !== null && nameLetters(words.slice(0, cols.start)) >= 2) {
+    return {
+      t: 'item',
+      name: itemName(words.slice(0, cols.start)),
+      quantity: cols.quantity,
+      unit: cols.unit,
+      amount,
+    };
+  }
   const tail = quantityTail(words, exponent, locale);
   if (tail !== null && nameLetters(words.slice(0, tail.start)) >= 2) {
     name = words.slice(0, tail.start);

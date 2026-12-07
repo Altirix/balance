@@ -1,18 +1,27 @@
 /**
- * Evaluation of receipt scan models (decision O10). A script for the operator, not part of
- * the normal test run. It sends every receipt image of a folder to the scan runtime in your
- * environment, once for each model, and prints a table of how many items, taxes, tips, and
- * totals each model got right.
+ * Evaluation of the server reader (D20, D35). A script for the operator, not part of the normal
+ * test run. It sends every receipt image of a folder to the Claude API provider, once for each
+ * model, and prints a table of how many items, taxes, tips, and totals each model got right.
  *
- *   set -a; . config/scan.env; set +a
- *   pnpm --filter @balance/eval eval -- --dir tests/fixtures/receipts/images --models qwen2.5vl:7b,gemma3:12b
+ *   ANTHROPIC_API_KEY=... pnpm --filter @balance/eval eval -- \
+ *     --dir tests/fixtures/receipts/images [--models claude-haiku-5-5,claude-sonnet-5-5]
  *
- * The image goes only to `SCAN_RUNTIME_URL`. The script has no other address and no default.
- * It was never run against a real model: the machine that wrote it has no GPU.
+ * The settings are those of the API (SCAN_PROVIDER=anthropic, read by `parseScanConfig`): the
+ * image goes only to the Claude API, with the same adapter, prompt, and output reader as the API.
+ * Running it sends the images to the provider, and it bills each one.
  */
-import { createOpenAiRuntime, parseScanConfig } from '@balance/api';
+import { createAnthropicRuntime, parseScanConfig, type AnthropicScanConfig } from '@balance/api';
 import { evaluateModel, loadCases } from './evaluate';
 import { formatTable, type ModelSummary } from './score';
+
+/** The keys passed on from the environment, as in claude-receipts.ts. */
+const PASSED_KEYS = [
+  'ANTHROPIC_API_KEY',
+  'SCAN_ANTHROPIC_MAX_TOKENS',
+  'SCAN_ANTHROPIC_TIMEOUT_SECONDS',
+  'SCAN_TIMEOUT_SECONDS',
+  'SCAN_RESPONSE_FORMAT',
+] as const;
 
 function option(args: readonly string[], name: string): string | undefined {
   const at = args.indexOf(name);
@@ -25,23 +34,15 @@ async function main(): Promise<void> {
   if (dir === undefined || args.includes('--help')) {
     console.log(
       'Usage: eval --dir <folder with receipt images and .expected.json files> [--models a,b]\n' +
-        'Reads SCAN_RUNTIME_URL, SCAN_MODEL, SCAN_API_KEY, SCAN_TIMEOUT_SECONDS, ' +
-        'SCAN_RESPONSE_FORMAT from the environment (config/scan.env).',
+        `Reads ${PASSED_KEYS.join(', ')} and SCAN_ANTHROPIC_MODEL from the environment ` +
+        '(config/api.env.example). Sends the images to the Claude API.',
     );
     process.exit(dir === undefined && !args.includes('--help') ? 1 : 0);
   }
-  const models = (option(args, '--models') ?? process.env.SCAN_MODEL ?? '')
+  const models = (option(args, '--models') ?? process.env.SCAN_ANTHROPIC_MODEL ?? '')
     .split(',')
     .map((m) => m.trim())
     .filter((m) => m !== '');
-  if (models.length === 0) {
-    console.error('Give a model: --models a,b or SCAN_MODEL in the environment.');
-    process.exit(1);
-  }
-  if (process.env.SCAN_RUNTIME_URL === undefined || process.env.SCAN_RUNTIME_URL.trim() === '') {
-    console.error('SCAN_RUNTIME_URL is not set. Load config/scan.env first.');
-    process.exit(1);
-  }
 
   const { cases, skipped } = loadCases(dir);
   for (const file of skipped) console.warn(`skipped ${file}: no readable image or expected file`);
@@ -51,22 +52,27 @@ async function main(): Promise<void> {
   }
 
   const summaries: ModelSummary[] = [];
-  for (const model of models) {
+  // No model given: the default model of the provider.
+  for (const model of models.length === 0 ? [undefined] : models) {
+    const env: Record<string, string> = { SCAN_PROVIDER: 'anthropic' };
+    for (const key of PASSED_KEYS) {
+      const value = process.env[key]?.trim();
+      if (value !== undefined && value !== '') env[key] = value;
+    }
+    if (model !== undefined) env.SCAN_ANTHROPIC_MODEL = model;
     const issues: string[] = [];
-    const env: Record<string, string | undefined> = { ...process.env, SCAN_MODEL: model };
-    const config = parseScanConfig((key) => {
-      const v = env[key]?.trim();
-      return v === undefined || v === '' ? undefined : v;
-    }, issues);
+    const config = parseScanConfig((key) => env[key], issues);
     if (config === null) {
       console.error(issues.join('\n'));
       process.exit(1);
     }
-    console.log(`\nModel ${model}: ${cases.length} receipts`);
+    console.log(`\nModel ${config.model}: ${cases.length} receipts`);
     summaries.push(
       await evaluateModel({
-        model,
-        runtime: createOpenAiRuntime({ config }),
+        model: config.model,
+        runtime: createAnthropicRuntime({
+          config: config as AnthropicScanConfig,
+        }),
         cases,
         timeoutMs: config.timeoutMs,
         onReceipt: (o) =>

@@ -496,7 +496,15 @@ describe('R9 sum check and tax', () => {
 
   it('warns when the total is missing or there are no items', () => {
     expect(codes(parse(['Pasta 10.00']))).toEqual(['total_missing']);
-    expect(codes(parse(['Total 10.00']))).toEqual(['no_items', 'total_mismatch']);
+    expect(codes(parse(['Thank you']))).toEqual(['no_items', 'total_missing']);
+  });
+
+  it('D5: a receipt with a total and no item lines is one line of its total', () => {
+    const r = parse(['Total 10.00']);
+    expect(r.draft.items).toEqual([
+      { name: 'Total', quantity: 1, unit_minor: null, line_minor: 1000 },
+    ]);
+    expect(codes(r)).toEqual([]);
   });
 
   it('warns when a printed currency code differs', () => {

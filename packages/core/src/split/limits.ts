@@ -1,4 +1,4 @@
-import { BASIS_POINTS_TOTAL, MAX_WEIGHT_THOUSANDTHS } from '@balance/schema';
+import { BASIS_POINTS_TOTAL, MAX_WEIGHT_THOUSANDTHS, type ServiceSplit } from '@balance/schema';
 
 /** Basis points that percent inputs must sum to: 100% (section 2.2). */
 export const SPLIT_PERCENT_TOTAL_BP = BASIS_POINTS_TOTAL;
@@ -17,3 +17,8 @@ export const SPLIT_MIN_PAYERS = 1;
 
 /** Largest assignment weight of one item assignee (section 3.2, schema `ItemAssignee`). */
 export const SPLIT_ITEM_WEIGHT_MAX = MAX_WEIGHT_THOUSANDTHS;
+
+/** Service split of an item split whose `service_split` is absent: in proportion (section 3.16). */
+export const SPLIT_SERVICE_DEFAULT: Readonly<ServiceSplit> = Object.freeze({
+  mode: 'proportional',
+});

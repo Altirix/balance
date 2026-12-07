@@ -244,7 +244,6 @@ button.activity-entry__toggle {
   margin-top: var(--space-4);
 }
 
-.activity-empty,
 .activity-deleted__note {
   color: var(--color-text-muted);
 }

@@ -127,11 +127,11 @@ test('photos over the limit of the server are named, never dropped in silence', 
   setScan,
   scanCalls,
 }) => {
-  await setScan({ on: true, answer: MODEL_ANSWER, provider: 'ollama', maxPhotos: 2 });
+  await setScan({ on: true, answer: MODEL_ANSWER, provider: 'example', maxPhotos: 2 });
   const { a } = await startFlat(newDevice, watch);
   await openScan(a.page);
   await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
-  // The local provider keeps its own words: no third party.
+  // Another provider keeps the generic words: no third party is named.
   await expect(a.page.getByTestId('scan-privacy')).not.toContainText('Anthropic');
   await a.page.getByTestId('scan-file-input').setInputFiles([SHOP, DINER, CAFE]);
   await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();

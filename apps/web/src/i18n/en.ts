@@ -88,14 +88,14 @@ export const en = {
     ready: 'A new version is ready.',
     apply: 'Update now',
     later: 'Later',
-    offlineReady: 'Balance works offline.',
+    offlineReady: 'Ready to use offline.',
     dismiss: 'Dismiss',
   },
   screens: {
     landing: {
-      title: 'Balance',
-      valueStatement: 'Split bills with friends and see who owes whom.',
-      privacyPromise: 'No account, no email, no ads, no tracking.',
+      title: 'Split bills with friends and see who owes whom',
+      valueStatement: 'Add what each person paid. See the fewest payments that settle up.',
+      points: ['No account', 'No email', 'No ads', 'No tracking', 'Works offline'],
       create: 'Create group',
       openGroup: (group: string) => `Open ${group}`,
       openLinkHint: 'Have a group link? Open it in this browser. The link opens the group.',
@@ -144,6 +144,7 @@ export const en = {
       shareContinue: 'Continue to group',
     },
     join: {
+      loadingTitle: 'Open a group',
       loading: 'Opening the group',
       invalidTitle: 'This link does not work',
       invalidBody: 'The link is wrong or no longer active. Ask a member to send the link again.',

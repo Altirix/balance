@@ -1,23 +1,12 @@
-import {
-  OCR_BASE_PATH,
-  OCR_CACHE_NAME,
-  OCR_CACHE_PREFIX,
-  OCR_FILES,
-  type OcrAssetFile,
-  type OcrCoreKind,
-} from './constants';
-import { PADDLE_BASE_PATH, PADDLE_CACHE_NAME, PADDLE_FILES } from './paddle-constants';
+import { OCR_CACHE_PREFIX, type OcrAssetFile } from './constants';
 
 /*
- * The reader files (D33): where they are, whether this device has them, and the first download
- * with progress. There are two readers, each with its own set of files and its own cache:
- * Tesseract (`/ocr/<version>/`) and PaddleOCR (`/ocr/<paddle version>/`). They are fetched from
- * the app's own origin, checked against their pinned SHA-256, put in Cache Storage, and served
- * from there later (also by the service worker, which has a `CacheFirst` route for each folder).
+ * The files of a device reader (D33): whether this device has them, and the first download with
+ * progress. Each reader has its own set of files and its own cache (`OcrReader.files`). They are
+ * fetched from the app's own origin, checked against their pinned SHA-256, put in Cache Storage,
+ * and served from there later (also by the service worker, which has a `CacheFirst` route for the
+ * folder of each reader).
  */
-
-/** The caches of the current reader versions. Any other cache with the prefix is old. */
-export const READER_CACHE_NAMES: readonly string[] = [OCR_CACHE_NAME, PADDLE_CACHE_NAME];
 
 /** One reader's files: their URLs and pins, and the cache they go in. */
 export interface ReaderFileSet {
@@ -30,59 +19,13 @@ export function fileSetBytes(set: ReaderFileSet): number {
   return set.files.reduce((n, f) => n + f.pin.bytes, 0);
 }
 
-/** URLs of the PaddleOCR reader files, on the page origin. */
-export interface PaddleUrls {
-  runtime: string;
-  wasm: string;
-  detector: string;
-  recogniser: string;
-}
-
-export function paddleUrls(origin: string): PaddleUrls {
-  const at = (file: string): string => new URL(`${PADDLE_BASE_PATH}/${file}`, origin).href;
-  return {
-    runtime: at(PADDLE_FILES.runtime.file),
-    wasm: at(PADDLE_FILES.wasm.file),
-    detector: at(PADDLE_FILES.detector.file),
-    recogniser: at(PADDLE_FILES.recogniser.file),
-  };
-}
-
-/** The PaddleOCR file set. */
-export function paddleFileSet(origin: string): ReaderFileSet {
-  const urls = paddleUrls(origin);
-  return {
-    cacheName: PADDLE_CACHE_NAME,
-    files: [
-      { url: urls.runtime, pin: PADDLE_FILES.runtime },
-      { url: urls.wasm, pin: PADDLE_FILES.wasm },
-      { url: urls.detector, pin: PADDLE_FILES.detector },
-      { url: urls.recogniser, pin: PADDLE_FILES.recogniser },
-    ],
-  };
-}
-
-/** The Tesseract file set for a device with or without SIMD. */
-export function tesseractFileSet(origin: string, simd: boolean = supportsSimd()): ReaderFileSet {
-  const urls = readerUrls(origin, simd);
-  return {
-    cacheName: OCR_CACHE_NAME,
-    files: [
-      { url: urls.loader, pin: OCR_FILES.loader },
-      { url: urls.worker, pin: OCR_FILES.worker },
-      { url: urls.core, pin: OCR_FILES[urls.coreKind] },
-      { url: urls.data, pin: OCR_FILES.data },
-    ],
-  };
-}
-
 /** WebAssembly module that only validates when the device runs SIMD. */
 const SIMD_PROBE = new Uint8Array([
   0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15,
   253, 98, 11,
 ]);
 
-/** True when this device runs WebAssembly SIMD (the faster core). */
+/** True when this device runs WebAssembly SIMD. */
 export function supportsSimd(): boolean {
   try {
     return typeof WebAssembly === 'object' && WebAssembly.validate(SIMD_PROBE);
@@ -91,48 +34,11 @@ export function supportsSimd(): boolean {
   }
 }
 
-/** Absolute URLs of the files that this device needs. */
-export interface ReaderUrls {
-  loader: string;
-  worker: string;
-  core: string;
-  /** The folder of the language data (no trailing slash). */
-  langPath: string;
-  data: string;
-  /** Every file to cache. */
-  all: string[];
-  coreKind: OcrCoreKind;
-}
-
-export function readerUrls(origin: string, simd: boolean = supportsSimd()): ReaderUrls {
-  const at = (file: string): string => new URL(`${OCR_BASE_PATH}/${file}`, origin).href;
-  const coreKind: OcrCoreKind = simd ? 'coreSimd' : 'corePlain';
-  const urls = {
-    loader: at(OCR_FILES.loader.file),
-    worker: at(OCR_FILES.worker.file),
-    core: at(OCR_FILES[coreKind].file),
-    langPath: new URL(OCR_BASE_PATH, origin).href,
-    data: at(OCR_FILES.data.file),
-  };
-  return { ...urls, all: [urls.loader, urls.worker, urls.core, urls.data], coreKind };
-}
-
-/** Bytes of the first download for a device with this core. */
-export function readerBytes(coreKind: OcrCoreKind): number {
-  return (
-    OCR_FILES.loader.bytes +
-    OCR_FILES.worker.bytes +
-    OCR_FILES[coreKind].bytes +
-    OCR_FILES.data.bytes
-  );
-}
-
 /** Seams for Cache Storage, `fetch`, and the page origin. Production defaults. */
 export interface ReaderDeps {
   caches?: CacheStorage | undefined;
   fetch?: typeof fetch;
   origin?: string;
-  simd?: boolean;
 }
 
 function cachesOf(deps: ReaderDeps): CacheStorage | undefined {
@@ -153,19 +59,13 @@ export async function isFileSetCached(set: ReaderFileSet, deps: ReaderDeps = {})
   }
 }
 
-/** True when every Tesseract file is in the cache. */
-export function isReaderCached(deps: ReaderDeps = {}): Promise<boolean> {
-  return isFileSetCached(tesseractFileSet(deps.origin ?? location.origin, deps.simd), deps);
-}
-
-/** Removes the caches of other reader versions (both readers' current caches stay). */
-export async function pruneReaderCaches(deps: ReaderDeps = {}): Promise<void> {
+/** Removes the reader caches other than `keep` (old versions, or a reader no longer used). */
+export async function pruneReaderCaches(keep: string, deps: ReaderDeps = {}): Promise<void> {
   const storage = cachesOf(deps);
   if (storage === undefined) return;
   try {
     for (const name of await storage.keys()) {
-      if (name.startsWith(OCR_CACHE_PREFIX) && !READER_CACHE_NAMES.includes(name))
-        await storage.delete(name);
+      if (name.startsWith(OCR_CACHE_PREFIX) && name !== keep) await storage.delete(name);
     }
   } catch {
     // An old cache that stays is only wasted space.
@@ -219,15 +119,6 @@ async function readBody(
 export interface DownloadOptions {
   signal?: AbortSignal;
   onProgress?: (share: number) => void;
-}
-
-/** Gets the Tesseract files that are not in the cache yet (see `downloadFileSet`). */
-export function downloadReader(options: DownloadOptions, deps: ReaderDeps = {}): Promise<void> {
-  return downloadFileSet(
-    tesseractFileSet(deps.origin ?? location.origin, deps.simd),
-    options,
-    deps,
-  );
 }
 
 /**
@@ -297,5 +188,5 @@ export async function downloadFileSet(
       }
     }
   }
-  await pruneReaderCaches(deps);
+  await pruneReaderCaches(set.cacheName, deps);
 }

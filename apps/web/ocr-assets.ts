@@ -5,12 +5,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import {
-  OCR_BASE_PATH,
-  OCR_CONTENT_TYPES,
-  OCR_FILES,
-  OCR_VERSION,
-} from './src/features/scan/ocr/constants.ts';
-import {
   PADDLE_BASE_PATH,
   PADDLE_CONTENT_TYPES,
   PADDLE_FILES,
@@ -19,44 +13,14 @@ import {
 } from './src/features/scan/ocr/paddle-constants.ts';
 
 /*
- * Serves and emits the files of the on-device readers (D33) from the app's own origin: in the
- * build under `ocr/<version>/` (Tesseract) and `ocr/<paddle version>/` (ONNX Runtime Web and the
- * PP-OCRv4 models), in `vite dev` from the same URLs. Nothing is read from a CDN. The files are
+ * Serves and emits the files of the device readers (D33) from the app's own origin: in the build
+ * under `ocr/<reader version>/` (for PaddleOCR: ONNX Runtime Web and the PP-OCRv4 models), in
+ * `vite dev` from the same URLs. A new reader adds its files to `READER_SOURCES`. Nothing is read from a CDN. The files are
  * not imported by the app, so they are not in the main bundle and not in the service worker
  * precache (`pwa.config.ts` ignores `ocr/**`).
  */
 
 const require = createRequire(import.meta.url);
-
-/** Absolute paths of the source files in node_modules, by the name they get in the folder. */
-export function ocrSourceFiles(): Record<string, string> {
-  const tesseractDir = dirname(require.resolve('tesseract.js/package.json'));
-  const version = (
-    JSON.parse(readFileSync(join(tesseractDir, 'package.json'), 'utf8')) as {
-      version: string;
-    }
-  ).version;
-  if (version !== OCR_VERSION) {
-    throw new Error(
-      `tesseract.js is ${version} but OCR_VERSION is ${OCR_VERSION}. Change the constant and the sizes in constants.ts.`,
-    );
-  }
-  const coreDir = dirname(
-    createRequire(join(tesseractDir, 'package.json')).resolve('tesseract.js-core/package.json'),
-  );
-  const dataDir = dirname(
-    require.resolve('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'),
-  );
-  const sources = {
-    [OCR_FILES.loader.file]: join(tesseractDir, 'dist', 'tesseract.esm.min.js'),
-    [OCR_FILES.worker.file]: join(tesseractDir, 'dist', 'worker.min.js'),
-    [OCR_FILES.coreSimd.file]: join(coreDir, OCR_FILES.coreSimd.file),
-    [OCR_FILES.corePlain.file]: join(coreDir, OCR_FILES.corePlain.file),
-    [OCR_FILES.data.file]: join(dataDir, OCR_FILES.data.file),
-  };
-  checkPins(sources, Object.values(OCR_FILES));
-  return sources;
-}
 
 function checkPins(sources: Record<string, string>, files: readonly OcrPinned[]): void {
   // The build stops when a file is not the pinned one (a package update or a tampered install).
@@ -121,19 +85,30 @@ function packageDir(name: string): string {
   }
 }
 
-function contentType(name: string): string {
-  const dot = name.lastIndexOf('.');
-  const ext = name.slice(dot);
-  return OCR_CONTENT_TYPES[ext] ?? PADDLE_CONTENT_TYPES[ext] ?? 'application/octet-stream';
+/** The files of each reader: its folder, its sources by name, and the content types. */
+interface ReaderSources {
+  basePath: string;
+  sources: () => Record<string, string>;
+  contentTypes: Readonly<Record<string, string>>;
 }
 
-/** Every reader file by its path under the site root (no leading slash). */
-function allSources(): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [name, source] of Object.entries(ocrSourceFiles()))
-    out[`${OCR_BASE_PATH.slice(1)}/${name}`] = source;
-  for (const [name, source] of Object.entries(paddleSourceFiles()))
-    out[`${PADDLE_BASE_PATH.slice(1)}/${name}`] = source;
+/** The readers whose files the build serves. One entry for each reader of `readers.ts`. */
+const READER_SOURCES: readonly ReaderSources[] = [
+  { basePath: PADDLE_BASE_PATH, sources: paddleSourceFiles, contentTypes: PADDLE_CONTENT_TYPES },
+];
+
+/** Every reader file by its path under the site root (no leading slash), with its type. */
+function allSources(): Record<string, { source: string; type: string }> {
+  const out: Record<string, { source: string; type: string }> = {};
+  for (const reader of READER_SOURCES) {
+    for (const [name, source] of Object.entries(reader.sources())) {
+      const ext = name.slice(name.lastIndexOf('.'));
+      out[`${reader.basePath.slice(1)}/${name}`] = {
+        source,
+        type: reader.contentTypes[ext] ?? 'application/octet-stream',
+      };
+    }
+  }
   return out;
 }
 
@@ -144,15 +119,15 @@ export function ocrAssets(): Plugin {
       const sources = allSources();
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0] ?? '';
-        const source = sources[path.slice(1)];
-        if (source === undefined) return next();
-        res.setHeader('Content-Type', contentType(source));
-        res.end(readFileSync(source));
+        const file = sources[path.slice(1)];
+        if (file === undefined) return next();
+        res.setHeader('Content-Type', file.type);
+        res.end(readFileSync(file.source));
       });
     },
     generateBundle() {
-      for (const [fileName, source] of Object.entries(allSources())) {
-        this.emitFile({ type: 'asset', fileName, source: readFileSync(source) });
+      for (const [fileName, file] of Object.entries(allSources())) {
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(file.source) });
       }
     },
   };

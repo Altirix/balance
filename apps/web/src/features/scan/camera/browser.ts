@@ -6,7 +6,13 @@ import {
   STILL_JPEG_QUALITY,
 } from './config';
 import { canvasBlob, releaseCanvas } from '../canvas';
-import { CameraError, type CameraSession, type CameraSource } from './source';
+import {
+  CameraError,
+  type CameraSession,
+  type CameraSource,
+  type HeldFrame,
+  type StreamSettings,
+} from './source';
 
 /*
  * The camera of the browser (02 Architecture 13.3): `getUserMedia` with the back camera at the
@@ -23,10 +29,51 @@ interface ImageCaptureLike {
 }
 type ImageCaptureConstructor = new (track: MediaStreamTrack) => ImageCaptureLike;
 
-/** Capabilities that the DOM types do not list. */
+/** Capabilities and settings that the DOM types do not list. */
 interface ExtraCapabilities {
   torch?: boolean;
   focusMode?: string[];
+  exposureTime?: unknown;
+}
+interface ExtraSettings {
+  focusMode?: string;
+}
+
+/** The part of `requestVideoFrameCallback` used here (not in every browser). */
+interface FrameCallbackVideo {
+  requestVideoFrameCallback?(callback: () => void): number;
+  cancelVideoFrameCallback?(handle: number): void;
+}
+
+/** A held picture: an `ImageBitmap` where the browser makes one from video, else a canvas. */
+function heldFrame(source: ImageBitmap | HTMLCanvasElement): HeldFrame {
+  let closed = false;
+  const draw = async (width: number, quality: number): Promise<Blob | null> => {
+    if (closed) return null;
+    const c = document.createElement('canvas');
+    try {
+      c.width = Math.max(1, Math.min(width, source.width));
+      c.height = Math.max(1, Math.round((c.width * source.height) / source.width));
+      c.getContext('2d')?.drawImage(source, 0, 0, c.width, c.height);
+      return await toBlob(c, quality);
+    } finally {
+      releaseCanvas(c);
+    }
+  };
+  return {
+    async still() {
+      const blob = await draw(source.width, STILL_JPEG_QUALITY);
+      if (blob === null) throw new CameraError('failed', 'no still');
+      return blob;
+    },
+    preview: (width) => draw(width, PREVIEW_JPEG_QUALITY),
+    close() {
+      if (closed) return;
+      closed = true;
+      if (source instanceof HTMLCanvasElement) releaseCanvas(source);
+      else source.close();
+    },
+  };
 }
 
 function constraints(): MediaStreamConstraints[] {
@@ -182,6 +229,62 @@ function session(stream: MediaStream): CameraSession {
       } finally {
         releaseCanvas(c);
       }
+    },
+    async holdFrame() {
+      const v = ready();
+      if (v === null) return null;
+      if (typeof createImageBitmap === 'function') {
+        try {
+          return heldFrame(await createImageBitmap(v));
+        } catch {
+          // Some browsers make no bitmap of a video: a canvas copy instead.
+        }
+      }
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      const ctx = c.getContext('2d');
+      if (ctx === null) {
+        releaseCanvas(c);
+        return null;
+      }
+      ctx.drawImage(v, 0, 0);
+      return heldFrame(c);
+    },
+    onFrame(callback, fallbackMs) {
+      const v = video as (HTMLVideoElement & FrameCallbackVideo) | null;
+      if (!stopped && v !== null && typeof v.requestVideoFrameCallback === 'function') {
+        let done = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const cancel = () => {
+          if (done) return;
+          done = true;
+          if (timer !== null) clearTimeout(timer);
+          v.cancelVideoFrameCallback?.(handle);
+        };
+        const once = () => {
+          if (done) return;
+          cancel();
+          callback();
+        };
+        const handle = v.requestVideoFrameCallback(once);
+        // A video that has no new frame (a paused stream) still gets a look now and then.
+        timer = setTimeout(once, fallbackMs * 4);
+        return cancel;
+      }
+      const timer = setTimeout(callback, fallbackMs);
+      return () => clearTimeout(timer);
+    },
+    settings(): StreamSettings {
+      const s = track?.getSettings?.() as (MediaTrackSettings & ExtraSettings) | undefined;
+      const v = video as (HTMLVideoElement & FrameCallbackVideo) | null;
+      return {
+        width: video?.videoWidth || s?.width || 0,
+        height: video?.videoHeight || s?.height || 0,
+        focus: s?.focusMode ?? null,
+        exposure: caps.exposureTime !== undefined,
+        frameCallback: typeof v?.requestVideoFrameCallback === 'function',
+      };
     },
     torch: caps.torch === true,
     async setTorch(on) {

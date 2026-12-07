@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import type { ReceiptAssignView } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { extraRows } from '../../features/receipt-assign/extras';
+import { extraRows, serviceRow } from '../../features/receipt-assign/extras';
 import { useAssignController } from '../../features/receipt-assign/controller';
 import {
   assignMembers,
@@ -22,6 +22,7 @@ import { LineRow } from './LineRow';
 import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
+import { UpLink } from '../../components/UpLink';
 
 /** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */
 const EDIT_TYPES: ReadonlySet<string> = new Set([
@@ -252,7 +253,7 @@ function AssignScreen(props: {
         ))}
       </ul>
 
-      <Extras inputs={inputs} view={view} currency={currency} />
+      <Extras inputs={inputs} view={view} currency={currency} nameOf={nameOf} />
 
       <Totals view={view} currency={currency} nameOf={nameOf} listed={listed} />
 
@@ -309,23 +310,36 @@ function AssignScreen(props: {
         >
           {s.splitRestShort}
         </button>
-        <Link className="button assign-bar__done" to={`/expenses/${expenseId}`}>
+        <UpLink className="button assign-bar__done" to={`/expenses/${expenseId}`}>
           {s.done}
-        </Link>
+        </UpLink>
       </div>
     </section>
   );
 }
 
-/** Discount, tax, service, and tip of the receipt. They are shared in proportion to the items. */
-function Extras(props: { inputs: ItemInputs; view: ReceiptAssignView; currency: string }) {
+/**
+ * Discount, tax, service, and tip of the receipt. They are shared in proportion to the items,
+ * except a service charge with its own rule (04 Algorithms 3.16), which its row names. The rule
+ * is changed on the expense form: an edit here would replace taps that other phones made.
+ */
+function Extras(props: {
+  inputs: ItemInputs;
+  view: ReceiptAssignView;
+  currency: string;
+  nameOf: (memberId: string) => string;
+}) {
   const { inputs, view, currency } = props;
   const s = t.receipt.assign;
-  const rows = extraRows(inputs, currency, s, view.taxGroups);
+  const service = serviceRow(inputs, s.service, t.expenses.serviceSplit, props.nameOf);
+  const hasService = (inputs.service ?? 0) > 0;
+  const rows = extraRows(inputs, currency, { ...s, service: service.label }, view.taxGroups);
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="assign-extras-title" className="assign-extras">
-      <h2 id="assign-extras-title">{s.extrasHeading}</h2>
+      <h2 id="assign-extras-title">
+        {hasService && service.ownRule ? s.extrasHeadingFee : s.extrasHeading}
+      </h2>
       <ul className="assign-extras__list">
         {rows.map((r) => (
           <li key={r.label} className="assign-extras__row">
@@ -334,6 +348,7 @@ function Extras(props: { inputs: ItemInputs; view: ReceiptAssignView; currency: 
           </li>
         ))}
       </ul>
+      {hasService ? <p className="field__hint">{s.feeHint}</p> : null}
     </section>
   );
 }

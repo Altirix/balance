@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
-import { Link } from 'react-router-dom';
 import { useGroupSession } from '../group/session';
 import { t } from '../i18n';
+import { PageHeader } from '../components/PageHeader';
+import { ChildLink } from '../components/ChildLink';
 import {
   BookmarkIcon,
   ChevronRightIcon,
@@ -55,7 +56,7 @@ export function More() {
 
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">{m.title}</h1>
+      <PageHeader title={m.title} />
       {groupName === null ? null : <p className="more__group-name">{groupName}</p>}
       {SECTIONS.map((section) => (
         <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>
@@ -65,11 +66,13 @@ export function More() {
           <ul className="more__list">
             {section.rows.map(({ to, label, Icon }) => (
               <li key={to}>
-                <Link to={to} className="more__row">
+                {/* Back on each of these returns to More, also where its fixed parent is
+                    another screen (Export and the import live under Settings). */}
+                <ChildLink to={to} className="more__row">
                   <Icon className="icon more__row-icon" />
                   <span className="more__row-label">{label}</span>
                   <ChevronRightIcon className="icon more__row-chevron" />
-                </Link>
+                </ChildLink>
               </li>
             ))}
           </ul>

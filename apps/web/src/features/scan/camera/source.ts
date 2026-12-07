@@ -25,6 +25,29 @@ export class CameraError extends Error {
   }
 }
 
+/** A copy of the live picture at full size, held until it is closed. */
+export interface HeldFrame {
+  /** The picture as a JPEG at full size. Rejects when it cannot make one. */
+  still(): Promise<Blob>;
+  /** A small picture `width` pixels wide, for the strip and the joined preview, or null. */
+  preview(width: number): Promise<Blob | null>;
+  /** Lets the picture memory go. Safe to call twice. */
+  close(): void;
+}
+
+/** What the camera gives, as it reports it: the stream size and the features it has. */
+export interface StreamSettings {
+  /** Pixels across and down of the live picture (0 before the first picture). */
+  readonly width: number;
+  readonly height: number;
+  /** The focus mode in use, or null when the camera does not say. */
+  readonly focus: string | null;
+  /** True when the camera lets the exposure time be read or set. */
+  readonly exposure: boolean;
+  /** True when the browser calls back on each new video frame (`requestVideoFrameCallback`). */
+  readonly frameCallback: boolean;
+}
+
 /** An open camera. Every method is safe to call after `stop`: it does nothing then. */
 export interface CameraSession {
   /** Shows the live picture in this video element (and reads the pictures from it). */
@@ -37,6 +60,14 @@ export interface CameraSession {
   takeStill(): Promise<Blob>;
   /** A small picture of the live view `width` pixels wide, for the preview, or null. */
   takePreview(width: number): Promise<Blob | null>;
+  /** A copy of the live picture at full size, or null while there is none. Cheap: no encoding. */
+  holdFrame(): Promise<HeldFrame | null>;
+  /**
+   * Calls `callback` once, on the next new video frame where the browser says when one comes,
+   * else after `fallbackMs`. Returns a function that cancels it.
+   */
+  onFrame(callback: () => void, fallbackMs: number): () => void;
+  settings(): StreamSettings;
   /** True when the camera has a light that can stay on. */
   readonly torch: boolean;
   setTorch(on: boolean): Promise<void>;

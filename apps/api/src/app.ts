@@ -58,8 +58,8 @@ export interface AppDeps {
   streamHub?: StreamHub;
   /**
    * Receipt scan (D20). Left out: the scan is off, the scan routes answer 404, and
-   * `GET /v1/scan/status` says `enabled: false`. `main.ts` sets it only when `SCAN_RUNTIME_URL`
-   * is set. The caller closes it on shutdown.
+   * `GET /v1/scan/status` says `enabled: false`. `main.ts` sets it only when `SCAN_PROVIDER` is
+   * set. The caller closes it on shutdown.
    */
   scan?: ScanService;
 }

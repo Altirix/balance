@@ -12,6 +12,10 @@ interface ItemInputs {
   readonly tax_included: boolean;
   readonly tax_groups?: readonly { readonly code: string; readonly amount: number }[] | undefined;
   readonly service?: number | undefined;
+  readonly service_split?:
+    | { readonly mode: 'proportional' | 'equal' }
+    | { readonly mode: 'member'; readonly member_id: string }
+    | undefined;
   readonly tip: number;
 }
 
@@ -89,6 +93,26 @@ function spread(amount: number, ids: readonly string[], weights: readonly number
   return allocate(amount, ids, weights);
 }
 
+/**
+ * The service charge of each member (04 Algorithms 3.16, I26), written out plainly. In proportion
+ * to the subtotals when the rule is absent or `proportional`. `equal`: one part for each member
+ * with a weight above 0 on some line. `member`: all of it to that member.
+ */
+function serviceOf(inputs: ItemInputs, ids: readonly string[], s: readonly number[]): number[] {
+  const service = inputs.service ?? 0;
+  const rule = inputs.service_split;
+  if (rule === undefined || rule.mode === 'proportional') return spread(service, ids, s);
+  if (rule.mode === 'member') return ids.map((id) => (id === rule.member_id ? service : 0));
+  const eaters = new Set(
+    inputs.items.flatMap((l) => l.assignees.filter((a) => a.weight > 0).map((a) => a.member_id)),
+  );
+  return spread(
+    service,
+    ids,
+    ids.map((id) => (eaters.has(id) ? 1 : 0)),
+  );
+}
+
 /** Result of `referenceReceipt`. */
 export interface ReferenceReceipt {
   /** Open receipt (I21): a line with no member, or a member below 0. */
@@ -100,7 +124,7 @@ export interface ReferenceReceipt {
 /**
  * The shares of an item split whose tax rules hold: each line by its weights, the tax of a line
  * with a code by the same weights, then discount, untyped tax (over lines with no code, or all
- * lines when those carry no value), service, and tip over the subtotals.
+ * lines when those carry no value), and tip over the subtotals, and the service by its rule.
  */
 export function referenceReceipt(inputs: ItemInputs): ReferenceReceipt {
   const taxes = lineTaxes(inputs);
@@ -122,6 +146,8 @@ export function referenceReceipt(inputs: ItemInputs): ReferenceReceipt {
       coded.set(id, (coded.get(id) ?? 0) + (taxParts[k] ?? 0));
     });
   }
+  const payer = inputs.service_split?.mode === 'member' ? inputs.service_split.member_id : null;
+  if (payer !== null && (inputs.service ?? 0) > 0 && !subtotal.has(payer)) subtotal.set(payer, 0);
   const ids = [...subtotal.keys()].sort(byId);
   const s = ids.map((id) => subtotal.get(id) ?? 0);
   if (s.some((v) => v < 0)) return { open: true, shares: [] };
@@ -129,7 +155,7 @@ export function referenceReceipt(inputs: ItemInputs): ReferenceReceipt {
   const u = ids.map((id) => Math.max(untyped.get(id) ?? 0, 0));
   const discount = spread(-inputs.discount, ids, s);
   const rest = spread(inputs.tax - groupSum, ids, u.some((w) => w > 0) ? u : s);
-  const service = spread(inputs.service ?? 0, ids, s);
+  const service = serviceOf(inputs, ids, s);
   const tip = spread(inputs.tip, ids, s);
   const shares = ids.map((member_id, k) => {
     const tax = inputs.tax_included ? 0 : (coded.get(member_id) ?? 0) + (rest[k] ?? 0);

@@ -4,7 +4,12 @@ import { computeShares } from '../../../../src/split/compute';
 import { SplitError } from '../../../../src/split/errors';
 import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
-import { expenseMemberIds, isOpenReceipt, validateExpenseInvariants } from '../invariants';
+import {
+  expenseMemberIds,
+  isOpenReceipt,
+  splitMemberIds,
+  validateExpenseInvariants,
+} from '../invariants';
 import { referenceReceipt } from '../item-split';
 import { createdMeta, putRecord, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ExpenseRecord, ProjectionState } from '../state';
@@ -130,9 +135,7 @@ function assignItems(
   } else {
     try {
       // `computeShares` only tells whether the split is valid; the amounts are the reference's.
-      computeShares(data.amount, split, {
-        memberIds: items.flatMap((l) => l.assignees.map((a) => a.member_id)),
-      });
+      computeShares(data.amount, split, { memberIds: splitMemberIds(split) });
       const lines = referenceReceipt(split.inputs).shares;
       shares = allocateBaseLines(data.amount, data.base_amount, lines) as typeof data.shares;
     } catch (error) {

@@ -9,6 +9,7 @@ import {
   scanBuiltOutput,
   disallowedCspSources,
   fieldWords,
+  fileMatches,
   matchesDeniedName,
   paymentHostsIn,
   scanManifests,
@@ -35,7 +36,7 @@ describe('privacy guard: no analytics, ads, tracking, or error reporting depende
     const config = await privacyConfig();
     const lock = await readFile(resolve(REPO_ROOT, 'pnpm-lock.yaml'), 'utf8');
     expect(lockfilePackageNames(lock).length).toBeGreaterThan(300);
-    expect(lockfilePackageNames(lock)).toContain('tesseract.js');
+    expect(lockfilePackageNames(lock)).toContain('onnxruntime-web');
     expect(deniedLockfilePackages(lock, config.denyDependencies)).toEqual([]);
   });
 
@@ -151,17 +152,12 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
     expect(filesScanned).toBeGreaterThan(5);
   });
 
-  it('names the three dead jsdelivr defaults by file, and allows no jsdelivr host elsewhere', async () => {
+  it('allows no jsdelivr host anywhere in the built app', async () => {
     const { builtOutputScan } = await privacyConfig();
     const allowed = builtOutputScan?.allowedPrefixes ?? [];
-    const cdn = allowed.filter((a) => a.prefix.includes('jsdelivr'));
-    expect(cdn).toHaveLength(3);
-    for (const a of cdn) expect(a.onlyIn?.every((f) => f.includes('/ocr/'))).toBe(true);
-    const text = "x='https://cdn.jsdelivr.net/npm/tesseract.js@v7/dist/worker.min.js'";
-    expect(
-      scanOrigins(text, 'apps/web/dist/ocr/7.0.0/engine.js', allowed).map((f) => f.url),
-    ).toEqual([]);
-    expect(scanOrigins(text, 'apps/web/dist/assets/index.js', allowed)).toHaveLength(1);
+    expect(allowed.filter((a) => a.prefix.includes('jsdelivr'))).toEqual([]);
+    const text = "x='https://cdn.jsdelivr.net/npm/some-reader@v1/dist/worker.min.js'";
+    expect(scanOrigins(text, 'apps/web/dist/ocr/some-reader/engine.js', allowed)).toHaveLength(1);
   });
 
   it('names the one link text of the ONNX Runtime file by file, and allows it nowhere else', async () => {
@@ -174,6 +170,24 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
     const file = ort[0]?.onlyIn?.[0] ?? '';
     expect(scanOrigins(text, file, allowed)).toEqual([]);
     expect(scanOrigins(text, 'apps/web/dist/assets/paddle.worker.js', allowed)).toHaveLength(1);
+  });
+
+  it('allows the namespace names of the PDF library in its two built files only', async () => {
+    const { builtOutputScan } = await privacyConfig();
+    const allowed = builtOutputScan?.allowedPrefixes ?? [];
+    const text = "n='http://www.xfa.org/schema/xfa-data/';b=new URL(e,'https://foo.bar')";
+    expect(scanOrigins(text, 'apps/web/dist/assets/pdf.worker-D1ZGPCaH.js', allowed)).toHaveLength(
+      1,
+    );
+    expect(scanOrigins(text, 'apps/web/dist/assets/pdfjs-B6WRkujM.js', allowed)).toHaveLength(1);
+    expect(scanOrigins(text, 'apps/web/dist/assets/index-B6WRkujM.js', allowed)).toHaveLength(2);
+    // A `*` never crosses a folder, and an exact entry allows no longer address.
+    expect(
+      fileMatches('apps/web/dist/assets/pdfjs-*.js', 'apps/web/dist/assets/pdfjs-a/b.js'),
+    ).toBe(false);
+    expect(
+      scanOrigins("u='https://foo.bar.example/x'", 'apps/web/dist/assets/pdfjs-x.js', allowed),
+    ).toHaveLength(1);
   });
 
   it('flags ws and wss addresses, a protocol relative host, and a scheme joined to a host', () => {

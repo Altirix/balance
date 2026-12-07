@@ -21,6 +21,7 @@ import {
   dbSchema,
   MIGRATIONS_FOLDER,
   parseLimits,
+  readerFromAnswers,
   SCAN_MAX_PHOTOS,
   ScanRuntimeError,
   streamSettings,
@@ -37,12 +38,12 @@ import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
 import { readCaddyHeaders } from './security-headers.ts';
 import { startStaticServer } from './static-server.ts';
 
-/** A model answer with no receipt in it: what the fake runtime says until a test sets another. */
+/** A model answer with no receipt in it: what the fake provider says until a test sets another. */
 const EMPTY_SCAN_ANSWER =
   '{"currency":null,"items":[],"tax":null,"tip":null,"discount":null,"total":null}';
 
 /**
- * The fake scan runtime of the harness. No model and no network. The scan is OFF until a
+ * The fake scan provider of the harness. No model and no network. The scan is OFF until a
  * test turns it on through the control server (`POST /scan`), so the routes answer 404 and
  * `GET /v1/scan/status` says `enabled: false` in every other test.
  */
@@ -51,7 +52,7 @@ function createFakeScan() {
     answer: null,
     failure: null,
     delayMs: 0,
-    provider: 'ollama',
+    provider: 'example',
     maxPhotos: 1,
   } as const;
   const state: Required<ScanControl> = { on: false, ...idle };
@@ -111,7 +112,8 @@ async function main(): Promise<void> {
   });
   const fakeScan = createFakeScan();
   const realScan = createScanService({
-    runtime: fakeScan.runtime,
+    reader: readerFromAnswers(fakeScan.runtime),
+    provider: 'example',
     settings: { timeoutMs: 15_000, concurrency: 1, queueLength: 4 },
     limits: limits.scan,
     maxTrackedKeys: limits.rate.maxTrackedKeys,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 
 interface ShareStepProps {
   groupName: string;
@@ -45,9 +46,11 @@ export function ShareStep({ groupName, link, onContinue }: ShareStepProps) {
   return (
     <section aria-labelledby="share-title" className="stack">
       <div>
-        <h1 id="share-title" tabIndex={-1} ref={headingRef}>
-          {t.screens.createGroup.shareTitle}
-        </h1>
+        <PageHeader
+          title={t.screens.createGroup.shareTitle}
+          titleId="share-title"
+          titleRef={headingRef}
+        />
         <p>{t.screens.createGroup.shareIntro}</p>
       </div>
       <div className="field">

@@ -1,4 +1,4 @@
-import type { ScanProvider } from '@balance/schema';
+import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import type { DeviceStage } from '../../features/scan/ocr/run';
@@ -16,7 +16,7 @@ interface ProgressViewProps {
   /** Photos of this scan on the server path. More than 1 changes the words of two stages. */
   photos?: number;
   /** Who reads on the server path. */
-  provider?: ScanProvider;
+  provider?: ScanProviderId | undefined;
   onCancel: () => void;
 }
 
@@ -43,7 +43,7 @@ export function ProgressView({
   share = null,
   photo = null,
   photos = 1,
-  provider = 'ollama',
+  provider,
   onCancel,
 }: ProgressViewProps) {
   const p = t.scan.progress;
