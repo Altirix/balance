@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expenseRow, openTab, pill, serverLog, startFlat, syncByReload } from '../support/app.ts';
+import {
+  expenseRow,
+  openTab,
+  pill,
+  serverLog,
+  startFlat,
+  syncByReload,
+  goOffline,
+} from '../support/app.ts';
 import { becomeOfflineReady } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
@@ -131,7 +139,7 @@ test('a photo added offline uploads after the signal returns, then the other pho
   await expect(pill(a.page)).toHaveText('Synced');
 
   watch.allowConsole.push(/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
-  await a.context.setOffline(true);
+  await goOffline(a.page);
   await expect(pill(a.page)).toContainText('Offline');
   await openExpense(a.page, 'Taxi');
   await addPhotoInput(a.page, photo);

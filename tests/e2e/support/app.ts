@@ -102,6 +102,17 @@ export async function becomeOfflineReady(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
 }
 
+/**
+ * Takes a phone offline once its service worker has finished installing. Going offline in the
+ * middle of the install fails the worker's own downloads, and each one is a console error.
+ */
+export async function goOffline(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.context().setOffline(true);
+}
+
 export interface ExpenseInput {
   title: string;
   amount: string;

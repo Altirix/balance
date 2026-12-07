@@ -6,6 +6,7 @@ import {
   pill,
   startFlat,
   syncByReload,
+  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -26,7 +27,7 @@ test('A sets a PIN and gets a new link; held B pastes it, enters the PIN, and it
   );
 
   // B makes a change that cannot reach the server yet.
-  await b.context.setOffline(true);
+  await goOffline(b.page);
   await expect(pill(b.page)).toContainText('Offline');
   await openTab(b.page, 'Expenses');
   await addExpense(b.page, { title: 'Taxi', amount: '30.00', paidBy: 'Ben' });
