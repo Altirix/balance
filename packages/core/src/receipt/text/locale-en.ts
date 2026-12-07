@@ -233,7 +233,15 @@ export const RECEIPT_TEXT_EN: ReceiptTextLocaleTable = {
       'bob count',
       'items in basket',
     ],
-    itemCount: ['items sold', 'number of items', 'item count', 'total items', 'no of items'],
+    // `number items`: the reader may drop the short `of` (`TOTAL NUMBER ITEMS`).
+    itemCount: [
+      'items sold',
+      'number of items',
+      'number items',
+      'item count',
+      'total items',
+      'no of items',
+    ],
     savings: [
       'savings',
       'saving',

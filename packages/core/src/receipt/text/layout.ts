@@ -1072,6 +1072,33 @@ function pictureSize(input: OcrPage | string): { width: number; height: number }
     : null;
 }
 
+/** The height a row's OCR lines cover, in picture pixels. Null when no line has a box. */
+function rowSpan(
+  row: Row | undefined,
+  source: readonly { box: OcrBox | null }[],
+): { y0: number; y1: number } | null {
+  let span: { y0: number; y1: number } | null = null;
+  for (const i of row?.lines ?? []) {
+    const b = source[i]?.box ?? null;
+    if (b === null) continue;
+    span =
+      span === null
+        ? { y0: b.y0, y1: b.y1 }
+        : { y0: Math.min(span.y0, b.y0), y1: Math.max(span.y1, b.y1) };
+  }
+  return span;
+}
+
+/** Share of the taller height that two rows must share to be pieces of one printed line. */
+const SAME_LINE_SHARE = 0.8;
+
+/** True when two rows cover nearly the same height: one printed line read as two pieces. */
+function sameHeight(a: { y0: number; y1: number }, b: { y0: number; y1: number }): boolean {
+  const shared = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  const taller = Math.max(a.y1 - a.y0, b.y1 - b.y0);
+  return taller > 0 && shared >= taller * SAME_LINE_SHARE;
+}
+
 /** Rows that belong to the totals block when they come right under the total. */
 const TOTALS_BLOCK: ReadonlySet<LayoutRow['t']> = new Set([
   'total',
@@ -1100,8 +1127,29 @@ function totalsEndOf(
   if (size === null || total === null) return null;
   const first = totalRows.find((t) => t.minor === total);
   if (first === undefined) return null;
+  /** The rows from `from` on that are printed on the same height as row `from` (OCR pieces). */
+  const sameLine = (from: number): number => {
+    const top = rowSpan(rows[from], source);
+    let end = from;
+    while (top !== null && end + 1 < rows.length) {
+      const next = rowSpan(rows[end + 1], source);
+      if (next === null || !sameHeight(top, next)) break;
+      end += 1;
+    }
+    return end;
+  };
   let last = first.row;
-  while (last + 1 < rows.length && TOTALS_BLOCK.has(kinds[last + 1] as LayoutRow['t'])) last += 1;
+  // A printed line the reader cut into pieces gives several rows on one height (`TOTAL NUMBER
+  // ITEMS` and `R OF SOLD = 6`): it is in the block when one of its pieces is.
+  while (last + 1 < rows.length) {
+    const end = sameLine(last + 1);
+    let inBlock = false;
+    for (let r = last + 1; r <= end; r += 1) {
+      if (TOTALS_BLOCK.has(kinds[r] as LayoutRow['t'])) inBlock = true;
+    }
+    if (!inBlock) break;
+    last = end;
+  }
   let bottom: number | null = null;
   for (let r = first.row; r <= last; r += 1) {
     for (const i of rows[r]?.lines ?? []) {
