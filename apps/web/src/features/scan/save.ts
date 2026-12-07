@@ -51,7 +51,7 @@ export interface SaveReceiptInput {
   photo: Blob | null;
   /** The original photos in memory, in list order. Kept only when "Keep the original photos" is on. */
   originals?: readonly Blob[];
-  /** The processed strips of a device reading of these photos, for "Keep the receipt picture". */
+  /** The processed strips of a device reading of these photos, for "Keep the photos with the expense". */
   pictures?: SavePictures | null;
 }
 
@@ -213,7 +213,7 @@ async function preparedStrips(
  * the same path as the expense form (`addExpense`). A line with no member gives an open receipt
  * (I21), so the expense is stored and the members tap their items on the assign screen.
  *
- * Pictures (02 Architecture 9.6): with "Keep the receipt picture" on, the processed strips of the
+ * Pictures (02 Architecture 9.6): with "Keep the photos with the expense" on, the processed strips of the
  * device reading are cut to the items and totals (unless the member keeps the whole receipt),
  * prepared by the attachment pipeline, named on the expense with each line's position, and queued
  * after the expense. With "Keep the original photos" on, the originals join them. When the photos

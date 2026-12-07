@@ -185,8 +185,8 @@ describe('reading several photos', () => {
       st.unreadable(3, s.failure.reader_timeout.title),
       MESSAGE,
     ]);
-    // Several photos have no keep photo choice.
-    expect(screen.queryByLabelText(r.keepPhoto)).toBeNull();
+    // Several photos have the same keep choice as one, off unless the member turns it on.
+    expect(screen.getByRole('switch', { name: r.keepPhoto })).not.toBeChecked();
     expect(within(screen.getByTestId('scan-photos')).getAllByRole('listitem')).toHaveLength(3);
   });
 

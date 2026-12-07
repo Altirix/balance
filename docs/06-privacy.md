@@ -90,17 +90,19 @@ The operator sets the periods in the `retention` section of `config/limits.json`
 
 ## 3b. Kept receipt pictures
 
-After a scan on the device, the expense can keep the receipt picture. Kept pictures are uploaded to the server and stored with the expense, where everyone in the group can see them. The screen says so before the save.
+After any scan, the review offers "Keep the photos with the expense". Kept pictures are uploaded to the server and stored with the expense, where everyone in the group can see them. The screen says so at the choice, before the save. This is separate from reading: a photo read by the server is not stored by the scan, only by this choice.
 
 | Question | Answer |
 |---|---|
-| What is kept by default? | The processed picture: the flattened, straightened picture the reader read. Not the original photos. "Keep the original photos too" is off by default. |
+| What is kept by default? | After a reading on the device: the processed picture, the flattened, straightened picture the reader read, is kept unless the member turns the choice off. Not the original photos: "Keep the original photos too" is off by default. After a reading on the server: nothing, unless the member turns the choice on. Then the photos as taken are kept. |
+
 | What can it show? | The shop, the items and prices, the totals, and what is printed between them. |
 | What is left out by default? | Everything under the totals: the payment slip, card digits, merchant and membership numbers. When the reader found no totals, the whole receipt is kept and the screen says so. "Keep the whole receipt" keeps it all. The part above the first item is left out too. |
 | How is it stored? | As photos of the expense: at most 1600 px a side, WebP or JPEG, with all metadata removed, through the normal photo checks and limits. The expense records which photos are receipt pictures and where each line sits on them. |
 | Who can see it? | Every member of the group (anyone with the link and the PIN, when set) and the server operator. |
 | Can it be removed? | A member removes it like any photo. The lines then show no peek. A JSON restore does not bring pictures back. |
-| Can it be turned off? | Yes. "Keep the receipt picture" off keeps no picture. |
+| Can it be turned off? | Yes. "Keep the photos with the expense" off keeps no picture. |
+| The demo group | Keeps no pictures. The review says why in place of the choice. |
 
 ## 3c. The operator tool
 
@@ -158,7 +160,7 @@ flowchart TD
 
 ## 6. Draft user-facing privacy statement
 
-> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "Read on the server", the photo goes to our server. The operator chooses where it is read: on the operator's own hardware, or by the Claude API of Anthropic. In the second case the photo leaves our server. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
+> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "Read on the server", the photo goes to our server. The operator chooses where it is read: on the operator's own hardware, or by the Claude API of Anthropic. In the second case the photo leaves our server. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan, unless you choose to keep the photos with the expense. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
 
 ## 7. Honest limits
 

@@ -15,17 +15,14 @@ export const scan = {
     intro: 'Lay the receipt flat in good light. Take a photo of the whole receipt.',
     take: 'Take a photo',
     byHand: 'Enter the items by hand',
-    privacy: 'The photo is uploaded to this server to be read. The server does not keep it.',
+    privacy: 'The photos are uploaded to this server to be read.',
     privacyHosted:
-      "The photos are uploaded to the server of this group and sent on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. Reading on this device processes them on your phone instead.",
-    privacyDevice: 'The photo is processed on this device.',
+      "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read.",
+    privacyDevice: 'The photos are processed on this device.',
     modeLegend: 'How should we read the receipt?',
     modeDevice: 'Read on this device',
     modeDeviceHint: 'Works offline once the reader is on this device.',
     modeServer: 'Read on the server (better with hard receipts)',
-    modeServerHint: 'The photo is uploaded to this server to be read.',
-    modeServerHintHosted:
-      "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read.",
     readerReady: 'The reader is on this device.',
     readerDownload: (mb: number) => `Getting the reader ready, about ${mb} MB, once.`,
     readerOffline:
@@ -38,10 +35,7 @@ export const scan = {
     longReceipt:
       'Long receipt? Read one photo, then add more. You can also choose several at once.',
     camera: 'Scan with camera',
-    cameraHint:
-      'The camera guides you down a long receipt and takes the photos by itself. They are processed on this device.',
-    cameraHintServer:
-      'The camera guides you down a long receipt and takes the photos by itself. They are uploaded when you read the receipt.',
+    cameraHint: 'The camera guides you down a long receipt and takes the photos by itself.',
     cameraMissing:
       'This browser cannot open the camera from the app. Take a photo or choose one instead.',
     cameraRefused:
@@ -102,7 +96,7 @@ export const scan = {
     details: {
       toggle: 'Details',
       intro:
-        'These numbers stay on this device. Copy them to share how the camera saw the receipt. No picture is copied.',
+        'Copy these numbers to share how the camera saw the receipt. No picture is copied.',
       copy: 'Copy numbers',
       copied: 'Numbers copied',
       copyFailed: 'The numbers could not be copied.',
@@ -172,8 +166,6 @@ export const scan = {
     preparingMany: (n: number) => `Preparing ${n} photos`,
     uploadingMany: (n: number) => `Sending ${n} photos`,
     note: 'This can take up to a minute. Keep this screen open.',
-    noteHosted:
-      "The photos are uploaded to this server and sent on to Anthropic's Claude API. This can take up to a minute. Keep this screen open.",
     noteDevice: 'This can take up to two minutes. Keep this screen open.',
     cancel: 'Cancel',
     label: 'Progress of the scan',
@@ -220,8 +212,9 @@ export const scan = {
     tryAgain: 'Try again',
     byHand: 'Enter the items by hand',
     tryServer: 'Try the server instead',
+    tryServerHint: 'The photo is uploaded to this server to be read.',
     tryServerHintHosted:
-      "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number.",
+      "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read.",
     back: 'Back to add expense',
     quota: {
       title: 'No scans left for today',
@@ -322,10 +315,9 @@ export const scan = {
     checkHint: 'The reader was not sure about these lines of the receipt:',
     serverOffer: 'This photo was hard to read. The server may read it better.',
     tryServer: 'Try the server instead',
-    tryServerHint:
-      'The photo is uploaded to this server to be read. The server does not keep it. This replaces the draft.',
+    tryServerHint: 'The photo is uploaded to this server to be read. This replaces the draft.',
     tryServerHintHosted:
-      "The photo is uploaded to the server of this group and sent on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. This replaces the draft.",
+      "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read. This replaces the draft.",
     introHand: 'Enter each line of the receipt. Next you choose who had what.',
     startOver: 'Start over',
     startOverHint: 'Throw this draft away and go back to add expense.',
@@ -451,9 +443,9 @@ export const scan = {
     date: 'Date',
     category: 'Category',
     paidBy: 'Paid by',
-    keepPhoto: 'Keep the photo with the expense',
+    keepPhoto: 'Keep the photos with the expense',
     keepPhotoHint:
-      'Off: the photo is thrown away. On: it is uploaded to the server and stored with the expense, like any expense photo.',
+      'They are uploaded and stored on the server with the expense, so the group can view them later from the expense.',
     save: 'Save and choose who had what',
     saving: 'Saving',
     saveHint: 'The expense counts in the balances after every line has a person.',

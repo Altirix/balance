@@ -251,19 +251,32 @@ interface KeepChoicesProps {
   onChange: (change: Partial<ReviewState>) => void;
 }
 
-/** What is kept with the expense: the receipt picture, the whole receipt, the original photos. */
+/**
+ * "Keep the photos with the expense": one choice for every way of reading. With processed
+ * pictures of a device reading it keeps those (`keepPicture`, on by default), and when on it
+ * offers the whole receipt and the original photos too. With none, it keeps the photos as taken
+ * (`keepOriginals`, off by default): a server reading, one photo or several.
+ */
 export function KeepChoices({ state, hasStrips, keep, originals, onChange }: KeepChoicesProps) {
+  if (!hasStrips && originals === 0) return null;
+  const on = hasStrips ? state.keepPicture : state.keepOriginals;
+  const toggle = (next: boolean) =>
+    onChange(
+      hasStrips
+        ? { keepPicture: next, ...(next ? {} : { keepOriginals: false }) }
+        : { keepOriginals: next },
+    );
   return (
     <>
-      {hasStrips ? (
-        <div className="stack" data-testid="scan-keep">
-          <Switch
-            label={t.pictures.keep.picture}
-            hint={t.pictures.keep.pictureHint}
-            checked={state.keepPicture}
-            onChange={(keepPicture) => onChange({ keepPicture })}
-          />
-          {state.keepPicture ? (
+      <div className="stack" data-testid="scan-keep">
+        <Switch
+          label={r.keepPhoto}
+          hint={hasStrips ? t.pictures.keep.pictureHint : r.keepPhotoHint}
+          checked={on}
+          onChange={toggle}
+        />
+        {hasStrips && state.keepPicture ? (
+          <>
             <Switch
               label={t.pictures.keep.whole}
               hint={
@@ -274,29 +287,17 @@ export function KeepChoices({ state, hasStrips, keep, originals, onChange }: Kee
               checked={state.keepWhole}
               onChange={(keepWhole) => onChange({ keepWhole })}
             />
-          ) : null}
-          {originals > 0 ? (
-            <Switch
-              label={t.pictures.keep.originals}
-              hint={t.pictures.keep.originalsHint}
-              checked={state.keepOriginals}
-              onChange={(keepOriginals) => onChange({ keepOriginals })}
-            />
-          ) : null}
-        </div>
-      ) : originals === 1 ? (
-        <Switch
-          label={r.keepPhoto}
-          hint={r.keepPhotoHint}
-          checked={state.keepOriginals}
-          onChange={(keepOriginals) => onChange({ keepOriginals })}
-        />
-      ) : null}
-      {keep.strips + keep.originals > 0 ? (
-        <p className="field__hint" data-testid="scan-keep-visible">
-          {t.pictures.keep.visible}
-        </p>
-      ) : null}
+            {originals > 0 ? (
+              <Switch
+                label={t.pictures.keep.originals}
+                hint={t.pictures.keep.originalsHint}
+                checked={state.keepOriginals}
+                onChange={(keepOriginals) => onChange({ keepOriginals })}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </div>
       {keep.fits && keep.strips > 0 && keep.keptStrips > keep.strips ? (
         <p className="field__hint" data-testid="scan-keep-joined">
           {t.pictures.keep.joined}

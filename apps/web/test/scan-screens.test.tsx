@@ -371,6 +371,8 @@ describe('the reader on the device', () => {
     await pickPhoto(photo(), 'device');
     expect(await screen.findByRole('alert')).toHaveTextContent(s.failure.reader_no_text.body);
     expect(screen.getByRole('button', { name: s.failure.tryServer })).toBeVisible();
+    // Where the photo goes, said once at the choice, with no reassurance.
+    expect(screen.getByTestId('scan-server-hint')).toHaveTextContent(s.failure.tryServerHint);
   });
 
   it('cancel aborts the run and ends the worker', async () => {

@@ -24,6 +24,10 @@ describe('SyncPill', () => {
     const region = screen.getByRole('status', { name: en.sync.label });
     expect(region).toHaveTextContent(en.sync.synced);
     expect(region).toHaveAttribute('data-sync-state', 'synced');
+    // The normal state is a visible label, not only words for screen readers.
+    const label = screen.getByText(en.sync.synced);
+    expect(label).toHaveClass('sync-pill', 'sync-pill--synced');
+    expect(label).not.toHaveClass('sr-only');
   });
 
   it('shows syncing, pending n, offline and error', () => {

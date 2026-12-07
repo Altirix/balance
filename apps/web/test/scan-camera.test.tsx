@@ -166,7 +166,7 @@ describe('guided capture for the server scan', () => {
       .mockResolvedValue({ kind: 'done', draft: gbpDraft(), warnings: [] });
     renderScan();
     await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
-    expect(screen.getByText(cap.cameraHintServer)).toBeVisible();
+    expect(screen.getByText(cap.cameraHint)).toBeVisible();
     await openCamera();
     await waitFor(
       () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),

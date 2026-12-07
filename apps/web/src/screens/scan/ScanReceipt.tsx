@@ -888,7 +888,6 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         share={phase.share}
         photo={phase.photo}
         photos={phase.photos ?? 1}
-        provider={limits?.provider}
         onCancel={onCancel}
       />
     );
