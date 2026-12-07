@@ -195,6 +195,8 @@ interface SweepHeld {
   preview: Blob | null;
   profile: RowProfile | null;
   encoding: boolean;
+  /** Settles when the copy of the frame is made (or failed). */
+  copied: Promise<void>;
 }
 
 const emptySweep: SweepView = { phase: 'ready', kept: 0, pace: 'ok', lost: false, previews: [] };
@@ -400,17 +402,19 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       phase.current = 'finishing';
       setSweep((v) => ({ ...v, phase: 'finishing' }));
       stats.current = addStats(stats.current, {}, [`end ${why}`]);
+      // The sweep often ends on the look that kept the newest frame, the bottom of the receipt,
+      // while its copy is still being made: wait for every copy, then encode them all.
+      await Promise.all([...held.current.values()].map((h) => h.copied));
       encodeHeld(true);
       await queue.current;
       const o = latest.current;
       const room = Math.max(1, o.max - o.profiles.length);
+      // Only frames that have a still can be chosen, so a failed copy never leaves a gap.
       const chosen = chooseSweepFrames(
-        sweepState.current.kept,
+        sweepState.current.kept.filter((f) => held.current.get(f.id)?.still != null),
         CAPTURE_CONFIG,
         Math.min(room, CAPTURE_CONFIG.sweepMaxKept),
       );
-      // SWEEPDBG
-      console.log('SWEEPDBG', why, JSON.stringify(sweepState.current.kept.map((f) => { const h = held.current.get(f.id); return [f.id, f.travel === null ? null : Number(f.travel.toFixed(3)), h === undefined ? 'gone' : h.still !== null ? 'still' : h.frame !== null ? 'frame' : h.encoding ? 'enc' : 'pending']; })), 'chosen', JSON.stringify(chosen.map((f) => f.id)), 'reach', sweepState.current.reach.toFixed(3), 'tail', sweepState.current.tailId);
       const photos: CapturedPhoto[] = [];
       let lastTravel: number | null = null;
       for (const f of chosen) {
@@ -453,16 +457,19 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
           preview: null,
           profile: step.state.profile,
           encoding: false,
+          copied: Promise.resolve(),
         };
         held.current.set(step.id, h);
-        void s.holdFrame().then(
+        h.copied = s.holdFrame().then(
           (frame) => {
             if (held.current.get(step.id) === h && phase.current !== 'ready') {
               h.frame = frame;
               encodeHeld(false);
             } else frame?.close();
           },
-          () => held.current.delete(step.id),
+          () => {
+            held.current.delete(step.id);
+          },
         );
       }
       encodeHeld(false);

@@ -363,6 +363,32 @@ describe('sweep', () => {
     expect(camera.heldStills).toBeGreaterThanOrEqual(pieces.length);
   }, 60_000);
 
+  it('keeps the bottom of the receipt when the sweep ends by itself on the newest frame', async () => {
+    // A copy of a frame takes a moment, as on a phone: the sweep ends on the look that kept the
+    // bottom frame, before its copy is made.
+    camera.holdDelayMs = 30;
+    stitch.mockResolvedValue(stitched(3));
+    renderScan();
+    await openCamera('sweep');
+    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.ready), WAIT);
+    await userEvent.click(screen.getByRole('button', { name: c.sweep.start }));
+    await panTo(0, 1600 - FRAME_HEIGHT);
+    // Held still at the bottom: the sweep ends by itself.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: c.review.title }, { timeout: 10_000 }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: c.review.read }));
+    await screen.findByRole('heading', { level: 1, name: en.scan.review.heading });
+    // The type of each still names its row: the pieces run down to the bottom.
+    const rows = (stitch.mock.calls[0]?.[0].photos ?? []).map((p) =>
+      Number(/row=(\d+)/.exec(p.file.type)?.[1]),
+    );
+    expect(rows).toEqual([...rows].sort((a, b) => a - b));
+    expect(rows[0]).toBeLessThanOrEqual(30);
+    expect(rows.at(-1)).toBe(1600 - FRAME_HEIGHT);
+    expect(camera.heldOpen).toBe(0);
+  }, 60_000);
+
   it('goes to photos and says why when the phone looks too slowly', async () => {
     camera.frameDelayMs = 400;
     renderScan();
