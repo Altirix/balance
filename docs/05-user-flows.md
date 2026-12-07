@@ -277,7 +277,7 @@ flowchart TD
   P -->|"Failed or timeout"| M["Member types items by hand"]
   E --> F["Item assignment: tap name, tap items"]
   M --> F
-  F --> G["Service shared in proportion"]
+  F --> G["Service shared as the receipt says"]
   G --> H["Save expense with receipt attached"]
 ```
 
@@ -314,6 +314,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Warnings | Each warning of the scan is plain text with the words "From the scan" ("From the reader" on the device path). A warning about one line sits under that line and goes away when the member edits that field. The other warnings sit beside their field. |
 | Tax | An amount and the switch "Prices include tax". The switch starts from what the scan read. On: the tax is shown, not added. |
 | Service charge and tip | An amount each. Empty is 0. |
+| Split the service charge | Shows when the service charge is above 0. In proportion (the default), Equally, or One person. One person shows a list of members, which starts with you. |
 | Currency | The currency picker of the expense form. A foreign currency shows the rate section of the expense form (provider rate, or "Enter my own rate"). |
 | Total check | "Total on the receipt" and a live check. A match shows a tick. A gap shows the difference and two fixes: "Add an adjustment line" (one line with the difference, to assign like any item) or "Use the sum of the lines" (the printed total becomes the sum). Saving waits until the total matches. |
 | Expense fields | Description, date, category, and who paid (one person or several, as in the expense form). |
@@ -353,7 +354,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | 2 | Member picker | Selects the member who gets the tapped items. Any member can be selected. |
 | 3 | Item rows | Name and price of each line. |
 | 4 | Assign circles | Tap to assign. Several members share an item equally. |
-| 5 | Service row | Shared in proportion to assigned items (D21). |
+| 5 | Service row | Shared in proportion to assigned items (D21) by default. The receipt can split it equally between everyone with an item, or give it all to one person (04 Algorithms 3.16). |
 | 6 | Totals | Each member total. Sum equals the receipt total. |
 | 7 | Save | Saves the expense with item shares. |
 
@@ -410,7 +411,7 @@ The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored
 | Item rows | One large button for each line: name, price, and who is on it in words and initials. A line with no one has a dashed border and the words "No one yet". |
 | Tap a row | Adds the chosen member to the line, or removes them. Several members on one line share it equally. |
 | Shares button, or long press | Opens the shares of the line. Each member has a minus and a plus button. "Ana 2 of 3" means Ana had 2 of 3 beers. Weight 0 removes the member. |
-| Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. |
+| Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. When the service charge is split equally or by one person, its row says so. That choice is changed by editing the expense. |
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
 | Split the rest among everyone | Gives each line with no member to every member who was active on the expense date, with equal shares. |
 | Split the rest among some members | The same, with a choice of members. |
@@ -436,7 +437,7 @@ The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored
 |---|---|
 | Expenses list | Open receipts show the badge "Open receipt", also in the row name. The row opens the assign screen. |
 | Expense detail | The lines with who had what, the extras, the state line, each member's total so far (open receipts), and the button "Assign items". |
-| Add and edit expense | A receipt line can have a negative price. It is a discount line. Weights, quantity, and service charge of a saved receipt stay when it is edited. |
+| Add and edit expense | A receipt line can have a negative price. It is a discount line. Weights, quantity, service charge, and how the service charge is split stay when a saved receipt is edited. |
 
 ### h. Set up a recurring bill (F05)
 

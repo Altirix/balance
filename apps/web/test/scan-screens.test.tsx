@@ -15,6 +15,7 @@ import { SCAN_FAILURE_KINDS, type ScanFailure } from '../src/features/scan/failu
 import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
 import { runScan, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
+import { loadReviewDraft } from '../src/features/scan/draft-store';
 import { en } from '../src/i18n/en';
 import { createCategory } from '../src/features/categories';
 import { fakePrepared } from './attachments-support';
@@ -489,6 +490,27 @@ describe('the review screen', () => {
     expect(screen.getAllByLabelText(r.itemQuantity)[0]).toHaveValue('2');
     expect(totalCheck()).toHaveTextContent(r.totalMatch('£8.40'));
     expect(screen.getByText(r.introScan)).toBeVisible();
+  });
+
+  it('offers the service charge choice once there is a service charge, and keeps it', async () => {
+    const ss = en.expenses.serviceSplit;
+    await openReview(gbpDraft({ service_minor: 60, total_minor: 900 }));
+    const group = screen.getByRole('radiogroup', { name: ss.legend });
+    expect(within(group).getByRole('radio', { name: ss.modes.proportional })).toBeChecked();
+    await userEvent.click(within(group).getByRole('radio', { name: ss.modes.member }));
+    // "One person" starts with the member using the app.
+    const who = screen.getByLabelText(ss.member);
+    expect(who).toHaveValue(world.ana);
+    await userEvent.selectOptions(who, 'Ben');
+    await waitFor(() =>
+      expect(loadReviewDraft(world.groupId)?.serviceSplit).toEqual({
+        mode: 'member',
+        member_id: world.ben,
+      }),
+    );
+    // Clearing the service charge hides the choice.
+    await userEvent.clear(screen.getByLabelText(r.service));
+    expect(screen.queryByRole('radiogroup', { name: ss.legend })).toBeNull();
   });
 
   it('offers the custom categories of the group next to the default ones', async () => {

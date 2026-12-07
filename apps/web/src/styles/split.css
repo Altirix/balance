@@ -122,3 +122,20 @@ html:has(.split-bar) {
   padding: 0 var(--space-1);
   font-weight: 700;
 }
+
+/* How the service charge of a receipt is split: a choice row under the fee field. */
+.fieldset.service-split {
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.service-split .fieldset__legend {
+  padding: 0 var(--space-1);
+}
+
+.service-split .chip {
+  flex: 1 1 auto;
+  justify-content: center;
+}

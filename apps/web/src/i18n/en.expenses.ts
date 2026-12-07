@@ -289,6 +289,23 @@ export const expenses = {
     receiptBalanced: 'Every item has a member',
     refundNotice: 'A refund cannot use the Item method. Choose another method.',
   },
+  serviceSplit: {
+    legend: 'Split the service charge',
+    modes: {
+      proportional: 'In proportion',
+      equal: 'Equally',
+      member: 'One person',
+    },
+    hints: {
+      proportional: 'Each person pays in proportion to what they had.',
+      equal: 'Everyone with at least one item pays the same.',
+      member: 'One person pays all of it, even with no items.',
+    },
+    member: 'Who pays the service charge',
+    memberMissing: 'This person is not in the group any more. Choose someone else.',
+    rowEqual: 'Service charge, split equally',
+    rowMember: (name: string) => `Service charge, paid by ${name}`,
+  },
   detail: {
     title: 'Expense',
     paidBy: 'Paid by',

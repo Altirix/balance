@@ -1,8 +1,13 @@
-import { MAX_RECEIPT_ASSIGNEE_ENTRIES, type ItemId, type MemberId } from '@balance/schema';
+import {
+  MAX_RECEIPT_ASSIGNEE_ENTRIES,
+  type ItemId,
+  type MemberId,
+  type ServiceSplit,
+} from '@balance/schema';
 import { allocate, compareMemberIds } from '../money/allocate';
 import { MONEY_MAX_ABS } from '../money/limits';
 import { SplitError, type SplitErrorCode } from './errors';
-import { SPLIT_ITEM_WEIGHT_MAX } from './limits';
+import { SPLIT_ITEM_WEIGHT_MAX, SPLIT_SERVICE_DEFAULT } from './limits';
 import type {
   ResolvedSplitContext,
   ShareLine,
@@ -101,7 +106,10 @@ export interface ItemTaxGroupSummary extends ItemTaxTotals {
 
 /** Live breakdown of an item split for the item assignment screen. */
 export interface ItemSplitPreview {
-  /** One row for each member named on a line, in member ID order (G5). */
+  /**
+   * One row for each member named on a line, and for the member who pays the whole service
+   * charge (I26), in member ID order (G5).
+   */
   readonly members: ItemMemberBreakdown[];
   /** Lines with no assignee or with assignee weights that sum to 0, in input order. */
   readonly unassignedItemIds: ItemId[];
@@ -213,6 +221,64 @@ export function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void 
       `the receipt has ${entries} assignee entries, more than ${MAX_RECEIPT_ASSIGNEE_ENTRIES}`,
     );
   }
+}
+
+/** The service split of an item split, with the default for an absent field (I26). */
+export function serviceSplitOf(inputs: Pick<ItemSplitInputs, 'service_split'>): ServiceSplit {
+  return inputs.service_split ?? SPLIT_SERVICE_DEFAULT;
+}
+
+/**
+ * The `service_split` field to write for a receipt: none when the service is 0 or the rule is the
+ * default, so a receipt that keeps the default gives the same inputs as before the field existed.
+ * The one place that decides this, for core drafts and for the app forms.
+ */
+export function serviceSplitInput(
+  service: number,
+  rule: ServiceSplit | null | undefined,
+): { service_split?: ServiceSplit } {
+  if (service <= 0 || rule === null || rule === undefined || rule.mode === 'proportional') {
+    return {};
+  }
+  return { service_split: rule.mode === 'member' ? { ...rule } : { mode: rule.mode } };
+}
+
+/**
+ * Member IDs that an item split names: every assignee, and the member who pays the whole
+ * service charge (I26). Group membership of each is checked (I06).
+ */
+export function itemSplitMemberIds(
+  inputs: Pick<ItemSplitInputs, 'items' | 'service_split'>,
+): string[] {
+  const ids = inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id as string));
+  const rule = inputs.service_split;
+  if (rule?.mode === 'member') ids.push(rule.member_id);
+  return ids;
+}
+
+/**
+ * The service charge of each allocation key (I26). `keys` are the members in ID order, then the
+ * unassigned key when some lines have no member. `proportional`: by the item subtotal weights.
+ * `equal`: one equal part for each member with an item weight above 0 (`withItems`). `member`:
+ * all of it to that member. With nobody to carry it, every part is 0 and the service stays
+ * unassigned, as the proportional rule does when no line has value.
+ */
+function serviceParts(
+  service: number,
+  rule: ServiceSplit,
+  keys: readonly string[],
+  weights: readonly number[],
+  withItems: ReadonlySet<string>,
+): number[] {
+  if (service === 0) return keys.map(() => 0);
+  const over =
+    rule.mode === 'proportional'
+      ? weights
+      : keys.map((k) =>
+          (rule.mode === 'equal' ? withItems.has(k) : k === rule.member_id) ? 1 : 0,
+        );
+  if (!over.some((w) => w > 0)) return keys.map(() => 0);
+  return allocate(service, keys, over);
 }
 
 /** Allocation keys for receipt lines: the position, so ties go to the earlier line. */
@@ -332,6 +398,8 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   assertReceiptAmount(tip, 'tip');
 
   const subtotals = new Map<string, number>();
+  // Members with an item weight above 0 on a line that has a member: they share an equal fee.
+  const withItems = new Set<string>();
   for (const item of items) {
     assertMinorAmount(item.price, `price of ${item.item_id}`);
     const ids = item.assignees.map((a) => a.member_id);
@@ -347,7 +415,15 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
         );
       }
       subtotals.set(a.member_id, 0);
+      if (w > 0) withItems.add(a.member_id);
     }
+  }
+  // I26: the member who pays the whole service charge is a group member and gets a share line,
+  // with or without items. A service of 0 adds no line, as for the other rules.
+  const rule = serviceSplitOf(inputs);
+  if (rule.mode === 'member') {
+    if (context !== null) assertMembers([rule.member_id], context, 'service payer');
+    if (service > 0 && !subtotals.has(rule.member_id)) subtotals.set(rule.member_id, 0);
   }
   // Positive and negative lines each stay in range, so every partial sum is a safe integer.
   assertSumInRange(exactSum(items.map((i) => Math.max(i.price, 0))), 'item prices');
@@ -386,7 +462,8 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     }
   });
 
-  // Steps 2 and 3: discount, untyped tax, service, and tip, each its own allocate() over s(m).
+  // Steps 2 and 3: discount, untyped tax, and tip, each its own allocate() over s(m). The service
+  // follows its rule (I26).
   const memberIds = [...subtotals.keys()].sort(compareMemberIds);
   const keys = [...memberIds];
   const itemParts = memberIds.map((id) => subtotals.get(id) ?? 0);
@@ -407,7 +484,7 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   const untypedBase = untypedWeights.some((w) => w > 0) ? untypedWeights : weights;
   const discountParts = spread(0 - discount);
   const untypedParts = spreadOver(plan.untyped, untypedBase);
-  const serviceParts = spread(service);
+  const feeParts = serviceParts(service, rule, keys, weights, withItems);
   const tipParts = spread(tip);
   const memberTax = memberIds.map((id, i) => (codedTax.get(id) ?? 0) + (untypedParts[i] as number));
   const taxAdded = taxIncluded ? 0 : tax;
@@ -418,7 +495,7 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
       itemParts[i] as number,
       noNegativeZero(discountParts[i] as number),
       taxIncluded ? 0 : (memberTax[i] as number),
-      serviceParts[i] as number,
+      feeParts[i] as number,
       tipParts[i] as number,
     ),
   }));
@@ -430,7 +507,7 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     Number(itemsSum - exactSum(itemParts)),
     noNegativeZero(receipt.discount - carried(discountParts)),
     receipt.tax - members.reduce((n, m) => n + m.tax, 0),
-    receipt.service - carried(serviceParts),
+    receipt.service - carried(feeParts),
     receipt.tip - carried(tipParts),
   );
   let negativeMember: MemberId | null = null;
@@ -565,8 +642,10 @@ function assertSavable(total: number, inputs: ItemSplitInputs, b: Breakdown): vo
 
 /**
  * Item split (section 3, D21). Each line: allocate(price, assignees, weights). Then discount,
- * tax (when not included), service, and tip each: allocate(amount, members, item subtotals s(m)).
- * Ties go to the lowest member ID (D10, G5). Returns one line for each assignee.
+ * tax (when not included), and tip each: allocate(amount, members, item subtotals s(m)). The
+ * service follows its rule (section 3.16, I26): by s(m), in equal parts, or all to one member.
+ * Ties go to the lowest member ID (D10, G5). Returns one line for each assignee, and one for the
+ * member who pays the whole service.
  */
 export const itemShares: SplitHandler<'item'> = (total, inputs, context) => {
   const b = breakdown(inputs, context);

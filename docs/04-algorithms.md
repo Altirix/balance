@@ -183,7 +183,7 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 ## 3. Item split with tax, tip, discount
 
-Features F03 and F14: item split, tax and tip in proportion, receipt rules, tap-to-assign events, and on-device scan (section 3.10). Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
+Features F03 and F14: item split, tax and tip in proportion, receipt rules, tap-to-assign events, and on-device scan (section 3.10). The service charge split is in section 3.16. Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
 
 ### 3.1 Flow
 
@@ -199,7 +199,7 @@ flowchart TD
   O --> T
   B -- "Yes" --> D["For each line: allocate(price, assignees, weights)"]
   D --> F["Subtotal s(m) for each member = sum of line parts"]
-  F --> G["discount, tax, service, tip: each allocate(amount, members, s)"]
+  F --> G["discount, tax, tip: each allocate(amount, members, s). Service: by its rule (3.16)"]
   G --> H["share(m) = s(m) + discount(m) + tax(m) + service(m) + tip(m)"]
   H --> K["Shares sum to the receipt total. The expense counts."]
 ```
@@ -218,13 +218,14 @@ flowchart TD
 | Tax code of a line | 1 to 4 letters or digits, optional | Puts the line in the tax group with that code (section 3.11). |
 | Tax groups | Up to 8, optional | Code, optional rate, and tax amount of each code (section 3.11). Absent: as before. |
 | Coupon of a line | Integer > 0, optional | Display only. Already taken off the price. List price = price + coupon. |
-| Service | Integer >= 0, optional | Service charge. Spread in proportion to `s(m)`. Absent in events from before the service field existed means 0. |
+| Service | Integer >= 0, optional | Service charge, or a delivery or booking fee. Spread in proportion to `s(m)` unless the service split says otherwise (section 3.16). Absent in events from before the service field existed means 0. |
+| Service split | Optional | `proportional`, `equal`, or `member` with a member ID (section 3.16). Absent means `proportional`. |
 | Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
 | Total | Integer > 0 | `sum(prices) - discount + tax + service + tip` (tax term is 0 if tax included) (I14). |
 
 | Rule | Value |
 |---|---|
-| Proportional base | Discount, untyped tax, service, and tip all use `s(m)`, the item subtotal of each member. Tax of a group follows its lines (section 3.11). |
+| Proportional base | Discount, untyped tax, and tip all use `s(m)`, the item subtotal of each member. So does the service, unless its rule says otherwise (section 3.16). Tax of a group follows its lines (section 3.11). |
 | Separate allocation | Each adjustment line has its own `allocate()` call. The UI shows each part for each member. |
 | Tie-break | Equal remainders: lower member ID first (G5), as in every `allocate()` call. |
 | Fairness bound | Each member part of each adjustment differs from `amount x s(m) / sum(s)` by less than 1 minor unit (P2). |
@@ -766,6 +767,38 @@ The sweep (`sweep.ts`):
 
 Tests: `capture-trigger.test.ts` runs made up looks. They show a hand that is never still, a dim room, a slow steady scroll, and a fast scroll that stops. In each a photo comes within 3 seconds. `capture-sweep.test.ts` checks the choice on tables and on 300 random sweeps that go back and forth. Every row is covered, and neighbours share at least 35 percent. The count stays under the cap. The chosen frames are sharper than the frames on offer.
 
+### 3.16 Service charge: in proportion, equally, or one person
+
+A receipt has one service amount (`service`): a service charge, a delivery fee, or a booking fee. The scan readers put such a fee there (rule D2 of the PDF reader). Several fees on one receipt are added into this one amount, so the rule covers them together. The tip is a separate amount and stays in proportion. Each receipt can say how the service is split (`service_split`, I26). Discount, tax, and tip are not changed by it: they stay in proportion. Code: `serviceParts` in `packages/core/src/split/item.ts`. Tests: `packages/core/test/split/service-split.test.ts` and `packages/core/test/projection/service-split.test.ts`.
+
+| Rule | Who pays the service |
+|---|---|
+| `proportional` (default) | `allocate(service, members, s(m))`, as before the rule existed. |
+| `equal` | `allocate(service, members, w)` with `w(m) = 1` for each member with a weight above 0 on a line that has a member, else 0. |
+| `member` | The named member pays all of it. The other members pay none. |
+
+| Case | Rule |
+|---|---|
+| Field absent | `proportional`. Every stored event folds to the same shares as before. |
+| Service is 0 | Every rule gives 0 to everyone. `member` adds no share line. The app does not write the field. |
+| Remainder | `equal` leaves at most one unit per member. The units go to the lowest member IDs (G5), as in every `allocate()` call. |
+| Shared item | A member on a shared item counts once for `equal`, whatever the weight. A weight of 0 does not count. |
+| `member` with no item | The member still pays the whole service and gets a share line with it. It is the member's own choice to cover the fee. |
+| `member` not in the group | Refused, like an assignee from outside (`UNKNOWN_MEMBER` in the split, `UNKNOWN_REFERENCE` in the fold, I06). |
+| Open receipt, `equal` | The preview spreads the service over the members who have items now. The open part carries none of it. The receipt counts 0 until every line has a member (I21). |
+| Nobody has an item yet | `equal`: the whole service stays in the open part, like the `proportional` rule with no item value. `member`: the named member carries it in the preview. |
+
+Worked example (GBP). Ana had items for 30.00 and Ben for 10.00. The service charge is 4.00.
+
+| Rule | Ana service | Ben service | Ana share | Ben share |
+|---|---|---|---|---|
+| `proportional` | 3.00 | 1.00 | 33.00 | 11.00 |
+| `equal` | 2.00 | 2.00 | 32.00 | 12.00 |
+| `member` Ben | 0.00 | 4.00 | 30.00 | 14.00 |
+| `member` Chloe (no item) | 0.00 | 0.00 | 30.00 | 10.00, and Chloe 4.00 |
+
+With a service of 4.01 and `equal`, Ana gets 2.01 when her member ID is the lower one.
+
 ## 4. Currency conversion
 
 ### 4.1 Stored fields for each expense (D11)
@@ -1301,10 +1334,11 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 | P27 | Import | Balances | A random ledger written as a Splitwise file and imported gives, per currency, each member's total balance row exactly, after a fold with the real projection |
 | P28 | Import | Idempotent | The same file, options, and ID sequence give an equal plan, events included |
 | P29 | Import | Zero sum | After import, balances sum to 0 per currency and in the base currency |
-| P30 | Item | Fairness | Each member part of discount, tax, service, and tip differs from its exact proportion of `s(m)` by less than 1 minor unit |
+| P30 | Item | Fairness | Each member part of discount, tax, service (in proportion), and tip differs from its exact proportion of `s(m)` by less than 1 minor unit |
 | P31 | Item | Receipt payload | A built receipt expense (open or counted, any rate) passes every invariant; shares and base shares sum exactly; an open receipt has shares equal to its payers |
 | P32 | Assign | Convergence | Concurrent `expense.items_assigned` events in any seq order give, for each line and member, the last row by seq; the real fold equals the reference fold; balances sum to 0 |
 | P33 | Assign | Commute | Two seq orders that keep the order of rows on the same line and member give the same lines and shares |
+| P34 | Item | Service split | The service parts sum to the service. `equal`: parts of members with an item differ by at most 1 minor unit, and the others get 0. `member`: that member gets all of it. An absent rule gives exactly the shares of `proportional` and of the item split before the field existed. Core equals the plain reference for every rule |
 
 ---
 

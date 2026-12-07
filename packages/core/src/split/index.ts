@@ -5,6 +5,7 @@ export {
   SPLIT_MIN_PAYERS,
   SPLIT_PERCENT_MAX_BP,
   SPLIT_PERCENT_TOTAL_BP,
+  SPLIT_SERVICE_DEFAULT,
   SPLIT_WEIGHT_MAX_THOUSANDTHS,
 } from './limits';
 export type {
@@ -25,9 +26,12 @@ export {
   assertReceiptSize,
   itemAssignmentIssue,
   itemShares,
+  itemSplitMemberIds,
   itemSplitPreview,
   openReceiptError,
   receiptAssigneeEntries,
+  serviceSplitInput,
+  serviceSplitOf,
   type ItemAmounts,
   type ItemAssignmentIssue,
   type ItemLineTax,

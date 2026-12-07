@@ -11,7 +11,9 @@ import {
   type ItemsDraft,
   type SplitEvaluation,
 } from '../../features/expenses/split-draft';
+import { defaultServiceSplit, hasServiceCharge } from '../../features/expenses/service-split';
 import { Avatar, MoneyField, Notice, Switch } from './fields';
+import { ServiceSplitField } from './ServiceSplitField';
 import { MemberTools, filterMembers, needsMemberTools } from './MemberTools';
 import '../../styles/split.css';
 
@@ -88,6 +90,8 @@ export function ItemEditor(props: ItemEditorProps) {
   const expenseTotal = props.expenseTotal ?? null;
 
   const preview = evaluation.preview;
+  // The choice of how the service charge is split shows once there is a service charge.
+  const hasService = hasServiceCharge(items.service ?? '', currency);
   const unassignedCount = preview?.unassignedItemIds.length ?? 0;
   const lineError = (id: string) => evaluation.itemErrors.lines[id];
 
@@ -274,6 +278,15 @@ export function ItemEditor(props: ItemEditorProps) {
             onChange={(service) => onChange({ ...items, service })}
             error={optionalError(items.service ?? '', currency)}
           />
+          {hasService ? (
+            <ServiceSplitField
+              idPrefix="item"
+              value={items.serviceSplit ?? defaultServiceSplit()}
+              members={members}
+              fallbackMemberId={selected ?? members[0]?.id ?? ''}
+              onChange={(serviceSplit) => onChange({ ...items, serviceSplit })}
+            />
+          ) : null}
           <MoneyField
             label={s.tip}
             hint={s.tipHint}

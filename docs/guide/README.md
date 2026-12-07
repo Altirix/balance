@@ -246,7 +246,17 @@ After a scan, or with the **Item** split, you say who had each item.
 4. To give everything left to everyone, tap **"Split the rest"**.
 5. Tap **"Done"**.
 
-Everyone can choose their own items on their own phone at the same time. Tax, service, and tip are shared in proportion to the items.
+Everyone can choose their own items on their own phone at the same time. Tax and tip are shared in proportion to the items.
+
+The service charge is shared in proportion too, unless you choose otherwise. On the scan review or the **Item** split, under the service charge, pick one of three choices:
+
+- **In proportion**: each person pays a part that matches what they had.
+- **Equally**: everyone with an item pays the same part.
+- **One person**: one member pays all of it, even with no item. Pick them from the list.
+
+For example, Ana had 30.00 and Ben had 10.00, and the service charge is 4.00. In proportion, Ana pays 3.00 of it and Ben pays 1.00. Equally, they pay 2.00 each.
+
+To change the choice later, edit the expense.
 
 Until every item has someone, the expense shows **"Open receipt"** and does not count in the balances. To come back later, open the expense and tap **"Assign items"**.
 
