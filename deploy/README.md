@@ -23,7 +23,7 @@ flowchart LR
 | Before you rely on it | [Status](#status), [First deploy checklist](#first-deploy-checklist), [Backups and updates](#backups-and-updates) |
 | The stack | [Stack reference](#stack-reference): services, ports, files, local runs |
 | Settings | [Passwords](#passwords), [The client IP and the proxy](#the-client-ip-and-the-proxy), [Same origin only](#same-origin-only) |
-| Receipt readers | [On-device reader files](#on-device-reader-files) (the default), [Receipt scan on your own GPU](#receipt-scan-optional-your-own-gpu), [Receipt scan with the Claude API](#receipt-scan-with-the-claude-api-optional-hosted) |
+| Receipt readers | [On-device reader files](#on-device-reader-files) (the default), [Receipt scan with the Claude API](#receipt-scan-with-the-claude-api-optional-hosted) |
 | Parts of the stack | [Images](#images), [Migrations](#migrations), [The attachment bucket and its user](#the-attachment-bucket-and-its-user), [Update the pinned images](#update-the-pinned-images), [Recurring bill worker](#recurring-bill-worker), [Attachment storage](#attachment-storage), [Live updates](#live-updates-server-sent-events) |
 | Limits and retention | [Limits](#limits), [Group delete and retention](#group-delete-and-retention) |
 | Troubleshooting | [Errors that a client can see](#errors-that-a-client-can-see-on-a-full-server), [Reasons that a scan fails](#reasons-that-a-scan-fails), [Failure details of the hosted provider](#failure-details-of-the-hosted-provider), [exit codes of the operator tool](#list-inspect-and-delete-groups) |
@@ -241,7 +241,6 @@ The deploy files are checked but have not been run by the project. Please run th
 | Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
 | Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
 | Operator tool | Tested against an in-memory database here. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
-| Local receipt scan (`deploy/compose.scan.yaml`) | Not started yet. The scan code ran only against fake runtimes. |
 | Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
 | What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
 
@@ -285,7 +284,6 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 | File | Purpose |
 |---|---|
 | `deploy/compose.yaml` | Services, networks, volumes, ports. No secrets. Has a check for placeholder passwords. |
-| `deploy/compose.scan.yaml` | Optional overlay: a vision runtime (Ollama) on your GPU for the receipt scan. |
 | `deploy/Dockerfile` | One file, three image targets: `api`, `worker`, `web`. |
 | `.dockerignore` | Keeps tests, docs, and `config/*.env` out of the build context. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |
@@ -297,7 +295,6 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 | `config/migrate.env.example` | The migration job: only `DATABASE_URL`. |
 | `config/worker.env.example` | Worker: tick, health file, exchange rates, clean up, retention. |
 | `config/web.env.example` | Caddy: the site address (your domain) and the API upstream. |
-| `config/scan.env.example` | Local receipt scan: runtime URL, model, timeout, queue. Only for the scan overlay. |
 | `config/*.env` | Your real settings, copied from the examples. Ignored by git. Never commit them. |
 
 ## First deploy checklist
@@ -315,12 +312,7 @@ Do these steps in order. Stop at the first step that fails, and fix it before yo
 | 7 | MinIO init | `minio-init` exited 0, and the API logs `object storage ready (s3)` |
 | 8 | Health checks through Caddy | `ok`, a JSON `status` of `ok`, and a CSP header |
 | 9 | Rate provider fetch | `rates backfilled` in the worker log, and rows in `fx_rates` |
-| 10 | Scan overlay: image tag and digest | `docker pull` works, and you hold a digest |
-| 11 | Scan overlay: start and pull the model | `ollama list` shows the model |
-| 12 | Scan overlay: close the network | `true` from `network inspect`, and `receipt scan is on` in the API log |
-| 13 | Backup and restore drill | The restored scratch database has the same event count |
-
-Steps 10 to 12 are optional. Skip them when you do not use the local receipt scan.
+| 10 | Backup and restore drill | The restored scratch database has the same event count |
 
 **Step 1: copy the env files and set real passwords.** Copy and edit them as in the [quick start](#quick-start). Then search for placeholders:
 
@@ -404,59 +396,7 @@ docker compose -f deploy/compose.yaml logs --no-log-pipe worker
 docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*), max(date) from fx_rates"'
 ```
 
-**Step 10: scan overlay, image tag and digest.** The overlay names the tag `ollama/ollama:0.40.19`. If `docker pull` fails, pick a tag that exists and set `SCAN_RUNTIME_IMAGE` to it. Read the digest and keep it in the shell. Use the same value on every later compose command for the overlay.
-
-```bash
-docker pull ollama/ollama:0.40.19
-```
-
-```bash
-docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.40.19
-```
-
-```bash
-export SCAN_RUNTIME_IMAGE=ollama/ollama:0.40.19@sha256:<digest from the previous command>
-```
-
-**Step 11: scan overlay, start and pull the model.** The host needs an NVIDIA GPU and the NVIDIA Container Toolkit. The model name is `SCAN_MODEL` of `config/scan.env`. The pull needs outbound internet, so the `scan` network is not yet internal.
-
-```bash
-cp config/scan.env.example config/scan.env
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
-```
-
-**Step 12: scan overlay, close the network.** After the pull, restart with `SCAN_NETWORK_INTERNAL=true`. The runtime then has no route to the internet. Then check the API.
-
-```bash
-SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-```bash
-docker network inspect balance_scan --format '{{.Internal}}'
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
-```
-
-```bash
-curl -s https://your.domain.example/v1/scan/status
-```
-
-The status answer must read `"enabled":true`. Then run the evaluation (section "Choose a model") before you trust the model.
-
-**Step 13: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository.
+**Step 10: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository.
 
 ```bash
 docker compose -f deploy/compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$HOME/balance-drill.dump"
@@ -502,14 +442,14 @@ Back up the database and the attachment files together. A database row without i
 
 | What | In the Compose stack | How |
 |---|---|---|
-| Database | Volume `balance_pgdata`, service `postgres` | `pg_dump` in the `postgres` container. Step 13 of the [checklist](#first-deploy-checklist) has the command. |
-| Attachment files | Volume `balance_miniodata` | Archive the volume, as in step 13. With the `filesystem` driver, back up the folder `OBJECT_STORAGE_PATH`. |
+| Database | Volume `balance_pgdata`, service `postgres` | `pg_dump` in the `postgres` container. Step 10 of the [checklist](#first-deploy-checklist) has the command. |
+| Attachment files | Volume `balance_miniodata` | Archive the volume, as in step 10. With the `filesystem` driver, back up the folder `OBJECT_STORAGE_PATH`. |
 | Certificates | Volume `balance_caddydata` | Optional. Caddy gets new certificates on its own. |
 | Settings | `config/*.env`, `config/limits.json` | Keep a private copy. The env files hold passwords. |
 
 Run the backup on a schedule and keep the copies off the server. A deleted group stays in old backups until they expire.
 
-**Restore is not written yet.** The drill of step 13 restores the dump into a scratch database only. A full restore needs a stopped `api` and `worker`. Then load the dump into an empty database, and the files into a fresh volume. Try it on a spare machine before you need it.
+**Restore is not written yet.** The drill of step 10 restores the dump into a scratch database only. A full restore needs a stopped `api` and `worker`. Then load the dump into an empty database, and the files into a fresh volume. Try it on a spare machine before you need it.
 
 On NixOS, the "Backups" section of the module's README shows a backup with `services.postgresqlBackup` and restic.
 
@@ -572,14 +512,15 @@ The web app and the API must share one origin. The Caddyfile does this: it serve
 
 ## On-device reader files
 
-The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB) and `/ocr/7.0.0/` for Tesseract (about 7 MB). They are not in the service worker precache. A phone downloads one set at its first scan.
+The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB). They are not in the service worker precache. A phone downloads them at its first scan.
 
 | Fact | Detail |
 |---|---|
 | Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
 | Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
 | Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
-| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR, and the app falls back to Tesseract. |
+| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR. The app then says that it could not read the receipt on this device, and offers to enter the items by hand, or the server reader when it is on. There is no second reader. |
+| Old devices | A browser with no WebAssembly SIMD cannot run the reader. It downloads nothing, and the scan screen says so at once. |
 
 ### PDF reader files
 
@@ -594,171 +535,9 @@ The app reads receipt PDFs on the phone with pdf.js (Apache-2.0, see `apps/web/o
 | Headers | No new header. The CSP already allows same origin scripts, workers, fetches and `'wasm-unsafe-eval'`. |
 | Another server | Serve `/pdfjs/` as static files with the same cache header. Send `.js` as JavaScript and `.wasm` as `application/wasm`. Never answer a missing file there with `index.html`. |
 
-## Receipt scan (optional, your own GPU)
-
-The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional, and there are two kinds. This section covers the local one: a vision model on your own GPU (decision D20). The photo goes to the runtime and nowhere else. The hosted kind is in the [next section](#receipt-scan-with-the-claude-api-optional-hosted).
-
-```mermaid
-flowchart LR
-  app["App"] -->|"photo, HTTPS"| caddy["Caddy"]
-  caddy --> api["API (one process)"]
-  api -->|"photo, internal network"| rt["scan-runtime<br/>Ollama on your GPU"]
-  rt -->|"items, tax, tip, total"| api
-  api -->|"draft after the poll"| app
-```
-
-| Fact | Detail |
-|---|---|
-| Status | **Not run yet.** `docker compose config` parses the overlay. The scan code ran only against fake runtimes. |
-| Model | `config/scan.env.example` names `qwen2.5vl:7b` as a starting point for a consumer GPU. It was not chosen by a test. Run the evaluation below on your own receipts and change `SCAN_MODEL`. |
-| Off by default | No `SCAN_RUNTIME_URL` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the button. |
-| Where jobs live | In the memory of the API process. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |
-| **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
-| Network | The runtime has no auth and an open management API (pull, create, delete a model). It sits on its own `scan` network, which only `api` and `scan-runtime` join. Postgres, MinIO, the worker, and `migrate` cannot reach it. The runtime has `mem_limit` (`SCAN_MEM_LIMIT`, default 16g) and `pids_limit` (`SCAN_PIDS_LIMIT`, default 512). Not tuned on a real GPU. |
-| **Pin the image digest** | The overlay uses the version tag `ollama/ollama:0.40.19`, not `latest`, and no digest. **You must pin it**: `docker pull ollama/ollama:0.40.19`, then `docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.40.19`, then set `SCAN_RUNTIME_IMAGE=ollama/ollama:0.40.19@sha256:<digest>` for the compose command. |
-| Image size | The API takes at most 2 MiB a photo by default (`scan.maxImageBytes`). Do not set it above 3,000,000. By default this provider reads one photo a scan. See `SCAN_LOCAL_MAX_PHOTOS` below. |
-
-### Start the scan
-
-You need an NVIDIA GPU, the NVIDIA driver, and the NVIDIA Container Toolkit on the host. Check the driver:
-
-```bash
-nvidia-smi
-```
-
-Copy the template. It is already set to the overlay service and to the starting model:
-
-```bash
-cp config/scan.env.example config/scan.env
-```
-
-Start the stack with the overlay:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-Pull the model into the volume `scanmodels`. Use the name from `SCAN_MODEL`. The runtime needs outbound internet for this step only:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
-```
-
-Then cut the route out: restart with the `scan` network internal, so the runtime has no way to the internet. Use the same `SCAN_RUNTIME_IMAGE` as before:
-
-```bash
-SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-To pull another model later, start again without that variable, pull, and set it again. Changing `internal` may make Compose recreate the network. The models stay in the volume `scanmodels`. This was not tested.
-
-Check that the model is there and that it runs on the GPU:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime nvidia-smi
-```
-
-Check that the API has the scan on. The log shows `receipt scan is on`, and the status route answers `enabled: true`:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
-```
-
-```bash
-curl -s https://your.domain.example/v1/scan/status
-```
-
-Turn the scan off again by starting the stack without the overlay:
-
-```bash
-docker compose -f deploy/compose.yaml up -d --remove-orphans
-```
-
-### Settings
-
-| Where | Key | Default | Meaning |
-|---|---|---|---|
-| `config/scan.env` | `SCAN_RUNTIME_URL` | none | Base URL of the OpenAI-compatible API, with `/v1`. The scan is on only when it is set. Only an operator can set it: no request can change it. |
-| `config/scan.env` | `SCAN_MODEL` | none | Model name. Required with the URL. |
-| `config/scan.env` | `SCAN_API_KEY` | none | Optional Bearer key for a runtime that checks one. Ollama needs none. |
-| `config/scan.env` | `SCAN_LOCAL_MAX_PHOTOS` | `1` | Photos of one receipt that the local runtime reads in one chat request (1 to 12, never more than `scan.maxPhotos`). **Untested on a real GPU.** Small local models often read one image best. Raise it only after you ran the evaluation below on your own long receipts with several photos and the result is better than with one. |
-| `config/scan.env` | `SCAN_TIMEOUT_SECONDS` | `90` | Most seconds for one scan. Then the job is `failed` with `timeout`. |
-| `config/scan.env` | `SCAN_CONCURRENCY` | `1` | Scans that run at once. One for one consumer GPU. |
-| `config/scan.env` | `SCAN_QUEUE_LENGTH` | `8` | Scans that may wait. A new scan over it gets `503 scan_busy`. |
-| `config/scan.env` | `SCAN_RESPONSE_FORMAT` | `json_schema` | `none` never asks the runtime for structured output. |
-| `config/limits.json` `scan` | `perGroupPerDay` | `20` | Scans for each group in a day. Over it: `429 scan_quota_exceeded`. In memory, resets on restart. |
-| `config/limits.json` `scan` | `perIp` | `20` in `3600` s | Scan requests for each client IP: `429 rate_limited`. |
-| `config/limits.json` `scan` | `maxActiveJobsPerIp`, `maxActiveJobsPerGroup` | `1`, `2` | Jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56) and for each group: `429 rate_limited`. |
-| `config/limits.json` `scan` | `gpuSecondsPerIp` | `600` in `3600` s | Run time on the scan runtime for each client IP key: `429 rate_limited`. |
-| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Limits of each photo. |
-| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan, and their bytes together. The local runtime reads one photo unless `SCAN_LOCAL_MAX_PHOTOS` is raised. More photos than the provider takes: `422 scan_too_many_photos`. |
-| `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Hosted provider only: photos sent to the provider for each client IP key and for each group. One token a photo: `429 rate_limited`. |
-| `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
-| `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |
-
-The API refuses to start if `SCAN_MODEL` or another local scan key is set with no `SCAN_RUNTIME_URL` and no `SCAN_PROVIDER`. Restart `api` after you edit either file.
-
-### Reasons that a scan fails
-
-The app polls the job and shows a fixed text for the reason. No text of the model or the runtime reaches the app.
-
-| Reason | Meaning | What to check |
-|---|---|---|
-| `runtime_unavailable` | The API could not reach the runtime. The scan is not counted for the group. | Is `scan-runtime` running? Is the URL right? |
-| `runtime_error` | The runtime answered with an error. | `docker compose logs scan-runtime`. Is the model pulled? Does the GPU have memory? |
-| `timeout` | The scan ran past `SCAN_TIMEOUT_SECONDS`. | The first scan loads the model and is slow. Raise the timeout or use a smaller model. |
-| `bad_output` | The answer was not the expected JSON. | Try another model, or run the evaluation. |
-| `response_too_large` | The runtime sent more than 256 KiB. | A model that does not stop. Try another model. |
-| `internal` | The API failed on its own. | The API log. |
-
-The API log has one line for each failed job with the reason, and sometimes a fixed detail word: `scan job failed: timeout` or `scan job failed: runtime_error (auth)`. It never holds an image, an answer, a provider message, or a key.
-
-### Choose a model: the evaluation
-
-`tests/eval` sends a folder of receipt images to the runtime and prints a table of how many items, taxes, tips, and totals each model got right. **It has not been run against a real model yet.** Its scoring has unit tests only.
-
-The runtime has no published port. For the run, publish it on the loopback of the host only. Save this as `deploy/compose.scan-eval.yaml` (do not commit it) and remove it afterwards:
-
-```yaml
-services:
-  scan-runtime:
-    ports:
-      - '127.0.0.1:11434:11434'
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml -f deploy/compose.scan-eval.yaml up -d scan-runtime
-```
-
-Pull each model that you want to compare:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull gemma3:12b
-```
-
-Put your receipt images in a folder. Each `name.jpg`, `name.png`, or `name.webp` needs a `name.expected.json` next to it. The format is in `tests/fixtures/receipts/images`. Then run, from the repository root on a machine with `pnpm install` done:
-
-```bash
-SCAN_RUNTIME_URL=http://127.0.0.1:11434/v1 pnpm --filter @balance/eval eval -- --dir tests/fixtures/receipts/images --models qwen2.5vl:7b,gemma3:12b
-```
-
-The three images in the fixtures are synthetic and tiny. They only show the format. Use your own receipts for a real choice, and never commit them. When you are done, set `SCAN_MODEL` in `config/scan.env`, then remove the temporary file:
-
-```bash
-rm deploy/compose.scan-eval.yaml
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
 ## Receipt scan with the Claude API (optional, hosted)
 
-Instead of your own GPU, the scan can use the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan.
+The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional (decision D20). The one that ships uses the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan. Another provider is a code change: [Adding a receipt reader](../docs/developer-guide.md#8-adding-a-receipt-reader).
 
 **The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on, and read [docs/06-privacy.md](../docs/06-privacy.md). The on-device reader stays the default of the app (D33).
 
@@ -775,11 +554,12 @@ flowchart LR
 |---|---|
 | Status | **Not called against the live service yet.** The adapter ran only against a fake `fetch`. Run the live check below once before you rely on it. |
 | Network | The `api` container needs outbound HTTPS to `api.anthropic.com` (port 443). It has it through the `edge` network. If your host or firewall blocks outbound traffic, allow that one host. |
-| No GPU | It needs no GPU, no `deploy/compose.scan.yaml` overlay, no `config/scan.env`, and no `scan` network. Start the stack without the overlay. |
-| One provider | Set the keys of one provider only. The API refuses to start with `SCAN_PROVIDER=anthropic` and a `SCAN_RUNTIME_URL`, or with any other key of the local runtime. |
+| Off by default | No `SCAN_PROVIDER` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the server choice. A scan key with no `SCAN_PROVIDER` stops the start. |
+| No GPU | It needs no GPU and no other service. |
 | The key | `ANTHROPIC_API_KEY` in `config/api.env`. The API reads it at start and sends it in one header to `api.anthropic.com` and nowhere else. It is never logged, never in an error, and never sent to an app. Never commit `config/api.env`. |
 | Fixed address | The provider address is fixed in the code. Only `API_ENV=development` may change it, for tests. Redirects are refused. |
-| What is kept | Nothing new. The photos and the answer are in the memory of the API process during the job only, as with the local runtime. |
+| Where jobs live | In the memory of the API process during the job only. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |
+| **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
 | Cost | Each photo is billed by Anthropic. The photo budgets below cap the photos for each IP key and each group. The group quota and the active job caps still apply. |
 | Retries | A `429`, `5xx`, or `529` (overloaded) answer gets one more try after a short wait (at most 10 s). Any other error gets none. |
 
@@ -792,10 +572,10 @@ SCAN_PROVIDER=anthropic
 ANTHROPIC_API_KEY=your-key
 ```
 
-Restart the stack without the scan overlay:
+Restart the stack:
 
 ```bash
-docker compose -f deploy/compose.yaml up -d --remove-orphans
+docker compose -f deploy/compose.yaml up -d
 ```
 
 The log shows `receipt scan is on (anthropic, model claude-haiku-5-5)`. The status route answers `"provider":"anthropic"` and `"max_photos":12`:
@@ -810,22 +590,45 @@ To turn it off, remove `SCAN_PROVIDER` and the other scan keys from `config/api.
 
 | Where | Key | Default | Meaning |
 |---|---|---|---|
-| `config/api.env` | `SCAN_PROVIDER` | none | `anthropic` for this provider. `ollama` for the local runtime. Unset: the local runtime when `SCAN_RUNTIME_URL` is set, else the scan is off. |
+| `config/api.env` | `SCAN_PROVIDER` | none | `anthropic`. Unset: the scan is off. Any other value stops the start, with the list of providers. |
 | `config/api.env` | `ANTHROPIC_API_KEY` | none | Required. At most 512 printable characters, no spaces. |
 | `config/api.env` | `SCAN_ANTHROPIC_MODEL` | `claude-haiku-5-5` | The model. |
 | `config/api.env` | `SCAN_ANTHROPIC_MAX_TOKENS` | `16000` | Most output tokens of one answer, 1024 to 32000. A cut answer fails as `response_too_large`. |
 | `config/api.env` | `SCAN_ANTHROPIC_TIMEOUT_SECONDS` | `60` | Most seconds of one request, each try. At most `SCAN_TIMEOUT_SECONDS`. |
 | `config/api.env` | `SCAN_ANTHROPIC_BASE_URL` | none | Tests only. Needs `API_ENV=development`. |
-| `config/api.env` | `SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`, `SCAN_RESPONSE_FORMAT` | `90`, `1`, `8`, `json_schema` | As for the local runtime. The job time limit holds both tries and the wait. |
+| `config/api.env` | `SCAN_TIMEOUT_SECONDS` | `90` | Most seconds for one scan, both tries and the wait. Then the job is `failed` with `timeout`. |
+| `config/api.env` | `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH` | `1`, `8` | Scans that run at once, and scans that may wait. A new scan over the queue gets `503 scan_busy`. |
+| `config/api.env` | `SCAN_RESPONSE_FORMAT` | `json_schema` | `none` never asks the model for structured output. |
+| `config/limits.json` `scan` | `perGroupPerDay` | `20` | Scans for each group in a day. Over it: `429 scan_quota_exceeded`. In memory, resets on restart. |
+| `config/limits.json` `scan` | `perIp` | `20` in `3600` s | Scan requests for each client IP: `429 rate_limited`. |
+| `config/limits.json` `scan` | `maxActiveJobsPerIp`, `maxActiveJobsPerGroup` | `1`, `2` | Jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56) and for each group: `429 rate_limited`. |
+| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Limits of each photo. Do not set `maxImageBytes` above 3,000,000. |
+| `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
+| `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |
 | `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan and their bytes together. `maxTotalImageBytes` is at most 20,000,000. |
 | `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Photos sent to the provider for each IP key and each group. Each must be at least `maxPhotos`, or the API refuses to start. |
 | `config/limits.json` `scan` | `maxImageSide` | `4096` | Must be at most 8000 for this provider. |
 
-`gpuSecondsPerIp` is not used by this provider. The photo budgets take its place. Caddy lets a scan upload be up to 21 MB (the largest `maxTotalImageBytes` plus the form). Every other `/v1` body keeps the 3 MB limit.
+The API refuses to start if a scan key is set with no `SCAN_PROVIDER`. Restart `api` after you edit either file. A `limits.json` from before 2026-12-07 may still hold `gpuSecondsPerIp`: remove it, or the API refuses to start (the key went with the local runtime). Caddy lets a scan upload be up to 21 MB (the largest `maxTotalImageBytes` plus the form). Every other `/v1` body keeps the 3 MB limit.
 
 ### How the app sends several photos
 
-One photo is the raw image body. Several photos are one `multipart/form-data` body with one part named `photo` for each photo, top of the receipt first, each with its own `Content-Type` (`image/jpeg`, `image/png`, or `image/webp`). The API checks each photo as it checks one. The local runtime answers `422 scan_too_many_photos` to more photos than `SCAN_LOCAL_MAX_PHOTOS` (default 1). `GET /v1/scan/status` gives `provider`, `max_photos`, and `max_total_image_bytes`.
+One photo is the raw image body. Several photos are one `multipart/form-data` body with one part named `photo` for each photo, top of the receipt first, each with its own `Content-Type` (`image/jpeg`, `image/png`, or `image/webp`). The API checks each photo as it checks one. More photos than the provider takes get `422 scan_too_many_photos`. `GET /v1/scan/status` gives `provider`, `max_photos`, and `max_total_image_bytes`.
+
+### Reasons that a scan fails
+
+The app polls the job and shows a fixed text for the reason. No text of the model or the provider reaches the app.
+
+| Reason | Meaning | What to check |
+|---|---|---|
+| `runtime_unavailable` | The API could not reach the provider, or it was busy. The scan is not counted for the group. | The detail word below. |
+| `runtime_error` | The provider answered with an error. | The detail word below. |
+| `timeout` | The scan ran past `SCAN_TIMEOUT_SECONDS`. | Raise the timeout. |
+| `bad_output` | The answer was not the expected JSON. | Usually a photo that is not a receipt. |
+| `response_too_large` | The answer was over 256 KiB, or cut at the token cap. | Scan fewer photos. |
+| `internal` | The API failed on its own. | The API log. |
+
+The API log has one line for each failed job with the reason, and sometimes a fixed detail word: `scan job failed: timeout` or `scan job failed: runtime_error (auth)`. It never holds an image, an answer, a provider message, or a key.
 
 ### Failure details of the hosted provider
 
@@ -849,6 +652,8 @@ The unit tests never call the provider. One opt-in test sends a synthetic drawn 
 ```bash
 SCAN_LIVE_TEST=1 ANTHROPIC_API_KEY=your-key pnpm vitest run --project @balance/api apps/api/test/scan/anthropic-live.test.ts
 ```
+
+To compare models on a folder of receipt images that each have a `name.expected.json` next to them (the format is in `tests/fixtures/receipts/images`), run `pnpm --filter @balance/eval eval -- --dir <folder> --models claude-haiku-5-5,claude-sonnet-5-5` with `ANTHROPIC_API_KEY` set. Each image is billed.
 
 To score the provider on your own receipt photos, put them in the git-ignored folder `tests/eval/local-receipts/costco-uk` (the default), in top-to-bottom name order. Then run the script below. It sends all photos as one scan and compares the draft with `packages/core/test/receipt/fixtures/uk-warehouse.truth.json`, with the same metrics as the on-device reader. With no key or no folder it prints a note and stops. It never copies the photos, but running it sends them to Anthropic:
 

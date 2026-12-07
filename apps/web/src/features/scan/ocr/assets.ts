@@ -65,8 +65,7 @@ export async function pruneReaderCaches(keep: string, deps: ReaderDeps = {}): Pr
   if (storage === undefined) return;
   try {
     for (const name of await storage.keys()) {
-      if (name.startsWith(OCR_CACHE_PREFIX) && name !== keep)
-        await storage.delete(name);
+      if (name.startsWith(OCR_CACHE_PREFIX) && name !== keep) await storage.delete(name);
     }
   } catch {
     // An old cache that stays is only wasted space.

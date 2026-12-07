@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D34, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D35, and questions O1 to O10.
 When a document disagrees with this file about intent, fix the document. The code is the truth about behaviour.
 
 ## 1. Document rules
@@ -129,8 +129,9 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 |---|---|---|---|
 | D19 | The device resizes images to at most 1600 px and removes all metadata. Object storage keeps the files. | Small uploads. No location leak. | The server refuses a file with metadata. |
 | D21 | The member assigns each receipt line to one or more members. Any member can assign for any member. Tax, tip, and discounts follow the assigned lines. | Standard fair rule. One person can split a whole receipt. | A receipt with an unassigned line is an open receipt and adds 0. |
-| D33 | The default reader runs on the device. PaddleOCR on ONNX Runtime Web reads the photo, with Tesseract as the fallback on weak devices. The pure parsers in `packages/core` turn the text into the same draft as the server reader. English only for now. | Every server can scan, also with no GPU. The photo stays on the device. No cost for each scan. | The reader files come from the app's own origin. The content security policy allows `wasm-unsafe-eval`. A new language is one keyword table and its tests. |
-| D20 | The server reader is optional and off by default. The member chooses it for each scan. The operator picks a local vision model on their own GPU, or the hosted Claude API of Anthropic. The app says where the photos go before it sends them. | Better reading of long receipts, when the operator accepts the trade. On one long receipt of 56 lines, the device reader got 47 lines and the hosted model got all 56. | With the hosted choice the photos leave the server (O8). The member always reviews the draft before saving. |
+| D33 | The default reader runs on the device. PaddleOCR on ONNX Runtime Web reads the photo. The pure parsers in `packages/core` turn the text into the same draft as the server reader. English only for now. | Every server can scan, also with no GPU. The photo stays on the device. No cost for each scan. | The reader files come from the app's own origin. The content security policy allows `wasm-unsafe-eval`. A new language is one keyword table and its tests. |
+| D20 | The server reader is optional and off by default. The member chooses it for each scan. The operator turns on the hosted Claude API of Anthropic (`SCAN_PROVIDER=anthropic`). The app says where the photos go before it sends them. | Better reading of long receipts, when the operator accepts the trade. On one long receipt of 56 lines, the device reader got 47 lines and the hosted model got all 56. | With the hosted choice the photos leave the server (O8). The member always reviews the draft before saving. |
+| D35 | One reader on each side ships: PaddleOCR on the device, the Claude API on the server. Tesseract on the device and the local vision runtime (Ollama on the operator GPU) were removed on 2026-12-07. When the device reader cannot run, there is no second reader: the scan says so and offers "by hand", and the server reader when it is on. Each side has one interface and one registry, so a reader can be added as a module. | On the test receipt Tesseract needed 23 money fixes against 2 for PaddleOCR. A poor reading is worse than none: it looks done and hides errors. The local runtime was never run on a GPU, so it was untested code with its own overlay, network, and budget. Fewer paths are easier to test and to extend. | The low-memory plan of PaddleOCR (1280 px, 3 money fixes) is the smallest allowed; 960 px gave 8 and is not used. Adding a reader: [Developer guide](developer-guide.md), "Adding a receipt reader". The history stays in `tests/eval/results`. |
 
 ### 4.6 Privacy, sharing, and data control
 
@@ -150,10 +151,10 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | Repository | pnpm workspace, TypeScript |
 | `packages/core` | Pure domain logic: splits, balances, simplification, rates, roster, receipt parsing |
 | `packages/schema` | Zod schemas for events and the API |
-| `apps/web` | React, Vite, vite-plugin-pwa (Workbox), Dexie (IndexedDB), PaddleOCR and Tesseract.js |
+| `apps/web` | React, Vite, vite-plugin-pwa (Workbox), Dexie (IndexedDB), PaddleOCR on ONNX Runtime Web |
 | `apps/api` | Hono on Node.js, Drizzle ORM |
 | `apps/worker` | Recurring bills, rate fetch, clean up, retention |
-| Server reader | Ollama on the operator GPU, or the Claude API. Optional. |
+| Server reader | The Claude API. Optional. Other providers plug in through one interface (D35). |
 | Database | PostgreSQL |
 | Files | S3-compatible object storage (MinIO in the compose stack), or a folder |
 | Deploy | Docker Compose, each config in its own file. NixOS packaging lives in [Altirix/nix-packages](https://github.com/Altirix/nix-packages). |
@@ -172,4 +173,4 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | O7 | Base currency change after group creation | Closed | Not in v1 |
 | O8 | Receipt photos go to an external model provider | Closed | Only when the operator chooses the hosted reader and the member starts the scan. Off by default. The device reader stays the default (D20, D33). |
 | O9 | Log snapshots for a fast first load of large groups | Closed | Add when a group passes 5,000 events |
-| O10 | Local vision model and runtime | Open | Ollama with an OpenAI-compatible API. The model is set in `config/scan.env`. Choose it with a test on real receipts (`tests/eval`). |
+| O10 | Local vision model and runtime | Closed | Removed on 2026-12-07 without being run on a GPU (D35). A local provider can come back as a module behind the server provider interface. |
