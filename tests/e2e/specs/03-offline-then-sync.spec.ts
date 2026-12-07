@@ -8,6 +8,7 @@ import {
   readBalances,
   startFlat,
   syncByReload,
+  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -22,7 +23,7 @@ test('an expense added offline survives a reload and syncs when the signal retur
 
   // A request that is in flight when the signal drops fails in the browser. That is expected.
   watch.allowConsole.push(/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
-  await b.context.setOffline(true);
+  await goOffline(b.page);
   await expect(pill(b.page)).toContainText('Offline');
 
   await openTab(b.page, 'Expenses');

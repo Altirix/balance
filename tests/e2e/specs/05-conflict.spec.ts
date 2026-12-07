@@ -9,6 +9,7 @@ import {
   startFlat,
   syncByReload,
   type Flat,
+  goOffline,
 } from '../support/app.ts';
 import type { Device } from '../support/fixtures.ts';
 import { expect, test } from '../support/fixtures.ts';
@@ -68,8 +69,8 @@ async function lunchThenOffline(flat: Flat): Promise<void> {
   await syncByReload(flat.b.page);
   await openTab(flat.b.page, 'Expenses');
   await expect(expenseRow(flat.b.page, 'Lunch')).toContainText('£30.00');
-  await flat.a.context.setOffline(true);
-  await flat.b.context.setOffline(true);
+  await goOffline(flat.a.page);
+  await goOffline(flat.b.page);
 }
 
 /** Brings one phone online and waits until its changes are on the server. */

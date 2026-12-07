@@ -7,6 +7,7 @@ import {
   serverLog,
   startFlat,
   syncByReload,
+  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -24,7 +25,7 @@ test('a phone offline through a link rotation keeps its pending expenses and sen
   );
 
   // B is offline and adds an expense.
-  await b.context.setOffline(true);
+  await goOffline(b.page);
   await openTab(b.page, 'Expenses');
   await addExpense(b.page, { title: 'Taxi', amount: '30.00', paidBy: 'Ben' });
   await expect(pill(b.page)).toContainText('1 waiting');

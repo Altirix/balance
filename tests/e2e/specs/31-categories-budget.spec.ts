@@ -7,6 +7,7 @@ import {
   pill,
   startFlat,
   syncByReload,
+  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -49,7 +50,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
 
   // Ben is offline: he adds a category, an expense in it, and two budgets.
   watch.allowConsole.push(/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
-  await b.context.setOffline(true);
+  await goOffline(b.page);
   await expect(pill(b.page)).toContainText('Offline');
 
   await openCategories(b.page);
