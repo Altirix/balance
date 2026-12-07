@@ -105,6 +105,31 @@ describe('positions of one photo', () => {
     expect(layout.totals.itemsSold).toBeNull();
   });
 
+  it('keeps the item count row in the totals block when the reader cut it into two pieces', () => {
+    // The browser reader read the count row of a drawn screenshot as two pieces on one height:
+    // the first lost the word OF, the second starts inside NUMBER.
+    const box = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 });
+    const lines = [
+      { text: 'FUSILLI 1KG', bbox: box(65, 874, 570, 939) },
+      { text: '100706 1x 2.15 2.15 Z', bbox: box(64, 1000, 1427, 1083) },
+      { text: '**** TOTAL(INCl. VAT) 2.15', bbox: box(62, 1137, 1420, 1209) },
+      { text: 'TOTAL NUMBER ITEMS', bbox: box(61, 1274, 1044, 1337) },
+      { text: 'R OF SOLD = 1', bbox: box(596, 1275, 1448, 1338) },
+      { text: 'CARD PAYMENT', bbox: box(64, 1673, 611, 1737) },
+      { text: 'VISA **** **** **** 4821', bbox: box(58, 1805, 1170, 1872) },
+    ].map((l) => ({ ...l, confidence: 90 }));
+    const layout = readReceiptLayout({ lines, width: 1480, height: 2279 }, GBP);
+    expect(layout.totals.totalMinor).toBe(215);
+    // Both pieces are in the block, the payment row below them is not.
+    expect(layout.totalsEnd).toBeCloseTo(1338 / 2279, 5);
+    // The same, with the piece that is no count row first on the line.
+    const swapped = lines.map((l) =>
+      l.text === 'R OF SOLD = 1' ? { ...l, bbox: box(596, 1272, 1448, 1336) } : l,
+    );
+    const other = readReceiptLayout({ lines: swapped, width: 1480, height: 2279 }, GBP);
+    expect(other.totalsEnd).toBeCloseTo(1337 / 2279, 5);
+  });
+
   it('keeps the positions through a fuse of readings of the same photo', () => {
     const page = pages[2] as OcrPage;
     const scaled: OcrPage = {
