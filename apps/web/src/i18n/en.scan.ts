@@ -18,11 +18,13 @@ export const scan = {
     privacy: 'The photos are uploaded to this server to be read.',
     privacyHosted:
       "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read.",
-    privacyDevice: 'The photos are processed on this device.',
     modeLegend: 'How should we read the receipt?',
-    modeDevice: 'Read on this device',
-    modeDeviceHint: 'Works offline once the reader is on this device.',
-    modeServer: 'Read on the server (better with hard receipts)',
+    modeDevice: 'On-device OCR',
+    modeDeviceHint: 'Processed on this device. Works offline once the reader is downloaded.',
+    modeServer: 'External LLM',
+    modeServerHint: 'Better with hard receipts. Uploaded to this server to be read.',
+    modeServerHintHosted:
+      "Better with hard receipts. Uploaded to this server and sent to Anthropic's Claude API.",
     readerReady: 'The reader is on this device.',
     readerDownload: (mb: number) => `Getting the reader ready, about ${mb} MB, once.`,
     readerOffline:
@@ -172,9 +174,10 @@ export const scan = {
   },
   stitch: {
     tip: 'Overlap each photo with the last by a few lines. Any order works.',
-    serverOne: 'Reading on the server takes one photo. Read on this device to join several photos.',
+    serverOne:
+      'The external LLM on this server reads one photo. Use on-device OCR to join several photos.',
     serverMany: (max: number) =>
-      `Long receipt? Reading on the server takes up to ${max} photos of one receipt. Choose them all at once, or add more after the first. Start at the top of the receipt and overlap each photo with the last by a few lines.`,
+      `Long receipt? The external LLM reads up to ${max} photos of one receipt. Choose them all at once, or add more after the first. Start at the top of the receipt and overlap each photo with the last by a few lines.`,
     serverPhotos: (n: number) => `${n} photos`,
     serverResend: (hosted: boolean) =>
       hosted
@@ -210,7 +213,7 @@ export const scan = {
   failure: {
     tryAgain: 'Try again',
     byHand: 'Enter the items by hand',
-    tryServer: 'Try the server instead',
+    tryServer: 'Try the external LLM instead',
     tryServerHint: 'The photo is uploaded to this server to be read.',
     tryServerHintHosted:
       "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read.",
@@ -231,11 +234,11 @@ export const scan = {
     },
     photos_too_large: {
       title: 'The photos are too big together',
-      body: 'The photos are too big for this server, even after we made them smaller. Remove a photo, or read the receipt on this device. You can also enter the items by hand.',
+      body: 'The photos are too big for this server, even after we made them smaller. Remove a photo, or use on-device OCR. You can also enter the items by hand.',
     },
     too_many_photos: {
       title: 'Too many photos',
-      body: 'This server reads fewer photos than you chose. Remove a photo and try again, or read the receipt on this device. You can also enter the items by hand.',
+      body: 'The external LLM on this server reads fewer photos than you chose. Remove a photo and try again, or use on-device OCR. You can also enter the items by hand.',
     },
     not_image: {
       title: 'We cannot read this file',
@@ -307,13 +310,13 @@ export const scan = {
       'We read this from the photo. Check every line against the receipt and fix what is wrong.',
     introDevice:
       'We read this on this device. Check every line against the receipt and fix what is wrong.',
-    pathDevice: 'Read on this device',
-    pathServer: 'Read on the server',
-    pathServerHosted: "Read by Anthropic's Claude API, through the server",
+    pathDevice: 'Read with on-device OCR',
+    pathServer: 'Read by the external LLM',
+    pathServerHosted: "Read by the external LLM: Anthropic's Claude API, through this server",
     checkTitle: 'Check these lines',
     checkHint: 'The reader was not sure about these lines of the receipt:',
-    serverOffer: 'This photo was hard to read. The server may read it better.',
-    tryServer: 'Try the server instead',
+    serverOffer: 'This photo was hard to read. The external LLM may read it better.',
+    tryServer: 'Try the external LLM instead',
     tryServerHint: 'The photo is uploaded to this server to be read. This replaces the draft.',
     tryServerHintHosted:
       "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read. This replaces the draft.",

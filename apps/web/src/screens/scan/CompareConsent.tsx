@@ -23,7 +23,7 @@ export function CompareConsent({ photos, have, hosted, onSend, onCancel }: Compa
     <section aria-labelledby="scan-title" className="scan" data-testid="compare-consent">
       <PageHeader title={c.title} titleId="scan-title" titleFocusable />
       <div className="stack">
-        <PrivacyHint path="server" hosted={hosted} testId="compare-privacy" />
+        <PrivacyHint hosted={hosted} testId="compare-privacy" />
         <p>{c.count(photos)}</p>
         {have > photos ? <Notice role="status">{c.fewer(photos)}</Notice> : null}
         <button type="button" className="button button--block" onClick={onSend}>

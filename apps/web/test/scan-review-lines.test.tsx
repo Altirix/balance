@@ -64,7 +64,7 @@ function draftOf(count: number): ScanDraft {
 async function openReview(draft: ScanDraft) {
   vi.mocked(runScan).mockResolvedValue({ kind: 'done', draft, warnings: [] });
   render(<App router={createMemoryRouter(routes, { initialEntries: ['/group/scan'] })} />);
-  await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
   await userEvent.upload(
     await screen.findByTestId('scan-file-input'),
     new File(['x'], 'r.jpg', { type: 'image/jpeg' }),

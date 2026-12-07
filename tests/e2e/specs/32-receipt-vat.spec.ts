@@ -76,7 +76,7 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
     .first()
     .click();
   await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await page.getByRole('radio', { name: /^Read on the server/ }).check();
+  await page.getByRole('radio', { name: 'External LLM' }).check();
   await page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
 
