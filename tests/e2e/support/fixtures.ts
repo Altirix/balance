@@ -217,7 +217,10 @@ export const test = base.extend<Fixtures>({
       context.on('request', (request) => watch.requests.push(request.url()));
       const page = await context.newPage();
       page.on('console', (message) => {
-        if (message.type() === 'error') watch.problems.push(`[${name}] ${message.text()}`);
+        if (message.type() !== 'error') return;
+        // A failed download says only that it failed; its address is in the location.
+        const from = message.location().url;
+        watch.problems.push(`[${name}] ${message.text()}${from === '' ? '' : ` (${from})`}`);
       });
       page.on('pageerror', (error) => watch.problems.push(`[${name}] pageerror: ${error.message}`));
       return { name, context, page };
