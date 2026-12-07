@@ -114,14 +114,12 @@ export function CaptureView({
                   checked={active === 'server'}
                   onChange={() => onModeChange('server')}
                 />
-                <span className="scan-choice__title">{c.modeServer}</span>{' '}
-                <span className="scan-choice__hint">
-                  {hosted ? c.modeServerHintHosted : c.modeServerHint}
-                </span>
+                <span className="scan-choice__title">{c.modeServer}</span>
               </label>
             </div>
           </fieldset>
         ) : null}
+        <PrivacyHint path={active} hosted={hosted} />
         {blocked ? (
           <Notice role="status">{c.readerOffline}</Notice>
         ) : (
@@ -145,9 +143,7 @@ export function CaptureView({
                 >
                   {c.camera}
                 </button>
-                <p className="field__hint">
-                  {active === 'device' ? c.cameraHint : c.cameraHintServer}
-                </p>
+                <p className="field__hint">{c.cameraHint}</p>
               </>
             ) : null}
             {several && !cameraEntry.available && cameraEntry.problem === null ? (
@@ -178,12 +174,11 @@ export function CaptureView({
         {serverAvailable && onBothChange !== undefined ? (
           <Switch
             label={t.scan.compare.bothWays.label}
-            hint={hosted ? t.scan.compare.bothWays.hintHosted : t.scan.compare.bothWays.hint}
+            hint={t.scan.compare.bothWays.hint}
             checked={both}
             onChange={onBothChange}
           />
         ) : null}
-        <PrivacyHint path={active} hosted={hosted} />
         {blocked ? null : (
           <p className="field__hint" data-testid="scan-stitch-tip">
             {active === 'device'

@@ -422,6 +422,11 @@ a.app-brand:focus-visible {
   line-height: 1;
 }
 
+/* Synced: a small check and the word, no frame. */
+.sync-pill--synced {
+  opacity: 0.85;
+}
+
 .sync-pill--syncing,
 .sync-pill--pending {
   border-color: color-mix(in srgb, var(--color-on-header) 55%, transparent);
@@ -471,6 +476,17 @@ a.app-brand:focus-visible {
   height: 8px;
   border-radius: 50%;
   background: currentColor;
+}
+
+.sync-pill--synced .sync-pill__dot {
+  width: 5px;
+  height: 9px;
+  margin: 0 2px 2px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(45deg);
 }
 
 .sync-pill--offline .sync-pill__dot {

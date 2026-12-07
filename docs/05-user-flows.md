@@ -291,7 +291,7 @@ flowchart TD
   G --> H["Save expense with receipt attached"]
 ```
 
-The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server, which sends them on to the Claude API of Anthropic. Before the member sends, the app says so. It also says two things. Receipts can show personal details, such as part of a card number. Reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
+The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos are uploaded to the group's server, and with the hosted reader sent on to the Claude API of Anthropic. The app says where the photos go once, at the choice of the reader: "The photos are processed on this device", "The photos are uploaded to this server to be read", or "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read". The progress, review, and failure screens do not repeat it, except next to "Try the server instead", which is a new choice. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
 #### g1. Scan and review
 
@@ -328,7 +328,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Currency | The currency picker of the expense form. A foreign currency shows the rate section of the expense form (provider rate, or "Enter my own rate"). |
 | Total check | "Total on the receipt" and a live check. A match shows a tick. A gap shows the difference and two fixes: "Add an adjustment line" (one line with the difference, to assign like any item) or "Use the sum of the lines" (the printed total becomes the sum). Saving waits until the total matches. |
 | Expense fields | Description, date, category, and who paid (one person or several, as in the expense form). |
-| Keep the pictures | Device path: "Keep the receipt picture" is on at the start. It keeps the processed strips, cut from the first item to the totals, as photos of the expense. "Keep the whole receipt" keeps the strips uncut. "Keep the original photos too" is off at the start. The screen says that kept pictures are visible to everyone in the group. Server path with one photo: "Keep the photo with the expense", off at the start, as before. More pictures than an expense holds: the screen says so and the expense is saved without pictures. See g1b. |
+| Keep the pictures | One choice for every way of reading: "Keep the photos with the expense", with the hint that they are uploaded and stored on the server with the expense, so the group can view them later from the expense. Device path: on at the start. It keeps the processed strips, cut from the first item to the totals, as photos of the expense. While it is on, "Keep the whole receipt" keeps the strips uncut and "Keep the original photos too" (off at the start) adds the photos as taken. Server path, one photo or several: off at the start; on keeps the photos as taken. The demo group shows why it keeps no pictures in place of the choice. More pictures than an expense holds: the screen says so and the expense is saved without pictures. See g1b. |
 | Start over | Throws the draft away and goes back to the camera view. |
 
 | Refusal or failure | Message ends with |
@@ -351,7 +351,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 
 | Question | Answer |
 |---|---|
-| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. On the device path the processed picture is kept with the expense unless the member turns it off, and the originals only when the member turns that on. On the server path the photo is stored only when the member turns on "Keep the photo with the expense". |
+| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. On the device path the processed picture is kept with the expense unless the member turns it off, and the originals only when the member turns that on. On the server path the photos are stored only when the member turns on "Keep the photos with the expense". |
 | A finished job answers once. What if the member leaves the review? | The draft waits in the session storage of the tab, as text fields only (never the image). A reload or a step back shows it again with a note. It is removed on save or "Start over". |
 | Are scanned words safe? | They are shown as text in fields and lines. They never run as markup. The member checks them before saving. |
 | Does the scan change balances? | No. Only the saved expense does, and an open receipt adds 0 until every line has a member. |
@@ -638,7 +638,7 @@ All wireframes use sample data. Amounts add up on each screen.
 
 | State | Pill text | Look | Member action |
 |---|---|---|---|
-| Synced | None shown. Screen readers hear "Synced". | Nothing | None |
+| Synced | Synced | Grey dot | None |
 | Offline | Offline | Hollow dot | Keep working. All changes save on the device. |
 | Pending | "n waiting" | Dot with count | None. Sync starts when the signal returns. |
 | Syncing | Syncing | Moving dot | None |
@@ -647,7 +647,7 @@ All wireframes use sample data. Amounts add up on each screen.
 | Rate confirmed | "A final exchange rate replaced a provisional rate. Balances changed." For more entries: "Final exchange rates replaced n provisional rates. Balances changed." | Notice with OK | Tap OK. |
 | Sync error | "Cannot sync. Retry" | Dark pill | Tap to retry. Data stays safe. |
 
-Every state other than Synced has a text label. Synced is the normal state, so it shows nothing. Colour is never the only signal.
+Every state has a text label. Colour is never the only signal.
 
 ### Landing and entry screens
 

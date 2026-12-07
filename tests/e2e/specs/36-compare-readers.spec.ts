@@ -141,7 +141,7 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   const consent = page.getByTestId('compare-consent');
   await expect(consent).toBeVisible();
   await expect(consent.getByTestId('compare-privacy')).toContainText("Anthropic's Claude API");
-  await expect(consent.getByTestId('compare-privacy')).toContainText('part of a card number');
+  await expect(consent.getByTestId('compare-privacy')).not.toContainText('card number');
   expect(await scanCalls()).toHaveLength(0);
   await consent.getByRole('button', { name: 'Send the photos and compare' }).click();
 

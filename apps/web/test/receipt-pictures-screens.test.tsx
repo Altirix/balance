@@ -273,16 +273,23 @@ describe('the review with the pictures of a device reading', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('offers the keep choices with the defaults and says who sees the pictures', async () => {
+  it('offers one keep choice with the defaults and says where the pictures go', async () => {
     placedRead([TEA, CAKE]);
     await openReview();
-    expect(screen.getByRole('switch', { name: p.keep.picture })).toBeChecked();
+    const keep = screen.getByRole('switch', { name: r.keepPhoto });
+    expect(keep).toBeChecked();
+    expect(screen.getByTestId('scan-keep')).toHaveTextContent(p.keep.pictureHint);
     expect(screen.getByRole('switch', { name: p.keep.whole })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: p.keep.originals })).not.toBeChecked();
-    expect(screen.getByTestId('scan-keep-visible')).toHaveTextContent(p.keep.visible);
-    await userEvent.click(screen.getByRole('switch', { name: p.keep.picture }));
+    // One choice: no second "keep" switch of its own.
+    expect(screen.getAllByRole('switch', { name: /^Keep the photo/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('switch', { name: p.keep.originals }));
+    await userEvent.click(keep);
     expect(screen.queryByRole('switch', { name: p.keep.whole })).toBeNull();
-    expect(screen.queryByTestId('scan-keep-visible')).toBeNull();
+    expect(screen.queryByRole('switch', { name: p.keep.originals })).toBeNull();
+    // Off keeps nothing: turning it on again does not bring back the originals.
+    await userEvent.click(keep);
+    expect(screen.getByRole('switch', { name: p.keep.originals })).not.toBeChecked();
   });
 
   it('saves the processed picture cut to the totals, and the assign screen and the expense peek at it', async () => {

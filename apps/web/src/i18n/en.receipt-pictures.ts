@@ -54,17 +54,14 @@ export const pictures = {
     stepsLabel: (steps: string) => `Steps: ${steps}.`,
   },
   keep: {
-    picture: 'Keep the receipt picture',
     pictureHint:
-      'Keeps the flattened picture the reader read, so everyone can check where each line came from.',
+      'The picture the reader read is uploaded and stored on the server with the expense, so the group can view it later from the expense and see where each line came from.',
     whole: 'Keep the whole receipt',
     wholeHint:
       'Off: only the part from the first item to the totals is kept. The payment slip below the totals, with card digits and membership numbers, is left out.',
     wholeNoTotals: 'No totals were found, so the whole receipt is kept.',
     originals: 'Keep the original photos too',
-    originalsHint: 'The photos as you took them. Off by default.',
-    visible:
-      'Kept pictures are uploaded to the server and stored with the expense. Everyone in the group can see them.',
+    originalsHint: 'The photos as you took them, stored with the expense as well.',
     partial: (kept: number, needed: number) =>
       `This receipt needs ${needed} pictures, and an expense holds ${kept}. Only the first ${kept} are kept. Lines further down will have no peek.`,
     joined: 'Short parts of the receipt are joined into one picture, so more of it fits.',

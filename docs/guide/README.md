@@ -379,11 +379,11 @@ If two people changed the same expense offline, the app shows both versions. Tap
 
 Balance keeps a full copy of the group on your phone. You can add and change expenses with no signal.
 
-"Syncing" means your phone and the server swap the latest changes. The label at the top shows the state. When everything is sent, there is no label:
+"Syncing" means your phone and the server swap the latest changes. The label at the top shows the state:
 
 | Label | Meaning |
 |---|---|
-| No label | Your phone and the server have the same changes. |
+| **Synced** | Your phone and the server have the same changes. |
 | **Syncing** | Changes are being sent or received. |
 | **Offline** | No connection. Keep working. Changes save on this phone. |
 | **3 waiting** | Three changes wait to be sent. They go when you are online. |

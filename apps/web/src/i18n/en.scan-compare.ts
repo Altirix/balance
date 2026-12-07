@@ -64,9 +64,7 @@ export const compare = {
     'The two readings found different currencies, so they cannot be compared line by line. The reading you had stays.',
   bothWays: {
     label: 'Read both ways and compare',
-    hint: 'Reads on this device first. Then you confirm, the photos are uploaded to the server, and you see both readings together.',
-    hintHosted:
-      "Reads on this device first. Then you confirm, the photos are uploaded to the server of this group and sent on to Anthropic's Claude API, and you see both readings together.",
+    hint: 'Reads on this device first. After you confirm, the server reads them too and you see both readings together.',
   },
 
   view: {

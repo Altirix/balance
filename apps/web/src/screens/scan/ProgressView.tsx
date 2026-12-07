@@ -1,4 +1,3 @@
-import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import type { DeviceStage } from '../../features/scan/ocr/run';
@@ -15,8 +14,6 @@ interface ProgressViewProps {
   photo?: { index: number; count: number } | null;
   /** Photos of this scan on the server path. More than 1 changes the words of two stages. */
   photos?: number;
-  /** Who reads on the server path. */
-  provider?: ScanProviderId | undefined;
   onCancel: () => void;
 }
 
@@ -43,7 +40,6 @@ export function ProgressView({
   share = null,
   photo = null,
   photos = 1,
-  provider,
   onCancel,
 }: ProgressViewProps) {
   const p = t.scan.progress;
@@ -66,7 +62,7 @@ export function ProgressView({
           {stageText(stage, percent, photos)}
         </p>
         <p className="field__hint">
-          {path === 'device' ? p.noteDevice : provider === 'anthropic' ? p.noteHosted : p.note}
+          {path === 'device' ? p.noteDevice : p.note}
         </p>
         <button type="button" className="button button--secondary button--block" onClick={onCancel}>
           {p.cancel}
