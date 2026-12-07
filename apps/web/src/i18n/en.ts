@@ -97,10 +97,10 @@ export const en = {
     landing: {
       title: 'Split bills with friends and see who owes whom',
       valueStatement: 'Add what each person paid. See the fewest payments that settle up.',
-      points: ['No account', 'No email', 'No ads', 'No tracking', 'Works offline'],
+      points: 'No account or email. No ads or tracking. Works offline.',
       create: 'Create group',
       openGroup: (group: string) => `Open ${group}`,
-      openLinkHint: 'Have a group link? Open it in this browser. The link opens the group.',
+      openLinkHint: 'Have a group link? Open it in this browser.',
       creationClosed:
         'New groups are created by the person who runs this server. Ask them for a link.',
     },
@@ -174,7 +174,6 @@ export const en = {
       errorName: (max: number) => `Enter your name. Use 1 to ${max} characters.`,
       errorNameChars: 'Your name has a hidden or special character. Remove it and try again.',
       errorFailed: 'Could not save your choice on this device. Try again.',
-      noAccount: 'No account. No email.',
       onlyDevice: 'Only this device stores your choice.',
       changeInSettings: 'You can change it in Settings.',
     },

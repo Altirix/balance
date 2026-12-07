@@ -152,7 +152,8 @@ export const expenses = {
       include: (name: string) => `${name} paid`,
       amountLabel: (name: string) => `${name}: amount paid`,
       shareOf: (name: string, amount: string) => `${name} paid ${amount}`,
-      equalNote: 'They pay equal parts. Rounding uses the largest remainder method.',
+      equalNote:
+        'They pay equal parts. When it does not divide evenly, some pay 1 cent (or the smallest unit) more.',
       status: 'Paid so far',
       paidSoFar: (paid: string, total: string) => `Paid so far ${paid} of ${total}`,
       leftToAssign: (diff: string) => `${diff} left to assign`,
@@ -229,13 +230,14 @@ export const expenses = {
     shortPercent: (diff: string) => `Percents are ${diff}% short. Add ${diff}% to a member.`,
     overPercent: (diff: string) => `Percents are ${diff}% over. Remove ${diff}% from a member.`,
     needAmount: 'Enter the amount first.',
-    amountNote: 'Enter the amount on the previous screen to see the shares.',
+    amountNote: 'Enter the amount to see the shares.',
     fieldInvalidMoney: 'Enter an amount, for example 12.50.',
     fieldInvalidPercent: 'Enter a percent from 0 to 100 with up to 2 decimals.',
     fieldInvalidWeight: 'Enter a weight with up to 3 decimals, for example 2 or 1.5.',
     apply: 'Apply split',
     cancel: 'Cancel',
-    rounding: 'Rounding uses the largest remainder method.',
+    rounding:
+      'When the amount does not divide evenly, some shares are 1 cent (or the smallest unit) more.',
     errors: splitErrors,
   },
   items: {

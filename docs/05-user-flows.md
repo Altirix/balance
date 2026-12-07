@@ -638,7 +638,7 @@ All wireframes use sample data. Amounts add up on each screen.
 
 | State | Pill text | Look | Member action |
 |---|---|---|---|
-| Synced | Synced | Grey dot | None |
+| Synced | None shown. Screen readers hear "Synced". | Nothing | None |
 | Offline | Offline | Hollow dot | Keep working. All changes save on the device. |
 | Pending | "n waiting" | Dot with count | None. Sync starts when the signal returns. |
 | Syncing | Syncing | Moving dot | None |
@@ -647,17 +647,17 @@ All wireframes use sample data. Amounts add up on each screen.
 | Rate confirmed | "A final exchange rate replaced a provisional rate. Balances changed." For more entries: "Final exchange rates replaced n provisional rates. Balances changed." | Notice with OK | Tap OK. |
 | Sync error | "Cannot sync. Retry" | Dark pill | Tap to retry. Data stays safe. |
 
-Every state has a text label. Colour is never the only signal.
+Every state other than Synced has a text label. Synced is the normal state, so it shows nothing. Colour is never the only signal.
 
 ### Landing and entry screens
 
 | Part | Rule |
 |---|---|
 | App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
-| Landing | The mark on its tile, then one heading: "Split bills with friends and see who owes whom". Then one line on what the app does and five checked points: No account, No email, No ads, No tracking, Works offline. |
+| Landing | The mark on its tile, then one heading: "Split bills with friends and see who owes whom". Then one line on what the app does and one line: "No account or email. No ads or tracking. Works offline." |
 | Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. With the demo on, "Try the demo" follows (D36). "Have a group link?" closes the page. |
 | Ready offline | After the first load the app says "Ready to use offline." On entry screens this is a small toast at the foot of the content column. It does not move the page and closes with one tap. |
-| Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
+| Layout | The app bar, the notices and the content share one column with the same left edge. Every screen has a plain background. |
 
 ### Back
 

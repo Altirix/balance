@@ -19,8 +19,6 @@
   height: var(--size-mark-hero);
   margin-bottom: var(--space-5);
   color: var(--color-on-brand);
-  /* A soft lift, so the tile does not sit flat on the wash. */
-  filter: drop-shadow(0 6px 16px rgb(15 30 55 / 0.22));
 }
 
 .landing__title {
@@ -38,32 +36,9 @@
 }
 
 .landing__points {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2) var(--space-4);
   margin: 0;
-  padding: 0;
-  list-style: none;
   font-size: var(--text-sm);
-}
-
-.landing__point {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-.landing__check {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: var(--color-success);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  text-wrap: pretty;
 }
 
 /* The action column: as wide as a phone button, centred on wide screens. */

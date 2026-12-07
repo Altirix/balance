@@ -76,7 +76,7 @@ test('several photos go to the server in one multipart request, with the hosted 
   const privacy = a.page.getByTestId('scan-privacy');
   await expect(privacy).toContainText("Anthropic's Claude API");
   await expect(privacy).toContainText('part of a card number');
-  await expect(privacy).toContainText('Reading on this device keeps the photos on your phone');
+  await expect(privacy).toContainText('Reading on this device processes them on your phone');
   await expect(a.page.getByTestId('scan-stitch-tip')).toContainText('up to 4 photos');
   await expect(a.page.getByTestId('scan-file-input')).toHaveAttribute('multiple', '');
   expect(posts).toEqual([]);

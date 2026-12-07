@@ -28,7 +28,10 @@ function reasonFor(engine: ReturnType<typeof useSyncEngineStatus>): string | nul
   return engine.problem === null ? null : t.sync.reason[engine.problem];
 }
 
-/** Connection state pill (docs/05 section 5). Always has text. Live region announces changes. */
+/**
+ * Connection state pill (docs/05 section 5). Shown while changes wait, sync, or fail, and offline.
+ * Synced is the normal state: it is announced, not shown. Live region announces changes.
+ */
 export function SyncPill() {
   const status = useSyncStatus();
   const reason = reasonFor(useSyncEngineStatus());
@@ -55,6 +58,10 @@ export function SyncPill() {
           </span>
           <span className="sr-only">{hint}</span>
         </button>
+      ) : status.kind === 'synced' ? (
+        // The normal state shows nothing: only a change in flight, offline, or an error does.
+        // Screen readers still hear that the sync finished.
+        <span className="sr-only">{label}</span>
       ) : (
         <span className={`sync-pill sync-pill--${status.kind}`}>
           <span className="sync-pill__dot" aria-hidden="true" />

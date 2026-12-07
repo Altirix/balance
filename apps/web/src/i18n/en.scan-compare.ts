@@ -41,9 +41,8 @@ export const compare = {
   entry: {
     toServer: 'Compare with the server reading',
     toDevice: 'Compare with the reading on this device',
-    hintServer:
-      'Sends the same photos to the server as one more scan. You see the words and confirm first.',
-    hintDevice: 'Reads the same photos again on this device. Nothing is sent.',
+    hintServer: 'Uploads the same photos to the server as one more scan. You confirm first.',
+    hintDevice: 'Reads the same photos again. They are processed on this device.',
     open: 'Open the comparison',
     gone: 'The photos are not in memory any more, for example after a reload. Choose the photos again to compare. The receipt is read again both ways.',
     choose: 'Choose the photos again',
@@ -65,9 +64,9 @@ export const compare = {
     'The two readings found different currencies, so they cannot be compared line by line. The reading you had stays.',
   bothWays: {
     label: 'Read both ways and compare',
-    hint: 'Reads on this device first. Then you confirm, the photos go to the server, and you see both readings together.',
+    hint: 'Reads on this device first. Then you confirm, the photos are uploaded to the server, and you see both readings together.',
     hintHosted:
-      "Reads on this device first. Then you confirm, the photos go to the server of this group and on to Anthropic's Claude API, and you see both readings together.",
+      "Reads on this device first. Then you confirm, the photos are uploaded to the server of this group and sent on to Anthropic's Claude API, and you see both readings together.",
   },
 
   view: {
