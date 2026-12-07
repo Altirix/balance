@@ -53,18 +53,19 @@ export const SCAN_QUOTA_CODE = 'scan_quota_exceeded';
 export const SCAN_BUSY_CODE = 'scan_busy';
 /**
  * Error code (422): the upload holds more photos than the active scan provider takes in one job
- * (`max_photos` of `GET /v1/scan/status`; the local runtime takes one). A form with no photo is
+ * (`max_photos` of `GET /v1/scan/status`). A form with no photo is
  * `scan_image_invalid`.
  */
 export const SCAN_TOO_MANY_PHOTOS_CODE = 'scan_too_many_photos';
 
 /**
- * Who reads the photo on the server. `ollama`: an OpenAI-compatible vision runtime on the
- * operator's own GPU. `anthropic`: the hosted Claude API, chosen by the operator.
+ * Who reads the photo on the server: the id of a provider of the API's registry
+ * (`apps/api/src/scan/providers.ts`), such as `anthropic` for the hosted Claude API. Lower case
+ * letters, digits and dashes.
  */
-export const SCAN_PROVIDERS = ['ollama', 'anthropic'] as const;
-/** Scan provider type. */
-export type ScanProvider = (typeof SCAN_PROVIDERS)[number];
+export const ScanProviderId = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+/** Scan provider id type. */
+export type ScanProviderId = z.infer<typeof ScanProviderId>;
 
 /**
  * Body type of a scan upload with several photos of one receipt: `multipart/form-data` with one
@@ -144,7 +145,7 @@ export const ScanModelOutput = z.strictObject({
 export type ScanModelOutput = z.infer<typeof ScanModelOutput>;
 
 /**
- * JSON Schema of `ScanModelOutput`, for `response_format` of a runtime that supports it. Built
+ * JSON Schema of `ScanModelOutput`, for the structured output of a provider that supports it. Built
  * from the Zod schema, so the two cannot drift.
  */
 export function scanModelJsonSchema(): Record<string, unknown> {
@@ -304,11 +305,11 @@ export const ScanJobId = z
   .length(SCAN_JOB_ID_LENGTH, { abort: true })
   .regex(/^[A-Za-z0-9_-]+$/, 'Expected a scan job ID');
 
-/** Why a job failed. A code only: no detail from the runtime or the model reaches the client. */
+/** Why a job failed. A code only: no detail from the provider or the model reaches the client. */
 export const ScanFailureReason = z.enum([
-  /** The runtime could not be reached. */
+  /** The provider could not be reached. */
   'runtime_unavailable',
-  /** The runtime answered with an error status. */
+  /** The provider answered with an error status. */
   'runtime_error',
   /** The job ran past `SCAN_TIMEOUT_SECONDS`. */
   'timeout',
@@ -363,8 +364,8 @@ export const ScanStatusResponse = z.discriminatedUnion('enabled', [
     max_image_bytes: z.int().min(1).max(MAX_SCAN_IMAGE_BYTES),
     max_image_side: z.int().min(1),
     scans_per_group_per_day: z.int().min(1),
-    /** Who reads the photo. Absent from an older server: treat as `ollama`. */
-    provider: z.enum(SCAN_PROVIDERS).optional(),
+    /** Who reads the photo. Absent from an older server: the server itself. */
+    provider: ScanProviderId.optional(),
     /** Most photos in one job. Absent from an older server: 1. */
     max_photos: z.int().min(1).max(SCAN_MAX_PHOTOS).optional(),
     /** Most bytes of all photos of one job. Absent from an older server: `max_image_bytes`. */

@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
-import type { ScanProvider } from '@balance/schema';
+import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
@@ -24,7 +24,7 @@ interface CaptureViewProps {
   /** True when the server scan is on and this device is online: then the member can choose. */
   serverAvailable: boolean;
   /** Who reads a photo on the server. `anthropic`: the photos go on to a third party. */
-  provider?: ScanProvider;
+  provider?: ScanProviderId | undefined;
   /** Photos of one receipt that the server reads in one scan. 1 or absent: one photo. */
   serverMaxPhotos?: number;
   mode: ScanMode;
@@ -43,7 +43,7 @@ interface CaptureViewProps {
 export function CaptureView({
   camera: cameraEntry,
   serverAvailable,
-  provider = 'ollama',
+  provider,
   serverMaxPhotos = 1,
   mode,
   onModeChange,

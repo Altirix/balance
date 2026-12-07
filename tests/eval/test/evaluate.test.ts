@@ -12,6 +12,7 @@ const IMAGES = join(dirname(fileURLToPath(import.meta.url)), '../../fixtures/rec
 /** A fake model: answers by the size of the image, so each receipt gets its own text. */
 function fakeRuntime(answers: Record<string, string>, bySize: Map<number, string>): ScanRuntime {
   return {
+    maxPhotos: 1,
     async infer(images) {
       const name = bySize.get(images[0]?.bytes.length ?? -1);
       if (name === undefined) throw new Error('unknown image');
@@ -132,6 +133,7 @@ describe('evaluateModel', () => {
 
   it('names a timeout', async () => {
     const slow: ScanRuntime = {
+      maxPhotos: 1,
       infer: (_image, signal) =>
         new Promise((_, reject) => {
           signal.addEventListener('abort', () => reject(signal.reason));

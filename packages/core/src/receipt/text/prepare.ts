@@ -55,10 +55,10 @@ export type ReceiptReadingOptions = Pick<
 >;
 
 /**
- * The preparations of a photo for several readings, best first. Read the first alone when time
- * is short; each further one costs one more OCR run of the photo. Measured on one long receipt
- * of 7 photos (see the eval package): the second and third reading add a few lines and correct
- * amounts, by vote.
+ * Thresholded preparations of a photo, straightened and black on white. The app's reader does not
+ * use them (it reads `PADDLE_READING`). They stay as named inputs of the eval package
+ * (`straight1..3` of `ocr-bakeoff`), and the first is the default of `prepareReceiptReadings` and
+ * `prepareReceiptView`.
  */
 export const RECEIPT_READINGS: readonly ReceiptReadingOptions[] = [
   { band: 360, inkBlue: null },
@@ -68,7 +68,7 @@ export const RECEIPT_READINGS: readonly ReceiptReadingOptions[] = [
 
 /**
  * The preparation for the PaddleOCR reader of the device (D33, 02 Architecture 13): the paper
- * made straight and the rows level as for Tesseract, but grey, with no hard threshold. The
+ * made straight and the rows level as in `RECEIPT_READINGS`, but grey, with no hard threshold. The
  * threshold breaks the dot print at the paper's left edge and on curled paper, and this reader
  * was trained on grey photos. Measured in the eval package (`ocr-bakeoff`).
  */

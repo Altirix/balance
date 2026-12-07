@@ -14,17 +14,17 @@ export {
   type ListenSource,
 } from './sync/head-listener';
 export { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
-// Receipt scan: the harness injects a fake runtime. The evaluation script (tests/eval) uses
-// the adapter, the prompt, and the output reader that the API uses.
-export { createOpenAiRuntime, ScanRuntimeError } from './scan/runtime';
-export { createAnthropicRuntime } from './scan/anthropic';
-export type { ScanImage, ScanRuntime } from './scan/runtime';
+// Receipt scan: the harness injects a fake reader. The evaluation scripts (tests/eval) use the
+// providers, the prompt, and the output reader that the API uses.
+export { readerFromAnswers, ScanRuntimeError } from './scan/provider';
+export type { ScanConfig, ScanImage, ScanProvider, ScanReader, ScanRuntime } from './scan/provider';
+export { createAnthropicRuntime, type AnthropicScanConfig } from './scan/anthropic';
+export { SCAN_PROVIDERS } from './scan/providers';
 export { createScanService } from './scan/service';
 // The photo cap of one scan, so the fake runtime of the harness takes as many as the schema.
 export { SCAN_MAX_PHOTOS } from '@balance/schema';
 export type { ScanService } from './scan/service';
 export { buildDraft, parseModelOutput } from './scan/output';
 export { SCAN_PROMPT_VERSION, SCAN_SYSTEM_PROMPT } from './scan/prompt';
-export { parseScanConfig, scanLimitIssues } from './scan/config';
+export { parseScanConfig, scanLimitIssues, scanProviderOf } from './scan/config';
 export { sniffScanImage } from './scan/image';
-export type { ScanRuntimeConfig } from './scan/config';

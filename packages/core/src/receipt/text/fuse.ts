@@ -7,7 +7,9 @@ import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity, nameRatio } from '
  * different few characters each time the picture is prepared a little differently (another
  * scale, another threshold). The reader can read the same photo two or three ways and let the
  * readings vote, field by field: the amount, the item number, the name, the code. The same vote
- * joins the two readings of a line that two overlapping photos share (merge.ts).
+ * joins the two readings of a line that two overlapping photos share (merge.ts). The app reads
+ * each photo once, so only the merge uses the vote there. The eval package uses `fuseReadings` to
+ * measure readings that vote.
  *
  * The vote never makes up a value: every value it picks was read at least once, and a value
  * that two readings agree on beats one that only one reading has. Each line keeps the runner-up

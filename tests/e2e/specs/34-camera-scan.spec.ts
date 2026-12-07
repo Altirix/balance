@@ -270,10 +270,9 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
 
     // Nothing left the device, and no photo is in the session storage.
     expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);
-    // PaddleOCR read the photos (its files, not Tesseract's), from the app origin only.
+    // PaddleOCR read the photos, from the app origin only.
     const reader = watch.requests.filter((u) => u.includes('/ocr/'));
     expect(reader.some((u) => u.includes('/ocr/ppocrv4-en-1-ort1.31.1/'))).toBe(true);
-    expect(reader.some((u) => u.includes('/ocr/7.0.0/'))).toBe(false);
     expect(reader.every((u) => new URL(u).origin === new URL(appUrl).origin)).toBe(true);
     const stored = await page.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
     expect(stored).not.toContain('receipt-camera');

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LIMITS } from '../../src/config';
-import type { ScanRuntime } from '../../src/scan/runtime';
+import { readerFromAnswers, type ScanRuntime } from '../../src/scan/provider';
 import { createScanService, type ScanService } from '../../src/scan/service';
 
 // `buildDraft` is replaced so that it gives an answer that breaks `ScanJobResponse`. No real model
@@ -30,10 +30,11 @@ afterEach(() => {
 
 describe('scan service answer check (M5 review, U10)', () => {
   it('parses the job answer with ScanJobResponse before storing it, and fails it as bad_output', async () => {
-    const runtime: ScanRuntime = { infer: async () => '{"items":[]}' };
+    const runtime: ScanRuntime = { maxPhotos: 1, infer: async () => '{"items":[]}' };
     const failures: string[] = [];
     const s = createScanService({
-      runtime,
+      reader: readerFromAnswers(runtime),
+      provider: 'test',
       settings: { timeoutMs: 5_000, concurrency: 1, queueLength: 2 },
       limits: DEFAULT_LIMITS.scan,
       maxTrackedKeys: 10,

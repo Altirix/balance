@@ -1,13 +1,65 @@
-import { SCAN_MAX_PHOTOS, SCAN_MAX_RESPONSE_BYTES, scanModelJsonSchema } from '@balance/schema';
-import type { ScanRuntimeConfig } from './config';
+import {
+  SCAN_HOSTED_MAX_IMAGE_SIDE,
+  SCAN_MAX_PHOTOS,
+  SCAN_MAX_RESPONSE_BYTES,
+  scanModelJsonSchema,
+} from '@balance/schema';
+import type { LimitsConfig } from '../config';
 import { SCAN_SYSTEM_PROMPT } from './prompt';
 import {
+  readerFromAnswers,
   readText,
   ScanRuntimeError,
+  type ScanConfig,
   type ScanFailureDetail,
   type ScanImage,
+  type ScanProvider,
   type ScanRuntime,
-} from './runtime';
+  type ScanSharedSettings,
+} from './provider';
+
+/*
+ * The hosted Claude API as a scan provider (`SCAN_PROVIDER=anthropic`, D20). The photos leave the
+ * operator's server and go to Anthropic (docs/06-privacy.md). The first entry of providers.ts.
+ */
+
+/** Default model. Operators change it with `SCAN_ANTHROPIC_MODEL`. */
+export const DEFAULT_SCAN_ANTHROPIC_MODEL = 'claude-haiku-5-5';
+
+/** Fixed address of the API. Only `API_ENV=development` may change it, for tests. */
+export const ANTHROPIC_API_BASE_URL = 'https://api.anthropic.com';
+
+/** Defaults and caps of the settings. */
+export const DEFAULT_SCAN_ANTHROPIC_MAX_TOKENS = 16_000;
+export const MIN_SCAN_ANTHROPIC_MAX_TOKENS = 1_024;
+export const MAX_SCAN_ANTHROPIC_MAX_TOKENS = 32_000;
+export const DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS = 60;
+
+/** Most characters of a model name and of the key. */
+const MAX_MODEL_LENGTH = 200;
+const MAX_API_KEY_LENGTH = 512;
+
+/** The env keys of this provider. */
+const ANTHROPIC_KEYS = [
+  'ANTHROPIC_API_KEY',
+  'SCAN_ANTHROPIC_MODEL',
+  'SCAN_ANTHROPIC_MAX_TOKENS',
+  'SCAN_ANTHROPIC_TIMEOUT_SECONDS',
+  'SCAN_ANTHROPIC_BASE_URL',
+] as const;
+
+/** The settings of this provider. Holds the key: never log it. */
+export interface AnthropicScanConfig extends ScanConfig {
+  provider: 'anthropic';
+  /** `ANTHROPIC_API_BASE_URL`, or the development override. No trailing slash. */
+  baseUrl: string;
+  /** `ANTHROPIC_API_KEY`. Never logged, never in an error, never returned to a client. */
+  apiKey: string;
+  /** Most tokens the model may write. */
+  maxTokens: number;
+  /** Most milliseconds for one HTTP request (each try). At most `timeoutMs`. */
+  requestTimeoutMs: number;
+}
 
 /** API version header of the Messages API that this adapter was written for. */
 export const ANTHROPIC_API_VERSION = '2026-10-21';
@@ -64,7 +116,7 @@ export function anthropicOutputSchema(): Record<string, unknown> {
 /** Options of `createAnthropicRuntime`. */
 export interface AnthropicRuntimeOptions {
   config: Pick<
-    ScanRuntimeConfig,
+    AnthropicScanConfig,
     'baseUrl' | 'model' | 'apiKey' | 'maxTokens' | 'requestTimeoutMs' | 'responseFormat'
   >;
   /** The fetch function. Tests inject one. Default: the global `fetch`. */
@@ -145,7 +197,8 @@ function readAnswer(body: unknown): { text: string; stopReason: unknown } | null
  */
 export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRuntime {
   const { config } = options;
-  if (config.apiKey === null || config.apiKey === '') {
+  // A typed config always has a key; this guards a config made by hand.
+  if (!config.apiKey) {
     throw new Error('The hosted scan provider needs a key');
   }
   const key: string = config.apiKey;
@@ -280,3 +333,146 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
     },
   };
 }
+
+function hasControlChar(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function integer(raw: string, min: number, max: number): number | undefined {
+  if (!/^\d{1,9}$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= min && n <= max ? n : undefined;
+}
+
+/** The URL without a trailing slash, or null when it is not a plain http or https URL. */
+function plainBaseUrl(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  // No secret in the URL, and nothing that would change the path of the call.
+  if (url.username !== '' || url.password !== '') return null;
+  if (url.search !== '' || url.hash !== '') return null;
+  return raw.replace(/\/+$/, '');
+}
+
+/**
+ * Reads the keys of this provider. The key is checked for its form only, and no problem text
+ * holds it or any part of it.
+ */
+function configure(
+  get: (key: string) => string | undefined,
+  shared: ScanSharedSettings,
+  issues: string[],
+): AnthropicScanConfig | null {
+  const apiKey = get('ANTHROPIC_API_KEY');
+  if (apiKey === undefined) {
+    issues.push('ANTHROPIC_API_KEY is required when SCAN_PROVIDER is anthropic');
+  } else if (apiKey.length > MAX_API_KEY_LENGTH || !/^[\x21-\x7e]+$/.test(apiKey)) {
+    issues.push(
+      `ANTHROPIC_API_KEY must be one line of at most ${MAX_API_KEY_LENGTH} printable characters ` +
+        'with no space',
+    );
+  }
+
+  const model = get('SCAN_ANTHROPIC_MODEL') ?? DEFAULT_SCAN_ANTHROPIC_MODEL;
+  if (model.length > MAX_MODEL_LENGTH || hasControlChar(model) || /\s/.test(model)) {
+    issues.push(
+      `SCAN_ANTHROPIC_MODEL must be a plain name of at most ${MAX_MODEL_LENGTH} characters`,
+    );
+  }
+
+  const maxTokens = integer(
+    get('SCAN_ANTHROPIC_MAX_TOKENS') ?? String(DEFAULT_SCAN_ANTHROPIC_MAX_TOKENS),
+    MIN_SCAN_ANTHROPIC_MAX_TOKENS,
+    MAX_SCAN_ANTHROPIC_MAX_TOKENS,
+  );
+  if (maxTokens === undefined) {
+    issues.push(
+      `SCAN_ANTHROPIC_MAX_TOKENS must be an integer from ${MIN_SCAN_ANTHROPIC_MAX_TOKENS} to ` +
+        `${MAX_SCAN_ANTHROPIC_MAX_TOKENS}`,
+    );
+  }
+
+  // The address is fixed. Only a development run may point it at a test server: in production a
+  // changed address would send the key and the photos to another host.
+  let baseUrl: string | null = ANTHROPIC_API_BASE_URL;
+  const override = get('SCAN_ANTHROPIC_BASE_URL');
+  if (override !== undefined) {
+    const appEnv = (get('API_ENV') ?? 'production').toLowerCase();
+    if (appEnv !== 'development') {
+      issues.push('SCAN_ANTHROPIC_BASE_URL is for tests only and needs API_ENV=development');
+      baseUrl = null;
+    } else {
+      baseUrl = plainBaseUrl(override);
+      if (baseUrl === null) {
+        issues.push(
+          'SCAN_ANTHROPIC_BASE_URL must be an http or https URL with no user, password, query, ' +
+            'or fragment',
+        );
+      }
+    }
+  }
+
+  const jobSeconds = shared.timeoutMs / 1000;
+  const requestSeconds = integer(
+    get('SCAN_ANTHROPIC_TIMEOUT_SECONDS') ??
+      String(Math.min(DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS, jobSeconds)),
+    1,
+    jobSeconds,
+  );
+  if (requestSeconds === undefined) {
+    issues.push(
+      `SCAN_ANTHROPIC_TIMEOUT_SECONDS must be an integer from 1 to SCAN_TIMEOUT_SECONDS (${jobSeconds})`,
+    );
+  }
+
+  if (
+    apiKey === undefined ||
+    baseUrl === null ||
+    maxTokens === undefined ||
+    requestSeconds === undefined ||
+    issues.length > 0
+  ) {
+    return null;
+  }
+  return {
+    provider: 'anthropic',
+    baseUrl,
+    model,
+    apiKey,
+    maxPhotos: SCAN_MAX_PHOTOS,
+    maxTokens,
+    requestTimeoutMs: requestSeconds * 1000,
+    ...shared,
+  };
+}
+
+/**
+ * Problems of the scan limits: the API takes no photo side above `SCAN_HOSTED_MAX_IMAGE_SIDE`.
+ */
+function limitIssues(limits: LimitsConfig['scan']): string[] {
+  return limits.maxImageSide > SCAN_HOSTED_MAX_IMAGE_SIDE
+    ? [
+        `scan.maxImageSide must be at most ${SCAN_HOSTED_MAX_IMAGE_SIDE} when SCAN_PROVIDER is anthropic`,
+      ]
+    : [];
+}
+
+/** The provider. */
+export const anthropicProvider: ScanProvider = {
+  id: 'anthropic',
+  envKeys: ANTHROPIC_KEYS,
+  configure,
+  limitIssues,
+  // The config is the one `configure` above gave (the scan config keeps it whole).
+  open: (config) =>
+    readerFromAnswers(createAnthropicRuntime({ config: config as AnthropicScanConfig })),
+};

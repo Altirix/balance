@@ -95,7 +95,8 @@ function rgbaOf(picture: RgbaPicture | GreyImage): DecodedPixels {
 
 function engineOf(reader: PaddleReader): OcrEngine {
   return {
-    kind: 'paddle',
+    id: 'paddle',
+    reading: PADDLE_READING,
     alive: true,
     terminate: () => Promise.resolve(),
     recognize: async (image: Blob): Promise<OcrPage> => {

@@ -883,7 +883,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         share={phase.share}
         photo={phase.photo}
         photos={phase.photos ?? 1}
-        provider={limits?.provider ?? 'ollama'}
+        provider={limits?.provider}
         onCancel={onCancel}
       />
     );
@@ -1049,7 +1049,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         },
       }}
       serverAvailable={serverAvailable}
-      provider={limits?.provider ?? 'ollama'}
+      provider={limits?.provider}
       serverMaxPhotos={serverMax}
       mode={mode}
       onModeChange={setMode}

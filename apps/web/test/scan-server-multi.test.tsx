@@ -62,7 +62,7 @@ const HOSTED: ScanLimits = {
 };
 const LOCAL_MANY: ScanLimits = {
   ...BASE,
-  provider: 'ollama',
+  provider: 'example',
   max_photos: 3,
   max_total_image_bytes: 6_000_000,
 };
@@ -134,8 +134,8 @@ describe('words for each provider, before anything is sent', () => {
     expect(document.body.textContent).not.toMatch(/haiku|sonnet|opus/i);
   });
 
-  it('keeps the words about the own server for the local provider', async () => {
-    status.mockResolvedValue({ ...BASE, provider: 'ollama', max_photos: 1 });
+  it('keeps the generic words for a provider other than the Claude API', async () => {
+    status.mockResolvedValue({ ...BASE, provider: 'example', max_photos: 1 });
     renderScan();
     await chooseServer();
     expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacy);
@@ -143,7 +143,7 @@ describe('words for each provider, before anything is sent', () => {
     expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
 
-  it('treats a server that names no provider as the local one', async () => {
+  it('uses the generic words for a server that names no provider', async () => {
     status.mockResolvedValue(BASE);
     renderScan();
     await chooseServer();
@@ -178,7 +178,7 @@ describe('capture with a server that reads one photo', () => {
   it('keeps today: one photo, the old message, one raw file', async () => {
     status.mockResolvedValue({
       ...BASE,
-      provider: 'ollama',
+      provider: 'example',
       max_photos: 1,
       max_total_image_bytes: BASE.max_image_bytes,
     });
@@ -215,7 +215,7 @@ describe('several photos on the server', () => {
     expect(screen.getByTestId('scan-camera-missing')).toBeVisible();
   });
 
-  it('works for the local provider when the operator allows several', async () => {
+  it('works for another provider that takes several photos', async () => {
     status.mockResolvedValue(LOCAL_MANY);
     renderScan();
     await chooseServer();

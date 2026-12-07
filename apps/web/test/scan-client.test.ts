@@ -40,7 +40,7 @@ describe('getScanStatus', () => {
     const many = { ...ENABLED, provider: 'anthropic', max_photos: 12, max_total_image_bytes: 12e6 };
     mockFetch(() => json(many));
     expect(await getScanStatus()).toEqual(many);
-    const one = { ...ENABLED, provider: 'ollama', max_photos: 1, max_total_image_bytes: 2_097_152 };
+    const one = { ...ENABLED, provider: 'example', max_photos: 1, max_total_image_bytes: 2_097_152 };
     mockFetch(() => json(one));
     expect(await getScanStatus()).toEqual(one);
     mockFetch(() => json({ ...ENABLED, max_photos: 99 }));
