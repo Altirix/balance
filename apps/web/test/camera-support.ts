@@ -82,6 +82,8 @@ export interface FakeCamera extends CameraSource {
   heldStills: number;
   /** Milliseconds between frames, or null for what the screen asks. */
   frameDelayMs: number | null;
+  /** Milliseconds a held copy of a frame takes, as a copy of a large frame does on a phone. */
+  holdDelayMs: number;
   /** The stream size the session reports. */
   streamWidth: number;
   streamHeight: number;
@@ -111,6 +113,7 @@ export function fakeCamera(scene: RgbaFrame = receiptScene()): FakeCamera {
     heldOpen: 0,
     heldStills: 0,
     frameDelayMs: null,
+    holdDelayMs: 0,
     streamWidth: 1080,
     streamHeight: 1440,
     moveTo(next) {
@@ -143,10 +146,11 @@ export function fakeCamera(scene: RgbaFrame = receiptScene()): FakeCamera {
           camera.heldOpen += 1;
           const at = y;
           let closed = false;
-          return Promise.resolve({
+          const frame = {
+            // The type names the row the still shows, so a test can tell where it is.
             still: () => {
               camera.heldStills += 1;
-              return Promise.resolve(new Blob([`held at ${at}`], { type: 'image/jpeg' }));
+              return Promise.resolve(new Blob([`held at ${at}`], { type: `image/jpeg;row=${at}` }));
             },
             preview: () => Promise.resolve(new Blob([`preview at ${at}`], { type: 'image/jpeg' })),
             close: () => {
@@ -154,7 +158,8 @@ export function fakeCamera(scene: RgbaFrame = receiptScene()): FakeCamera {
               closed = true;
               camera.heldOpen -= 1;
             },
-          });
+          };
+          return new Promise((resolve) => setTimeout(() => resolve(frame), camera.holdDelayMs));
         },
         onFrame: (callback, fallbackMs) => {
           const timer = setTimeout(callback, camera.frameDelayMs ?? fallbackMs);
