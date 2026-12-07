@@ -370,10 +370,15 @@ type LayoutRow =
   /** A total or payment label whose amount is on the next row. */
   | { readonly t: 'kwhead'; readonly kw: 'total' | 'excl' | 'tax' | 'payment' }
   | { readonly t: 'taxrow'; readonly group: LayoutTaxGroup }
-  | { readonly t: 'total'; readonly minor: number }
+  /**
+   * `split`: the amount with a short number right before it joined in front (`45 4.75` as
+   * 454.75), when the reader may have set a gap inside the number. Kept only when the totals
+   * confirm it.
+   */
+  | { readonly t: 'total'; readonly minor: number; readonly split: number | null }
   | { readonly t: 'excl'; readonly minor: number }
   | { readonly t: 'tax'; readonly minor: number }
-  | { readonly t: 'payment'; readonly minor: number }
+  | { readonly t: 'payment'; readonly minor: number; readonly split: number | null }
   | { readonly t: 'count'; readonly count: number | null }
   | { readonly t: 'savings'; readonly minor: number; readonly coupons: number | null };
 
@@ -381,7 +386,8 @@ type LayoutRow =
 function percentWord(word: string): number | null {
   const at = word.indexOf('%');
   if (at <= 0) return null;
-  const num = word.slice(0, at).replace(',', '.');
+  // The reader may print a zero as the letter O (`O%`, `2O%`).
+  const num = word.slice(0, at).replace(',', '.').replace(/[Oo]/g, '0');
   let whole = '';
   let frac = '';
   let dot = false;
@@ -653,12 +659,13 @@ export function readLayoutRow(text: string, exponent: number, layout: PreparedLa
   // Keyword rows: total, total before tax, tax, payment.
   const kw = labelFolded.length > 0 ? matchKeyword(labelFolded, layout.base) : null;
   if (kw !== null && letterCount(labelText) >= 2) {
-    if (kw === 'payment') return { t: 'payment', minor: price.minor };
+    const split = splitTotal(words, start, exponent, marks);
+    if (kw === 'payment') return { t: 'payment', minor: price.minor, split };
     if (kw === 'subtotal') return { t: 'excl', minor: price.minor };
     if (kw === 'total') {
       if (labelFolded.some((w) => layout.exclWords.has(w)))
         return { t: 'excl', minor: price.minor };
-      return { t: 'total', minor: price.minor };
+      return { t: 'total', minor: price.minor, split };
     }
     if (kw === 'tax') return { t: 'tax', minor: price.minor };
     if (kw === 'info' || kw === 'noise') return { t: 'skip' };
@@ -720,6 +727,23 @@ export function readLayoutRow(text: string, exponent: number, layout: PreparedLa
     code,
     coded,
   };
+}
+
+/**
+ * D11: the amount at `start` with the short whole number right before it joined in front (`45 4.75`
+ * as 454.75), or null. The reader can set a gap inside the number of a screenshot.
+ */
+function splitTotal(
+  words: readonly string[],
+  start: number,
+  exponent: number,
+  marks: readonly string[],
+): number | null {
+  const head = words[start - 1] ?? '';
+  const tail = words[start] ?? '';
+  if (!/^\d{1,3}$/.test(head) || !isDigit(tail[0])) return null;
+  const joined = readPriceWord(head + tail, exponent, marks);
+  return joined === null || joined.negative ? null : joined.minor;
 }
 
 /** The parts of the label of a coded row. */
@@ -910,6 +934,9 @@ export function readReceiptLayout(
   } | null = null;
   let lastItem = -1;
   let pendingKw: { kw: 'total' | 'excl' | 'tax' | 'payment'; row: number } | null = null;
+  /** The split readings (`45 4.75`) of the total and the payment that were kept. */
+  let totalSplit: number | null = null;
+  let paymentSplit: number | null = null;
 
   for (let r = 0; r < rows.length; r += 1) {
     const row = rows[r] as Row;
@@ -923,7 +950,10 @@ export function readReceiptLayout(
       read.line > 0
     ) {
       // R5: a total or payment label, and its amount on the next row.
-      read = { t: pendingKw.kw, minor: read.line };
+      read =
+        pendingKw.kw === 'total' || pendingKw.kw === 'payment'
+          ? { t: pendingKw.kw, minor: read.line, split: null }
+          : { t: pendingKw.kw, minor: read.line };
     }
     pendingKw = null;
     kinds[r] = read.t;
@@ -965,8 +995,10 @@ export function readReceiptLayout(
         hasEnd = true;
         closed = true;
         // The largest total, the last of equals: a card slip may repeat it.
-        if (totals.totalMinor === null || read.minor >= totals.totalMinor)
+        if (totals.totalMinor === null || read.minor >= totals.totalMinor) {
           totals.totalMinor = read.minor;
+          totalSplit = read.split;
+        }
         break;
       case 'excl':
         hasEnd = true;
@@ -983,7 +1015,10 @@ export function readReceiptLayout(
       case 'payment':
         hasEnd = true;
         closed = true;
-        if (read.minor > 0) totals.paymentMinor = read.minor;
+        if (read.minor > 0) {
+          totals.paymentMinor = read.minor;
+          paymentSplit = read.split;
+        }
         break;
       case 'count':
         if (read.count === null) break;
@@ -1046,6 +1081,21 @@ export function readReceiptLayout(
     totals.totalExclMinor = null;
   }
   totals = { ...totals, taxGroups: groups };
+  // A total read with a gap inside its number (`45 4.75`): the joined reading is kept when the
+  // printed parts confirm it, the total before tax plus the tax, or the gross of every group.
+  const confirmed = confirmedTotals(totals);
+  if (
+    totalSplit !== null &&
+    confirmed.includes(totalSplit) &&
+    !confirmed.includes(totals.totalMinor ?? -1)
+  )
+    totals.totalMinor = totalSplit;
+  if (
+    paymentSplit !== null &&
+    confirmed.includes(paymentSplit) &&
+    !confirmed.includes(totals.paymentMinor ?? -1)
+  )
+    totals.paymentMinor = paymentSplit;
   // Lines with a tax code that the page's own tax table names fit this layout too, with no item
   // number or quantity (`Milk 1.10 A` over a table `A 0% ...`): D8.
   const tableCodes = new Set(groups.flatMap((g) => (g.code === null ? [] : [g.code])));
@@ -1060,6 +1110,21 @@ export function readReceiptLayout(
     aspect: size === null ? null : size.height / size.width,
     totalsEnd: totalsEndOf(rows, source, kinds, totalRows, totals.totalMinor, size),
   };
+}
+
+/** Totals with tax that the printed parts give: before tax plus tax, and the group grosses. */
+function confirmedTotals(totals: LayoutTotals): number[] {
+  const out: number[] = [];
+  const groups = totals.taxGroups;
+  const groupTax = groups.every((g) => g.taxMinor !== null)
+    ? groups.reduce((a, g) => a + (g.taxMinor ?? 0), 0)
+    : null;
+  const tax = totals.taxMinor ?? (groups.length > 0 ? groupTax : null);
+  if (totals.totalExclMinor !== null && tax !== null) out.push(totals.totalExclMinor + tax);
+  if (groups.length > 0 && groups.every((g) => g.grossMinor !== null)) {
+    out.push(groups.reduce((a, g) => a + (g.grossMinor ?? 0), 0));
+  }
+  return out;
 }
 
 /** The size of the picture of an OCR page, when it gives a usable one. */

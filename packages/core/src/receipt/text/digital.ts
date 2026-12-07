@@ -156,17 +156,57 @@ export function gapStrips(
   return strips;
 }
 
-/** `gapStrips` of a grey picture: a row is blank when its values spread little (one colour). */
+/** Most rows sampled for the usual value of each column. */
+const BACKGROUND_SAMPLE_ROWS = 4_000;
+
+/**
+ * The value that each column holds in most rows: white on a plain screen, and the colour of a
+ * frame or a side band where the picture has one (a line down each side of an app's receipt).
+ */
+function columnBackground(grey: GreyImage): Uint8Array {
+  const { width, height, data } = grey;
+  const out = new Uint8Array(width).fill(255);
+  if (width <= 0 || height <= 0) return out;
+  const step = Math.max(1, Math.floor(height / BACKGROUND_SAMPLE_ROWS));
+  const counts = new Uint32Array(256);
+  for (let x = 0; x < width; x += 1) {
+    counts.fill(0);
+    for (let y = 0; y < height; y += step) {
+      const v = data[y * width + x] ?? 255;
+      counts[v] = (counts[v] ?? 0) + 1;
+    }
+    let best = 255;
+    for (let v = 0; v < 256; v += 1) if ((counts[v] ?? 0) > (counts[best] ?? 0)) best = v;
+    out[x] = best;
+  }
+  return out;
+}
+
+/**
+ * `gapStrips` of a grey picture. A row is blank when its values spread little (one colour), or
+ * when each pixel is close to the usual value of its column: a frame line down the side of the
+ * picture is in every row, so it must not make every row look printed.
+ */
 export function blankStrips(grey: GreyImage, maxHeight: number): TallStrip[] {
   const { width, data } = grey;
+  let usual: Uint8Array | null = null;
   const blank = (y: number): boolean => {
     let lo = 255;
     let hi = 0;
+    let plain = true;
     for (let x = 0, i = y * width; x < width; x += 1, i += 1) {
       const v = data[i] ?? 0;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
-      if (hi - lo > BLANK_ROW_SPREAD) return false;
+      if (hi - lo > BLANK_ROW_SPREAD) {
+        plain = false;
+        break;
+      }
+    }
+    if (plain) return true;
+    usual ??= columnBackground(grey);
+    for (let x = 0, i = y * width; x < width; x += 1, i += 1) {
+      if (Math.abs((data[i] ?? 0) - (usual[x] ?? 255)) > BLANK_ROW_SPREAD) return false;
     }
     return true;
   };
