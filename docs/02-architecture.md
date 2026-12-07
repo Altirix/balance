@@ -1130,7 +1130,7 @@ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-
 | Scan cost or capacity abuse | Group quota, IP budget, active job caps, fair queue, photo budgets per IP key and per group, body slots, image limits, bounded queue, timeout (section 13) |
 | Cost abuse of the hosted scan | Every photo is billed. Photo budgets per IP key and per group (`apiImagesPerIp`, `apiImagesPerGroup`), counted per photo before the job is queued. The group quota, IP budget, active job caps, queue, and photo caps still apply. One retry at most. A fixed output token cap. Off by default. |
 | Leak of the hosted scan key | Read from `config/api.env` only. Sent in one header to a fixed address. The address changes only with `API_ENV=development`. Redirects refused. Never logged, never in an error, a job answer, or a status answer. Errors hold a reason code and a fixed detail word, never a provider body. |
-| Receipt photos sent to a third party | Only with `SCAN_PROVIDER=anthropic`, set by the operator. Each scan is started by a member with "Read on the server". The on-device reader stays the default. Photos are not stored by the server ([06 Privacy](06-privacy.md)). |
+| Receipt photos sent to a third party | Only with `SCAN_PROVIDER=anthropic`, set by the operator. Each scan is started by a member with "External LLM". The on-device reader stays the default. Photos are not stored by the server ([06 Privacy](06-privacy.md)). |
 | Prompt injection by a receipt | Rules in the system message, images alone in the user message, strict schema, integer money, cleaned text, user review. The hosted answer is checked the same way: it is untrusted. No redirect, size cap, operator-only URL (no SSRF). |
 | Scan image kept | Image and draft in process memory only, dropped early (section 13) |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
@@ -1291,7 +1291,7 @@ There is no second reader. When the reader cannot run on the device, the scan sa
 - no WebAssembly SIMD: `createEngine` gives null. The capture view says "The reader does not run on this device. You can enter the items by hand." Nothing is downloaded.
 - the worker or the runtime does not load, or it runs out of memory (`OcrError` `load` or `memory`). The scan ends with `reader_unavailable`.
 
-`reader_unavailable` shows "We could not read the receipt on this device" with "Enter the items by hand". It adds "Try the server instead" when the operator turned the server reader on. It has no "Try again": the same device would fail the same way. A failed download, a timeout, a cancel or a photo with no text keep their own messages. E2e spec 29 checks both cases.
+`reader_unavailable` shows "We could not read the receipt on this device" with "Enter the items by hand". It adds "Try the external LLM instead" when the operator turned the server reader on. It has no "Try again": the same device would fail the same way. A failed download, a timeout, a cancel or a photo with no text keep their own messages. E2e spec 29 checks both cases.
 
 #### Files
 
@@ -1356,7 +1356,7 @@ Off by default. `SCAN_PROVIDER` turns it on and picks the provider. One provider
 |---|---|---|---|
 | Claude API (`anthropic`) | `SCAN_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `config/api.env` | The Claude API of Anthropic at `api.anthropic.com`, over HTTPS. **It leaves the server.** | Up to 12 (`scan.maxPhotos`) |
 
-A scan key with no `SCAN_PROVIDER` stops the start. So does a key of a provider that was not chosen. A setting is never ignored in silence. A member starts each server scan with "Read on the server". The on-device reader stays the default. The public demo group (D36) never uses the server scan. Its route answers 403 `demo_refused` before any budget. The app offers only the on-device reader there. The scan is a job: the client polls, and the API holds no request open during inference.
+A scan key with no `SCAN_PROVIDER` stops the start. So does a key of a provider that was not chosen. A setting is never ignored in silence. A member starts each server scan with "External LLM". The on-device reader stays the default. The public demo group (D36) never uses the server scan. Its route answers 403 `demo_refused` before any budget. The app offers only the on-device reader there. The scan is a job: the client polls, and the API holds no request open during inference.
 
 ```mermaid
 flowchart TB

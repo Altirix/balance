@@ -49,7 +49,7 @@ async function openReview(draft: ScanDraft) {
   const router = createMemoryRouter(routes, { initialEntries: ['/group/scan'] });
   render(<App router={router} />);
   const input = await screen.findByTestId('scan-file-input');
-  await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
   await userEvent.upload(input, new File(['x'], 'receipt.jpg', { type: 'image/jpeg' }));
   await screen.findByRole('heading', { level: 1, name: r.heading });
 }

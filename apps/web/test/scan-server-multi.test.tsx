@@ -108,7 +108,7 @@ const done = (over: Partial<Extract<ScanOutcome, { kind: 'done' }>> = {}): ScanO
 const names = (call: number) => scan.mock.calls[call]?.[0].files.map((f) => (f as File).name);
 
 async function chooseServer() {
-  await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
 }
 
 async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
@@ -122,15 +122,15 @@ async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
 describe('words for each provider, before anything is sent', () => {
   it('keeps the device reader the default, with its own words', async () => {
     renderScan();
-    expect(await screen.findByRole('radio', { name: /^Read on this device/ })).toBeChecked();
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacyDevice);
+    expect(await screen.findByRole('radio', { name: 'On-device OCR' })).toBeChecked();
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeDeviceHint);
   });
 
   it('says plainly that the photos go on to the Claude API when the provider is anthropic', async () => {
     renderScan();
     await chooseServer();
     const text = screen.getByTestId('scan-privacy').textContent ?? '';
-    expect(text).toBe(s.capture.privacyHosted);
+    expect(text).toBe(s.capture.modeServerHintHosted);
     expect(text).toMatch(/uploaded to this server/);
     expect(text).toMatch(/Anthropic's Claude API/);
     // The statement says what happens, once: no reassurance, and not repeated in the choice.
@@ -144,7 +144,7 @@ describe('words for each provider, before anything is sent', () => {
     status.mockResolvedValue({ ...BASE, provider: 'example', max_photos: 1 });
     renderScan();
     await chooseServer();
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacy);
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeServerHint);
     expect(screen.getAllByText(/uploaded to this server/)).toHaveLength(1);
     expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
@@ -153,7 +153,7 @@ describe('words for each provider, before anything is sent', () => {
     status.mockResolvedValue(BASE);
     renderScan();
     await chooseServer();
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacy);
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeServerHint);
   });
 
   it('repeats the warning next to "Try the server instead" after a weak device read', async () => {
@@ -228,7 +228,7 @@ describe('several photos on the server', () => {
     await chooseServer();
     expect(screen.getByTestId('scan-file-input')).toHaveAttribute('multiple');
     expect(screen.getByTestId('scan-stitch-tip')).toHaveTextContent(st.serverMany(3));
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacy);
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeServerHint);
   });
 
   it('sends all picked photos in one scan in order, and shows "3 photos"', async () => {

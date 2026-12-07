@@ -165,7 +165,7 @@ describe('guided capture for the server scan', () => {
       .mockReset()
       .mockResolvedValue({ kind: 'done', draft: gbpDraft(), warnings: [] });
     renderScan();
-    await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
     expect(screen.getByText(cap.cameraHint)).toBeVisible();
     await openCamera();
     await waitFor(

@@ -132,7 +132,7 @@ async function openServerReview() {
   status.mockResolvedValue(LOCAL);
   scan.mockResolvedValueOnce(serverDone());
   renderScan();
-  await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
   await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
   await review();
 }
@@ -443,7 +443,7 @@ describe('the marks on the review', () => {
     expect(count()).toHaveTextContent(c.review.summary(2, false));
     expect(count()).toHaveAttribute('data-count', '2');
     const marks = screen.getAllByRole('button', {
-      name: /^Readers differ: |^Only the server found this line: /,
+      name: /^Readers differ: |^Only the external LLM found this line: /,
     });
     expect(marks).toHaveLength(2);
     expect(

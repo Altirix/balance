@@ -136,7 +136,7 @@ describe('capture of several photos', () => {
       scans_per_group_per_day: 20,
     });
     renderScan();
-    await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
     expect(screen.getByTestId('scan-file-input')).not.toHaveAttribute('multiple');
     expect(screen.getByTestId('scan-stitch-tip')).toHaveTextContent(st.serverOne);
   });

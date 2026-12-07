@@ -1,11 +1,11 @@
 import { useRef, type ChangeEvent } from 'react';
 import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
+import { SegmentedChoice } from '../../components/SegmentedChoice';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice, Switch } from '../expenses/fields';
-import { PrivacyHint } from './PrivacyHint';
 
 /** Which reader the member chose. */
 export type ScanMode = 'device' | 'server';
@@ -90,36 +90,26 @@ export function CaptureView({
         <p>{c.intro}</p>
         {note === null ? null : <Notice role="status">{note}</Notice>}
         {serverAvailable ? (
-          <fieldset className="fieldset">
-            <legend className="fieldset__legend">{c.modeLegend}</legend>
-            <div className="scan-choices">
-              <label className="scan-choice">
-                <input
-                  type="radio"
-                  className="scan-choice__input"
-                  name="scan-mode"
-                  disabled={bothWays}
-                  checked={active === 'device'}
-                  onChange={() => onModeChange('device')}
-                />
-                <span className="scan-choice__title">{c.modeDevice}</span>{' '}
-                <span className="scan-choice__hint">{c.modeDeviceHint}</span>
-              </label>
-              <label className="scan-choice">
-                <input
-                  type="radio"
-                  className="scan-choice__input"
-                  name="scan-mode"
-                  disabled={bothWays}
-                  checked={active === 'server'}
-                  onChange={() => onModeChange('server')}
-                />
-                <span className="scan-choice__title">{c.modeServer}</span>
-              </label>
-            </div>
-          </fieldset>
+          <SegmentedChoice<ScanMode>
+            legend={c.modeLegend}
+            name="scan-mode"
+            options={[
+              { value: 'device', label: c.modeDevice },
+              { value: 'server', label: c.modeServer },
+            ]}
+            value={active}
+            onChange={onModeChange}
+            disabled={bothWays}
+            testId="scan-mode"
+          />
         ) : null}
-        <PrivacyHint path={active} hosted={hosted} />
+        <p className="field__hint" data-testid="scan-privacy">
+          {active === 'device'
+            ? c.modeDeviceHint
+            : hosted
+              ? c.modeServerHintHosted
+              : c.modeServerHint}
+        </p>
         {blocked ? (
           <Notice role="status">{c.readerOffline}</Notice>
         ) : (

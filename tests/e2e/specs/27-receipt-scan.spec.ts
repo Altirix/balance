@@ -97,7 +97,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
   // The camera input asks for the back camera. The gallery input takes the fixture.
   await expect(a.page.getByTestId('scan-camera-input')).toHaveAttribute('capture', 'environment');
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  await a.page.getByRole('radio', { name: 'External LLM' }).check();
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
 
   // Review: the scanned values are editable fields and the total check shows the gap.
@@ -198,7 +198,7 @@ test('a quota refusal and a busy refusal say what to do and let the member enter
 
   await openAddExpense(a.page);
   await a.page.getByRole('link', { name: 'Scan receipt' }).click();
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  await a.page.getByRole('radio', { name: 'External LLM' }).check();
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   const alert = a.page.getByRole('alert').filter({ hasText: 'scans for today' });
   await expect(alert).toContainText('This group has used its 1000 scans for today.');
@@ -209,13 +209,13 @@ test('a quota refusal and a busy refusal say what to do and let the member enter
   refusal = { status: 503, code: 'scan_busy', retry: '15' };
   await a.page.getByRole('button', { name: 'Back to add expense' }).click();
   await a.page.getByRole('link', { name: 'Scan receipt' }).click();
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  await a.page.getByRole('radio', { name: 'External LLM' }).check();
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   const busy = a.page.getByRole('alert').filter({ hasText: 'Many people are scanning' });
   await expect(busy).toContainText('Try again in about 15 seconds.');
   await a.page.getByRole('button', { name: 'Try again' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  await a.page.getByRole('radio', { name: 'External LLM' }).check();
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   await expect(busy).toBeVisible();
 
@@ -240,7 +240,7 @@ test('a failed scan on the server ends with a message and the by hand way', asyn
   const { a } = await startFlat(newDevice, watch);
   await openAddExpense(a.page);
   await a.page.getByRole('link', { name: 'Scan receipt' }).click();
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  await a.page.getByRole('radio', { name: 'External LLM' }).check();
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   await expect(
     a.page.getByRole('alert').filter({ hasText: 'Try again with a clear' }),

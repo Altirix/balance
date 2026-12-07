@@ -98,7 +98,7 @@ const failedWith = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', fai
 async function pickPhoto(file = photo(), via: 'server' | 'device' = 'server') {
   const input = await screen.findByTestId('scan-file-input');
   if (via === 'server') {
-    await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
   }
   await userEvent.upload(input, file);
 }
@@ -204,16 +204,16 @@ describe('capture and progress', () => {
     expect(gallery).toHaveAttribute('accept', 'image/*,application/pdf');
     expect(gallery).not.toHaveAttribute('capture');
     // With the server scan on, the member chooses. The device reader is the default.
-    expect(await screen.findByRole('radio', { name: /^Read on this device/ })).toBeChecked();
-    expect(screen.getByText(s.capture.privacyDevice)).toBeVisible();
+    expect(await screen.findByRole('radio', { name: 'On-device OCR' })).toBeChecked();
+    expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
   });
 
   it('asks the server status once for the session', async () => {
     const first = renderAt('/group/scan');
-    await screen.findByRole('radio', { name: /^Read on the server/ });
+    await screen.findByRole('radio', { name: 'External LLM' });
     await first.navigate('/group/add');
     await first.navigate('/group/scan');
-    await screen.findByRole('radio', { name: /^Read on the server/ });
+    await screen.findByRole('radio', { name: 'External LLM' });
     expect(status).toHaveBeenCalledTimes(1);
   });
 
@@ -263,7 +263,7 @@ describe('capture and progress', () => {
     renderAt('/group/scan');
     expect(await screen.findByTestId('scan-file-input')).toBeInTheDocument();
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.getByText(s.capture.privacyDevice)).toBeVisible();
+    expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
     await waitFor(() =>
       expect(screen.getByTestId('scan-reader-state')).toHaveTextContent(
         /^Getting the reader ready, about \d+ MB, once\.$/,

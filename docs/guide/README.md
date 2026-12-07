@@ -162,10 +162,10 @@ The PDF is processed on your phone. Pick one PDF at a time, and not together wit
 
 ### Where the receipt is read
 
-By default the receipt is read **on your phone**: the photos are processed on the device.
-The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the server if it is offered.
+By default the receipt is read by **"On-device OCR"**: the photos are processed on your phone.
+The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the External LLM if it is offered.
 
-Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photos are uploaded to the server to be read. On some servers they are also sent on to Anthropic's Claude API to be read. The scan screen says which, under the choice. You choose the reader for each scan.
+Some servers also offer **"External LLM"**, which is better with hard receipts. Then the photos are uploaded to the server to be read. On some servers they are also sent on to Anthropic's Claude API. When both are offered, the scan screen shows the two as one switch, with one line under it that says what happens for the one you chose. You choose for each scan.
 
 Keeping the photos with the expense is a separate choice: see "Keep the photos with the expense" below.
 
@@ -219,9 +219,9 @@ The "Check the receipt" screen lists each line with its name and price. Lines th
 
 When the server reader is on, you can read the same receipt both ways.
 
-1. On the check screen, tap **"Compare with the server reading"** or **"Compare with the reading on this device"**.
+1. On the check screen, tap **"Compare with the external LLM"** or **"Compare with on-device OCR"**.
 2. Before photos go to the server, the app asks. Tap **"Send the photos and compare"**.
-3. Lines where the two readers differ are marked. For each one, choose **Device**, **Server**, **Keep**, or **Leave out**.
+3. Lines where the two readers differ are marked. For each one, choose **OCR**, **LLM**, **Keep**, or **Leave out**.
 4. Tap **"Use this result"**.
 
 A server reading counts as one more scan of the day for the group.
@@ -232,8 +232,8 @@ The check screen has one switch: **"Keep the photos with the expense"**. Kept ph
 
 | Read | Default | What is kept |
 |---|---|---|
-| On your phone | On | The flattened picture the reader read, so everyone can see where each line came from. While it is on, two more switches show. **"Keep the whole receipt"** (off) keeps the part under the totals too; off leaves out the payment slip with card digits. **"Keep the original photos too"** (off) adds the photos as you took them. |
-| On the server | Off | The photos as you took them, one or several. |
+| On-device OCR | On | The flattened picture the reader read, so everyone can see where each line came from. While it is on, two more switches show. **"Keep the whole receipt"** (off) keeps the part under the totals too; off leaves out the payment slip with card digits. **"Keep the original photos too"** (off) adds the photos as you took them. |
+| External LLM | Off | The photos as you took them, one or several. |
 
 The demo group keeps no photos, and says so in place of the switch.
 
@@ -459,7 +459,7 @@ The browser menu names can differ a little between versions.
 | Who can see the group? | Everyone with the link (and the PIN, when there is one). The person who runs the server can read it too. |
 | Is it encrypted? | The connection is. The group data is not end-to-end encrypted, because the server keeps it for syncing. |
 | Are there ads or trackers? | No. The app loads no third-party script and sends no analytics. |
-| Where do receipt photos go? | With the default reader they are processed on your phone. With the server reader they are uploaded to the server, and on some servers sent on to Anthropic's Claude API. A photo or receipt picture that you keep with the expense is uploaded to the server and stored there. The app tells you first. |
+| Where do receipt photos go? | With "On-device OCR" they are processed on your phone. With "External LLM" they are uploaded to the server, and on some servers sent on to Anthropic's Claude API. Photos you keep with the expense are uploaded and stored on the server. |
 | Who sees kept photos and payment details? | Everyone in the group. |
 | Can I take my data out? | Yes, at any time, as CSV, PDF, or JSON. You can delete the group at any time too. |
 
