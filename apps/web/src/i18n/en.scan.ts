@@ -95,8 +95,7 @@ export const scan = {
     ringLabel: 'Way to the automatic photo',
     details: {
       toggle: 'Details',
-      intro:
-        'Copy these numbers to share how the camera saw the receipt. No picture is copied.',
+      intro: 'Copy these numbers to share how the camera saw the receipt. No picture is copied.',
       copy: 'Copy numbers',
       copied: 'Numbers copied',
       copyFailed: 'The numbers could not be copied.',

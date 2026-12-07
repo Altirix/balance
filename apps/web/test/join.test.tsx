@@ -314,9 +314,9 @@ describe('landing', () => {
     expect(screen.queryByRole('heading', { name: en.app.name })).toBeNull();
     expect(screen.getByRole('link', { name: en.app.name })).toHaveAttribute('href', '/');
     expect(screen.getByText(t.valueStatement)).toBeVisible();
-    expect(screen.getByText(t.points)).toBeVisible();
-    // The points are one plain line, not a list of check marks.
-    expect(within(screen.getByRole('main')).queryAllByRole('listitem')).toHaveLength(0);
+    const main = screen.getByRole('main');
+    const points = within(main).getAllByRole('listitem');
+    expect(points.map((p) => p.textContent)).toEqual([...t.points]);
     expect(screen.getByText(t.openLinkHint)).toBeVisible();
     expect(screen.getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
   });

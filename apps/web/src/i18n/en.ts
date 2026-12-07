@@ -97,7 +97,7 @@ export const en = {
     landing: {
       title: 'Split bills with friends',
       valueStatement: 'Add what each person paid. See the fewest payments that settle up.',
-      points: 'No account or email. No ads or tracking. Works offline.',
+      points: ['No account', 'No email', 'No ads', 'No tracking', 'Works offline'],
       create: 'Create group',
       openGroup: (group: string) => `Open ${group}`,
       openLinkHint: 'Have a group link? Open it in this browser.',
