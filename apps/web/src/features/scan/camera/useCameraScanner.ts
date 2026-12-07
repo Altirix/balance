@@ -409,6 +409,8 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         CAPTURE_CONFIG,
         Math.min(room, CAPTURE_CONFIG.sweepMaxKept),
       );
+      // SWEEPDBG
+      console.log('SWEEPDBG', why, JSON.stringify(sweepState.current.kept.map((f) => { const h = held.current.get(f.id); return [f.id, f.travel === null ? null : Number(f.travel.toFixed(3)), h === undefined ? 'gone' : h.still !== null ? 'still' : h.frame !== null ? 'frame' : h.encoding ? 'enc' : 'pending']; })), 'chosen', JSON.stringify(chosen.map((f) => f.id)), 'reach', sweepState.current.reach.toFixed(3), 'tail', sweepState.current.tailId);
       const photos: CapturedPhoto[] = [];
       let lastTravel: number | null = null;
       for (const f of chosen) {
