@@ -362,16 +362,25 @@ export function trailingAmount(
 /** A number with one decimal (`1.5`, `12,3`): the left part of a split amount. */
 const SHORT_DECIMAL = /^-?\d{1,5}[.,]\d$/;
 
+/** A money word with two decimals (`12.50`, `-1,234.50`, `3.49A`), as whole minor units. */
+function twoDecimalMinor(word: string): number | null {
+  const w = word.replace(/[A-Z*#]$/, '');
+  if (!/^-?\d[\d.,]*[.,]\d\d$/.test(w)) return null;
+  return Number(w.replace(/\D/g, ''));
+}
+
 /**
  * The words with a last digit split off a money amount joined again (`1.5 8` to `1.58`): the
  * reader sets such a gap inside a number of a screenshot (13.6). Only for two decimal places,
- * and only one digit after a number with one decimal.
+ * and only one digit after a number with one decimal. In a row with no other amount, only the
+ * amount at the end of the row is joined. In a row with other amounts the gap may part two
+ * columns, so a split number is joined only when the row confirms it: the joined amount equals
+ * another amount of the row (`1x 3.49 3.4 9 Z`, `8.00 -8.0 0 Z`), or it is zero at the end of
+ * the row (`VAT 0% 25.80 0.0 0`).
  */
 export function joinSplitDecimals(words: readonly string[], exponent: number): string[] {
   if (exponent !== 2) return [...words];
-  // A row with another amount is left as read: there the gap may part two columns.
-  const money = words.filter((w) => /\d[.,]\d\d$/.test(w.replace(/[A-Z*#]$/, ''))).length;
-  if (money > 0) return [...words];
+  const amounts = words.map(twoDecimalMinor).filter((m): m is number => m !== null);
   const out: string[] = [];
   for (let i = 0; i < words.length; i += 1) {
     const w = words[i] ?? '';
@@ -379,7 +388,12 @@ export function joinSplitDecimals(words: readonly string[], exponent: number): s
     // Only the amount at the end of the row, or before one code letter.
     const rest = words.length - (i + 2);
     const last = rest === 0 || (rest === 1 && isFlagWord(words[i + 2] ?? ''));
-    if (last && SHORT_DECIMAL.test(w) && next.length === 1 && isDigit(next)) {
+    let join = false;
+    if (SHORT_DECIMAL.test(w) && next.length === 1 && isDigit(next)) {
+      const minor = Number((w + next).replace(/\D/g, ''));
+      join = amounts.length === 0 ? last : amounts.includes(minor) || (last && minor === 0);
+    }
+    if (join) {
       out.push(w + next);
       i += 1;
     } else out.push(w);

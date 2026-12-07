@@ -283,7 +283,8 @@ test('a scanned PDF and a long app screenshot are read by the device reader', as
   expect(scanned.map(([, p]) => p)).toEqual(['2.40', '1.90', '3.10']);
 
   // A long screenshot of a shop app: a header, items with discounts under them, a weight row, a
-  // VAT table, then app buttons under the receipt. It is cut into strips at blank rows.
+  // VAT table, then app buttons under the receipt. A frame line runs down both sides of the
+  // receipt. It is cut into strips at blank rows all the same.
   await startOver(a.page);
   const shot = await htmlScreenshot(browser, appReceiptHtml(), 402, 3);
   await pick(a.page, [{ name: 'receipt.png', mimeType: 'image/png', buffer: shot }]);
@@ -297,7 +298,7 @@ test('a scanned PDF and a long app screenshot are read by the device reader', as
 });
 
 /**
- * A shop app's receipt screen, about 3 phone screens tall: a header, items in a column with a
+ * A shop app's receipt screen, about 3 phone screens tall, in a frame: a header, items in a column with a
  * currency sign on every price, a multibuy row, discount rows under their items, a weight row,
  * the total, the card line, a VAT table, then the app's own buttons.
  */
@@ -307,7 +308,7 @@ function appReceiptHtml(): string {
   return `<!doctype html><html><head><style>
     body { margin: 0; font: 15px Arial, sans-serif; color: #111; background: #fff; }
     .bar { height: 56px; background: #0b3d91; color: #fff; display: flex; align-items: center; padding: 0 16px; }
-    .receipt { padding: 24px 20px 40px; }
+    .receipt { padding: 24px 20px 40px; border-left: 3px solid #555; border-right: 3px solid #555; }
     .r { display: flex; justify-content: space-between; line-height: 30px; }
     .in { padding-left: 24px; }
     .gap { height: 30px; }

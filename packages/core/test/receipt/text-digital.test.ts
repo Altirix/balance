@@ -356,19 +356,38 @@ describe('screenshots and tall pictures', () => {
       expect(text(s.y1 - 1) && s.y1 < height && text(s.y1)).toBe(false);
       if (k > 0) expect(s.y0).toBe(strips[k - 1]?.y1);
     }
-    // A picture with no blank row is cut at the most height.
+    // A picture with no blank row (a checkerboard) is cut at the most height.
     const solid = {
       width: 10,
       height: 50,
-      data: Uint8Array.from({ length: 500 }, (_, i) => i % 7),
+      data: Uint8Array.from({ length: 500 }, (_, i) => ((i % 10) + Math.floor(i / 10)) % 2),
     };
-    expect(
-      blankStrips({ ...solid, data: solid.data.map((v, i) => (i % 2 === 0 ? 0 : 200)) }, 20),
-    ).toEqual([
-      { y0: 0, y1: 20 },
-      { y0: 20, y1: 40 },
-      { y0: 40, y1: 50 },
-    ]);
+    expect(blankStrips({ ...solid, data: solid.data.map((v) => (v === 0 ? 0 : 200)) }, 20)).toEqual(
+      [
+        { y0: 0, y1: 20 },
+        { y0: 20, y1: 40 },
+        { y0: 40, y1: 50 },
+      ],
+    );
+  });
+
+  it('cuts in blank rows when a frame line runs down both sides of the picture', () => {
+    // 100 wide, 400 tall, a 2 pixel dark frame at each side, text rows of 6 pixels every 20 rows.
+    const width = 100;
+    const height = 400;
+    const data = new Uint8Array(width * height).fill(255);
+    const text = (y: number) => y % 20 >= 7 && y % 20 < 13;
+    for (let y = 0; y < height; y += 1) {
+      for (const x of [0, 1, 98, 99]) data[y * width + x] = 20;
+      if (!text(y)) continue;
+      for (let x = 10; x < 90; x += 2) data[y * width + x] = 0;
+    }
+    const strips = blankStrips({ width, height, data }, 150);
+    expect(strips.length).toBeGreaterThan(2);
+    for (const s of strips.slice(0, -1)) {
+      expect(s.y1 - s.y0).toBeLessThan(150);
+      expect(text(s.y1 - 1) || text(s.y1)).toBe(false);
+    }
   });
 
   it('cuts a rendered text page between its line boxes', () => {
@@ -519,7 +538,7 @@ const APP_RECEIPT = [
   '12 Example Street, Southtown',
 ];
 
-describe('digital receipt layouts in the coded reader (D4, D6 to D10)', () => {
+describe('digital receipt layouts in the coded reader (D4, D6 to D11)', () => {
   it('reads a supermarket app receipt: multibuy, discounts on their items, weight row, VAT table', () => {
     const { page, built } = coded(APP_RECEIPT);
     // D8: the lines with a code of the page's own tax table count as coded rows.
@@ -605,15 +624,35 @@ describe('digital receipt layouts in the coded reader (D4, D6 to D10)', () => {
   it('D10: joins a last digit split off the only amount of a row, and nothing else', () => {
     expect(joinSplitDecimals(['1.5', '8', 'A'], 2)).toEqual(['1.58', 'A']);
     expect(joinSplitDecimals(['Bananas', '0.4', '7'], 2)).toEqual(['Bananas', '0.47']);
-    // Another amount in the row: the gap may part two columns.
+    // Another amount in the row: the gap may part two columns. It is joined only when the
+    // joined amount equals another amount of the row, or is zero at the end of the row.
     expect(joinSplitDecimals(['1', 'x', '3.49', '3.4', '9', 'Z'], 2)).toEqual([
       '1',
       'x',
       '3.49',
-      '3.4',
-      '9',
+      '3.49',
       'Z',
     ]);
+    expect(joinSplitDecimals(['1x', '6.0', '0', '-6.00', 'Z'], 2)).toEqual([
+      '1x',
+      '6.00',
+      '-6.00',
+      'Z',
+    ]);
+    expect(joinSplitDecimals(['1x', '6.00', '-6.0', '0', 'Z'], 2)).toEqual([
+      '1x',
+      '6.00',
+      '-6.00',
+      'Z',
+    ]);
+    expect(joinSplitDecimals(['B', 'VAT', '0%', '31.20', '0.0', '0'], 2)).toEqual([
+      'B',
+      'VAT',
+      '0%',
+      '31.20',
+      '0.00',
+    ]);
+    expect(joinSplitDecimals(['2.40', '1.5', '8'], 2)).toEqual(['2.40', '1.5', '8']);
     // Not at the end, three decimals, or a currency with no cents.
     expect(joinSplitDecimals(['1.5', '8', 'kg', 'pack'], 2)).toEqual(['1.5', '8', 'kg', 'pack']);
     expect(joinSplitDecimals(['0.79', '0'], 2)).toEqual(['0.79', '0']);
@@ -626,6 +665,98 @@ describe('digital receipt layouts in the coded reader (D4, D6 to D10)', () => {
       },
     );
     expect(page.lines.map((l) => l.lineMinor)).toEqual([199, 158]);
+    // A rebate row whose line amount is split keeps its sign.
+    const rebate = readReceiptLayout(
+      [
+        'Oat Flakes',
+        '410221 1x 7.20 7.20 Z',
+        'Coupon',
+        'Rebate Oat Flakes',
+        '810004 1x 3.00 -3.0 0 Z',
+        'TOTAL 4.20',
+      ].join('\n'),
+      { currency: 'GBP', locale: 'en' },
+    );
+    expect(rebate.lines.map((l) => l.lineMinor)).toEqual([720, -300]);
+  });
+
+  it('a warehouse app receipt: note rows, coupon pairs, a repeated item, split numbers, VAT on top', () => {
+    // The layout of a warehouse club app receipt, with invented items: a name row, then
+    // `<item number> 1x <unit> <line> <code>`. Note rows sit between items and coupons. A coupon
+    // or rebate is its own pair with a negative line. The reader set a gap inside some numbers.
+    const { page, built } = coded([
+      'Oat Flakes',
+      '410221 1x 7.20 7.20 Z',
+      'Coupon',
+      'Oat Brand',
+      '820010 1x 1.50 -1.5 0 Z',
+      'Lamp Oil',
+      '410555 1x 12.00 12.00 A',
+      'Item bottom of basket',
+      'Lamp Oil Promo',
+      '820011 1x 2.00 -2.00 A',
+      'Item bottom of basket',
+      'Lamp Oil',
+      '410555 1x 12.0 0 12.00 A',
+      'Coupon',
+      'Lamp Oil Promo',
+      '820011 1x 2.00 -2.00 A',
+      'Green Tea',
+      '410777 1x 5.40 5.40 Z',
+      'Coupon',
+      'IRC Green Tea',
+      '830001 1x 3.00 -3.0 0 Z',
+      '**** TOTAL (INCL VAT) 3 2.10',
+      '**** TOTAL (EXCL VAT) 28.10',
+      'VAT Amount 4.00',
+      'Card Paid: 3 2.10',
+      'VAT Code Excl VAT VAT',
+      'A VAT 20% 20.00 4.00',
+      'z VAT O% 8.10 0.0 0',
+      'TOTAL NUMBER OF ITEMS SOLD = 4',
+    ]);
+    expect(page.lines.map((l) => [l.lineMinor, l.taxCode, l.discountOf])).toEqual([
+      [720, 'Z', null],
+      [-150, 'Z', 0],
+      [1200, 'A', null],
+      [-200, 'A', 2],
+      [1200, 'A', null],
+      [-200, 'A', 4],
+      [540, 'Z', null],
+      [-300, 'Z', 6],
+    ]);
+    // `3 2.10` is 32.10: the total before VAT plus the VAT, and the gross of the groups.
+    expect(page.totals.totalMinor).toBe(3210);
+    expect(page.totals.paymentMinor).toBe(3210);
+    // `O%` is a rate of 0, and `0.0 0` its VAT.
+    expect(
+      page.totals.taxGroups.map((g) => [g.code, g.rateBasisPoints, g.netMinor, g.taxMinor]),
+    ).toEqual([
+      ['A', 2000, 2000, 400],
+      ['Z', 0, 810, 0],
+    ]);
+    const { draft } = built;
+    expect(draft.items.map((i) => [i.name, i.line_minor, i.coupon_minor ?? 0, i.tax_code])).toEqual(
+      [
+        ['Oat Flakes', 720, 150, 'Z'],
+        ['Lamp Oil', 1200, 200, 'A'],
+        ['Lamp Oil', 1200, 200, 'A'],
+        ['Green Tea', 540, 300, 'Z'],
+      ],
+    );
+    expect(draft.total_minor).toBe(3210);
+    expect(draft.tax_minor).toBe(400);
+    // The lines after coupons are the nets: the VAT goes on top.
+    expect(draft.tax_included).toBe(false);
+    expect(built.warnings).toEqual([]);
+  });
+
+  it('keeps a total with a short number before it when nothing confirms the join', () => {
+    const page = readReceiptLayout(['Lamp Oil 12.00 A', 'TOTAL 2 1.60'].join('\n'), {
+      currency: 'GBP',
+      locale: 'en',
+    });
+    expect(page.totals.totalMinor).toBe(160);
   });
 
   it('D9: keeps a short number that ends a name, and drops a long product code', () => {
