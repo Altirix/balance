@@ -9,9 +9,10 @@ import { t } from '../../../i18n';
 import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import type { ScanFailure } from '../failure';
 import { draftFromLayout } from '../layout-draft';
-import { ReaderDownloadError, type downloadReader } from '../ocr/assets';
+import { ReaderDownloadError, type DownloadOptions } from '../ocr/assets';
 import { deviceReader } from '../ocr/device';
-import { draftFromPage, type DeviceReviewInfo, type DeviceStage } from '../ocr/run';
+import { draftFromPage, type DeviceReviewInfo } from '../ocr/page-draft';
+import type { DeviceStage } from '../ocr/run';
 import { joinedPlaces, type ScanPlaces } from '../places';
 import type { ReviewMerge, ReviewPieces } from '../review';
 import { readPhoto, type PageDeps, type PreparedPhoto } from './read-page';
@@ -74,7 +75,7 @@ export interface StitchPieces {
 
 export interface StitchDeps extends PageDeps {
   isCached?: () => Promise<boolean>;
-  download?: typeof downloadReader;
+  download?: (options: DownloadOptions) => Promise<void>;
   online?: () => boolean;
 }
 
@@ -212,6 +213,41 @@ function assemblePieces(
 }
 
 /**
+ * Makes sure the reader of this device can read: it runs here, and its files are on the device
+ * (downloaded now when they are not). Null when it can, `cancelled`, or the failure to show. Shared
+ * by the single photo scan and the stitch. Never throws.
+ */
+export async function readerReady(
+  signal: AbortSignal,
+  deps: StitchDeps,
+  onDownload: (share: number) => void,
+): Promise<ScanFailure | 'cancelled' | null> {
+  const online = deps.online ?? (() => navigator.onLine);
+  const reader = deps.reader ?? deviceReader;
+  try {
+    if (deps.engine === undefined && (await reader.engine()) === null) {
+      return { kind: 'reader_unavailable' };
+    }
+    if (await (deps.isCached ?? (() => reader.isCached()))()) return null;
+  } catch {
+    // The reader module did not load (a chunk that failed to download).
+    if (signal.aborted) return 'cancelled';
+    return { kind: online() ? 'reader_download' : 'reader_offline' };
+  }
+  if (!online()) return { kind: 'reader_offline' };
+  onDownload(0);
+  try {
+    await (deps.download ?? ((o) => reader.download(o)))({ signal, onProgress: onDownload });
+  } catch (error) {
+    if (signal.aborted) return 'cancelled';
+    return {
+      kind: !online() && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
+    };
+  }
+  return signal.aborted ? 'cancelled' : null;
+}
+
+/**
  * Reads the photos that have no read yet, one at a time, then assembles the draft. Never throws.
  * The caller aborts the signal to cancel. A photo that failed does not stop the others; a reader
  * that cannot be had does.
@@ -226,27 +262,8 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
     if (todo.length > 0) {
       const first = photos.indexOf(todo[0] as ScanPhoto);
       const at = { index: first + 1, count };
-      const cached = await (deps.isCached ?? (() => deviceReader.isCached()))();
-      if (!cached) {
-        const online = (deps.online ?? (() => navigator.onLine))();
-        if (!online) return failed({ kind: 'reader_offline' });
-        input.onStage('download', 0, at);
-        try {
-          await (deps.download ?? ((o) => deviceReader.download(o)))({
-            signal,
-            onProgress: (share) => input.onStage('download', share, at),
-          });
-        } catch (error) {
-          if (signal.aborted) return { kind: 'cancelled' };
-          const offline = !(deps.online ?? (() => navigator.onLine))();
-          return failed({
-            kind:
-              offline && error instanceof ReaderDownloadError
-                ? 'reader_offline'
-                : 'reader_download',
-          });
-        }
-      }
+      const ready = await readerReady(signal, deps, (share) => input.onStage('download', share, at));
+      if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failed(ready);
       for (const photo of todo) {
         if (signal.aborted) return { kind: 'cancelled' };
         const index = photos.indexOf(photo as ScanPhoto);
@@ -269,8 +286,8 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
         if (out.kind === 'cancelled' || signal.aborted) return { kind: 'cancelled' };
         reads.set(photo.id, out);
         input.onRead?.(photo.id, out);
-        // A reader that cannot be had ends the run: the next photo would fail the same way.
-        if (out.kind === 'bad' && out.failure.kind === 'reader_download') {
+        // A reader that cannot run here ends the run: the next photo would fail the same way.
+        if (out.kind === 'bad' && out.failure.kind === 'reader_unavailable') {
           return failed(out.failure);
         }
       }

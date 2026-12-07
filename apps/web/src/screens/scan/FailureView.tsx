@@ -36,6 +36,7 @@ const NO_RETRY: readonly ScanFailure['kind'][] = [
   'offline',
   'unavailable',
   'reader_offline',
+  'reader_unavailable',
 ];
 
 /** A refused or failed scan: a clear message with the way forward. */

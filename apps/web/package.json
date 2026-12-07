@@ -11,15 +11,13 @@
   "dependencies": {
     "@balance/core": "workspace:*",
     "@balance/schema": "workspace:*",
-    "@tesseract.js-data/eng": "^1.0.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "onnxruntime-web": "1.31.1",
     "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
-    "tesseract.js": "^7.0.0"
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",

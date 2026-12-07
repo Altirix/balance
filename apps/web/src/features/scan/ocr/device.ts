@@ -1,143 +1,105 @@
-import type { OcrPage } from '@balance/core';
-import { deviceFacts, readerPlan, type ReaderPlan } from '../readings';
+import { SCAN_DEVICE_READER } from '../constants';
 import {
   downloadFileSet,
   fileSetBytes,
   isFileSetCached,
-  paddleFileSet,
   supportsSimd,
-  tesseractFileSet,
   type DownloadOptions,
   type ReaderDeps,
-  type ReaderFileSet,
 } from './assets';
-import {
-  OcrError,
-  tesseractEngine,
-  type OcrEngine,
-  type OcrEngineKind,
-  type RecognizeOptions,
-} from './engine';
-import { createPaddleEngine } from './paddle-engine';
+import type { DeviceFacts, OcrEngine, OcrReader } from './engine';
+import { OCR_READERS, type OcrReaderLoader } from './readers';
 
 /*
- * The reader of this device (D33, 02 Architecture 13). `readerPlan` picks PaddleOCR or Tesseract
- * once per page. PaddleOCR falls back to Tesseract for the rest of the page when it cannot start:
- * its files fail to download (or are not on the device while offline, when the Tesseract files
- * are), its worker or runtime will not load, or it runs out of memory. So scanning is never worse
- * than with Tesseract alone. The screens and the scan runs use this module, not an engine.
+ * The reader of this device (D33, 02 Architecture 13.1). The single place that picks the reader:
+ * `SCAN_DEVICE_READER` from the registry in readers.ts, loaded at first use. When the reader cannot
+ * run on this device (`createEngine` gives null) the scan says so, and the member enters the items
+ * by hand or uses the server reader. There is no second reader. The screens and the scan runs use
+ * this module, not a reader module.
  */
 
 /** Seams of the device reader. Production defaults use this browser. */
 export interface DeviceReaderDeps extends ReaderDeps {
-  plan?: () => ReaderPlan;
-  paddle?: OcrEngine;
-  tesseract?: OcrEngine;
-  online?: () => boolean;
+  /** The registry. Default `OCR_READERS`. */
+  readers?: Readonly<Record<string, OcrReaderLoader>>;
+  /** The reader to use. Default `SCAN_DEVICE_READER`. */
+  id?: string;
+  facts?: () => DeviceFacts;
+}
+
+/** The reader of this device, once loaded. `engine` is null when it cannot run here. */
+export interface LoadedReader {
+  readonly reader: OcrReader;
+  readonly engine: OcrEngine | null;
 }
 
 export interface DeviceReader {
-  /** The engine to read with: the planned one, or Tesseract after a fallback. */
-  readonly engine: OcrEngine;
-  /** The reader in use now. */
-  kind(): OcrEngineKind;
-  /** The plan of this device (engine, readings, detector side). */
-  plan(): ReaderPlan;
-  /** True when the files of the reader in use are on the device (see the fallback above). */
+  /** Loads the reader module and makes its engine for this device. Once per page. */
+  load(): Promise<LoadedReader>;
+  /** The engine of this device, or null when the reader cannot run here. */
+  engine(): Promise<OcrEngine | null>;
+  /** True when the reader runs here and its files are on the device. */
   isCached(): Promise<boolean>;
-  /** Gets the files of the reader in use, falling back to Tesseract when that fails. */
+  /** Gets the files of the reader. Throws `ReaderDownloadError`. */
   download(options: DownloadOptions): Promise<void>;
-  /** Bytes of the first download of the reader in use. */
+  /** Bytes of the first download. 0 until `load` (or `isCached`) has answered. */
   bytes(): number;
-  /** Uses Tesseract from now on (for this page). */
-  fallBack(): void;
+  /** Ends the engine, if any, so its memory goes back. */
+  terminate(): Promise<void>;
 }
 
-/** True for the errors after which PaddleOCR is not tried again on this page. */
-function cannotStart(error: unknown): boolean {
-  return error instanceof OcrError && (error.code === 'load' || error.code === 'memory');
+/** The facts of this browser (a missing one counts for nothing). */
+export function deviceFacts(): DeviceFacts {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return {
+    simd: supportsSimd(),
+    ...(nav.hardwareConcurrency === undefined
+      ? {}
+      : { hardwareConcurrency: nav.hardwareConcurrency }),
+    ...(nav.deviceMemory === undefined ? {} : { deviceMemory: nav.deviceMemory }),
+  };
 }
 
 export function createDeviceReader(deps: DeviceReaderDeps = {}): DeviceReader {
-  let planned: ReaderPlan | null = null;
-  let fellBack = false;
-  const plan = (): ReaderPlan => {
-    planned ??= (deps.plan ?? (() => readerPlan({ ...deviceFacts(), simd: supportsSimd() })))();
-    return planned;
-  };
-  const kind = (): OcrEngineKind => (fellBack ? 'tesseract' : plan().engine);
+  const readers = deps.readers ?? OCR_READERS;
+  const id = deps.id ?? SCAN_DEVICE_READER;
   const origin = () => deps.origin ?? location.origin;
-  const setOf = (k: OcrEngineKind): ReaderFileSet =>
-    k === 'paddle' ? paddleFileSet(origin()) : tesseractFileSet(origin(), deps.simd);
-  const online = deps.online ?? (() => navigator.onLine);
-  let paddle: OcrEngine | null = deps.paddle ?? null;
-  const tesseract = deps.tesseract ?? tesseractEngine;
-  const paddleEngine = (): OcrEngine => {
-    paddle ??= createPaddleEngine({ detLimit: plan().detLimit });
-    return paddle;
-  };
-  const fallBack = () => {
-    if (fellBack) return;
-    fellBack = true;
-    void paddle?.terminate();
-  };
+  let loading: Promise<LoadedReader> | null = null;
+  let loaded: LoadedReader | null = null;
 
-  const engine: OcrEngine = {
-    get kind() {
-      return kind();
-    },
-    get alive() {
-      return (paddle?.alive ?? false) || tesseract.alive;
-    },
-    async terminate() {
-      await Promise.all([paddle?.terminate(), tesseract.terminate()]);
-    },
-    async recognize(image: Blob, options: RecognizeOptions): Promise<OcrPage> {
-      if (kind() === 'paddle') {
-        try {
-          return await paddleEngine().recognize(image, options);
-        } catch (error) {
-          if (!cannotStart(error) || options.signal.aborted) throw error;
-          // The same picture goes to Tesseract at once: the member sees one slower scan.
-          fallBack();
-        }
-      }
-      return tesseract.recognize(image, options);
-    },
+  const load = (): Promise<LoadedReader> => {
+    loading ??= (async () => {
+      const loader = readers[id];
+      if (loader === undefined) throw new Error(`No device reader named ${id}`);
+      const reader = await loader();
+      loaded = { reader, engine: reader.createEngine((deps.facts ?? deviceFacts)()) };
+      return loaded;
+    })();
+    // A failed import may work on the next try (a network blip while the chunk loads).
+    loading.catch(() => {
+      loading = null;
+    });
+    return loading;
   };
 
   return {
-    engine,
-    kind,
-    plan,
-    fallBack,
-    bytes: () => fileSetBytes(setOf(kind())),
+    load,
+    engine: async () => (await load()).engine,
     async isCached() {
-      if (await isFileSetCached(setOf(kind()), deps)) return true;
-      // Offline before PaddleOCR was ever had: Tesseract works if its files are here.
-      if (kind() === 'paddle' && !online() && (await isFileSetCached(setOf('tesseract'), deps))) {
-        fallBack();
-        return true;
-      }
-      return false;
+      const { reader, engine } = await load();
+      return engine !== null && isFileSetCached(reader.files(origin()), deps);
     },
     async download(options) {
-      if (kind() !== 'paddle') return downloadFileSet(setOf('tesseract'), options, deps);
-      try {
-        await downloadFileSet(setOf('paddle'), options, deps);
-      } catch (error) {
-        if (options.signal?.aborted) throw error;
-        fallBack();
-        if (await isFileSetCached(setOf('tesseract'), deps)) return;
-        options.onProgress?.(0);
-        await downloadFileSet(setOf('tesseract'), options, deps);
-      }
+      const { reader } = await load();
+      await downloadFileSet(reader.files(origin()), options, deps);
+    },
+    bytes: () => (loaded === null ? 0 : fileSetBytes(loaded.reader.files(origin()))),
+    async terminate() {
+      await loaded?.engine?.terminate();
     },
   };
 }
 
-/** The reader of the page. */
+/** The reader of the page. One engine, one worker at a time. */
 export const deviceReader: DeviceReader = createDeviceReader();
 
-/** The engine of the page: PaddleOCR or Tesseract (see above). One worker at a time. */
-export const deviceEngine: OcrEngine = deviceReader.engine;

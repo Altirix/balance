@@ -31,6 +31,7 @@ export const scan = {
     readerOffline:
       'The reader is not on this device yet and you are offline. Connect once to get it, or enter the items by hand.',
     readerChecking: 'Checking the reader.',
+    readerUnsupported: 'The reader does not run on this device. You can enter the items by hand.',
     inputLabel: 'Photo of the receipt',
     inputLabelMany: 'Photos of the receipt',
     back: 'Back to add expense',
@@ -285,9 +286,9 @@ export const scan = {
       title: 'The reader is not on this device yet',
       body: 'You are offline and the reader was never downloaded. Connect once and scan again, or enter the items by hand.',
     },
-    reader_memory: {
-      title: 'Not enough memory to read the photo',
-      body: 'This device ran out of memory. Close other apps and try again, or enter the items by hand.',
+    reader_unavailable: {
+      title: 'We could not read the receipt on this device',
+      body: 'The reader does not run on this device. Enter the items by hand.',
     },
     reader_no_text: {
       title: 'We found no text in the photo',

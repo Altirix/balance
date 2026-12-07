@@ -33,7 +33,7 @@ import {
 } from '../../features/scan/compare';
 import { readOnTheServer, readOnThisDevice } from '../../features/scan/compare-run';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
-import { deviceEngine } from '../../features/scan/ocr/device';
+import { deviceReader } from '../../features/scan/ocr/device';
 import { useReaderState } from '../../features/scan/ocr/reader-state';
 import { runOnDevice, type DeviceStage } from '../../features/scan/ocr/run';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
@@ -274,7 +274,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   useEffect(
     () => () => {
       abort.current?.abort();
-      void deviceEngine.terminate();
+      void deviceReader.terminate();
     },
     [],
   );
@@ -793,7 +793,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     abort.current = null;
     bothRef.current = false;
     // The reader worker stops with the cancel. Its memory goes back at once.
-    void deviceEngine.terminate();
+    void deviceReader.terminate();
     const back = before.current;
     before.current = null;
     if (back !== null && back.review !== null) {

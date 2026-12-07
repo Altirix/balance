@@ -195,7 +195,9 @@ export function CaptureView({
               ? c.readerReady
               : reader === 'missing'
                 ? c.readerDownload(readerDownloadMb())
-                : c.readerChecking}
+                : reader === 'unsupported'
+                  ? c.readerUnsupported
+                  : c.readerChecking}
           </p>
         ) : null}
         <input

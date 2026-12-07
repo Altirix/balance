@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { OcrPage } from '@balance/core';
+import { PADDLE_READING, type OcrPage } from '@balance/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { PreparedImage } from '../src/features/attachments/image';
 import { OcrError, type OcrEngine } from '../src/features/scan/ocr/engine';
@@ -14,6 +14,8 @@ const LINES = [
 ];
 
 const engineOf = (recognize: OcrEngine['recognize']): OcrEngine => ({
+  id: 'fake',
+  reading: PADDLE_READING,
   recognize,
   terminate: vi.fn(() => Promise.resolve()),
   alive: false,
@@ -30,7 +32,6 @@ const prepared = (): PreparedImage => ({
 
 const deps = (overrides: Parameters<typeof runOnDevice>[1] = {}) => ({
   prepare: () => Promise.resolve(prepared()),
-  prepareForOcr: (b: Blob) => Promise.resolve(b),
   isCached: () => Promise.resolve(true),
   online: () => true,
   yieldToUi: () => Promise.resolve(),
@@ -54,33 +55,24 @@ describe('an on-device scan of a page with item codes', () => {
     });
   const encode = () => Promise.resolve(new Blob(['x']));
 
-  it('reads again the better way, with the readings voting, and keeps one reader', async () => {
+  it('reads the straightened photo once and drafts from the coded layout', async () => {
     const recognize = vi.fn(() => Promise.resolve(WAREHOUSE_PAGES[0] as OcrPage));
-    const out = await runOnDevice(
-      input(),
-      deps({ engine: engineOf(recognize), decode, encode, readings: 2 }),
-    );
+    const out = await runOnDevice(input(), deps({ engine: engineOf(recognize), decode, encode }));
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
-    // The plain reading, then two readings of the straightened photo.
-    expect(recognize).toHaveBeenCalledTimes(3);
+    expect(recognize).toHaveBeenCalledTimes(1);
     expect(out.draft.items.length).toBeGreaterThan(5);
     expect(out.info.suggestServer).toBe(false);
   });
 
-  it('keeps the plain draft when the second way fails', async () => {
-    let n = 0;
-    const recognize = vi.fn(() => {
-      n += 1;
-      return n === 1
-        ? Promise.resolve(WAREHOUSE_PAGES[0] as OcrPage)
-        : Promise.reject(new OcrError('memory'));
-    });
+  it('a reader that runs out of memory gives no reading at all', async () => {
+    const recognize = vi.fn(() => Promise.reject(new OcrError('memory')));
     const out = await runOnDevice(input(), deps({ engine: engineOf(recognize), decode, encode }));
-    expect(out.kind).toBe('done');
+    expect(out).toEqual({ kind: 'failed', failure: { kind: 'reader_unavailable' } });
+    expect(recognize).toHaveBeenCalledTimes(1);
   });
 
-  it('does not read a page with no codes a second time', async () => {
+  it('reads a page with no codes once too', async () => {
     const recognize = vi.fn(() => Promise.resolve({ lines: LINES }));
     await runOnDevice(input(), deps({ engine: engineOf(recognize), decode, encode }));
     expect(recognize).toHaveBeenCalledTimes(1);
