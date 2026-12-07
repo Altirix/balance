@@ -105,6 +105,39 @@ describe('assign screen: reading the receipt', () => {
   });
 });
 
+describe('assign screen: the service charge rule (04 Algorithms 3.16)', () => {
+  const dinner = (g: { ana: string; ben: string; chloe: string }) => ({
+    Pizza: [[g.ana, 1]] as const,
+    Beer: [[g.ben, 1]] as const,
+    Salad: [[g.chloe, 1]] as const,
+    Water: [[g.ben, 1]] as const,
+  });
+
+  it('equally: the row says so, and each member with items pays the same part', async () => {
+    const g = await seedReceipt({ assigned: dinner, serviceSplit: { mode: 'equal' } });
+    renderAssign(g.expenseId);
+    expect(await screen.findByText(en.expenses.serviceSplit.rowEqual)).toBeVisible();
+    expect(screen.getByRole('heading', { name: s.extrasHeadingFee })).toBeVisible();
+    expect(screen.getByText(s.feeHint)).toBeVisible();
+    const totals = screen.getByRole('region', { name: s.totalsHeading });
+    // The service 1.50 over Ana, Ben, and Chloe: 0.50 each.
+    expect(within(totals).getAllByText(/Service £0\.50/)).toHaveLength(3);
+  });
+
+  it('one person: the fee payer has a total even with no items', async () => {
+    const g = await seedReceipt({
+      assigned: dinner,
+      serviceSplit: (m) => ({ mode: 'member', member_id: m.dan as never }),
+    });
+    renderAssign(g.expenseId);
+    expect(await screen.findByText(en.expenses.serviceSplit.rowMember('Dan'))).toBeVisible();
+    const totals = screen.getByRole('region', { name: s.totalsHeading });
+    const dan = within(totals).getByText('Dan').closest('li') as HTMLElement;
+    expect(dan).toHaveTextContent('Service £1.50');
+    expect(dan).toHaveTextContent('£1.50');
+  });
+});
+
 describe('assign screen: tapping', () => {
   it('a tap toggles the chosen member at once and queues one event', async () => {
     const g = await seedReceipt();

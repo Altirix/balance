@@ -2,9 +2,11 @@ import {
   SplitError,
   allocate,
   computeShares,
+  itemSplitMemberIds,
   itemSplitPreview,
   money,
   negate,
+  serviceSplitInput,
   sum,
   type ItemSplitPreview,
   type ShareLine,
@@ -19,6 +21,7 @@ import {
   type ItemTaxGroup,
   type ReceiptLinePosition,
   type ReceiptPicture,
+  type ServiceSplit,
   type SplitMethod,
 } from '@balance/schema';
 import { nameProblem, type NameProblem } from '../../group/name-check';
@@ -58,6 +61,8 @@ export interface ItemsDraft {
   tip: string;
   /** Service charge. Empty is 0. Optional so older drafts stay valid. */
   service?: string;
+  /** How the service charge is split (04 Algorithms 3.16). Absent: in proportion to the items. */
+  serviceSplit?: ServiceSplit;
   /** Tax groups of a saved receipt. The form has no field for them and keeps them as saved. */
   taxGroups?: ItemTaxGroup[];
   /** The kept receipt pictures of a saved receipt (13.5). Kept as saved. */
@@ -337,6 +342,7 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
       ? {}
       : { tax_groups: draft.items.taxGroups }),
     ...((service ?? 0) > 0 ? { service: service ?? 0 } : {}),
+    ...serviceSplitInput(service ?? 0, draft.items.serviceSplit),
     tip: tip ?? 0,
     ...(draft.items.receiptPictures === undefined || draft.items.receiptPictures.length === 0
       ? {}
@@ -485,6 +491,7 @@ export function draftFromSplit(
         tax_included: taxIncluded,
         tip,
         service,
+        service_split: serviceSplit,
         tax_groups: taxGroups,
         receipt_pictures: receiptPictures,
       } = split.inputs;
@@ -492,7 +499,8 @@ export function draftFromSplit(
       return {
         ...base,
         method: 'item',
-        included: [...new Set(items.flatMap((i) => i.assignees.map((a) => a.member_id)))],
+        // Everyone with a share: the members on a line, and the member who pays the whole service.
+        included: [...new Set(itemSplitMemberIds(split.inputs))],
         items: {
           lines: items.map((i) => ({
             id: i.item_id,
@@ -510,6 +518,7 @@ export function draftFromSplit(
           taxIncluded,
           tip: optional(tip),
           service: optional(service ?? 0),
+          ...(serviceSplit === undefined ? {} : { serviceSplit: { ...serviceSplit } }),
           ...(taxGroups === undefined || taxGroups.length === 0
             ? {}
             : { taxGroups: taxGroups.map((g) => ({ ...g })) }),

@@ -63,6 +63,8 @@ import {
 import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
+import { ServiceSplitField } from '../expenses/ServiceSplitField';
+import { hasServiceCharge } from '../../features/expenses/service-split';
 import { RateSection } from '../expenses/RateSection';
 import { MergeSummary, ReaderNotes } from './MergeSummary';
 import { CompareSummary, LineMark, markButtonId, TotalsMark } from './CompareMarks';
@@ -848,6 +850,18 @@ export function ReviewView({
             error={issueText(evaluation.fieldIssues.service, 'field')}
           />
           <Warnings items={state.warnings} place="service" currency={currency} />
+          {hasServiceCharge(state.service, currency) ? (
+            <ServiceSplitField
+              idPrefix="scan"
+              value={state.serviceSplit}
+              members={members}
+              fallbackMemberId={
+                members.some((m) => m.id === ctx.memberId) ? ctx.memberId : (members[0]?.id ?? '')
+              }
+              onChange={(serviceSplit) => set({ serviceSplit })}
+              error={evaluation.serviceSplitError ? t.expenses.serviceSplit.memberMissing : null}
+            />
+          ) : null}
           <MoneyField
             id={IDS.tip}
             label={r.tip}

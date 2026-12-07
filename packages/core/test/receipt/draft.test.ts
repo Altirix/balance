@@ -219,6 +219,34 @@ describe('buildReceiptExpense', () => {
     expect(validateExpenseInvariants(data, { baseCurrency: 'EUR' })).toEqual([]);
   });
 
+  it('keeps the service split of the draft (04 section 3.16, I26)', () => {
+    const equal = buildReceiptExpense(
+      { ...assign(draft, plan), service_split: { mode: 'equal' } },
+      options,
+    );
+    // The service 685 in equal parts: 229 to A (lowest ID), 228 to B and C.
+    expect(equal.shares.map((s) => [s.member_id, s.amount])).toEqual([
+      [A, 3377],
+      [B, 2288],
+      [C, 2860],
+    ]);
+    expect(equal.split.method === 'item' && equal.split.inputs.service_split).toEqual({
+      mode: 'equal',
+    });
+    const one = buildReceiptExpense(
+      { ...assign(draft, plan), service_split: { mode: 'member', member_id: C } },
+      options,
+    );
+    expect(one.shares.map((s) => [s.member_id, s.amount])).toEqual([
+      [A, 3148],
+      [B, 2060],
+      [C, 3317],
+    ]);
+    const plain = { ...assign(draft, plan), service_split: { mode: 'proportional' as const } };
+    expect(receiptSplitInputs(plain)).toEqual(receiptSplitInputs(assign(draft, plan)));
+    expect(validateExpenseInvariants(one, { baseCurrency: 'EUR' })).toEqual([]);
+  });
+
   it('gives an open receipt that does not count while a line has no member (I21)', () => {
     const partial = assign(draft, { ...plan, Wine: [] });
     const data = buildReceiptExpense(partial, options);

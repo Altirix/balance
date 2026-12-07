@@ -1,4 +1,5 @@
 import { ScanWarning } from '@balance/schema';
+import { restoreServiceSplit } from '../expenses/service-split';
 import { SCAN_DRAFT_STORAGE_PREFIX, SCAN_DRAFT_VERSION } from './constants';
 import {
   LINE_WARNINGS,
@@ -194,6 +195,8 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
       printedItemCount: wholeOrNull(s.printedItemCount),
       printedSavings: wholeOrNull(s.printedSavings),
       service: s.service,
+      // A draft kept before the fee choice existed reads as the default: in proportion.
+      serviceSplit: restoreServiceSplit(s.serviceSplit),
       tip: s.tip,
       total: s.total,
       warnings: s.warnings.flatMap((w) => {

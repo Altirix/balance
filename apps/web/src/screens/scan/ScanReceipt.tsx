@@ -138,6 +138,7 @@ export function keepExpenseFields(made: ReviewState, old: ReviewState | null): R
     categoryId: old.categoryId,
     payerId: old.payerId,
     payers: old.payers,
+    serviceSplit: old.serviceSplit,
   };
 }
 

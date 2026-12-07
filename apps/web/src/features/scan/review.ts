@@ -23,6 +23,7 @@ import {
   newId,
   type ScanDraft,
   type ScanWarning,
+  type ServiceSplit,
 } from '@balance/schema';
 import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
@@ -35,6 +36,7 @@ import {
   type PayersDraft,
   type PayersEvaluation,
 } from '../expenses/payers-draft';
+import { defaultServiceSplit, serviceSplitProblem } from '../expenses/service-split';
 
 /** A line is an item, or a discount line (a coupon). A discount is typed as a positive amount. */
 export type LineKind = 'item' | 'discount';
@@ -167,6 +169,8 @@ export interface ReviewState {
   /** Printed savings (coupons and discounts), positive, for a check. Null when none was read. */
   printedSavings: number | null;
   service: string;
+  /** How the service charge is split (04 Algorithms 3.16). In proportion by default. */
+  serviceSplit: ServiceSplit;
   tip: string;
   /** Total printed on the receipt, or empty when unknown. */
   total: string;
@@ -233,6 +237,7 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     printedItemCount: null,
     printedSavings: null,
     service: '',
+    serviceSplit: defaultServiceSplit(),
     tip: '',
     total: '',
     warnings: [],
@@ -526,6 +531,8 @@ export interface ReviewEvaluation {
   titleError: 'title' | 'titleLong' | 'titleChars' | null;
   dateError: boolean;
   payerError: boolean;
+  /** The fee goes to one member who is not in the group any more. */
+  serviceSplitError: boolean;
   payers: PayersEvaluation | null;
   /** True when the receipt can be saved (a rate for a foreign currency is checked by the screen). */
   ready: boolean;
@@ -762,7 +769,7 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
   let check: ReceiptTotalCheck | null = null;
   if (input !== null) {
     try {
-      draft = receiptDraftFromScan(input, { newItemId: newId });
+      draft = reviewDraft(input, state);
       check = checkReceiptTotal(draft);
     } catch (error) {
       if (!(error instanceof ReceiptError)) throw error;
@@ -782,6 +789,7 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
   const dateError = !IsoDate.safeParse(state.date).success;
   const several = state.payers.several;
   const payerError = !several && !ctx.groupMemberIds.includes(state.payerId);
+  const serviceSplitError = serviceSplitProblem(state.serviceSplit, service, ctx.groupMemberIds);
   const payers = several
     ? evaluatePayers(state.payers, {
         total: computed,
@@ -798,6 +806,7 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
     titleError === null &&
     !dateError &&
     !payerError &&
+    !serviceSplitError &&
     (payers?.valid ?? true);
   return {
     lineIssues,
@@ -813,8 +822,23 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
     titleError,
     dateError,
     payerError,
+    serviceSplitError,
     payers,
     ready,
+  };
+}
+
+/**
+ * The receipt draft of a review: core reads the lines and totals (`receiptDraftFromScan`), and the
+ * member's choice for the service charge goes with it. Every item gets a new ID. Throws ReceiptError.
+ */
+export function reviewDraft(
+  input: ReceiptScanInput,
+  state: Pick<ReviewState, 'serviceSplit'>,
+): ReceiptDraft {
+  return {
+    ...receiptDraftFromScan(input, { newItemId: newId }),
+    service_split: state.serviceSplit,
   };
 }
 
