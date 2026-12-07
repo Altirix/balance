@@ -1,10 +1,17 @@
 import type { OcrLine } from '@balance/core';
-import type { PaddleUrls } from './assets';
 
 /*
  * Messages between the page and the PaddleOCR worker (D33). The page sends a picture; the worker
- * answers with progress and the lines. A cancel ends the worker (no message), as with Tesseract.
+ * answers with progress and the lines. A cancel ends the worker (no message).
  */
+
+/** URLs of the PaddleOCR reader files, on the page origin. */
+export interface PaddleUrls {
+  runtime: string;
+  wasm: string;
+  detector: string;
+  recogniser: string;
+}
 
 /** What the worker needs to start: the file URLs (same origin), their pins, and its threads. */
 export interface PaddleSetup {

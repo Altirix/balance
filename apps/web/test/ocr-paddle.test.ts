@@ -68,7 +68,7 @@ describe('the PaddleOCR engine of the page', () => {
     const makeWorker = vi.fn(() => f.worker);
     const t = timers();
     const engine = createPaddleEngine({ makeWorker, setup, ...t, detLimit: 1280 });
-    expect(engine.kind).toBe('paddle');
+    expect(engine.id).toBe('paddle');
     const stages: string[] = [];
     const run = engine.recognize(image, {
       signal: new AbortController().signal,

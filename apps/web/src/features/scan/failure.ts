@@ -30,7 +30,8 @@ export type ScanFailure =
   | { kind: 'access' }
   | { kind: 'reader_download' }
   | { kind: 'reader_offline' }
-  | { kind: 'reader_memory' }
+  /** The reader cannot run on this device: no support, it did not load, or no memory. */
+  | { kind: 'reader_unavailable' }
   | { kind: 'reader_no_text' }
   | { kind: 'reader_timeout' }
   /** A PDF over `PDF_MAX_BYTES`, or with more than `PDF_MAX_PAGES` pages. */
@@ -65,7 +66,7 @@ export const SCAN_FAILURE_KINDS: readonly ScanFailureKind[] = [
   'access',
   'reader_download',
   'reader_offline',
-  'reader_memory',
+  'reader_unavailable',
   'reader_no_text',
   'reader_timeout',
   'pdf_too_large',

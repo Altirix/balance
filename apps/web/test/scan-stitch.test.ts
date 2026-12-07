@@ -96,20 +96,19 @@ describe('stitching photos of one receipt', () => {
   });
 
   it('reports a photo that cannot be read and goes on with the others', async () => {
-    const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 3: 'memory' } });
+    const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 3: 'timeout' } });
     const { out } = await stitch(listOf([0, 1, 2, 3, 4, 5, 6]), reader);
-    // A photo whose first reading fails is not read a second time.
-    expect(reader.recognized).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]);
+    expect(reader.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
-    expect(out.merge.unreadable).toEqual([{ photo: 4, reason: 'reader_memory' }]);
+    expect(out.merge.unreadable).toEqual([{ photo: 4, reason: 'reader_timeout' }]);
     // Photo 4 is reported by its own line, not twice.
     expect(out.merge.messages.some((m) => /No line was read on photo 4/.test(m))).toBe(false);
     expect(out.draft.items.length).toBeGreaterThan(30);
   });
 
   it('fails with the reason of the first photo when no photo can be read', async () => {
-    const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 0: 'timeout', 1: 'memory' } });
+    const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 0: 'timeout', 1: 'failed' } });
     const { out } = await stitch(listOf([0, 1]), reader);
     expect(out).toEqual({ kind: 'failed', failure: { kind: 'reader_timeout' } });
   });
@@ -130,7 +129,7 @@ describe('stitching photos of one receipt', () => {
     const second = fakeReader(WAREHOUSE_PAGES);
     list = addPhotos(list, [fakePhoto(3)], SCAN_MAX_PHOTOS).list;
     await stitch(list, second);
-    expect(second.recognized).toEqual([3, 3]);
+    expect(second.recognized).toEqual([3]);
   });
 
   it('stops on cancel, keeps the photos read so far, and reads no more', async () => {
@@ -148,7 +147,7 @@ describe('stitching photos of one receipt', () => {
   it('lets the pixels of every photo go, also when the photo fails or is cancelled', async () => {
     const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 1: 'failed' } });
     await stitch(listOf([0, 1, 2]), reader);
-    // The pixels are let go once for each photo, not once for each reading.
+    // The pixels are let go once for each photo.
     expect(reader.release.mock.calls.map((c) => c[0])).toEqual(['0', '1', '2']);
 
     const controller = new AbortController();
@@ -165,8 +164,8 @@ describe('stitching photos of one receipt', () => {
     expect(cancelled.recognized).toEqual([]);
   });
 
-  it('reads each photo once on a device with few cores, and the draft is the same', async () => {
-    const one = fakeReader(WAREHOUSE_PAGES, { readings: 1 });
+  it('reads each photo once, and the draft is the printed one', async () => {
+    const one = fakeReader(WAREHOUSE_PAGES);
     const { out } = await stitch(listOf([0, 1, 2, 3, 4, 5, 6]), one);
     expect(one.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(out.kind).toBe('done');
@@ -175,14 +174,13 @@ describe('stitching photos of one receipt', () => {
     expect(out.draft.total_minor).toBe(PRINTED_TOTAL);
   });
 
-  it('keeps the first reading when a later reading of the photo fails', async () => {
-    const reader = fakeReader(WAREHOUSE_PAGES, { failLater: { 2: 'memory' } });
-    const { out } = await stitch(listOf([0, 1, 2, 3, 4, 5, 6]), reader);
-    expect(out.kind).toBe('done');
-    if (out.kind !== 'done') return;
-    expect(out.merge.unreadable).toEqual([]);
-    expect(out.draft.items).toHaveLength(PRINTED_ITEMS);
-    expect(out.draft.total_minor).toBe(PRINTED_TOTAL);
+  it('ends the run when the reader cannot run on this device, with no other reader', async () => {
+    for (const code of ['memory', 'load'] as const) {
+      const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 2: code } });
+      const { out } = await stitch(listOf([0, 1, 2, 3, 4]), reader);
+      expect(out).toEqual({ kind: 'failed', failure: { kind: 'reader_unavailable' } });
+      expect(reader.recognized).toEqual([0, 1, 2]);
+    }
   });
 
   it('shows the share of the whole photo while it is read', async () => {
@@ -205,7 +203,7 @@ describe('stitching photos of one receipt', () => {
       },
       reader.deps,
     );
-    expect(shares).toEqual([0.25, 0.75]);
+    expect(shares).toEqual([0.5]);
   });
 
   it('does not touch the network when the reader is not on the device and the device is offline', async () => {
@@ -222,8 +220,8 @@ describe('stitching photos of one receipt', () => {
   it('puts the engine error codes into failures', async () => {
     for (const [code, kind] of [
       ['timeout', 'reader_timeout'],
-      ['memory', 'reader_memory'],
-      ['load', 'reader_download'],
+      ['memory', 'reader_unavailable'],
+      ['load', 'reader_unavailable'],
       ['failed', 'unknown'],
     ] as const) {
       const reader = fakeReader(WAREHOUSE_PAGES, { fail: { 0: code } });

@@ -383,7 +383,7 @@ describe('the reader on the device', () => {
         }),
     );
     const terminate = vi.spyOn(
-      (await import('../src/features/scan/ocr/device')).deviceEngine,
+      (await import('../src/features/scan/ocr/device')).deviceReader,
       'terminate',
     );
     renderAt('/group/scan');
@@ -416,7 +416,7 @@ describe('messages for every refusal and failure', () => {
     [{ kind: 'access' }, s.failure.access.body],
     [{ kind: 'reader_download' }, s.failure.reader_download.body],
     [{ kind: 'reader_offline' }, s.failure.reader_offline.body],
-    [{ kind: 'reader_memory' }, s.failure.reader_memory.body],
+    [{ kind: 'reader_unavailable' }, s.failure.reader_unavailable.body],
     [{ kind: 'reader_no_text' }, s.failure.reader_no_text.body],
     [{ kind: 'reader_timeout' }, s.failure.reader_timeout.body],
     [{ kind: 'unknown' }, s.failure.unknown.body],
@@ -442,7 +442,11 @@ describe('messages for every refusal and failure', () => {
     expect(screen.getByRole('button', { name: s.failure.byHand })).toBeVisible();
     expect(screen.getByRole('button', { name: s.failure.back })).toBeVisible();
     const retry = screen.queryByRole('button', { name: s.failure.tryAgain });
-    if (['quota', 'offline', 'unavailable', 'reader_offline'].includes(failure.kind))
+    if (
+      ['quota', 'offline', 'unavailable', 'reader_offline', 'reader_unavailable'].includes(
+        failure.kind,
+      )
+    )
       expect(retry).toBeNull();
     else expect(retry).toBeVisible();
   });
