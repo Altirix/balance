@@ -162,10 +162,12 @@ The PDF is processed on your phone. Pick one PDF at a time, and not together wit
 
 ### Where the receipt is read
 
-By default the receipt is read **on your phone**: the photo is processed on the device. A photo or receipt picture that you keep with the expense is uploaded to the server and stored there (see "Keep the receipt picture" below).
+By default the receipt is read **on your phone**: the photos are processed on the device.
 The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the server if it is offered.
 
-Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photo is uploaded to the server of the group to be read. The server does not keep it. On some servers the photo is sent on to Anthropic's Claude API to be read. The app says so before you choose it. You choose the reader for each scan.
+Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photos are uploaded to the server to be read. On some servers they are also sent on to Anthropic's Claude API to be read. The scan screen says which, under the choice. You choose the reader for each scan.
+
+Keeping the photos with the expense is a separate choice: see "Keep the photos with the expense" below.
 
 ### The guided camera
 
@@ -224,17 +226,16 @@ When the server reader is on, you can read the same receipt both ways.
 
 A server reading counts as one more scan of the day for the group.
 
-### Keep the receipt picture
+### Keep the photos with the expense
 
-After a scan on your phone, the expense can keep the receipt picture. It is uploaded to the server and stored with the expense, so everyone can check where each line came from.
+The check screen has one switch: **"Keep the photos with the expense"**. Kept photos are uploaded and stored on the server with the expense. Everyone in the group can view them later on the expense, under its photos, and with **"See the receipt picture"**. A member can remove them like any photo.
 
-| Switch | Default | What it does |
+| Read | Default | What is kept |
 |---|---|---|
-| **"Keep the receipt picture"** | On | Keeps the flattened picture the reader read. |
-| **"Keep the whole receipt"** | Off | Off keeps only the part from the first item to the totals. The payment slip, with card digits, is left out. |
-| **"Keep the original photos too"** | Off | Also keeps the photos as you took them. |
+| On your phone | On | The flattened picture the reader read, so everyone can see where each line came from. While it is on, two more switches show. **"Keep the whole receipt"** (off) keeps the part under the totals too; off leaves out the payment slip with card digits. **"Keep the original photos too"** (off) adds the photos as you took them. |
+| On the server | Off | The photos as you took them, one or several. |
 
-Kept pictures are visible to everyone in the group. A member can remove them like any photo.
+The demo group keeps no photos, and says so in place of the switch.
 
 ## 6. Say who had what
 
