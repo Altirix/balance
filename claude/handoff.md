@@ -127,13 +127,13 @@ pnpm --filter @balance/tools-docs lint:docs
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trace off
 ```
 
-| Fact                | Detail                                                                                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fact                | Detail                                                                                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Last full green run | 2026-12-07: 4266 unit tests in 303 files (4 skipped: live tests); 56 of 56 end-to-end with the CI settings (2 workers). Real receipt after the merge change: PaddleOCR 54 of 56 with 2 money fixes, Tesseract 45 of 56 (unchanged). |
-| One package         | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`).                                                                                                                                                                    |
-| Timing tests        | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect.                                                                                                           |
-| Machine load        | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`.                                                                                                                    |
-| Playwright          | Chromium is installed in the container. Do not run `playwright install` there.                                                                                                                                                              |
+| One package         | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`).                                                                                                                                                            |
+| Timing tests        | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect.                                                                                                   |
+| Machine load        | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`.                                                                                                            |
+| Playwright          | Chromium is installed in the container. Do not run `playwright install` there.                                                                                                                                                      |
 
 ## 5. After M4
 
