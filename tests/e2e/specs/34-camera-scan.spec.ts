@@ -308,6 +308,7 @@ test('a sweep down a long receipt, never still, gives covering pieces that read 
   try {
     const { a } = await startFlat(devices.newDevice, watch);
     const page = a.page;
+    page.on('console', (m) => { if (m.text().startsWith('SWEEPDBG')) console.log(m.text()); });
     await openTab(page, 'Expenses');
     await page
       .getByRole('link', { name: /^Add (the first )?expense$/ })
