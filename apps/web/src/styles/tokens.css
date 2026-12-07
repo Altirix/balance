@@ -33,9 +33,11 @@
   --color-disabled-text: #5d6672;
   --color-skeleton: #e3e7ec;
   --color-note-bg: #e6e9ee;
-  /* Brand tile of the app icon and the landing hero. */
+  /* Brand tile of the app icon and the landing hero, and the backdrop of the entry screens. */
   --color-brand: #1f3a5f;
   --color-on-brand: #ffffff;
+  --color-backdrop-glow: #dde7f5;
+  --color-backdrop-dot: rgb(31 58 95 / 0.11);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -97,5 +99,7 @@
     --color-note-bg: #232a33;
     --color-brand: #24446e;
     --color-on-brand: #eef1f5;
+    --color-backdrop-glow: #17243a;
+    --color-backdrop-dot: rgb(143 180 232 / 0.09);
   }
 }

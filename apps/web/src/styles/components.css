@@ -619,6 +619,30 @@ a.app-brand:focus-visible {
   }
 }
 
+/* Entry screens: a soft wash under the bar and a faint dot grid that fades out. Static, painted
+   once, and only behind the short entry screens, never behind the dense group screens. */
+.app-shell--entry {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(120% 520px at 50% 0, var(--color-backdrop-glow), transparent 100%),
+    var(--color-bg);
+}
+
+.app-shell--entry::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 640px;
+  background-image: radial-gradient(circle, var(--color-backdrop-dot) 1px, transparent 1.6px);
+  background-position: 50% 0;
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(75% 100% at 50% 0, #000 20%, transparent 100%);
+  mask-image: radial-gradient(75% 100% at 50% 0, #000 20%, transparent 100%);
+  pointer-events: none;
+}
+
 /* Empty list or screen: a short title line, an optional hint, an optional action. */
 .empty-state {
   display: grid;

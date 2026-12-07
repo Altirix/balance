@@ -61,9 +61,7 @@ export function ProgressView({
         <p role="status" className="scan-stage" data-stage={stage}>
           {stageText(stage, percent, photos)}
         </p>
-        <p className="field__hint">
-          {path === 'device' ? p.noteDevice : p.note}
-        </p>
+        <p className="field__hint">{path === 'device' ? p.noteDevice : p.note}</p>
         <button type="button" className="button button--secondary button--block" onClick={onCancel}>
           {p.cancel}
         </button>
