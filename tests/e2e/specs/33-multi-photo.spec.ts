@@ -146,9 +146,8 @@ test('three overlapping photos of one receipt join into one list with the right 
   // Nothing left the device, and no photo is in the session storage.
   expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);
   const reader = watch.requests.filter((u) => u.includes('/ocr/'));
-  // PaddleOCR read the photos (its files, not Tesseract's), from the app origin only.
+  // PaddleOCR read the photos, from the app origin only.
   expect(reader.some((u) => u.includes('/ocr/ppocrv4-en-1-ort1.31.1/'))).toBe(true);
-  expect(reader.some((u) => u.includes('/ocr/7.0.0/'))).toBe(false);
   expect(reader.every((u) => u.startsWith(appUrl))).toBe(true);
   const stored = await a.page.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
   expect(stored).not.toContain('photo-');

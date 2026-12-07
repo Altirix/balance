@@ -160,7 +160,7 @@ describe('the first download', () => {
     ).rejects.toBeInstanceOf(ReaderDownloadError);
   });
 
-  it('removes the other reader caches (old versions, the Tesseract files of before) only', async () => {
+  it('removes the other reader caches (old versions, readers no longer used) only', async () => {
     const { storage, stores } = fakeCaches();
     stores.set(`${OCR_CACHE_PREFIX}7.0.0`, new Map());
     stores.set(`${OCR_CACHE_PREFIX}ppocrv4-en-0-ort1.30.0`, new Map());

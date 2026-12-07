@@ -7,7 +7,7 @@ import {
   type AnthropicRuntimeOptions,
 } from '../../src/scan/anthropic';
 import { SCAN_SYSTEM_PROMPT } from '../../src/scan/prompt';
-import { ScanRuntimeError, type ScanImage } from '../../src/scan/runtime';
+import { ScanRuntimeError, type ScanImage } from '../../src/scan/provider';
 
 const KEY = 'sk-ant-test-KEY-0123456789-never-shown';
 const CONFIG: AnthropicRuntimeOptions['config'] = {
@@ -234,7 +234,9 @@ describe('createAnthropicRuntime request', () => {
   });
 
   it('refuses to start with no key', () => {
-    expect(() => createAnthropicRuntime({ config: { ...CONFIG, apiKey: null } })).toThrow();
+    expect(() =>
+      createAnthropicRuntime({ config: { ...CONFIG, apiKey: null as unknown as string } }),
+    ).toThrow();
     expect(() => createAnthropicRuntime({ config: { ...CONFIG, apiKey: '' } })).toThrow();
   });
 });

@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ScanJobResponse } from '@balance/schema';
 import { DEFAULT_LIMITS } from '../../src/config';
-import { ScanRuntimeError, type ScanImage, type ScanRuntime } from '../../src/scan/runtime';
+import {
+  readerFromAnswers,
+  ScanRuntimeError,
+  type ScanImage,
+  type ScanRuntime,
+} from '../../src/scan/provider';
 import { createScanService, type ScanService } from '../../src/scan/service';
 
 const GOOD = JSON.stringify({
@@ -15,7 +20,7 @@ const IP_B = '203.0.113.9';
 
 const image = (n = 1): ScanImage => ({ bytes: new Uint8Array(100).fill(n), mime: 'image/png' });
 
-/** A runtime that waits for the test to answer each call. */
+/** A model that waits for the test to answer each call. */
 function manualRuntime() {
   const calls: Array<{
     image: ScanImage;
@@ -23,7 +28,7 @@ function manualRuntime() {
     resolve: (text: string) => void;
     reject: (err: unknown) => void;
   }> = [];
-  const runtime: ScanRuntime = {
+  const runtime: Pick<ScanRuntime, 'infer'> = {
     infer: (img, signal) =>
       new Promise<string>((resolve, reject) => {
         calls.push({ image: img[0] as ScanImage, signal, resolve, reject });
@@ -36,7 +41,7 @@ function manualRuntime() {
 const flush = () => new Promise((ok) => setTimeout(ok, 0));
 
 interface Opts {
-  runtime: ScanRuntime;
+  runtime: Pick<ScanRuntime, 'infer'>;
   concurrency?: number;
   queueLength?: number;
   timeoutMs?: number;
@@ -48,7 +53,8 @@ interface Opts {
 const services: ScanService[] = [];
 function make(o: Opts): ScanService {
   const service = createScanService({
-    runtime: o.runtime,
+    reader: readerFromAnswers({ maxPhotos: 1, ...o.runtime }),
+    provider: 'test',
     settings: {
       timeoutMs: o.timeoutMs ?? 5_000,
       concurrency: o.concurrency ?? 1,
@@ -202,7 +208,9 @@ describe('scan service failures', () => {
   });
 
   it('ends a job at the timeout even when the runtime ignores the abort signal', async () => {
-    const runtime: ScanRuntime = { infer: () => new Promise<string>(() => undefined) };
+    const runtime: Pick<ScanRuntime, 'infer'> = {
+      infer: () => new Promise<string>(() => undefined),
+    };
     const s = make({ runtime, timeoutMs: 40 });
     const id = submit(s);
     await new Promise((ok) => setTimeout(ok, 120));
@@ -491,54 +499,6 @@ describe('scan service fair share (M5 review, U2)', () => {
     // The job of the second key waits behind one queued job of the first key, not all three.
     expect(calls.map((c) => c.image.bytes[0])).toEqual([1, 2, 9, 3, 4]);
   });
-
-  it('refuses an IP key whose GPU seconds are spent', async () => {
-    const { runtime, calls } = manualRuntime();
-    let t = 1_000_000;
-    const s = make({
-      runtime,
-      queueLength: 10,
-      timeoutMs: 600_000,
-      now: () => t,
-      limits: { gpuSecondsPerIp: { max: 100, windowSeconds: 3_600 } },
-    });
-    const id = submit(s, 'g1', 1, IP_A);
-    await flush();
-    // The job holds the GPU for 150 seconds: 50 seconds over the bucket.
-    t += 150_000;
-    calls[0]?.resolve(GOOD);
-    await flush();
-    expect(s.read('g1', id)?.status).toBe('done');
-    const refused = s.admission('g2', IP_A);
-    // 50 seconds of debt at 100 seconds an hour: 1,800 seconds to wait.
-    expect(refused).toMatchObject({ ok: false, reason: 'rate' });
-    const wait = refused?.ok === false ? refused.retryAfterSeconds : 0;
-    expect(wait).toBeGreaterThanOrEqual(1_800);
-    expect(wait).toBeLessThanOrEqual(1_801);
-    expect(s.submit('g2', IP_A, 'EUR', [image()], s.dropMark())).toEqual(refused);
-    // Another IP key is not touched.
-    expect(s.admission('g2', IP_B)).toBeNull();
-    t += 1_801_000;
-    expect(s.admission('g2', IP_A)).toBeNull();
-  });
-
-  it('charges the seconds of a failed or timed out job too', async () => {
-    const { runtime, calls } = manualRuntime();
-    let t = 1_000_000;
-    const s = make({
-      runtime,
-      queueLength: 10,
-      timeoutMs: 600_000,
-      now: () => t,
-      limits: { gpuSecondsPerIp: { max: 10, windowSeconds: 3_600 } },
-    });
-    submit(s, 'g1', 1, IP_A);
-    await flush();
-    t += 20_000;
-    calls[0]?.reject(new ScanRuntimeError('runtime_error'));
-    await flush();
-    expect(s.admission('g1', IP_A)).toMatchObject({ ok: false, reason: 'rate' });
-  });
 });
 
 describe('scan service dropGroup (M5 review, U12)', () => {
@@ -567,7 +527,9 @@ describe('scan service dropGroup (M5 review, U12)', () => {
 
   it('does not bring back a dropped job whose runtime ignores the abort', async () => {
     let resolve!: (text: string) => void;
-    const runtime: ScanRuntime = { infer: () => new Promise<string>((ok) => (resolve = ok)) };
+    const runtime: Pick<ScanRuntime, 'infer'> = {
+      infer: () => new Promise<string>((ok) => (resolve = ok)),
+    };
     const s = make({ runtime });
     const id = submit(s, 'g1');
     await flush();

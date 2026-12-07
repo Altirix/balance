@@ -11,7 +11,8 @@ import {
 } from '@balance/schema';
 import { newGroupToken } from '../../src/auth/token';
 import { DEFAULT_SCAN_LIMITS, type LimitsConfig } from '../../src/config';
-import { createOpenAiRuntime, ScanRuntimeError, type ScanRuntime } from '../../src/scan/runtime';
+import { createAnthropicRuntime } from '../../src/scan/anthropic';
+import { readerFromAnswers, ScanRuntimeError, type ScanRuntime } from '../../src/scan/provider';
 import { createScanService, type ScanService } from '../../src/scan/service';
 import { openTestDb, type TestDb } from '../db/helpers';
 import * as f from '../attachments/fixtures';
@@ -22,6 +23,29 @@ import { png } from './png';
 
 const IP = '198.51.100.7';
 const GOOD = modelFixture('good-grocery').answer;
+const KEY = 'sk-ant-routes-KEY-never-shown';
+
+/** The hosted adapter over a fake fetch: no network, no wait between tries. */
+function hostedRuntime(fetchFn: typeof fetch): ScanRuntime {
+  return createAnthropicRuntime({
+    config: {
+      baseUrl: 'https://api.anthropic.com',
+      model: 'm',
+      apiKey: KEY,
+      maxTokens: 16_000,
+      requestTimeoutMs: 5_000,
+      responseFormat: 'json_schema',
+    },
+    fetch: fetchFn,
+    sleep: async () => undefined,
+  });
+}
+
+/** A Messages API answer with one text block. */
+const message = (text: string) =>
+  new Response(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: 'end_turn' }), {
+    status: 200,
+  });
 
 let t: TestDb;
 const services: ScanService[] = [];
@@ -39,7 +63,8 @@ beforeEach(async () => {
 /** A runtime that answers at once with a fixed text, and counts its calls. */
 function fixedRuntime(answer: string | (() => string) = GOOD) {
   const seen: Array<{ bytes: number; mime: string }> = [];
-  const runtime: ScanRuntime = {
+  const runtime: TestRuntime = {
+    maxPhotos: 1,
     async infer(images) {
       for (const image of images) seen.push({ bytes: image.bytes.length, mime: image.mime });
       return typeof answer === 'function' ? answer() : answer;
@@ -52,7 +77,8 @@ function fixedRuntime(answer: string | (() => string) = GOOD) {
 function gatedRuntime() {
   let open!: () => void;
   const gate = new Promise<void>((ok) => (open = ok));
-  const runtime: ScanRuntime = {
+  const runtime: TestRuntime = {
+    maxPhotos: 1,
     async infer() {
       await gate;
       return GOOD;
@@ -66,8 +92,11 @@ interface Built {
   service: ScanService;
 }
 
+/** A runtime of a test: one photo unless it says otherwise. */
+type TestRuntime = Omit<ScanRuntime, 'maxPhotos'> & { maxPhotos?: number };
+
 function build(
-  runtime: ScanRuntime,
+  runtime: TestRuntime,
   o: {
     scan?: Partial<LimitsConfig['scan']>;
     concurrency?: number;
@@ -84,7 +113,8 @@ function build(
     scan: { ...PERMISSIVE_TEST_LIMITS.scan, ...o.scan },
   };
   const service = createScanService({
-    runtime,
+    reader: readerFromAnswers({ maxPhotos: 1, ...runtime }),
+    provider: 'test',
     settings: {
       timeoutMs: o.timeoutMs ?? 5_000,
       concurrency: o.concurrency ?? 1,
@@ -196,7 +226,7 @@ describe('GET /v1/scan/status', () => {
       max_image_bytes: 1_000_000,
       max_image_side: 3000,
       scans_per_group_per_day: 7,
-      provider: 'ollama',
+      provider: 'test',
       max_photos: 1,
       max_total_image_bytes: 1_000_000,
     });
@@ -397,19 +427,9 @@ describe('the scan job', () => {
         headers: init?.headers as Record<string, string>,
         body: String(init?.body),
       });
-      return new Response(JSON.stringify({ choices: [{ message: { content: GOOD } }] }), {
-        status: 200,
-      });
+      return message(GOOD);
     }) as typeof fetch;
-    const runtime = createOpenAiRuntime({
-      config: {
-        baseUrl: 'http://scan-runtime:11434/v1',
-        model: 'm',
-        apiKey: 'runtime-key',
-        responseFormat: 'json_schema',
-      },
-      fetch: fetchFn,
-    });
+    const runtime = hostedRuntime(fetchFn);
     const logged: string[] = [];
     const sink = (...args: unknown[]) => logged.push(args.map(String).join(' '));
     for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -436,21 +456,21 @@ describe('the scan job', () => {
     const imageB64 = Buffer.from(image).toString('base64');
     expect(fetchCalls).toHaveLength(1);
     const call = fetchCalls[0];
-    expect(call?.url).toBe('http://scan-runtime:11434/v1/chat/completions');
+    expect(call?.url).toBe('https://api.anthropic.com/v1/messages');
     expect(call?.body).toContain(imageB64);
     // Nothing of the client request goes to the runtime: no group token, no PIN grant, no ID.
     const sent = JSON.stringify(call?.headers) + String(call?.body);
     expect(sent).not.toContain(g.token);
     expect(sent).not.toContain(g.id);
-    expect(call?.headers.authorization).toBe('Bearer runtime-key');
+    expect(call?.headers['x-api-key']).toBe(KEY);
     // The response of the API holds neither the image nor the runtime key.
     expect(created).not.toContain(imageB64);
     expect(JSON.stringify(done)).not.toContain(imageB64);
-    expect(JSON.stringify(done)).not.toContain('runtime-key');
+    expect(JSON.stringify(done)).not.toContain(KEY);
     // Nothing was logged, and no failure reason was reported.
     expect(logged.join('\n')).not.toContain(imageB64);
     expect(logged.join('\n')).not.toContain(marker);
-    expect(logged.join('\n')).not.toContain('runtime-key');
+    expect(logged.join('\n')).not.toContain(KEY);
     expect(logged).toEqual([]);
     expect(reasons).toEqual([]);
     expect(unhandled).toEqual([]);
@@ -754,33 +774,6 @@ describe('fair share (M5 review, U2)', () => {
     open();
   });
 
-  it('refuses an IP key whose GPU seconds are spent', async () => {
-    let t = 1_000_000;
-    let release!: () => void;
-    const runtime: ScanRuntime = {
-      infer: () =>
-        new Promise<string>((ok) => {
-          release = () => ok(GOOD);
-        }),
-    };
-    const { app } = build(runtime, {
-      now: () => t,
-      timeoutMs: 600_000,
-      scan: { gpuSecondsPerIp: { max: 60, windowSeconds: 3_600 } },
-    });
-    const g = await createGroup(app);
-    const id = await start(app, g);
-    await new Promise((ok) => setTimeout(ok, 10));
-    t += 90_000; // the job ran 90 seconds
-    release();
-    expect((await finished(app, g, id)).status).toBe('done');
-    const over = await post(app, g, png());
-    expect(over.status).toBe(429);
-    expect(await code(over)).toBe('rate_limited');
-    expect(Number(over.headers.get('retry-after'))).toBeGreaterThanOrEqual(1_799);
-    expect((await post(app, g, png(), { ip: '198.51.100.90' })).status).toBe(202);
-  });
-
   it('keys IPv6 by /56 for the scan', async () => {
     const { runtime, open } = gatedRuntime();
     const { app } = build(runtime, { queueLength: 10, scan: { maxActiveJobsPerIp: 1 } });
@@ -918,7 +911,7 @@ describe('scan drop race (M5 review, U12)', () => {
 
 describe('failures', () => {
   it('ends a job past the timeout as failed with the reason timeout', async () => {
-    const runtime: ScanRuntime = { infer: () => new Promise<string>(() => undefined) };
+    const runtime: TestRuntime = { infer: () => new Promise<string>(() => undefined) };
     const { app, service } = build(runtime, { timeoutMs: 40 });
     const g = await createGroup(app);
     const id = await start(app, g);
@@ -928,7 +921,7 @@ describe('failures', () => {
   });
 
   it('shows a reason code for each kind of runtime failure, and nothing else', async () => {
-    const cases: Array<[ScanRuntime, string]> = [
+    const cases: Array<[TestRuntime, string]> = [
       [
         {
           infer: async () => {
@@ -968,26 +961,12 @@ describe('failures', () => {
   });
 
   it('maps a real adapter on a failing runtime: error status and no connection', async () => {
-    const down = createOpenAiRuntime({
-      config: {
-        baseUrl: 'http://scan-runtime/v1',
-        model: 'm',
-        apiKey: null,
-        responseFormat: 'none',
-      },
-      fetch: (async () => {
-        throw new TypeError('fetch failed');
-      }) as typeof fetch,
-    });
-    const broken = createOpenAiRuntime({
-      config: {
-        baseUrl: 'http://scan-runtime/v1',
-        model: 'm',
-        apiKey: null,
-        responseFormat: 'none',
-      },
-      fetch: (async () => new Response('model crashed: secret', { status: 500 })) as typeof fetch,
-    });
+    const down = hostedRuntime((async () => {
+      throw new TypeError('fetch failed');
+    }) as typeof fetch);
+    const broken = hostedRuntime(
+      (async () => new Response('bad request: secret', { status: 400 })) as typeof fetch,
+    );
     for (const [runtime, reason, ip] of [
       [down, 'runtime_unavailable', '198.51.100.21'],
       [broken, 'runtime_error', '198.51.100.22'],
@@ -1008,7 +987,7 @@ describe('failures', () => {
   });
 
   it('gives back the scan when the runtime is down, so the quota is not spent on it', async () => {
-    const runtime: ScanRuntime = {
+    const runtime: TestRuntime = {
       infer: async () => {
         throw new ScanRuntimeError('runtime_unavailable');
       },
@@ -1034,20 +1013,10 @@ describe('hostile receipts', () => {
   it('turns hostile text into a cleaned draft and calls no one else', async () => {
     const fetchCalls: string[] = [];
     const fx = modelFixture('hostile-text');
-    const runtime = createOpenAiRuntime({
-      config: {
-        baseUrl: 'http://scan-runtime/v1',
-        model: 'm',
-        apiKey: null,
-        responseFormat: 'json_schema',
-      },
-      fetch: (async (url: string | URL | Request) => {
-        fetchCalls.push(String(url));
-        return new Response(JSON.stringify({ choices: [{ message: { content: fx.answer } }] }), {
-          status: 200,
-        });
-      }) as typeof fetch,
-    });
+    const runtime = hostedRuntime((async (url: string | URL | Request) => {
+      fetchCalls.push(String(url));
+      return message(fx.answer);
+    }) as typeof fetch);
     const { app } = build(runtime);
     const g = await createGroup(app);
     const done = await finished(app, g, await start(app, g));
@@ -1055,7 +1024,7 @@ describe('hostile receipts', () => {
     if (done.status !== 'done') return;
     expect(done.draft).toEqual((fx.expected as { draft: unknown }).draft);
     // The text that asked for a fetch is only a name in the draft. Nothing was fetched.
-    expect(fetchCalls).toEqual(['http://scan-runtime/v1/chat/completions']);
+    expect(fetchCalls).toEqual(['https://api.anthropic.com/v1/messages']);
     // The draft has the draft shape and nothing the model could add.
     expect(Object.keys(done).sort()).toEqual(['draft', 'job_id', 'status', 'warnings']);
   });
