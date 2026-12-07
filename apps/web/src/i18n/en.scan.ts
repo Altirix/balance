@@ -15,17 +15,17 @@ export const scan = {
     intro: 'Lay the receipt flat in good light. Take a photo of the whole receipt.',
     take: 'Take a photo',
     byHand: 'Enter the items by hand',
-    privacy: 'The photo is read by the server of this app. The server does not keep it.',
+    privacy: 'The photo is uploaded to this server to be read. The server does not keep it.',
     privacyHosted:
-      "Your photos go to the server of this group. From there they go to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. Reading on this device keeps the photos on your phone.",
-    privacyDevice: 'The photo is read on this device. It is not sent anywhere.',
+      "The photos are uploaded to the server of this group and sent on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. Reading on this device processes them on your phone instead.",
+    privacyDevice: 'The photo is processed on this device.',
     modeLegend: 'How should we read the receipt?',
     modeDevice: 'Read on this device',
-    modeDeviceHint: 'Private. Works offline once the reader is on this device.',
+    modeDeviceHint: 'Works offline once the reader is on this device.',
     modeServer: 'Read on the server (better with hard receipts)',
-    modeServerHint: 'The photo goes to the server of this app. The server does not keep it.',
+    modeServerHint: 'The photo is uploaded to this server to be read.',
     modeServerHintHosted:
-      "The photos go to the server of this group, and from there to Anthropic's Claude API.",
+      "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read.",
     readerReady: 'The reader is on this device.',
     readerDownload: (mb: number) => `Getting the reader ready, about ${mb} MB, once.`,
     readerOffline:
@@ -39,9 +39,9 @@ export const scan = {
       'Long receipt? Read one photo, then add more. You can also choose several at once.',
     camera: 'Scan with camera',
     cameraHint:
-      'The camera guides you down a long receipt and takes the photos by itself. They stay on this device.',
+      'The camera guides you down a long receipt and takes the photos by itself. They are processed on this device.',
     cameraHintServer:
-      'The camera guides you down a long receipt and takes the photos by itself. They are sent when you read the receipt.',
+      'The camera guides you down a long receipt and takes the photos by itself. They are uploaded when you read the receipt.',
     cameraMissing:
       'This browser cannot open the camera from the app. Take a photo or choose one instead.',
     cameraRefused:
@@ -173,9 +173,8 @@ export const scan = {
     uploadingMany: (n: number) => `Sending ${n} photos`,
     note: 'This can take up to a minute. Keep this screen open.',
     noteHosted:
-      "The photos are sent to the server and on to Anthropic's Claude API. This can take up to a minute. Keep this screen open.",
-    noteDevice:
-      'This can take up to two minutes. The photo stays on this device. Keep this screen open.',
+      "The photos are uploaded to this server and sent on to Anthropic's Claude API. This can take up to a minute. Keep this screen open.",
+    noteDevice: 'This can take up to two minutes. Keep this screen open.',
     cancel: 'Cancel',
     label: 'Progress of the scan',
     photo: (index: number, count: number) => `Reading photo ${index} of ${count}`,
@@ -222,7 +221,7 @@ export const scan = {
     byHand: 'Enter the items by hand',
     tryServer: 'Try the server instead',
     tryServerHintHosted:
-      "The server sends the photo on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number.",
+      "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number.",
     back: 'Back to add expense',
     quota: {
       title: 'No scans left for today',
@@ -315,7 +314,7 @@ export const scan = {
     introScan:
       'We read this from the photo. Check every line against the receipt and fix what is wrong.',
     introDevice:
-      'We read this on this device. The photo was not sent anywhere. Check every line against the receipt and fix what is wrong.',
+      'We read this on this device. Check every line against the receipt and fix what is wrong.',
     pathDevice: 'Read on this device',
     pathServer: 'Read on the server',
     pathServerHosted: "Read by Anthropic's Claude API, through the server",
@@ -324,9 +323,9 @@ export const scan = {
     serverOffer: 'This photo was hard to read. The server may read it better.',
     tryServer: 'Try the server instead',
     tryServerHint:
-      'The photo goes to the server of this app, which does not keep it. This replaces the draft.',
+      'The photo is uploaded to this server to be read. The server does not keep it. This replaces the draft.',
     tryServerHintHosted:
-      "The photo goes to the server of this group and from there to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. This replaces the draft. Reading on this device keeps the photo on your phone.",
+      "The photo is uploaded to the server of this group and sent on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. This replaces the draft.",
     introHand: 'Enter each line of the receipt. Next you choose who had what.',
     startOver: 'Start over',
     startOverHint: 'Throw this draft away and go back to add expense.',
@@ -454,7 +453,7 @@ export const scan = {
     paidBy: 'Paid by',
     keepPhoto: 'Keep the photo with the expense',
     keepPhotoHint:
-      'Off: the photo is thrown away. On: it uploads to the group like any expense photo.',
+      'Off: the photo is thrown away. On: it is uploaded to the server and stored with the expense, like any expense photo.',
     save: 'Save and choose who had what',
     saving: 'Saving',
     saveHint: 'The expense counts in the balances after every line has a person.',

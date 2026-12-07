@@ -158,14 +158,14 @@ Got the receipt as a PDF from the shop's app? Pick the file with **"Photo or PDF
 
 A long screenshot of a receipt in a shop's app works too. Pick it on its own. The app cuts it into parts and reads them in order.
 
-The PDF stays on your phone. Pick one PDF at a time, and not together with photos. A PDF can have up to 12 pages and 10 MB. A PDF with a password cannot be read.
+The PDF is processed on your phone. Pick one PDF at a time, and not together with photos. A PDF can have up to 12 pages and 10 MB. A PDF with a password cannot be read.
 
 ### Where the receipt is read
 
-By default the receipt is read **on your phone**. The photo is not sent anywhere.
+By default the receipt is read **on your phone**: the photo is processed on the device. A photo or receipt picture that you keep with the expense is uploaded to the server and stored there (see "Keep the receipt picture" below).
 The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the server if it is offered.
 
-Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photo goes to the server of the group. The server does not keep it. On some servers the photo goes on to Anthropic's Claude API to be read. The app says so before you choose it. You choose the reader for each scan.
+Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photo is uploaded to the server of the group to be read. The server does not keep it. On some servers the photo is sent on to Anthropic's Claude API to be read. The app says so before you choose it. You choose the reader for each scan.
 
 ### The guided camera
 
@@ -226,7 +226,7 @@ A server reading counts as one more scan of the day for the group.
 
 ### Keep the receipt picture
 
-After a scan on your phone, the expense can keep the receipt picture. Then everyone can check where each line came from.
+After a scan on your phone, the expense can keep the receipt picture. It is uploaded to the server and stored with the expense, so everyone can check where each line came from.
 
 | Switch | Default | What it does |
 |---|---|---|
@@ -379,11 +379,11 @@ If two people changed the same expense offline, the app shows both versions. Tap
 
 Balance keeps a full copy of the group on your phone. You can add and change expenses with no signal.
 
-"Syncing" means your phone and the server swap the latest changes. The label at the top shows the state:
+"Syncing" means your phone and the server swap the latest changes. The label at the top shows the state. When everything is sent, there is no label:
 
 | Label | Meaning |
 |---|---|
-| **Synced** | Your phone and the server have the same changes. |
+| No label | Your phone and the server have the same changes. |
 | **Syncing** | Changes are being sent or received. |
 | **Offline** | No connection. Keep working. Changes save on this phone. |
 | **3 waiting** | Three changes wait to be sent. They go when you are online. |
@@ -458,7 +458,7 @@ The browser menu names can differ a little between versions.
 | Who can see the group? | Everyone with the link (and the PIN, when there is one). The person who runs the server can read it too. |
 | Is it encrypted? | The connection is. The group data is not end-to-end encrypted, because the server keeps it for syncing. |
 | Are there ads or trackers? | No. The app loads no third-party script and sends no analytics. |
-| Where do receipt photos go? | With the default reader, nowhere: they stay on your phone. With the server reader, they go to the server, and on some servers to Anthropic. The app tells you first. |
+| Where do receipt photos go? | With the default reader they are processed on your phone. With the server reader they are uploaded to the server, and on some servers sent on to Anthropic's Claude API. A photo or receipt picture that you keep with the expense is uploaded to the server and stored there. The app tells you first. |
 | Who sees kept photos and payment details? | Everyone in the group. |
 | Can I take my data out? | Yes, at any time, as CSV, PDF, or JSON. You can delete the group at any time too. |
 

@@ -63,7 +63,8 @@ export const pictures = {
     wholeNoTotals: 'No totals were found, so the whole receipt is kept.',
     originals: 'Keep the original photos too',
     originalsHint: 'The photos as you took them. Off by default.',
-    visible: 'Kept pictures are visible to everyone in the group.',
+    visible:
+      'Kept pictures are uploaded to the server and stored with the expense. Everyone in the group can see them.',
     partial: (kept: number, needed: number) =>
       `This receipt needs ${needed} pictures, and an expense holds ${kept}. Only the first ${kept} are kept. Lines further down will have no peek.`,
     joined: 'Short parts of the receipt are joined into one picture, so more of it fits.',

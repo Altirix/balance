@@ -212,7 +212,6 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
       )}
 
       <div className="privacy-note">
-        <p>{s.noAccount}</p>
         <p>{s.onlyDevice}</p>
         <p>{s.changeInSettings}</p>
       </div>

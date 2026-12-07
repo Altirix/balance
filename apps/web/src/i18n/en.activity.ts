@@ -87,7 +87,8 @@ export const activity = {
     transfer: (from: string, to: string, amount: string) => `${from} to ${to} ${amount}`,
     activeFrom: (date: string) => `Active from ${date}`,
     members: (names: string) => `Members ${names}`,
-    file: (mime: string) => `File type ${mime}`,
+    /** What kind of file, in words: never the raw file type. */
+    file: (mime: string) => (mime.startsWith('image/') ? 'Photo' : 'File'),
     importCount: (n: number, noun: string) => `${n} ${noun}`,
     expenseCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
     paymentCount: (n: number) => (n === 1 ? '1 payment' : `${n} payments`),

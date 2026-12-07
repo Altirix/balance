@@ -160,10 +160,6 @@
   font-size: var(--text-sm);
 }
 
-.privacy-note p:first-child {
-  font-weight: 700;
-}
-
 .screen__lead {
   color: var(--color-text-muted);
 }

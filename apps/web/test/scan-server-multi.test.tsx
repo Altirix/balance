@@ -127,7 +127,7 @@ describe('words for each provider, before anything is sent', () => {
     expect(text).toMatch(/server of this group/);
     expect(text).toMatch(/Anthropic's Claude API/);
     expect(text).toMatch(/personal details, such as part of a card number/);
-    expect(text).toMatch(/on this device keeps the photos on your phone/);
+    expect(text).toMatch(/on this device processes them on your phone/);
     expect(screen.getByText(s.capture.modeServerHintHosted)).toBeVisible();
     expect(screen.queryByText(s.capture.modeServerHint)).toBeNull();
     // No model is named in the text of the screen.

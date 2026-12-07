@@ -231,7 +231,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
               <fieldset className="compare-row__fieldset">
                 <legend className="compare-row__legend">
                   <span className="compare-row__flag">
-                    <span aria-hidden="true">{'⚠'}</span> {label}
+                    <span aria-hidden="true">{'!'}</span> {label}
                   </span>{' '}
                   {v.rowLegend(n, name)}
                 </legend>
@@ -283,7 +283,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
         {result.totals.differs ? (
           <>
             <p>
-              <span aria-hidden="true">{'⚠'}</span> {v.totalsDiffer}
+              <span aria-hidden="true">{'!'}</span> {v.totalsDiffer}
             </p>
             <TotalsTable
               device={session.device.draft}

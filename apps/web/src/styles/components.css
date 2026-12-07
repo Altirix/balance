@@ -309,8 +309,6 @@ a.app-brand:focus-visible {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .more__list {
@@ -424,11 +422,6 @@ a.app-brand:focus-visible {
   line-height: 1;
 }
 
-/* Synced: a small check and the word, no frame. */
-.sync-pill--synced {
-  opacity: 0.85;
-}
-
 .sync-pill--syncing,
 .sync-pill--pending {
   border-color: color-mix(in srgb, var(--color-on-header) 55%, transparent);
@@ -478,17 +471,6 @@ a.app-brand:focus-visible {
   height: 8px;
   border-radius: 50%;
   background: currentColor;
-}
-
-.sync-pill--synced .sync-pill__dot {
-  width: 5px;
-  height: 9px;
-  margin: 0 2px 2px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  border-radius: 0;
-  background: transparent;
-  transform: rotate(45deg);
 }
 
 .sync-pill--offline .sync-pill__dot {
@@ -619,30 +601,6 @@ a.app-brand:focus-visible {
     opacity: 0;
     transform: translate(-50%, var(--space-2));
   }
-}
-
-/* Entry screens: a soft wash under the bar and a faint dot grid that fades out. Static, painted
-   once, and only behind the short entry screens, never behind the dense group screens. */
-.app-shell--entry {
-  position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(120% 520px at 50% 0, var(--color-backdrop-glow), transparent 100%),
-    var(--color-bg);
-}
-
-.app-shell--entry::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 640px;
-  background-image: radial-gradient(circle, var(--color-backdrop-dot) 1px, transparent 1.6px);
-  background-position: 50% 0;
-  background-size: 20px 20px;
-  -webkit-mask-image: radial-gradient(75% 100% at 50% 0, #000 20%, transparent 100%);
-  mask-image: radial-gradient(75% 100% at 50% 0, #000 20%, transparent 100%);
-  pointer-events: none;
 }
 
 /* Empty list or screen: a short title line, an optional hint, an optional action. */
