@@ -74,8 +74,8 @@ describe('stitching photos of one receipt', () => {
     expect(out.merge.photos).toBe(7);
     expect(out.merge.unreadable).toEqual([]);
     expect(out.info.suggestServer).toBe(false);
-    // One photo at a time, in the order of the list, each read twice.
-    expect(reader.recognized).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
+    // One photo at a time, in the order of the list, each read once.
+    expect(reader.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 
   it('gives the same receipt when the photos come in any order', async () => {
@@ -162,16 +162,6 @@ describe('stitching photos of one receipt', () => {
     expect(out.kind).toBe('cancelled');
     expect(cancelled.release).toHaveBeenCalledTimes(1);
     expect(cancelled.recognized).toEqual([]);
-  });
-
-  it('reads each photo once, and the draft is the printed one', async () => {
-    const one = fakeReader(WAREHOUSE_PAGES);
-    const { out } = await stitch(listOf([0, 1, 2, 3, 4, 5, 6]), one);
-    expect(one.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(out.kind).toBe('done');
-    if (out.kind !== 'done') return;
-    expect(out.draft.items).toHaveLength(PRINTED_ITEMS);
-    expect(out.draft.total_minor).toBe(PRINTED_TOTAL);
   });
 
   it('ends the run when the reader cannot run on this device, with no other reader', async () => {
