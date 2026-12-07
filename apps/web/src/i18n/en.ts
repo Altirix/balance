@@ -95,7 +95,7 @@ export const en = {
   },
   screens: {
     landing: {
-      title: 'Split bills with friends and see who owes whom',
+      title: 'Split bills with friends',
       valueStatement: 'Add what each person paid. See the fewest payments that settle up.',
       points: 'No account or email. No ads or tracking. Works offline.',
       create: 'Create group',
