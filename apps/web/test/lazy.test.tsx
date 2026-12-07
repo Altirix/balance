@@ -126,8 +126,32 @@ describe('preloadScreens', () => {
     const fresh = await import('../src/app/lazy');
     fresh.lazyScreen(ok);
     fresh.lazyScreen(bad);
+    performance.clearMarks(fresh.SCREENS_PRELOADED_MARK);
     await expect(fresh.preloadScreens()).resolves.toBeUndefined();
     expect(ok).toHaveBeenCalled();
     expect(bad).toHaveBeenCalled();
+    expect(performance.getEntriesByName(fresh.SCREENS_PRELOADED_MARK)).toHaveLength(1);
+  });
+
+  it('asks for nothing while the browser is offline, and goes on when it is back', async () => {
+    const screen = vi.fn(() => Promise.resolve({ default: Hello }));
+    vi.resetModules();
+    const fresh = await import('../src/app/lazy');
+    fresh.lazyScreen(screen);
+    performance.clearMarks(fresh.SCREENS_PRELOADED_MARK);
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      const done = fresh.preloadScreens();
+      await Promise.resolve();
+      expect(screen).not.toHaveBeenCalled();
+      expect(performance.getEntriesByName(fresh.SCREENS_PRELOADED_MARK)).toHaveLength(0);
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event('online'));
+      await done;
+      expect(screen).toHaveBeenCalledTimes(1);
+      expect(performance.getEntriesByName(fresh.SCREENS_PRELOADED_MARK)).toHaveLength(1);
+    } finally {
+      online.mockRestore();
+    }
   });
 });
