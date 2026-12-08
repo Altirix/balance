@@ -101,6 +101,10 @@ export const expenses = {
     openLabel: (title: string, amount: string, date: string) => `${title}, ${amount}, ${date}`,
     search: 'Search expenses',
     searchHint: 'Search',
+    /** The one hint under the search field. */
+    searchExamples: 'For example: taxi, 12.50, over 50, march, last week',
+    clearSearch: 'Clear search',
+    noSearchMatches: (query: string) => `No expenses match "${query}".`,
     filtersLabel: 'Filter expenses',
     mine: 'Mine',
     allCategories: 'All categories',
@@ -111,6 +115,9 @@ export const expenses = {
     clearFilters: 'Clear filters',
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
+    /** Count and total of the filtered list: "7 expenses, £212.40". */
+    resultLine: (n: number, total: string) =>
+      `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}`,
     showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
     /** Heading of one month group, with its total in the group currency. */
     monthTotal: (month: string, total: string) => `${month}, total ${total}`,

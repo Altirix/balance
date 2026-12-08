@@ -96,7 +96,19 @@ To add a photo of the bill, tap the grey **+** tile at the end of the photos und
 
 To change or remove an expense, open it from the **Expenses** tab. At the end of the page, tap **"Edit expense"** or **"Delete expense"**. Delete asks first. The activity log keeps the history.
 
-On the Expenses tab you can search, and filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in.
+To find an expense, type in **Search expenses** at the top of the Expenses tab. Every word must match.
+
+| Type | Finds |
+|---|---|
+| `taxi`, `Ben`, `water` | Words in the name, the note, the receipt items, the category, the people, or the currency. A category also finds its sub-categories. |
+| `12.50`, `12,50`, `£12.50` | That amount: the total, a receipt item, or a share. `12` finds £12.00 to £12.99. |
+| `over 50`, `>50`, `under 20`, `10-20` | Totals in that range. |
+| `march`, `mar 2026`, `12/03`, `2026-03` | Dates, day first: `12/03` is 12 March. |
+| `today`, `yesterday`, `last week`, `this month` | Recent dates. A week starts on Monday. |
+
+A word that looks like an amount or a date is also found as text: `2026` finds "Flight 2026". Accents and capitals do not matter. The line under the box shows the count and the total, such as "7 expenses, £212.40". Search works offline. Opening an expense and going back keeps the search.
+
+On a long list you can also filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in. The filters and the search work together.
 
 ## 3. Choose how to split
 
