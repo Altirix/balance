@@ -25,7 +25,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Avatar, MoneyField } from '../expenses/fields';
 import { MemberTools, filterMembers, needsMemberTools } from '../expenses/MemberTools';
-import { splitProblem } from '../expenses/messages';
+import { splitProblem, splitProgress } from '../expenses/messages';
 import '../../styles/split.css';
 import { presetIssueMessage } from './messages';
 import { PresetActions } from './PresetActions';
@@ -270,10 +270,14 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
             {splitMessage === null && splitOk ? '✓' : '!'}
           </span>
           <span>
-            {splitMessage ??
+            {(evaluation.balance.kind === 'short' || evaluation.balance.kind === 'over'
+              ? splitProgress(evaluation.balance, null, currency)
+              : null) ??
+              splitMessage ??
               (splitOk
                 ? method === 'percent'
-                  ? t.expenses.split.balancedPercent
+                  ? (splitProgress(evaluation.balance, null, currency) ??
+                    t.expenses.split.balancedPercent)
                   : t.expenses.split.balancedWeight
                 : f.errorSplit)}
           </span>

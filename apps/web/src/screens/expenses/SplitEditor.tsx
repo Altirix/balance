@@ -3,7 +3,6 @@ import { SPLIT_METHODS, type PresetSplit, type SplitMethod } from '@balance/sche
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
-import { formatScaled } from '../../features/expenses/money-input';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
 import {
   evaluateSplit,
@@ -16,7 +15,7 @@ import { Avatar, MoneyField } from './fields';
 import { MemberTools, filterMembers, needsMemberTools } from './MemberTools';
 import { ItemEditor } from './ItemEditor';
 import { SavePresetBox } from '../presets/SavePresetBox';
-import { itemNameMessage, splitProblem } from './messages';
+import { itemNameMessage, splitProblem, splitProgress } from './messages';
 import '../../styles/split.css';
 
 interface SplitEditorProps {
@@ -134,30 +133,7 @@ export function SplitEditor(props: SplitEditorProps) {
       ? props.payerName
       : s.context(formatAmount(total, currency), props.payerName);
 
-  // The progress line: "£60.00 of £60.00 split", "£40.00 of £60.00 split. £20.00 to go."
-  const progressLine = (): string | null => {
-    const { kind, unit, gap } = evaluation.balance;
-    if (idle || isItem || kind === 'pending') return null;
-    const common = t.expenses.common;
-    const tail = (diff: string, line: string) =>
-      kind === 'short'
-        ? `${line}. ${common.toGo(diff)}`
-        : kind === 'over'
-          ? `${line}. ${common.tooMuch(diff)}`
-          : line;
-    if (unit === 'percent') {
-      const done = kind === 'short' ? 10000 - gap : kind === 'over' ? 10000 + gap : 10000;
-      return tail(`${formatScaled(gap, 2)}%`, s.progressPercent(formatScaled(done, 2)));
-    }
-    if (unit !== 'money' || total === null) return null;
-    const whole = Math.abs(total);
-    const done = kind === 'short' ? whole - gap : kind === 'over' ? whole + gap : whole;
-    return tail(
-      formatAmount(gap, currency),
-      s.progressMoney(formatAmount(done, currency), formatAmount(whole, currency)),
-    );
-  };
-  const line = progressLine();
+  const line = idle || isItem ? null : splitProgress(evaluation.balance, total, currency);
   const gapKind = evaluation.balance.kind === 'short' || evaluation.balance.kind === 'over';
   const statusText = idle
     ? s.itemStart
