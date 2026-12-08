@@ -221,9 +221,15 @@ test('a quota refusal and a busy refusal say what to do and let the member enter
   await expect(busy).toContainText('Try again in about 15 seconds.');
   await a.page.getByRole('button', { name: 'Try again' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
-  // External LLM only: turn it on, then turn on-device OCR off.
-  await a.page.getByRole('button', { name: 'External LLM' }).click();
-  await a.page.getByRole('button', { name: 'On-device OCR' }).click();
+  // "Try again" keeps the choice: External LLM only.
+  await expect(a.page.getByRole('button', { name: 'External LLM' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(a.page.getByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   await expect(busy).toBeVisible();
 
