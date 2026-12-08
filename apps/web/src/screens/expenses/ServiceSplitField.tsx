@@ -1,4 +1,5 @@
-import type { ServiceSplit } from '@balance/schema';
+import type { ServiceSplit, ServiceSplitMode } from '@balance/schema';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { t } from '../../i18n';
 import type { MemberOption } from '../../features/expenses/members';
 import {
@@ -24,7 +25,7 @@ interface ServiceSplitFieldProps {
 
 /**
  * How the service charge of a receipt is split (04 Algorithms 3.16): in proportion (the default),
- * equally between everyone with an item, or one person pays it all. A labelled radio group, and a
+ * equally between everyone with an item, or one person pays it all. A segmented radio group, and a
  * member list for "One person". The money of each rule is core's.
  */
 export function ServiceSplitField(props: ServiceSplitFieldProps) {
@@ -41,22 +42,14 @@ export function ServiceSplitField(props: ServiceSplitFieldProps) {
       <legend id={legendId} className="fieldset__legend">
         {s.legend}
       </legend>
-      <div className="chip-row" role="radiogroup" aria-labelledby={legendId}>
-        {SERVICE_SPLIT_MODES.map((mode) => (
-          <label key={mode} className="chip chip--choice">
-            <input
-              id={`${idPrefix}-service-split-${mode}`}
-              type="radio"
-              className="chip__input"
-              name={`${idPrefix}-service-split`}
-              value={mode}
-              checked={value.mode === mode}
-              onChange={() => onChange(chooseServiceMode(value, mode, props.fallbackMemberId))}
-            />
-            <span className="chip__label">{s.modes[mode]}</span>
-          </label>
-        ))}
-      </div>
+      <SegmentedControl<ServiceSplitMode>
+        name={`${idPrefix}-service-split`}
+        legend={s.legend}
+        hideLegend
+        options={SERVICE_SPLIT_MODES.map((mode) => ({ value: mode, label: s.modes[mode] }))}
+        value={value.mode}
+        onChange={(mode) => onChange(chooseServiceMode(value, mode, props.fallbackMemberId))}
+      />
       <p className="field__hint" data-testid={`${idPrefix}-service-split-hint`}>
         {s.hints[value.mode]}
       </p>

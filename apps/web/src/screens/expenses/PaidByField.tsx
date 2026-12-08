@@ -16,6 +16,7 @@ import {
   type PayersEvaluation,
 } from '../../features/expenses/payers-draft';
 import { CloseIcon } from '../../components/icons';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { MoneyField } from './fields';
 import { payersProblem } from './messages';
 import '../../styles/split.css';
@@ -98,6 +99,27 @@ export function PaidByField(props: PaidByFieldProps) {
       <span className="field__label" id={labelId}>
         {t.expenses.form.paidBy}
       </span>
+      {several ? (
+        <>
+          <SegmentedControl<PayerEntry>
+            name="expense-payers-entry"
+            legend={p.entryLabel}
+            hideLegend
+            options={ENTRIES.map((entry) => ({
+              value: entry,
+              label: entry === 'exact' ? p.exact : p.equal,
+            }))}
+            value={draft.entry}
+            onChange={(entry) =>
+              setDraft(
+                selectEntry(draft, entry, { total, currency, groupMemberIds: props.groupMemberIds }),
+              )
+            }
+            testId="expense-payers-entry"
+          />
+          {draft.entry === 'equal' ? <p className="field__hint">{p.equalNote}</p> : null}
+        </>
+      ) : null}
       <ul className="payer-rows">
         {(payers.length > 0 ? payers : [null]).map((m, index) => {
           const id = m?.id ?? '';
@@ -214,23 +236,6 @@ function SeveralPayers(props: PaidByFieldProps & { evaluation: PayersEvaluation 
 
   return (
     <div className="payers">
-      <div className="chip-row" role="radiogroup" aria-label={p.entryLabel}>
-        {ENTRIES.map((entry) => (
-          <label key={entry} className="chip chip--choice">
-            <input
-              id={`expense-payers-${entry}`}
-              type="radio"
-              className="chip__input"
-              name="expense-payers-entry"
-              value={entry}
-              checked={draft.entry === entry}
-              onChange={() => setDraft(selectEntry(draft, entry, ctx))}
-            />
-            <span className="chip__label">{entry === 'exact' ? p.exact : p.equal}</span>
-          </label>
-        ))}
-      </div>
-      {draft.entry === 'equal' ? <p className="field__hint">{p.equalNote}</p> : null}
 
       <div
         id="expense-payers-status"
