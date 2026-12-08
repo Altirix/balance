@@ -48,6 +48,7 @@ interface MoneyFieldProps {
   /** Hide the visible label. The label stays for screen readers. */
   hideLabel?: boolean;
   disabled?: boolean;
+  onFocus?: (input: HTMLInputElement) => void;
   onBlur?: () => void;
 }
 
@@ -80,7 +81,10 @@ export function MoneyField(props: MoneyFieldProps) {
           value={props.value}
           disabled={props.disabled}
           onChange={(e) => props.onChange(cleanAmountText(e.target.value))}
-          onFocus={props.hintWhen === 'focus' ? focus.onFocus : undefined}
+          onFocus={(e) => {
+            if (props.hintWhen === 'focus') focus.onFocus();
+            props.onFocus?.(e.currentTarget);
+          }}
           onBlur={() => {
             focus.onBlur();
             props.onBlur?.();
