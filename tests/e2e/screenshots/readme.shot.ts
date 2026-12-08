@@ -382,7 +382,7 @@ test('README screenshots', async ({ browser }) => {
   await page.reload();
   await openTab(page, 'Balances');
 
-  // Add expense with the category chips and the split card, then the split editor. Nothing is saved.
+  // Add expense with the category field and the split card, then the split editor. Nothing is saved.
   await openAddExpense(page);
   await fillExpense(page, {
     title: 'Cocktails in Bairro Alto',
@@ -391,7 +391,7 @@ test('README screenshots', async ({ browser }) => {
     category: 'Entertainment',
     day: end,
   });
-  // The compact category row and the split card, with the fields above them.
+  // The category field and the split card, with the fields above them.
   await shot(page, '02-add-expense', {});
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Percent' }).click();

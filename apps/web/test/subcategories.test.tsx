@@ -1,9 +1,11 @@
+import type { ProjectionState } from '@balance/core';
 import { categoryById, newId } from '@balance/schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
+import { CategoryPicker } from '../src/components/CategoryPicker';
 import { routes } from '../src/app/routes';
 import { filterRows, NO_FILTERS } from '../src/screens/expenses/list-model';
 import { listExpenseRows } from '../src/features/expenses/view';
@@ -15,7 +17,7 @@ import { resetAll } from './helpers';
 import { subcategoryLog } from './export-support';
 
 /*
- * Sub-categories in the web app (D37): the second row of the category picker, the categories
+ * Sub-categories in the web app (D37): the category picker list, the categories
  * screen with sub-categories under their parent, the summary breakdown, and the list filter.
  */
 
@@ -35,38 +37,69 @@ function renderAt(path: string) {
 }
 
 const trigger = (name: string) => screen.getByRole('button', { name: `Category: ${name}, change` });
-const subRow = (parent: string) => screen.queryByRole('radiogroup', { name: pk.sub(parent) });
+const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
+/** The options under a parent in the open sheet, by their text. */
+const subsOf = (parent: string) =>
+  within(within(list()).getByRole('group', { name: parent }))
+    .getAllByRole('option')
+    .map((o) => o.textContent);
+
+/** A custom category record, as the fold makes it. */
+function record(id: string, name: string, icon: string, archived: boolean, parentId?: string) {
+  return {
+    id,
+    version: 1,
+    lastSeq: 1,
+    lastEventId: newId(),
+    conflict: false,
+    batchId: null,
+    data: { name, icon, ...(parentId === undefined ? {} : { parent_id: parentId }) },
+    archived,
+  };
+}
 
 beforeEach(resetAll);
 afterEach(resetAll);
 
 describe('category picker with sub-categories', () => {
-  it('offers the sub-categories of the chosen category, None first, and saves one category', async () => {
+  it('lists the sub-categories under their parent and saves one category', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
-    // Other has no sub-category: no second row.
-    expect(subRow('Other')).toBeNull();
 
     await userEvent.click(trigger('Other'));
-    await userEvent.click(screen.getByRole('radio', { name: /Utilities/ }));
-    const row = subRow('Utilities') as HTMLElement;
-    const radios = within(row).getAllByRole('radio');
-    expect(radios.map((r) => r.closest('label')?.textContent)).toEqual([
-      pk.subNone,
-      '💧 Water',
-      '⚡ Electricity',
-      '🔥 Gas',
-      '📶 Internet',
-      '🏛️ Council tax',
-      '📱 Phone',
+    // One list: each parent, then its sub-categories in a group named after it.
+    expect(subsOf('Utilities')).toEqual([
+      '💧Water',
+      '⚡Electricity',
+      '🔥Gas',
+      '📶Internet',
+      '🏛️Council tax',
+      '📱Phone',
     ]);
-    expect(within(row).getByRole('radio', { name: pk.subNone })).toBeChecked();
+    const options = within(list()).getAllByRole('option');
+    const at = (name: string) => options.findIndex((o) => o.textContent?.endsWith(name));
+    expect(at('Water')).toBe(at('Utilities') + 1);
+    expect(within(list()).queryByRole('group', { name: 'Other' })).toBeNull();
+    // No "None": the parent itself is the choice for the parent.
+    expect(within(list()).queryByRole('option', { name: 'None' })).toBeNull();
 
-    await userEvent.click(within(row).getByRole('radio', { name: /Electricity/ }));
-    expect(within(row).getByRole('radio', { name: /Electricity/ })).toBeChecked();
-    // The top-level choice stays Utilities.
-    expect(trigger('Utilities')).toBeInTheDocument();
+    await userEvent.click(within(list()).getByRole('option', { name: 'Electricity' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger('Utilities › Electricity')).toHaveTextContent('⚡Utilities › Electricity');
+
+    // Open again: Electricity is ticked, its parent is not.
+    await userEvent.click(trigger('Utilities › Electricity'));
+    expect(within(list()).getByRole('option', { name: 'Electricity' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(within(list()).getByRole('option', { name: 'Utilities' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(within(list()).getAllByRole('option', { selected: true })).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
 
     await userEvent.type(screen.getByLabelText(e.form.amount), '60');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Power');
@@ -77,24 +110,70 @@ describe('category picker with sub-categories', () => {
     expect(event.payload.category_id).toBe(ELECTRICITY);
   });
 
-  it('goes back to the parent with None, and a search finds a sub-category with its parent', async () => {
+  it('picks the parent itself, and a search keeps a parent or its sub-categories in view', async () => {
+    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    renderAt('/group/add');
+    await screen.findByLabelText(e.form.amount);
+    const user = userEvent.setup();
+    const search = () => screen.getByRole('searchbox', { name: pk.search });
+
+    // A sub-category match shows its parent as context; Enter picks the match, not the parent.
+    await user.click(trigger('Other'));
+    await user.type(search(), 'wat');
+    expect(
+      within(list())
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['💡Utilities', '💧Water']);
+    await user.keyboard('{Enter}');
+    expect(trigger('Utilities › Water')).toHaveFocus();
+
+    // A parent match shows all its sub-categories.
+    await user.click(trigger('Utilities › Water'));
+    await user.type(search(), 'utilit');
+    expect(subsOf('Utilities')).toHaveLength(6);
+    expect(within(list()).getAllByRole('option')).toHaveLength(7);
+
+    // Tapping the parent files the expense under the parent itself.
+    await user.click(within(list()).getByRole('option', { name: 'Utilities' }));
+    expect(trigger('Utilities')).toHaveFocus();
+
+    // Arrow keys walk into the sub-categories too.
+    await user.click(trigger('Utilities'));
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(trigger('Utilities › Water')).toBeVisible();
+
+    await user.click(trigger('Utilities › Water'));
+    await user.click(within(list()).getByRole('option', { name: 'Food' }));
+    expect(trigger('Food')).toBeVisible();
+
+    await user.type(screen.getByLabelText(e.form.amount), '5');
+    await user.type(screen.getByLabelText(e.form.description), 'Bread');
+    await user.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('expected a created expense');
+    expect(event.payload.category_id).toBe(categoryById('food').entityId);
+  });
+
+  it('picks a sub-category under its parent and saves the parent when chosen', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
     await userEvent.click(trigger('Other'));
-    await userEvent.type(screen.getByRole('searchbox', { name: pk.search }), 'wat');
-    await userEvent.click(screen.getByRole('radio', { name: /Utilities › Water/ }));
-    const row = subRow('Utilities') as HTMLElement;
-    expect(within(row).getByRole('radio', { name: /Water/ })).toBeChecked();
-    await userEvent.click(within(row).getByRole('radio', { name: pk.subNone }));
-    expect(within(row).getByRole('radio', { name: pk.subNone })).toBeChecked();
-    // Picking another top-level category hides the row.
-    await userEvent.click(trigger('Utilities'));
-    await userEvent.click(screen.getByRole('radio', { name: /Food/ }));
-    expect(subRow('Utilities')).toBeNull();
+    await userEvent.click(within(list()).getByRole('option', { name: 'Water' }));
+    await userEvent.click(trigger('Utilities › Water'));
+    await userEvent.click(within(list()).getByRole('option', { name: 'Utilities' }));
+    await userEvent.type(screen.getByLabelText(e.form.amount), '10');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Meter');
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('expected a created expense');
+    expect(event.payload.category_id).toBe(UTILITIES);
   });
 
-  it('shows a custom sub-category of a custom parent, and hides those of an archived parent', async () => {
+  it('shows a custom sub-category of a custom parent under it, not at the top level', async () => {
     const pets = newId();
     const vet = newId();
     await seedBalancesGroup({
@@ -107,10 +186,56 @@ describe('category picker with sub-categories', () => {
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
     await userEvent.click(trigger('Other'));
-    // The sub-category is not a top-level choice.
-    expect(screen.queryByRole('radio', { name: /Vet/ })).toBeNull();
-    await userEvent.click(screen.getByRole('radio', { name: /Pets/ }));
-    expect(within(subRow('Pets') as HTMLElement).getByRole('radio', { name: /Vet/ })).toBeVisible();
+    expect(subsOf('Pets')).toEqual(['🩺Vet']);
+    await userEvent.click(within(list()).getByRole('option', { name: 'Vet' }));
+    expect(trigger('Pets › Vet')).toBeVisible();
+  });
+
+  it('hides archived categories and their sub-categories, unless the record has one', async () => {
+    const pets = newId();
+    const vet = newId();
+    const boat = newId();
+    const fees = newId();
+    const state = {
+      categories: {
+        [pets]: record(pets, 'Pets', '🐶', true),
+        [vet]: record(vet, 'Vet', '🩺', false, pets),
+        [boat]: record(boat, 'Boat', '⛵', false),
+        [fees]: record(fees, 'Fees', '🧾', true, UTILITIES),
+      },
+    } as unknown as Pick<ProjectionState, 'categories'>;
+    const open = async (value: string, path: string) => {
+      const view = render(
+        <CategoryPicker
+          legend={e.form.category}
+          name="c"
+          state={state}
+          value={value}
+          onChange={() => {}}
+        />,
+      );
+      await userEvent.click(trigger(path));
+      return view;
+    };
+
+    // A new record: Pets, Vet, and Fees are hidden.
+    let view = await open(UTILITIES, 'Utilities');
+    expect(within(list()).queryByRole('option', { name: /Pets|Vet|Fees/ })).toBeNull();
+    expect(within(list()).getByRole('option', { name: 'Boat' })).toBeVisible();
+    view.unmount();
+
+    // A record filed under the archived sub-category keeps it under its parent, marked.
+    view = await open(fees, `Utilities › ${c.archivedOption('Fees')}`);
+    // The chosen one carries the tick.
+    expect(subsOf('Utilities').at(-1)).toBe(`🧾${c.archivedOption('Fees')}✓`);
+    view.unmount();
+
+    // A record under the archived parent keeps the parent, marked, last.
+    view = await open(pets, c.archivedOption('Pets'));
+    const options = within(list()).getAllByRole('option');
+    expect(options.at(-1)).toHaveAccessibleName(c.archivedOption('Pets'));
+    expect(within(list()).queryByRole('option', { name: 'Vet' })).toBeNull();
+    view.unmount();
   });
 });
 

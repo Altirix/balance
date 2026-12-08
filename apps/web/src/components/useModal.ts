@@ -3,30 +3,43 @@ import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 const FOCUSABLE =
   'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** Class on the root element while a modal is open: the page behind it does not scroll. */
+const OPEN_CLASS = 'modal-open';
+
 /** What a modal dialog needs to hand to its elements. */
-export interface ModalFocus {
+export interface ModalFocus<T extends HTMLElement> {
   /** Put on the dialog element. */
   rootRef: RefObject<HTMLDivElement | null>;
-  /** Put on the safe button: focus starts there and goes back to the opener on close. */
-  keepRef: RefObject<HTMLButtonElement | null>;
+  /** Put on the element that takes focus first, such as the safe button. */
+  keepRef: RefObject<T | null>;
   /** Put on the dialog element. */
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }
 
 /**
- * Focus rules of the rollback dialogs: focus moves in, Tab stays inside, Escape keeps things as
- * they are (not while a save runs), and focus goes back to the opener on close.
+ * Focus rules of a modal dialog: focus moves in, Tab stays inside, Escape keeps things as they are
+ * (not while a save runs), the page behind does not scroll, and focus goes back on close: to
+ * `returnRef` when given, else to the element that had it when the dialog opened.
  */
-export function useModal(onCancel: () => void, busy: boolean): ModalFocus {
+export function useModal<T extends HTMLElement = HTMLButtonElement>(
+  onCancel: () => void,
+  busy: boolean,
+  returnRef?: RefObject<HTMLElement | null>,
+): ModalFocus<T> {
   const rootRef = useRef<HTMLDivElement>(null);
-  const keepRef = useRef<HTMLButtonElement>(null);
+  const keepRef = useRef<T>(null);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+    const back = returnRef?.current ?? opener;
+    const root = document.documentElement;
+    root.classList.add(OPEN_CLASS);
     keepRef.current?.focus();
     return () => {
-      if (opener !== null && opener.isConnected) opener.focus();
+      root.classList.remove(OPEN_CLASS);
+      if (back !== null && back.isConnected) back.focus();
     };
+    // Runs once per open: the opener is the element focused at that moment.
   }, []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
