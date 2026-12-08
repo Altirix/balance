@@ -1,11 +1,11 @@
 import { useRef, type ChangeEvent } from 'react';
 import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
-import { SegmentedChoice } from '../../components/SegmentedChoice';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
-import { Notice, Switch } from '../expenses/fields';
+import { Notice } from '../expenses/fields';
 
 /** Which reader the member chose. */
 export type ScanMode = 'device' | 'server';
@@ -34,7 +34,10 @@ interface CaptureViewProps {
   /** One photo from the camera, or one or more from the gallery. */
   onPick: (files: File[]) => void;
   onByHand: () => void;
-  /** "Read both ways and compare": off by default. Shown only when the server scan is on. */
+  /**
+   * Both readers on: read on this device, then ask, then the server, then compare. Off by
+   * default. Only when the server scan is on.
+   */
   both?: boolean;
   onBothChange?: (both: boolean) => void;
   /** A short line under the intro, for example why the server reader is not offered. */
@@ -63,6 +66,19 @@ export function CaptureView({
   const bothWays = serverAvailable && both;
   // Reading both ways starts on this device.
   const active: ScanMode = serverAvailable && !bothWays ? mode : 'device';
+  // Which readers are on. Never none: the last one on stays on when it is pressed.
+  const deviceOn = bothWays || active === 'device';
+  const serverOn = bothWays || active === 'server';
+  const toggle = (reader: ScanMode) => {
+    const on = reader === 'device' ? deviceOn : serverOn;
+    const other: ScanMode = reader === 'device' ? 'server' : 'device';
+    if (on && bothWays) {
+      onBothChange?.(false);
+      onModeChange(other);
+    } else if (!on) {
+      onBothChange?.(true);
+    }
+  };
   const hosted = provider === 'anthropic';
   // Reading on the server takes several photos when the server says so.
   const manyOnServer = active === 'server' && serverMaxPhotos > 1;
@@ -90,25 +106,31 @@ export function CaptureView({
         <p>{c.intro}</p>
         {note === null ? null : <Notice role="status">{note}</Notice>}
         {serverAvailable ? (
-          <SegmentedChoice<ScanMode>
+          <SegmentedControl<ScanMode>
+            multiple
             legend={c.modeLegend}
-            name="scan-mode"
             options={[
               { value: 'device', label: c.modeDevice },
               { value: 'server', label: c.modeServer },
             ]}
-            value={active}
-            onChange={onModeChange}
-            disabled={bothWays}
+            values={[
+              ...(deviceOn ? ['device' as const] : []),
+              ...(serverOn ? ['server' as const] : []),
+            ]}
+            onToggle={toggle}
             testId="scan-mode"
           />
         ) : null}
         <p className="field__hint" data-testid="scan-privacy">
-          {active === 'device'
-            ? c.modeDeviceHint
-            : hosted
-              ? c.modeServerHintHosted
-              : c.modeServerHint}
+          {bothWays
+            ? hosted
+              ? c.modeBothHintHosted
+              : c.modeBothHint
+            : active === 'device'
+              ? c.modeDeviceHint
+              : hosted
+                ? c.modeServerHintHosted
+                : c.modeServerHint}
         </p>
         {blocked ? (
           <Notice role="status">{c.readerOffline}</Notice>
@@ -161,14 +183,6 @@ export function CaptureView({
             </p>
           </>
         )}
-        {serverAvailable && onBothChange !== undefined ? (
-          <Switch
-            label={t.scan.compare.bothWays.label}
-            hint={t.scan.compare.bothWays.hint}
-            checked={both}
-            onChange={onBothChange}
-          />
-        ) : null}
         {blocked ? null : (
           <p className="field__hint" data-testid="scan-stitch-tip">
             {active === 'device'

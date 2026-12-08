@@ -23,6 +23,10 @@ export const scan = {
     modeDeviceHint: 'Processed on this device. Works offline once the reader is downloaded.',
     modeServer: 'External LLM',
     modeServerHint: 'Better with hard receipts. Uploaded to this server to be read.',
+    modeBothHint:
+      'Read with on-device OCR first. After you confirm, the photos are uploaded to this server to be read, and you see both readings together.',
+    modeBothHintHosted:
+      "Read with on-device OCR first. After you confirm, the photos are uploaded to this server and sent to Anthropic's Claude API, and you see both readings together.",
     modeServerHintHosted:
       "Better with hard receipts. Uploaded to this server and sent to Anthropic's Claude API.",
     readerReady: 'The reader is on this device.',

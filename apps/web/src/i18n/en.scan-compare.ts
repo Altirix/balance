@@ -62,10 +62,6 @@ export const compare = {
   },
   currencyDiffers:
     'The two readings found different currencies, so they cannot be compared line by line. The reading you had stays.',
-  bothWays: {
-    label: 'Read both ways and compare',
-    hint: 'Reads with on-device OCR first. After you confirm, the external LLM reads them too and you see both readings together.',
-  },
 
   view: {
     title: 'Compare the two readings',

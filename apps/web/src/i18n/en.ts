@@ -96,7 +96,7 @@ export const en = {
   screens: {
     landing: {
       title: 'Split bills with friends',
-      valueStatement: 'Scan a receipt, pick who had what, and settle the tab.',
+      valueStatement: 'Scan a receipt, split the bill, and settle the tab.',
       points: ['No account', 'No email', 'No ads', 'No tracking', 'Works offline'],
       create: 'Create group',
       openGroup: (group: string) => `Open ${group}`,
