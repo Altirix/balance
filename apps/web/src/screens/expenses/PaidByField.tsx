@@ -48,7 +48,7 @@ interface PaidByFieldProps {
  * review share it.
  */
 export function PaidByField(props: PaidByFieldProps) {
-  const { value, evaluation, total, currency, members } = props;
+  const { value, evaluation, currency, members } = props;
   const p = t.expenses.form.payers;
   const order = members.map((m) => m.id);
   const ids = payerIdsOf(value, order);
