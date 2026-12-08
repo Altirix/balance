@@ -8,7 +8,7 @@ import { en } from '../src/i18n/en';
 import { newSplitDraft, type SplitDraft } from '../src/features/expenses/split-draft';
 import {
   evaluatePayers,
-  enterSeveral,
+  startSeveral,
   payerIdsOf,
   type PaidBy,
 } from '../src/features/expenses/payers-draft';
@@ -137,7 +137,7 @@ describe('several payers with many members', () => {
     const ids = members.map((m) => m.id);
     const [value, setValue] = useState<PaidBy>(() => ({
       payerId: ids[0] as string,
-      payers: enterSeveral(ids[0] as string, 6000, 'EUR'),
+      payers: startSeveral(ids[0] as string),
     }));
     const several = payerIdsOf(value, ids).length > 1;
     const evaluation = several
@@ -168,7 +168,7 @@ describe('several payers with many members', () => {
     expect(within(empty).getAllByRole('option')).toHaveLength(12);
     await userEvent.selectOptions(empty, 'Member 05');
     expect(screen.getAllByLabelText(/amount paid/)).toHaveLength(2);
-    expect(screen.getByLabelText(p.amountLabel('Member 05'))).toHaveValue('');
+    expect(screen.getByLabelText(p.amountLabel('Member 05'))).toHaveValue('30.00');
     expect(within(screen.getByLabelText(p.addPayer)).getAllByRole('option')).toHaveLength(11);
     await userEvent.click(screen.getByRole('button', { name: p.remove('Member 05') }));
     expect(screen.queryByLabelText(p.amountLabel('Member 05'))).toBeNull();

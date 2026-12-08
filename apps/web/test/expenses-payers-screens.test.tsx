@@ -127,7 +127,7 @@ describe('add expense with several payers', () => {
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('30.00');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('30.00');
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00 paid$/);
+    expect(status()).toHaveTextContent(/^[✓!]£60\.00 of £60\.00 paid$/);
     expect(screen.getByRole('button', { name: p.remove('Ana') })).toBeVisible();
     expect(screen.getByRole('button', { name: p.remove('Ben') })).toBeVisible();
 
@@ -184,7 +184,7 @@ describe('add expense with several payers', () => {
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue(part(g.ana));
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue(part(g.ben));
     expect(screen.getByLabelText(p.amountLabel('Chloe'))).toHaveValue(part(g.chloe));
-    expect(status()).toHaveTextContent(/^£100\.00 of £100\.00 paid$/);
+    expect(status()).toHaveTextContent(/^[✓!]£100\.00 of £100\.00 paid$/);
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -207,7 +207,7 @@ describe('add expense with several payers', () => {
     await userEvent.type(ana, '40');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('30.00');
     expect(screen.getByLabelText(p.amountLabel('Chloe'))).toHaveValue('30.00');
-    expect(status()).toHaveTextContent(/^£100\.00 of £100\.00 paid$/);
+    expect(status()).toHaveTextContent(/^[✓!]£100\.00 of £100\.00 paid$/);
     await userEvent.tab();
     // A new total moves only the payers who are not pinned.
     await userEvent.clear(amount);
@@ -243,7 +243,7 @@ describe('add expense with several payers', () => {
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('30.00');
     await userEvent.tab();
     expect(ben).toHaveValue('30.00');
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00 paid$/);
+    expect(status()).toHaveTextContent(/^[✓!]£60\.00 of £60\.00 paid$/);
   });
 
   it('with every payer pinned, says what is to go or too much and blocks Save until it adds up', async () => {
@@ -259,19 +259,19 @@ describe('add expense with several payers', () => {
     await userEvent.type(ana, '40.00');
     await userEvent.clear(ben);
     await userEvent.type(ben, '10.00');
-    expect(status()).toHaveTextContent(/^£50\.00 of £60\.00 paid\. £10\.00 to go\.$/);
+    expect(status()).toHaveTextContent(/^[✓!]£50\.00 of £60\.00 paid\. £10\.00 to go\.$/);
     expect(save).toBeDisabled();
     const reason = screen.getByText(p.saveBlocked(p.short('£10.00')));
     expect(save.getAttribute('aria-describedby')).toBe(reason.id);
 
     await userEvent.clear(ben);
     await userEvent.type(ben, '30.00');
-    expect(status()).toHaveTextContent(/^£70\.00 of £60\.00 paid\. £10\.00 too much\.$/);
+    expect(status()).toHaveTextContent(/^[✓!]£70\.00 of £60\.00 paid\. £10\.00 too much\.$/);
     expect(save).toBeDisabled();
 
     await userEvent.clear(ben);
     await userEvent.type(ben, '20.00');
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00 paid$/);
+    expect(status()).toHaveTextContent(/^[✓!]£60\.00 of £60\.00 paid$/);
     expect(save).toBeEnabled();
     await userEvent.click(save);
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
@@ -335,13 +335,13 @@ describe('edit, list, detail and activity with several payers', () => {
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('45.00');
     expect(screen.getByLabelText(e.form.paidBy)).toHaveValue(g.ana);
     expect(screen.getByLabelText(p.payerN(2))).toHaveValue(g.ben);
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00 paid$/);
+    expect(status()).toHaveTextContent(/^[✓!]£60\.00 of £60\.00 paid$/);
     // A saved exact expense opens pinned: a new total leaves the amounts as they are.
     const amount = screen.getByLabelText(e.form.amount);
     await userEvent.clear(amount);
     await userEvent.type(amount, '70.00');
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('15.00');
-    expect(status()).toHaveTextContent(/^£60\.00 of £70\.00 paid\. £10\.00 to go\.$/);
+    expect(status()).toHaveTextContent(/^[✓!]£60\.00 of £70\.00 paid\. £10\.00 to go\.$/);
     await userEvent.clear(amount);
     await userEvent.type(amount, '60.00');
     expect(screen.queryByText(/Saving keeps one payer/)).toBeNull();
