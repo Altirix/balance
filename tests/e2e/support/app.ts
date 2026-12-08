@@ -28,6 +28,15 @@ export async function pickCategory(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('button', { name: `Category: ${name}, change` })).toBeVisible();
 }
 
+/** Picks a top-level category, then one of its sub-categories in the second row (D37). */
+export async function pickSubcategory(page: Page, parent: string, sub: string): Promise<void> {
+  await pickCategory(page, parent);
+  const row = page.getByRole('radiogroup', { name: `Sub-category of ${parent}` });
+  const radio = row.getByRole('radio', { name: sub, exact: true });
+  await radio.check();
+  await expect(radio).toBeChecked();
+}
+
 /** The group link parts: the app URL, the token, and the group ID. */
 export interface GroupLink {
   url: string;

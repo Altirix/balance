@@ -117,7 +117,7 @@ flowchart TD
 | User story | As a person, I open one link. I add expenses and check balances. |
 | In scope | Group creation in the app, or by the operator only (D34). Group link. "Who are you?" member pick. Optional PIN. Link rotation. An optional public demo group (D36). |
 | Out of scope (v1) | Read-only link. Account login. Email invites. |
-| Decisions | D01, D02, D03, D25, D26, D34, D36 |
+| Decisions | D01, D02, D03, D25, D26, D34, D37 |
 | Depends on | Event log |
 
 | ID | Criterion |
@@ -455,9 +455,9 @@ flowchart LR
 |---|---|
 | Goal | Show where the group money goes. |
 | User story | As a flatmate, I see food versus utilities for this month. |
-| In scope | Fixed and custom categories. Charts by category. Monthly budget. |
+| In scope | Fixed and custom categories, with one level of sub-categories. Charts by category, with a breakdown by sub-category. Monthly budget. |
 | Out of scope (v1) | Server analytics. Forecasts. Budget per member. |
-| Decisions | D23, D09 |
+| Decisions | D23, D37, D09 |
 | Depends on | F03 |
 
 | ID | Criterion |
@@ -467,6 +467,8 @@ flowchart LR
 | F15-A3 | A chart shows spend by category for a chosen month. |
 | F15-A4 | A member can set a monthly budget. The chart shows spend against it. |
 | F15-A5 | The charts compute on the client and work offline. |
+| F15-A6 | A category can have sub-categories, one level deep: for example Utilities with Water, Electricity, Gas, Internet, Council tax, and Phone. An expense still has one category, which may be a sub-category. A member can add a custom sub-category under any top-level category. |
+| F15-A7 | A sub-category counts in its parent. The summary shows the parent's total and can open it to show each sub-category and the rest filed under the parent itself. A budget on a parent covers its sub-categories. |
 
 ### F16 Privacy and ad-free guarantee
 

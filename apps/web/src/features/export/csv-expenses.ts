@@ -16,7 +16,10 @@ interface LedgerEntry {
   readonly date: string;
   readonly type: string;
   readonly description: string;
+  /** Top-level category name (D37). */
   readonly category: string;
+  /** Sub-category name, or '' when the expense is filed under a top-level category. */
+  readonly subcategory: string;
   readonly original: string;
   readonly base: number;
   readonly paidBy: string;
@@ -43,12 +46,14 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
     const net = new Map<string, number>();
     for (const payer of e.payers) addNet(net, payer.member_id, payer.base_amount);
     for (const share of e.shares) addNet(net, share.member_id, -share.base_amount);
+    const category = categoryDisplay(state, e.category_id);
     entries.push({
       id: record.id,
       date: e.expense_date,
       type: e.amount < 0 ? s.types.refund : s.types.expense,
       description: e.title,
-      category: categoryDisplay(state, e.category_id).label,
+      category: category.topLabel,
+      subcategory: category.subLabel,
       original: `${e.currency} ${plainDecimal(e.amount, e.currency)}`,
       base: e.base_amount,
       paidBy: e.payers.map((p) => nameOf(state, p.member_id)).join(PAYER_SEPARATOR),
@@ -72,6 +77,7 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
         nameOf(state, p.to_member_id),
       ),
       category: s.paymentCategory,
+      subcategory: '',
       original: `${p.currency} ${plainDecimal(p.amount, p.currency)}`,
       base: p.base_amount,
       paidBy: nameOf(state, p.from_member_id),
@@ -92,8 +98,9 @@ export interface CsvResult {
 
 /**
  * CSV of all expenses and settlements (F13-A1). One row for each entry that is not
- * deleted, oldest first. Columns: date, type, description, category, original amount with its
- * currency, base amount, payers, note, then one column for each member with the net effect in
+ * deleted, oldest first. Columns: date, type, description, category (the top-level category),
+ * sub-category (empty for an expense filed under a top-level category, D37), original amount with
+ * its currency, base amount, payers, note, then one column for each member with the net effect in
  * base currency (+ is owed to the member, - means the member owes). The last row holds the
  * balances, so the file ties out with the app. Amounts come from minor units with no float.
  */
@@ -112,6 +119,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
     s.columns.type,
     s.columns.description,
     s.columns.category,
+    s.columns.subcategory,
     s.columns.original,
     s.columns.base(baseCurrency),
     s.columns.paidBy,
@@ -125,6 +133,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
       entry.type,
       entry.description,
       entry.category,
+      entry.subcategory,
       entry.original,
       csvNumber(plainDecimal(entry.base, baseCurrency)),
       entry.paidBy,
@@ -136,6 +145,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
     '',
     s.types.balance,
     s.totalBalance,
+    '',
     '',
     '',
     '',

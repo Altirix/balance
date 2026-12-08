@@ -147,6 +147,7 @@ function fieldText(
         ? periodsText(ctx, value as Parameters<typeof periodsText>[1])
         : none;
     case 'category_id':
+    case 'parent_id':
       return typeof value === 'string' ? categoryName(ctx, value) : none;
     case 'preset_id':
       return value === null || value === undefined ? none : t.activity.diff.presetSet;

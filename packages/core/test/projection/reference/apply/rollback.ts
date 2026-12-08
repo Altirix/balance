@@ -1,7 +1,14 @@
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
 import { putRecord, touchedMeta } from '../records';
-import type { AppliedEventOf, EntityRecord, ExpenseRecord, ProjectionState } from '../state';
+import type {
+  AppliedEventOf,
+  CategoryRecord,
+  EntityRecord,
+  ExpenseRecord,
+  ProjectionState,
+} from '../state';
+import { checkParent } from './category';
 import { current } from './common';
 import { checkExpense } from './expense';
 
@@ -33,6 +40,9 @@ export function applyEntityRollback(
   if (event.entity_type === 'expense') {
     // History is keyed by entity ID, so the target record is an expense record here.
     checkExpense(state, (restored as ExpenseRecord).data, event);
+  }
+  if (event.entity_type === 'category') {
+    checkParent(state, event.entity_id, (restored as CategoryRecord).data, event);
   }
   return putRecord<EntityType>(state, event.entity_type, restored, event.type);
 }
