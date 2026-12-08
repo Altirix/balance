@@ -68,8 +68,7 @@ export function AppShell({ withNav }: AppShellProps) {
           {withNav ? <SyncPill /> : null}
         </div>
       </header>
-      {/* Banners sit in the page flow above the content, so they never cover an action. On entry
-          screens the "ready offline" line is a toast at the foot of the column instead. */}
+      {/* Banners sit in the page flow above the content, so they never cover an action. */}
       <div className="app-notices app-column">
         <SyncNotices />
         <UpdateBanner />

@@ -636,7 +636,7 @@ a.app-brand:focus-visible {
   }
 }
 
-/* Banners (update, offline, sync notices). In the page flow above the content: never fixed, so
+/* Banners (update, sync notices). In the page flow above the content: never fixed, so
    they cannot cover the floating button or the bottom navigation. */
 .update-banner {
   display: flex;
@@ -655,21 +655,6 @@ a.app-brand:focus-visible {
   margin: 0;
 }
 
-/* One line: icon, text, close button. The text wraps only when it has to. */
-.update-banner--line {
-  flex-wrap: nowrap;
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-  background: var(--color-info-bg);
-  border-color: transparent;
-}
-
-.update-banner--line .update-banner__text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: var(--text-sm);
-}
-
 /* Sync notices: a column of notice cards in the page flow. */
 .sync-notices {
   display: grid;
@@ -680,33 +665,6 @@ a.app-brand:focus-visible {
 /* The banners of the column. Empty (no banner) it takes no room. */
 .app-notices:empty {
   display: none;
-}
-
-/* Entry screens: "ready offline" is a quiet toast at the foot of the same column. It never moves
-   the page, and nothing there sits under it for long: it closes with one tap. */
-.app-shell--entry .update-banner--line {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-  z-index: 15;
-  width: min(calc(100% - 2 * var(--space-4)), calc(var(--size-content-max) - 2 * var(--space-4)));
-  margin: 0;
-  transform: translateX(-50%);
-  background: var(--color-surface);
-  border-color: var(--color-border);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
-  animation: toast-in 0.2s ease-out;
-}
-
-.app-shell--entry .update-banner--line .icon {
-  color: var(--color-info);
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, var(--space-2));
-  }
 }
 
 /* Entry screens: a soft wash under the bar and a faint dot grid that fades out. Static, painted
