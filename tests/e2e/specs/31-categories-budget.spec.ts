@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   becomeOfflineReady,
   expenseRow,
+  openCategorySheet,
   openTab,
   pickCategory,
   pill,
@@ -127,9 +128,11 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await a.page.getByRole('button', { name: /^Category: .*, change$/ }).click();
-  await expect(a.page.getByRole('radio', { name: 'Food' })).toBeVisible();
-  await expect(a.page.getByRole('radio', { name: 'Pets' })).toHaveCount(0);
+  const sheet = await openCategorySheet(a.page);
+  await expect(sheet.getByRole('option', { name: 'Food' })).toBeVisible();
+  await expect(sheet.getByRole('option', { name: 'Pets' })).toHaveCount(0);
+  await a.page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
 
   // The activity log names every change.
   await openTab(a.page, 'Activity');
