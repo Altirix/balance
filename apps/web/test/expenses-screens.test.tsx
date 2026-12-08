@@ -242,14 +242,14 @@ describe('split editor', () => {
       await userEvent.type(field, value);
     }
     const status = screen.getByRole('status', { name: e.split.totalCheck });
-    expect(status).toHaveTextContent(e.split.shortPercent('5'));
+    expect(status).toHaveTextContent(/^!95% of 100% split\. 5% to go\.$/);
     expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
     // Core gives no shares while the percents do not add up.
     expect(screen.queryByLabelText(e.split.shareOf('Ana', '£19.20'))).not.toBeInTheDocument();
 
     await userEvent.clear(dan);
     await userEvent.type(dan, '10');
-    expect(status).toHaveTextContent(e.split.balanced);
+    expect(status).toHaveTextContent(/^✓100% of 100% split$/);
     expect(screen.getByLabelText(e.split.shareOf('Dan', '£4.80'))).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
@@ -274,7 +274,7 @@ describe('split editor', () => {
     await userEvent.clear(ana);
     await userEvent.type(ana, '30');
     expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
-      e.split.overMoney('£18.00'),
+      /^!£66\.00 of £48\.00 split\. £18\.00 too much\.$/,
     );
     await userEvent.type(ana, 'x');
     expect(ana).toHaveValue('30');
@@ -358,7 +358,7 @@ describe('split editor', () => {
       .map((li) => li.textContent);
     expect(rows).toEqual(['Ana£14.58', 'Ben£16.50', 'Chloe£5.22', 'Receipt total£36.30']);
     expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
-      e.split.balanced,
+      /^✓Every item has a member$/,
     );
 
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
