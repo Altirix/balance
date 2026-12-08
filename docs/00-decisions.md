@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D40, and questions O1 to O10.
 When a document disagrees with this file about intent, fix the document. The code is the truth about behaviour.
 
 ## 1. Document rules
@@ -141,6 +141,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D22 | A member can store payment handles. The app builds a payment link with the amount. After the tap, it asks "Mark as paid?". | One tap. | The settlement amount stays editable. Balance never moves money. |
 | D23 | Fixed category list plus custom categories. Charts are computed on the device. | Works offline. No server analytics. | The server never sees a summary. |
 | D37 | Categories have one level of sub-categories. An expense keeps one category, which may be a sub-category ("Utilities › Electricity"), never several. A custom category is top-level or a sub-category of any top-level category, default or custom. A short fixed list of default sub-categories sits under Utilities and Transport; the defaults Internet and Fuel moved under them with their IDs kept. | People want both the whole ("Utilities") and the parts (water, electricity, council tax). One category per expense keeps every total and budget exact: nothing is counted twice. | A sub-category counts in its parent in summaries and budgets, and the summary can break the parent down. A budget on a parent covers its sub-categories. A category with sub-categories cannot become one (I27). Sub-categories count in the custom category limit. |
+| D40 | The expense search runs on the device, over the group data it already holds. A word that reads as an amount or a date also matches as text. Amounts match by size, so refunds are found too. Dates are read day first, as the app shows them. | It works offline, and no search leaves the phone. A guess about what a word means must never hide an expense whose name holds it. | No search index and no server route: a few thousand expenses search in a few milliseconds. Month names and date words are English only, in one table. Settlements are not on the list, so the search does not find them. |
 | D24 | No accounts, no email, no analytics, no third-party scripts, no ads. | F16. | CI fails on a third-party origin or a tracking package. |
 | D25 | Rate limits and a storage quota for each group, and caps for the whole server. | There are no accounts to ban. | Every route class has a budget. See [02 Architecture](02-architecture.md) section 12. |
 | D27 | A member can delete the group and all its data, after typing its name. | People control their data. | Every device removes its copy when it learns of the delete. |

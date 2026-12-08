@@ -455,9 +455,9 @@ flowchart LR
 |---|---|
 | Goal | Show where the group money goes. |
 | User story | As a flatmate, I see food versus utilities for this month. |
-| In scope | Fixed and custom categories, with one level of sub-categories. Charts by category, with a breakdown by sub-category. Monthly budget. |
+| In scope | Fixed and custom categories, with one level of sub-categories. Charts by category, with a breakdown by sub-category. Monthly budget. Search of the expense list (D40). |
 | Out of scope (v1) | Server analytics. Forecasts. Budget per member. |
-| Decisions | D23, D37, D09 |
+| Decisions | D23, D37, D09, D40 |
 | Depends on | F03 |
 
 | ID | Criterion |
@@ -469,6 +469,7 @@ flowchart LR
 | F15-A5 | The charts compute on the client and work offline. |
 | F15-A6 | A category can have sub-categories, one level deep: for example Utilities with Water, Electricity, Gas, Internet, Council tax, and Phone. An expense still has one category, which may be a sub-category. A member can add a custom sub-category under any top-level category. |
 | F15-A7 | A sub-category counts in its parent. The summary shows the parent's total and can open it to show each sub-category and the rest filed under the parent itself. A budget on a parent covers its sub-categories. |
+| F15-A8 | The Expenses tab has one search box. Every word must match. A word finds the name, note, receipt items, category and its parent, people, and currency. Amounts, amount ranges, and dates match too. It shows the count and total of the matches, works offline, and combines with the filters. |
 
 ### F16 Privacy and ad-free guarantee
 
