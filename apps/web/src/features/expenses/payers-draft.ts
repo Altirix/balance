@@ -290,6 +290,29 @@ export function addPayer(
 }
 
 /**
+ * Picking another member in a payer's own field puts them in that payer's place: the one payer,
+ * or in the list of payers with the same amount. A member who already pays is not offered there.
+ */
+export function replacePayer(
+  value: PaidBy,
+  oldId: string,
+  newId: string,
+  order: readonly string[],
+): PaidBy {
+  if (oldId === newId) return value;
+  if (!value.payers.several) return { ...value, payerId: newId };
+  if (payerIdsOf(value, order).includes(newId)) return value;
+  const { payers } = value;
+  const amounts: Record<string, string> = {};
+  for (const [id, text] of Object.entries(payers.amounts)) amounts[id === oldId ? newId : id] = text;
+  const swapped = payers.included.map((id) => (id === oldId ? newId : id));
+  return {
+    payerId: value.payerId === oldId ? newId : value.payerId,
+    payers: { ...payers, included: order.filter((id) => swapped.includes(id)), amounts },
+  };
+}
+
+/**
  * The x of a payer removes them. Down to one payer, the list goes away and that person is the one
  * payer again, who pays the whole amount. The only payer cannot be removed.
  */
