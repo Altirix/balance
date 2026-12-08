@@ -241,7 +241,7 @@ The deploy files are checked but have not been run by the project. Please run th
 | Images (`deploy/Dockerfile`) | Not built yet. Every `COPY` path was checked against the file layout. |
 | Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
 | Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
-| Operator tool | Tested against an in-memory database here. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
+| Operator tool | Tested against an in-memory database. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
 | Public demo group | Tested against an in-memory database and in the browser suite. Not run against a real Postgres or in a Compose container. |
 | Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
 | What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |

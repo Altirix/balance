@@ -1,8 +1,8 @@
 # 05 User flows and wireframes
 
-> Part of the developer docs: the design reference for the screens. To learn how to use the app, read the [user guide](guide/README.md).
+> Part of the developer docs: what each screen does, flow by flow. To learn how to use the app, read the [user guide](guide/README.md).
 
-This document follows [00-decisions.md](00-decisions.md). Feature IDs (F01 to F16), decision IDs (D01 to D37), and terms come from that file.
+This document follows [00-decisions.md](00-decisions.md). Feature IDs, decision IDs, and terms come from that file.
 
 ## 1. Personas
 

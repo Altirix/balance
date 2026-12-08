@@ -136,7 +136,7 @@ pnpm --filter @balance/tools-docs lint:docs
 
 | To understand | Read | Then the code |
 |---|---|---|
-| The words and the rules | [00 Decisions](00-decisions.md), sections 2 and 4 | |
+| The words and the rules | [00 Decisions](00-decisions.md), sections 1 and 3 | |
 | What each feature must do | [01 Features](01-features.md) | `apps/web/src/screens` |
 | How the parts fit | [02 Architecture](02-architecture.md), sections 1, 2, and 8 | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
 | The events | [03 Data model](03-data-model.md), sections 3 and 4 | `packages/schema/src/events` |
@@ -153,7 +153,7 @@ pnpm --filter @balance/tools-docs lint:docs
 | [02 Architecture](02-architecture.md) | How is the system built, and how do the parts talk? |
 | [03 Data model](03-data-model.md) | Which events and tables hold the data? Which rules must stay true? |
 | [04 Algorithms](04-algorithms.md) | How do splits, rounding, currency, simplification, and import work? |
-| [05 User flows](05-user-flows.md) | What does each screen do? This is the design reference. The [user guide](guide/README.md) is for people who use the app. |
+| [05 User flows](05-user-flows.md) | What does each screen do, flow by flow? The [user guide](guide/README.md) is for people who use the app. |
 | [06 Privacy](06-privacy.md) | What do we promise, and how do we enforce it? |
 | [Security reviews](reviews/README.md) | Which weaknesses did the reviews find, and are they fixed? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
