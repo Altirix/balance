@@ -145,7 +145,7 @@ Next time, pick it under **Preset** in the expense form. To change or delete pre
 
 **Several people paid.** Under the payer there is an empty, greyed field, **"Add a person"**. Pick a name there to add them as a payer; a new empty field appears for the next one. The total is shared equally between the payers. If someone paid a different amount, type it in their amount field: the others share the rest. To share equally again, clear the amount. To take someone off, tap the **x** next to them. With one payer left, the expense is back to one payer who paid it all. The line under the payers says how much is paid, for example "£40.00 of £60.00 paid. £20.00 to go."
 
-**Money back.** Open **"More options"** and turn on **"Refund"** for a refund or a return. The amount then counts as negative.
+**Money back.** Money came back for an expense, for example a return or a cancelled booking? Open the expense and tap **"Refund"**. The amount is all that is left to refund; lower it for a partial refund. Pick the date, add a note if you like, and tap **"Save refund"**. The money goes back to the people who paid, in proportion. If someone else got it, tap **"Change who got it"**. The expense stays as it was. It shows **"Partly refunded: £20.00 of £60.00"** or **"Refunded"**, with its refunds under it. To change a refund, delete it and refund again. Deleting an expense also deletes its refunds; the confirm step says so.
 
 ## 5. Scan a receipt
 

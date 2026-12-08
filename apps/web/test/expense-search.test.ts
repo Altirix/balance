@@ -179,6 +179,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     pending: false,
     recurringBillId: null,
     openReceipt: false,
+    refunded: null,
     ...over,
   };
 }
@@ -294,6 +295,15 @@ describe('search match', () => {
     expect(finds(refund, 'refund')).toBe(true);
     expect(finds(refund, '>10')).toBe(true);
     expect(finds(doc, 'refund')).toBe(false);
+  });
+
+  it('finds an expense that was refunded, in full or in part, by its tag', () => {
+    const full = searchDocOf(state, row({ id: 'f', refunded: 'full' }));
+    const part = searchDocOf(state, row({ id: 'p', refunded: 'partial' }));
+    expect(finds(full, 'refunded')).toBe(true);
+    expect(finds(part, 'partly refunded')).toBe(true);
+    expect(finds(full, 'partly')).toBe(false);
+    expect(finds(doc, 'refunded')).toBe(false);
   });
 
   it('checks limits against the total only, in its currency or the group currency', () => {

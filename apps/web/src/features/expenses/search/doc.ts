@@ -25,6 +25,8 @@ export function searchDocOf(state: ProjectionState, row: ExpenseRow): SearchDoc 
   if (row.refund) words.push(t.expenses.common.refundBadge);
   if (row.recurringBillId !== null) words.push(t.recurring.mark);
   if (row.openReceipt) words.push(t.receipt.openBadge);
+  if (row.refunded === 'full') words.push(t.refunds.tagFull);
+  if (row.refunded === 'partial') words.push(t.refunds.tagPartial);
 
   const exponent = exponentOf(row.currency);
   const totals: DocAmount[] = [{ minor: Math.abs(row.amount), exponent }];

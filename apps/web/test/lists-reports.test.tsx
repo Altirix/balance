@@ -51,6 +51,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     pending: false,
     recurringBillId: null,
     openReceipt: false,
+    refunded: null,
     ...over,
   };
 }
