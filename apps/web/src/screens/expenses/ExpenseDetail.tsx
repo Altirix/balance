@@ -13,7 +13,8 @@ import { joinNames } from '../../features/roster';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
 import { billOfExpense } from '../../features/recurring';
-import { isOpenReceipt } from '@balance/core';
+import { isOpenReceipt, refundOriginal, refundStatus } from '@balance/core';
+import { formatAmount } from '../../features/expenses/format';
 import { Avatar, Notice } from './fields';
 import { NotFound } from './NotFound';
 import { RESTORE_LIST } from './list-model';
@@ -21,7 +22,10 @@ import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
 import { navigateUp } from '../../features/navigation/up';
 
-/** Expense detail: every field, the shares, Edit, and Delete with a confirmation. */
+/**
+ * Expense detail: every field, the shares, the linked refunds (D39), and the actions Edit, Refund,
+ * and Delete with a confirmation. A delete takes the live refunds with it, in the same step.
+ */
 export function ExpenseDetail() {
   const { expenseId = '' } = useParams();
   const navigate = useNavigate();
@@ -47,6 +51,11 @@ export function ExpenseDetail() {
   const severalPayers = data.payers.length > 1;
   const bill = billOfExpense(state, record);
   const itemInputs = data.split.method === 'item' ? data.split.inputs : null;
+  // Linked refunds (D39): the state of an original, or the original of a refund.
+  const refunds = refundStatus(state, record.id);
+  const original = refundOriginal(state, record);
+  const r = t.refunds;
+  const canRefund = refunds !== null && refunds.remaining > 0 && !isOpenReceipt(data.split);
 
   async function remove() {
     setBusy(true);
@@ -77,13 +86,38 @@ export function ExpenseDetail() {
         {both(data.amount, data.base_amount)}
         {foreign && data.rate_source === 'provisional' ? <ProvisionalMark /> : null}
         {data.amount < 0 ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
+        {refunds !== null && refunds.kind !== 'none' ? (
+          <span className="badge">{refunds.kind === 'full' ? r.tagFull : r.tagPartial}</span>
+        ) : null}
         {record.lastSeq === null ? (
           <span className="badge">{t.expenses.common.pendingBadge}</span>
         ) : null}
       </p>
+      {refunds !== null && refunds.kind !== 'none' ? (
+        <p className="detail-refund-state">
+          {refunds.kind === 'full'
+            ? r.full
+            : r.partly(
+                formatAmount(refunds.refunded, data.currency),
+                formatAmount(refunds.amount, data.currency),
+              )}
+        </p>
+      ) : null}
       <InactiveNotice state={state} date={data.expense_date} today={today} lines={data} />
 
       <dl className="detail-list">
+        {original !== undefined ? (
+          <div>
+            <dt>{r.refundOfLabel}</dt>
+            <dd>
+              {original.deleted ? (
+                r.originalDeleted(original.data.title)
+              ) : (
+                <Link to={`/expenses/${original.id}`}>{r.refundOf(original.data.title)}</Link>
+              )}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>{d.paidBy}</dt>
           <dd>{severalPayers ? t.expenses.list.severalPaid(payerNames) : payerNames[0]}</dd>
@@ -177,6 +211,25 @@ export function ExpenseDetail() {
         </>
       )}
 
+      {refunds !== null && refunds.refunds.length > 0 ? (
+        <>
+          <h2>{r.listTitle}</h2>
+          <ul className="card__rows card detail-shares">
+            {refunds.refunds.map((refund) => (
+              <li key={refund.id} className="card__row">
+                <Link to={`/expenses/${refund.id}`}>
+                  {r.row(
+                    formatShortDate(refund.data.expense_date, today),
+                    formatAmount(-refund.data.amount, refund.data.currency),
+                    refund.data.note,
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
       {itemInputs !== null ? (
         <ReceiptSummary state={state} record={record} groupId={ctx.groupId} />
       ) : null}
@@ -199,7 +252,12 @@ export function ExpenseDetail() {
             className="confirm"
           >
             <h2 id="confirm-title">{d.confirmTitle}</h2>
-            <p id="confirm-body">{d.confirmBody}</p>
+            <p id="confirm-body">
+              {d.confirmBody}
+              {refunds !== null && refunds.refunds.length > 0
+                ? ` ${r.confirmAlso(refunds.refunds.length)}`
+                : ''}
+            </p>
             {failed ? (
               <Notice tone="error" role="alert">
                 {d.deleteFailed}
@@ -227,9 +285,18 @@ export function ExpenseDetail() {
           </div>
         ) : (
           <div className="button-row">
-            <Link className="button" to={`/expenses/${record.id}/edit`}>
-              {d.edit}
-            </Link>
+            {original === undefined ? (
+              <Link className="button" to={`/expenses/${record.id}/edit`}>
+                {d.edit}
+              </Link>
+            ) : (
+              <p className="field__hint">{r.noEdit}</p>
+            )}
+            {canRefund ? (
+              <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
+                {r.action}
+              </Link>
+            ) : null}
             <button
               type="button"
               className="button button--danger"
