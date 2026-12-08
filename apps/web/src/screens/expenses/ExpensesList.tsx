@@ -9,7 +9,7 @@ import { formatAmount, formatWithBase, sharesSymbol } from '../../features/curre
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { memberName } from '../../features/expenses/members';
-import { listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
+import { categoryDisplay, listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
 import { assignPath } from '../../features/receipt-assign/constants';
 import {
   FILTER_MIN_ROWS,
@@ -182,14 +182,20 @@ function FilterBar(props: {
 }) {
   const s = t.expenses.list;
   const { filters, onChange } = props;
-  // Only the categories and payers that occur, so every choice finds something.
+  // Only the categories and payers that occur, so every choice finds something. The parent of a
+  // sub-category is a choice too, and finds all of its sub-categories (D37).
   const categories = useMemo(() => {
     const seen = new Map<string, string>();
     for (const r of props.rows) {
       if (!seen.has(r.categoryId)) seen.set(r.categoryId, `${r.category.icon} ${r.category.label}`);
+      const parent = r.categoryParentId;
+      if (parent !== null && !seen.has(parent)) {
+        const c = categoryDisplay(props.ctx.state, parent);
+        seen.set(parent, `${c.icon} ${c.label}`);
+      }
     }
     return [...seen].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [props.rows]);
+  }, [props.rows, props.ctx.state]);
   const payers = useMemo(() => {
     const ids = new Set<string>();
     for (const r of props.rows) for (const id of r.payerIds) ids.add(id);

@@ -123,7 +123,8 @@ export const MAX_CATEGORY_NAME_LENGTH = 60;
 export const MAX_CATEGORY_ICON_LENGTH = 32;
 
 /**
- * Most custom categories of a group that are not archived (F15-A2). The categories screen stops at
+ * Most custom categories of a group that are not archived (F15-A2), top-level and sub-categories
+ * together (D37). The categories screen stops at
  * this number, so the category picker stays short. The server refuses a `category.created` over it
  * with the push code `CATEGORY_LIMIT`. The fold does not check it, so a log that an older server
  * accepted still folds, and two devices offline can pass it a little before they sync.

@@ -1,6 +1,12 @@
 import fc from 'fast-check';
-import { DEFAULT_CATEGORIES } from '@balance/schema';
-import { allocate, budgetIdFor, type ProjectionState } from '../../src/index';
+import { DEFAULT_CATEGORIES, categoryById } from '@balance/schema';
+import {
+  allocate,
+  budgetIdFor,
+  categoryParentProblem,
+  type CategoryRecord,
+  type ProjectionState,
+} from '../../src/index';
 import {
   body,
   expensePayload,
@@ -301,6 +307,9 @@ export function runProgram(
           (st.history[id] ?? []).filter((r) => r.direct),
           s.a,
         );
+        // An old category state may name a parent that is now a sub-category (I27): skip it.
+        const parentOf = (target?.record as CategoryRecord | undefined)?.data.parent_id;
+        if (type === 'category' && categoryParentProblem(st, id, parentOf) !== null) break;
         if (target) add(id, rollbackBody(type, target.record.lastEventId), stale);
         break;
       }
@@ -446,13 +455,28 @@ export function runProgram(
         break;
       }
       case 18: {
-        // Custom categories: add, rename, archive.
-        const c = pick(Object.keys(st.categories), s.b);
+        // Custom categories: add, rename, re-parent, archive. The parent is none, a default
+        // category, or a custom one; a parent that would break I27 is left out (D37).
+        const custom = Object.keys(st.categories);
+        const c = pick(custom, s.b);
+        const choice = (s.a >> 1) % 4;
+        const parent =
+          choice === 1
+            ? categoryById(s.a % 3 === 0 ? 'utilities' : 'transport').entityId
+            : choice >= 2
+              ? pick(custom, s.a >> 3)
+              : undefined;
+        const ok = (id: string) => categoryParentProblem(st, id, parent) === null;
+        const parentField = parent === undefined ? {} : { parent_id: parent };
         if (c && s.flag) add(c, body('category.archived'), stale);
         else if (c && s.a % 2 === 0) {
-          add(c, body('category.updated', { name: `Cat ${s.a}`, icon: 'paw' }), stale);
-        } else
-          add(fresh(KIND.entity), body('category.created', { name: `C${counter}`, icon: 'paw' }));
+          const field = ok(c) ? parentField : {};
+          add(c, body('category.updated', { name: `Cat ${s.a}`, icon: 'paw', ...field }), stale);
+        } else {
+          const id = fresh(KIND.entity);
+          const field = ok(id) ? parentField : {};
+          add(id, body('category.created', { name: `C${counter}`, icon: 'paw', ...field }));
+        }
         break;
       }
       case 19: {

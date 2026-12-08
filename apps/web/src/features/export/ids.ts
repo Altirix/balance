@@ -1,4 +1,4 @@
-import { DEFAULT_CATEGORIES } from '@balance/schema';
+import { SEED_CATEGORIES } from '@balance/schema';
 import {
   ID_MAP_DOMAIN,
   MAPPED_ID_BASE_BITS,
@@ -29,8 +29,11 @@ function mix(text: string): readonly [number, number] {
   return [(h1 ^ h2 ^ h3 ^ h4) >>> 0, (h2 ^ h1) >>> 0];
 }
 
-/** Fixed IDs that every group shares: the default categories. They keep their ID. */
-const FIXED_IDS: ReadonlySet<string> = new Set(DEFAULT_CATEGORIES.map((c) => c.entityId));
+/**
+ * Fixed IDs that every group shares: the default categories and sub-categories. They keep their
+ * ID.
+ */
+const FIXED_IDS: ReadonlySet<string> = new Set(SEED_CATEGORIES.map((c) => c.entityId));
 
 const BASE_MASK = (1n << BigInt(MAPPED_ID_BASE_BITS)) - 1n;
 

@@ -163,7 +163,7 @@ Zod schemas and their types, plus small runtime helpers. `index.ts` loads `zod-c
 | `rates.ts` | `/rates` query and response. Range at most 120 days. Cache age 900 s. |
 | `attachment-upload.ts` | Upload header, error codes, side limit |
 | `scan.ts` | `ScanDraft` (with tax codes, coupons, tax groups), job and status responses, failure reasons, the JSON schema the model must follow |
-| `categories.ts`, `currencies.ts` | Fixed category list, currency list |
+| `categories.ts`, `currencies.ts` | Fixed category list with its default sub-categories (D37), currency list |
 | `export.ts` | Export file format `balance-export`, version 1 |
 | `zod-config.ts` | Turns off the Zod code generation path. A strict CSP then sees no `new Function` (D24). |
 
@@ -182,7 +182,7 @@ Pure functions only. The client and the server share them.
 | `roster` | Member active periods | `leavePeriods`, `rejoinPeriods`, `activeMemberIds`, `defaultParticipants`, `periodChangeImpact` |
 | `recurrence` | Recurring schedule and catch-up | `nextOccurrence`, `dueOccurrences`, `buildOccurrenceExpense`, `occurrenceEventId` |
 | `preset` | Split presets | `validatePreset`, `applyPreset` |
-| `summary` | Spend by member, category, month | `summarize` |
+| `summary` | Spend by member, category (with the breakdown by sub-category), month | `summarize` |
 | `budget` | Monthly budget IDs and spend against a budget (F15-A4) | `budgetEntityId`, `budgetIdFor`, `budgetReport`, `budgetProgress` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
 | `payment` | Payment links and handles | `buildPayment`, `paymentOptions`, `epcPayload`, `normalizeHandle` |
@@ -302,7 +302,7 @@ sequenceDiagram
 | Immutability | A database trigger refuses `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. Only a group purge deletes. |
 | State cache | The loader keeps folded states in memory, bounded by groups and bytes. A cold fold reads pages. |
 | Photo limit | `attachments/presence.ts`: an owner with `MAX_ATTACHMENTS_PER_OWNER` (5) live photos refuses a sixth with `ATTACHMENT_LIMIT`. A rollback that restores a photo counts too. It is an API rule, not a fold rule, so old logs still fold. |
-| Category limit | `categories/limit.ts`: a group with `MAX_CUSTOM_CATEGORIES` (30) categories that are not archived refuses a `category.created` with `CATEGORY_LIMIT`. A rollback that brings an archived category back counts too. Events of an import batch are not counted. It is an API rule, not a fold rule, so old logs still fold. |
+| Category limit | `categories/limit.ts`: a group with `MAX_CUSTOM_CATEGORIES` (30) categories that are not archived (custom sub-categories count too) refuses a `category.created` with `CATEGORY_LIMIT`. A rollback that brings an archived category back counts too. Events of an import batch are not counted. It is an API rule, not a fold rule, so old logs still fold. |
 | File check | An `attachment.added` needs a ledger row with the same id and SHA-256. Else `ATTACHMENT_MISSING` (section 9). |
 | Rate claims | A member event that claims a `provider` rate must match the final server rate. Else `RATE_MISMATCH` or `RATE_UNAVAILABLE` ([04 Algorithms](04-algorithms.md) section 4.7). |
 | Import batches | A batch may span several pushes, `import.committed` last ([03 Data model](03-data-model.md) section 5b). A refused commit is remembered until the head moves. |
@@ -1186,7 +1186,7 @@ Budgets are token buckets in memory. They reset on restart. The client IP comes 
 | `MIN_PIN_LENGTH`, `MAX_PIN_LENGTH` | 6, 12 |
 | `MAX_GROUP_NAME_LENGTH`, `MAX_MEMBER_NAME_LENGTH`, `MAX_TITLE_LENGTH`, `MAX_NOTE_LENGTH` | 100, 100, 200, 2000 |
 | `MAX_CATEGORY_NAME_LENGTH`, `MAX_CATEGORY_ICON_LENGTH` | 60, 32 |
-| `MAX_CUSTOM_CATEGORIES` | 30 custom categories that are not archived. The categories screen stops there, and the server refuses a 31st with `CATEGORY_LIMIT`. The fold does not check it. |
+| `MAX_CUSTOM_CATEGORIES` | 30 custom categories that are not archived, sub-categories included. The categories screen stops there, and the server refuses a 31st with `CATEGORY_LIMIT`. The fold does not check it. |
 | `MAX_RECEIPT_ITEMS`, `MAX_RECEIPT_ASSIGNEE_ENTRIES` | 200 lines, 2,000 member entries (`RECEIPT_TOO_LARGE`) |
 | `MAX_ITEM_ASSIGNMENTS_PER_EVENT` | 400 |
 | `MAX_RECURRING_CATCH_UP` | 400 runs per bill per tick |

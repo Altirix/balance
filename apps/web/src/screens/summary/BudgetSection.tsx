@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { budgetReport, type BudgetLine, type ProjectionState, type Summary } from '@balance/core';
-import { clearBudget, setBudget } from '../../features/budget';
-import { categoryOptions } from '../../features/categories/view';
+import { budgetLineName, clearBudget, setBudget } from '../../features/budget';
+import { allCategoryOptions } from '../../features/categories/view';
+import { categoryDisplay } from '../../features/expenses/view';
 import { amountFieldText, formatAmount, parseAmountField } from '../../features/settlements/money';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
@@ -26,10 +27,6 @@ interface BudgetSectionProps {
 
 type Editing = { scope: string; fixed: boolean } | null;
 
-function nameOf(line: BudgetLine): string {
-  return line.categoryId === null ? t.budget.groupName : line.name;
-}
-
 /** One budget line: a bar, the numbers in words, and the over-budget state in words. */
 function BudgetBar({ line, currency }: { line: BudgetLine; currency: string }) {
   const b = t.budget;
@@ -43,7 +40,7 @@ function BudgetBar({ line, currency }: { line: BudgetLine; currency: string }) {
         viewBox={`0 0 ${BAR_WIDTH} ${BAR_HEIGHT}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={b.barLabel(nameOf(line), spent, amount)}
+        aria-label={b.barLabel(budgetLineName(line), spent, amount)}
       >
         <rect className="budget-bar__track" width={BAR_WIDTH} height={BAR_HEIGHT} rx={2} />
         <rect
@@ -97,7 +94,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
         : parsed.reason === 'too-large'
           ? b.errorTooLarge
           : b.errorAmount;
-  const options = categoryOptions(state, editing?.scope ?? null);
+  const options = allCategoryOptions(state, editing?.scope ?? null);
 
   function open(scope: string, fixed: boolean) {
     const line = lines.find((l) => (l.categoryId ?? GROUP_SCOPE) === scope);
@@ -110,7 +107,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
 
   function scopeName(scope: string): string {
     if (scope === GROUP_SCOPE) return b.groupName;
-    return options.find((o) => o.id === scope)?.label ?? b.groupName;
+    return scope === GROUP_SCOPE ? b.groupName : categoryDisplay(state, scope).label;
   }
 
   async function save(event: FormEvent) {
@@ -138,7 +135,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
     setFailed(false);
     try {
       await clearBudget(who, record);
-      setNotice(b.cleared(nameOf(line)));
+      setNotice(b.cleared(budgetLineName(line)));
       if (editing !== null) setEditing(null);
     } catch {
       setFailed(true);
@@ -175,7 +172,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
             <li key={line.budgetId} className="budget-line">
               <p className="budget-line__name">
                 {line.icon !== '' ? <span aria-hidden="true">{line.icon} </span> : null}
-                {nameOf(line)}
+                {budgetLineName(line)}
                 {month === null ? `: ${formatAmount(line.amount, currency)}` : null}
               </p>
               {month !== null ? <BudgetBar line={line} currency={currency} /> : null}
@@ -183,7 +180,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
                 <button
                   type="button"
                   className="button button--secondary"
-                  aria-label={b.edit(nameOf(line))}
+                  aria-label={b.edit(budgetLineName(line))}
                   onClick={() => open(line.categoryId ?? GROUP_SCOPE, true)}
                 >
                   {b.editShort}
@@ -191,7 +188,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
                 <button
                   type="button"
                   className="button button--secondary"
-                  aria-label={b.clear(nameOf(line))}
+                  aria-label={b.clear(budgetLineName(line))}
                   onClick={() => void remove(line)}
                 >
                   {b.clearShort}
@@ -223,7 +220,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
               <option value={GROUP_SCOPE}>{b.groupName}</option>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {`${o.icon} ${o.label}`}
+                  {`${o.icon} ${categoryDisplay(state, o.id).label}`}
                 </option>
               ))}
             </select>

@@ -2,9 +2,10 @@ import { allocate, compareMemberIds } from '../money/allocate';
 import { isOpenReceipt } from '../projection/invariants';
 import { resolveCategory, type CategoryInfo } from './category';
 import type { ProjectionState } from '../projection/state';
-import { OTHER_CATEGORY_ID, PERCENT_TOTAL } from './constants';
+import { PERCENT_TOTAL } from './constants';
 import type {
   CategorySpend,
+  SubcategorySpend,
   MemberSpend,
   MonthSpend,
   Summary,
@@ -49,6 +50,63 @@ function monthList(
   return months;
 }
 
+/** Totals, counts, and display data of the categories of one list, by key. */
+interface Bucket {
+  readonly totals: Map<string, number>;
+  readonly counts: Map<string, number>;
+  readonly info: Map<string, CategoryInfo>;
+}
+
+function bucket(): Bucket {
+  return { totals: new Map(), counts: new Map(), info: new Map() };
+}
+
+function addTo(b: Bucket, info: CategoryInfo, amount: number): void {
+  b.info.set(info.categoryId, info);
+  add(b.totals, info.categoryId, amount);
+  add(b.counts, info.categoryId, 1);
+}
+
+/** Entries of a bucket, largest total first (ties: id order), with their percent shares. */
+function ranked(b: Bucket): SubcategorySpend[] {
+  const ids = [...b.totals.keys()]
+    .sort()
+    .sort((x, y) => (b.totals.get(y) ?? 0) - (b.totals.get(x) ?? 0) || (x < y ? -1 : 1));
+  const totals = ids.map((id) => b.totals.get(id) ?? 0);
+  const shareOf = percents(totals, ids);
+  return ids.map((id, i) => {
+    const info = b.info.get(id) as CategoryInfo;
+    return {
+      categoryId: id,
+      name: info.name,
+      icon: info.icon,
+      color: info.color,
+      total: totals[i] as number,
+      percent: shareOf[i] as number,
+      count: b.counts.get(id) ?? 0,
+      remainder: false,
+    };
+  });
+}
+
+/**
+ * The breakdown of the top-level category `id` (D37): its sub-categories, then the remainder
+ * filed under the category itself, which takes part in the shares but always comes last. Empty
+ * when no sub-category has expenses. A sub-category never has the key of its parent.
+ */
+function breakdown(subs: Bucket | undefined, direct: Bucket, id: string): SubcategorySpend[] {
+  if (subs === undefined) return [];
+  const own = direct.info.get(id);
+  if (own === undefined) return ranked(subs);
+  const entries = ranked({
+    totals: new Map([...subs.totals, [id, direct.totals.get(id) ?? 0]]),
+    counts: new Map([...subs.counts, [id, direct.counts.get(id) ?? 0]]),
+    info: new Map([...subs.info, [id, own]]),
+  });
+  const remainder = entries.find((e) => e.categoryId === id) as SubcategorySpend;
+  return [...entries.filter((e) => e !== remainder), { ...remainder, remainder: true }];
+}
+
 /** Percent shares in hundredths. Only positive totals take part, largest remainder (D10). */
 function percents(totals: readonly number[], ids: readonly string[]): number[] {
   const weights = totals.map((total) => Math.max(0, total));
@@ -68,9 +126,10 @@ export function summarize(
   range: SummaryRange = { from: null, to: null },
   options: SummaryOptions = {},
 ): Summary {
-  const categoryTotals = new Map<string, number>();
-  const categoryCounts = new Map<string, number>();
-  const categoryInfo = new Map<string, CategoryInfo>();
+  // Top-level categories, the sub-categories of each, and expenses filed under a top level itself.
+  const tops = bucket();
+  const subsOf = new Map<string, Bucket>();
+  const direct = bucket();
   const shares = new Map<string, number>();
   const paid = new Map<string, number>();
   const months = new Map<string, number>();
@@ -85,32 +144,29 @@ export function summarize(
     count += 1;
     total += data.base_amount;
     const info = resolveCategory(state, data.category_id);
-    categoryInfo.set(info.categoryId, info);
-    add(categoryTotals, info.categoryId, data.base_amount);
-    add(categoryCounts, info.categoryId, 1);
+    const top = info.parent ?? info;
+    addTo(tops, top, data.base_amount);
+    if (info.parent === null) addTo(direct, info, data.base_amount);
+    else {
+      const subs = subsOf.get(top.categoryId) ?? bucket();
+      subsOf.set(top.categoryId, subs);
+      addTo(subs, info, data.base_amount);
+    }
     for (const share of data.shares) add(shares, share.member_id, share.base_amount);
     for (const payer of data.payers) add(paid, payer.member_id, payer.base_amount);
     add(months, data.expense_date.slice(0, 7), data.base_amount);
   }
 
-  const ids = [...categoryTotals.keys()].sort();
-  const orderedIds = ids.sort(
-    (a, b) => (categoryTotals.get(b) ?? 0) - (categoryTotals.get(a) ?? 0) || (a < b ? -1 : 1),
-  );
-  const orderedTotals = orderedIds.map((id) => categoryTotals.get(id) ?? 0);
-  const shareOf = percents(orderedTotals, orderedIds);
-  const byCategory: CategorySpend[] = orderedIds.map((id, i) => {
-    const info = categoryInfo.get(id) ?? resolveCategory(state, OTHER_CATEGORY_ID);
-    return {
-      categoryId: id,
-      name: info.name,
-      icon: info.icon,
-      color: info.color,
-      total: orderedTotals[i] as number,
-      percent: shareOf[i] as number,
-      count: categoryCounts.get(id) ?? 0,
-    };
-  });
+  const byCategory: CategorySpend[] = ranked(tops).map((e) => ({
+    categoryId: e.categoryId,
+    name: e.name,
+    icon: e.icon,
+    color: e.color,
+    total: e.total,
+    percent: e.percent,
+    count: e.count,
+    subcategories: breakdown(subsOf.get(e.categoryId), direct, e.categoryId),
+  }));
 
   const memberIds = new Set([...Object.keys(state.members), ...shares.keys(), ...paid.keys()]);
   const byMember: MemberSpend[] = [...memberIds]

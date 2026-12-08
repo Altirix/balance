@@ -9,7 +9,7 @@ export interface ListFilters {
   query: string;
   /** Only expenses the member paid or shares in. */
   mine: boolean;
-  /** Category ID, or '' for all. */
+  /** Category ID, or '' for all. A top-level ID also matches its sub-categories. */
   category: string;
   /** Payer member ID, or '' for any. */
   payer: string;
@@ -30,7 +30,10 @@ export function filterRows(
   const q = f.query.trim().toLowerCase();
   return rows.filter((r) => {
     if (f.mine && r.yourShare === null && !r.payerIds.includes(memberId)) return false;
-    if (f.category !== '' && r.categoryId !== f.category) return false;
+    // A top-level category also finds its sub-categories (D37).
+    if (f.category !== '' && r.categoryId !== f.category && r.categoryParentId !== f.category) {
+      return false;
+    }
     if (f.payer !== '' && !r.payerIds.includes(f.payer)) return false;
     if (q === '') return true;
     return [r.title, r.category.label, ...r.payerNames].some((x) => x.toLowerCase().includes(q));

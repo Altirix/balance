@@ -28,6 +28,12 @@ export const summary = {
   columnCategory: 'Category',
   columnAmount: 'Amount',
   columnShare: 'Share',
+  /** Breakdown of a category by sub-category (D37). */
+  showBreakdown: (name: string) => `Show the sub-categories of ${name}`,
+  hideBreakdown: (name: string) => `Hide the sub-categories of ${name}`,
+  remainder: (name: string) => `Other ${name}`,
+  /** Read after the share of a sub-category, so it is clear what it is a share of. */
+  breakdownOf: (name: string) => ` of ${name}`,
   byMonth: 'By month',
   monthCaption: 'Spending by month',
   monthScrollLabel: 'Chart of spending by month',
