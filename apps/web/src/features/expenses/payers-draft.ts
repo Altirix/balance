@@ -211,7 +211,9 @@ export function payersFromLines(
     included: ids,
     amounts: equal
       ? {}
-      : Object.fromEntries(lines.map((l) => [l.member_id, amountToInputText(Math.abs(l.amount), currency)])),
+      : Object.fromEntries(
+          lines.map((l) => [l.member_id, amountToInputText(Math.abs(l.amount), currency)]),
+        ),
   };
 }
 
@@ -256,7 +258,8 @@ export function replacePayer(
   if (payerIdsOf(value, order).includes(newId)) return value;
   const { payers } = value;
   const amounts: Record<string, string> = {};
-  for (const [id, text] of Object.entries(payers.amounts)) amounts[id === oldId ? newId : id] = text;
+  for (const [id, text] of Object.entries(payers.amounts))
+    amounts[id === oldId ? newId : id] = text;
   const swapped = payers.included.map((id) => (id === oldId ? newId : id));
   return {
     payerId: value.payerId === oldId ? newId : value.payerId,

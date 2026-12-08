@@ -168,7 +168,7 @@ Each method has one input and one check. Rounding uses the largest remainder met
 | 1 | Amount | Large number field. Numeric keypad. |
 | 2 | Currency | Opens the currency list (flow d). |
 | 3 | Description | Short text. |
-| 4 | Date and Paid by | Default: today and you. "Paid by" is a short list of payer fields, each a member dropdown. To change who paid, pick another name in the first field. After the payers there is always one empty, greyed field, "Add a person": picking a member there adds them as a payer, and a new empty field follows while members are left. A dropdown never offers a member who already pays in another field. With two or more payers each has an x ("Remove Ana as payer"), and "Exact amounts" (the amount sits in the payer's row) or "Paid equally" shows, with the "Paid so far" line and "Share the rest equally". Removing down to one gives the plain single payer back. The empty field is not a payer and never blocks Save. The receipt review uses the same field. The row "More options" holds Refund; it opens by itself when Refund is on. |
+| 4 | Date and Paid by | Default: today and you. "Paid by" is a short list of payer fields, each a member dropdown. To change who paid, pick another name in the first field. After the payers there is always one empty, greyed field, "Add a person": picking a member there adds them as a payer, and a new empty field follows while members are left. A dropdown never offers a member who already pays in another field. With two or more payers each has an x ("Remove Ana as payer") and an amount. The total starts shared equally between the payers, with the app's rounding for equal parts, and shares again when a payer is added or removed or the total changes. Typing an amount pins that payer to it; the payers who are not pinned share what is left, live. Clearing an amount unpins it. A pinned field looks like the others. One line says the progress: "£60.00 of £60.00 paid", "£40.00 of £60.00 paid. £20.00 to go." or "£70.00 of £60.00 paid. £10.00 too much."; Save waits until it adds up. With nobody pinned the payers are saved as equal parts, otherwise as the amounts shown. A saved expense with equal parts opens unpinned; any other opens with every amount pinned. Removing down to one gives the plain single payer back. The empty field is not a payer and never blocks Save. The receipt review uses the same field. The row "More options" holds Refund; it opens by itself when Refund is on. |
 | 5 | Category | One tap. Feeds summaries (F15). |
 | 6 | Preset chips | One tap fills the split (F07). |
 | 7 | Split summary | Shows each share. Edit opens the split editor. |
@@ -185,7 +185,7 @@ The expense detail ends with its photos and then the actions on the whole expens
 | 2 | Method tabs | Equal, Exact, Percent, Weight, Item. |
 | 3 | Percent field | Input for the active method. |
 | 4 | Computed share | Shows the share in GBP. |
-| 5 | Total check | Blocks Apply until the total is right. |
+| 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over; the same with percents). Blocks Apply until the total is right. |
 | 6 | Save as preset | Stores this split as a preset. |
 | 7 | Active members note | Only members active on the date show (D15). |
 | 8 | Apply split | Returns to the expense form. |
@@ -425,6 +425,7 @@ The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored
 | Shares button, or long press | Opens the shares of the line. Each member has a minus and a plus button. "Ana 2 of 3" means Ana had 2 of 3 beers. Weight 0 removes the member. |
 | Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. When the service charge is split equally or by one person, its row says so. That choice is changed by editing the expense. |
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
+| Bottom bar | "4 of 7 items assigned. 3 to go.", or "7 of 7 items assigned", beside "Split the rest". |
 | Split the rest among everyone | Gives each line with no member to every member who was active on the expense date, with equal shares. |
 | Split the rest among some members | The same, with a choice of members. |
 | Clear my items | Removes the chosen member from every line. The text says "Clear Ben's items" when Ben is chosen. |
@@ -686,7 +687,7 @@ Every state has a text label. Colour is never the only signal.
 
 | Rule | Example |
 |---|---|
-| Say what happened, then what to do. | "Total is £2.00 short. Add £2.00 to a member." |
+| Say what happened, then what to do. | "£2.00 to go. Add it to a member." |
 | Use short sentences. No codes. | "Cannot reach the server. Your changes stay on this device." |
 | Name the field. Show the message beside it. | "Amount: enter a number above 0." |
 | Never blame the member. | "This link does not work. Ask for a new group link." |
