@@ -130,14 +130,10 @@ describe('add expense form', () => {
     expect(screen.getByRole('link', { name: en.scan.entry.button })).toHaveAccessibleDescription(
       en.scan.entry.hint,
     );
-    // Options are closed and name nothing while nothing is on.
-    const more = screen.getByRole('button', { name: e.form.moreOptions });
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(more);
-    await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
-    await userEvent.click(more);
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    expect(more).toHaveAccessibleName(new RegExp(`${e.form.moreOptions}.*Refund`));
+    // No "More options" row and no Refund switch: a refund starts from a saved expense (D39).
+    expect(screen.queryByRole('button', { name: /More options/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Refund/ })).toBeNull();
+    expect(screen.queryByText(en.refunds.formNote)).toBeNull();
   });
 
   it('shows an amount error without focus', async () => {
@@ -173,19 +169,30 @@ describe('add expense form', () => {
     expect(await screen.findByText('Groceries')).toBeVisible();
   });
 
-  it('a refund saves a negative amount', async () => {
-    await seedWithDan();
-    renderAt('/group/add');
-    await userEvent.type(await amountField(), '10');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Returned shoes');
-    await userEvent.click(screen.getByRole('button', { name: /More options/ }));
-    await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
+  it('a stored refund entered on its own still edits as a refund and saves a negative amount', async () => {
+    const g = await seedWithDan();
+    const ids = [g.ana, g.ben, g.chloe, g.dan];
+    const draft = {
+      ...newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids }),
+      title: 'Returned shoes',
+      amount: '10',
+      refund: true,
+    };
+    const payload = buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: ids });
+    const created = await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
+    renderAt(`/expenses/${created.entity_id}/edit`);
+    // The refund state shows as one plain line; there is nothing to switch.
+    expect(await screen.findByText(en.refunds.formNote)).toBeVisible();
+    expect(screen.queryByRole('switch', { name: /Refund/ })).toBeNull();
+    expect(await amountField()).toHaveValue('10.00');
+    await userEvent.clear(await amountField());
+    await userEvent.type(await amountField(), '12');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
-    const [event] = await outboxEvents();
-    if (event?.type !== 'expense.created') throw new Error('wrong type');
-    expect(event.payload.amount).toBe(-1000);
-    expect(event.payload.shares.map((s) => s.amount)).toEqual([-250, -250, -250, -250]);
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const [, event] = await outboxEvents();
+    if (event?.type !== 'expense.updated') throw new Error('wrong type');
+    expect(event.payload.amount).toBe(-1200);
+    expect(event.payload.shares.map((s) => s.amount)).toEqual([-300, -300, -300, -300]);
   });
 
   it('the date field limits the year to the schema range', async () => {

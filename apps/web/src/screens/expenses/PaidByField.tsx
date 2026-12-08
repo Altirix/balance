@@ -34,6 +34,8 @@ interface PaidByFieldProps {
   /** Why the one payer is not valid, or null. */
   error: string | null;
   onChange: (value: PaidBy) => void;
+  /** Label of the field. Default "Paid by"; the Refund step names who got the money back. */
+  label?: string;
 }
 
 /**
@@ -93,7 +95,7 @@ export function PaidByField(props: PaidByFieldProps) {
   return (
     <div className="field paid-by" id="expense-payers" ref={root}>
       <span className="field__label" id={labelId}>
-        {t.expenses.form.paidBy}
+        {props.label ?? t.expenses.form.paidBy}
       </span>
       <ul className="payer-rows">
         {(payers.length > 0 ? payers : [null]).map((m, index) => {

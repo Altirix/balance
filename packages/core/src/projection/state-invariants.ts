@@ -7,6 +7,7 @@ import {
   validateMemberPeriods,
 } from './invariants';
 import type { ProjectionState } from './state';
+import { stateRefundViolations } from '../refund/rules';
 
 function missingMembers(state: ProjectionState, ids: readonly string[]): string[] {
   return ids.filter((id) => state.members[id] === undefined);
@@ -15,7 +16,7 @@ function missingMembers(state: ProjectionState, ids: readonly string[]): string[
 /**
  * Checks the core invariants on a whole state: I04 to I08, I10 to I12, I14, I15 for each record,
  * I17 (balances in the base currency sum to 0 over live expenses and settlements), I22 (one
- * budget for each scope, with a positive amount), and I27 (one level of sub-categories).
+ * budget for each scope, with a positive amount), and I29 (refund links and caps).
  * Returns the violations; an empty list means valid.
  */
 export function validateStateInvariants(state: ProjectionState): InvariantViolation[] {
@@ -65,12 +66,7 @@ export function validateStateInvariants(state: ProjectionState): InvariantViolat
       out.push({ invariant: 'I22', message: `budget ${budget.id} amount is not above 0` });
     }
   }
-  for (const category of Object.values(state.categories)) {
-    const problem = categoryParentProblem(state, category.id, category.data.parent_id);
-    if (problem !== null) {
-      out.push({ invariant: 'I27', message: `category ${category.id} parent: ${problem}` });
-    }
-  }
+  out.push(...stateRefundViolations(state));
   const sum = [...balances.values()].reduce((a, b) => a + b, 0n);
   if (sum !== 0n) out.push({ invariant: 'I17', message: `balances sum to ${sum}` });
   return out;

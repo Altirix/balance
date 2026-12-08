@@ -1,6 +1,7 @@
 import type { Draft } from '../draft';
 import type { ExpenseCreatedPayload, ExpenseRateConfirmedPayload } from '@balance/schema';
 import { applyItemAssignments } from '../../receipt/assign';
+import { refundLinkViolations } from '../../refund/rules';
 import { SplitError } from '../../split/errors';
 import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
@@ -161,17 +162,32 @@ function assignItems(
   return result.data;
 }
 
+/** Throws `INVARIANT_VIOLATION` when the record breaks the refund link rules (I29). */
+export function checkRefundLinks(
+  state: ProjectionState,
+  next: ExpenseRecord,
+  prev: ExpenseRecord | undefined,
+  event: AppliedEvent,
+): void {
+  throwIfViolations(refundLinkViolations(state, next, prev), event.id);
+}
+
 /**
  * Applies expense events. `expense.updated` on a deleted expense changes the fields and keeps
- * `deleted` true (data model section 4). Delete and restore are idempotent.
+ * `deleted` true (data model section 4). Delete and restore are idempotent. Every new record
+ * passes the refund link rules (I29).
  */
 export function applyExpenseEvent(state: Draft, event: ExpenseEvent): void {
   if (event.type === 'expense.created') {
     const claim = occurrenceClaim(state, event);
     checkExpense(state, event.payload, event);
     const record: ExpenseRecord = { ...createdMeta(event), data: event.payload, deleted: false };
+    checkRefundLinks(state, record, undefined, event);
     if (claim !== null) state.claimOccurrence(claim, event.entity_id);
-    return putRecord(state, 'expense', record, event.type);
+    putRecord(state, 'expense', record, event.type);
+    const link = event.payload.refund_of;
+    if (link !== undefined) state.linkRefund(link, event.entity_id);
+    return;
   }
   const prev = current(state, 'expense', event);
   const meta = touchedMeta(event);
@@ -194,5 +210,6 @@ export function applyExpenseEvent(state: Draft, event: ExpenseEvent): void {
       record = { ...prev, ...meta, data: assignItems(state, prev, event) };
       break;
   }
+  checkRefundLinks(state, record, prev, event);
   return putRecord(state, 'expense', record, event.type);
 }

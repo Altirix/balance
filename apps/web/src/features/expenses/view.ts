@@ -1,6 +1,7 @@
 import {
   categoryParentId,
   isOpenReceipt,
+  refundStatus,
   resolveCategory,
   type ExpenseRecord,
   type ProjectionState,
@@ -40,6 +41,8 @@ export interface ExpenseRow {
   recurringBillId: string | null;
   /** True for an item split with a line that has no member: it counts 0 until all are assigned. */
   openReceipt: boolean;
+  /** Linked refunds of this expense (D39): `full`, `partial`, or null when there is none. */
+  refunded: 'full' | 'partial' | null;
 }
 
 /** Payer names, the largest amount first. Same amount: the order of the saved lines. */
@@ -90,7 +93,14 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     pending: record.lastSeq === null,
     recurringBillId: data.recurring_bill_id,
     openReceipt: isOpenReceipt(data.split),
+    refunded: refundedKind(state, record.id),
   };
+}
+
+/** `full` or `partial` when linked refunds gave money back for the expense, else null. */
+export function refundedKind(state: ProjectionState, id: string): 'full' | 'partial' | null {
+  const kind = refundStatus(state, id)?.kind;
+  return kind === 'full' || kind === 'partial' ? kind : null;
 }
 
 /** Expenses that are not deleted, newest date first. Same date: the later entry first. */

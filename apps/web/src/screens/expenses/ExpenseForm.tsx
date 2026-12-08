@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { navigateUp, originState } from '../../features/navigation/up';
-import type { ExpenseRecord } from '@balance/core';
+import { refundStatus, type ExpenseRecord } from '@balance/core';
 import {
   IsoDate,
   MAX_PRESET_NAME_LENGTH,
@@ -41,8 +41,7 @@ import {
 import type { PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { namesByAmount } from '../../features/expenses/view';
-import { Avatar, MoneyField, Notice, Switch } from './fields';
-import { MoreOptions } from './MoreOptions';
+import { Avatar, MoneyField, Notice } from './fields';
 import { RateSection } from './RateSection';
 import { amountMessage, payersProblem, splitProblem, titleMessage } from './messages';
 import { PaidByField } from './PaidByField';
@@ -72,13 +71,19 @@ export function AddExpense() {
   return <ExpenseForm ctx={ctx} />;
 }
 
-/** Route "/expenses/:expenseId/edit". */
+/**
+ * Route "/expenses/:expenseId/edit". A linked refund is never edited (D39): to change it, delete
+ * it and refund again, so the route shows its detail.
+ */
 export function EditExpense() {
   const { expenseId = '' } = useParams();
   const ctx = useExpenseScreenContext();
   if (ctx === null) return null;
   const record = ctx.state.expenses[expenseId];
   if (record === undefined || record.deleted) return <NotFound />;
+  if (record.data.refund_of !== undefined) {
+    return <Navigate to={`/expenses/${record.id}`} replace />;
+  }
   return <ExpenseForm key={record.id} ctx={ctx} expense={record} />;
 }
 
@@ -190,6 +195,8 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     [draft, currency, groupMemberIds],
   );
   const today = dateInZone(ctx.timeZone);
+  // What linked refunds gave back (D39): an edit must still cover it (I29).
+  const refundedSoFar = expense ? (refundStatus(state, expense.id)?.refunded ?? 0) : 0;
   // A saved rate stays while the date and the currency stay the same.
   const kept = useMemo<KeptRate | undefined>(
     () =>
@@ -568,15 +575,16 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
         />
 
-        <MoreOptions active={draft.refund} summary={f.optionsOn(draft.refund)}>
-          <Switch
-            label={f.refund}
-            hint={f.refundHint}
-            hintWhen="focus"
-            checked={draft.refund}
-            onChange={(refund) => patch({ refund })}
-          />
-        </MoreOptions>
+        {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
+            changed here. New refunds start from Refund on a saved expense. */}
+        {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
+        {refundedSoFar > 0 ? (
+          <Notice role="status">
+            {t.refunds.formHasRefunds(
+              formatAmount(refundedSoFar, expense?.data.currency ?? currency),
+            )}
+          </Notice>
+        ) : null}
 
         <CategoryPicker
           legend={f.category}

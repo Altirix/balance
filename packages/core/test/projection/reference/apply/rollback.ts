@@ -10,7 +10,7 @@ import type {
 } from '../state';
 import { checkParent } from './category';
 import { current } from './common';
-import { checkExpense } from './expense';
+import { checkExpense, checkRefundRules } from './expense';
 
 /** The `entity.rolled_back` event. */
 export type EntityRollbackEvent = AppliedEventOf<'entity.rolled_back'>;
@@ -40,6 +40,8 @@ export function applyEntityRollback(
   if (event.entity_type === 'expense') {
     // History is keyed by entity ID, so the target record is an expense record here.
     checkExpense(state, (restored as ExpenseRecord).data, event);
+    const prev = current(state, 'expense', event);
+    checkRefundRules(state, restored as ExpenseRecord, prev, event);
   }
   if (event.entity_type === 'category') {
     checkParent(state, event.entity_id, (restored as CategoryRecord).data, event);

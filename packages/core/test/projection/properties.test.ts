@@ -7,7 +7,9 @@ import {
   emptyState,
   project,
   recordContent,
+  refundLinkViolations,
   validateStateInvariants,
+  type ExpenseRecord,
   type ProjectionState,
 } from '../../src/index';
 import { fcParams } from '../support/fc-config';
@@ -78,6 +80,15 @@ describe('projection properties', () => {
         const target = targets[pickVersion % targets.length];
         if (target === undefined) return;
         const eventId = target.record.lastEventId;
+        // A version that breaks the refund rules now (I29) cannot be restored. This includes a
+        // refund whose original an import rollback deleted, even with no change of content.
+        const now0 = log.state.expenses[id];
+        if (
+          now0 !== undefined &&
+          refundLinkViolations(log.state, target.record as ExpenseRecord, now0).length > 0
+        ) {
+          return;
+        }
         const before = log.state.history[id]?.at(-1)?.record.version ?? 0;
         log.add(id, rollbackBody(type, eventId));
         // Truncate the log right after the target is visible. A batch event shows at its commit.
