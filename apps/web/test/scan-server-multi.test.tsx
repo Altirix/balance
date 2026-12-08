@@ -131,7 +131,7 @@ describe('words for each provider, before anything is sent', () => {
     await chooseServer();
     const text = screen.getByTestId('scan-privacy').textContent ?? '';
     expect(text).toBe(s.capture.modeServerHintHosted);
-    expect(text).toMatch(/uploaded to this server/);
+    expect(text).toMatch(/Uploaded to this server/);
     expect(text).toMatch(/Anthropic's Claude API/);
     // The statement says what happens, once: no reassurance, and not repeated in the choice.
     expect(text).not.toMatch(/personal details|does not keep/);
@@ -145,7 +145,7 @@ describe('words for each provider, before anything is sent', () => {
     renderScan();
     await chooseServer();
     expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeServerHint);
-    expect(screen.getAllByText(/uploaded to this server/)).toHaveLength(1);
+    expect(screen.getAllByText(/Uploaded to this server/)).toHaveLength(1);
     expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
 

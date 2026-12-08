@@ -75,7 +75,7 @@ test('several photos go to the server in one multipart request, with the hosted 
   await a.page.getByRole('radio', { name: 'External LLM' }).check();
   const privacy = a.page.getByTestId('scan-privacy');
   await expect(privacy).toContainText("Anthropic's Claude API");
-  await expect(privacy).toContainText('uploaded to this server');
+  await expect(privacy).toContainText('Uploaded to this server');
   await expect(privacy).not.toContainText('card number');
   await expect(a.page.getByTestId('scan-stitch-tip')).toContainText('up to 4 photos');
   await expect(a.page.getByTestId('scan-file-input')).toHaveAttribute('multiple', '');
