@@ -718,13 +718,6 @@ select.input {
   width: 8.5rem;
 }
 
-.payer-row__share {
-  display: flex;
-  align-items: center;
-  min-height: var(--size-touch);
-  font-variant-numeric: tabular-nums;
-}
-
 .payer-row .payer-remove {
   grid-column: 3;
 }
@@ -735,12 +728,6 @@ select.input {
   border-color: var(--color-border);
   background-color: var(--color-bg);
   color: var(--color-text-muted);
-}
-
-.paid-by .payers {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-1);
 }
 
 /* Split editor actions: one group. Save as preset is a secondary line, then Cancel and Apply. */
