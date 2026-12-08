@@ -299,7 +299,9 @@ function AssignScreen(props: {
 
       <div className="assign-bar">
         <span className="assign-bar__left" data-testid="assign-left">
-          {unassignedCount === 0 ? s.allAssigned : s.leftCount(unassignedCount)}
+          {unassignedCount === 0
+            ? s.progress(lines.length, lines.length)
+            : `${s.progress(lines.length - unassignedCount, lines.length)}. ${t.expenses.common.toGo(String(unassignedCount))}`}
         </span>
         <button
           type="button"

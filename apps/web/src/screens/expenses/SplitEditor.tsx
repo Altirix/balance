@@ -3,6 +3,7 @@ import { SPLIT_METHODS, type PresetSplit, type SplitMethod } from '@balance/sche
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
+import { formatScaled } from '../../features/expenses/money-input';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
 import {
   evaluateSplit,
@@ -133,17 +134,43 @@ export function SplitEditor(props: SplitEditorProps) {
       ? props.payerName
       : s.context(formatAmount(total, currency), props.payerName);
 
+  // The progress line: "£60.00 of £60.00 split", "£40.00 of £60.00 split. £20.00 to go."
+  const progressLine = (): string | null => {
+    const { kind, unit, gap } = evaluation.balance;
+    if (idle || isItem || kind === 'pending') return null;
+    const common = t.expenses.common;
+    const tail = (diff: string, line: string) =>
+      kind === 'short'
+        ? `${line}. ${common.toGo(diff)}`
+        : kind === 'over'
+          ? `${line}. ${common.tooMuch(diff)}`
+          : line;
+    if (unit === 'percent') {
+      const done = kind === 'short' ? 10000 - gap : kind === 'over' ? 10000 + gap : 10000;
+      return tail(`${formatScaled(gap, 2)}%`, s.progressPercent(formatScaled(done, 2)));
+    }
+    if (unit !== 'money' || total === null) return null;
+    const whole = Math.abs(total);
+    const done = kind === 'short' ? whole - gap : kind === 'over' ? whole + gap : whole;
+    return tail(
+      formatAmount(gap, currency),
+      s.progressMoney(formatAmount(done, currency), formatAmount(whole, currency)),
+    );
+  };
+  const line = progressLine();
+  const gapKind = evaluation.balance.kind === 'short' || evaluation.balance.kind === 'over';
   const statusText = idle
     ? s.itemStart
-    : (problem ??
-      (evaluation.balance.unit === 'percent'
-        ? s.balancedPercent
-        : evaluation.method === 'exact' && total !== null
-          ? s.balancedExact(formatAmount(total, currency))
-          : evaluation.method === 'equal'
-            ? s.balancedEqual(draft.included.length)
-            : evaluation.method === 'item' && evaluation.receiptTotal !== null
-              ? t.expenses.items.receiptBalanced
+    : gapKind && line !== null
+      ? line
+      : (problem ??
+        line ??
+        (evaluation.method === 'equal'
+          ? s.balancedEqual(draft.included.length)
+          : evaluation.method === 'item' && evaluation.receiptTotal !== null
+            ? t.expenses.items.receiptBalanced
+            : evaluation.balance.unit === 'percent'
+              ? s.balancedPercent
               : s.balancedWeight));
   const balanced = problem === null && !idle;
 
@@ -308,10 +335,7 @@ export function SplitEditor(props: SplitEditorProps) {
           <span className="totals-bar__icon" aria-hidden="true">
             {idle ? 'i' : balanced ? '✓' : '!'}
           </span>
-          <span>
-            {balanced ? `${s.balanced}. ` : ''}
-            {statusText}
-          </span>
+          <span>{statusText}</span>
         </div>
 
         <div className="split-actions__main">
