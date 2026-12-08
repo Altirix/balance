@@ -198,7 +198,9 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
             label: m === 'percent' ? t.presets.methodPercent : t.presets.methodWeight,
           }))}
           value={method}
-          onChange={(m) => setSplit(selectMethod({ ...split, method: m }, m, { total: null, currency }))}
+          onChange={(m) =>
+            setSplit(selectMethod({ ...split, method: m }, m, { total: null, currency }))
+          }
         />
 
         <h2>{f.membersHeading}</h2>

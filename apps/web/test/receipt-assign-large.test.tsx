@@ -124,13 +124,17 @@ describe('assign screen with twelve members and 56 lines', () => {
     renderAssign(g.expenseId);
     const list = await screen.findByRole('list', { name: s.itemsLabel });
     expect(within(list).getAllByRole('listitem')).toHaveLength(56);
-    expect(screen.getByTestId('assign-left')).toHaveTextContent(/^0 of 56 items assigned\. 56 to go\.$/);
+    expect(screen.getByTestId('assign-left')).toHaveTextContent(
+      /^0 of 56 items assigned\. 56 to go\.$/,
+    );
   });
 
   it('"Split the rest" in the bar gives every open line to every member', async () => {
     const g = await seedLines(12);
     renderAssign(g.expenseId);
-    expect(await screen.findByTestId('assign-left')).toHaveTextContent('0 of 12 items assigned. 12 to go.');
+    expect(await screen.findByTestId('assign-left')).toHaveTextContent(
+      '0 of 12 items assigned. 12 to go.',
+    );
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
     expect(screen.getByTestId('assign-left')).toHaveTextContent(/^12 of 12 items assigned$/);
     expect(screen.getByRole('button', { name: s.splitRest })).toBeDisabled();

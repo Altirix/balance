@@ -114,7 +114,7 @@ In the expense form, tap **"Edit"** next to **Split**. Pick a method at the top,
 | **Weight** | Some people count more, such as a couple as 2 | A number for each person. A weight of 2 pays twice as much as 1. |
 | **Item** | Each person had different things | The items and prices, then who had each item. See [Say who had what](#6-say-who-had-what). |
 
-The line at the bottom shows if the split adds up. It says, for example, "Total is 2.00 short. Add 2.00 to a member."
+The line at the bottom shows if the split adds up. It says, for example, "£46.00 of £48.00 split. £2.00 to go."
 
 Cents that do not divide evenly go to some members, so the shares always add up to the total.
 
@@ -131,7 +131,7 @@ Next time, pick it under **Preset** in the expense form. To change or delete pre
 
 **Who paid.** Under **Paid by**, the first field shows who paid. To change it, pick another name in that field.
 
-**Several people paid.** Under the payer there is an empty, greyed field, **"Add a person"**. Pick a name there to add them as a payer; a new empty field appears for the next one. Choose **"Exact amounts"** to enter what each one paid next to their name, or **"Paid equally"**. If something is left, tap **"Share the rest equally"**. To take someone off, tap the **x** next to them. With one payer left, the expense is back to one payer who paid it all.
+**Several people paid.** Under the payer there is an empty, greyed field, **"Add a person"**. Pick a name there to add them as a payer; a new empty field appears for the next one. The total is shared equally between the payers. If someone paid a different amount, type it in their amount field: the others share the rest. To share equally again, clear the amount. To take someone off, tap the **x** next to them. With one payer left, the expense is back to one payer who paid it all. The line under the payers says how much is paid, for example "£40.00 of £60.00 paid. £20.00 to go."
 
 **Money back.** Open **"More options"** and turn on **"Refund"** for a refund or a return. The amount then counts as negative.
 
