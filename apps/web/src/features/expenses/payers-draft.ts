@@ -183,6 +183,23 @@ export function leadPayer(lines: readonly { member_id: string; amount: number }[
   return best?.member_id ?? null;
 }
 
+/** True when the lines are exactly core's equal share of the total between their members. */
+function isEqualShare(lines: readonly { member_id: string; amount: number }[], total: number) {
+  const ids = lines.map((l) => l.member_id);
+  try {
+    const shares = splitAmongPayers(
+      total,
+      ids.map((id) => MemberId.parse(id)),
+      { memberIds: ids },
+    );
+    return shares.every(
+      (share) => lines.find((l) => l.member_id === share.member_id)?.amount === share.amount,
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The payers of a saved expense. Lines that are core's equal share of the total open unpinned,
  * so they share again when the total or the payers change; any other lines open all pinned.
@@ -193,19 +210,7 @@ export function payersFromLines(
   currency: string,
 ): PayersDraft {
   const ids = lines.map((l) => l.member_id);
-  let equal = false;
-  try {
-    const shares = splitAmongPayers(
-      total,
-      ids.map((id) => MemberId.parse(id)),
-      { memberIds: ids },
-    );
-    equal = shares.every(
-      (share) => lines.find((l) => l.member_id === share.member_id)?.amount === share.amount,
-    );
-  } catch {
-    equal = false;
-  }
+  const equal = isEqualShare(lines, total);
   return {
     several: true,
     included: ids,
