@@ -659,7 +659,6 @@ Every state has a text label. Colour is never the only signal.
 | App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
 | Landing | The mark on its tile, then one heading: "Split bills with friends". Then one line on what the app does, "Scan a receipt, split the bill, and settle the tab.", and five checked points: No account, No email, No ads, No tracking, Works offline. |
 | Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. With the demo on, "Try the demo" follows (D36). "Have a group link?" closes the page. |
-| Ready offline | After the first load the app says "Ready to use offline." On entry screens this is a small toast at the foot of the content column. It does not move the page and closes with one tap. |
 | Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
 
 ### Back
