@@ -581,7 +581,6 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         <CategoryPicker
           legend={f.category}
           name="expense-category"
-          memberId={ctx.memberId}
           state={state}
           value={draft.categoryId}
           onChange={(categoryId) => patch({ categoryId })}

@@ -531,9 +531,9 @@ describe('the review screen', () => {
     );
     await openReview();
     await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
-    expect(await screen.findByRole('radio', { name: 'Surf lessons' })).toBeVisible();
-    expect(screen.getByRole('radio', { name: 'Food' })).toBeVisible();
-    await userEvent.click(screen.getByRole('radio', { name: 'Surf lessons' }));
+    expect(await screen.findByRole('option', { name: 'Surf lessons' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Food' })).toBeVisible();
+    await userEvent.click(screen.getByRole('option', { name: 'Surf lessons' }));
     expect(screen.getByRole('button', { name: 'Category: Surf lessons, change' })).toBeVisible();
   });
 
@@ -662,7 +662,7 @@ describe('the review screen', () => {
     await user.type(screen.getByLabelText(r.description), 'Cafe');
     await user.selectOptions(screen.getByLabelText(r.paidBy), world.ben);
     await user.click(screen.getByRole('button', { name: /^Category: .*, change$/ }));
-    await user.click(screen.getByRole('radio', { name: /Food/ }));
+    await user.click(screen.getByRole('option', { name: /Food/ }));
     await user.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() =>
       expect(router.state.location.pathname).toMatch(/^\/group\/expenses\/.+\/assign$/),

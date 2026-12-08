@@ -1,31 +1,40 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { categoryParentId, type ProjectionState } from '@balance/core';
 import {
-  allCategoryOptions,
+  Fragment,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
+import { createPortal } from 'react-dom';
+import type { ProjectionState } from '@balance/core';
+import {
   categoryOptions,
-  quickCategoryIds,
   subcategoryOptions,
   type CategoryOption,
 } from '../features/categories/view';
 import { t } from '../i18n';
-import { SubcategoryRow } from './SubcategoryRow';
-
-/** Search field shows from this many choices on. */
-const SEARCH_FROM = 12;
-/** Quick picks kept in the row; the style hides the last one on a narrow phone. */
-const QUICK_COUNT = 4;
+import { CloseIcon } from './icons';
+import { useModal } from './useModal';
+import '../styles/category-picker.css';
 
 interface CategoryPickerProps {
   /** Label of the field ("Category"). */
   legend: string;
   /** Field name, unique on the page. It names the field's elements for tests and autofill. */
   name: string;
-  state: Pick<ProjectionState, 'categories' | 'expenses'>;
-  /** Member whose recent categories become the quick picks. */
-  memberId: string;
+  state: Pick<ProjectionState, 'categories'>;
   /** Stored `category_id` that is chosen now. */
   value: string;
   onChange: (categoryId: string) => void;
+}
+
+/** A top-level category and the sub-categories shown under it. */
+interface CategoryGroup {
+  top: CategoryOption;
+  subs: readonly CategoryOption[];
 }
 
 function labelOf(c: CategoryOption): string {
@@ -33,255 +42,261 @@ function labelOf(c: CategoryOption): string {
 }
 
 /**
- * Compact category field (F15-A1, F15-A2). Collapsed it is one row: the label, the chosen
- * top-level category as a button, and a few quick picks (the member's recent categories). The
- * button opens an inline panel with the top-level categories in a grid: the defaults, then the
- * custom ones; a search also finds sub-categories. When the chosen category has sub-categories, a
- * second row offers them, "None" first (D37): one category per expense, never several. An archived
- * custom category shows only when the form opened with it, marked as archived.
+ * Category field (F15-A1, F15-A2, D37): one line with the label and the chosen category, "Utilities
+ * › Electricity" for a sub-category. It opens a sheet with every category in one list, each
+ * sub-category under its parent, and a search at the top. One tap picks and closes the sheet. An
+ * expense has one category, a top-level one or a sub-category, never several. An archived custom
+ * category shows only when the form opened with it, marked as archived.
  */
-export function CategoryPicker({
-  legend,
-  name,
-  state,
-  memberId,
-  value,
-  onChange,
-}: CategoryPickerProps) {
+export function CategoryPicker({ legend, name, state, value, onChange }: CategoryPickerProps) {
   const p = t.categories.picker;
   // An archived category stays a choice for the record that had it when the form opened.
   const [initial] = useState(value);
-  const options = useMemo(() => categoryOptions(state, initial), [state, initial]);
-  const every = useMemo(() => allCategoryOptions(state, initial), [state, initial]);
-  const quickIds = useMemo(
-    () => quickCategoryIds(state, memberId, every, QUICK_COUNT + 1),
-    [state, memberId, every],
+  const groups = useMemo<CategoryGroup[]>(
+    () =>
+      categoryOptions(state, initial).map((top) => ({
+        top,
+        subs: subcategoryOptions(state, top.id, initial),
+      })),
+    [state, initial],
   );
-  // The top level of the chosen category: its parent, or the category itself.
-  const topId = categoryParentId(state, value) ?? value;
-  const chosen = options.find((o) => o.id === topId);
-  const subs = useMemo(() => subcategoryOptions(state, topId, initial), [state, topId, initial]);
-  const quick = quickIds
-    .filter((id) => id !== value)
-    .slice(0, QUICK_COUNT)
-    .map((id) => every.find((o) => o.id === id))
-    .filter((o): o is CategoryOption => o !== undefined);
-
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
   const labelId = useId();
-  const panelId = useId();
-  const searchable = options.length > SEARCH_FROM;
+
+  let chosen: CategoryOption | undefined;
+  let parent: CategoryOption | undefined;
+  for (const g of groups) {
+    if (g.top.id === value) chosen = g.top;
+    const sub = g.subs.find((s) => s.id === value);
+    if (sub !== undefined) {
+      chosen = sub;
+      parent = g.top;
+    }
+  }
+  const shown =
+    chosen === undefined
+      ? ''
+      : parent === undefined
+        ? labelOf(chosen)
+        : t.categories.path(labelOf(parent), labelOf(chosen));
+
+  return (
+    <div className="field cat-field" data-field={name}>
+      <span id={labelId} className="field__label">
+        {legend}
+      </span>
+      <button
+        ref={triggerRef}
+        id={name}
+        type="button"
+        className="input cat-field__button"
+        aria-label={p.trigger(legend, shown)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <span className="cat-field__icon" aria-hidden="true">
+          {chosen?.icon}
+        </span>
+        <span className="cat-field__name">{shown}</span>
+        <span className="cat-field__chevron" aria-hidden="true">
+          {'▾'}
+        </span>
+      </button>
+      {open
+        ? createPortal(
+            <CategorySheet
+              legend={legend}
+              groups={groups}
+              value={value}
+              returnRef={triggerRef}
+              onClose={() => setOpen(false)}
+              onPick={(id) => {
+                setOpen(false);
+                if (id !== value) onChange(id);
+              }}
+            />,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
+interface CategorySheetProps {
+  legend: string;
+  groups: readonly CategoryGroup[];
+  value: string;
+  returnRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onPick: (categoryId: string) => void;
+}
+
+/**
+ * The sheet of the category field: a modal dialog with a search field and one list box. Focus
+ * starts on the list, on the chosen category. Arrow keys, Home and End move, Enter or Space picks,
+ * Escape closes. A search that matches a parent shows all its sub-categories; one that matches a
+ * sub-category shows its parent too.
+ */
+function CategorySheet({ legend, groups, value, returnRef, onClose, onPick }: CategorySheetProps) {
+  const p = t.categories.picker;
+  const uid = useId();
+  const titleId = `${uid}-title`;
+  const { rootRef, keepRef, onKeyDown } = useModal<HTMLDivElement>(onClose, false, returnRef);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(value);
 
   const needle = query.trim().toLocaleLowerCase();
-  const matches = (o: CategoryOption) => labelOf(o).toLocaleLowerCase().includes(needle);
-  const shown = needle === '' ? options : options.filter(matches);
-  const defaults = shown.filter((o) => !o.custom);
-  const customs = shown.filter((o) => o.custom);
-  // A search also finds sub-categories, named with their parent.
-  const subMatches = needle === '' ? [] : every.filter((o) => o.parentId !== null && matches(o));
-  const radios = [...defaults, ...customs, ...subMatches];
-  // Roving tab stop: the chosen one when it shows, else the first.
-  const stopId = radios.some((o) => o.id === value)
-    ? value
-    : radios.some((o) => o.id === topId)
-      ? topId
-      : radios[0]?.id;
-
-  /** The name in the grid: a sub-category found by the search shows its parent too. */
-  function nameOf(o: CategoryOption): string {
-    const parent = o.parentId === null ? undefined : every.find((x) => x.id === o.parentId);
-    return parent === undefined ? labelOf(o) : t.categories.path(parent.label, labelOf(o));
+  const hits = (o: CategoryOption) => labelOf(o).toLocaleLowerCase().includes(needle);
+  const shown: CategoryGroup[] = [];
+  for (const g of groups) {
+    if (needle === '' || hits(g.top)) shown.push(g);
+    else {
+      const subs = g.subs.filter(hits);
+      if (subs.length > 0) shown.push({ top: g.top, subs });
+    }
   }
+  const flat = shown.flatMap((g) => [g.top, ...g.subs]);
+  // The active option: the one moved to, else the first that matches the search itself.
+  const activeId = flat.some((o) => o.id === active)
+    ? active
+    : (flat.find((o) => needle === '' || hits(o)) ?? flat[0])?.id;
+  const optionId = (id: string) => `${uid}-opt-${id}`;
 
-  function close(): void {
-    setOpen(false);
-    setQuery('');
-    triggerRef.current?.focus();
-  }
-
-  function pick(id: string): void {
-    onChange(id);
-    close();
-  }
-
-  // On open, bring the chosen option into view and put the focus on it.
   useEffect(() => {
-    if (!open) return;
-    panelRef.current?.scrollIntoView?.({ block: 'nearest' });
-    const target = gridRef.current?.querySelector<HTMLElement>('[tabindex="0"]');
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView?.({ block: 'nearest' });
-  }, [open]);
+    if (activeId === undefined) return;
+    document.getElementById(optionId(activeId))?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId, uid]);
 
-  function columnsOf(grid: HTMLElement): number {
-    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
-    return Math.max(1, cols);
-  }
-
-  function onGridKey(event: KeyboardEvent<HTMLDivElement>): void {
-    const radios = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]'));
-    const at = radios.indexOf(document.activeElement as HTMLElement);
-    if (at < 0) return;
-    const cols = columnsOf(event.currentTarget.querySelector<HTMLElement>('.cat-grid')!);
+  function move(event: KeyboardEvent<HTMLElement>): boolean {
+    const at = flat.findIndex((o) => o.id === activeId);
     let next: number;
     switch (event.key) {
-      case 'ArrowRight':
-        next = Math.min(radios.length - 1, at + 1);
-        break;
-      case 'ArrowLeft':
-        next = Math.max(0, at - 1);
-        break;
       case 'ArrowDown':
-        next = Math.min(radios.length - 1, at + cols);
+        next = Math.min(flat.length - 1, at + 1);
         break;
       case 'ArrowUp':
-        next = Math.max(0, at - cols);
+        next = Math.max(0, at - 1);
         break;
       case 'Home':
         next = 0;
         break;
       case 'End':
-        next = radios.length - 1;
+        next = flat.length - 1;
         break;
       default:
-        return;
+        return false;
     }
     event.preventDefault();
-    radios[next]?.focus();
+    const target = flat[next];
+    if (target !== undefined) setActive(target.id);
+    return true;
   }
 
-  function onPanelKey(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === 'Escape') {
+  function onListKey(event: KeyboardEvent<HTMLDivElement>): void {
+    if (move(event)) return;
+    if ((event.key === 'Enter' || event.key === ' ') && activeId !== undefined) {
       event.preventDefault();
-      event.stopPropagation();
-      close();
+      onPick(activeId);
     }
   }
 
-  function renderGrid(items: CategoryOption[]) {
+  function onSearchKey(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      keepRef.current?.focus();
+    } else if (event.key === 'Enter') {
+      // Never submit the form behind the sheet.
+      event.preventDefault();
+      if (activeId !== undefined) onPick(activeId);
+    }
+  }
+
+  function renderOption(o: CategoryOption, sub: boolean) {
+    const selected = o.id === value;
+    const classes = ['cat-item'];
+    if (sub) classes.push('cat-item--sub');
+    if (o.id === activeId) classes.push('cat-item--active');
     return (
-      <div className="cat-grid">
-        {items.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="radio"
-            aria-checked={c.parentId === null ? topId === c.id : value === c.id}
-            tabIndex={c.id === stopId ? 0 : -1}
-            className="cat-option"
-            data-value={c.id}
-            onClick={() => pick(c.id)}
-          >
-            <span aria-hidden="true">{c.icon}</span>
-            <span className="cat-option__name">{nameOf(c)}</span>
-          </button>
-        ))}
+      <div
+        key={o.id}
+        id={optionId(o.id)}
+        role="option"
+        aria-selected={selected}
+        className={classes.join(' ')}
+        onClick={() => onPick(o.id)}
+      >
+        <span className="cat-item__icon" aria-hidden="true">
+          {o.icon}
+        </span>
+        <span className="cat-item__name">{labelOf(o)}</span>
+        <span className="cat-item__tick" aria-hidden="true">
+          {selected ? '✓' : ''}
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="cat-picker" role="group" aria-labelledby={labelId} data-field={name}>
-      <div className="cat-row">
-        <span id={labelId} className="cat-row__label">
-          {legend}
-        </span>
-        <button
-          ref={triggerRef}
-          type="button"
-          className="cat-trigger"
-          aria-label={p.trigger(legend, chosen === undefined ? '' : labelOf(chosen))}
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => (open ? close() : setOpen(true))}
+    <div
+      className="cat-sheet-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={rootRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="cat-sheet"
+        onKeyDown={onKeyDown}
+      >
+        <div className="cat-sheet__head">
+          <h2 id={titleId} className="cat-sheet__title">
+            {legend}
+          </h2>
+          <button type="button" className="icon-button" aria-label={p.close} onClick={onClose}>
+            <CloseIcon className="icon" />
+          </button>
+        </div>
+        <input
+          type="search"
+          className="input"
+          aria-label={p.search}
+          placeholder={p.search}
+          value={query}
+          autoComplete="off"
+          enterKeyHint="search"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive('');
+          }}
+          onKeyDown={onSearchKey}
+        />
+        <div
+          ref={keepRef}
+          role="listbox"
+          tabIndex={0}
+          aria-label={p.chooser(legend)}
+          aria-activedescendant={activeId === undefined ? undefined : optionId(activeId)}
+          className="cat-list"
+          onKeyDown={onListKey}
         >
-          <span aria-hidden="true">{chosen?.icon}</span>
-          <span className="cat-trigger__name">{chosen === undefined ? '' : labelOf(chosen)}</span>
-        </button>
-        <div className="cat-quick" role="group" aria-label={p.quick}>
-          {quick.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="cat-quick__btn"
-              aria-label={nameOf(c)}
-              title={nameOf(c)}
-              onClick={() => onChange(c.id)}
-            >
-              <span aria-hidden="true">{c.icon}</span>
-            </button>
+          {shown.map((g) => (
+            <Fragment key={g.top.id}>
+              {renderOption(g.top, false)}
+              {g.subs.length > 0 ? (
+                <div role="group" aria-label={labelOf(g.top)}>
+                  {g.subs.map((s) => renderOption(s, true))}
+                </div>
+              ) : null}
+            </Fragment>
           ))}
         </div>
+        {flat.length === 0 ? <p className="cat-sheet__empty">{p.noMatch}</p> : null}
       </div>
-      {open ? (
-        <div id={panelId} ref={panelRef} className="cat-panel" onKeyDown={onPanelKey}>
-          <div className="cat-panel__bar">
-            {searchable ? (
-              <input
-                type="search"
-                className="input cat-panel__search"
-                aria-label={p.search}
-                placeholder={p.search}
-                value={query}
-                autoComplete="off"
-                enterKeyHint="search"
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.preventDefault();
-                  if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    gridRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
-                  }
-                }}
-              />
-            ) : (
-              <span className="cat-panel__spacer" />
-            )}
-            <button type="button" className="cat-panel__close" onClick={close}>
-              {p.close}
-            </button>
-          </div>
-          <div
-            ref={gridRef}
-            className="cat-panel__list"
-            role="radiogroup"
-            aria-label={p.chooser(legend)}
-            onKeyDown={onGridKey}
-          >
-            {defaults.length > 0 ? renderGrid(defaults) : null}
-            {customs.length > 0 ? (
-              <>
-                <p className="cat-panel__group" aria-hidden="true">
-                  {p.groupCustom}
-                </p>
-                {renderGrid(customs)}
-              </>
-            ) : null}
-            {subMatches.length > 0 ? (
-              <>
-                <p className="cat-panel__group" aria-hidden="true">
-                  {p.groupSub}
-                </p>
-                {renderGrid(subMatches)}
-              </>
-            ) : null}
-            {radios.length === 0 ? <p className="cat-panel__empty">{p.noMatch}</p> : null}
-          </div>
-        </div>
-      ) : null}
-      {chosen !== undefined && subs.length > 0 ? (
-        <SubcategoryRow
-          name={name}
-          parent={chosen}
-          options={subs}
-          value={value}
-          onChange={onChange}
-        />
-      ) : null}
     </div>
   );
 }

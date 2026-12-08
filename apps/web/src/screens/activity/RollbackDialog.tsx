@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { t } from '../../i18n';
 import { submitRollback, type PreparedRollback } from '../../features/activity/rollback';
 import '../../styles/activity.css';
-import { useModal } from './useModal';
+import { useModal } from '../../components/useModal';
 
 const u = t.activity.undo;
 

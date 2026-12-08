@@ -1017,7 +1017,6 @@ export function ReviewView({
           <CategoryPicker
             legend={r.category}
             name="scan-category"
-            memberId={ctx.memberId}
             state={ctx.state}
             value={state.categoryId}
             onChange={(categoryId) => set({ categoryId })}

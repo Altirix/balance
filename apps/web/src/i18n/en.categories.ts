@@ -54,17 +54,13 @@ export const categories = {
   errorIcon: (max: number) => `Use at most ${max} characters for the icon.`,
   errorFailed: 'The change was not saved. Try again.',
   archivedOption: (name: string) => `${name} (archived)`,
-  /** Compact category picker (one row, then a chooser). */
+  /** Category field and its list of categories in a sheet. */
   picker: {
+    /** Name of the field's button: "Category: Utilities › Electricity, change". */
     trigger: (legend: string, name: string) => `${legend}: ${name}, change`,
-    quick: 'Recent categories',
     chooser: (legend: string) => `${legend}: choose one`,
     close: 'Close',
     search: 'Search categories',
     noMatch: 'No category has this name.',
-    groupCustom: 'Your categories',
-    groupSub: 'Sub-categories',
-    sub: (parent: string) => `Sub-category of ${parent}`,
-    subNone: 'None',
   },
 } as const;
