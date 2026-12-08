@@ -713,70 +713,58 @@ select.input {
   }
 }
 
-/* Several payers */
-.fieldset.payers {
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.payers .fieldset__legend {
-  padding: 0 var(--space-1);
-}
-
-.split-row--payer {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) var(--size-touch);
-}
-
-.split-row--payer .payer-remove {
-  grid-column: 3;
-  align-self: start;
-}
-
-/* "Paid by": the payers as chips or rows, then the picker that adds a person. */
+/* "Paid by": one member dropdown per payer, then an empty greyed dropdown that adds a payer. */
 .paid-by {
   display: grid;
   gap: var(--space-2);
 }
 
-.paid-by .payers {
+.payer-rows {
   display: grid;
-  gap: var(--space-3);
-}
-
-.payer-chips {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.payer-chip {
-  display: inline-flex;
-  align-items: center;
+.payer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
   gap: var(--space-2);
+}
+
+.payer-row > .input {
+  grid-column: 1;
+}
+
+.payer-row__amount {
+  width: 8.5rem;
+}
+
+.payer-row__share {
+  display: flex;
+  align-items: center;
   min-height: var(--size-touch);
-  padding: 0 var(--space-3) 0 var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.split-row--payer .split-row__input {
-  grid-column: 2;
+.payer-row .payer-remove {
+  grid-column: 3;
 }
 
-.split-row--payer .split-row__share {
-  grid-column: 2;
+/* The empty field is not a payer yet: muted border and text until a person is picked. */
+.input.paid-by__add {
+  border-style: dashed;
+  border-color: var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text-muted);
 }
 
-.split-row__who--static {
-  cursor: default;
+.paid-by .payers {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
 }
 
 /* Split editor actions: one group. Save as preset is a secondary line, then Cancel and Apply. */

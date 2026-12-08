@@ -139,6 +139,8 @@ export const expenses = {
       equal: 'Paid equally',
       list: 'Payers',
       addPerson: 'Add a person',
+      addPayer: 'Add a payer',
+      payerN: (n: number) => `Payer ${n}`,
       remove: (name: string) => `Remove ${name} as payer`,
       amountLabel: (name: string) => `${name}: amount paid`,
       shareOf: (name: string, amount: string) => `${name} paid ${amount}`,
