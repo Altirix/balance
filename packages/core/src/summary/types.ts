@@ -18,9 +18,12 @@ export interface SummaryOptions {
   readonly fillEmptyMonths?: boolean;
 }
 
-/** Spending of one category. */
-export interface CategorySpend {
-  /** Seed id, custom category id, or "other". */
+/**
+ * Spending of one sub-category inside its top-level category (D37), or the remainder: expenses
+ * filed under the top-level category itself.
+ */
+export interface SubcategorySpend {
+  /** Seed id or custom category id of the sub-category. For the remainder, the parent's id. */
   readonly categoryId: string;
   readonly name: string;
   /** One emoji or short icon key. */
@@ -29,13 +32,31 @@ export interface CategorySpend {
   /** Net spending in base minor units. Refunds reduce it, so it can be negative. */
   readonly total: number;
   /**
-   * Share of the category in hundredths of a percent (10000 = 100.00%). Only categories with a
-   * positive total get a share. The shares sum to exactly 10000 when any category is positive,
-   * and to 0 otherwise.
+   * Share in hundredths of a percent (10000 = 100.00%) among the entries of the same list: the
+   * top-level categories of the summary, or the entries of one breakdown. Only entries with a
+   * positive total get a share. The shares sum to exactly 10000 when any entry is positive, and to
+   * 0 otherwise.
    */
   readonly percent: number;
   /** Number of non-deleted expenses in the category and range. */
   readonly count: number;
+  /** True for the remainder entry of a breakdown: expenses filed under the parent itself. */
+  readonly remainder: boolean;
+}
+
+/**
+ * Spending of one top-level category. The spending of its sub-categories counts in it (D37), and
+ * `subcategories` breaks it down.
+ */
+export interface CategorySpend extends Omit<SubcategorySpend, 'remainder'> {
+  /**
+   * The breakdown by sub-category, when a sub-category of this category has expenses in the range:
+   * one entry for each such sub-category, largest total first (ties: id order), then the
+   * remainder, when expenses are filed under this category itself. The totals and counts sum to
+   * those of the category. `percent` is the share within this category, on the same rule as the
+   * category shares. Empty when no sub-category has expenses in the range.
+   */
+  readonly subcategories: readonly SubcategorySpend[];
 }
 
 /** What one member paid and owes in a range. */
@@ -62,7 +83,7 @@ export interface Summary {
   readonly total: number;
   /** Number of non-deleted expenses in the range. */
   readonly count: number;
-  /** Largest total first. Ties: category id order. */
+  /** Top-level categories, largest total first. Ties: category id order. */
   readonly byCategory: readonly CategorySpend[];
   /** Member ID order (G5). */
   readonly byMember: readonly MemberSpend[];

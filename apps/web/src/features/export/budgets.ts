@@ -1,6 +1,6 @@
 import { budgetReport, summarize, type ProjectionState, type SummaryRange } from '@balance/core';
 import { wholeMonthOf } from '../budget/month';
-import { t } from '../../i18n';
+import { budgetLineName } from '../budget/name';
 
 /** One budget with the spending of the chosen period. Integer minor units of the group currency. */
 export interface BudgetRow {
@@ -36,7 +36,7 @@ export function budgetRows(state: ProjectionState, range: SummaryRange): BudgetR
   return {
     month,
     rows: lines.map((line) => ({
-      name: line.categoryId === null ? t.budget.groupName : line.name,
+      name: budgetLineName(line),
       amount: line.amount,
       spent: month === null ? null : Math.max(0, line.spent),
       remaining: month === null ? null : line.remaining,

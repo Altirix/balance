@@ -1,9 +1,11 @@
 import {
+  categoryParentId,
   isOpenReceipt,
   resolveCategory,
   type ExpenseRecord,
   type ProjectionState,
 } from '@balance/core';
+import { t } from '../../i18n';
 import { memberName } from './members';
 
 export interface ExpenseRow {
@@ -26,6 +28,8 @@ export interface ExpenseRow {
   payerIds: string[];
   /** The stored category ID. */
   categoryId: string;
+  /** Stored ID of the parent when the category is a sub-category (D37), else null. */
+  categoryParentId: string | null;
   /** The share of the given member, or null when that member is not in the split. */
   yourShare: number | null;
   /** Icon and name of the category. */
@@ -80,6 +84,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
       .sort((a, b) => Math.abs(b.p.amount) - Math.abs(a.p.amount) || a.index - b.index)
       .map(({ p }) => p.member_id),
     categoryId: data.category_id,
+    categoryParentId: categoryParentId(state, data.category_id),
     category: categoryDisplay(state, data.category_id),
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,
@@ -107,14 +112,30 @@ export function listExpenseRows(state: ProjectionState, memberId: string): Expen
 /** Icon and name of a stored category ID. Unknown IDs show as "Other". */
 export interface CategoryDisplay {
   icon: string;
+  /** The name; for a sub-category, its parent and its name ("Utilities › Water", D37). */
   label: string;
+  /** Name of the top-level category: the parent of a sub-category, else the category itself. */
+  topLabel: string;
+  /** Name of the sub-category, or '' for a top-level category. */
+  subLabel: string;
 }
 
 /**
  * Icon and name for a stored category ID: a default category, a custom one, or "Other". Core
- * `resolveCategory`, the same rule as the summary and the budgets.
+ * `resolveCategory`, the same rule as the summary and the budgets. The icon is the category's own.
  */
-export function categoryDisplay(state: ProjectionState, id: string): CategoryDisplay {
+export function categoryDisplay(
+  state: Pick<ProjectionState, 'categories'>,
+  id: string,
+): CategoryDisplay {
   const info = resolveCategory(state, id);
-  return { icon: info.icon, label: info.name };
+  if (info.parent === null) {
+    return { icon: info.icon, label: info.name, topLabel: info.name, subLabel: '' };
+  }
+  return {
+    icon: info.icon,
+    label: t.categories.path(info.parent.name, info.name),
+    topLabel: info.parent.name,
+    subLabel: info.name,
+  };
 }

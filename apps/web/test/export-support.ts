@@ -9,7 +9,13 @@ import {
   stampEvent,
   type ProjectionState,
 } from '@balance/core';
-import { ClientEvent, DEFAULT_CATEGORIES, newId, type StoredEvent } from '@balance/schema';
+import {
+  categoryById,
+  ClientEvent,
+  DEFAULT_CATEGORIES,
+  newId,
+  type StoredEvent,
+} from '@balance/schema';
 import { setActiveGroupId } from '../src/db/identity';
 import { saveGroup } from '../src/group/local';
 import { TOKEN } from './helpers';
@@ -545,4 +551,36 @@ export function budgetLog(): { log: LogMaker; ana: string } {
     amount: 5000,
   });
   return { log, ana };
+}
+
+/**
+ * A group with sub-categories (D37): Utilities › Water (default), Utilities › Bins (custom, under a
+ * default parent), Pets (custom) › Vet (custom), and one expense in each, plus one filed under
+ * Utilities itself.
+ */
+export function subcategoryLog() {
+  const log = new LogMaker();
+  log.group('Subs flat');
+  const ana = log.member('Ana');
+  const utilities = categoryById('utilities').entityId;
+  const water = categoryById('water').entityId;
+  const bins = newId();
+  const pets = newId();
+  const vet = newId();
+  log.add(bins, 'category.created', 'category', { name: 'Bins', icon: '🗑️', parent_id: utilities });
+  log.add(pets, 'category.created', 'category', { name: 'Pets', icon: '🐶' });
+  log.add(vet, 'category.created', 'category', { name: 'Vet', icon: '🩺', parent_id: pets });
+  const spend = (title: string, amount: number, categoryId: string) =>
+    log.expense({
+      title,
+      amount,
+      payers: { [ana]: amount },
+      shares: { [ana]: amount },
+      categoryId,
+    });
+  spend('Water bill', 3000, water);
+  spend('Bin fee', 500, bins);
+  spend('Jabs', 4000, vet);
+  spend('Meter reading', 200, utilities);
+  return { log, ana, ids: { utilities, water, bins, pets, vet } };
 }

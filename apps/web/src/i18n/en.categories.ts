@@ -3,9 +3,12 @@ export const categories = {
   title: 'Categories',
   moreLink: 'Categories',
   loading: 'Loading categories.',
-  intro: 'Add your own categories. They show in the expense form and in the summaries.',
+  intro:
+    'Add your own categories and sub-categories. They show in the expense form and in the summaries.',
   defaultsHeading: 'Default categories',
-  defaultsHint: 'Every group has these. They cannot be changed.',
+  defaultsHint:
+    'Every group has these. They cannot be changed, but you can add your own sub-categories to them.',
+  defaultsList: 'Default categories',
   customHeading: 'Your categories',
   customList: 'Custom categories of this group',
   customEmpty: 'No custom categories yet.',
@@ -14,6 +17,16 @@ export const categories = {
   archivedHint: 'Old expenses keep an archived category. New expenses cannot use it.',
   add: 'Add category',
   addHeading: 'New category',
+  addSub: 'Add a sub-category',
+  addSubTo: (parent: string) => `Add a sub-category to ${parent}`,
+  addSubHeading: (parent: string) => `New sub-category of ${parent}`,
+  subList: (parent: string) => `Sub-categories of ${parent}`,
+  parent: 'Parent category',
+  parentNone: 'None: a top-level category',
+  parentHint: 'A sub-category counts in its parent in the summaries and budgets. One level only.',
+  parentLocked: 'This category has sub-categories, so it stays a top-level category.',
+  /** A sub-category with its parent, for lists, the activity log, and budgets (D37). */
+  path: (parent: string, name: string) => `${parent} › ${name}`,
   editHeading: (name: string) => `Edit ${name}`,
   name: 'Name',
   nameHint: 'For example: Pets',
@@ -27,6 +40,8 @@ export const categories = {
   archiveShort: 'Archive',
   confirmArchive: (name: string) =>
     `Archive ${name}? Old expenses keep it, but it leaves the category list.`,
+  confirmArchiveParent: (name: string) =>
+    `Archive ${name}? Old expenses keep it, but it and its sub-categories leave the category list.`,
   confirmYes: 'Archive category',
   confirmNo: 'Keep it',
   added: (name: string) => `The category ${name} was added.`,
@@ -48,5 +63,8 @@ export const categories = {
     search: 'Search categories',
     noMatch: 'No category has this name.',
     groupCustom: 'Your categories',
+    groupSub: 'Sub-categories',
+    sub: (parent: string) => `Sub-category of ${parent}`,
+    subNone: 'None',
   },
 } as const;

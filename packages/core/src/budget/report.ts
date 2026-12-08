@@ -1,6 +1,6 @@
 import { resolveCategory } from '../summary/category';
 import { PERCENT_TOTAL } from '../summary/constants';
-import type { Summary } from '../summary/types';
+import type { CategorySpend, Summary } from '../summary/types';
 import type { BudgetRecord, ProjectionState } from '../projection/state';
 
 /** Spending of one month against one budget. Integers in minor units of the base currency. */
@@ -27,12 +27,35 @@ export interface BudgetLine extends BudgetProgress {
   /** Category name and icon. Empty for the group budget. */
   readonly name: string;
   readonly icon: string;
+  /** Name of the parent of a sub-category (D37). Empty for a top-level category and the group. */
+  readonly parentName: string;
 }
 
-/** Budgets of one month: the group budget, then category budgets by name. */
+/**
+ * Budgets of one month: the group budget, then category budgets by name, each sub-category right
+ * after its parent's name (D37).
+ */
 export interface BudgetReport {
   readonly group: BudgetLine | null;
   readonly categories: readonly BudgetLine[];
+}
+
+/**
+ * Spending of the month in a category scope (D37): a top-level category with its sub-categories,
+ * or one sub-category only. The remainder of a breakdown is never a sub-category.
+ */
+export function scopeSpent(
+  state: Pick<ProjectionState, 'categories'>,
+  byCategory: readonly CategorySpend[],
+  scope: string,
+): number {
+  const info = resolveCategory(state, scope);
+  if (info.parent === null) {
+    return byCategory.find((c) => c.categoryId === info.categoryId)?.total ?? 0;
+  }
+  const top = byCategory.find((c) => c.categoryId === info.parent?.categoryId);
+  const sub = top?.subcategories.find((c) => !c.remainder && c.categoryId === info.categoryId);
+  return sub?.total ?? 0;
 }
 
 /** Largest `percent` of a budget line: 100 times the budget. Keeps the value a safe integer. */
@@ -58,7 +81,8 @@ export function liveBudgets(state: Pick<ProjectionState, 'budgets'>): BudgetReco
  * Spending against the budgets (F15-A4). `month` is the `summarize` result for one calendar
  * month. A budget applies to every month, so the same amounts serve any month. A category budget
  * compares with the category total of the summary, so open receipts and deleted expenses are left
- * out in the same way.
+ * out in the same way. A budget on a top-level category covers its sub-categories; a budget on a
+ * sub-category covers only it (D37).
  */
 export function budgetReport(
   state: Pick<ProjectionState, 'budgets' | 'categories'>,
@@ -75,20 +99,29 @@ export function budgetReport(
         categoryId: null,
         name: '',
         icon: '',
+        parentName: '',
       };
       continue;
     }
     // The same resolver as the summary, so the budget and the spending never disagree.
     const info = resolveCategory(state, scope);
-    const spent = month.byCategory.find((c) => c.categoryId === info.categoryId)?.total ?? 0;
+    const spent = scopeSpent(state, month.byCategory, scope);
     categories.push({
       ...budgetProgress(budget.data.amount, spent),
       budgetId: budget.id,
       categoryId: scope,
       name: info.name,
       icon: info.icon,
+      parentName: info.parent?.name ?? '',
     });
   }
-  categories.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  // By the top-level name, then the parent itself before its sub-categories, then by name.
+  const key = (l: BudgetLine): [string, string] =>
+    l.parentName === '' ? [l.name, ''] : [l.parentName, l.name];
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  categories.sort((a, b) => {
+    const [x, y] = [key(a), key(b)];
+    return order(x[0], y[0]) || order(x[1], y[1]);
+  });
   return { group, categories };
 }

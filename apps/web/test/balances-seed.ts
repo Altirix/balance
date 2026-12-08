@@ -27,8 +27,8 @@ export interface SeedOptions {
   names: readonly string[];
   /** Name of the member this device is. Default: the first. */
   me?: string;
-  /** Custom categories to create before the expenses. */
-  categories?: readonly { id: string; name: string; icon: string }[];
+  /** Custom categories to create before the expenses; `parentId` makes a sub-category (D37). */
+  categories?: readonly { id: string; name: string; icon: string; parentId?: string }[];
   expenses?: readonly SeedExpense[];
   settlements?: readonly SeedSettlement[];
   /** Payment handles by member name, saved with `member.updated`. */
@@ -108,7 +108,11 @@ export async function seedBalancesGroup(options: SeedOptions): Promise<Seeded> {
         ...envelope(built.groupId, author, c.id),
         type: 'category.created',
         entity_type: 'category',
-        payload: { name: c.name, icon: c.icon },
+        payload: {
+          name: c.name,
+          icon: c.icon,
+          ...(c.parentId === undefined ? {} : { parent_id: c.parentId }),
+        },
       }),
     );
   }
