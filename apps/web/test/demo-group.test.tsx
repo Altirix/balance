@@ -128,6 +128,14 @@ describe('inside the demo group (D36)', () => {
     expect(screen.queryByRole('heading', { name: en.groupDelete.section.title })).toBeNull();
   });
 
+  it('the photo row has no add tile, and says why in its place', async () => {
+    stub({});
+    await seedGroup({ demo: DEMO });
+    renderAt('/group/add');
+    expect(await screen.findByText(d.refused.photos)).toBeVisible();
+    expect(screen.queryByRole('button', { name: en.attachments.section.add })).toBeNull();
+  });
+
   it('the import screen says why it does not run', async () => {
     stub({});
     await seedGroup({ demo: DEMO });

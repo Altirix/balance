@@ -242,7 +242,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const [readings, setReadings] = useState<Readings>(noReadings);
   const [session, setSession] = useState<CompareSession | null>(null);
   const [compareNotes, setCompareNotes] = useState<string[]>([]);
-  // "Read both ways and compare" on the capture screen. Off by default.
+  // Both readers on at the capture screen: read both ways and compare. Off by default.
   const [both, setBoth] = useState(false);
   const bothRef = useRef(false);
   // What waits for the tap on the consent step.
@@ -541,7 +541,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   /** The photos of the receipt that are in memory now. Empty after a reload. */
   const filesNow = (): File[] => photosInMemory(list.photos, photo);
 
-  /** After "Read both ways" read on the device: ask before the photos go to the server. */
+  /** After both readers were on and the device read: ask before the photos go to the server. */
   const askToSend = (files: File[], reading: Reading) => {
     if (!bothRef.current) return;
     bothRef.current = false;
@@ -888,7 +888,6 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         share={phase.share}
         photo={phase.photo}
         photos={phase.photos ?? 1}
-        provider={limits?.provider}
         onCancel={onCancel}
       />
     );

@@ -159,7 +159,7 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
     if (
       !isRecord(payers) ||
       typeof payers.several !== 'boolean' ||
-      (payers.entry !== 'exact' && payers.entry !== 'equal') ||
+      (payers.entry !== undefined && payers.entry !== 'exact' && payers.entry !== 'equal') ||
       !Array.isArray(payers.included) ||
       !payers.included.every(isText) ||
       !isRecord(payers.amounts) ||
@@ -223,9 +223,9 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
       payerId: s.payerId,
       payers: {
         several: payers.several,
-        entry: payers.entry,
         included: payers.included as string[],
-        amounts: payers.amounts as Record<string, string>,
+        // A draft kept when "Paid equally" was a choice has no typed amounts in that mode.
+        amounts: payers.entry === 'equal' ? {} : (payers.amounts as Record<string, string>),
       },
     };
   } catch {

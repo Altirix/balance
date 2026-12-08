@@ -26,7 +26,7 @@ flowchart TD
   A -->|"Scan receipt"| IC
   A -->|"Choose preset"| P["Presets"]
   H --> ED["Expense detail"]
-  ED -->|"Edit"| A
+  ED -->|"Edit expense"| A
   ED -->|"History"| AL["Activity log"]
   H --> SU["Settle up"]
   H --> AL
@@ -168,12 +168,14 @@ Each method has one input and one check. Rounding uses the largest remainder met
 | 1 | Amount | Large number field. Numeric keypad. |
 | 2 | Currency | Opens the currency list (flow d). |
 | 3 | Description | Short text. |
-| 4 | Paid by and date | Default: you and today. The row "More options" holds Refund and "Several people paid". It opens by itself when one of them is on. |
+| 4 | Date and Paid by | Default: today and you. "Paid by" is a short list of payer fields, each a member dropdown. To change who paid, pick another name in the first field. After the payers there is always one empty, greyed field, "Add a person": picking a member there adds them as a payer, and a new empty field follows while members are left. A dropdown never offers a member who already pays in another field. With two or more payers each has an x ("Remove Ana as payer") and an amount. The total starts shared equally between the payers, with the app's rounding for equal parts, and shares again when a payer is added or removed or the total changes. Typing an amount pins that payer to it; the payers who are not pinned share what is left, live. Clearing an amount unpins it. A pinned field looks like the others. One line says the progress: "£60.00 of £60.00 paid", "£40.00 of £60.00 paid. £20.00 to go." or "£70.00 of £60.00 paid. £10.00 too much."; Save waits until it adds up. With nobody pinned the payers are saved as equal parts, otherwise as the amounts shown. A saved expense with equal parts opens unpinned; any other opens with every amount pinned. Removing down to one gives the plain single payer back. The empty field is not a payer and never blocks Save. The receipt review uses the same field. The row "More options" holds Refund; it opens by itself when Refund is on. |
 | 5 | Category | One tap. Feeds summaries (F15). |
 | 6 | Preset chips | One tap fills the split (F07). |
 | 7 | Split summary | Shows each share. Edit opens the split editor. |
 | 8 | Receipt actions | Attach a photo (F09) or scan (F14). |
 | 9 | Save | Saves the expense as an event. |
+
+The expense detail ends with its photos and then the actions on the whole expense. Photos: a row of thumbnails, and last in the row a greyed tile with a "+" ("Add photo") that adds one. The tile is off at the limit, with a note; the demo group shows why it takes no photos in its place. Each thumbnail has an x ("Remove photo 2") that asks first; the activity log can bring a removed photo back. Under a rule come "Edit expense" and "Delete expense". Delete asks first ("Delete this expense?", "Yes, delete it", "Keep expense"). The expense form shows the same photo row.
 
 ![Split editor wireframe](img/wf-split-editor.svg)
 
@@ -183,7 +185,7 @@ Each method has one input and one check. Rounding uses the largest remainder met
 | 2 | Method tabs | Equal, Exact, Percent, Weight, Item. |
 | 3 | Percent field | Input for the active method. |
 | 4 | Computed share | Shows the share in GBP. |
-| 5 | Total check | Blocks Apply until the total is right. |
+| 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over; the same with percents). Blocks Apply until the total is right. |
 | 6 | Save as preset | Stores this split as a preset. |
 | 7 | Active members note | Only members active on the date show (D15). |
 | 8 | Apply split | Returns to the expense form. |
@@ -291,7 +293,7 @@ flowchart TD
   G --> H["Save expense with receipt attached"]
 ```
 
-The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server, which sends them on to the Claude API of Anthropic. Before the member sends, the app says so. It also says two things. Receipts can show personal details, such as part of a card number. Reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
+The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos are uploaded to the group's server, and with the hosted reader sent on to the Claude API of Anthropic. The app says where the photos go once, at the choice of the reader: "Processed on this device. Works offline once the reader is downloaded.", "Better with hard receipts. Uploaded to this server to be read.", or "Better with hard receipts. Uploaded to this server and sent to Anthropic's Claude API." The progress, review, and failure screens do not repeat it, except next to "Try the external LLM instead", which is a new choice. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
 #### g1. Scan and review
 
@@ -300,7 +302,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Step | What the member sees and does |
 |---|---|
 | Entry | "Scan receipt" on the Add expense screen. It always shows, also offline, because the default reader runs on the device. `GET /v1/scan/status` only decides if the server choice is offered. The answer is kept for the session. |
-| Choice | With the server scan off or not reachable: no choice, the photo is read on the device. With the server scan on: "Read on this device" (default, private, works offline once the reader is downloaded) and "Read on the server (better with hard receipts)". |
+| Choice | With the server scan off or not reachable: no choice, the photo is read on the device. With the server scan on: one segmented row of two toggle buttons, "On-device OCR" (on at the start) and "External LLM". One or both can be on, never none. Both on means read both ways and compare (g1a). One line under it says what happens for the current choice. |
 | First use | The first time, the reader files come from the app's own origin: about 21 MB, or about 7 MB for the smaller reader of a weak device. The capture view says "Getting the reader ready, about N MB, once". The progress view shows the percent. Later scans use the copy on the device, also offline. Offline with no copy: the screen says so and offers "Enter the items by hand". |
 | Capture | "Take a photo" opens the camera. "Photo or PDF" opens the gallery or the files, with the hint "Got the receipt as a PDF from the shop's app? Pick the file." "Enter the items by hand" opens the review with no lines filled. |
 | PDF or screenshot | One PDF, always read on the device ([02 Architecture](02-architecture.md) section 13.6). The progress view shows while the pages are opened. The review says "PDF, 2 pages, 14 items" and "Read from the PDF's own text". A page that is only a picture is read like a photo, and the review says "This page was a picture, so it was read like a photo". No second reading is offered. The totals check and every edit work as for photos. The photos panel does not show. A long screenshot picked on its own is cut into parts and read the same way ("Screenshot, 8 items"). A PDF with photos, two PDFs, a PDF over 10 MB or 12 pages, a locked, damaged or empty PDF: a plain message with "Try again" and "Enter the items by hand". |
@@ -318,9 +320,9 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 |---|---|
 | Lines | Edit the name, the quantity, and the price of each line. Delete a line. "Add line". "Add discount line" (enter the discount as a positive amount). |
 | Photos | Several photos only. The top shows "7 photos, 45 items", a line for each photo that could not be read, and each merge message in plain words (photos that may not overlap, lines kept or dropped at a seam, amounts repaired). "Add another photo", "Retake", and "Remove" read the receipt again and replace the lines. If the member edited the lines, a warning asks first. Cancel keeps the review as it was. The photos live in memory until the member leaves the screen. They are never saved. |
-| Path | A line under the heading says "Read on this device" or "Read on the server". |
+| Path | A line under the heading says "Read with on-device OCR" or "Read by the external LLM". |
 | Check these lines | Device path only. The lines of the receipt that the reader was not sure about, as plain text, and the parser notes (for example "The printed subtotal differs from the sum of the items"). An item that was read with low confidence also has a note under it. |
-| Try the server instead | Device path only, when the server scan is on and the photo is still in memory, and the result is weak (low confidence, or fewer than 2 items). It replaces the draft. Also offered after a device failure. |
+| Try the external LLM instead | Device path only, when the server scan is on and the photo is still in memory, and the result is weak (low confidence, or fewer than 2 items). It replaces the draft. Also offered after a device failure. |
 | Warnings | Each warning of the scan is plain text with the words "From the scan" ("From the reader" on the device path). A warning about one line sits under that line and goes away when the member edits that field. The other warnings sit beside their field. |
 | Tax | An amount and the switch "Prices include tax". The switch starts from what the scan read. On: the tax is shown, not added. |
 | Service charge and tip | An amount each. Empty is 0. |
@@ -328,7 +330,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Currency | The currency picker of the expense form. A foreign currency shows the rate section of the expense form (provider rate, or "Enter my own rate"). |
 | Total check | "Total on the receipt" and a live check. A match shows a tick. A gap shows the difference and two fixes: "Add an adjustment line" (one line with the difference, to assign like any item) or "Use the sum of the lines" (the printed total becomes the sum). Saving waits until the total matches. |
 | Expense fields | Description, date, category, and who paid (one person or several, as in the expense form). |
-| Keep the pictures | Device path: "Keep the receipt picture" is on at the start. It keeps the processed strips, cut from the first item to the totals, as photos of the expense. "Keep the whole receipt" keeps the strips uncut. "Keep the original photos too" is off at the start. The screen says that kept pictures are visible to everyone in the group. Server path with one photo: "Keep the photo with the expense", off at the start, as before. More pictures than an expense holds: the screen says so and the expense is saved without pictures. See g1b. |
+| Keep the pictures | One choice for every way of reading: "Keep the photos with the expense", with the hint that they are uploaded and stored on the server with the expense, so the group can view them later from the expense. Device path: on at the start. It keeps the processed strips, cut from the first item to the totals, as photos of the expense. While it is on, "Keep the whole receipt" keeps the strips uncut and "Keep the original photos too" (off at the start) adds the photos as taken. Server path, one photo or several: off at the start; on keeps the photos as taken. The demo group shows why it keeps no pictures in place of the choice. More pictures than an expense holds: the screen says so and the expense is saved without pictures. See g1b. |
 | Start over | Throws the draft away and goes back to the camera view. |
 
 | Refusal or failure | Message ends with |
@@ -343,7 +345,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | No items found (not a receipt) | The same. |
 | Offline (server path) | "Enter the items by hand". It saves on the device. |
 | Server scan off or no access | "Enter the items by hand". |
-| Reader could not be downloaded | "Try again", "Try the server instead" (when on), or "Enter the items by hand". |
+| Reader could not be downloaded | "Try again", "Try the external LLM instead" (when on), or "Enter the items by hand". |
 | Offline and no reader on the device | "Enter the items by hand". |
 | Not enough memory | Close other apps and "Try again", or "Enter the items by hand". |
 | No text found | A better photo, or "Enter the items by hand". |
@@ -351,7 +353,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 
 | Question | Answer |
 |---|---|
-| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. On the device path the processed picture is kept with the expense unless the member turns it off, and the originals only when the member turns that on. On the server path the photo is stored only when the member turns on "Keep the photo with the expense". |
+| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. On the device path the processed picture is kept with the expense unless the member turns it off, and the originals only when the member turns that on. On the server path the photos are stored only when the member turns on "Keep the photos with the expense". |
 | A finished job answers once. What if the member leaves the review? | The draft waits in the session storage of the tab, as text fields only (never the image). A reload or a step back shows it again with a note. It is removed on save or "Start over". |
 | Are scanned words safe? | They are shown as text in fields and lines. They never run as markup. The member checks them before saving. |
 | Does the scan change balances? | No. Only the saved expense does, and an open receipt adds 0 until every line has a member. |
@@ -374,14 +376,14 @@ A receipt can be read on the device and on the server. The member can see both a
 
 | Step | What the member sees and does |
 |---|---|
-| Capture setting | With the server scan on, the capture view has the switch "Read both ways and compare". It is off by default. On: the receipt is read on the device, then the words about the server come, then the photos go to the server after a tap, and the compare view opens. |
-| Entry | The review of a device reading has "Compare with the server reading". The review of a server reading has "Compare with the reading on this device". Both need the photos in memory. |
+| Capture setting | With the server scan on, the reader control on the capture view is two toggle buttons, "On-device OCR" and "External LLM". Only "On-device OCR" is on at the start. Both on: the receipt is read on the device, then the words about the server come, then the photos go to the server after a tap, and the compare view opens. One is always on: pressing the only one that is on does nothing. |
+| Entry | The review of a device reading has "Compare with the external LLM". The review of a server reading has "Compare with on-device OCR". Both need the photos in memory. |
 | Photos gone | After a reload the photos are gone. The review says so and offers "Choose the photos again". The receipt is then read both ways. |
 | Words first | For the server, a step shows the same words as the capture view. They say when the photos go on to Anthropic. Nothing is sent until "Send the photos and compare". "Not now" keeps the review as it was. |
 | Second reading | A normal server scan: progress, "Cancel", and the usual failure messages. If the server takes fewer photos, the compare view says "Only N of the photos were added". A failure or a cancel goes back to the review as it was. |
 | Compare view | A header for each reading: which reader, the lines, what they add up to, the printed total, and "Adds up to the printed total" or "Does not add up". Then one row for each line that differs, both readings side by side on a wide screen and stacked on a phone. Lines that agree are folded behind "n lines agree". |
 | Differences | A field that differs shows the sign for different, its name, and a tint. A line only one reader found says "Only on the device" or "Only on the server". |
-| Choices | Each row has a radio choice. It starts on the reading that adds up, or on the current draft when neither does. "Use all from the device" and "Use all from the server" set every row. The totals and the tax table have one choice of their own. |
+| Choices | Each row has a radio choice. It starts on the reading that adds up, or on the current draft when neither does. "Use all from on-device OCR" and "Use all from the external LLM" set every row. The totals and the tax table have one choice of their own. |
 | Footer | "With these choices the lines add up to X. Printed total Y." and the difference. It changes as the choices change. |
 | Use or leave | "Use this result" writes the lines, the totals, and the tax table into the review. The description, date, category, and payer stay. If the member edited lines by hand, a warning asks first. "Back" leaves the review as it was. |
 
@@ -390,8 +392,8 @@ After "Use this result", the review itself shows where the readers disagree.
 | Review part | What the member can do |
 |---|---|
 | Summary | "The two readings differ on N lines". "Check the next difference" jumps to the next open mark and opens it. The count goes down as marks are settled. "Compare all" opens the compare view with the same choices. |
-| Mark on a line | "Readers differ", with an icon. It opens a small panel under the line with both readings side by side and the fields that differ marked. "Use the device reading" and "Use the server reading" switch the line in place. "Looks right" keeps it as it is. |
-| Line only one reader found | "Only the server found this line" (or the device). "Keep" and "Remove". |
+| Mark on a line | "Readers differ", with an icon. It opens a small panel under the line with both readings side by side and the fields that differ marked. "Use the on-device OCR reading" and "Use the external LLM reading" switch the line in place. "Looks right" keeps it as it is. |
+| Line only one reader found | "Only the external LLM found this line" (or on-device OCR). "Keep" and "Remove". |
 | Settled marks | A choice, a hand edit of the line, or "Looks right" settles a mark. A settled mark shows "Checked" and can still be opened. Lines both readers agree on show nothing. |
 | Totals mark | "Readers differ on the totals or the tax table", with both readings and one tap to take either. |
 | Totals bar | The bar that stays in view shows whether the lines add up to the printed total, and follows every change. |
@@ -423,6 +425,7 @@ The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored
 | Shares button, or long press | Opens the shares of the line. Each member has a minus and a plus button. "Ana 2 of 3" means Ana had 2 of 3 beers. Weight 0 removes the member. |
 | Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. When the service charge is split equally or by one person, its row says so. That choice is changed by editing the expense. |
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
+| Bottom bar | "4 of 7 items assigned. 3 to go.", or "7 of 7 items assigned", beside "Split the rest". |
 | Split the rest among everyone | Gives each line with no member to every member who was active on the expense date, with equal shares. |
 | Split the rest among some members | The same, with a choice of members. |
 | Clear my items | Removes the chosen member from every line. The text says "Clear Ben's items" when Ben is chosen. |
@@ -654,7 +657,7 @@ Every state has a text label. Colour is never the only signal.
 | Part | Rule |
 |---|---|
 | App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
-| Landing | The mark on its tile, then one heading: "Split bills with friends and see who owes whom". Then one line on what the app does and five checked points: No account, No email, No ads, No tracking, Works offline. |
+| Landing | The mark on its tile, then one heading: "Split bills with friends". Then one line on what the app does, "Scan a receipt, split the bill, and settle the tab.", and five checked points: No account, No email, No ads, No tracking, Works offline. |
 | Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. With the demo on, "Try the demo" follows (D36). "Have a group link?" closes the page. |
 | Ready offline | After the first load the app says "Ready to use offline." On entry screens this is a small toast at the foot of the content column. It does not move the page and closes with one tap. |
 | Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
@@ -684,7 +687,7 @@ Every state has a text label. Colour is never the only signal.
 
 | Rule | Example |
 |---|---|
-| Say what happened, then what to do. | "Total is £2.00 short. Add £2.00 to a member." |
+| Say what happened, then what to do. | "£2.00 to go. Add it to a member." |
 | Use short sentences. No codes. | "Cannot reach the server. Your changes stay on this device." |
 | Name the field. Show the message beside it. | "Amount: enter a number above 0." |
 | Never blame the member. | "This link does not work. Ask for a new group link." |

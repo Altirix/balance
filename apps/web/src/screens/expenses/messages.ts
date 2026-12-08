@@ -51,6 +51,39 @@ export function gapMessage(balance: SplitBalance, currency: string): string | nu
   return null;
 }
 
+/**
+ * The progress line of a split: "£60.00 of £60.00 split", "£40.00 of £60.00 split. £20.00 to go.",
+ * "105% of 100% split. 5% too much.". Null while there is nothing to compare, or for money with no
+ * amount yet.
+ */
+export function splitProgress(
+  balance: SplitBalance,
+  total: number | null,
+  currency: string,
+): string | null {
+  const s = t.expenses.split;
+  const common = t.expenses.common;
+  const { kind, unit, gap } = balance;
+  if (kind === 'pending') return null;
+  const tail = (diff: string, line: string) =>
+    kind === 'short'
+      ? `${line}. ${common.toGo(diff)}`
+      : kind === 'over'
+        ? `${line}. ${common.tooMuch(diff)}`
+        : line;
+  if (unit === 'percent') {
+    const done = kind === 'short' ? 10000 - gap : kind === 'over' ? 10000 + gap : 10000;
+    return tail(`${formatScaled(gap, 2)}%`, s.progressPercent(formatScaled(done, 2)));
+  }
+  if (unit !== 'money' || total === null) return null;
+  const whole = Math.abs(total);
+  const done = kind === 'short' ? whole - gap : kind === 'over' ? whole + gap : whole;
+  return tail(
+    formatAmount(gap, currency),
+    s.progressMoney(formatAmount(done, currency), formatAmount(whole, currency)),
+  );
+}
+
 /** The one message that explains why a split is not valid, or null. */
 export function splitProblem(evaluation: SplitEvaluation, currency: string): string | null {
   const gap = gapMessage(evaluation.balance, currency);

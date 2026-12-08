@@ -18,17 +18,30 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   await a.page.getByRole('link', { name: 'Add the first expense' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('60.00');
   await a.page.getByLabel('Description').fill('Dinner');
-  await a.page.getByRole('button', { name: /More options/ }).click();
-  await a.page.getByText('Several people paid', { exact: true }).click();
-  await expect(a.page.getByRole('switch', { name: 'Several people paid' })).toBeChecked();
+  // One payer to start, then Ben is picked in the empty, greyed "Add a payer" field.
+  await expect(a.page.getByLabel('Paid by')).toHaveValue(/.+/);
+  await expect(a.page.getByRole('button', { name: /as payer$/ })).toHaveCount(0);
+  await a.page.getByLabel('Add a payer').selectOption({ label: 'Ben' });
+  await expect(a.page.getByLabel('Payer 2')).toBeFocused();
+  await expect(a.page.getByLabel('Payer 2').locator('option:checked')).toHaveText('Ben');
+  // The two payers share the total equally until an amount is typed.
+  await expect(a.page.getByLabel('Ana: amount paid')).toHaveValue('30.00');
+  await expect(a.page.getByLabel('Ben: amount paid')).toHaveValue('30.00');
+  await expect(
+    a.page.getByRole('status').filter({ hasText: '£60.00 of £60.00 paid' }),
+  ).toBeVisible();
+  // Ana paid 40.00: Ben takes the rest by himself.
   await a.page.getByLabel('Ana: amount paid').fill('40.00');
-  // Save stays off until the payers add up to the amount.
+  await expect(a.page.getByLabel('Ben: amount paid')).toHaveValue('20.00');
+  // Both pinned and short: Save stays off and the line says what is to go.
+  await a.page.getByLabel('Ben: amount paid').fill('10.00');
   await expect(a.page.getByRole('button', { name: 'Save expense' })).toBeDisabled();
-  await expect(a.page.getByText('£20.00 left to assign').first()).toBeVisible();
-  await a.page.getByRole('checkbox', { name: 'Ben paid' }).check();
+  await expect(
+    a.page.getByRole('status').filter({ hasText: '£50.00 of £60.00 paid. £10.00 to go.' }),
+  ).toBeVisible();
   await a.page.getByLabel('Ben: amount paid').fill('20.00');
   await expect(
-    a.page.getByRole('status').filter({ hasText: 'Paid so far £60.00 of £60.00' }),
+    a.page.getByRole('status').filter({ hasText: '£60.00 of £60.00 paid' }),
   ).toBeVisible();
   await a.page.getByRole('button', { name: 'Save expense' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();

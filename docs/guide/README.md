@@ -92,9 +92,9 @@ To add an expense:
 
 By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
 
-To add a photo of the bill, use **"Add photo"** or **"Take photo"** under **Photos**. Photos upload after you save.
+To add a photo of the bill, tap the grey **+** tile at the end of the photos under **Photos** (or **"Take photo"** on a phone). Photos upload after you save. To remove one, tap the **x** on its corner and confirm; the activity log can bring it back.
 
-To change or remove an expense, open it from the **Expenses** tab. Tap **"Edit"** or **"Delete"**. The activity log keeps the history.
+To change or remove an expense, open it from the **Expenses** tab. At the end of the page, tap **"Edit expense"** or **"Delete expense"**. Delete asks first. The activity log keeps the history.
 
 On the Expenses tab you can search, and filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in.
 
@@ -114,7 +114,7 @@ In the expense form, tap **"Edit"** next to **Split**. Pick a method at the top,
 | **Weight** | Some people count more, such as a couple as 2 | A number for each person. A weight of 2 pays twice as much as 1. |
 | **Item** | Each person had different things | The items and prices, then who had each item. See [Say who had what](#6-say-who-had-what). |
 
-The line at the bottom shows if the split adds up. It says, for example, "Total is 2.00 short. Add 2.00 to a member."
+The line at the bottom shows if the split adds up. It says, for example, "£46.00 of £48.00 split. £2.00 to go."
 
 Cents that do not divide evenly go to some members, so the shares always add up to the total.
 
@@ -129,11 +129,11 @@ Next time, pick it under **Preset** in the expense form. To change or delete pre
 
 ## 4. Several payers and refunds
 
-Open **"More options"** in the expense form.
+**Who paid.** Under **Paid by**, the first field shows who paid. To change it, pick another name in that field.
 
-**Several people paid.** Turn on **"Several people paid"**. Tap each person who paid. Choose **"Exact amounts"** to enter what each one paid, or **"Paid equally"**. If something is left, tap **"Share the rest equally"**.
+**Several people paid.** Under the payer there is an empty, greyed field, **"Add a person"**. Pick a name there to add them as a payer; a new empty field appears for the next one. The total is shared equally between the payers. If someone paid a different amount, type it in their amount field: the others share the rest. To share equally again, clear the amount. To take someone off, tap the **x** next to them. With one payer left, the expense is back to one payer who paid it all. The line under the payers says how much is paid, for example "£40.00 of £60.00 paid. £20.00 to go."
 
-**Money back.** Turn on **"Refund"** for a refund or a return. The amount then counts as negative.
+**Money back.** Open **"More options"** and turn on **"Refund"** for a refund or a return. The amount then counts as negative.
 
 ## 5. Scan a receipt
 
@@ -158,14 +158,16 @@ Got the receipt as a PDF from the shop's app? Pick the file with **"Photo or PDF
 
 A long screenshot of a receipt in a shop's app works too. Pick it on its own. The app cuts it into parts and reads them in order.
 
-The PDF stays on your phone. Pick one PDF at a time, and not together with photos. A PDF can have up to 12 pages and 10 MB. A PDF with a password cannot be read.
+The PDF is processed on your phone. Pick one PDF at a time, and not together with photos. A PDF can have up to 12 pages and 10 MB. A PDF with a password cannot be read.
 
 ### Where the receipt is read
 
-By default the receipt is read **on your phone**. The photo is not sent anywhere.
-The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the server if it is offered.
+By default the receipt is read by **"On-device OCR"**: the photos are processed on your phone.
+The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the External LLM if it is offered.
 
-Some servers also offer **"Read on the server (better with hard receipts)"**. Then the photo goes to the server of the group. The server does not keep it. On some servers the photo goes on to Anthropic's Claude API to be read. The app says so before you choose it. You choose the reader for each scan.
+Some servers also offer **"External LLM"**, which is better with hard receipts. Then the photos are uploaded to the server to be read. On some servers they are also sent on to Anthropic's Claude API. When both are offered, the scan screen shows them as two buttons side by side. Turn on one or both: with both on, the receipt is read both ways and compared (see "Compare two readers" below). One of them is always on. One line under the buttons says what happens with your choice. You choose for each scan.
+
+Keeping the photos with the expense is a separate choice: see "Keep the photos with the expense" below.
 
 ### The guided camera
 
@@ -215,26 +217,25 @@ The "Check the receipt" screen lists each line with its name and price. Lines th
 
 ### Compare two readers
 
-When the server reader is on, you can read the same receipt both ways.
+When the server reader is on, you can read the same receipt both ways. Turn on both **"On-device OCR"** and **"External LLM"** before you take the photo, or do it after one reading:
 
-1. On the check screen, tap **"Compare with the server reading"** or **"Compare with the reading on this device"**.
+1. On the check screen, tap **"Compare with the external LLM"** or **"Compare with on-device OCR"**.
 2. Before photos go to the server, the app asks. Tap **"Send the photos and compare"**.
-3. Lines where the two readers differ are marked. For each one, choose **Device**, **Server**, **Keep**, or **Leave out**.
+3. Lines where the two readers differ are marked. For each one, choose **OCR**, **LLM**, **Keep**, or **Leave out**.
 4. Tap **"Use this result"**.
 
 A server reading counts as one more scan of the day for the group.
 
-### Keep the receipt picture
+### Keep the photos with the expense
 
-After a scan on your phone, the expense can keep the receipt picture. Then everyone can check where each line came from.
+The check screen has one switch: **"Keep the photos with the expense"**. Kept photos are uploaded and stored on the server with the expense. Everyone in the group can view them later on the expense, under its photos, and with **"See the receipt picture"**. A member can remove them like any photo.
 
-| Switch | Default | What it does |
+| Read | Default | What is kept |
 |---|---|---|
-| **"Keep the receipt picture"** | On | Keeps the flattened picture the reader read. |
-| **"Keep the whole receipt"** | Off | Off keeps only the part from the first item to the totals. The payment slip, with card digits, is left out. |
-| **"Keep the original photos too"** | Off | Also keeps the photos as you took them. |
+| On-device OCR | On | The flattened picture the reader read, so everyone can see where each line came from. While it is on, two more switches show. **"Keep the whole receipt"** (off) keeps the part under the totals too; off leaves out the payment slip with card digits. **"Keep the original photos too"** (off) adds the photos as you took them. |
+| External LLM | Off | The photos as you took them, one or several. |
 
-Kept pictures are visible to everyone in the group. A member can remove them like any photo.
+The demo group keeps no photos, and says so in place of the switch.
 
 ## 6. Say who had what
 
@@ -458,7 +459,7 @@ The browser menu names can differ a little between versions.
 | Who can see the group? | Everyone with the link (and the PIN, when there is one). The person who runs the server can read it too. |
 | Is it encrypted? | The connection is. The group data is not end-to-end encrypted, because the server keeps it for syncing. |
 | Are there ads or trackers? | No. The app loads no third-party script and sends no analytics. |
-| Where do receipt photos go? | With the default reader, nowhere: they stay on your phone. With the server reader, they go to the server, and on some servers to Anthropic. The app tells you first. |
+| Where do receipt photos go? | With "On-device OCR" they are processed on your phone. With "External LLM" they are uploaded to the server, and on some servers sent on to Anthropic's Claude API. Photos you keep with the expense are uploaded and stored on the server. |
 | Who sees kept photos and payment details? | Everyone in the group. |
 | Can I take my data out? | Yes, at any time, as CSV, PDF, or JSON. You can delete the group at any time too. |
 

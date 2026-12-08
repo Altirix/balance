@@ -22,6 +22,7 @@ import { amountToInputText } from './format';
 import {
   evaluatePayers,
   leadPayer,
+  payersFromLines,
   newPayersDraft,
   type PayersDraft,
   type PayersEvaluation,
@@ -93,22 +94,20 @@ export function newExpenseDraft(input: {
   };
 }
 
-/** Payer part of the form for a saved expense. Several payers open as the list, all lines intact. */
+/**
+ * Payer part of the form for a saved expense. Several payers open as the list, all lines intact:
+ * an equal share of the total opens unpinned, any other lines open with every amount pinned.
+ */
 function payersFromExpense(
   data: ExpenseCreatedPayload,
   currency: string,
 ): Pick<ExpenseDraft, 'payerId' | 'payers'> {
   const several = data.payers.length > 1;
-  const payers: PayersDraft = {
-    several,
-    entry: 'exact',
-    included: data.payers.map((p) => p.member_id),
-    amounts: Object.fromEntries(
-      data.payers.map((p) => [p.member_id, amountToInputText(p.amount, currency)]),
-    ),
+  const lead = leadPayer(data.payers) ?? data.payers[0]?.member_id ?? '';
+  return {
+    payerId: lead,
+    payers: several ? payersFromLines(data.payers, data.amount, currency) : newPayersDraft(),
   };
-  const lead = leadPayer(payers, currency) ?? data.payers[0]?.member_id ?? '';
-  return { payerId: lead, payers: several ? payers : newPayersDraft() };
 }
 
 /** Form values of a saved expense, for the edit screen. */

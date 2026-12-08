@@ -12,6 +12,7 @@ import {
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { formatAmount } from '../../features/currency/format';
 import {
   defaultParticipantIds,
@@ -352,24 +353,13 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={(categoryId) => patch({ categoryId })}
         />
 
-        <fieldset className="fieldset">
-          <legend className="fieldset__legend">{f.frequency}</legend>
-          <div className="chip-row">
-            {FREQUENCIES.map((q) => (
-              <label key={q} className="chip chip--choice">
-                <input
-                  type="radio"
-                  className="chip__input"
-                  name="recurring-frequency"
-                  value={q}
-                  checked={draft.frequency === q}
-                  onChange={() => patch({ frequency: q })}
-                />
-                <span className="chip__label">{f.frequencies[q]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <SegmentedControl<Frequency>
+          name="recurring-frequency"
+          legend={f.frequency}
+          options={FREQUENCIES.map((q) => ({ value: q, label: f.frequencies[q] }))}
+          value={draft.frequency}
+          onChange={(frequency) => patch({ frequency })}
+        />
 
         <div className="field">
           <label className="field__label" htmlFor={IDS.anchor}>

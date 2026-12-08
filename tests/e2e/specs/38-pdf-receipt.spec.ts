@@ -131,7 +131,9 @@ test('a till PDF is read from its own text, peeks, is kept as a picture, and syn
   await expect(canvas).toBeHidden();
 
   // Saved with the rendered page as the kept picture (the default crop).
-  await expect(a.page.getByRole('switch', { name: 'Keep the receipt picture' })).toBeChecked();
+  await expect(
+    a.page.getByRole('switch', { name: 'Keep the photos with the expense' }),
+  ).toBeChecked();
   await a.page.getByLabel('Description').fill('Grocer PDF');
   await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
   await expect(a.page).toHaveURL(/\/assign$/);

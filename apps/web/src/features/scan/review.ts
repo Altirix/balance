@@ -30,7 +30,6 @@ import { t } from '../../i18n';
 import { amountToInputText } from '../expenses/format';
 import { parseAmountText, type AmountError } from '../expenses/money-input';
 import {
-  enterSeveral,
   evaluatePayers,
   newPayersDraft,
   type PayersDraft,
@@ -193,7 +192,7 @@ export interface ReviewState {
   /** Photos the server read for this draft. 0 when the draft did not come from the server. */
   serverPhotos: number;
   /**
-   * "Keep the receipt picture": the processed strips of the device reading are kept with the
+   * "Keep the photos with the expense": the processed strips of the device reading are kept with the
    * expense (02 Architecture 9.6). On by default; it only applies when such strips exist.
    */
   keepPicture: boolean;
@@ -840,11 +839,6 @@ export function reviewDraft(
     ...receiptDraftFromScan(input, { newItemId: newId }),
     service_split: state.serviceSplit,
   };
-}
-
-/** Starts "Several people paid" with the receipt total, as the expense form does. */
-export function startSeveralPayers(state: ReviewState, total: number | null): ReviewState {
-  return { ...state, payers: enterSeveral(state.payerId, total, state.currency) };
 }
 
 /**

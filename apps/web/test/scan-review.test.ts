@@ -457,7 +457,6 @@ describe('saveReceipt', () => {
       ...state,
       payers: {
         several: true,
-        entry: 'exact',
         included: [g.ana, g.ben],
         amounts: { [g.ana]: '5.00', [g.ben]: '3.40' },
       },

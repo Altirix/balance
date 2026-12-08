@@ -26,11 +26,6 @@
   white-space: nowrap;
 }
 
-.chip--choice:has(.chip__input:checked) .avatar {
-  background: var(--color-on-primary);
-  color: var(--color-primary);
-}
-
 /* Filter and Everyone / No one above a long member list. */
 .member-tools {
   display: grid;

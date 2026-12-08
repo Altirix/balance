@@ -89,8 +89,8 @@ export const receipt = {
       `${itemsPhrase(count)} with no one yet, ${amount}`,
     splitRest: 'Split the rest among everyone',
     splitRestShort: 'Split the rest',
-    leftCount: (n: number) => `${n} left`,
-    allAssigned: 'All assigned',
+    /** "4 of 7 items assigned"; the bar adds "3 to go." while items have no one. */
+    progress: (done: number, total: number) => `${done} of ${itemsPhrase(total)} assigned`,
     done: 'Done',
     splitRestChoose: 'Split the rest among some members',
     splitRestGroup: 'Split the rest among',

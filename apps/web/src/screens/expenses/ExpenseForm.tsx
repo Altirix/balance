@@ -38,19 +38,14 @@ import {
   memberName,
   selectableMembers,
 } from '../../features/expenses/members';
-import {
-  enterSeveral,
-  leadPayer,
-  newPayersDraft,
-  type PayersDraft,
-} from '../../features/expenses/payers-draft';
+import type { PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { namesByAmount } from '../../features/expenses/view';
 import { Avatar, MoneyField, Notice, Switch } from './fields';
 import { MoreOptions } from './MoreOptions';
 import { RateSection } from './RateSection';
 import { amountMessage, payersProblem, splitProblem, titleMessage } from './messages';
-import { PayersField } from './PayersField';
+import { PaidByField } from './PaidByField';
 import { SplitEditor } from './SplitEditor';
 import { NotFound } from './NotFound';
 import { newSplitDraft, type SplitDraft } from '../../features/expenses/split-draft';
@@ -185,11 +180,11 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const payers = useMemo(() => selectableMembers(state), [state]);
   // The list of payers also shows a payer who is no longer selectable, so no line is lost.
   const payerOptions = useMemo(() => {
-    const extra = Object.keys(draft.payers.amounts).filter(
-      (id) => !payers.some((m) => m.id === id),
-    );
+    const extra = [
+      ...new Set([...Object.keys(draft.payers.amounts), ...draft.payers.included, draft.payerId]),
+    ].filter((id) => id !== '' && !payers.some((m) => m.id === id));
     return [...payers, ...extra.map((id) => ({ id, name: memberName(state, id) }))];
-  }, [payers, draft.payers.amounts, state]);
+  }, [payers, draft.payers.amounts, draft.payers.included, draft.payerId, state]);
   const evaluation = useMemo(
     () => evaluateExpense(draft, { currency, groupMemberIds }),
     [draft, currency, groupMemberIds],
@@ -310,18 +305,6 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       presetEdited: false,
       splitTouched: false,
       split: newSplitDraft(defaultParticipantIds(state, draft.date)),
-    });
-  };
-
-  const setSeveral = (several: boolean) => {
-    if (several) {
-      patch({ payers: enterSeveral(draft.payerId, evaluation.total, currency) });
-      return;
-    }
-    // Back to one payer: the payer who paid most gets the whole amount.
-    patch({
-      payerId: leadPayer(draft.payers, currency) ?? draft.payerId,
-      payers: newPayersDraft(),
     });
   };
 
@@ -448,10 +431,6 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   }
 
   const shares = evaluation.split.shares;
-  const severalCount =
-    draft.payers.entry === 'equal'
-      ? draft.payers.included.length
-      : Object.values(draft.payers.amounts).filter((v) => v.trim() !== '').length;
   const methodLabel = t.expenses.methods[draft.split.method];
 
   const dateField = (
@@ -574,42 +553,22 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           ) : null}
         </div>
 
-        {draft.payers.several ? (
-          dateField
-        ) : (
-          <div className="two-col">
-            <div className="field">
-              <label className="field__label" htmlFor={FIELD_IDS.payer}>
-                {f.paidBy}
-              </label>
-              <select
-                id={FIELD_IDS.payer}
-                className="input"
-                value={draft.payerId}
-                onChange={(e) => patch({ payerId: e.target.value })}
-                aria-invalid={payerError ? true : undefined}
-                aria-describedby={payerError ? `${FIELD_IDS.payer}-error` : undefined}
-              >
-                {payers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-              {payerError ? (
-                <p id={`${FIELD_IDS.payer}-error`} className="field__error">
-                  {payerError}
-                </p>
-              ) : null}
-            </div>
-            {dateField}
-          </div>
-        )}
+        {dateField}
 
-        <MoreOptions
-          active={draft.refund || draft.payers.several}
-          summary={f.optionsOn(draft.refund, draft.payers.several, severalCount)}
-        >
+        <PaidByField
+          value={{ payerId: draft.payerId, payers: draft.payers }}
+          evaluation={payersEvaluation}
+          total={evaluation.total}
+          currency={currency}
+          groupMemberIds={groupMemberIds}
+          members={payerOptions}
+          addable={payers}
+          pickerId={FIELD_IDS.payer}
+          error={payerError}
+          onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
+        />
+
+        <MoreOptions active={draft.refund} summary={f.optionsOn(draft.refund)}>
           <Switch
             label={f.refund}
             hint={f.refundHint}
@@ -617,25 +576,7 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
             checked={draft.refund}
             onChange={(refund) => patch({ refund })}
           />
-          <Switch
-            label={f.payers.several}
-            hint={f.payers.severalHint}
-            hintWhen="focus"
-            checked={draft.payers.several}
-            onChange={setSeveral}
-          />
         </MoreOptions>
-        {payersEvaluation !== null ? (
-          <PayersField
-            draft={draft.payers}
-            evaluation={payersEvaluation}
-            total={evaluation.total}
-            currency={currency}
-            groupMemberIds={groupMemberIds}
-            members={payerOptions}
-            onChange={(next: PayersDraft) => patch({ payers: next })}
-          />
-        ) : null}
 
         <CategoryPicker
           legend={f.category}

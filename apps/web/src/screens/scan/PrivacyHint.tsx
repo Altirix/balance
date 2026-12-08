@@ -1,22 +1,20 @@
 import { t } from '../../i18n';
 
 /**
- * Where the photos go, in words, for each reader and provider. The capture screen and the
- * consent step of a compare share it, so the wording before a server scan is the same everywhere.
+ * Where the photos go when they are sent to the server reader, for the consent step of a compare.
+ * The capture screen says the same under its reader choice.
  */
 export function PrivacyHint({
-  path,
   hosted,
   testId = 'scan-privacy',
 }: {
-  path: 'device' | 'server';
   hosted: boolean;
   testId?: string;
 }) {
   const c = t.scan.capture;
   return (
     <p className="field__hint" data-testid={testId}>
-      {path === 'device' ? c.privacyDevice : hosted ? c.privacyHosted : c.privacy}
+      {hosted ? c.privacyHosted : c.privacy}
     </p>
   );
 }

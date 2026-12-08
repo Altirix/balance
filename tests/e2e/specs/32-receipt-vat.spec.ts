@@ -76,7 +76,9 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
     .first()
     .click();
   await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await page.getByRole('radio', { name: /^Read on the server/ }).check();
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await page.getByRole('button', { name: 'External LLM' }).click();
+  await page.getByRole('button', { name: 'On-device OCR' }).click();
   await page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
 

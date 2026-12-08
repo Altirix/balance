@@ -104,7 +104,7 @@ describe('preset screens', () => {
     await userEvent.clear(ana);
     await userEvent.type(ana, '60');
     const status = screen.getByRole('status', { name: e.split.totalCheck });
-    expect(status).toHaveTextContent('over');
+    expect(status).toHaveTextContent(/^!126\.66% of 100% split\. 26\.66% too much\.$/);
 
     await userEvent.click(screen.getByRole('button', { name: p.form.save }));
     expect(await outboxEvents()).toHaveLength(0);
