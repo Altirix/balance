@@ -2,7 +2,14 @@ import type { Draft } from '../draft';
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
 import { putRecord, touchedMeta } from '../records';
-import type { AppliedEventOf, EntityRecord, ExpenseRecord, Revision } from '../state';
+import type {
+  AppliedEventOf,
+  CategoryRecord,
+  EntityRecord,
+  ExpenseRecord,
+  Revision,
+} from '../state';
+import { checkCategoryParent } from './category';
 import { current } from './common';
 import { checkExpense, checkRefundLinks } from './expense';
 
@@ -75,6 +82,11 @@ export function applyEntityRollback(state: Draft, event: EntityRollbackEvent): v
     // History is keyed by entity ID, so the target record is an expense record here.
     checkExpense(state, (restored as ExpenseRecord).data, event);
     checkRefundLinks(state, restored as ExpenseRecord, current(state, 'expense', event), event);
+  }
+  if (event.entity_type === 'category') {
+    // An old state may name a parent that has become a sub-category, or this category may have
+    // sub-categories now (I27).
+    checkCategoryParent(state, event.entity_id, (restored as CategoryRecord).data, event);
   }
   return putRecord<EntityType>(state, event.entity_type, restored, event.type);
 }

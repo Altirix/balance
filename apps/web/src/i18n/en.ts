@@ -92,8 +92,6 @@ export const en = {
     ready: 'A new version is ready.',
     apply: 'Update now',
     later: 'Later',
-    offlineReady: 'Ready to use offline.',
-    dismiss: 'Dismiss',
   },
   screens: {
     landing: {

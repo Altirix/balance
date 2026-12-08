@@ -20,6 +20,7 @@ import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
 import {
   amountOf,
+  categoryStateLabel,
   createdLines,
   diffLines,
   entityLabel,
@@ -233,7 +234,7 @@ function describe(
     case 'recurring.deleted':
       return out(s.recurringDeleted(who, labelOf()), removed(entityType, after, ctx));
     case 'category.created':
-      return out(s.categoryCreated(who, e.payload.name), created());
+      return out(s.categoryCreated(who, categoryStateLabel(ctx, e.payload)), created());
     case 'category.updated':
       return out(s.categoryEdited(who, labelOf()), diff());
     case 'category.archived':

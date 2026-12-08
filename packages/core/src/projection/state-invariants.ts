@@ -1,3 +1,4 @@
+import { categoryParentProblem } from './category-rules';
 import type { InvariantViolation } from './errors';
 import {
   expenseMemberIds,
@@ -15,7 +16,8 @@ function missingMembers(state: ProjectionState, ids: readonly string[]): string[
 /**
  * Checks the core invariants on a whole state: I04 to I08, I10 to I12, I14, I15 for each record,
  * I17 (balances in the base currency sum to 0 over live expenses and settlements), I22 (one
- * budget for each scope, with a positive amount), and I29 (refund links and caps).
+ * budget for each scope, with a positive amount), I27 (one level of sub-categories), and I29
+ * (refund links and caps).
  * Returns the violations; an empty list means valid.
  */
 export function validateStateInvariants(state: ProjectionState): InvariantViolation[] {
@@ -63,6 +65,12 @@ export function validateStateInvariants(state: ProjectionState): InvariantViolat
     scopes.add(budget.data.category_id);
     if (!Number.isSafeInteger(budget.data.amount) || budget.data.amount <= 0) {
       out.push({ invariant: 'I22', message: `budget ${budget.id} amount is not above 0` });
+    }
+  }
+  for (const category of Object.values(state.categories)) {
+    const problem = categoryParentProblem(state, category.id, category.data.parent_id);
+    if (problem !== null) {
+      out.push({ invariant: 'I27', message: `category ${category.id} parent: ${problem}` });
     }
   }
   out.push(...stateRefundViolations(state));

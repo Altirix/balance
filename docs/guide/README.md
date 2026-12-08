@@ -342,9 +342,11 @@ To stop it for a while, tap **"Pause"**. Tap **"Resume"** to start it again. **"
 
 **Categories.** Every group has default categories. To add your own, open **More**, then **Categories**, and tap **"Add category"**. Give it a **Name** and an optional **Icon**. A category you archive stays on old expenses.
 
-**Summaries.** The **Summaries** tab shows spending **By category**, **By month**, and **By member**. Pick a range at the top, such as **"This month"** or **"All time"**.
+**Sub-categories.** A category can have sub-categories, one level deep. **Utilities** comes with **Water**, **Electricity**, **Gas**, **Internet**, **Council tax**, and **Phone**. **Transport** comes with **Fuel**, **Public transport**, and **Parking**. To add your own, tap **"Add a sub-category"** under any category on the Categories screen. You can also choose a **Parent category** when you add or edit one. An expense still has one category. In the expense form, pick the category as usual. When it has sub-categories, a second row shows them, with **"None"** first. A category that has sub-categories cannot become one. When you archive a category, its sub-categories leave the lists too, and old expenses keep them.
 
-**Budgets.** On the Summaries tab, open **Budget** and tap **"Set a budget"**. Choose the whole group or one category, enter the **Amount per month**, and tap **"Save budget"**. Choose **"This month"** or **"Last month"** to compare spending with the budget.
+**Summaries.** The **Summaries** tab shows spending **By category**, **By month**, and **By member**. Pick a range at the top, such as **"This month"** or **"All time"**. A sub-category counts in its parent. Tap a category with **+** to see each sub-category. A line such as **"Other Utilities"** shows what was filed under the category itself. On the Expenses tab, filtering by a category also shows its sub-categories. The spreadsheet download has a **Sub-category** column after **Category**.
+
+**Budgets.** On the Summaries tab, open **Budget** and tap **"Set a budget"**. Choose the whole group, a category, or a sub-category. Enter the **Amount per month**, and tap **"Save budget"**. A budget on a category covers its sub-categories. Choose **"This month"** or **"Last month"** to compare spending with the budget.
 
 ## 11. Currencies
 

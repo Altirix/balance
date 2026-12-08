@@ -1,7 +1,10 @@
 import { MAX_CUSTOM_CATEGORIES, type ClientEvent } from '@balance/schema';
 import { revisionsOf, type CategoryRecord, type ProjectionState } from '@balance/core';
 
-/** Fixed reason of a push result for a custom category over the limit of the group. */
+/**
+ * Fixed reason of a push result for a custom category over the limit of the group. Custom
+ * sub-categories count too (D37); the default ones are not entities and never count.
+ */
 export const CATEGORY_LIMIT_REASON = `A group has at most ${MAX_CUSTOM_CATEGORIES} custom categories that are not archived. Archive one first.`;
 
 /** Custom categories that are not archived. Stops counting at `MAX_CUSTOM_CATEGORIES`. */

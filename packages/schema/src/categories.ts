@@ -30,7 +30,7 @@ export type CategoryColor = keyof typeof CATEGORY_PALETTE;
  * Default categories for shared expenses (F15-A1, D23). The list is fixed in this file, and every
  * group can add custom categories on top (F15-A2). Ids are stable kebab-case strings and never
  * change once released. Icons are single emoji characters, so no icon library or network asset is
- * needed.
+ * needed. Default sub-categories (D37) are a second fixed list, each naming its top-level parent.
  */
 
 /** One default category. */
@@ -48,6 +48,11 @@ export interface CategorySeed {
   readonly icon: string;
   /** Chart colour token, a key of `CATEGORY_PALETTE`. */
   readonly color: CategoryColor;
+  /**
+   * Seed id of the top-level default category that this one is a sub-category of (I27). Absent
+   * for a top-level category. Only one level: a parent never has a parent itself.
+   */
+  readonly parent?: string;
 }
 
 /** Freezes one seed entry, so no caller can change it. */
@@ -64,7 +69,7 @@ const OTHER_CATEGORY = seed({
   color: 'slate',
 });
 
-/** Default categories in display order. Frozen, with every entry frozen. */
+/** Top-level default categories in display order. Frozen, with every entry frozen. */
 export const DEFAULT_CATEGORIES = Object.freeze([
   seed({
     id: 'food',
@@ -102,25 +107,11 @@ export const DEFAULT_CATEGORIES = Object.freeze([
     color: 'amber',
   }),
   seed({
-    id: 'internet',
-    entityId: '00000000-0000-7000-8000-000000000009',
-    label: 'Internet',
-    icon: '📶',
-    color: 'sky',
-  }),
-  seed({
     id: 'transport',
     entityId: '00000000-0000-7000-8000-00000000000a',
     label: 'Transport',
     icon: '🚆',
     color: 'blue',
-  }),
-  seed({
-    id: 'fuel',
-    entityId: '00000000-0000-7000-8000-00000000000b',
-    label: 'Fuel',
-    icon: '⛽',
-    color: 'red',
   }),
   seed({
     id: 'travel',
@@ -174,15 +165,102 @@ export const DEFAULT_CATEGORIES = Object.freeze([
   OTHER_CATEGORY,
 ] as const);
 
-/** Id of one default category. */
-export type SeedCategoryId = (typeof DEFAULT_CATEGORIES)[number]['id'];
+/**
+ * Default sub-categories (D37, I27), grouped by parent in display order. Internet and Fuel were
+ * top-level defaults before sub-categories existed; they keep their ids and entity IDs and are
+ * now filed under Utilities and Transport. Frozen, with every entry frozen.
+ */
+export const DEFAULT_SUBCATEGORIES = Object.freeze([
+  seed({
+    id: 'water',
+    entityId: '00000000-0000-7000-8000-000000000011',
+    label: 'Water',
+    icon: '💧',
+    color: 'cyan',
+    parent: 'utilities',
+  }),
+  seed({
+    id: 'electricity',
+    entityId: '00000000-0000-7000-8000-000000000012',
+    label: 'Electricity',
+    icon: '⚡',
+    color: 'amber',
+    parent: 'utilities',
+  }),
+  seed({
+    id: 'gas',
+    entityId: '00000000-0000-7000-8000-000000000013',
+    label: 'Gas',
+    icon: '🔥',
+    color: 'orange',
+    parent: 'utilities',
+  }),
+  seed({
+    id: 'internet',
+    entityId: '00000000-0000-7000-8000-000000000009',
+    label: 'Internet',
+    icon: '📶',
+    color: 'sky',
+    parent: 'utilities',
+  }),
+  seed({
+    id: 'council-tax',
+    entityId: '00000000-0000-7000-8000-000000000014',
+    label: 'Council tax',
+    icon: '🏛️',
+    color: 'slate',
+    parent: 'utilities',
+  }),
+  seed({
+    id: 'phone',
+    entityId: '00000000-0000-7000-8000-000000000015',
+    label: 'Phone',
+    icon: '📱',
+    color: 'violet',
+    parent: 'utilities',
+  }),
+  seed({
+    id: 'fuel',
+    entityId: '00000000-0000-7000-8000-00000000000b',
+    label: 'Fuel',
+    icon: '⛽',
+    color: 'red',
+    parent: 'transport',
+  }),
+  seed({
+    id: 'public-transport',
+    entityId: '00000000-0000-7000-8000-000000000016',
+    label: 'Public transport',
+    icon: '🚌',
+    color: 'teal',
+    parent: 'transport',
+  }),
+  seed({
+    id: 'parking',
+    entityId: '00000000-0000-7000-8000-000000000017',
+    label: 'Parking',
+    icon: '🅿️',
+    color: 'indigo',
+    parent: 'transport',
+  }),
+] as const);
+
+/** Every default category: the top-level ones, then the sub-categories. */
+export const SEED_CATEGORIES: readonly CategorySeed[] = Object.freeze([
+  ...DEFAULT_CATEGORIES,
+  ...DEFAULT_SUBCATEGORIES,
+]);
+
+/** Id of one default category, top-level or sub-category. */
+export type SeedCategoryId =
+  (typeof DEFAULT_CATEGORIES)[number]['id'] | (typeof DEFAULT_SUBCATEGORIES)[number]['id'];
 
 /**
  * Lookup table from id or entity ID to default category. A Map, so ids such as `__proto__`
  * never match.
  */
 const CATEGORY_BY_ID: ReadonlyMap<string, CategorySeed> = new Map(
-  DEFAULT_CATEGORIES.flatMap((category): [string, CategorySeed][] => [
+  SEED_CATEGORIES.flatMap((category): [string, CategorySeed][] => [
     [category.id, category],
     [category.entityId, category],
   ]),
@@ -199,4 +277,9 @@ export function isSeedCategory(id: string): boolean {
  */
 export function categoryById(id: string): CategorySeed {
   return CATEGORY_BY_ID.get(id) ?? OTHER_CATEGORY;
+}
+
+/** The default sub-categories of a top-level default category (seed id), in display order. */
+export function seedSubcategories(parentId: string): readonly CategorySeed[] {
+  return DEFAULT_SUBCATEGORIES.filter((category) => category.parent === parentId);
 }

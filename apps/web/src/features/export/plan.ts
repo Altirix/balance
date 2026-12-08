@@ -17,6 +17,7 @@ const ID_KEYS: ReadonlySet<string> = new Set([
   'to_member_id',
   'payer_member_id',
   'category_id',
+  'parent_id',
   'preset_id',
   'recurring_bill_id',
   'refund_of',

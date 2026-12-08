@@ -1,11 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { ProjectionState } from '@balance/core';
+import { categoryParentId, type ProjectionState } from '@balance/core';
 import {
+  allCategoryOptions,
   categoryOptions,
   quickCategoryIds,
+  subcategoryOptions,
   type CategoryOption,
 } from '../features/categories/view';
 import { t } from '../i18n';
+import { SubcategoryRow } from './SubcategoryRow';
 
 /** Search field shows from this many choices on. */
 const SEARCH_FROM = 12;
@@ -31,9 +34,11 @@ function labelOf(c: CategoryOption): string {
 
 /**
  * Compact category field (F15-A1, F15-A2). Collapsed it is one row: the label, the chosen
- * category as a button, and a few quick picks (the member's recent categories). The button or
- * "More" opens an inline panel with all categories in a grid: the defaults, then the custom ones.
- * An archived custom category shows only when the form opened with it, marked as archived.
+ * top-level category as a button, and a few quick picks (the member's recent categories). The
+ * button opens an inline panel with the top-level categories in a grid: the defaults, then the
+ * custom ones; a search also finds sub-categories. When the chosen category has sub-categories, a
+ * second row offers them, "None" first (D37): one category per expense, never several. An archived
+ * custom category shows only when the form opened with it, marked as archived.
  */
 export function CategoryPicker({
   legend,
@@ -47,15 +52,19 @@ export function CategoryPicker({
   // An archived category stays a choice for the record that had it when the form opened.
   const [initial] = useState(value);
   const options = useMemo(() => categoryOptions(state, initial), [state, initial]);
+  const every = useMemo(() => allCategoryOptions(state, initial), [state, initial]);
   const quickIds = useMemo(
-    () => quickCategoryIds(state, memberId, options, QUICK_COUNT + 1),
-    [state, memberId, options],
+    () => quickCategoryIds(state, memberId, every, QUICK_COUNT + 1),
+    [state, memberId, every],
   );
-  const chosen = options.find((o) => o.id === value);
+  // The top level of the chosen category: its parent, or the category itself.
+  const topId = categoryParentId(state, value) ?? value;
+  const chosen = options.find((o) => o.id === topId);
+  const subs = useMemo(() => subcategoryOptions(state, topId, initial), [state, topId, initial]);
   const quick = quickIds
     .filter((id) => id !== value)
     .slice(0, QUICK_COUNT)
-    .map((id) => options.find((o) => o.id === id))
+    .map((id) => every.find((o) => o.id === id))
     .filter((o): o is CategoryOption => o !== undefined);
 
   const [open, setOpen] = useState(false);
@@ -68,14 +77,25 @@ export function CategoryPicker({
   const searchable = options.length > SEARCH_FROM;
 
   const needle = query.trim().toLocaleLowerCase();
-  const shown =
-    needle === ''
-      ? options
-      : options.filter((o) => labelOf(o).toLocaleLowerCase().includes(needle));
+  const matches = (o: CategoryOption) => labelOf(o).toLocaleLowerCase().includes(needle);
+  const shown = needle === '' ? options : options.filter(matches);
   const defaults = shown.filter((o) => !o.custom);
   const customs = shown.filter((o) => o.custom);
+  // A search also finds sub-categories, named with their parent.
+  const subMatches = needle === '' ? [] : every.filter((o) => o.parentId !== null && matches(o));
+  const radios = [...defaults, ...customs, ...subMatches];
   // Roving tab stop: the chosen one when it shows, else the first.
-  const stopId = shown.some((o) => o.id === value) ? value : shown[0]?.id;
+  const stopId = radios.some((o) => o.id === value)
+    ? value
+    : radios.some((o) => o.id === topId)
+      ? topId
+      : radios[0]?.id;
+
+  /** The name in the grid: a sub-category found by the search shows its parent too. */
+  function nameOf(o: CategoryOption): string {
+    const parent = o.parentId === null ? undefined : every.find((x) => x.id === o.parentId);
+    return parent === undefined ? labelOf(o) : t.categories.path(parent.label, labelOf(o));
+  }
 
   function close(): void {
     setOpen(false);
@@ -150,14 +170,14 @@ export function CategoryPicker({
             key={c.id}
             type="button"
             role="radio"
-            aria-checked={value === c.id}
+            aria-checked={c.parentId === null ? topId === c.id : value === c.id}
             tabIndex={c.id === stopId ? 0 : -1}
             className="cat-option"
             data-value={c.id}
             onClick={() => pick(c.id)}
           >
             <span aria-hidden="true">{c.icon}</span>
-            <span className="cat-option__name">{labelOf(c)}</span>
+            <span className="cat-option__name">{nameOf(c)}</span>
           </button>
         ))}
       </div>
@@ -188,8 +208,8 @@ export function CategoryPicker({
               key={c.id}
               type="button"
               className="cat-quick__btn"
-              aria-label={c.label}
-              title={c.label}
+              aria-label={nameOf(c)}
+              title={nameOf(c)}
               onClick={() => onChange(c.id)}
             >
               <span aria-hidden="true">{c.icon}</span>
@@ -241,9 +261,26 @@ export function CategoryPicker({
                 {renderGrid(customs)}
               </>
             ) : null}
-            {shown.length === 0 ? <p className="cat-panel__empty">{p.noMatch}</p> : null}
+            {subMatches.length > 0 ? (
+              <>
+                <p className="cat-panel__group" aria-hidden="true">
+                  {p.groupSub}
+                </p>
+                {renderGrid(subMatches)}
+              </>
+            ) : null}
+            {radios.length === 0 ? <p className="cat-panel__empty">{p.noMatch}</p> : null}
           </div>
         </div>
+      ) : null}
+      {chosen !== undefined && subs.length > 0 ? (
+        <SubcategoryRow
+          name={name}
+          parent={chosen}
+          options={subs}
+          value={value}
+          onChange={onChange}
+        />
       ) : null}
     </div>
   );

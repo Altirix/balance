@@ -222,8 +222,8 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `recurring.paused` | none | F05 |
 | `recurring.resumed` | resume_from | F05 |
 | `recurring.deleted` | none | F05 |
-| `category.created` | name, icon | F15 |
-| `category.updated` | name, icon | F15 |
+| `category.created` | name, icon, parent_id (optional) | F15 |
+| `category.updated` | name, icon, parent_id (optional) | F15 |
 | `category.archived` | none | F15 |
 | `attachment.added` | owner_type, owner_id, mime, bytes, width, height, sha256 | F09 |
 | `attachment.removed` | none | F09 |
@@ -258,7 +258,10 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). At most `quota.maxBatchBytes` (default 32 MiB) counted bytes (`BATCH_SIZE_LIMIT`, API). |
 | Open batches | At most `quota.maxOpenBatchesPerGroup` (default 2) batches of a group wait for a commit at once (`BATCH_OPEN_LIMIT`, API). A batch whose newest event is older than `quota.openBatchMaxAgeDays` (default 7) does not count. It can still commit or be closed. |
 | Who closes an open batch | Any member, on any device, with `batch.rolled_back`. Same trust as a rollback of a committed batch: any link holder can undo any change, and the log shows who did it. |
-| Custom category | `category.created` adds one. `category.updated` renames it or changes the icon. `category.archived` takes it out of the pickers. Expenses keep an archived category, and summaries and the activity log still show its name. A new custom category cannot use the ID of a default category (I25). |
+| Custom category | `category.created` adds one. `category.updated` renames it, changes the icon, or moves it (re-parent). `category.archived` takes it out of the pickers. Expenses keep an archived category, and summaries and the activity log still show its name. A new custom category cannot use the ID of a default category (I25). |
+| Sub-category (D37, I27) | `parent_id` names a top-level category of the group, default or custom. Absent means top-level, as in events written before the field existed; `schema_version` stays 1. An unknown parent is `UNKNOWN_REFERENCE`. Itself as parent, a parent that is a sub-category, and a category with sub-categories (archived ones too) that would get a parent are `INVARIANT_VIOLATION` I27. The same check runs for a rollback of a category. An archived parent is allowed, so offline edits still fold; the screens offer only live parents. |
+| Re-parent | `category.updated` with another `parent_id` moves a sub-category to another top-level parent, and without one makes it top-level. A top-level category with no sub-categories may become a sub-category. Expenses keep the category ID, so they move with it, and summaries and budgets follow at once. |
+| Archive a parent | Its sub-categories leave the pickers too, but keep their own state: old expenses still show "Parent › Sub", and the categories screen lists them with the archived ones. Archiving a sub-category hides only it. |
 | `budget.set` | The monthly budget of the group (`category_id` null) or of one category, default or custom. `amount` is in minor units of the base currency, above 0. It applies to every calendar month. The first `budget.set` of a scope creates the budget at version 1. A later one replaces the amount and clears the tombstone. Last writer wins (D07). |
 | Budget entity ID | Derived from the group ID and the scope (core `budgetEntityId`), so two devices that set the same budget offline write to one entity. The second first set gets version 2 and the conflict flag. A group restored from a JSON export keeps its mapped IDs, so a device uses the budget the state already has for the scope (`budgetIdFor`). |
 | `budget.cleared` | Sets the tombstone `cleared`. The scope has no budget until the next `budget.set`. A rollback can bring the amount back. |
@@ -402,7 +405,7 @@ Receipt work (M5 security review, U1). The fold derives the whole receipt for ea
 | `BATCH_INVALID` | 422, `invalid` | Wrong count, wrong sender, a closed batch, or an event type a batch cannot hold | Client bug. Close the batch with `batch.rolled_back` and plan again with a new batch ID. |
 | `BATCH_SIZE_LIMIT` | 422, `invalid` | The batch has `MAX_IMPORT_BATCH_EVENTS` events already, or this event would take it over `quota.maxBatchBytes` | Tell the member the file is too large for one import. Close the batch with `batch.rolled_back`. |
 | `ATTACHMENT_LIMIT` | 422, `invalid` | The expense or settlement of an `attachment.added` already holds 5 photos that are not removed (`MAX_ATTACHMENTS_PER_OWNER`, API rule, not a projection rule) | Tell the member. Remove a photo first. |
-| `CATEGORY_LIMIT` | 422, `invalid` | A `category.created`, or a rollback that restores an archived category, would give the group more than 30 custom categories that are not archived (`MAX_CUSTOM_CATEGORIES`, API rule, not a projection rule). Import batch events are not counted. | Tell the member. Archive a category first. |
+| `CATEGORY_LIMIT` | 422, `invalid` | A `category.created`, or a rollback that restores an archived category, would give the group more than 30 custom categories that are not archived, top-level and sub-categories together (`MAX_CUSTOM_CATEGORIES`, API rule, not a projection rule). Default sub-categories do not count. Import batch events are not counted. | Tell the member. Archive a category first. |
 | `BATCH_OPEN_LIMIT` | 422, `invalid` | The group has `quota.maxOpenBatchesPerGroup` open batches that are at most `quota.openBatchMaxAgeDays` old | Tell the member. Finish or roll back an open import first. Any member may roll it back. |
 | `rate_limited` | 429 | The commit budgets cannot pay for an `import.committed` now | Wait for `Retry-After`, then send the same commit again. |
 
@@ -468,6 +471,7 @@ Version 1 declared six projection stores (`members`, `expenses`, and others) tha
 | I24 | Item split receipt pictures: at most 5, each attachment once. Every line position names a picture in the list, and each box lies inside the picture (0 to 10,000) with a size. A position never changes an amount. | schema, core (both folds) |
 | I25 | A custom category never takes the ID of a default category. A `category.created` with such an ID is rejected. Summaries, budgets, and lists read a category ID with one resolver, where a default ID always means the default category. | core (both folds) |
 | I26 | Item split service split: absent means in proportion to the item subtotals. `equal` shares the service in equal parts, by `allocate()`, between the members with a weight above 0 on a line. `member` gives all of it to one group member, who gets a share line even with no item. The service parts sum to the service. Discount, tax, and tip never follow it. | schema, core (both folds) |
+| I27 | Categories have one level. A custom category's `parent_id` names a top-level category (a default without a parent, or a custom category without `parent_id`), never itself. A category that is the parent of another has no parent. | schema, core (both folds) |
 | I29 | Linked refunds (D39): the link is set at create and never changes. A live refund names an expense of the group that exists, is not deleted, is not a refund (amount above 0, no link), and has the same currency. The live refunds of one expense sum to at most its amount, and give each member back at most their share. An expense with live refunds stays live and keeps these rules on every update, rate confirmation, tap-to-assign, and rollback: delete its refunds first. A `batch.rolled_back` is the one path that may delete an imported expense with refunds; the refunds then stay. | schema, core (both folds) |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).

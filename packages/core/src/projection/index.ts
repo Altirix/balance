@@ -34,6 +34,11 @@ export type {
   SettlementRecord,
 } from './state';
 export { getRecord } from './records';
+export {
+  categoryParentProblem,
+  hasSubcategories,
+  type CategoryParentProblem,
+} from './category-rules';
 export { checkBatchCommit, closesOpenBatch, isBatchMemberEvent } from './apply/batch';
 export { checkCommitBeforeWork } from './apply/index';
 export {

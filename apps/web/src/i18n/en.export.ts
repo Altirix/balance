@@ -6,6 +6,7 @@ export const exportData = {
       type: 'Type',
       description: 'Description',
       category: 'Category',
+      subcategory: 'Sub-category',
       original: 'Original amount',
       base: (currency: string) => `Base amount (${currency})`,
       paidBy: 'Paid by',

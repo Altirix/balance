@@ -19,6 +19,7 @@ Decisions and terms are in [00 Decisions](00-decisions.md).
 9. [Property tests](#9-property-tests)
 10. [Splitwise import](#10-splitwise-import)
 11. [Settle Up import](#11-settle-up-import)
+12. [Categories and summaries](#12-categories-and-summaries)
 
 ### Global rules
 
@@ -187,7 +188,7 @@ Refund on a saved expense makes a new expense with a negative total that names t
 |---|---|
 | Amount | `-R`. `R` is 1 to what is left: the original amount minus its live refunds. The step offers all that is left. |
 | Currency and rate | The original's. In another currency than the group's the rate is stored as an own rate (`manual`), so a later rate update never moves it. Base amounts follow from it (4.3). |
-| Title, category | The original's. Summaries and budgets count the refund in that category, in the month of the refund date. |
+| Title, category | The original's, a sub-category included (D37). Summaries and budgets count the refund in that category and its parent, in the month of the refund date. |
 | Date, note | From the step. Today by default. |
 | Split | `exact`, with the share lines below. Item lines are not copied: scaling applies to the computed shares. |
 | Shares | `allocate(-R)` with each member's weight = their original share minus what live refunds already gave them back. |
@@ -1925,3 +1926,59 @@ Variation selectors, joiners, and skin tones are removed before the lookup. The 
 | Several payers with one amount | `LIST_INVALID`. The real export may write one total; then the rule needs the sample. |
 | Main currency | Not in the file. The check in 11.5 needs a base currency row. |
 | Wizard | The web wizard does not yet offer the Settle Up source (`apps` not changed). |
+
+---
+
+## 12. Categories and summaries
+
+The summary (`packages/core/src/summary`) and the budget report (`packages/core/src/budget`) run on the device (D23). This section gives the category rules they share.
+
+### 12.1 Resolving a category
+
+| Rule | Detail |
+|---|---|
+| One resolver | `resolveCategory` reads every stored `category_id`: a default ID always means the default category (I25), then a custom category of the group (archived or not), else "Other". |
+| Parent | A sub-category resolves with its parent (D37): a default sub-category from its seed `parent`, a custom one from `parent_id`. `categoryParentId` gives the stored ID of the parent. |
+| One level | A parent is top-level (I27), so a resolved parent has no parent. |
+| Default sub-categories | A fixed list in `packages/schema/src/categories.ts`: Utilities has Water, Electricity, Gas, Internet, Council tax, Phone; Transport has Fuel, Public transport, Parking. Internet and Fuel were top-level before, and keep their IDs. |
+
+### 12.2 Totals
+
+| Rule | Detail |
+|---|---|
+| Expenses counted | Not deleted, expense date in the range, not an open receipt (I21). Base amounts. Refunds reduce the totals. A linked refund (D39) has the category of its original, so it lowers the same sub-category and its parent. |
+| Top level | `byCategory` has one entry for each top-level category: the expenses filed under it plus those of its sub-categories. Largest total first, ties by id. |
+| Breakdown | `subcategories` of an entry lists each sub-category with expenses in the range, largest first, then the remainder (`remainder: true`): the expenses filed under the category itself. Empty when no sub-category has expenses. |
+| Sums | The breakdown totals and counts sum to the entry. The entries sum to the summary total. |
+| Percent | Integer hundredths of a percent by `allocate` (D10), among positive totals of one list: the top level, or one breakdown (the remainder takes part). |
+
+### 12.3 Budgets
+
+| Scope | Spending compared |
+|---|---|
+| Whole group | The summary total |
+| Top-level category | Its `byCategory` total, sub-categories included |
+| Sub-category | Its own breakdown entry only, never the remainder |
+
+### 12.4 Example
+
+Utilities: Water 30.00, Electricity 60.00, filed under Utilities itself 10.00. Food: 40.00.
+
+| Entry | Total | Percent |
+|---|---|---|
+| Utilities | 100.00 | 71.43 |
+| Electricity (in Utilities) | 60.00 | 60.00 |
+| Water (in Utilities) | 30.00 | 30.00 |
+| Other Utilities (remainder) | 10.00 | 10.00 |
+| Food | 40.00 | 28.57 |
+
+A budget of 90.00 on Utilities is over by 10.00. A budget of 25.00 on Water is over by 5.00.
+
+### 12.5 Exports
+
+| Export | Rule |
+|---|---|
+| CSV of expenses | `Category` holds the top-level name, `Sub-category` (right after it) the sub-category name, or nothing. Payments have `Payment` and nothing. `Refund of` (2.7) stays the last column. |
+| JSON copy and restore | `parent_id` is mapped like every other ID; default IDs, sub-categories included, keep their value. |
+| Print page | Totals by top-level category. Each expense shows "Parent › Sub". |
+

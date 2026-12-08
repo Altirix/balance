@@ -2,8 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { computeBalances } from '@balance/core';
-import type { ClientEvent } from '@balance/schema';
+import { computeBalances, summarize } from '@balance/core';
+import { categoryById, type ClientEvent } from '@balance/schema';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { addExpense, refundExpense } from '../src/features/expenses/actions';
@@ -35,13 +35,14 @@ function renderAt(path: string) {
 type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
 
 /** Dinner of 60.00 paid by Ana (40.00) and Ben (20.00), equal among Ana, Ben, and Chloe. */
-async function seedDinner(g: Seeded) {
+async function seedDinner(g: Seeded, categoryId?: string) {
   const ids = [g.ana, g.ben, g.chloe];
   const base = newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids });
   const draft = {
     ...base,
     title: 'Dinner',
     amount: '60.00',
+    ...(categoryId === undefined ? {} : { categoryId }),
     payers: {
       several: true,
       included: [g.ana, g.ben],
@@ -241,11 +242,12 @@ describe('edit form, CSV, and restore of linked refunds', () => {
       .text.split('\r\n')
       .filter((line) => line !== '')
       .map((line) => line.replace('﻿', '').split(','));
-    expect(rows[0]?.slice(0, 8)).toEqual([
+    expect(rows[0]?.slice(0, 9)).toEqual([
       'Date',
       'Type',
       'Description',
       'Category',
+      'Sub-category',
       'Original amount',
       'Base amount (GBP)',
       'Paid by',
@@ -255,6 +257,33 @@ describe('edit form, CSV, and restore of linked refunds', () => {
     const refund = rows.find((row) => row[1] === 'Refund');
     expect(refund?.at(-1)).toBe('2025-11-01 Dinner');
     expect(rows.find((row) => row[1] === 'Expense')?.at(-1)).toBe('');
+  });
+
+  it('files a refund under the sub-category of its original, in the app and the CSV', async () => {
+    const g = await seedWithDan();
+    const water = categoryById('water').entityId;
+    const dinner = await seedDinner(g, water);
+    const refund = await refundExpense(who(g), dinner.entity_id, {
+      amount: 2000,
+      date: '2025-11-03',
+      note: null,
+    });
+    const state = await loadState(g.groupId);
+    expect(state.expenses[refund.entity_id]?.data.category_id).toBe(water);
+    const all = summarize(state, { from: null, to: null });
+    expect(all.byCategory.map((c) => [c.categoryId, c.total])).toEqual([['utilities', 4000]]);
+    expect(all.byCategory[0]?.subcategories.map((c) => [c.categoryId, c.total])).toEqual([
+      ['water', 4000],
+    ]);
+    const rows = buildExpensesCsv(state)
+      .text.split('\r\n')
+      .filter((line) => line !== '')
+      .map((line) => line.replace('\ufeff', '').split(','));
+    const row = rows.find((cells) => cells[1] === 'Refund');
+    expect(row?.slice(2, 5)).toEqual(['Dinner', 'Utilities', 'Water']);
+    expect(row?.at(-1)).toBe('2025-11-01 Dinner');
+    const original = rows.find((cells) => cells[1] === 'Expense');
+    expect(original?.slice(2, 5)).toEqual(['Dinner', 'Utilities', 'Water']);
   });
 
   it('maps the link to the new ID in a JSON restore', async () => {

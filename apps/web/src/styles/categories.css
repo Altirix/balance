@@ -29,3 +29,40 @@
   background: var(--color-surface);
   font-size: var(--text-sm);
 }
+
+/* Sub-categories (D37): indented under their parent, with "Add a sub-category" below them. */
+.category-default {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) 0;
+  font-weight: 700;
+}
+
+.category-subs {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 var(--space-4) var(--space-2) var(--space-6);
+}
+
+.category-subs > .category-chips {
+  padding-top: var(--space-1);
+}
+
+.category-subs__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bill-link.category-sub {
+  padding-inline: 0;
+}
+
+.category-sub .bill-link__title {
+  font-weight: 400;
+}
+
+.category-subs__add {
+  justify-self: start;
+  padding-inline: 0;
+}

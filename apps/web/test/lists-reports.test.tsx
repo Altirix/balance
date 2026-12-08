@@ -44,8 +44,9 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     payerNames: ['Ana'],
     payerIds: ['ana'],
     categoryId: 'food',
+    categoryParentId: null,
     yourShare: null,
-    category: { icon: 'F', label: 'Food' },
+    category: { icon: 'F', label: 'Food', topLabel: 'Food', subLabel: '' },
     pending: false,
     recurringBillId: null,
     openReceipt: false,
@@ -197,6 +198,7 @@ describe('summary donut', () => {
       total: 1000 - i,
       percent: Math.floor(10000 / n),
       count: 1,
+      subcategories: [],
     }));
   }
 

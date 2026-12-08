@@ -1,9 +1,19 @@
-import { compareMemberIds, type CategoryRecord, type ProjectionState } from '@balance/core';
 import {
+  categoryParentId,
+  compareMemberIds,
+  type CategoryRecord,
+  type ProjectionState,
+} from '@balance/core';
+import {
+  categoryById,
   DEFAULT_CATEGORIES,
+  isSeedCategory,
   MAX_CATEGORY_ICON_LENGTH,
   MAX_CATEGORY_NAME_LENGTH,
   normalizeLabel,
+  SEED_CATEGORIES,
+  seedSubcategories,
+  type CategorySeed,
 } from '@balance/schema';
 import { nameProblem, type NameProblem } from '../../group/name-check';
 
@@ -19,53 +29,143 @@ export interface CategoryOption {
   readonly custom: boolean;
   /** True for an archived custom category that the edited record still uses. */
   readonly archived: boolean;
+  /** Stored ID of the top-level category this one is filed under; null at the top level (D37). */
+  readonly parentId: string | null;
 }
 
-/** Custom categories that are not archived, by name (then ID, so the order is stable). */
+function seedOption(c: CategorySeed): CategoryOption {
+  const parentId = c.parent === undefined ? null : categoryById(c.parent).entityId;
+  return { id: c.entityId, icon: c.icon, label: c.label, custom: false, archived: false, parentId };
+}
+
+function customOption(c: CategoryRecord, archived: boolean): CategoryOption {
+  return {
+    id: c.id,
+    icon: c.data.icon,
+    label: c.data.name,
+    custom: true,
+    archived,
+    parentId: c.data.parent_id ?? null,
+  };
+}
+
+const byName = (a: CategoryRecord, b: CategoryRecord) =>
+  a.data.name.localeCompare(b.data.name) || compareMemberIds(a.id, b.id);
+
+/**
+ * Custom categories that are not archived, top-level and sub-categories, by name (then ID, so the
+ * order is stable). They count toward `MAX_CUSTOM_CATEGORIES`.
+ */
 export function liveCategories(state: Pick<ProjectionState, 'categories'>): CategoryRecord[] {
   return Object.values(state.categories)
     .filter((c) => !c.archived)
-    .sort((a, b) => a.data.name.localeCompare(b.data.name) || compareMemberIds(a.id, b.id));
+    .sort(byName);
 }
 
 /** Archived custom categories, by name. */
 export function archivedCategories(state: Pick<ProjectionState, 'categories'>): CategoryRecord[] {
   return Object.values(state.categories)
     .filter((c) => c.archived)
-    .sort((a, b) => a.data.name.localeCompare(b.data.name) || compareMemberIds(a.id, b.id));
+    .sort(byName);
 }
 
 /**
- * Choices of a category picker (F15-A2): the default list, then the live custom categories. An
- * archived category leaves the picker, but when `chosenId` is one, it stays as the last choice,
- * so an edit of an old expense keeps its category.
+ * True when the stored category ID is an archived custom category, or a sub-category of one. The
+ * pickers hide it (D37): archiving a parent hides its sub-categories too.
+ */
+export function isHiddenCategory(state: Pick<ProjectionState, 'categories'>, id: string): boolean {
+  const own = state.categories[id];
+  if (own?.archived === true) return true;
+  const parentId = categoryParentId(state, id);
+  return parentId !== null && state.categories[parentId]?.archived === true;
+}
+
+/**
+ * Live custom sub-categories of a category, by name. Empty for an archived parent: archiving a
+ * parent takes its sub-categories out of the pickers, though they keep their own state (D37).
+ */
+export function liveSubcategories(
+  state: Pick<ProjectionState, 'categories'>,
+  parentId: string,
+): CategoryRecord[] {
+  if (state.categories[parentId]?.archived === true) return [];
+  return liveCategories(state).filter((c) => c.data.parent_id === parentId);
+}
+
+/**
+ * Top-level categories that a new or edited custom category may be filed under (D37): the
+ * top-level defaults, then the live top-level custom categories other than `ownId`.
+ */
+export function parentChoices(
+  state: Pick<ProjectionState, 'categories'>,
+  ownId: string | null,
+): CategoryOption[] {
+  return [
+    ...DEFAULT_CATEGORIES.map(seedOption),
+    ...liveCategories(state)
+      .filter((c) => c.id !== ownId && c.data.parent_id === undefined)
+      .map((c) => customOption(c, false)),
+  ];
+}
+
+/**
+ * Top-level choices of a category picker (F15-A2, D37): the top-level defaults, then the live
+ * top-level custom categories. An archived category leaves the picker, but when the top level of
+ * `chosenId` (the category itself, or its parent) is one, it stays as the last choice, so an edit
+ * of an old expense keeps its category.
  */
 export function categoryOptions(
   state: Pick<ProjectionState, 'categories'>,
   chosenId?: string | null,
 ): CategoryOption[] {
-  const out: CategoryOption[] = DEFAULT_CATEGORIES.map((c) => ({
-    id: c.entityId,
-    icon: c.icon,
-    label: c.label,
-    custom: false,
-    archived: false,
-  }));
+  const out = DEFAULT_CATEGORIES.map(seedOption);
   for (const c of liveCategories(state)) {
-    out.push({ id: c.id, icon: c.data.icon, label: c.data.name, custom: true, archived: false });
+    if (c.data.parent_id === undefined) out.push(customOption(c, false));
   }
+  const top =
+    chosenId === null || chosenId === undefined
+      ? undefined
+      : state.categories[categoryParentId(state, chosenId) ?? chosenId];
+  if (top !== undefined && top.archived) out.push(customOption(top, true));
+  return out;
+}
+
+/**
+ * Sub-category choices under the top-level category `parentId` (D37): its default sub-categories,
+ * then its live custom ones. None for an archived parent. When `chosenId` is a sub-category of
+ * this parent that the picker would hide, it stays as the last choice, marked as archived.
+ */
+export function subcategoryOptions(
+  state: Pick<ProjectionState, 'categories'>,
+  parentId: string,
+  chosenId?: string | null,
+): CategoryOption[] {
+  const seeds = isSeedCategory(parentId) ? seedSubcategories(categoryById(parentId).id) : [];
+  const out = [
+    ...seeds.map(seedOption),
+    ...liveSubcategories(state, parentId).map((c) => customOption(c, false)),
+  ];
   const chosen =
     chosenId === null || chosenId === undefined ? undefined : state.categories[chosenId];
-  if (chosen !== undefined && chosen.archived) {
-    out.push({
-      id: chosen.id,
-      icon: chosen.data.icon,
-      label: chosen.data.name,
-      custom: true,
-      archived: true,
-    });
+  if (
+    chosen !== undefined &&
+    chosen.data.parent_id === parentId &&
+    !out.some((o) => o.id === chosen.id)
+  ) {
+    out.push(customOption(chosen, true));
   }
   return out;
+}
+
+/** Every choice of a picker: each top-level choice followed by its sub-categories. */
+export function allCategoryOptions(
+  state: Pick<ProjectionState, 'categories'>,
+  chosenId?: string | null,
+): CategoryOption[] {
+  return categoryOptions(state, chosenId).flatMap((top) => [
+    top,
+    ...subcategoryOptions(state, top.id, chosenId),
+  ]);
 }
 
 /**
@@ -81,7 +181,7 @@ export function categoryNameProblem(
   if (problem !== null) return problem;
   const wanted = normalizeLabel(raw).toLocaleLowerCase();
   const clash =
-    DEFAULT_CATEGORIES.some((c) => c.label.toLocaleLowerCase() === wanted) ||
+    SEED_CATEGORIES.some((c) => c.label.toLocaleLowerCase() === wanted) ||
     liveCategories(state).some((c) => c.id !== ownId && c.data.name.toLocaleLowerCase() === wanted);
   return clash ? 'duplicate' : null;
 }

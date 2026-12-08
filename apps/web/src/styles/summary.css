@@ -241,3 +241,37 @@
   margin: 0;
   font-size: var(--text-md);
 }
+
+/* A category with sub-categories opens its breakdown in the table (D37). */
+.summary-table__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--size-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summary-table__toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.summary-table__marker {
+  min-width: 1ch;
+  font-weight: 700;
+}
+
+.summary-table__sub th {
+  padding-left: var(--space-6);
+  font-weight: 400;
+}
+
+.summary-table__sub td {
+  color: var(--color-text-muted);
+}
