@@ -98,7 +98,9 @@ const failedWith = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', fai
 async function pickPhoto(file = photo(), via: 'server' | 'device' = 'server') {
   const input = await screen.findByTestId('scan-file-input');
   if (via === 'server') {
-    await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
+    // External LLM only: turn it on, then turn on-device OCR off.
+    await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+    await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
   }
   await userEvent.upload(input, file);
 }
@@ -204,16 +206,19 @@ describe('capture and progress', () => {
     expect(gallery).toHaveAttribute('accept', 'image/*,application/pdf');
     expect(gallery).not.toHaveAttribute('capture');
     // With the server scan on, the member chooses. The device reader is the default.
-    expect(await screen.findByRole('radio', { name: 'On-device OCR' })).toBeChecked();
+    expect(await screen.findByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
   });
 
   it('asks the server status once for the session', async () => {
     const first = renderAt('/group/scan');
-    await screen.findByRole('radio', { name: 'External LLM' });
+    await screen.findByRole('button', { name: 'External LLM' });
     await first.navigate('/group/add');
     await first.navigate('/group/scan');
-    await screen.findByRole('radio', { name: 'External LLM' });
+    await screen.findByRole('button', { name: 'External LLM' });
     expect(status).toHaveBeenCalledTimes(1);
   });
 

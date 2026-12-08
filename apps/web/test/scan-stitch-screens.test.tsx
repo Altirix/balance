@@ -136,7 +136,9 @@ describe('capture of several photos', () => {
       scans_per_group_per_day: 20,
     });
     renderScan();
-    await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
+    // External LLM only: turn it on, then turn on-device OCR off.
+    await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+    await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
     expect(screen.getByTestId('scan-file-input')).not.toHaveAttribute('multiple');
     expect(screen.getByTestId('scan-stitch-tip')).toHaveTextContent(st.serverOne);
   });

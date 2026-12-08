@@ -165,7 +165,9 @@ describe('guided capture for the server scan', () => {
       .mockReset()
       .mockResolvedValue({ kind: 'done', draft: gbpDraft(), warnings: [] });
     renderScan();
-    await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
+    // External LLM only: turn it on, then turn on-device OCR off.
+    await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+    await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
     expect(screen.getByText(cap.cameraHint)).toBeVisible();
     await openCamera();
     await waitFor(
