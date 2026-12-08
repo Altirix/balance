@@ -3,11 +3,9 @@ import { createStore } from './create-store';
 interface PwaState {
   /** A new version is installed and waiting. Applying it reloads the page. */
   updateReady: boolean;
-  /** The app shell is cached. The first install finished. */
-  offlineReady: boolean;
 }
 
-export const pwaState = createStore<PwaState>({ updateReady: false, offlineReady: false });
+export const pwaState = createStore<PwaState>({ updateReady: false });
 
 let applyUpdate: (() => void) | undefined;
 
@@ -21,5 +19,5 @@ export function applyPendingUpdate(): void {
 }
 
 export function dismissUpdate(): void {
-  pwaState.set((s) => ({ ...s, updateReady: false, offlineReady: false }));
+  pwaState.set((s) => ({ ...s, updateReady: false }));
 }

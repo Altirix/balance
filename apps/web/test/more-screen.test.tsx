@@ -1,5 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
@@ -11,7 +10,7 @@ import { pwaState } from '../src/state/pwa';
 import { resetAll, seedGroup } from './helpers';
 
 afterEach(async () => {
-  pwaState.set(() => ({ updateReady: false, offlineReady: false }));
+  pwaState.set(() => ({ updateReady: false }));
   await resetAll();
 });
 
@@ -87,20 +86,6 @@ describe('PageHeader', () => {
 });
 
 describe('UpdateBanner', () => {
-  it('shows the offline-ready banner as one line with a close icon button', async () => {
-    render(<UpdateBanner />);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    act(() => pwaState.set((s) => ({ ...s, offlineReady: true })));
-    const banner = screen.getByRole('status');
-    expect(banner).toHaveTextContent(en.update.offlineReady);
-    expect(banner).toHaveClass('update-banner--line');
-    const close = within(banner).getByRole('button', { name: en.update.dismiss });
-    expect(close).toHaveClass('icon-button');
-    expect(close).toHaveTextContent('');
-    await userEvent.click(close);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
-
   it('keeps Update now and Later for a ready update', () => {
     pwaState.set((s) => ({ ...s, updateReady: true }));
     render(<UpdateBanner />);
