@@ -22,6 +22,7 @@ import { defaultParticipantIds } from '../../features/expenses/members';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { Avatar, MoneyField } from '../expenses/fields';
 import { MemberTools, filterMembers, needsMemberTools } from '../expenses/MemberTools';
 import { splitProblem } from '../expenses/messages';
@@ -189,28 +190,16 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           ) : null}
         </div>
 
-        <fieldset className="fieldset">
-          <legend className="fieldset__legend">{f.method}</legend>
-          <div className="chip-row">
-            {METHODS.map((m) => (
-              <label key={m} className="chip chip--choice">
-                <input
-                  type="radio"
-                  className="chip__input"
-                  name="preset-method"
-                  value={m}
-                  checked={method === m}
-                  onChange={() =>
-                    setSplit(selectMethod({ ...split, method: m }, m, { total: null, currency }))
-                  }
-                />
-                <span className="chip__label">
-                  {m === 'percent' ? t.presets.methodPercent : t.presets.methodWeight}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <SegmentedControl<PresetMethod>
+          name="preset-method"
+          legend={f.method}
+          options={METHODS.map((m) => ({
+            value: m,
+            label: m === 'percent' ? t.presets.methodPercent : t.presets.methodWeight,
+          }))}
+          value={method}
+          onChange={(m) => setSplit(selectMethod({ ...split, method: m }, m, { total: null, currency }))}
+        />
 
         <h2>{f.membersHeading}</h2>
         {needsMemberTools(members.length) ? (

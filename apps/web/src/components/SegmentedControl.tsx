@@ -7,6 +7,8 @@ export interface SegmentedOption<T extends string> {
 
 interface Common<T extends string> {
   legend: string;
+  /** The legend is read out but not shown, when a visible label above already names the choice. */
+  hideLegend?: boolean;
   options: readonly SegmentedOption<T>[];
   disabled?: boolean;
   testId?: string;
@@ -38,12 +40,13 @@ interface Multiple<T extends string> extends Common<T> {
  */
 export function SegmentedControl<T extends string>(props: Single<T> | Multiple<T>) {
   const legendId = useId();
-  const { legend, options, disabled = false, testId } = props;
+  const { legend, options, disabled = false, testId, hideLegend = false } = props;
+  const legendClass = hideLegend ? 'segmented__legend sr-only' : 'segmented__legend';
   if (props.multiple === true) {
     const { values, onToggle } = props;
     return (
       <div className="segmented" role="group" aria-labelledby={legendId} data-testid={testId}>
-        <span id={legendId} className="segmented__legend">
+        <span id={legendId} className={legendClass}>
           {legend}
         </span>
         <div className="segmented__row">
@@ -72,7 +75,7 @@ export function SegmentedControl<T extends string>(props: Single<T> | Multiple<T
       disabled={disabled}
       data-testid={testId}
     >
-      <legend id={legendId} className="segmented__legend">
+      <legend id={legendId} className={legendClass}>
         {legend}
       </legend>
       <div className="segmented__row">
