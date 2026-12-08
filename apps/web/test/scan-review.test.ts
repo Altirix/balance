@@ -317,6 +317,22 @@ describe('review draft storage', () => {
     expect(loadReviewDraft(g.groupId)?.serviceSplit).toEqual({ mode: 'proportional' });
   });
 
+  it('keeps whether the category was chosen by hand, and reads an older draft as chosen (D41)', () => {
+    const s = withTitle(reviewFromScan(gbpDraft(), [], defaults()));
+    expect(s.categoryTouched).toBe(false);
+    saveReviewDraft(g.groupId, s);
+    expect(loadReviewDraft(g.groupId)?.categoryTouched).toBe(false);
+    saveReviewDraft(g.groupId, { ...s, categoryTouched: true });
+    expect(loadReviewDraft(g.groupId)?.categoryTouched).toBe(true);
+    const key = `balance:scan-review:${g.groupId}`;
+    const kept = JSON.parse(window.sessionStorage.getItem(key) ?? '{}') as {
+      state: Record<string, unknown>;
+    };
+    delete kept.state.categoryTouched;
+    window.sessionStorage.setItem(key, JSON.stringify(kept));
+    expect(loadReviewDraft(g.groupId)?.categoryTouched).toBe(true);
+  });
+
   it('never stores an image', () => {
     saveReviewDraft(g.groupId, reviewFromScan(restaurantDraft(), [], defaults()));
     const raw = window.sessionStorage.getItem(`balance:scan-review:${g.groupId}`) ?? '';

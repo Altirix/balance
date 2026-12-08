@@ -87,7 +87,7 @@ To add an expense:
 1. Tap **"Add expense"** on the Balances tab or the Expenses tab.
 2. Enter the **Amount**. Use a dot or a comma for decimals.
 3. Enter a **Description**, for example "Groceries".
-4. Check **Paid by**, **Date**, and **Category**.
+4. Check **Paid by**, **Date**, and **Category**. The app picks a category from the description and marks it **Suggested**. Tap another one to change it.
 5. Tap **"Save expense"**.
 
 By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
@@ -355,6 +355,8 @@ To stop it for a while, tap **"Pause"**. Tap **"Resume"** to start it again. **"
 **Categories.** Every group has default categories. To add your own, open **More**, then **Categories**, and tap **"Add category"**. Give it a **Name** and an optional **Icon**. A category you archive stays on old expenses.
 
 **Sub-categories.** A category can have sub-categories, one level deep. **Utilities** comes with **Water**, **Electricity**, **Gas**, **Internet**, **Council tax**, and **Phone**. **Transport** comes with **Fuel**, **Public transport**, and **Parking**. To add your own, tap **"Add a sub-category"** under any category on the Categories screen. You can also choose a **Parent category** when you add or edit one. An expense still has one category. In the expense form, pick the category as usual. When it has sub-categories, a second row shows them, with **"None"** first. A category that has sub-categories cannot become one. When you archive a category, its sub-categories leave the lists too, and old expenses keep them.
+
+**Suggested categories.** As you type a description, the app picks a category. First it uses what your group chose before for the same description. Then it uses a built-in list of words, such as "Tesco", "Thames Water", "petrol", or "Netflix". When the words could mean two categories, it picks none. Once you choose a category yourself, it stays. Editing an expense never changes its category.
 
 **Summaries.** The **Summaries** tab shows spending **By category**, **By month**, and **By member**. Pick a range at the top, such as **"This month"** or **"All time"**. A sub-category counts in its parent. Tap a category with **+** to see each sub-category. A line such as **"Other Utilities"** shows what was filed under the category itself. On the Expenses tab, filtering by a category also shows its sub-categories. The spreadsheet download has a **Sub-category** column after **Category**.
 

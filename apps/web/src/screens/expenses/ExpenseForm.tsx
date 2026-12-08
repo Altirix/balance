@@ -15,6 +15,11 @@ import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { CategoryPicker } from '../../components/CategoryPicker';
+import {
+  followDescription,
+  isSuggestedCategory,
+  useCategoryHistory,
+} from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last';
 import { baseTotalOf } from '../../features/currency/rate-text';
@@ -222,6 +227,7 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       : baseTotalOf(evaluation.total, rateReady.rate, currency, baseCurrency).ok;
   const rateBlocked = foreign && (rateReady === null || !convertible);
 
+  const categoryHistory = useCategoryHistory(state);
   const presets = useMemo(() => livePresets(state), [state]);
   const chosenPreset = draft.presetId === null ? undefined : state.presets[draft.presetId];
   const livePreset = chosenPreset !== undefined && !chosenPreset.deleted ? chosenPreset : undefined;
@@ -291,7 +297,9 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   const patch = (change: Partial<ExpenseDraft>) =>
     setDraft((d) => {
-      const next = { ...d, ...change };
+      let next = { ...d, ...change };
+      // A new description picks the category, until one is chosen by hand (D41).
+      if ('title' in change) next = followDescription(next, categoryHistory);
       return presetInputs.some((key) => key in change) ? reapplyPreset(next) : next;
     });
 
@@ -592,7 +600,8 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           memberId={ctx.memberId}
           state={state}
           value={draft.categoryId}
-          onChange={(categoryId) => patch({ categoryId })}
+          suggested={isSuggestedCategory(draft)}
+          onChange={(categoryId) => patch({ categoryId, categoryTouched: true })}
         />
 
         {presets.length > 0 ? (

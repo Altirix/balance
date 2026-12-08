@@ -25,6 +25,8 @@ interface CategoryPickerProps {
   memberId: string;
   /** Stored `category_id` that is chosen now. */
   value: string;
+  /** True when the app chose `value` from the description (D41): a small mark shows by the label. */
+  suggested?: boolean;
   onChange: (categoryId: string) => void;
 }
 
@@ -46,6 +48,7 @@ export function CategoryPicker({
   state,
   memberId,
   value,
+  suggested = false,
   onChange,
 }: CategoryPickerProps) {
   const p = t.categories.picker;
@@ -189,6 +192,7 @@ export function CategoryPicker({
       <div className="cat-row">
         <span id={labelId} className="cat-row__label">
           {legend}
+          {suggested ? <span className="badge cat-row__mark">{p.suggested}</span> : null}
         </span>
         <button
           ref={triggerRef}

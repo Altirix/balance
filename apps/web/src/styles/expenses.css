@@ -856,9 +856,26 @@ select.input {
   display: none;
 }
 
+/* The "Suggested" mark (D41) takes the room of one quick pick on a narrow phone. */
+.cat-row__mark {
+  margin-left: var(--space-1);
+}
+
+.cat-row:has(.cat-row__mark) .cat-quick__btn:nth-child(3) {
+  display: none;
+}
+
 @media (min-width: 420px) {
   .cat-quick__btn:nth-child(4) {
     display: inline-flex;
+  }
+
+  .cat-row:has(.cat-row__mark) .cat-quick__btn:nth-child(3) {
+    display: inline-flex;
+  }
+
+  .cat-row:has(.cat-row__mark) .cat-quick__btn:nth-child(4) {
+    display: none;
   }
 }
 
