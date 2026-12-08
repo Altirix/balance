@@ -102,8 +102,9 @@ describe('assign screen with twelve members and 56 lines', () => {
     });
     // The visible name is cut by the style; the accessible name and the title keep it whole.
     expect(long).toHaveAttribute('title', 'Maximiliana Alexandra Fitzgerald-Montgomery');
-    // The chosen member is in the strip's own sideways scroll, never the page's.
-    expect(scrolls.some((x) => x.el === strip)).toBe(true);
+    // The chosen member is in the strip's own sideways scroll, never the page's. The scroll
+    // runs in an effect once a member is chosen, so the check waits for it.
+    await waitFor(() => expect(scrolls.some((x) => x.el === strip)).toBe(true));
   });
 
   it('scrolls the strip to the member that is chosen', async () => {
@@ -116,7 +117,7 @@ describe('assign screen with twelve members and 56 lines', () => {
       'aria-pressed',
       'true',
     );
-    expect(scrolls.some((x) => x.el === strip)).toBe(true);
+    await waitFor(() => expect(scrolls.some((x) => x.el === strip)).toBe(true));
   });
 
   it('lists 56 lines as 56 rows, none of them an alert box, and counts what is left', async () => {
