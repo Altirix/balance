@@ -10,7 +10,11 @@ export const exportData = {
       base: (currency: string) => `Base amount (${currency})`,
       paidBy: 'Paid by',
       note: 'Note',
+      /** Last column: the expense a linked refund gives money back for (D39). */
+      refundOf: 'Refund of',
     },
+    /** Value of the "Refund of" column: the date and description of the original expense. */
+    refundOf: (date: string, title: string) => `${date} ${title}`,
     types: { expense: 'Expense', refund: 'Refund', payment: 'Payment', balance: 'Balance' },
     paymentCategory: 'Payment',
     paymentDescription: (from: string, to: string) => `${from} paid ${to}`,

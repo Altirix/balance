@@ -42,7 +42,10 @@ const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
 
 /** The add and edit form as the person sees it: text fields and choices. */
 export interface ExpenseDraft {
-  /** Amount text, always positive. The Refund switch makes it negative (D31). */
+  /**
+   * Amount text, always positive. `refund` makes it negative (D31): set from a saved refund
+   * entered on its own; new refunds come from Refund on a saved expense (D39).
+   */
   amount: string;
   refund: boolean;
   title: string;

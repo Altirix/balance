@@ -173,11 +173,47 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 | Rule | Value |
 |---|---|
-| Refund | Record a refund as an expense with a negative total. |
+| Refund | Record a refund as an expense with a negative total. Refund on a saved expense makes one linked to it (2.7). A refund entered on its own before linked refunds keeps working. |
 | Sign | All payer lines and shares are 0 or negative. |
 | Payer line | The member who received the refund money is the payer. |
 | Rounding | `allocate()` mirrors the sign (example 9). A refund of the same size and split cancels the original expense exactly. |
 | Mixed signs | Not allowed in one expense. Use two expenses. |
+
+### 2.7 Linked refunds of a saved expense (D39, I29)
+
+Refund on a saved expense makes a new expense with a negative total that names the original in `refund_of`. The original never changes. Core `planRefund` builds it from the state.
+
+| Field of the refund | Value |
+|---|---|
+| Amount | `-R`. `R` is 1 to what is left: the original amount minus its live refunds. The step offers all that is left. |
+| Currency and rate | The original's. In another currency than the group's the rate is stored as an own rate (`manual`), so a later rate update never moves it. Base amounts follow from it (4.3). |
+| Title, category | The original's. Summaries and budgets count the refund in that category, in the month of the refund date. |
+| Date, note | From the step. Today by default. |
+| Split | `exact`, with the share lines below. Item lines are not copied: scaling applies to the computed shares. |
+| Shares | `allocate(-R)` with each member's weight = their original share minus what live refunds already gave them back. |
+| Payers | Who got the money back. Default: `allocate(-R)` with each payer's weight = what they paid minus what live refunds already credited them (the paid amounts when that is 0 for all). The step can pick other members with the Paid by rules. |
+| Link | `refund_of` = the original's ID. Never changes. |
+
+Why "what is still to get back": the first refund is the original's shares scaled by `R / amount`. A refund of all that is left gives each member exactly the rest. So a full refund brings every balance back, in one step or after partial ones. A member never gets more than their share back.
+
+| Example: Dinner 100.00, shares A 33.34, B 33.33, C 33.33, paid A 60.00, B 40.00 | Shares | Payers |
+|---|---|---|
+| Refund 20.00 | A -6.67, B -6.67, C -6.66 | A -12.00, B -8.00 |
+| Refund of the rest, 80.00 | A -26.67, B -26.66, C -26.67 | A -48.00, B -32.00 |
+| Sum of both | A -33.34, B -33.33, C -33.33 | A -60.00, B -40.00 |
+
+| Rule (I29) | Checked |
+|---|---|
+| The live refunds of one expense sum to at most its amount | Each create, update, restore, and rollback of a refund or of the original |
+| No member gets back more than their share | Same |
+| A refund is never refunded; the original has an amount above 0, no link, and the same currency | Same |
+| The original is live while it has live refunds; a delete of the original deletes its refunds first, in the same step | Same. The app sends the refund deletes, then the original's. |
+| The link never changes | Each update and rollback |
+| A `batch.rolled_back` may delete an imported original that has refunds | Not checked: the refunds stay and count |
+
+The activity log hides Rollback when the target version would break one of these rules.
+
+Base amounts in another currency: each refund converts its own total. So two partial refunds can differ from one full refund by 1 minor unit in the base currency.
 
 ---
 

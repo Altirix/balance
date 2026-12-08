@@ -189,7 +189,11 @@ function describe(
     case 'expense.created': {
       const title = e.payload.title;
       const sentence =
-        e.author_kind === 'system' ? s.expensePosted(who, title) : s.expenseAdded(who, title);
+        e.author_kind === 'system'
+          ? s.expensePosted(who, title)
+          : e.payload.refund_of !== undefined
+            ? t.refunds.activity(who, title)
+            : s.expenseAdded(who, title);
       return out(sentence, created());
     }
     case 'expense.updated':

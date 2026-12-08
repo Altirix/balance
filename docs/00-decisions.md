@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D36, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D36 and D39, and questions O1 to O10.
 When a document disagrees with this file about intent, fix the document. The code is the truth about behaviour.
 
 ## 1. Document rules
@@ -27,6 +27,7 @@ When a document disagrees with this file about intent, fix the document. The cod
 | Device | One browser installation. It has a random device ID. |
 | PIN, PIN grant | An optional group PIN. A device that entered it keeps a grant, so it does not ask again. |
 | Expense | A cost that one or more members paid. A refund is an expense with a negative amount. |
+| Linked refund | A refund saved from Refund on an expense. It names that expense in `refund_of` and gives back part or all of it (D39). |
 | Payer | A member who paid for an expense. |
 | Participant | A member who has a share of an expense. |
 | Share | The part of an expense that one member owes. |
@@ -113,6 +114,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D13 | Offline, the device uses the last cached rate and marks it provisional. Sync replaces it. Sync never replaces a manual rate. | Travel use. | A notice says when a final rate changed balances. |
 | D16 | Net balances first. Exact minimum transfers with subset dynamic programming up to 20 members. Greedy above that. | The exact problem is NP-hard, and groups are small. | Groups above 20 may see more transfers than the minimum. |
 | D31 | A refund is an expense with a negative amount. One expense has no mixed signs. | A refund cancels the original expense exactly. | All payer lines and shares share the sign of the amount. |
+| D39 | Money back for a saved expense is a new linked refund, made from Refund on that expense. It names the expense in `refund_of`. The expense itself never changes. The add and edit form has no Refund switch; a refund saved on its own before keeps its sign and stays editable. The refund reverses the shares and paid amounts in proportion, by `allocate()` on what each member still has to get back, in the currency and at the rate of the expense. A delete of an expense deletes its live refunds in the same step. | A way to cancel or reduce an expense without editing or deleting it, so the history stays clear. A full refund brings every balance back exactly. | Invariant I29: refunds of one expense give back at most its amount and at most each share; a refund is never refunded; the link names a live expense of the group with an amount above 0. A linked refund has no Edit: delete it and refund again. The CSV export names the original in a last column, "Refund of". 04 Algorithms 2.7. |
 
 ### 4.4 Roster and recurring bills
 

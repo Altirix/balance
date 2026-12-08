@@ -7,7 +7,8 @@
  * an item split whose assignment is not complete has shares equal to its payer lines. I22 is
  * the budget rule: one budget for each scope, and the scope of a budget never changes. I24 is the
  * receipt position rule: every line position names a kept receipt picture, inside its bounds.
- * I25 is the category rule: a custom category never takes the ID of a default category.
+ * I25 is the category rule: a custom category never takes the ID of a default category. I29 is
+ * the refund link rule (`refund/rules.ts`).
  */
 export type InvariantId =
   | 'I04'
@@ -26,6 +27,7 @@ export type InvariantId =
   | 'I22'
   | 'I24'
   | 'I25'
+  | 'I29'
   | 'SHARES_MATCH_SPLIT'
   | 'BASE_MATCHES_RATE'
   | 'RATE_DATE_IN_WINDOW';
