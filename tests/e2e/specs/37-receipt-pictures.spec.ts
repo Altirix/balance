@@ -185,12 +185,16 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await expect(a.page.getByLabel('Item name', { exact: true }).nth(4)).toBeFocused();
 
   // The defaults: keep the processed picture cut at the totals, not the originals.
-  await expect(a.page.getByRole('switch', { name: 'Keep the receipt picture' })).toBeChecked();
+  await expect(
+    a.page.getByRole('switch', { name: 'Keep the photos with the expense' }),
+  ).toBeChecked();
   await expect(a.page.getByRole('switch', { name: 'Keep the whole receipt' })).not.toBeChecked();
   await expect(
     a.page.getByRole('switch', { name: 'Keep the original photos too' }),
   ).not.toBeChecked();
-  await expect(a.page.getByTestId('scan-keep-visible')).toBeVisible();
+  await expect(a.page.getByTestId('scan-keep')).toContainText(
+    'uploaded and stored on the server with the expense',
+  );
   await a.page.getByLabel('Description').fill('Warehouse');
   await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
   await expect(a.page).toHaveURL(/\/assign$/);

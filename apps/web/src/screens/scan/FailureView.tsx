@@ -69,11 +69,9 @@ export function FailureView({
             >
               {f.tryServer}
             </button>
-            {hosted ? (
-              <p className="field__hint" data-testid="scan-server-hosted-hint">
-                {f.tryServerHintHosted}
-              </p>
-            ) : null}
+            <p className="field__hint" data-testid="scan-server-hint">
+              {hosted ? f.tryServerHintHosted : f.tryServerHint}
+            </p>
           </>
         )}
         {NO_RETRY.includes(failure.kind) ? null : (

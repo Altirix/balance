@@ -136,7 +136,9 @@ describe('capture of several photos', () => {
       scans_per_group_per_day: 20,
     });
     renderScan();
-    await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+    // External LLM only: turn it on, then turn on-device OCR off.
+    await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+    await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
     expect(screen.getByTestId('scan-file-input')).not.toHaveAttribute('multiple');
     expect(screen.getByTestId('scan-stitch-tip')).toHaveTextContent(st.serverOne);
   });
@@ -185,8 +187,8 @@ describe('reading several photos', () => {
       st.unreadable(3, s.failure.reader_timeout.title),
       MESSAGE,
     ]);
-    // Several photos have no keep photo choice.
-    expect(screen.queryByLabelText(r.keepPhoto)).toBeNull();
+    // Several photos have the same keep choice as one, off unless the member turns it on.
+    expect(screen.getByRole('switch', { name: r.keepPhoto })).not.toBeChecked();
     expect(within(screen.getByTestId('scan-photos')).getAllByRole('listitem')).toHaveLength(3);
   });
 
@@ -294,8 +296,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
   it('keeps a "several people paid" setup when the photos are read again', async () => {
     await openStitched();
     const pf = en.expenses.form.payers;
-    await userEvent.click(screen.getByRole('switch', { name: pf.several }));
-    await userEvent.click(await screen.findByRole('checkbox', { name: pf.include('Ben') }));
+    await userEvent.selectOptions(await screen.findByLabelText(pf.addPayer), 'Ben');
     await userEvent.type(screen.getByLabelText(pf.amountLabel('Ben')), '3.40');
     stitch.mockResolvedValueOnce(
       stitched(2, { merge: { photos: 2, unreadable: [], messages: [] } }),
@@ -303,8 +304,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
     await userEvent.click(screen.getByRole('button', { name: st.remove(3) }));
     await waitFor(() => expect(stitch).toHaveBeenCalledTimes(2));
     expect(await screen.findByTestId('scan-merge-summary')).toHaveTextContent('2 photos');
-    expect(screen.getByRole('switch', { name: pf.several })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: pf.include('Ben') })).toBeChecked();
+    expect(screen.getByRole('button', { name: pf.remove('Ben') })).toBeVisible();
     expect(screen.getByLabelText(pf.amountLabel('Ben'))).toHaveValue('3.40');
   });
 

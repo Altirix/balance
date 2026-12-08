@@ -115,7 +115,7 @@ async function scanAndCheck(page: Page): Promise<number> {
   const seconds = (Date.now() - started) / 1000;
 
   // Which path made the draft.
-  await expect(page.getByTestId('scan-path')).toHaveText('Read on this device');
+  await expect(page.getByTestId('scan-path')).toHaveText('Read with on-device OCR');
 
   const names = page.getByLabel('Item name', { exact: true });
   const prices = page.getByLabel('Price', { exact: true });
@@ -199,7 +199,7 @@ test('a device with no WebAssembly SIMD gets no reading on the device, and says 
   );
   // No second reader, no "try again", and no server button: the server scan is off.
   await expect(a.page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-  await expect(a.page.getByRole('button', { name: 'Try the server instead' })).toHaveCount(0);
+  await expect(a.page.getByRole('button', { name: 'Try the external LLM instead' })).toHaveCount(0);
   await a.page.getByRole('button', { name: 'Enter the items by hand' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
   await expect(a.page.getByLabel('Item name', { exact: true })).toHaveValue('');
@@ -231,7 +231,10 @@ test('a reader that fails to start offers the server reader when it is on', asyn
     });
     await a.page.reload();
     await openScan(a.page);
-    await expect(a.page.getByRole('radio', { name: /^Read on this device/ })).toBeChecked();
+    await expect(a.page.getByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     const png = await drawReceipt(a.page);
     await a.page
@@ -245,11 +248,11 @@ test('a reader that fails to start offers the server reader when it is on', asyn
     expect(await scanCalls()).toEqual([]);
 
     // The member chooses the server: the same photo goes there once.
-    await a.page.getByRole('button', { name: 'Try the server instead' }).click();
+    await a.page.getByRole('button', { name: 'Try the external LLM instead' }).click();
     await expect(
       a.page.getByRole('heading', { level: 1, name: 'Check the receipt' }),
     ).toBeVisible();
-    await expect(a.page.getByTestId('scan-path')).toHaveText('Read on the server');
+    await expect(a.page.getByTestId('scan-path')).toHaveText('Read by the external LLM');
     await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('6.25');
     expect((await scanCalls()).map((c) => c.mimes.length)).toEqual([1]);
   } finally {

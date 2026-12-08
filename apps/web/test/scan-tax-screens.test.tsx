@@ -49,7 +49,9 @@ async function openReview(draft: ScanDraft) {
   const router = createMemoryRouter(routes, { initialEntries: ['/group/scan'] });
   render(<App router={router} />);
   const input = await screen.findByTestId('scan-file-input');
-  await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
   await userEvent.upload(input, new File(['x'], 'receipt.jpg', { type: 'image/jpeg' }));
   await screen.findByRole('heading', { level: 1, name: r.heading });
 }

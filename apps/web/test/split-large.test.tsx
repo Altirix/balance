@@ -8,10 +8,11 @@ import { en } from '../src/i18n/en';
 import { newSplitDraft, type SplitDraft } from '../src/features/expenses/split-draft';
 import {
   evaluatePayers,
-  enterSeveral,
-  type PayersDraft,
+  startSeveral,
+  payerIdsOf,
+  type PaidBy,
 } from '../src/features/expenses/payers-draft';
-import { PayersField } from '../src/screens/expenses/PayersField';
+import { PaidByField } from '../src/screens/expenses/PaidByField';
 import { filterMembers } from '../src/screens/expenses/MemberTools';
 import { SplitEditor } from '../src/screens/expenses/SplitEditor';
 import { PresetPicker } from '../src/screens/presets/PresetPicker';
@@ -134,23 +135,26 @@ describe('several payers with many members', () => {
   function Harness({ n }: { n: number }) {
     const [members] = useState(() => makeMembers(n));
     const ids = members.map((m) => m.id);
-    const [draft, setDraft] = useState<PayersDraft>(() =>
-      enterSeveral(ids[0] as string, 6000, 'EUR'),
-    );
-    const evaluation = evaluatePayers(draft, {
-      total: 6000,
-      currency: 'EUR',
-      groupMemberIds: ids,
-    });
+    const [value, setValue] = useState<PaidBy>(() => ({
+      payerId: ids[0] as string,
+      payers: startSeveral(ids[0] as string),
+    }));
+    const several = payerIdsOf(value, ids).length > 1;
+    const evaluation = several
+      ? evaluatePayers(value.payers, { total: 6000, currency: 'EUR', groupMemberIds: ids })
+      : null;
     return (
-      <PayersField
-        draft={draft}
+      <PaidByField
+        value={value}
         evaluation={evaluation}
         total={6000}
         currency="EUR"
         groupMemberIds={ids}
         members={members}
-        onChange={setDraft}
+        addable={members}
+        pickerId="payer"
+        error={null}
+        onChange={setValue}
       />
     );
   }
@@ -158,20 +162,17 @@ describe('several payers with many members', () => {
   it('shows amount fields only for the people picked', async () => {
     render(<Harness n={12} />);
     const p = e.form.payers;
-    // One payer so far: one amount field, 12 chips.
-    expect(screen.getAllByRole('checkbox', { name: /paid$/ })).toHaveLength(12);
-    expect(screen.getAllByLabelText(/amount paid/)).toHaveLength(1);
-    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Member 05') }));
+    // One payer so far: no amount field, and the empty field offers the 11 others.
+    expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);
+    const empty = screen.getByLabelText(p.addPayer);
+    expect(within(empty).getAllByRole('option')).toHaveLength(12);
+    await userEvent.selectOptions(empty, 'Member 05');
     expect(screen.getAllByLabelText(/amount paid/)).toHaveLength(2);
-    expect(screen.getByLabelText(p.amountLabel('Member 05'))).toHaveValue('');
-    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Member 05') }));
+    expect(screen.getByLabelText(p.amountLabel('Member 05'))).toHaveValue('30.00');
+    expect(within(screen.getByLabelText(p.addPayer)).getAllByRole('option')).toHaveLength(11);
+    await userEvent.click(screen.getByRole('button', { name: p.remove('Member 05') }));
     expect(screen.queryByLabelText(p.amountLabel('Member 05'))).toBeNull();
-  });
-
-  it('filters the strip by name', async () => {
-    render(<Harness n={12} />);
-    await userEvent.type(screen.getByRole('searchbox', { name: e.split.filterLabel }), '11');
-    expect(screen.getAllByRole('checkbox', { name: /paid$/ })).toHaveLength(1);
+    expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);
   });
 });
 

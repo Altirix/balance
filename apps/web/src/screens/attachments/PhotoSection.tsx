@@ -58,7 +58,10 @@ function hasTouch(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 }
 
-/** The photos of one expense or settlement: thumbnails, states, add, view, remove. */
+/**
+ * The photos of one expense or settlement: thumbnails, states, view, remove (x, "Remove photo N",
+ * then a confirm), and a greyed "+" tile last in the row that adds a photo.
+ */
 export function PhotoSection(props: Props) {
   const { groupId, memberId, state, ownerType, ownerId, draft = false } = props;
   // The public demo group takes no uploads (D36): its photos are shown only, with the reason.
@@ -188,52 +191,65 @@ export function PhotoSection(props: Props) {
   return (
     <section className="photos" aria-labelledby="photos-title">
       <h2 id="photos-title">{a.section.title}</h2>
-      {items.length === 0 ? (
-        <p className="field__hint">{a.section.empty}</p>
-      ) : (
-        <>
-          <ul className="photos__list">
-            {items.map((item, index) => (
-              <PhotoCard
-                key={item.photo.id}
-                item={item}
-                ownerType={ownerType}
-                label={a.section.open(index + 1, items.length)}
-                readOnly={readOnly}
-                onOpen={() => setViewing(item.photo.id)}
-                onRemove={() => {
-                  setRemoveFailed(false);
-                  setRemoving(item.photo.id);
-                }}
-              />
+      {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
+      {items.length > 0 || !readOnly ? (
+        <ul className="photos__list">
+          {items.map((item, index) => (
+            <PhotoCard
+              key={item.photo.id}
+              item={item}
+              ownerType={ownerType}
+              label={a.section.open(index + 1, items.length)}
+              removeLabel={a.removeN(index + 1)}
+              readOnly={readOnly}
+              onOpen={() => setViewing(item.photo.id)}
+              onRemove={() => {
+                setRemoveFailed(false);
+                setRemoving(item.photo.id);
+              }}
+            />
+          ))}
+          {readOnly ? null : (
+            // The add tile: thumbnail sized, greyed, last in the row. Off at the limit.
+            <li className="photos__item">
+              <button
+                type="button"
+                className="photos__thumb photos__add"
+                aria-label={a.section.add}
+                aria-describedby={full ? 'photos-limit' : undefined}
+                disabled={full || busy}
+                onClick={() => pick.current?.click()}
+              >
+                <span aria-hidden="true">+</span>
+              </button>
+            </li>
+          )}
+        </ul>
+      ) : null}
+      {items.some((i) => i.local === 'failed' && i.failure !== null) ? (
+        <ul className="photos__problems">
+          {items
+            .filter((i) => i.local === 'failed' && i.failure !== null)
+            .map((item) => (
+              <li key={item.photo.id} className="photos__problem">
+                <p className="field__error photos__error">
+                  {item.failure === null ? null : a.failure[item.failure]}
+                </p>
+                {readOnly || item.failure === 'missing_file' ? null : (
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() => {
+                      void retryPhoto(db, item.photo.id).then(() => kickUploads(groupId));
+                    }}
+                  >
+                    {a.retry}
+                  </button>
+                )}
+              </li>
             ))}
-          </ul>
-          {items.some((i) => i.local === 'failed' && i.failure !== null) ? (
-            <ul className="photos__problems">
-              {items
-                .filter((i) => i.local === 'failed' && i.failure !== null)
-                .map((item) => (
-                  <li key={item.photo.id} className="photos__problem">
-                    <p className="field__error photos__error">
-                      {item.failure === null ? null : a.failure[item.failure]}
-                    </p>
-                    {readOnly || item.failure === 'missing_file' ? null : (
-                      <button
-                        type="button"
-                        className="button button--secondary"
-                        onClick={() => {
-                          void retryPhoto(db, item.photo.id).then(() => kickUploads(groupId));
-                        }}
-                      >
-                        {a.retry}
-                      </button>
-                    )}
-                  </li>
-                ))}
-            </ul>
-          ) : null}
-        </>
-      )}
+        </ul>
+      ) : null}
       {draft && items.length > 0 ? (
         <p className="field__hint">
           {ownerType === 'settlement' ? a.section.draftNoteSettlement : a.section.draftNote}
@@ -249,16 +265,8 @@ export function PhotoSection(props: Props) {
       {demo && props.readOnly !== true ? <DemoRefusal reason={t.demo.refused.photos} /> : null}
       {readOnly ? null : (
         <>
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={full || busy}
-              onClick={() => pick.current?.click()}
-            >
-              {a.section.add}
-            </button>
-            {hasTouch() ? (
+          {hasTouch() ? (
+            <div className="button-row">
               <button
                 type="button"
                 className="button button--secondary"
@@ -267,9 +275,13 @@ export function PhotoSection(props: Props) {
               >
                 {a.section.take}
               </button>
-            ) : null}
-          </div>
-          {full ? <p className="field__hint">{a.section.limit(MAX_PHOTOS_PER_OWNER)}</p> : null}
+            </div>
+          ) : null}
+          {full ? (
+            <p id="photos-limit" className="field__hint">
+              {a.section.limit(MAX_PHOTOS_PER_OWNER)}
+            </p>
+          ) : null}
           <input
             ref={pick}
             type="file"
@@ -344,6 +356,8 @@ export function PhotoSection(props: Props) {
 interface CardProps {
   item: Item;
   label: string;
+  /** "Remove photo N". */
+  removeLabel: string;
   ownerType: Props['ownerType'];
   readOnly: boolean;
   onOpen: () => void;
@@ -351,7 +365,7 @@ interface CardProps {
 }
 
 /** One 72px thumbnail with a remove icon button and a small status dot. */
-function PhotoCard({ item, label, ownerType, readOnly, onOpen, onRemove }: CardProps) {
+function PhotoCard({ item, label, removeLabel, ownerType, readOnly, onOpen, onRemove }: CardProps) {
   const { file } = usePhotoFile(item.photo, canFetch(item));
   const stateText =
     item.local === null || item.local === 'remote'
@@ -386,7 +400,12 @@ function PhotoCard({ item, label, ownerType, readOnly, onOpen, onRemove }: CardP
         </span>
       ) : null}
       {readOnly ? null : (
-        <button type="button" className="photos__remove" aria-label={a.remove} onClick={onRemove}>
+        <button
+          type="button"
+          className="photos__remove"
+          aria-label={removeLabel}
+          onClick={onRemove}
+        >
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
             <path
               d="M4 4l8 8M12 4l-8 8"

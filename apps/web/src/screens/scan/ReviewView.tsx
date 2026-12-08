@@ -15,7 +15,7 @@ import { useDraftRate } from '../../features/currency/use-rate';
 import { formatAmount } from '../../features/expenses/format';
 import { DuplicateRuns, useDuplicateKeys } from './DuplicateRuns';
 import { selectableMembers } from '../../features/expenses/members';
-import { newPayersDraft, type PayersDraft } from '../../features/expenses/payers-draft';
+import type { PaidBy } from '../../features/expenses/payers-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import type { MarkInfo, ReviewMarks } from '../../features/scan/compare';
 import { SCAN_QUANTITY_TEXT_LENGTH } from '../../features/scan/constants';
@@ -30,7 +30,6 @@ import {
   type ReviewEvaluation,
   newLine,
   nextTaxCode,
-  startSeveralPayers,
   taxCodesOf,
   warningPlace,
   type FieldIssue,
@@ -62,7 +61,7 @@ import {
 } from './review-text';
 import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { titleMessage } from '../expenses/messages';
-import { PayersField } from '../expenses/PayersField';
+import { PaidByField } from '../expenses/PaidByField';
 import { ServiceSplitField } from '../expenses/ServiceSplitField';
 import { hasServiceCharge } from '../../features/expenses/service-split';
 import { RateSection } from '../expenses/RateSection';
@@ -122,7 +121,7 @@ export interface ReviewPictures {
     placements: readonly StripPlacement[] | null;
     kind: 'device' | 'server';
   } | null;
-  /** The processed strips and their places, for "Keep the receipt picture". Null: none. */
+  /** The processed strips and their places, for "Keep the photos with the expense". Null: none. */
   save: SavePictures | null;
   /** The original photos in memory, in list order. */
   originals: readonly Blob[];
@@ -362,12 +361,6 @@ export function ReviewView({
     setManual('');
     setManualOpen(false);
     set({ currency: code });
-  };
-
-  const setSeveral = (several: boolean) => {
-    onChange((s) =>
-      several ? startSeveralPayers(s, computed) : { ...s, payers: newPayersDraft() },
-    );
   };
 
   const fix = (kind: 'adjustment_line' | 'use_computed_total') => {
@@ -993,62 +986,34 @@ export function ReviewView({
               </p>
             ) : null}
           </div>
-          <div className="two-col">
-            {state.payers.several ? null : (
-              <div className="field">
-                <label className="field__label" htmlFor={IDS.payer}>
-                  {r.paidBy}
-                </label>
-                <select
-                  id={IDS.payer}
-                  className="input"
-                  value={state.payerId}
-                  onChange={(e) => set({ payerId: e.target.value })}
-                  aria-invalid={payerError ? true : undefined}
-                >
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-                {payerError ? <p className="field__error">{payerError}</p> : null}
-              </div>
-            )}
-            <div className="field">
-              <label className="field__label" htmlFor={IDS.date}>
-                {r.date}
-              </label>
-              <input
-                id={IDS.date}
-                className="input"
-                type="date"
-                min={MIN_DATE}
-                max={MAX_DATE}
-                value={state.date}
-                onChange={(e) => set({ date: e.target.value })}
-                aria-invalid={dateError ? true : undefined}
-              />
-              {dateError ? <p className="field__error">{dateError}</p> : null}
-            </div>
-          </div>
-          <Switch
-            label={t.expenses.form.payers.several}
-            hint={t.expenses.form.payers.severalHint}
-            checked={state.payers.several}
-            onChange={setSeveral}
-          />
-          {evaluation.payers !== null ? (
-            <PayersField
-              draft={state.payers}
-              evaluation={evaluation.payers}
-              total={computed}
-              currency={currency}
-              groupMemberIds={groupMemberIds}
-              members={members}
-              onChange={(payers: PayersDraft) => set({ payers })}
+          <div className="field">
+            <label className="field__label" htmlFor={IDS.date}>
+              {r.date}
+            </label>
+            <input
+              id={IDS.date}
+              className="input"
+              type="date"
+              min={MIN_DATE}
+              max={MAX_DATE}
+              value={state.date}
+              onChange={(e) => set({ date: e.target.value })}
+              aria-invalid={dateError ? true : undefined}
             />
-          ) : null}
+            {dateError ? <p className="field__error">{dateError}</p> : null}
+          </div>
+          <PaidByField
+            value={{ payerId: state.payerId, payers: state.payers }}
+            evaluation={evaluation.payers}
+            total={computed}
+            currency={currency}
+            groupMemberIds={groupMemberIds}
+            members={members}
+            addable={members}
+            pickerId={IDS.payer}
+            error={payerError}
+            onChange={(next: PaidBy) => set({ payerId: next.payerId, payers: next.payers })}
+          />
           <CategoryPicker
             legend={r.category}
             name="scan-category"

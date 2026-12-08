@@ -80,7 +80,7 @@ export const exportData = {
   screen: {
     title: 'Export and import',
     back: 'Back to settings',
-    intro: 'Take your data out of Balance. Every file is made on this device. Nothing is sent.',
+    intro: 'Take your data out of Balance.',
     csvTitle: 'Spreadsheet (CSV)',
     csvAbout:
       'One row for each expense and payment, with one column for each member. Deleted entries are left out. The budgets file has one row for each monthly budget, with the spending of this month.',
@@ -159,7 +159,7 @@ export const exportData = {
       newerVersion:
         'This file comes from a newer version of Balance. Update the app and try again.',
       invalid: 'The file is damaged or was changed. Nothing was saved.',
-      tooManyEvents: (n: number) => `The file has more than ${n} events.`,
+      tooManyEvents: (n: number) => `The file has more than ${n} changes in its history.`,
       replay: 'The history in the file does not add up. Nothing was saved.',
       balances: 'The balances in the file do not match its history. Nothing was saved.',
       creator: 'The file has no creator member. Nothing was saved.',
