@@ -4,6 +4,8 @@ import type { ExpenseRow } from '../../features/expenses/view';
 export const FILTER_MIN_ROWS = 30;
 /** Rows drawn first, and added by each "Show more". */
 export const PAGE_SIZE = 50;
+/** Wait after the last key press before the search runs, in milliseconds. */
+export const SEARCH_DELAY_MS = 150;
 
 export interface ListFilters {
   query: string;
@@ -21,13 +23,16 @@ export function filtersActive(f: ListFilters): boolean {
   return f.query.trim() !== '' || f.mine || f.category !== '' || f.payer !== '';
 }
 
-/** Rows that pass every active filter. Text search looks at title, category and payer names. */
+/**
+ * Rows that pass every active filter. `matches` is the search (`features/expenses/search`): the
+ * typed `query` is read there, so the filters and the search combine.
+ */
 export function filterRows(
   rows: readonly ExpenseRow[],
   f: ListFilters,
   memberId: string,
+  matches: (row: ExpenseRow) => boolean = () => true,
 ): ExpenseRow[] {
-  const q = f.query.trim().toLowerCase();
   return rows.filter((r) => {
     if (f.mine && r.yourShare === null && !r.payerIds.includes(memberId)) return false;
     // A top-level category also finds its sub-categories (D37).
@@ -35,9 +40,15 @@ export function filterRows(
       return false;
     }
     if (f.payer !== '' && !r.payerIds.includes(f.payer)) return false;
-    if (q === '') return true;
-    return [r.title, r.category.label, ...r.payerNames].some((x) => x.toLowerCase().includes(q));
+    return matches(r);
   });
+}
+
+/** Sum of the group-currency amounts of the rows: refunds count as negative. Integer minor units. */
+export function rowsTotal(rows: readonly ExpenseRow[]): number {
+  let total = 0;
+  for (const r of rows) total += r.baseAmount;
+  return total;
 }
 
 export interface MonthGroup {
