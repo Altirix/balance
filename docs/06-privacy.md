@@ -31,6 +31,7 @@ This file says what Balance stores, who can read it, and what leaves the server.
 | Tombstone: SHA-256 of the group ID and of the last token | Server database | Answer 410 to late requests. Stop the same group ID from coming back. | Kept for good. No name, no date, no content. | Server operator (hashes only) |
 | Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
 | Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
+| Public demo group (D36, only with `DEMO_GROUP=on`) | Server database: the group as above, and its token in clear in `demo_group` | Let anyone try the app from the start page | Until the next reset (every 6 hours by default), then deleted like any group | Everyone who opens the start page. Do not put real data in it: the app says so on every screen. |
 | Group PIN (when set) | Server stores a salted scrypt hash. Devices never store it. | Guard a leaked link | Until changed or group delete | Nobody (hash only) |
 | PIN grant | Device keeps it. Server stores its SHA-256 hash with the device ID and a date. | Skip the PIN on a device that entered it | Until PIN change, PIN removal, link rotation, or group delete | Nobody (hash only) |
 | Device ID | Device and event records | Mark who made each event (D02) | Same as group | Link holders, server operator |

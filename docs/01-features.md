@@ -115,9 +115,9 @@ flowchart TD
 |---|---|
 | Goal | Anyone with the group link can use the group. No account is needed. |
 | User story | As a person, I open one link. I add expenses and check balances. |
-| In scope | Group creation in the app, or by the operator only (D34). Group link. "Who are you?" member pick. Optional PIN. Link rotation. |
+| In scope | Group creation in the app, or by the operator only (D34). Group link. "Who are you?" member pick. Optional PIN. Link rotation. An optional public demo group (D36). |
 | Out of scope (v1) | Read-only link. Account login. Email invites. |
-| Decisions | D01, D02, D03, D25, D26, D34 |
+| Decisions | D01, D02, D03, D25, D26, D34, D36 |
 | Depends on | Event log |
 
 | ID | Criterion |
@@ -128,6 +128,7 @@ flowchart TD
 | F01-A4 | The device keeps the member selection after a page reload. |
 | F01-A5 | A group with a PIN refuses access until the person enters the PIN. |
 | F01-A6 | With `GROUP_CREATION=operator`, the app hides "Create group" and the server refuses a new group. |
+| F01-A7 | With `DEMO_GROUP=on`, the landing screen shows "Try the demo", also on a closed or full server. It opens the public demo group through the normal join flow. Every screen of that group says it is public and when it resets. With `DEMO_GROUP=off` there is no entry and no demo route. |
 
 ### F02 Debt simplification
 

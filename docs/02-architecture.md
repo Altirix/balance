@@ -311,11 +311,11 @@ sequenceDiagram
 
 ### 5.4 Database tables
 
-Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0008` are in `apps/api/drizzle`.
+Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0009` are in `apps/api/drizzle`.
 
 | Table | Role | Migration |
 |---|---|---|
-| `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks | 0000, 0007 |
+| `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks, demo flag | 0000, 0007, 0009 |
 | `devices` | Device row of the creator, written when the group is created. Dates only. | 0000 |
 | `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`. | 0000, 0001, 0008 |
 | `pin_grants` | Grant hashes, keyed by group and grant hash | 0002, 0004 |
@@ -324,6 +324,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 | `fx_rates` | Public rates filled by the worker | 0005 |
 | `attachment_objects` | Ledger of stored files. Quotas count here. | 0006 |
 | `deleted_groups` | Tombstone: two hashes of a deleted group | 0007 |
+| `demo_group` | One row: the current public demo group, its token in clear, and its next reset (section 5.9) | 0009 |
 
 ### 5.5 Config loading
 
@@ -350,6 +351,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 | `LIMITS_FILE` | `config/limits.json`, relative to the working folder | Path of the limits file |
 | `LOG_LEVEL`, `APP_VERSION` | `info`, `0.0.0` | Logging and the `/healthz` version |
 | `GROUP_CREATION` | `open` | `open` or `operator`. Start fails for any other value. With `operator`, `POST /v1/groups` answers 403 `group_creation_closed` (D34). |
+| `DEMO_GROUP` | `off` | `off` or `on`. Start fails for any other value. With `on`, `GET /v1/demo` exists and the start page offers the public demo group (D36, section 5.9). |
 
 ### 5.6 Routes
 
@@ -359,8 +361,9 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 |---|---|---|---|
 | GET | `/healthz` | Liveness and version | None |
 | POST | `/groups` | Create a group. Body holds `group.created`. The server stores the token hash. With `GROUP_CREATION=operator` it answers 403 `group_creation_closed` before it reads the token or spends a budget. | New token, `groupCreate` per IP, `groupCreateGlobal` |
-| GET | `/instance` | Public setting `group_creation`: `open` or `operator` (D34). The app reads it on the landing screen. | None, no budget |
-| GET | `/groups/{id}` | Name, base currency, time zone, head seq, PIN set, `deletion_planned_on` | Token, grant |
+| GET | `/instance` | Public settings: `group_creation`, `open` or `operator` (D34), and `demo`, true when the demo group is on (D36). The app reads them on the landing screen. | None, no budget |
+| GET | `/demo` | The ID and token of the current public demo group, with `resets_at` and `reset_hours` (D36). Makes the first demo group. Absent (404) with `DEMO_GROUP=off`. | None, `ratesPerIp` |
+| GET | `/groups/{id}` | Name, base currency, time zone, head seq, PIN set, `deletion_planned_on`, and `demo` (`resets_at`, `reset_hours`) for the demo group, else null | Token, grant |
 | POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event id. A result for each event. | Token, grant, push budget |
 | GET | `/groups/{id}/events?after=&limit=` | Pull up to 500 events after the cursor. Returns `next`, `has_more`. | Token, grant, pull budget |
 | GET | `/groups/{id}/stream` | Live head notices (section 8.6) | Token, grant, stream caps, open budget |
@@ -397,13 +400,14 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | Push error codes (`PUSH_ERROR_CODES` in `packages/schema/src/sync.ts`) | Source |
 |---|---|
 | `WRONG_GROUP`, `GROUP_NOT_CREATED`, `SEQ_GAP`, `OPTIMISTIC_STATE`, `UNKNOWN_ENTITY`, `ENTITY_EXISTS`, `ENTITY_DELETED`, `VERSION_MISMATCH`, `UNKNOWN_REFERENCE`, `ROLLBACK_TARGET_INVALID`, `BATCH_INVALID`, `BATCH_SIZE_LIMIT`, `INVARIANT_VIOLATION` | The fold (`ProjectionError`) |
-| `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `CATEGORY_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE` | The API |
+| `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `CATEGORY_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE`, `DEMO_REFUSED` | The API |
 
 | Answer | Meaning | Client action |
 |---|---|---|
 | 400 | Invalid JSON or request | Bug. Do not retry. |
 | 401 `unauthorized` | Uniform auth failure | Hold the outbox. Show the paste field for a new link. |
 | 403 `pin_required` | Valid token, no valid grant | Ask for the PIN |
+| 403 `demo_refused` | An upload, server scan, PIN change, new link, or delete in the public demo group (D36) | Do not offer it. Do not retry. |
 | 403 `group_creation_closed` | `POST /groups` on a server with `GROUP_CREATION=operator` (D34). Also a restore or an import that makes a new group. | Show "New groups are created by the person who runs this server." Do not retry. |
 | 408 `attachment_timeout`, `scan_image_timeout` | Body slower than its deadline | Retry with backoff |
 | 409 `group_exists`, `token_in_use`, `attachment_conflict` | Id or token already used | Bug, or a new id |
@@ -429,6 +433,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | `RATE_MISMATCH`, `RATE_UNAVAILABLE` | Provider rate claim does not match the server table, or the table has no final rate yet | Drop a `*.rate_confirmed` and plan again after the next refresh. For an edit, the member picks a manual rate. |
 | `BATCH_OPEN_LIMIT` | `quota.maxOpenBatchesPerGroup` open import batches | Finish or roll back an open import |
 | `BATCH_SIZE_LIMIT`, `BATCH_INVALID` | Import batch breaks a rule: count, bytes, sender, content, closed | Close with `batch.rolled_back` and plan again |
+| `DEMO_REFUSED` | The public demo group takes no import events, `attachment.added`, or payment handles (D36) | Drop the event. The app does not offer these in the demo group. |
 
 ### 5.8 Operator tool (`balance-admin`)
 
@@ -441,6 +446,7 @@ A command-line tool in `apps/api/src/admin`, outside the HTTP surface. It reads 
 | `groups create` | Makes a group and prints the join link once. | `createGroupWithEvents`, the function behind `POST /v1/groups`, with the same request check and the instance caps. |
 | `groups delete <id> --yes` | Deletes a group like a member delete. | `deleteGroupByOperator`, then `finishGroupPurge`. Both live in `db/group-delete.ts` with the member path. |
 | `stats` | Totals against the caps, groups per month. | Four aggregate queries. |
+| `demo status`, `demo reset`, `demo remove --yes` | The public demo group (section 5.9). `reset` needs `DEMO_GROUP=on`. | `readCurrentDemo`, `resetDemoGroup` with `now`, `removeDemoGroup` in `demo/reset.ts`. |
 
 Notes:
 
@@ -450,6 +456,35 @@ Notes:
 - Delete shares `markGroupDeleted` and `finishGroupPurge` with the member route and the worker. It takes the same row lock and writes the same mark, tombstone, and notice. The tombstone holds hashes only, so it records no actor. The tool runs in another process, so it cannot drop the in-memory scan jobs of the API. They end by their own time limit.
 - Output never holds a token, grant, or PIN hash. A failed query prints the error class and SQLSTATE only.
 - Exit codes are listed in [deploy/README.md](../deploy/README.md#list-inspect-and-delete-groups).
+
+### 5.9 Public demo group (D36)
+
+An optional public group that anyone can open from the start page. Off by default (`DEMO_GROUP=off`): no `/v1/demo` route, `demo: false` in `/v1/instance`, no rows. Code in `apps/api/src/demo`.
+
+| Part | Where | Detail |
+|---|---|---|
+| Pointer | Table `demo_group`, one row (`id = 1`) | Group id, token in clear (the start page hands it out), `reset_at`, `next_reset_at` |
+| Flag | `groups.demo` | True for every demo group, current or replaced. Refusals, quota, cap, and retention follow it. |
+| Sample data | `demo/seed-data.ts`, built by `demo/seed.ts` | Data only. Built with `computeShares`, `convertExpenseLines`, and `buildReceiptExpense` of `packages/core`, and parsed with `ClientEvent`. Dates are relative to the reset time. |
+| Reset | `resetDemoGroup` in `demo/reset.ts` | Callers: `GET /v1/demo` (`missing`), the worker (`due`), `balance-admin demo reset` (`now`) |
+| Refusals | `demo/refuse.ts` | `refuseInDemo` after `groupAuth` on the upload, scan, PIN, link, and delete routes. `demoRefusesEvent` in the push route. |
+
+| Reset step, in one transaction | What happens |
+|---|---|
+| 1 | `pg_advisory_xact_lock(DEMO_LOCK_KEY)`, then read the live demo group again. Stop when the caller's rule does not ask for a new one. |
+| 2 | Make a new group (new id and token, `demo = true`) through `createGroupInTransaction`, the create path of `POST /v1/groups`, with the demo quota and no instance cap |
+| 3 | Upsert `demo_group` with `next_reset_at = now() + demo.resetHours` (database clock) |
+| 4 | Mark the old demo group deleted through `lockAndMarkDeleted`, the operator delete path: tombstone and 410 |
+| After commit | Purge every marked demo group with `finishGroupPurge` and no object store (demo groups hold no files). A failure is left to the next reset or the retention job. |
+
+| Rule | Value |
+|---|---|
+| Group cap | `maxInstanceGroups` counts `demo = false` only. The demo works on a full or closed server. |
+| Quota | `demoQuota`: the lower of `quota` and the `demo` section (5000 events, 5 MiB) |
+| Retention | Never warns about or deletes a demo group |
+| Refused | Uploads, the server scan whatever `SCAN_PROVIDER` is, PIN set and remove, new link, delete, import events, `attachment.added`, payment handles |
+| Allowed | Everything else, also "Keep group" and the unlock route (a demo group never has a PIN) |
+| Races | Every change takes the advisory lock and reads again under it, so two resets at once make one group |
 
 ## 6. apps/worker
 
@@ -461,10 +496,12 @@ flowchart TB
   once --> r["rates job"]
   once --> g["attachment clean up"]
   once --> t["retention job"]
+  once --> d["demo reset"]
   once --> bills["bill tick: runTick"]
   r -.->|"error logged, ignored"| join["await all"]
   g -.-> join
   t -.-> join
+  d -.-> join
   bills --> hb["heartbeat file"]
   bills --> join
   bills --> ap["appendInTransaction<br/>caller server, system author"]
@@ -476,6 +513,7 @@ flowchart TB
 | Rate fetch | Backfills and fetches daily rates into `fx_rates` (6.3) | `RATES_ENABLED` | No |
 | Attachment clean up | `collectOrphanAttachments` deletes files with no `attachment.added` after the grace time (section 9) | `ATTACHMENT_GC_ENABLED` | Yes |
 | Retention and purges | Warns, marks, and purges inactive groups. Finishes interrupted purges (section 10). | `GROUP_RETENTION_ENABLED` and `retention.enabled` | Yes |
+| Demo reset | Replaces the public demo group when `next_reset_at` has passed, or makes the first one (section 5.9). One small read when nothing is due. | `DEMO_GROUP` | No |
 
 | Failure isolation | Detail |
 |---|---|
@@ -567,6 +605,7 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 | `ATTACHMENT_GC_GRACE_SECONDS` | 86400 | Orphan grace time |
 | `ATTACHMENT_GC_BATCH_SIZE`, `ATTACHMENT_GC_MAX_BATCHES` | 100, 20 | Work per tick |
 | `GROUP_RETENTION_ENABLED` | true | Retention switch (also `retention.enabled`) |
+| `DEMO_GROUP` | off | Demo reset job (section 5.9). Same value as the API. |
 | `DATABASE_URL`, `OBJECT_STORAGE_*`, `LIMITS_FILE`, `LOG_LEVEL`, `WORKER_ENV` | | Same meaning as for the API |
 
 ## 7. apps/web
@@ -620,7 +659,7 @@ flowchart TB
 
 | Store | Role |
 |---|---|
-| `groups` | Group row: token, grant, cursor seq, selected member, rotation pair |
+| `groups` | Group row: token, grant, cursor seq, selected member, rotation pair, demo reset facts (D36) |
 | `meta` | Device id, active group id, settings, pending link token |
 | `events` | Confirmed log, indexed by `[group_id+seq]` and `[group_id+entity_id]` |
 | `outbox` | Pending, sending, confirmed, and rejected events |
@@ -969,7 +1008,7 @@ The tombstone `deleted_groups` keeps two SHA-256 hashes: the group id and the la
 | `POST /groups/{id}/link` to the last token of a deleted group | 409 `token_in_use` |
 | Wrong token from an IP over its failed-auth budget | 429 before the tombstone is read |
 
-On 410 the device runs "Leave group on this device" for that group and shows "This group was deleted". Other groups stay.
+On 410 the device runs "Leave group on this device" for that group and shows "This group was deleted". Other groups stay. For the public demo group (D36) the device wipes at once, unsent changes too, and shows "The demo was reset".
 
 ```mermaid
 stateDiagram-v2
@@ -996,6 +1035,8 @@ stateDiagram-v2
 | Cap | `maxDeletesPerTick` (20), unfinished purges first |
 
 `retention` defaults: `inactiveMonths` 24 (least 3), `warningDays` 30 (7 to 365), `maxClockSkewSeconds` 300.
+
+Demo groups (D36) are outside the retention rule. Their own reset replaces them (section 5.9).
 
 ## 11. Security and threat model
 
@@ -1202,7 +1243,7 @@ Set both instance byte caps below the disk size together.
 | `bodyDeadlineSeconds` | 20 | Then 408 |
 | `busyRetrySeconds` | 3 | `Retry-After` of a full slot |
 
-Other sections: `stream` in 8.6, `retention` in 10, `scan` in 13.2, `rateFetch` in 6.3.
+Other sections: `stream` in 8.6, `retention` in 10, `scan` in 13.2, `rateFetch` in 6.3, `demo` in 5.9.
 
 ## 13. Receipt scan (F14)
 
@@ -1315,7 +1356,7 @@ Off by default. `SCAN_PROVIDER` turns it on and picks the provider. One provider
 |---|---|---|---|
 | Claude API (`anthropic`) | `SCAN_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `config/api.env` | The Claude API of Anthropic at `api.anthropic.com`, over HTTPS. **It leaves the server.** | Up to 12 (`scan.maxPhotos`) |
 
-A scan key with no `SCAN_PROVIDER` stops the start. So does a key of a provider that was not chosen. A setting is never ignored in silence. A member starts each server scan with "Read on the server". The on-device reader stays the default. The scan is a job: the client polls, and the API holds no request open during inference.
+A scan key with no `SCAN_PROVIDER` stops the start. So does a key of a provider that was not chosen. A setting is never ignored in silence. A member starts each server scan with "Read on the server". The on-device reader stays the default. The public demo group (D36) never uses the server scan. Its route answers 403 `demo_refused` before any budget. The app offers only the on-device reader there. The scan is a job: the client polls, and the API holds no request open during inference.
 
 ```mermaid
 flowchart TB

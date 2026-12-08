@@ -6,7 +6,7 @@ import { listGroups } from '../../src/admin/queries';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { appendEvents, createGroupWithEvents, SERVER_CALLER } from '../../src/db/event-store';
 import { deleteGroupByOperator, finishGroupPurge } from '../../src/db/group-delete';
-import { attachmentObjects, deletedGroups, groups } from '../../src/db/schema/index';
+import { attachmentObjects, deletedGroups, demoGroup, groups } from '../../src/db/schema/index';
 import { createMemoryStorage } from '../../src/storage/memory';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
 import {
@@ -571,5 +571,73 @@ describe('many groups', () => {
       groups: { active: number };
     };
     expect(stats.groups.active).toBe(450);
+  });
+});
+
+describe('demo commands (D36)', () => {
+  async function runDemo(args: string[], demoGroup: boolean): Promise<Run> {
+    let out = '';
+    let err = '';
+    const code = await runCli(args, {
+      db: t.db,
+      limits: PERMISSIVE_TEST_LIMITS,
+      storage: async () => storage,
+      demoGroup,
+      now: () => new Date('2026-12-07T12:00:00Z'),
+      stdout: (s) => {
+        out += s;
+      },
+      stderr: (s) => {
+        err += s;
+      },
+    });
+    return { code, out, err };
+  }
+
+  it('status, reset, and remove', async () => {
+    const empty = await runDemo(['demo', 'status', '--json'], true);
+    expect(empty.code).toBe(EXIT.ok);
+    expect(JSON.parse(empty.out)).toMatchObject({ demo_group: 'on', group_id: null });
+
+    const first = await runDemo(['demo', 'reset'], true);
+    expect(first.code).toBe(EXIT.ok);
+    const firstId = /New group ([0-9a-f-]{36})/.exec(first.out)?.[1];
+    expect(firstId).toBeDefined();
+    const second = await runDemo(['demo', 'reset'], true);
+    expect(second.out).toContain(`replaced ${firstId}`);
+    const secondId = /New group ([0-9a-f-]{36})/.exec(second.out)?.[1];
+    // The replaced group went through the delete path: only a tombstone is left.
+    expect(
+      await t.db
+        .select()
+        .from(groups)
+        .where(eq(groups.id, firstId as string)),
+    ).toEqual([]);
+    expect(await t.db.select().from(deletedGroups)).toHaveLength(1);
+
+    const status = await runDemo(['demo', 'status'], false);
+    expect(status.out).toContain(secondId);
+    expect(status.out).toContain('off (in this environment)');
+    // The token is printed by no command.
+    const [pointer] = await t.db.select().from(demoGroup);
+    for (const r of [first, second, status]) expect(r.out + r.err).not.toContain(pointer?.token);
+
+    const ask = await runDemo(['demo', 'remove'], true);
+    expect(ask.code).toBe(EXIT.needsConfirmation);
+    const removed = await runDemo(['demo', 'remove', '--yes'], true);
+    expect(removed.code).toBe(EXIT.ok);
+    expect(removed.out).toContain(secondId);
+    expect(await t.db.select().from(demoGroup)).toEqual([]);
+    expect(await t.db.select().from(groups)).toEqual([]);
+    expect((await runDemo(['demo', 'remove', '--yes'], true)).code).toBe(EXIT.notFound);
+  });
+
+  it('reset refuses when DEMO_GROUP is off and changes nothing', async () => {
+    const r = await runDemo(['demo', 'reset'], false);
+    expect(r.code).toBe(EXIT.config);
+    expect(r.err).toContain('DEMO_GROUP=on');
+    expect(await t.db.select().from(groups)).toEqual([]);
+    expect((await runDemo(['demo', 'nope'], true)).code).toBe(EXIT.usage);
+    expect(HELP).toContain('demo reset');
   });
 });

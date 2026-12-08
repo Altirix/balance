@@ -35,6 +35,7 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
   stream: DEFAULT_LIMITS.stream,
   upload: { ...DEFAULT_LIMITS.upload, maxInFlight: 1000, maxInFlightPerIp: 1000 },
   retention: DEFAULT_LIMITS.retention,
+  demo: DEFAULT_LIMITS.demo,
   scan: {
     ...DEFAULT_LIMITS.scan,
     perGroupPerDay: 1_000_000,

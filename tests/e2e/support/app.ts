@@ -102,14 +102,22 @@ export async function becomeOfflineReady(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
 }
 
+/** Name of the mark that the app sets when it has fetched its screens (`SCREENS_PRELOADED_MARK`). */
+const SCREENS_PRELOADED_MARK = 'balance:screens-preloaded';
+
 /**
- * Takes a phone offline once its service worker has finished installing. Going offline in the
- * middle of the install fails the worker's own downloads, and each one is a console error.
+ * Takes a phone offline once it has everything it needs to work offline: its service worker has
+ * finished installing and the page has fetched its screens. Going offline in the middle of either
+ * fails downloads, and each one is a console error.
  */
 export async function goOffline(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
+  await page.waitForFunction(
+    (mark) => performance.getEntriesByName(mark).length > 0,
+    SCREENS_PRELOADED_MARK,
+  );
   await page.context().setOffline(true);
 }
 

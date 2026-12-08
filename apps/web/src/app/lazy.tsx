@@ -119,19 +119,33 @@ export function lazyScreen(load: Loader): ComponentType {
   };
 }
 
+/** Name of the performance mark set when every lazy chunk has been tried. The e2e tests wait for it. */
+export const SCREENS_PRELOADED_MARK = 'balance:screens-preloaded';
+
+/** Resolves at once when the browser is online, otherwise at its next `online` event. */
+function whenOnline(): Promise<void> {
+  if (navigator.onLine) return Promise.resolve();
+  return new Promise((resolve) => {
+    window.addEventListener('online', () => resolve(), { once: true });
+  });
+}
+
 /**
  * Fetch every lazy chunk, one after another, so a screen never opened yet still opens if the
  * connection drops. This matters in the first visit, before the service worker controls the page.
+ * It waits while the browser is offline, so no request is made that can only fail.
  * A failure is ignored here: the screen tries again when it is opened.
  */
 export async function preloadScreens(): Promise<void> {
   for (const load of loaders) {
+    await whenOnline();
     try {
       await load();
     } catch {
-      // Offline or a bad network: nothing to do now.
+      // A bad network: nothing to do now.
     }
   }
+  performance.mark(SCREENS_PRELOADED_MARK);
 }
 
 /** Start `preloadScreens` once the page has loaded and the browser is idle. Skipped on Save-Data. */

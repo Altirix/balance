@@ -3,6 +3,7 @@ export {
   loadGroupCreation,
   markGroupCreationClosed,
   resetGroupCreation,
+  useDemoAvailable,
   useGroupCreation,
   useGroupCreationClosed,
   useKnownGroupCreationClosed,

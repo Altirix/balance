@@ -212,6 +212,7 @@ docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.t
 | `groups create` | Makes a group and prints its join link once. See [Create a group](#create-a-group). |
 | `groups delete ID --yes` | Deletes a group like a member delete: tombstone, 410 for every client, files and rows removed. Without `--yes` it prints what it would delete and exits with code 5. If the object store is down, the group is still marked deleted and the worker finishes the purge. |
 | `stats` | Groups by state, events and bytes against the instance caps, files and bytes against the file cap, groups created per month for 12 months. `--json` prints JSON. |
+| `demo status`, `demo reset`, `demo remove` | The public demo group. See [Public demo group](#public-demo-group). |
 
 What the tool cannot do:
 
@@ -224,8 +225,8 @@ What the tool cannot do:
 | 0 | OK |
 | 1 | Failed |
 | 2 | Usage error or invalid value |
-| 3 | Configuration error |
-| 4 | Group not found |
+| 3 | Configuration error, also `demo reset` with `DEMO_GROUP` off |
+| 4 | Group not found, also `demo remove` with no demo group |
 | 5 | `--yes` missing |
 | 6 | Refused because the server is at a cap |
 
@@ -241,6 +242,7 @@ The deploy files are checked but have not been run by the project. Please run th
 | Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
 | Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
 | Operator tool | Tested against an in-memory database here. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
+| Public demo group | Tested against an in-memory database and in the browser suite. Not run against a real Postgres or in a Compose container. |
 | Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
 | What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
 
@@ -874,6 +876,7 @@ What to know:
 | `groupDeletePerGroup`, `groupDeletePerIp` | Group delete requests (5 an hour for each group, 10 an hour for each IP). Buckets of their own. A wrong group name uses a token too. | Only a holder of a valid link who tries to delete many times. |
 | `upload` section | Attachment bodies held in memory at once (see the table below). | Over a slot cap an upload gets `429` before any byte is read. The app tries again later. |
 | `retention` section | Inactive groups (O3, see "Group delete and retention" below). | Groups with no member activity for 24 months. |
+| `demo` section | The public demo group, when `DEMO_GROUP=on` (see "Public demo group" below). | Only visitors of the demo group. |
 
 | Setting in the `upload` section of `config/limits.json` | Default | Meaning |
 |---|---|---|
@@ -934,6 +937,77 @@ What to know:
 | Logs | Codes and counts only, never group IDs or names. |
 | Backups | A deleted group stays in old backups until they expire. |
 
+## Public demo group
+
+The server can offer one public demo group, so a visitor can try the app before making a group. It is off by default. With it off there is no demo route, no entry on the start page, and no demo rows in the database.
+
+| Setting | Where | Default | Meaning |
+|---|---|---|---|
+| `DEMO_GROUP` | `config/api.env` and `config/worker.env` | `off` | `on`: the start page shows "Try the demo". Set the same value in both files. Read at start. |
+| `resetHours` in the `demo` section | `config/limits.json` | `6` | Hours between two resets, 1 to 168. |
+| `maxEventsPerGroup` in the `demo` section | `config/limits.json` | `5000` | Event quota of the demo group, used when it is lower than the group quota. |
+| `maxGroupStorageBytes` in the `demo` section | `config/limits.json` | `5242880` (5 MiB) | Counted event bytes of the demo group, used when lower than the group quota. |
+
+How it works:
+
+| Topic | Detail |
+|---|---|
+| Opening it | "Try the demo" asks `GET /v1/demo` for the link of the current demo group and opens it through the normal join flow. The visitor picks a sample member on "Who are you?". |
+| First demo group | Made by the first visitor after you turn the demo on, or by the worker at its next tick, whichever is first. |
+| Sample data | Four made-up people (Zephyr, Marigold, Quill, Bramble) on a weekend in Lisbon, in euros: equal splits, a split by items with a service charge, an expense in pounds, a payment, and a category of its own. Built from `apps/api/src/demo/seed-data.ts` through the same checks as a push. |
+| Notice | Every screen of the demo group says that it is public, that anyone can see and change it, and when the next reset is due. |
+| Reset | The worker replaces the demo group at its first tick after the planned time, so a reset can come up to one `WORKER_TICK_SECONDS` late. Each reset makes a new group with a new ID and link, points the start page at it, and deletes the old one through the group delete path. |
+| After a reset | A phone that still holds the old group gets `410` at its next sync, and says "The demo was reset". The start page opens the new one. Changes in the old group are gone, also unsent ones. |
+| Races | The API, the worker, and the operator tool take one Postgres advisory lock for every change of the demo group, so two resets at once make one new group. |
+| Group creation | The demo group works with `GROUP_CREATION=operator` and when the server is at its group cap. It does not count against `maxInstanceGroups`, and retention never warns about it or deletes it. |
+| The link | The token of the demo group is stored in clear in the table `demo_group`, so the start page can hand it out. It opens only the demo group. Every other group keeps only a hash of its token. |
+
+What the demo group refuses, in the app and on the server (`403 demo_refused`, or a refused event in a push):
+
+| Refused | Why |
+|---|---|
+| Photo uploads and kept receipt pictures | Strangers must not store files on your server. |
+| The server receipt reader | It may call a paid provider. The demo group never calls the Claude API, whatever `SCAN_PROVIDER` is. Reading on the device still works. |
+| Set or remove a PIN, get a new link | One visitor would lock out all the others. |
+| Delete for everyone | Only a reset replaces the demo group. |
+| Imports | Large batches, and the demo is not a place for real data. |
+| Payment details | A stranger could put a real account behind a made-up member. |
+
+What a busy or abused demo can and cannot do:
+
+| Topic | Detail |
+|---|---|
+| Other groups | The demo group has its own smaller quota. When it is full, its pushes get `413 quota_exceeded` until the next reset. Other groups are not affected. |
+| Budgets | The push and pull budgets of one group apply to the demo group too. Many visitors share them, so a busy demo can answer `429` for a while. The live update caps of the server are shared with every group. |
+| Content | Anyone can type any text into the demo group, also the group name. A reset removes it. To remove it sooner, reset by hand. |
+| Recurring bills | A visitor can add one. The worker posts it like any bill, inside the demo quota, until the reset. |
+
+Commands:
+
+On NixOS (the module does not set `DEMO_GROUP` yet, so there the demo needs the setting added to the environment of the API, the worker, and the tool):
+
+```sh
+sudo balance-admin demo status
+sudo balance-admin demo reset
+sudo balance-admin demo remove --yes
+```
+
+With Docker Compose:
+
+```sh
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts demo status
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts demo reset
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts demo remove --yes
+```
+
+| Command | Result |
+|---|---|
+| `demo status` | The switch in this environment, the reset interval, the current demo group, when it was made, and when the next reset is due. `overdue` means the worker has not reset it: check that `DEMO_GROUP=on` is in `config/worker.env`. `--json` prints JSON. |
+| `demo reset` | Replaces the demo group now. Needs `DEMO_GROUP=on` in the environment of the tool, else it exits with code 3. |
+| `demo remove` | Deletes the demo group and its link. Use it after you turn the demo off. Without `--yes` it prints what it would delete and exits with code 5. With no demo group it exits with code 4. |
+
+To turn the demo off: set `DEMO_GROUP=off` in both files, restart the API and the worker, then run `demo remove --yes`. Until then the old demo group stays open to the phones that hold its link.
+
 ## Errors that a client can see on a full server
 
 | Status and code | Meaning |
@@ -941,6 +1015,7 @@ What to know:
 | `413 batch_too_large` | This request is too big. Send fewer events at once. |
 | `413 quota_exceeded` | This group has reached its own limit (events, or attachment files). |
 | `403 group_creation_closed` | This server lets only its operator create groups (`GROUP_CREATION=operator`). |
+| `403 demo_refused` | The public demo group does not offer this action (see "Public demo group"). |
 | `413 instance_full` | The whole server is full. Try later or tell the operator. |
 | `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
 | `503 storage_unavailable` | The object store did not answer. The upload can be sent again. |

@@ -1,4 +1,6 @@
 import {
+  DEMO_REFUSED_CODE,
+  DemoInfo,
   EVENTS_REJECTED_CODE,
   GROUP_DELETED_CODE,
   GroupSecurityResponse,
@@ -44,7 +46,7 @@ export class ApiError extends Error {
    * not a refused link: the link is right and the device must enter the PIN (`isPinRequired`).
    */
   get isAccessDenied(): boolean {
-    if (this.isPinRequired) return false;
+    if (this.isPinRequired || this.isDemoRefused) return false;
     return this.status === 401 || this.status === 403 || this.status === 404;
   }
 
@@ -56,6 +58,11 @@ export class ApiError extends Error {
   /** The group was deleted (D27, O3): 410 `group_deleted` from any group call. */
   get isGroupDeleted(): boolean {
     return this.status === 410 && this.code === GROUP_DELETED_CODE;
+  }
+
+  /** The public demo group refuses this call (D36): an upload, a server scan, a PIN, a delete. */
+  get isDemoRefused(): boolean {
+    return this.status === 403 && this.code === DEMO_REFUSED_CODE;
   }
 
   /** The PIN that was sent is not the group PIN. */
@@ -150,6 +157,8 @@ export interface GroupInfo {
   pin_set: boolean;
   /** UTC date `YYYY-MM-DD` when the inactive group will be deleted (O3), or null. */
   deletion_planned_on: string | null;
+  /** The reset facts of the public demo group (D36), or null for any other group. */
+  demo: DemoInfo | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -188,6 +197,9 @@ export async function getGroup(
       /^\d{4}-\d{2}-\d{2}$/.test(json.deletion_planned_on)
         ? json.deletion_planned_on
         : null,
+    demo: DemoInfo.nullable()
+      .catch(null)
+      .parse(json.demo ?? null),
   };
 }
 

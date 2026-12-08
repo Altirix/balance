@@ -30,6 +30,7 @@ import {
   GrantRevokedError,
   GroupDeletedError,
 } from '../db/group-security';
+import { DEMO_REFUSED_REASON, demoRefusesEvent } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
@@ -67,6 +68,8 @@ export interface EventRoutesOptions {
   rateQuotes?: RateQuoteDirectory;
   /** Most rate table window reads for one push (`sync.maxRateLookupsPerPush`). */
   maxRateLookups?: number;
+  /** Group quota of the public demo group (D36, `demoQuota`). Left out: the group quota. */
+  demoQuota?: GroupQuota;
 }
 
 /** Result of checking the events of a push one by one. */
@@ -108,6 +111,29 @@ function checkEvents(rawEvents: Record<string, unknown>[]): EventCheck {
     clock_ahead: false,
   })) as PushResultJson[];
   return { kind: 'per_event', results };
+}
+
+/**
+ * Per-event results of a push to the demo group (D36) when some event is one that the demo group
+ * refuses (`demoRefusesEvent`): `invalid` with `DEMO_REFUSED` for those, `aborted` for the rest.
+ * Null when the demo group takes every event.
+ */
+function demoRefusals(events: readonly ClientEvent[]): PushResultJson[] | null {
+  if (!events.some(demoRefusesEvent)) return null;
+  return events.map((e) => {
+    const refused = demoRefusesEvent(e);
+    return {
+      id: e.id,
+      status: refused ? 'invalid' : 'aborted',
+      seq: null,
+      conflict: false,
+      code: refused ? 'DEMO_REFUSED' : 'ABORTED',
+      reason: refused ? DEMO_REFUSED_REASON : ABORTED_REASON,
+      entity_version: null,
+      server_ts: null,
+      clock_ahead: false,
+    };
+  }) as PushResultJson[];
 }
 
 /**
@@ -162,6 +188,16 @@ export function eventRoutes(
       );
       return c.json(body, 400);
     }
+    // The public demo group refuses photos, imports, and payment details (D36).
+    const refusals = group.demo ? demoRefusals(checked.events) : null;
+    if (refusals !== null) {
+      const body = {
+        ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),
+        results: refusals,
+        head_seq: group.headSeq,
+      };
+      return c.json(body, 422);
+    }
     // Import commits apply every staged event of their batch (M4 review, T1). Their work is charged
     // to budgets of their own before any database work: the `event_count` of each commit. No
     // state is loaded for a push that the budgets refuse.
@@ -181,7 +217,7 @@ export function eventRoutes(
       // rotation or a PIN change that cut them off (PIN review, R2).
       outcome = await appendEvents(db, group.id, checked.events, {
         loader,
-        quota,
+        quota: group.demo ? (options.demoQuota ?? quota) : quota,
         instance: options.instance,
         refusedCommits: options.refusedCommits,
         rateQuotes: options.rateQuotes,

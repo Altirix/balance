@@ -12,16 +12,23 @@ import { syncInputs } from '../../state/sync-status';
  */
 const mode = createStore<GroupCreationMode | null>(null);
 
+/**
+ * True when the server offers the public demo group (D36), from the same answer. False while
+ * unknown: the start page shows "Try the demo" only once the server said so.
+ */
+const demo = createStore<boolean>(false);
+
 let loading: Promise<void> | null = null;
 
 /** Asks the server once for each page load. Never throws: no answer leaves the mode as it was. */
 export function loadGroupCreation(
-  fetcher: () => Promise<{ group_creation: GroupCreationMode }> = getInstance,
+  fetcher: () => Promise<{ group_creation: GroupCreationMode; demo?: boolean }> = getInstance,
 ): Promise<void> {
   if (loading !== null) return loading;
   const pending = fetcher()
     .then((answer) => {
       mode.set(answer.group_creation);
+      demo.set(answer.demo === true);
     })
     .catch(() => {
       // Not kept: the next screen may ask again.
@@ -44,6 +51,7 @@ export function isGroupCreationClosed(err: unknown): boolean {
 /** Forget the answer. For tests. */
 export function resetGroupCreation(): void {
   mode.set(null);
+  demo.set(false);
   loading = null;
 }
 
@@ -68,4 +76,13 @@ export function useGroupCreationClosed(): boolean {
  */
 export function useKnownGroupCreationClosed(): boolean {
   return mode.use() === 'operator';
+}
+
+/**
+ * True when the server offers the public demo group (D36). Asks the server like
+ * `useGroupCreation`, with the same one request.
+ */
+export function useDemoAvailable(): boolean {
+  useGroupCreation();
+  return demo.use();
 }

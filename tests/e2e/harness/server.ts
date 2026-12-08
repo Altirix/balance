@@ -4,7 +4,8 @@
  *  1. the real API app on PGlite (in memory) with the real migrations and test limits, and the
  *     live update streams on the LISTEN of PGlite;
  *  2. a control server (127.0.0.1, test only, never in apps/api) that runs one tick of the
- *     recurring worker against the same database with a clock that the test chooses;
+ *     recurring worker against the same database with a clock that the test chooses, and turns
+ *     the demo group on, off, or resets it;
  *  3. a static server for the built web app that proxies /v1 to the API, with the real
  *     security headers. The browser sees one origin, as in production.
  * Prints one JSON line with the three ports, then runs until it is killed.
@@ -29,10 +30,20 @@ import {
   type ScanRuntime,
   type ScanService,
 } from '@balance/api';
-import { createFoldingStateLoader, createObjectStorage } from '@balance/api/store';
+import {
+  createFoldingStateLoader,
+  createObjectStorage,
+  removeDemoGroup,
+  resetDemoGroup,
+} from '@balance/api/store';
 import { runTick, silentLog } from '../../../apps/worker/src/index.ts';
 import { upsertSnapshots } from '../../../apps/worker/src/rates/index.ts';
-import { startControlServer, type ScanCall, type ScanControl } from './control-server.ts';
+import {
+  startControlServer,
+  type DemoControl,
+  type ScanCall,
+  type ScanControl,
+} from './control-server.ts';
 import { listenFetchApp } from './node-adapter.ts';
 import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
 import { readCaddyHeaders } from './security-headers.ts';
@@ -111,6 +122,9 @@ async function main(): Promise<void> {
     listener: createSourceHeadListener(client),
   });
   const fakeScan = createFakeScan();
+  // The demo group switch (D36). Off until a test turns it on through the control server, so the
+  // start page of every other test has no demo entry.
+  let demoOn = false;
   const realScan = createScanService({
     reader: readerFromAnswers(fakeScan.runtime),
     provider: 'example',
@@ -132,6 +146,7 @@ async function main(): Promise<void> {
     streamHub,
     // Attachment files live in memory for the run (the routes exist only with a storage).
     storage: await createObjectStorage({ driver: 'memory' }),
+    demo: { enabled: () => demoOn },
     // Both Drizzle drivers extend PgDatabase. The API store code is the same for both.
     db: pg as unknown as Database,
     onUnhandledError: (err) => console.error(`api unhandled error: ${err.name}`),
@@ -152,6 +167,18 @@ async function main(): Promise<void> {
       ),
     fakeScan.set,
     fakeScan.calls,
+    {
+      // Turned off, the demo group goes too, as `balance-admin demo remove` does.
+      async set(on) {
+        demoOn = on;
+        if (!on) await removeDemoGroup(pg as unknown as Database);
+      },
+      // A reset now, as `balance-admin demo reset` does, with the loader of the worker.
+      async reset() {
+        const out = await resetDemoGroup({ db: pg as unknown as Database, loader, limits }, 'now');
+        return { groupId: out.demo.groupId, replaced: out.replaced };
+      },
+    } satisfies DemoControl,
   );
 
   const headers = readCaddyHeaders(SECURITY_HEADERS_FILE);

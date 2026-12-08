@@ -37,7 +37,10 @@ describe('GROUP_CREATION', () => {
     expect(await groupCount()).toBe(1);
     const res = await app.request('/v1/instance', {}, socket('198.51.100.1'));
     expect(res.status).toBe(200);
-    expect(InstanceResponse.parse(await res.json())).toEqual({ group_creation: 'open' });
+    expect(InstanceResponse.parse(await res.json())).toEqual({
+      group_creation: 'open',
+      demo: false,
+    });
   });
 
   it('operator mode refuses the create with 403 and stores nothing', async () => {
@@ -54,7 +57,7 @@ describe('GROUP_CREATION', () => {
     });
     expect(await groupCount()).toBe(0);
     const info = await app.request('/v1/instance', {}, socket('198.51.100.1'));
-    expect(await info.json()).toEqual({ group_creation: 'operator' });
+    expect(await info.json()).toEqual({ group_creation: 'operator', demo: false });
   });
 
   it('refuses before any create budget is spent, even for a bad body or no token', async () => {

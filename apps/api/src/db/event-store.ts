@@ -828,6 +828,8 @@ export interface CreateGroupInput {
   event: ClientEvent;
   followUp?: readonly ClientEvent[];
   device?: CreateGroupDevice;
+  /** Marks the group as the public demo group (D36). Only the demo reset sets it. */
+  demo?: boolean;
 }
 
 /**
@@ -852,6 +854,35 @@ export async function createGroupWithEvents(
   input: CreateGroupInput,
   options: CreateGroupOptions,
 ): Promise<AppendResult[]> {
+  const out = await db.transaction((tx) => createGroupInTransaction(tx, input, options));
+  rememberCreated(input, out, options);
+  return out.results;
+}
+
+/**
+ * After the transaction of `createGroupInTransaction` committed: offers the new state to the
+ * loader cache and adds the group to the cached instance totals.
+ */
+export function rememberCreated(
+  input: CreateGroupInput,
+  out: AppendOutcome,
+  options: CreateGroupOptions,
+): void {
+  options.loader.remember(input.event.group_id, out.loaded);
+  options.instance?.recordCommitted({ groups: 1, bytes: out.newBytes });
+}
+
+/**
+ * The work of `createGroupWithEvents` inside a transaction that the caller holds, for a caller
+ * that must do more in the same transaction (the demo reset, D36). The caller calls
+ * `rememberCreated` after the commit. Throws like `createGroupWithEvents`; the caller's
+ * transaction then rolls back.
+ */
+export async function createGroupInTransaction(
+  tx: Transaction,
+  input: CreateGroupInput,
+  options: CreateGroupOptions,
+): Promise<AppendOutcome> {
   const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
     throw new TypeError('createGroupWithEvents needs a group.created event');
@@ -865,51 +896,44 @@ export async function createGroupWithEvents(
       0,
     );
   }
-  const out = await db.transaction(async (tx) => {
-    // The ID and the last token of a deleted group are never used again (D27): a late device of
-    // that group must get 410, never a new group. The create gets the 409 of an ID in use, so it
-    // does not tell that the group was deleted (M4 security review, T6, T10).
-    if (
-      (await isDeletedGroupId(tx, event.group_id)) ||
-      (await isDeletedGroupToken(tx, tokenHash))
-    ) {
-      throw new GroupExistsError();
-    }
-    await options.instance?.assertCanCreateGroup(tx);
-    const created = await tx
-      .insert(groups)
-      .values({
-        id: event.group_id,
-        tokenHash,
-        name: event.payload.name,
-        baseCurrency: event.payload.base_currency,
-        timeZone: event.payload.time_zone,
-      })
-      .onConflictDoNothing()
-      .returning({ id: groups.id });
-    if (created.length === 0) throw new GroupExistsError();
-    // The group row was made with this token hash just now and has no PIN yet.
-    const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], {
-      ...options,
-      caller: { kind: 'client', credentials: { tokenHash, grantHash: null } },
-    });
-    if (appended.results.some((r) => r.status !== 'inserted')) {
-      throw new EventsRejectedError(appended.results, 0);
-    }
-    if (device !== undefined) {
-      await tx.insert(devices).values({
-        groupId: event.group_id,
-        deviceId: device.deviceId,
-        lastMemberId: device.memberId,
-        firstSeen: device.date,
-        lastSeen: device.date,
-      });
-    }
-    return appended;
+  // The ID and the last token of a deleted group are never used again (D27): a late device of
+  // that group must get 410, never a new group. The create gets the 409 of an ID in use, so it
+  // does not tell that the group was deleted (M4 security review, T6, T10).
+  if ((await isDeletedGroupId(tx, event.group_id)) || (await isDeletedGroupToken(tx, tokenHash))) {
+    throw new GroupExistsError();
+  }
+  await options.instance?.assertCanCreateGroup(tx);
+  const created = await tx
+    .insert(groups)
+    .values({
+      id: event.group_id,
+      tokenHash,
+      name: event.payload.name,
+      baseCurrency: event.payload.base_currency,
+      timeZone: event.payload.time_zone,
+      demo: input.demo === true,
+    })
+    .onConflictDoNothing()
+    .returning({ id: groups.id });
+  if (created.length === 0) throw new GroupExistsError();
+  // The group row was made with this token hash just now and has no PIN yet.
+  const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], {
+    ...options,
+    caller: { kind: 'client', credentials: { tokenHash, grantHash: null } },
   });
-  options.loader.remember(event.group_id, out.loaded);
-  options.instance?.recordCommitted({ groups: 1, bytes: out.newBytes });
-  return out.results;
+  if (appended.results.some((r) => r.status !== 'inserted')) {
+    throw new EventsRejectedError(appended.results, 0);
+  }
+  if (device !== undefined) {
+    await tx.insert(devices).values({
+      groupId: event.group_id,
+      deviceId: device.deviceId,
+      lastMemberId: device.memberId,
+      firstSeen: device.date,
+      lastSeen: device.date,
+    });
+  }
+  return appended;
 }
 
 /**

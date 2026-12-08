@@ -16,6 +16,7 @@ import {
 import { kickUploads } from '../../features/attachments/queue';
 import type { RemotePhoto } from '../../features/attachments/fetch';
 import type { PhotoFailure, PhotoRow, PhotoState } from '../../features/attachments/types';
+import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { Notice } from '../expenses/fields';
 import { PhotoViewer } from './PhotoViewer';
 import { usePhotoFile } from './usePhotoFile';
@@ -59,7 +60,10 @@ function hasTouch(): boolean {
 
 /** The photos of one expense or settlement: thumbnails, states, add, view, remove. */
 export function PhotoSection(props: Props) {
-  const { groupId, memberId, state, ownerType, ownerId, draft = false, readOnly = false } = props;
+  const { groupId, memberId, state, ownerType, ownerId, draft = false } = props;
+  // The public demo group takes no uploads (D36): its photos are shown only, with the reason.
+  const demo = useIsDemoGroup();
+  const readOnly = (props.readOnly ?? false) || demo;
   const db = getDb();
   const pick = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -242,6 +246,7 @@ export function PhotoSection(props: Props) {
         </Notice>
       ) : null}
 
+      {demo && props.readOnly !== true ? <DemoRefusal reason={t.demo.refused.photos} /> : null}
       {readOnly ? null : (
         <>
           <div className="button-row">

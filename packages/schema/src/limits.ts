@@ -416,6 +416,35 @@ export const DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT = 10;
  */
 export const RETENTION_DUE_SHARE_MIN_GROUPS = 5;
 
+/*
+ * Demo group (D36). The switch is `DEMO_GROUP` in the env files of the API and the worker. The
+ * defaults below are the values of the optional `demo` section of config/limits.json, which a
+ * test keeps in step.
+ */
+
+/** Default of `demo.resetHours`: the demo group is replaced by a fresh copy this often. */
+export const DEFAULT_DEMO_RESET_HOURS = 6;
+
+/** Shortest `demo.resetHours`. */
+export const MIN_DEMO_RESET_HOURS = 1;
+
+/**
+ * Longest `demo.resetHours`: one week. Far below the shortest inactive period of the retention
+ * rule (`MIN_RETENTION_INACTIVE_MONTHS`), so a demo group is always replaced long before it
+ * could look idle.
+ */
+export const MAX_DEMO_RESET_HOURS = 168;
+
+/**
+ * Default of `demo.maxEventsPerGroup`: the event quota of a demo group. The demo is public and
+ * writable by anyone, so its quota is far below `quota.maxEventsPerGroup`. A full demo refuses
+ * pushes with 413 `quota_exceeded` until the next reset. It never touches another group.
+ */
+export const DEFAULT_DEMO_MAX_EVENTS_PER_GROUP = 5_000;
+
+/** Default of `demo.maxGroupStorageBytes`: the counted event bytes of a demo group, 5 MiB. */
+export const DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES = 5 * 1024 * 1024;
+
 /**
  * Largest JSON export file that the client reads for a re-import (F13): 64 MiB. A group at
  * its event quota (`maxEventsPerGroup`) has a log of about this size. The client checks the file

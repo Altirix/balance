@@ -14,6 +14,7 @@ import { groups } from './schema/index';
  * | Warning period | From `last_activity_at + inactiveMonths - warningDays` on. The API reports the planned date. |
  * | Warned | `retention_warned_at`: the first tick of the worker that saw the group in the warning period. |
  * | Due | `last_activity_at + inactiveMonths` has passed, and the group was warned `warningDays` ago or more. |
+ * | Demo group | Never warned and never due (D36). The demo reset replaces it. |
  *
  * The planned date is the later of the two. So the date that a member saw never moves earlier,
  * and a worker that was down, or a clock that jumped, never deletes without a full warning period
@@ -39,14 +40,17 @@ export function plannedAt(r: RetentionSettings): SQL {
   return sql`greatest(${inactiveLimit(r)}, coalesce(${groups.retentionWarnedAt} + make_interval(days => ${r.warningDays}::int), ${inactiveLimit(r)}))`;
 }
 
-/** SQL: the group is live and in the warning period now. */
+/**
+ * SQL: the group is live and in the warning period now. A demo group (D36) never is: its reset
+ * replaces it long before it could be idle, and the rule must not fight the reset.
+ */
 export function inWarningPeriod(r: RetentionSettings): SQL {
-  return sql`(${groups.deletedAt} is null and ${warningStart(r)} <= now())`;
+  return sql`(${groups.deletedAt} is null and not ${groups.demo} and ${warningStart(r)} <= now())`;
 }
 
-/** SQL: the group is live and due for deletion now. */
+/** SQL: the group is live, not a demo group, and due for deletion now. */
 export function dueForDeletion(r: RetentionSettings): SQL {
-  return sql`(${groups.deletedAt} is null and ${inactiveLimit(r)} <= now() and ${groups.retentionWarnedAt} is not null and ${groups.retentionWarnedAt} + make_interval(days => ${r.warningDays}::int) <= now())`;
+  return sql`(${groups.deletedAt} is null and not ${groups.demo} and ${inactiveLimit(r)} <= now() and ${groups.retentionWarnedAt} is not null and ${groups.retentionWarnedAt} + make_interval(days => ${r.warningDays}::int) <= now())`;
 }
 
 /**
