@@ -165,7 +165,7 @@ The PDF is processed on your phone. Pick one PDF at a time, and not together wit
 By default the receipt is read by **"On-device OCR"**: the photos are processed on your phone.
 The first scan downloads the reader once, about 21 MB. After that, scans work offline. Some old phones cannot run the reader. The app then says so, and you enter the items by hand, or use the External LLM if it is offered.
 
-Some servers also offer **"External LLM"**, which is better with hard receipts. Then the photos are uploaded to the server to be read. On some servers they are also sent on to Anthropic's Claude API. When both are offered, the scan screen shows the two as one switch, with one line under it that says what happens for the one you chose. You choose for each scan.
+Some servers also offer **"External LLM"**, which is better with hard receipts. Then the photos are uploaded to the server to be read. On some servers they are also sent on to Anthropic's Claude API. When both are offered, the scan screen shows them as two buttons side by side. Turn on one or both: with both on, the receipt is read both ways and compared (see "Compare two readers" below). One of them is always on. One line under the buttons says what happens with your choice. You choose for each scan.
 
 Keeping the photos with the expense is a separate choice: see "Keep the photos with the expense" below.
 
@@ -217,7 +217,7 @@ The "Check the receipt" screen lists each line with its name and price. Lines th
 
 ### Compare two readers
 
-When the server reader is on, you can read the same receipt both ways.
+When the server reader is on, you can read the same receipt both ways. Turn on both **"On-device OCR"** and **"External LLM"** before you take the photo, or do it after one reading:
 
 1. On the check screen, tap **"Compare with the external LLM"** or **"Compare with on-device OCR"**.
 2. Before photos go to the server, the app asks. Tap **"Send the photos and compare"**.

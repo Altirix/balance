@@ -250,3 +250,62 @@ export function leadPayer(draft: PayersDraft, currency: string): string | null {
   }
   return best;
 }
+
+/** Who paid: the one payer, or the list of payers while there are two or more. */
+export interface PaidBy {
+  payerId: string;
+  payers: PayersDraft;
+}
+
+/**
+ * The members who paid, in `order`: the one payer, or (two or more) the ticked members and, in
+ * the exact entry mode, every member with an amount.
+ */
+export function payerIdsOf(value: PaidBy, order: readonly string[]): string[] {
+  const { payers } = value;
+  if (!payers.several) return value.payerId === '' ? [] : [value.payerId];
+  return order.filter(
+    (id) =>
+      payers.included.includes(id) ||
+      (payers.entry === 'exact' && (payers.amounts[id] ?? '').trim() !== ''),
+  );
+}
+
+/**
+ * Picking a person in "Paid by" adds them as a payer. From one payer this starts the list of
+ * payers as before (the first payer keeps the whole amount, exact amounts), with the new person
+ * added with no amount yet.
+ */
+export function addPayer(
+  value: PaidBy,
+  memberId: string,
+  ctx: { total: number | null; currency: string },
+  order: readonly string[],
+): PaidBy {
+  if (payerIdsOf(value, order).includes(memberId)) return value;
+  const start = value.payers.several
+    ? value.payers
+    : enterSeveral(value.payerId, ctx.total, ctx.currency);
+  return { ...value, payers: togglePayer(start, memberId, order) };
+}
+
+/**
+ * The x of a payer removes them. Down to one payer, the list goes away and that person is the one
+ * payer again, who pays the whole amount. The only payer cannot be removed.
+ */
+export function removePayer(value: PaidBy, memberId: string, order: readonly string[]): PaidBy {
+  const now = payerIdsOf(value, order);
+  if (!value.payers.several || !now.includes(memberId) || now.length <= 1) return value;
+  const rest = now.filter((id) => id !== memberId);
+  if (rest.length === 1) return { payerId: rest[0] as string, payers: newPayersDraft() };
+  const amounts = { ...value.payers.amounts };
+  delete amounts[memberId];
+  return {
+    ...value,
+    payers: {
+      ...value.payers,
+      included: value.payers.included.filter((id) => id !== memberId),
+      amounts,
+    },
+  };
+}
