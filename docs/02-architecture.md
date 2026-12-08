@@ -1553,7 +1553,7 @@ flowchart TD
 | Consent | `CompareConsent.tsx` shows `PrivacyHint`, the same component and strings as the capture view, for the provider of the server. The photos are sent only after the tap. |
 | Views | `CompareView.tsx`: a header for each reading, one row for each line that differs (a radio group), runs of equal lines folded behind "n lines agree", a choice for the totals, "Use all from ...", and a footer that runs the core merge and checks on every choice. |
 | Marks | When the second reading arrives, each review line gets its row id. So the marks show after "Use this result" and after "Back" too. `CompareMarks.tsx` shows "Readers differ" (icon and words) under a line, with both readings side by side and one tap to take either. A line only one reader found has "Keep" and "Remove". A line that is not in the review shows as its own mark. The totals and tax table have a mark too. The top of the review counts the open marks and jumps to the next. A choice, a hand edit, or "Looks right" settles a mark. Taking a reader's side on a line edited by hand asks first. Saving with open marks asks once. |
-| Capture setting | "Read both ways and compare" on the capture view, off by default. It reads on the device, shows the consent step, reads on the server, and opens the compare view. |
+| Capture setting | Both readers on in the reader control of the capture view ("On-device OCR" and "External LLM", toggle buttons; only the first is on by default). It reads on the device, shows the consent step, reads on the server, and opens the compare view. |
 
 ### 13.5 Receipt pictures and positions
 
