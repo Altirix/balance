@@ -66,5 +66,7 @@ export const categories = {
     groupSub: 'Sub-categories',
     sub: (parent: string) => `Sub-category of ${parent}`,
     subNone: 'None',
+    /** Mark by the label while the app chose the category from the description (D41). */
+    suggested: 'Suggested',
   },
 } as const;

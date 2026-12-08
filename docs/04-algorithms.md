@@ -1946,3 +1946,25 @@ A budget of 90.00 on Utilities is over by 10.00. A budget of 25.00 on Water is o
 | JSON copy and restore | `parent_id` is mapped like every other ID; default IDs, sub-categories included, keep their value. |
 | Print page | Totals by top-level category. Each expense shows "Parent › Sub". |
 
+### 12.6 Category suggestion
+
+The expense form and the receipt review pick a category from the description (D41). The rules are in `packages/core/src/suggest`; the word list is the data file `keywords.ts` there. Pure, on the device, no network.
+
+| Step | Rule |
+|---|---|
+| Words | Accents removed, lower case, "&" read as "and", apostrophes dropped ("Sainsbury's" is "sainsburys"), every other character that is not a letter or digit splits words. |
+| History key | The words without words that hold a digit (amounts, dates, references), month names, and small words ("at", "the", "for", ...), each without a plural "s" (words over 3 letters), each once, sorted. "Shop at Tesco 12/03" and "Tesco shops" have the same key. |
+| History | Expenses that are not deleted, with the same key. Left out: Other (the start category, so it says nothing) and categories a picker would not offer (archived custom ones and their sub-categories). Take the latest 5 by expense date, then ID. The category most of them used wins; on a tie, the latest one. |
+| Word list | Used only when the history gives nothing. An entry matches whole words, or the word with "s" or "es" added; never inside a longer word, so "bp" does not match "bpm". A word written with "*" (at least 4 letters before it) matches the start of a word: "restaurant*". Several words match in a row: "council tax". |
+| Longer wins | A hit inside a longer hit is dropped: "tesco mobile" is Phone, not Food; "uber eats" is Eating out. |
+| Parent and sub | A top-level category is dropped when one of its sub-categories is also hit: "Uber parking" is Parking. |
+| One or none | One category left: the suggestion. None or several: no suggestion, and the form shows Other. |
+| Form | While the category is not chosen by hand, each change of the description sets it to the suggestion, or back to Other. A tap on a category, the same one included, ends it for that form. A saved expense opens as chosen by hand. |
+
+| Description | Suggestion | Why |
+|---|---|---|
+| Thames Water | Utilities › Water | Word list |
+| Tesco | Food, or the group's own choice | History first |
+| Octopus electricity | Utilities › Electricity | Sub beats parent |
+| Tesco petrol | None | Two categories |
+| BPM | None | Whole words only |

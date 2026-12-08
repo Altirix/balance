@@ -184,6 +184,7 @@ Pure functions only. The client and the server share them.
 | `preset` | Split presets | `validatePreset`, `applyPreset` |
 | `summary` | Spend by member, category (with the breakdown by sub-category), month | `summarize` |
 | `budget` | Monthly budget IDs and spend against a budget (F15-A4) | `budgetEntityId`, `budgetIdFor`, `budgetReport`, `budgetProgress` |
+| `suggest` | Category from an expense description: group history, then a word list (D41) | `categoryHistory`, `suggestCategory`, `descriptionKey`, `keywordSuggestion` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
 | `payment` | Payment links and handles | `buildPayment`, `paymentOptions`, `epcPayload`, `normalizeHandle` |
 | `import` | Splitwise and Settle Up parse and plan | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseSettleUpCsv`, `planSettleUpImport`, `detectImportSource` |
