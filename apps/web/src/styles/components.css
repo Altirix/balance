@@ -530,8 +530,9 @@ a.app-brand:focus-visible {
   padding-bottom: var(--space-1);
 }
 
-/* Segmented choice: a short radio group as one row of joined segments, the chosen one filled.
-   Each segment is a 44px target; the native radio sits under it, so keys and readers work. */
+/* Segmented control: a short choice as one row of joined segments, a chosen one filled. Each
+   segment is a 44px target. Single: native radios under the segments, so keys and readers work.
+   Multiple: toggle buttons with aria-pressed. */
 .segmented {
   display: grid;
   gap: var(--space-2);
@@ -579,6 +580,27 @@ a.app-brand:focus-visible {
 }
 
 .segmented__option:has(.segmented__input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+/* Toggle segments: buttons with no frame of their own; pressed is filled. */
+.segmented__toggle {
+  margin: 0;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: transparent;
+  font: inherit;
+}
+
+.segmented__toggle[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.segmented__toggle:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: -3px;
 }
