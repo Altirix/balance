@@ -1661,7 +1661,7 @@ stateDiagram-v2
 
 F13. Code: `packages/core/src/import/settleup`. Tests: `packages/core/test/import/settleup*`. Sample files: `tests/fixtures/settleup`.
 
-> The file format was not checked against a real Settle Up export. No public sample or converter was found. The reader follows the expected format below and is tolerant. Test the reader on a real export before you rely on it.
+> The file format was not checked against a real Settle Up export. The reader follows the expected format below and is tolerant. Test the reader on a real export before you rely on it.
 
 ### 11.1 Pipeline
 
@@ -1925,7 +1925,6 @@ Variation selectors, joiners, and skin tones are removed before the lookup. The 
 | Decimal comma | Amounts like `12,50` are `AMOUNT_INVALID`. A localized export would need a reader option. |
 | Several payers with one amount | `LIST_INVALID`. The real export may write one total; then the rule needs the sample. |
 | Main currency | Not in the file. The check in 11.5 needs a base currency row. |
-| Wizard | The web wizard does not yet offer the Settle Up source (`apps` not changed). |
 
 ---
 

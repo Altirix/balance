@@ -4,7 +4,7 @@ Thank you for helping. This page lists what a change needs before review.
 
 ## Before you start
 
-- Read [docs/00-decisions.md](docs/00-decisions.md). Its decisions and glossary win when two documents disagree.
+- Read [docs/00-decisions.md](docs/00-decisions.md). It holds the glossary and the decisions that the code follows.
 - For a large change, open an issue first, so that we can agree on the approach.
 - Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Do not open a public issue for it.
 
@@ -40,7 +40,7 @@ Run one package with `pnpm vitest run --project @balance/core`.
 | Money is integer minor units, never a float                   | [Algorithms](docs/04-algorithms.md), section 1                           |
 | Events are never changed or deleted. A change is a new event. | [Data model](docs/03-data-model.md), sections 3 and 4                    |
 | No analytics, ads, trackers, or third-party origins           | [Privacy](docs/06-privacy.md), and `tools/ci/privacy-guards.config.json` |
-| Docs: short plain sentences, no em dashes, valid Mermaid      | [docs/README.md](docs/README.md), section 3                              |
+| Docs: short plain sentences, no em dashes, valid Mermaid      | `tools/docs/docs-lint.config.json`                                       |
 
 A new event field or event type needs a schema change in `packages/schema` and a test. Old events must still fold.
 

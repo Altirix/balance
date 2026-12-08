@@ -331,7 +331,7 @@ quadrantChart
 
 ## 9. Open decisions
 
-The text of the decisions lives in `docs/00-decisions.md` section 6. This table sets the deadline for each.
+The text of the decisions lives in `docs/00-decisions.md` section 5. This table sets the deadline for each.
 
 | #   | Topic                           | Close by end of            | Reason for the deadline                                                          |
 | --- | ------------------------------- | -------------------------- | -------------------------------------------------------------------------------- |
