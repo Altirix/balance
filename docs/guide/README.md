@@ -92,9 +92,9 @@ To add an expense:
 
 By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
 
-To add a photo of the bill, use **"Add photo"** or **"Take photo"** under **Photos**. Photos upload after you save.
+To add a photo of the bill, tap the grey **+** tile at the end of the photos under **Photos** (or **"Take photo"** on a phone). Photos upload after you save. To remove one, tap the **x** on its corner and confirm; the activity log can bring it back.
 
-To change or remove an expense, open it from the **Expenses** tab. Tap **"Edit"** or **"Delete"**. The activity log keeps the history.
+To change or remove an expense, open it from the **Expenses** tab. At the end of the page, tap **"Edit expense"** or **"Delete expense"**. Delete asks first. The activity log keeps the history.
 
 On the Expenses tab you can search, and filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in.
 
@@ -129,11 +129,11 @@ Next time, pick it under **Preset** in the expense form. To change or delete pre
 
 ## 4. Several payers and refunds
 
-Open **"More options"** in the expense form.
+**Who paid.** Under **Paid by**, the first field shows who paid. To change it, pick another name in that field.
 
-**Several people paid.** Turn on **"Several people paid"**. Tap each person who paid. Choose **"Exact amounts"** to enter what each one paid, or **"Paid equally"**. If something is left, tap **"Share the rest equally"**.
+**Several people paid.** Under the payer there is an empty, greyed field, **"Add a person"**. Pick a name there to add them as a payer; a new empty field appears for the next one. Choose **"Exact amounts"** to enter what each one paid next to their name, or **"Paid equally"**. If something is left, tap **"Share the rest equally"**. To take someone off, tap the **x** next to them. With one payer left, the expense is back to one payer who paid it all.
 
-**Money back.** Turn on **"Refund"** for a refund or a return. The amount then counts as negative.
+**Money back.** Open **"More options"** and turn on **"Refund"** for a refund or a return. The amount then counts as negative.
 
 ## 5. Scan a receipt
 

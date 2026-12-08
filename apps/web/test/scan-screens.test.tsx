@@ -744,12 +744,9 @@ describe('the review screen', () => {
     const router = await openReview();
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(r.description), 'Cafe');
-    await user.click(screen.getByRole('switch', { name: en.expenses.form.payers.several }));
-    const fields = await screen.findAllByLabelText(/paid/i);
-    expect(fields.length).toBeGreaterThan(0);
-    await user.click(
-      screen.getByRole('checkbox', { name: en.expenses.form.payers.include('Ben') }),
-    );
+    // The same "Paid by" field as the expense form: pick Ben in the empty field to add him.
+    await user.selectOptions(screen.getByLabelText(en.expenses.form.payers.addPayer), 'Ben');
+    expect(screen.getByLabelText(en.expenses.form.payers.payerN(2))).toHaveValue(world.ben);
     const ana = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ben'));
     await user.type(ana, '3.40');
     const own = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ana'));

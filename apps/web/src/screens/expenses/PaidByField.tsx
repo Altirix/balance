@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
-import { initialOf, type MemberOption } from '../../features/expenses/members';
+import type { MemberOption } from '../../features/expenses/members';
 import {
   addPayer,
   canShareRest,
   payerIdsOf,
   removePayer,
+  replacePayer,
   selectEntry,
   shareRest,
   type PaidBy,
@@ -15,7 +16,7 @@ import {
   type PayersEvaluation,
 } from '../../features/expenses/payers-draft';
 import { CloseIcon } from '../../components/icons';
-import { Avatar, MoneyField } from './fields';
+import { MoneyField } from './fields';
 import { payersProblem } from './messages';
 import '../../styles/split.css';
 
@@ -31,7 +32,7 @@ interface PaidByFieldProps {
   members: readonly MemberOption[];
   /** Members who can be added as a payer now. */
   addable: readonly MemberOption[];
-  /** ID of the picker, so a form can move focus to it. */
+  /** ID of the first payer field ("Paid by"), so a form can move focus to it. */
   pickerId: string;
   /** Why the one payer is not valid, or null. */
   error: string | null;
@@ -41,11 +42,14 @@ interface PaidByFieldProps {
 const ENTRIES: readonly PayerEntry[] = ['exact', 'equal'];
 
 /**
- * "Paid by" as a list of people: each payer is a row with an x to remove them, and the picker
- * under them ("Add a person") adds one at once. The only payer has no x. With two or more payers
- * the rules of several payers apply as before: exact amounts or equal parts, the live "paid so
- * far" line from core, and "Share the rest equally". Amounts are positive here; core adds the
- * refund sign. The expense form and the receipt review share it.
+ * "Paid by" as a short list of payer fields, each a member dropdown. The first field is the payer:
+ * picking another name there changes who paid. After the payers there is always one empty, greyed
+ * dropdown ("Add a person"): picking a member in it adds them as a payer. Each payer has an x once
+ * there are two or more; removing down to one is the plain single payer again. A dropdown never
+ * offers a member who already pays in another field. With two or more payers the rules of several
+ * payers apply as before: exact amounts (the amount sits in the payer's row) or equal parts, the
+ * live "paid so far" line from core, and "Share the rest equally". Amounts are positive here; core
+ * adds the refund sign. The expense form and the receipt review share it.
  */
 export function PaidByField(props: PaidByFieldProps) {
   const { value, evaluation, total, currency, members } = props;
@@ -54,91 +58,142 @@ export function PaidByField(props: PaidByFieldProps) {
   const ids = payerIdsOf(value, order);
   const payers = ids.map((id) => members.find((m) => m.id === id) ?? { id, name: id });
   const candidates = props.addable.filter((m) => !ids.includes(m.id));
-  const several = value.payers.several && evaluation !== null;
+  const several = value.payers.several && evaluation !== null && ids.length > 1;
   const labelId = `${props.pickerId}-label`;
   const root = useRef<HTMLDivElement>(null);
-  // After an add or a remove: the member whose row takes focus, or the picker.
-  const [focus, setFocus] = useState<{ to: 'picker' } | { to: 'row'; id: string } | null>(null);
+  // After a pick or a remove: the member whose field takes focus.
+  const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
     if (focus === null) return;
+    // The parent may apply the change a render later: wait until the field is there.
+    const field = root.current?.querySelector<HTMLElement>(`[data-payer="${focus}"] select`);
+    if (field === null || field === undefined) return;
     setFocus(null);
-    const picker = document.getElementById(props.pickerId);
-    if (focus.to === 'picker' && picker !== null) {
-      picker.focus();
-      return;
-    }
-    const row =
-      focus.to === 'row'
-        ? root.current?.querySelector<HTMLElement>(`[data-payer="${focus.id}"] input, [data-payer="${focus.id}"] button`)
-        : null;
-    (row ?? picker)?.focus();
-  }, [focus, props.pickerId]);
+    field.focus();
+  });
 
   const add = (id: string) => {
     if (id === '') return;
     props.onChange(addPayer(value, id, { total, currency }, order));
-    // The picker stays for the next person; with nobody left, the new row takes focus.
-    setFocus(candidates.length > 1 ? { to: 'picker' } : { to: 'row', id });
+    setFocus(id);
+  };
+  const swap = (oldId: string, newId: string) => {
+    if (newId === '' || newId === oldId) return;
+    props.onChange(replacePayer(value, oldId, newId, order));
+    setFocus(newId);
   };
   const remove = (id: string) => {
-    props.onChange(removePayer(value, id, order));
-    setFocus({ to: 'picker' });
+    const next = removePayer(value, id, order);
+    props.onChange(next);
+    setFocus(payerIdsOf(next, order)[0] ?? null);
   };
+  const draft = value.payers;
+  const money = (n: number) => formatAmount(n, currency);
+  const setDraft = (next: PaidBy['payers']) => props.onChange({ ...value, payers: next });
+  const showEmpty = ids.length > 0 && candidates.length > 0;
 
   return (
     <div className="field paid-by" id="expense-payers" ref={root}>
       <span className="field__label" id={labelId}>
         {t.expenses.form.paidBy}
       </span>
-      {several && evaluation !== null ? (
-        <SeveralPayers {...props} evaluation={evaluation} payers={payers} onRemove={remove} />
-      ) : (
-        <ul className="payer-chips" aria-labelledby={labelId}>
-          {payers.map((m) => (
-            <li key={m.id} className="payer-chip" data-payer={m.id}>
-              <Avatar letter={initialOf(m.name)} />
-              <span className="payer-chip__name">{m.name}</span>
+      <ul className="payer-rows">
+        {(payers.length > 0 ? payers : [null]).map((m, index) => {
+          const id = m?.id ?? '';
+          const first = index === 0;
+          const options = [
+            ...(m !== null && !props.addable.some((a) => a.id === m.id) ? [m] : []),
+            ...props.addable.filter((a) => a.id === id || !ids.includes(a.id)),
+          ];
+          const shown = several && evaluation !== null ? evaluation.amounts[id] : undefined;
+          const error = first ? props.error : null;
+          return (
+            <li key={index} className="payer-row" data-payer={id || undefined}>
+              <select
+                id={first ? props.pickerId : `${props.pickerId}-${index + 1}`}
+                className="input"
+                {...(first
+                  ? { 'aria-labelledby': labelId }
+                  : { 'aria-label': p.payerN(index + 1) })}
+                value={id}
+                onChange={(e) => (m === null ? add(e.target.value) : swap(id, e.target.value))}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${props.pickerId}-error` : undefined}
+              >
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+              {several && m !== null && draft.entry === 'exact' && evaluation !== null ? (
+                <div className="payer-row__amount">
+                  <MoneyField
+                    label={p.amountLabel(m.name)}
+                    hideLabel
+                    unit={currency}
+                    value={draft.amounts[id] ?? ''}
+                    onChange={(text) =>
+                      setDraft({ ...draft, amounts: { ...draft.amounts, [id]: text } })
+                    }
+                    error={evaluation.fieldErrors[id] ? p.fieldInvalid : null}
+                  />
+                </div>
+              ) : null}
+              {several && m !== null && draft.entry === 'equal' ? (
+                <span
+                  className="payer-row__share"
+                  aria-label={shown === undefined ? undefined : p.shareOf(m.name, money(shown))}
+                >
+                  {shown === undefined ? '' : money(shown)}
+                </span>
+              ) : null}
+              {several && m !== null ? (
+                <button
+                  type="button"
+                  className="icon-button payer-remove"
+                  aria-label={p.remove(m.name)}
+                  onClick={() => remove(id)}
+                >
+                  <CloseIcon className="icon" />
+                </button>
+              ) : null}
             </li>
-          ))}
-        </ul>
-      )}
-      {candidates.length > 0 ? (
-        <select
-          id={props.pickerId}
-          className="input paid-by__add"
-          aria-labelledby={labelId}
-          value=""
-          onChange={(e) => add(e.target.value)}
-          aria-invalid={props.error ? true : undefined}
-          aria-describedby={props.error ? `${props.pickerId}-error` : undefined}
-        >
-          <option value="">{p.addPerson}</option>
-          {candidates.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      ) : null}
+          );
+        })}
+        {showEmpty ? (
+          <li className="payer-row">
+            <select
+              id={`${props.pickerId}-add`}
+              className="input paid-by__add"
+              aria-label={p.addPayer}
+              value=""
+              onChange={(e) => add(e.target.value)}
+            >
+              <option value="">{p.addPerson}</option>
+              {candidates.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </li>
+        ) : null}
+      </ul>
       {props.error ? (
         <p id={`${props.pickerId}-error`} className="field__error">
           {props.error}
         </p>
       ) : null}
+      {several && evaluation !== null ? <SeveralPayers {...props} evaluation={evaluation} /> : null}
     </div>
   );
 }
 
-/** Two or more payers: how they paid, a row for each (amount or equal part, and an x). */
-function SeveralPayers(
-  props: PaidByFieldProps & {
-    evaluation: PayersEvaluation;
-    payers: readonly MemberOption[];
-    onRemove: (id: string) => void;
-  },
-) {
-  const { value, evaluation, total, currency, payers } = props;
+/** Two or more payers: how they paid, the "paid so far" line, and "Share the rest equally". */
+function SeveralPayers(props: PaidByFieldProps & { evaluation: PayersEvaluation }) {
+  const { value, evaluation, total, currency } = props;
   const draft = value.payers;
   const p = t.expenses.form.payers;
   const ctx: PayersContext = { total, currency, groupMemberIds: props.groupMemberIds };
@@ -176,51 +231,6 @@ function SeveralPayers(
         ))}
       </div>
       {draft.entry === 'equal' ? <p className="field__hint">{p.equalNote}</p> : null}
-
-      <ul className="split-rows" aria-label={p.list}>
-        {payers.map((m) => {
-          const shown = evaluation.amounts[m.id];
-          return (
-            <li key={m.id} className="split-row split-row--payer" data-payer={m.id}>
-              <span className="split-row__who split-row__who--static">
-                <Avatar letter={initialOf(m.name)} />
-                <span className="split-row__name" title={m.name}>
-                  {m.name}
-                </span>
-              </span>
-              {draft.entry === 'equal' ? (
-                <span
-                  className="split-row__share"
-                  aria-label={shown === undefined ? undefined : p.shareOf(m.name, money(shown))}
-                >
-                  {shown === undefined ? '' : money(shown)}
-                </span>
-              ) : (
-                <div className="split-row__input">
-                  <MoneyField
-                    label={p.amountLabel(m.name)}
-                    hideLabel
-                    unit={currency}
-                    value={draft.amounts[m.id] ?? ''}
-                    onChange={(text) => setDraft({ ...draft, amounts: { ...draft.amounts, [m.id]: text } })}
-                    error={evaluation.fieldErrors[m.id] ? p.fieldInvalid : null}
-                  />
-                </div>
-              )}
-              {payers.length > 1 ? (
-                <button
-                  type="button"
-                  className="icon-button payer-remove"
-                  aria-label={p.remove(m.name)}
-                  onClick={() => props.onRemove(m.id)}
-                >
-                  <CloseIcon className="icon" />
-                </button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
 
       <div
         id="expense-payers-status"

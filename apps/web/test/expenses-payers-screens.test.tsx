@@ -48,29 +48,112 @@ async function seedPayers(g: Seeded, lines: Record<string, string>, extraIds: st
 /** The live "paid so far" line. */
 const status = () => document.getElementById('expense-payers-status') as HTMLElement;
 
-/** Opens the "More options" row when it is closed. */
-async function openMoreOptions() {
-  const toggle = await screen.findByRole('button', { name: /More options/ });
-  if (toggle.getAttribute('aria-expanded') === 'false') await userEvent.click(toggle);
+/** Picks a member in the empty, greyed "Add a payer" field. */
+async function addPayer(name: string) {
+  await userEvent.selectOptions(await screen.findByLabelText(p.addPayer), name);
 }
 
-async function openSeveral() {
-  await openMoreOptions();
-  await userEvent.click(await screen.findByRole('switch', { name: p.several }));
+/** The names a payer dropdown offers. */
+function offered(select: HTMLElement): string[] {
+  return within(select)
+    .getAllByRole('option')
+    .map((o) => o.textContent ?? '');
 }
 
 describe('add expense with several payers', () => {
-  it('keeps one payer as the default and offers the several option', async () => {
-    await seedWithDan();
+  it('keeps one payer as the default, with an empty greyed field to add one', async () => {
+    const g = await seedWithDan();
     renderAt('/group/add');
-    expect(await screen.findByLabelText(e.form.paidBy)).toBeVisible();
-    // The option sits behind a closed "More options" row, with nothing on.
-    const toggle = screen.getByRole('button', { name: /More options/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('switch', { name: p.several })).toBeNull();
-    await openMoreOptions();
-    expect(screen.getByRole('switch', { name: p.several })).not.toBeChecked();
-    expect(screen.queryByRole('group', { name: p.legend })).toBeNull();
+    const paidBy = await screen.findByLabelText(e.form.paidBy);
+    expect(paidBy).toBeVisible();
+    expect(paidBy.tagName).toBe('SELECT');
+    expect(paidBy).toHaveValue(g.ana);
+    // One payer: no x, no rules of several payers, no switch or button to start them.
+    expect(screen.queryByRole('button', { name: /as payer$/ })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: p.entryLabel })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /paid/i })).toBeNull();
+    const empty = screen.getByLabelText(p.addPayer);
+    expect(empty).toHaveClass('paid-by__add');
+    expect(empty).toHaveValue('');
+    expect(offered(empty)).toEqual([p.addPerson, 'Ben', 'Chloe', 'Dan']);
+  });
+
+  it('changes who paid in place in the same dropdown', async () => {
+    const g = await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Dinner');
+    const paidBy = screen.getByLabelText(e.form.paidBy);
+    await userEvent.selectOptions(paidBy, 'Ben');
+    expect(paidBy).toHaveValue(g.ben);
+    expect(paidBy).toHaveFocus();
+    // Still one payer; the empty field now offers Ana and not Ben.
+    expect(screen.queryByLabelText(p.payerN(2))).toBeNull();
+    expect(offered(screen.getByLabelText(p.addPayer))).toEqual([
+      p.addPerson,
+      'Ana',
+      'Chloe',
+      'Dan',
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    expect(event.payload.payers).toEqual([{ member_id: g.ben, amount: 6000, base_amount: 6000 }]);
+  });
+
+  it('adds a payer through the empty field, which moves on to the next empty field', async () => {
+    const g = await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
+    await addPayer('Ben');
+
+    const second = screen.getByLabelText(p.payerN(2));
+    expect(second).toHaveValue(g.ben);
+    expect(second).not.toHaveClass('paid-by__add');
+    expect(second).toHaveFocus();
+    // No dropdown offers a member who pays in another field; its own member stays listed.
+    expect(offered(screen.getByLabelText(e.form.paidBy))).toEqual(['Ana', 'Chloe', 'Dan']);
+    expect(offered(second)).toEqual(['Ben', 'Chloe', 'Dan']);
+    expect(offered(screen.getByLabelText(p.addPayer))).toEqual([p.addPerson, 'Chloe', 'Dan']);
+    // The first payer keeps the whole amount; the new one starts with no amount.
+    expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('60.00');
+    expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('');
+    expect(screen.getByRole('radio', { name: p.exact })).toBeChecked();
+    expect(screen.getByRole('button', { name: p.remove('Ana') })).toBeVisible();
+    expect(screen.getByRole('button', { name: p.remove('Ben') })).toBeVisible();
+
+    // Every member pays: the empty field goes away.
+    await addPayer('Chloe');
+    expect(screen.getByLabelText(p.payerN(3))).toHaveValue(g.chloe);
+    await addPayer('Dan');
+    expect(screen.getByLabelText(p.payerN(4))).toHaveValue(g.dan);
+    expect(screen.queryByLabelText(p.addPayer)).toBeNull();
+  });
+
+  it('removing payers down to one gives the plain single payer back', async () => {
+    const g = await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Dinner');
+    await addPayer('Ben');
+    await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
+
+    await userEvent.click(screen.getByRole('button', { name: p.remove('Ana') }));
+    const paidBy = screen.getByLabelText(e.form.paidBy);
+    expect(paidBy).toHaveValue(g.ben);
+    expect(paidBy).toHaveFocus();
+    expect(screen.queryByLabelText(p.payerN(2))).toBeNull();
+    expect(screen.queryByRole('button', { name: /as payer$/ })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: p.entryLabel })).toBeNull();
+    expect(screen.queryByLabelText(p.amountLabel('Ben'))).toBeNull();
+    expect(screen.getByLabelText(p.addPayer)).toHaveValue('');
+
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    expect(event.payload.payers).toEqual([{ member_id: g.ben, amount: 6000, base_amount: 6000 }]);
   });
 
   it('blocks Save with a reason until the lines add up, then saves both lines', async () => {
@@ -78,10 +161,10 @@ describe('add expense with several payers', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Dinner');
-    await openSeveral();
+    await addPayer('Ben');
 
     const save = screen.getByRole('button', { name: e.form.save });
-    // The one payer so far (this device's member) paid everything: balanced.
+    // The first payer (this device's member) paid everything, Ben nothing yet: balanced.
     expect(save).toBeEnabled();
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     expect(ana).toHaveValue('60.00');
@@ -93,7 +176,6 @@ describe('add expense with several payers', () => {
     expect(save.getAttribute('aria-describedby')).toBe(reason.id);
     expect(status()).toHaveTextContent('Paid so far £40.00 of £60.00. £20.00 left to assign');
 
-    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
     expect(save).toBeEnabled();
     expect(status()).toHaveTextContent(p.allAssigned);
@@ -113,11 +195,10 @@ describe('add expense with several payers', () => {
     renderAt('/group/add');
     const amount = await screen.findByLabelText(e.form.amount);
     await userEvent.type(amount, '60.00');
-    await openSeveral();
+    await addPayer('Ben');
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
     await userEvent.type(ana, '40.00');
-    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
 
     await userEvent.clear(amount);
@@ -143,20 +224,18 @@ describe('add expense with several payers', () => {
     ]);
   });
 
-  it('paid equally lists the ticked members with their core amounts', async () => {
+  it('paid equally shows each payer with their core amount, and keeps a payer with no amount', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
-    await openSeveral();
+    await addPayer('Ben');
+    await addPayer('Chloe');
     await userEvent.click(screen.getByRole('radio', { name: p.equal }));
-    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
-    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Chloe') }));
-    const list = screen.getByRole('list', { name: p.list });
-    const shown = within(list)
-      .getAllByRole('listitem')
-      .map((li) => li.textContent ?? '')
-      .filter((t) => t.includes('£'));
-    expect(shown.map((t) => t.slice(1)).sort()).toEqual(['Ana£33.34', 'Ben£33.33', 'Chloe£33.33']);
+    expect(screen.getByText(p.equalNote)).toBeVisible();
+    expect(screen.getByLabelText(p.shareOf('Ana', '£33.34'))).toHaveTextContent('£33.34');
+    expect(screen.getByLabelText(p.shareOf('Ben', '£33.33'))).toHaveTextContent('£33.33');
+    expect(screen.getByLabelText(p.shareOf('Chloe', '£33.33'))).toHaveTextContent('£33.33');
+    expect(status()).toHaveTextContent(p.allAssigned);
   });
 
   it('a refund takes positive payer amounts', async () => {
@@ -166,11 +245,10 @@ describe('add expense with several payers', () => {
     await userEvent.type(screen.getByLabelText(e.form.description), 'Return');
     await openMoreOptions();
     await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
-    await openSeveral();
+    await addPayer('Ben');
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
     await userEvent.type(ana, '40.00');
-    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
@@ -181,30 +259,39 @@ describe('add expense with several payers', () => {
   });
 });
 
+/** Opens the "More options" row when it is closed. */
+async function openMoreOptions() {
+  const toggle = await screen.findByRole('button', { name: /More options/ });
+  if (toggle.getAttribute('aria-expanded') === 'false') await userEvent.click(toggle);
+}
+
 describe('edit, list, detail and activity with several payers', () => {
-  it('opens all payer lines, has no notice, and switching back gives one payer the total', async () => {
+  it('opens all payer lines, has no notice, and removing back to one gives that payer the total', async () => {
     const g = await seedWithDan();
     const created = await seedPayers(g, { [g.ana]: '15.00', [g.ben]: '45.00' });
     renderAt(`/expenses/${created.entity_id}/edit`);
 
     expect(await screen.findByLabelText(p.amountLabel('Ana'))).toHaveValue('15.00');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('45.00');
-    // Opened by itself: an option is on. The closed row would name it.
-    expect(screen.getByRole('button', { name: /More options/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(screen.getByRole('switch', { name: p.several })).toBeChecked();
+    expect(screen.getByLabelText(e.form.paidBy)).toHaveValue(g.ana);
+    expect(screen.getByLabelText(p.payerN(2))).toHaveValue(g.ben);
+    expect(screen.getByRole('radio', { name: p.exact })).toBeChecked();
+    expect(status()).toHaveTextContent(p.allAssigned);
     expect(screen.queryByText(/Saving keeps one payer/)).toBeNull();
 
-    await userEvent.click(screen.getByRole('switch', { name: p.several }));
-    expect(await screen.findByLabelText(e.form.paidBy)).toHaveValue(g.ben);
+    // Swap Ben for Chloe in place: the amount stays on the row.
+    await userEvent.selectOptions(screen.getByLabelText(p.payerN(2)), 'Chloe');
+    expect(screen.getByLabelText(p.amountLabel('Chloe'))).toHaveValue('45.00');
+    expect(screen.queryByLabelText(p.amountLabel('Ben'))).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: p.remove('Ana') }));
+    expect(screen.getByLabelText(e.form.paidBy)).toHaveValue(g.chloe);
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const events = await outboxEvents();
     const last = events[1];
     if (last?.type !== 'expense.updated') throw new Error('wrong type');
-    expect(last.payload.payers).toEqual([{ member_id: g.ben, amount: 6000, base_amount: 6000 }]);
+    expect(last.payload.payers).toEqual([{ member_id: g.chloe, amount: 6000, base_amount: 6000 }]);
   });
 
   it('shows "Ana and Ben paid" in the list and each payer on the detail', async () => {

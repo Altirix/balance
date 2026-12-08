@@ -163,7 +163,8 @@ export function enterSeveral(payerId: string, total: number | null, currency: st
 }
 
 /**
- * Change the entry mode. Exact to equal ticks the members who have an amount. Equal to exact
+ * Change the entry mode. Exact to equal keeps every payer in the list, and a member with an amount
+ * who is not in it yet joins it. Equal to exact
  * fills the fields with the equal amounts, so the first view is already balanced.
  */
 export function selectEntry(
@@ -174,7 +175,8 @@ export function selectEntry(
   if (entry === draft.entry) return draft;
   if (entry === 'equal') {
     const paying = Object.keys(parseAmounts(draft, ctx.currency).entered);
-    return { ...draft, entry, included: paying.length > 0 ? paying : draft.included };
+    const included = [...draft.included, ...paying.filter((id) => !draft.included.includes(id))];
+    return { ...draft, entry, included };
   }
   const shown = evaluateEqual(draft, ctx).amounts;
   const filled = Object.keys(shown).length > 0;
@@ -304,7 +306,8 @@ export function replacePayer(
   if (payerIdsOf(value, order).includes(newId)) return value;
   const { payers } = value;
   const amounts: Record<string, string> = {};
-  for (const [id, text] of Object.entries(payers.amounts)) amounts[id === oldId ? newId : id] = text;
+  for (const [id, text] of Object.entries(payers.amounts))
+    amounts[id === oldId ? newId : id] = text;
   const swapped = payers.included.map((id) => (id === oldId ? newId : id));
   return {
     payerId: value.payerId === oldId ? newId : value.payerId,
