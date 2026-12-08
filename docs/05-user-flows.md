@@ -27,6 +27,7 @@ flowchart TD
   A -->|"Choose preset"| P["Presets"]
   H --> ED["Expense detail"]
   ED -->|"Edit expense"| A
+  ED -->|"Refund"| RF["Refund step"]
   ED -->|"History"| AL["Activity log"]
   H --> SU["Settle up"]
   H --> AL
@@ -168,14 +169,26 @@ Each method has one input and one check. Rounding uses the largest remainder met
 | 1 | Amount | Large number field. Numeric keypad. |
 | 2 | Currency | Opens the currency list (flow d). |
 | 3 | Description | Short text. |
-| 4 | Date and Paid by | Default: today and you. "Paid by" is a short list of payer fields, each a member dropdown. To change who paid, pick another name in the first field. After the payers there is always one empty, greyed field, "Add a person": picking a member there adds them as a payer, and a new empty field follows while members are left. A dropdown never offers a member who already pays in another field. With two or more payers each has an x ("Remove Ana as payer") and an amount. The total starts shared equally between the payers, with the app's rounding for equal parts, and shares again when a payer is added or removed or the total changes. Typing an amount pins that payer to it; the payers who are not pinned share what is left, live. Clearing an amount unpins it. A pinned field looks like the others. One line says the progress: "£60.00 of £60.00 paid", "£40.00 of £60.00 paid. £20.00 to go." or "£70.00 of £60.00 paid. £10.00 too much."; Save waits until it adds up. With nobody pinned the payers are saved as equal parts, otherwise as the amounts shown. A saved expense with equal parts opens unpinned; any other opens with every amount pinned. Removing down to one gives the plain single payer back. The empty field is not a payer and never blocks Save. The receipt review uses the same field. The row "More options" holds Refund; it opens by itself when Refund is on. |
+| 4 | Date and Paid by | Default: today and you. "Paid by" is a short list of payer fields, each a member dropdown. To change who paid, pick another name in the first field. After the payers there is always one empty, greyed field, "Add a person": picking a member there adds them as a payer, and a new empty field follows while members are left. A dropdown never offers a member who already pays in another field. With two or more payers each has an x ("Remove Ana as payer") and an amount. The total starts shared equally between the payers, with the app's rounding for equal parts, and shares again when a payer is added or removed or the total changes. Typing an amount pins that payer to it; the payers who are not pinned share what is left, live. Clearing an amount unpins it. A pinned field looks like the others. One line says the progress: "£60.00 of £60.00 paid", "£40.00 of £60.00 paid. £20.00 to go." or "£70.00 of £60.00 paid. £10.00 too much."; Save waits until it adds up. With nobody pinned the payers are saved as equal parts, otherwise as the amounts shown. A saved expense with equal parts opens unpinned; any other opens with every amount pinned. Removing down to one gives the plain single payer back. The empty field is not a payer and never blocks Save. The receipt review uses the same field. The form has no Refund switch: money back starts from Refund on the saved expense (D39). A refund saved on its own before opens with one plain line, "Refund: the amount counts as money back.", and keeps its sign. An expense with linked refunds opens with a notice, for example "£20.00 of this expense was refunded. The amount, currency and each share must still cover it." |
 | 5 | Category | One tap. Feeds summaries (F15). |
 | 6 | Preset chips | One tap fills the split (F07). |
 | 7 | Split summary | Shows each share. Edit opens the split editor. |
 | 8 | Receipt actions | Attach a photo (F09) or scan (F14). |
 | 9 | Save | Saves the expense as an event. |
 
-The expense detail ends with its photos and then the actions on the whole expense. Photos: a row of thumbnails, and last in the row a greyed tile with a "+" ("Add photo") that adds one. The tile is off at the limit, with a note; the demo group shows why it takes no photos in its place. Each thumbnail has an x ("Remove photo 2") that asks first; the activity log can bring a removed photo back. Under a rule come "Edit expense" and "Delete expense". Delete asks first ("Delete this expense?", "Yes, delete it", "Keep expense"). The expense form shows the same photo row.
+The expense detail ends with its photos and then the actions on the whole expense. Photos: a row of thumbnails, and last in the row a greyed tile with a "+" ("Add photo") that adds one. The tile is off at the limit, with a note; the demo group shows why it takes no photos in its place. Each thumbnail has an x ("Remove photo 2") that asks first; the activity log can bring a removed photo back. Under a rule come "Edit expense", "Refund", and "Delete expense". Delete asks first ("Delete this expense?", "Yes, delete it", "Keep expense"). The expense form shows the same photo row.
+
+Refund (D39, 04 Algorithms 2.7). Money came back for a saved expense: a return, a voucher, a cancelled booking. The expense is never edited or deleted for it.
+
+| # | Step or state | Detail |
+|---|---|---|
+| 1 | "Refund" in the expense actions | Shown while something is left to refund, on an expense above 0 that is not a refund and not an open receipt. |
+| 2 | Refund step | One line of context, "Dinner, £60.00. £40.00 can be refunded.", then "Amount refunded" (all that is left by default; lower it for a partial refund; never more than what is left), "Date" (today), "Note" (optional). "Money back to" lists the payers in proportion, for example "Ana £12.00", "Ben £8.00". "Change who got it" opens the Paid by field with its rules; "Back to the payers" returns to the default. "Save refund" adds the refund and opens the expense again. |
+| 3 | The expense | A small text tag beside the amount, "Partly refunded" or "Refunded", and a line "Partly refunded: £20.00 of £60.00" or "Refunded". A list "Refunds" shows each linked refund (date, amount, note); each opens the refund. |
+| 4 | The expense list | The row of the expense has the same text tag. A refund row has the tag "Refund" and a minus amount. |
+| 5 | The refund | Its detail shows "Refund of Dinner", a link back. It has no Edit: "To change a refund, delete it and refund again." Delete works as for any expense and gives its amount back to refund. |
+| 6 | Delete of an expense with refunds | The confirm step says "Its 2 refunds are deleted too." Yes deletes the refunds and the expense together. |
+| 7 | Activity log | "Ana recorded a refund of Dinner". |
 
 ![Split editor wireframe](img/wf-split-editor.svg)
 
@@ -714,7 +727,7 @@ Every state has a text label. Colour is never the only signal.
 | Separator | Accept "." and ",". Show the device locale format. |
 | Decimals | Follow the ISO 4217 minor units. GBP has 2. JPY has 0. |
 | Storage | Integer minor units. No floating point (D09). |
-| Sign | An expense amount is above 0. A refund is stored as a negative amount (D31). Balances show + and -. |
+| Sign | An expense amount is above 0. A refund is stored as a negative amount (D31); new refunds come from Refund on a saved expense (D39). Balances show + and -. |
 | Paste | Remove symbols and spaces. Show the cleaned value. |
 | Currency | Always show the code or symbol beside the amount. |
 | Split fields | Show the remaining amount live. Block save until it is 0. |

@@ -178,7 +178,8 @@ describe('expenses and settlements CSV', () => {
     expect(rowCount).toBe(6);
     expect(rows).toHaveLength(1 + 6 + 1);
     const width = rows[0]?.length ?? 0;
-    expect(width).toBe(9 + 4);
+    expect(width).toBe(9 + 4 + 1);
+    expect(rows[0]?.at(-1)).toBe('Refund of');
     for (const row of rows) expect(row).toHaveLength(width);
     expect(rows[0]?.slice(0, 9)).toEqual([
       'Date',
@@ -197,7 +198,7 @@ describe('expenses and settlements CSV', () => {
     const { log } = scenario();
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     const header = rows[0] as string[];
-    expect(header.slice(9)).toEqual(['Ana', "'=SUM(1+1)", '\'+Chloe, "Jr"', "'@Dan"]);
+    expect(header.slice(9, -1)).toEqual(['Ana', "'=SUM(1+1)", '\'+Chloe, "Jr"', "'@Dan"]);
     const dinner = rows.find((r) => r[2]?.includes('HYPERLINK')) as string[];
     expect(dinner[2]).toBe('\'=HYPERLINK("http://evil","x")');
     expect(dinner[8]).toBe("'-1+1\nsecond line");
@@ -228,7 +229,7 @@ describe('expenses and settlements CSV', () => {
     expect(gbp[6]).toBe('60.00');
     for (const row of rows.slice(1)) {
       expect(row[6]).toMatch(/^-?\d+(\.\d+)?$|^$/);
-      for (const cell of row.slice(9)) expect(cell).toMatch(/^-?\d+\.\d{2}$/);
+      for (const cell of row.slice(9, -1)) expect(cell).toMatch(/^-?\d+\.\d{2}$/);
     }
   });
 
@@ -254,14 +255,14 @@ describe('expenses and settlements CSV', () => {
     const { log, ids } = scenario();
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     for (const row of rows.slice(1)) {
-      const cents = row.slice(9).map((c) => Math.round(Number(c) * 100));
+      const cents = row.slice(9, -1).map((c) => Math.round(Number(c) * 100));
       expect(cents.reduce((a, b) => a + b, 0)).toBe(0);
     }
     const last = rows[rows.length - 1] as string[];
     expect(last.slice(1, 3)).toEqual(['Balance', 'Total balance']);
     const balances = computeBalances(log.state);
     const order = [ids.ana, ids.ben, ids.chloe, ids.dan];
-    expect(last.slice(9).map((c) => Math.round(Number(c) * 100))).toEqual(
+    expect(last.slice(9, -1).map((c) => Math.round(Number(c) * 100))).toEqual(
       order.map((id) => balances.get(id)),
     );
     // Column sums over all entries equal the balance row.
@@ -277,7 +278,7 @@ describe('expenses and settlements CSV', () => {
     log.member('Sam');
     log.member('Sam');
     const header = parseCsv(buildExpensesCsv(log.state).text)[0] as string[];
-    expect(header.slice(9)).toEqual(['Sam', 'Sam (2)']);
+    expect(header.slice(9, -1)).toEqual(['Sam', 'Sam (2)']);
   });
 
   it('exports a group with no entries as a header and a zero balance row', () => {
@@ -286,7 +287,7 @@ describe('expenses and settlements CSV', () => {
     log.member('Ana');
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     expect(rows).toHaveLength(2);
-    expect(rows[1]?.slice(9)).toEqual(['0.00']);
+    expect(rows[1]?.slice(9, -1)).toEqual(['0.00']);
   });
 
   it('writes a 3 decimal base currency with 3 decimals', () => {
@@ -302,7 +303,7 @@ describe('expenses and settlements CSV', () => {
     });
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     expect(rows[1]?.slice(5, 7)).toEqual(['KWD 1.001', '1.001']);
-    expect(rows[1]?.slice(9)).toEqual(['0.500', '-0.500']);
+    expect(rows[1]?.slice(9, -1)).toEqual(['0.500', '-0.500']);
   });
 
   it('writes a 0 decimal base currency with no fraction', () => {
@@ -318,7 +319,7 @@ describe('expenses and settlements CSV', () => {
     });
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     expect(rows[1]?.slice(5, 7)).toEqual(['JPY 3001', '3001']);
-    expect(rows[1]?.slice(9)).toEqual(['1501', '-1501']);
+    expect(rows[1]?.slice(9, -1)).toEqual(['1501', '-1501']);
   });
 });
 

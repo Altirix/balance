@@ -279,6 +279,8 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
   const label = [
     s.openLabel(row.title, both, date),
     row.openReceipt ? t.receipt.openBadge : null,
+    row.refunded === 'full' ? t.refunds.tagFull : null,
+    row.refunded === 'partial' ? t.refunds.tagPartial : null,
     row.recurringBillId !== null ? t.recurring.mark : null,
     row.provisional ? t.currency.rate.provisionalLabel : null,
     row.pending ? t.expenses.common.pendingBadge : null,
@@ -295,6 +297,11 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
         <span className="expense-row__head">
           <span className="expense-row__title">{row.title}</span>
           {row.refund ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
+          {row.refunded !== null ? (
+            <span className="badge">
+              {row.refunded === 'full' ? t.refunds.tagFull : t.refunds.tagPartial}
+            </span>
+          ) : null}
           {row.openReceipt ? (
             <span className="badge receipt-open-badge">{t.receipt.openBadge}</span>
           ) : null}

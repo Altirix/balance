@@ -9,7 +9,7 @@ const splitErrors = {
   NO_PARTICIPANTS: 'Split: tick at least one member who has a share.',
   UNKNOWN_MEMBER: 'Split: a member in this split is not in the group. Remove that member.',
   PAYERS_SUM_MISMATCH: 'Paid by: the payer amounts do not add up to the total.',
-  SIGN_MISMATCH: 'Split: use positive numbers. The Refund switch sets the sign.',
+  SIGN_MISMATCH: 'Split: use positive numbers.',
   MONEY_NOT_INTEGER: 'Split: one amount is not valid. Check the numbers.',
   MONEY_OUT_OF_RANGE: 'Split: one amount is too large.',
   DUPLICATE_MEMBER: 'Split: a member appears twice. Remove the copy.',
@@ -56,7 +56,7 @@ const payerErrors = {
   DUPLICATE_MEMBER: 'Paid by: a member appears twice. Remove the copy.',
   MONEY_NOT_INTEGER: 'Paid by: one amount is not valid. Check the numbers.',
   MONEY_OUT_OF_RANGE: 'Paid by: one amount is too large.',
-  SIGN_MISMATCH: 'Paid by: use positive numbers. The Refund switch sets the sign.',
+  SIGN_MISMATCH: 'Paid by: use positive numbers.',
   PAYERS_SUM_MISMATCH: 'Paid by: the payer amounts do not add up to the total.',
 } as const satisfies Record<PayerErrorCode, string>;
 
@@ -126,14 +126,9 @@ export const expenses = {
     amount: 'Amount',
     amountHint: 'Numbers only. Use a dot or a comma for decimals.',
     currency: 'Currency',
-    refund: 'Refund',
-    refundHint: 'Money back. The amount counts as negative.',
     description: 'Description',
     /** Placeholder of the description field (the visible label stays). */
     descriptionHint: 'For example: Groceries',
-    moreOptions: 'More options',
-    /** What is on, shown on the closed "More options" row. */
-    optionsOn: (refund: boolean) => (refund ? 'Refund' : ''),
     paidBy: 'Paid by',
     payers: {
       names: (names: readonly string[]) => (names.length === 0 ? 'nobody yet' : namesPhrase(names)),
@@ -168,7 +163,8 @@ export const expenses = {
     errors: {
       amountEmpty: 'Amount: enter a number above 0.',
       amountInvalid: 'Amount: enter a number above 0.',
-      amountNegative: 'Amount: enter a number above 0. Use Refund for money back.',
+      amountNegative:
+        'Amount: enter a number above 0. For money back, use Refund on the saved expense.',
       amountRange: 'Amount: this number is too large.',
       amountPrecision: (digits: number, currency: string) =>
         digits === 0
