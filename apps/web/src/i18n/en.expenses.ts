@@ -130,26 +130,16 @@ export const expenses = {
     descriptionHint: 'For example: Groceries',
     moreOptions: 'More options',
     /** What is on, shown on the closed "More options" row. */
-    optionsOn: (refund: boolean, several: boolean, payerCount: number) =>
-      [
-        refund ? 'Refund' : null,
-        several ? (payerCount > 1 ? `${payerCount} people paid` : 'Several people paid') : null,
-      ]
-        .filter((x) => x !== null)
-        .join(', '),
+    optionsOn: (refund: boolean) => (refund ? 'Refund' : ''),
     paidBy: 'Paid by',
     payers: {
-      several: 'Several people paid',
-      severalHint: 'Enter what each person paid, or share the amount equally.',
-      legend: 'Paid by',
       names: (names: readonly string[]) => (names.length === 0 ? 'nobody yet' : namesPhrase(names)),
       entryLabel: 'How they paid',
       exact: 'Exact amounts',
       equal: 'Paid equally',
       list: 'Payers',
-      pick: 'Who paid? Tap to pick.',
-      nobodyPicked: 'Pick at least one person who paid.',
-      include: (name: string) => `${name} paid`,
+      addPerson: 'Add a person',
+      remove: (name: string) => `Remove ${name} as payer`,
       amountLabel: (name: string) => `${name}: amount paid`,
       shareOf: (name: string, amount: string) => `${name} paid ${amount}`,
       equalNote:
