@@ -656,9 +656,10 @@ describe('both readers on: read both ways and compare', () => {
 
   it('says what happens for each selection in one line', async () => {
     renderScan();
-    const line = await screen.findByTestId('scan-privacy');
+    const server = await screen.findByRole('button', { name: s.capture.modeServer });
+    const line = screen.getByTestId('scan-privacy');
     expect(line).toHaveTextContent(s.capture.modeDeviceHint);
-    await userEvent.click(screen.getByRole('button', { name: s.capture.modeServer }));
+    await userEvent.click(server);
     expect(line).toHaveTextContent(s.capture.modeBothHintHosted);
     await userEvent.click(screen.getByRole('button', { name: s.capture.modeDevice }));
     expect(line).toHaveTextContent(s.capture.modeServerHintHosted);

@@ -11,9 +11,14 @@ import {
   type ExpenseDraft,
 } from '../src/features/expenses/expense-draft';
 import {
+  addPayer,
   enterSeveral,
   evaluatePayers,
   leadPayer,
+  newPayersDraft,
+  payerIdsOf,
+  removePayer,
+  replacePayer,
   selectEntry,
   shareRest,
   type PayersDraft,
@@ -238,5 +243,47 @@ describe('several payers: refunds', () => {
     const lines = evaluateExpense(draft, ctxOf(g)).payers?.lines ?? [];
     expect(lines.every((l) => l.amount < 0)).toBe(true);
     expect(lines.reduce((s, l) => s + l.amount, 0)).toBe(-10000);
+  });
+});
+
+describe('"Paid by" payer fields: add, swap in place, remove', () => {
+  const order = ['a', 'b', 'c', 'd'];
+  const one = { payerId: 'a', payers: newPayersDraft() };
+  const ctx = { total: 6000, currency: 'GBP' };
+
+  it('adds through the empty field: the first payer keeps the whole amount', () => {
+    const two = addPayer(one, 'c', ctx, order);
+    expect(payerIdsOf(two, order)).toEqual(['a', 'c']);
+    expect(two.payers).toMatchObject({ several: true, entry: 'exact', amounts: { a: '60.00' } });
+    expect(two.payers.amounts.c).toBeUndefined();
+    // A member who already pays is not added twice.
+    expect(addPayer(two, 'a', ctx, order)).toBe(two);
+  });
+
+  it('swaps the one payer in place, and a payer in the list keeps the amount of the row', () => {
+    expect(replacePayer(one, 'a', 'b', order)).toEqual({ payerId: 'b', payers: newPayersDraft() });
+    const two = addPayer(one, 'c', ctx, order);
+    const swapped = replacePayer(two, 'a', 'd', order);
+    expect(payerIdsOf(swapped, order)).toEqual(['c', 'd']);
+    expect(swapped.payers.amounts).toEqual({ d: '60.00' });
+    // Never onto a member who pays in another field.
+    expect(replacePayer(two, 'a', 'c', order)).toBe(two);
+  });
+
+  it('removes down to one: the plain single payer, who pays the whole amount', () => {
+    const three = addPayer(addPayer(one, 'b', ctx, order), 'c', ctx, order);
+    const two = removePayer(three, 'b', order);
+    expect(payerIdsOf(two, order)).toEqual(['a', 'c']);
+    expect(two.payers.several).toBe(true);
+    const back = removePayer(two, 'a', order);
+    expect(back).toEqual({ payerId: 'c', payers: newPayersDraft() });
+    // The only payer has no x and cannot be removed.
+    expect(removePayer(back, 'c', order)).toBe(back);
+  });
+
+  it('paid equally keeps a payer who has no amount yet', () => {
+    const two = addPayer(one, 'b', ctx, order);
+    const equal = selectEntry(two.payers, 'equal', { ...ctx, groupMemberIds: order });
+    expect(equal.included).toEqual(['a', 'b']);
   });
 });

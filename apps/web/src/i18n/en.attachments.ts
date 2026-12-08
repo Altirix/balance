@@ -45,7 +45,7 @@ export const attachments = {
     missing_file: 'This photo is no longer on this device. Remove it and add it again.',
   },
   retry: 'Try again',
-  remove: 'Remove photo',
+  removeN: (n: number) => `Remove photo ${n}`,
   confirm: {
     title: 'Remove this photo?',
     body: 'The photo is hidden from this expense. If you change your mind, a member can bring it back from the activity log by undoing the change.',

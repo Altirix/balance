@@ -18,7 +18,7 @@ import { expect, test } from '../support/fixtures.ts';
 async function editLunch(page: Page, change: { amount?: string; title?: string }): Promise<void> {
   await openTab(page, 'Expenses');
   await expenseRow(page, 'Lunch').click();
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('link', { name: 'Edit expense' }).click();
   if (change.amount !== undefined) {
     await page.getByLabel('Amount', { exact: true }).fill(change.amount);
   }
@@ -33,8 +33,8 @@ async function editLunch(page: Page, change: { amount?: string; title?: string }
 async function deleteLunch(page: Page): Promise<void> {
   await openTab(page, 'Expenses');
   await expenseRow(page, 'Lunch').click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Delete expense' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Yes, delete it' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
 }
 

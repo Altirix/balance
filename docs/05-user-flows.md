@@ -26,7 +26,7 @@ flowchart TD
   A -->|"Scan receipt"| IC
   A -->|"Choose preset"| P["Presets"]
   H --> ED["Expense detail"]
-  ED -->|"Edit"| A
+  ED -->|"Edit expense"| A
   ED -->|"History"| AL["Activity log"]
   H --> SU["Settle up"]
   H --> AL
@@ -168,12 +168,14 @@ Each method has one input and one check. Rounding uses the largest remainder met
 | 1 | Amount | Large number field. Numeric keypad. |
 | 2 | Currency | Opens the currency list (flow d). |
 | 3 | Description | Short text. |
-| 4 | Paid by and date | Default: you and today. The row "More options" holds Refund and "Several people paid". It opens by itself when one of them is on. |
+| 4 | Date and Paid by | Default: today and you. "Paid by" is a short list of payer fields, each a member dropdown. To change who paid, pick another name in the first field. After the payers there is always one empty, greyed field, "Add a person": picking a member there adds them as a payer, and a new empty field follows while members are left. A dropdown never offers a member who already pays in another field. With two or more payers each has an x ("Remove Ana as payer"), and "Exact amounts" (the amount sits in the payer's row) or "Paid equally" shows, with the "Paid so far" line and "Share the rest equally". Removing down to one gives the plain single payer back. The empty field is not a payer and never blocks Save. The receipt review uses the same field. The row "More options" holds Refund; it opens by itself when Refund is on. |
 | 5 | Category | One tap. Feeds summaries (F15). |
 | 6 | Preset chips | One tap fills the split (F07). |
 | 7 | Split summary | Shows each share. Edit opens the split editor. |
 | 8 | Receipt actions | Attach a photo (F09) or scan (F14). |
 | 9 | Save | Saves the expense as an event. |
+
+The expense detail ends with its photos and then the actions on the whole expense. Photos: a row of thumbnails, and last in the row a greyed tile with a "+" ("Add photo") that adds one. The tile is off at the limit, with a note; the demo group shows why it takes no photos in its place. Each thumbnail has an x ("Remove photo 2") that asks first; the activity log can bring a removed photo back. Under a rule come "Edit expense" and "Delete expense". Delete asks first ("Delete this expense?", "Yes, delete it", "Keep expense"). The expense form shows the same photo row.
 
 ![Split editor wireframe](img/wf-split-editor.svg)
 

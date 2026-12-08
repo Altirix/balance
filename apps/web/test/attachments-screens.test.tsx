@@ -126,7 +126,7 @@ describe('photos in the add expense form', () => {
     renderAt('/group/add');
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
-    await userEvent.click(screen.getByRole('button', { name: a.remove }));
+    await userEvent.click(screen.getByRole('button', { name: a.removeN(1) }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveTextContent('activity log');
     await userEvent.click(within(dialog).getByRole('button', { name: a.confirm.yes }));
@@ -160,6 +160,55 @@ describe('photos in the add expense form', () => {
 });
 
 describe('photos on the expense detail', () => {
+  it('adds a photo with a greyed "+" tile, last in the thumbnail row, and the actions on the expense come after', async () => {
+    const expenseId = await pendingExpense(g);
+    upload.mockResolvedValue(undefined);
+    renderAt(`/expenses/${expenseId}`);
+
+    // No photo yet: the row holds the tile alone, and there is no "Add photo" button elsewhere.
+    const section = (await screen.findByRole('heading', { name: a.section.title })).closest(
+      'section',
+    ) as HTMLElement;
+    const tile = within(section).getByRole('button', { name: a.section.add });
+    expect(tile).toHaveClass('photos__thumb', 'photos__add');
+    expect(tile).toHaveTextContent('+');
+    expect(within(section).getAllByRole('button', { name: a.section.add })).toHaveLength(1);
+    const click = vi.spyOn(screen.getByTestId('photo-file-input'), 'click');
+    await userEvent.click(tile);
+    expect(click).toHaveBeenCalledTimes(1);
+
+    for (const label of ['one', 'two']) {
+      prepare.mockResolvedValueOnce(await fakePrepared(label));
+      fireEvent.change(screen.getByTestId('photo-file-input'), {
+        target: { files: [new File(['raw'], `${label}.jpg`, { type: 'image/jpeg' })] },
+      });
+    }
+    await screen.findByRole('button', { name: a.section.open(2, 2) });
+    const items = within(section).getAllByRole('listitem');
+    // Two thumbnails, then the tile last.
+    expect(within(items[2] as HTMLElement).getByRole('button', { name: a.section.add })).toBe(
+      within(section).getByRole('button', { name: a.section.add }),
+    );
+    expect(screen.getByRole('button', { name: a.removeN(1) })).toBeVisible();
+    expect(screen.getByRole('button', { name: a.removeN(2) })).toBeVisible();
+
+    // The x of photo 2 asks first.
+    await userEvent.click(screen.getByRole('button', { name: a.removeN(2) }));
+    const dialog = screen.getByRole('alertdialog', { name: a.confirm.title });
+    await userEvent.click(within(dialog).getByRole('button', { name: a.confirm.no }));
+    expect(screen.getByRole('button', { name: a.section.open(2, 2) })).toBeVisible();
+
+    // Edit expense and Delete expense sit in their own area after the photos.
+    const actions = screen.getByRole('group', { name: e.detail.actions });
+    expect(within(actions).getByRole('link', { name: e.detail.edit })).toBeVisible();
+    expect(within(actions).getByRole('button', { name: e.detail.delete })).toBeVisible();
+    expect(
+      section.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(e.detail.edit).toBe('Edit expense');
+    expect(e.detail.delete).toBe('Delete expense');
+  });
+
   it('shows a placeholder, fetches the photo of another device with headers, and opens it in a dialog', async () => {
     const photo = await fakePrepared('remote');
     const { expenseId, attachmentId } = await storedExpenseWithPhoto(g, photo);
@@ -239,7 +288,7 @@ describe('photos on the expense detail', () => {
       target: { files: [new File(['raw'], 'a.jpg', { type: 'image/jpeg' })] },
     });
     await screen.findByText(a.states.uploaded);
-    await userEvent.click(screen.getByRole('button', { name: a.remove }));
+    await userEvent.click(screen.getByRole('button', { name: a.removeN(1) }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent(a.confirm.body);
     await userEvent.click(screen.getByRole('button', { name: a.confirm.yes }));
     await waitFor(async () => expect(await outboxTypes()).toContain('attachment.removed'));

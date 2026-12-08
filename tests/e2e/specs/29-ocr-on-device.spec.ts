@@ -232,9 +232,9 @@ test('a reader that fails to start offers the server reader when it is on', asyn
     await a.page.reload();
     await openScan(a.page);
     await expect(a.page.getByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+      'aria-pressed',
+      'true',
+    );
 
     const png = await drawReceipt(a.page);
     await a.page

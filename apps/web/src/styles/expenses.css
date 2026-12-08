@@ -1052,3 +1052,10 @@ form:has(:is(input, select, textarea):focus) .form-actions {
 html:has(.form-actions) {
   scroll-padding-bottom: calc(var(--size-nav) + 5rem + env(safe-area-inset-bottom));
 }
+
+/* Edit expense and Delete expense: their own area at the end of the detail, set apart by a rule. */
+.detail-actions {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
