@@ -108,7 +108,9 @@ const done = (over: Partial<Extract<ScanOutcome, { kind: 'done' }>> = {}): ScanO
 const names = (call: number) => scan.mock.calls[call]?.[0].files.map((f) => (f as File).name);
 
 async function chooseServer() {
-  await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
 }
 
 async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
@@ -122,7 +124,10 @@ async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
 describe('words for each provider, before anything is sent', () => {
   it('keeps the device reader the default, with its own words', async () => {
     renderScan();
-    expect(await screen.findByRole('radio', { name: 'On-device OCR' })).toBeChecked();
+    expect(await screen.findByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeDeviceHint);
   });
 

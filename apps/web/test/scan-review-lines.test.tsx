@@ -64,7 +64,9 @@ function draftOf(count: number): ScanDraft {
 async function openReview(draft: ScanDraft) {
   vi.mocked(runScan).mockResolvedValue({ kind: 'done', draft, warnings: [] });
   render(<App router={createMemoryRouter(routes, { initialEntries: ['/group/scan'] })} />);
-  await userEvent.click(await screen.findByRole('radio', { name: 'External LLM' }));
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
   await userEvent.upload(
     await screen.findByTestId('scan-file-input'),
     new File(['x'], 'r.jpg', { type: 'image/jpeg' }),

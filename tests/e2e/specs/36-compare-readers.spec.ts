@@ -115,8 +115,15 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   const page = a.page;
   await openScan(page);
 
-  // The comparison is a choice on the capture screen and is off by default.
-  await expect(page.getByRole('switch', { name: 'Read both ways and compare' })).not.toBeChecked();
+  // Comparing is both readers on at the capture screen. Only on-device OCR is on by default.
+  await expect(page.getByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'External LLM' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 
   // 1. The device reads the drawn receipt with the real engine.
   const png = await drawReceipt(page);
