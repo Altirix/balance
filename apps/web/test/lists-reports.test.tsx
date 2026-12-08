@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
-import type { CategorySpend } from '@balance/core';
+import { emptyState, type CategorySpend } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
+import { parseQuery, rowMatcher, searchDocs } from '../src/features/expenses/search';
 import type { ExpenseRow } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/screens/activity/days';
@@ -50,6 +51,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     pending: false,
     recurringBillId: null,
     openReceipt: false,
+    refunded: null,
     ...over,
   };
 }
@@ -76,13 +78,20 @@ describe('expense list model', () => {
       row({ id: '2', title: 'Taxi', categoryId: 'transport', payerIds: ['ana'] }),
       row({ id: '3', title: 'Beer', payerIds: ['chloe'], payerNames: ['Chloe'] }),
     ];
-    const f = (patch: Partial<typeof NO_FILTERS>) =>
-      filterRows(rows, { ...NO_FILTERS, ...patch }, 'ana').map((r) => r.id);
+    const docs = searchDocs(emptyState('g'), rows);
+    const f = (patch: Partial<typeof NO_FILTERS>) => {
+      const filters = { ...NO_FILTERS, ...patch };
+      const matches = rowMatcher(docs, parseQuery(filters.query, '2025-12-01'));
+      return filterRows(rows, filters, 'ana', matches).map((r) => r.id);
+    };
     expect(f({ query: ' piz' })).toEqual(['1']);
     expect(f({ query: 'chloe' })).toEqual(['3']);
     expect(f({ mine: true })).toEqual(['1', '2']);
     expect(f({ category: 'transport' })).toEqual(['2']);
     expect(f({ payer: 'ben' })).toEqual(['1']);
+    // The search and the filters combine.
+    expect(f({ query: 'taxi', mine: true })).toEqual(['2']);
+    expect(f({ query: 'taxi', payer: 'ben' })).toEqual([]);
   });
 });
 
@@ -132,26 +141,32 @@ describe('expenses list screen', () => {
     expect(screen.queryByRole('button', { name: /Show more expenses/ })).toBeNull();
 
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'Item 007');
+    expect(await screen.findByText(l.resultLine(1, '£10.00'))).toBeVisible();
     expect(document.querySelectorAll('.expense-row')).toHaveLength(1);
-    expect(screen.getByText(l.resultCount(1))).toBeVisible();
 
     await userEvent.clear(screen.getByRole('searchbox', { name: l.search }));
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'nothing like it');
-    expect(screen.getByText(l.noMatches)).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: l.clearFilters }));
+    const none = await screen.findByText(l.noSearchMatches('nothing like it'));
+    expect(none).toHaveAttribute('role', 'status');
+    // The empty state has its own "Clear search" button, next to the "x" in the field.
+    expect(screen.getAllByRole('button', { name: l.clearSearch })).toHaveLength(2);
+    await userEvent.click(within(none.parentElement as HTMLElement).getByRole('button'));
+    expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
     expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: l.payerFilter }), 'Ben');
-    expect(screen.getByText(l.resultCount(PAGE_SIZE + 5))).toBeVisible();
+    expect(screen.getByText(l.resultLine(PAGE_SIZE + 5, '£550.00'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: l.mine }));
     expect(screen.getByRole('button', { name: l.mine })).toHaveAttribute('aria-pressed', 'true');
   }, 60_000);
 
-  it('hides search and filters on a short list', async () => {
+  it('shows the search but hides the filters on a short list', async () => {
     await seedMany(3);
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Item 000/ });
-    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByRole('searchbox', { name: l.search })).toBeVisible();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: l.mine })).toBeNull();
     expect(document.querySelectorAll('.expense-month__head')).toHaveLength(3);
   });
 

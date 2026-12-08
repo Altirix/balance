@@ -42,7 +42,10 @@ const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
 
 /** The add and edit form as the person sees it: text fields and choices. */
 export interface ExpenseDraft {
-  /** Amount text, always positive. The Refund switch makes it negative (D31). */
+  /**
+   * Amount text, always positive. `refund` makes it negative (D31): set from a saved refund
+   * entered on its own; new refunds come from Refund on a saved expense (D39).
+   */
   amount: string;
   refund: boolean;
   title: string;
@@ -53,6 +56,11 @@ export interface ExpenseDraft {
   /** `YYYY-MM-DD` in the group time zone. */
   date: string;
   categoryId: string;
+  /**
+   * False while the category follows the description (D41). True once it is chosen by hand, and
+   * for a saved expense, whose category never changes on its own.
+   */
+  categoryTouched: boolean;
   split: SplitDraft;
   /** False while the split is the default. A date change then recomputes the participants. */
   splitTouched: boolean;
@@ -87,6 +95,7 @@ export function newExpenseDraft(input: {
     payers: newPayersDraft(),
     date: input.date,
     categoryId: DEFAULT_CATEGORY_ID,
+    categoryTouched: false,
     split: newSplitDraft(input.participantIds),
     splitTouched: false,
     presetId: null,
@@ -120,6 +129,7 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
     ...payersFromExpense(data, currency),
     date: data.expense_date,
     categoryId: data.category_id,
+    categoryTouched: true,
     split: draftFromSplit(data.split, currency, labels),
     splitTouched: true,
     presetId: data.preset_id,

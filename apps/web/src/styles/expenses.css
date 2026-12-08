@@ -590,6 +590,40 @@ select.input {
   font-size: var(--text-sm);
 }
 
+/* The status line stays in the page while it is empty, so screen readers hear each change. */
+.expense-list__count:empty {
+  margin: 0;
+}
+
+.expense-search {
+  margin-top: var(--space-3);
+}
+
+.expense-search__field {
+  position: relative;
+}
+
+.expense-search__input {
+  padding-right: var(--size-touch);
+}
+
+/* The clear button below replaces the small one some browsers draw. */
+.expense-search__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.expense-search__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--color-text-muted);
+}
+
+.expense-search__hint {
+  margin-top: var(--space-1);
+}
+
 .expense-filters {
   display: grid;
   gap: var(--space-2);
@@ -869,77 +903,6 @@ select.input {
   outline-offset: 2px;
 }
 
-/* "More options": one row that opens the rarely used switches. */
-.more-options {
-  display: grid;
-}
-
-.more-options__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--size-touch);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-
-.more-options__toggle:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.more-options__summary {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.more-options__label {
-  flex: none;
-}
-
-.more-options__chevron {
-  flex: none;
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-left: auto;
-  border-right: 2px solid var(--color-text-muted);
-  border-bottom: 2px solid var(--color-text-muted);
-  transform: rotate(45deg);
-}
-
-.more-options__summary + .more-options__chevron {
-  margin-left: 0;
-}
-
-.more-options__toggle[aria-expanded='true'] .more-options__chevron {
-  transform: rotate(-135deg);
-}
-
-.more-options__panel {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-1) 0;
-}
-
-.more-options__panel[hidden] {
-  display: none;
-}
-
 /* Save bar: stays above the bottom navigation while the form scrolls. It never covers a field
    (it sits in the flow after the last one) and gives way while a field has focus, so the
    on-screen keyboard keeps the room. */
@@ -973,4 +936,10 @@ html:has(.form-actions) {
   margin-top: var(--space-6);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
+}
+
+/* Refund state of an expense with linked refunds: "Partly refunded: £20.00 of £60.00". */
+.detail-refund-state {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
 }

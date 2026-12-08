@@ -9,6 +9,11 @@ import {
 } from '@balance/schema';
 import type { CompareSide, ItemPosition, RowChoice, StripPlacement } from '@balance/core';
 import { CategoryPicker } from '../../components/CategoryPicker';
+import {
+  followDescription,
+  isSuggestedCategory,
+  useCategoryHistory,
+} from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { baseTotalOf } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
@@ -228,6 +233,7 @@ export function ReviewView({
   const foreign = currency !== baseCurrency;
   const groupMemberIds = useMemo(() => Object.keys(ctx.state.members), [ctx.state.members]);
   const members = useMemo(() => selectableMembers(ctx.state), [ctx.state]);
+  const categoryHistory = useCategoryHistory(ctx.state);
   const evaluation = useMemo(
     () => evaluateReview(state, { groupMemberIds }),
     [state, groupMemberIds],
@@ -973,7 +979,11 @@ export function ReviewView({
               value={state.title}
               maxLength={MAX_TITLE_LENGTH}
               autoComplete="off"
-              onChange={(e) => set({ title: e.target.value })}
+              onChange={(e) => {
+                const title = e.target.value;
+                // A new description picks the category, until one is chosen by hand (D41).
+                onChange((s) => followDescription({ ...s, title }, categoryHistory));
+              }}
               aria-invalid={titleError ? true : undefined}
               aria-describedby={`${IDS.title}-hint${titleError ? ` ${IDS.title}-error` : ''}`}
             />
@@ -1019,7 +1029,8 @@ export function ReviewView({
             name="scan-category"
             state={ctx.state}
             value={state.categoryId}
-            onChange={(categoryId) => set({ categoryId })}
+            suggested={isSuggestedCategory(state)}
+            onChange={(categoryId) => set({ categoryId, categoryTouched: true })}
           />
           {demo ? (
             <DemoRefusal reason={t.demo.refused.pictures} />

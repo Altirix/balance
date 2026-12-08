@@ -74,6 +74,9 @@ export class Draft implements ProjectionState {
   private pendingOwned = false;
   private _occurrences: Writable<string>;
   private occurrencesOwned = false;
+  private _refunds: Writable<string[]>;
+  private refundsOwned = false;
+  private ownedRefundLists = new Set<string>();
   private journal: (() => void)[] | null = null;
 
   /** Starts a draft that shares everything with `base`. `base` is never changed. */
@@ -97,6 +100,7 @@ export class Draft implements ProjectionState {
     this._conflicts = base.conflicts as ConflictNotice[];
     this._pending = base.pendingEventIds as string[];
     this._occurrences = base.occurrences as Writable<string>;
+    this._refunds = base.refunds as Writable<string[]>;
   }
 
   /** Group ID of the draft. */
@@ -166,6 +170,10 @@ export class Draft implements ProjectionState {
   /** Live recurring run claims (I13). */
   get occurrences(): Readonly<Record<string, string>> {
     return this._occurrences;
+  }
+  /** Live refund links (I29): refund IDs for each original expense ID. */
+  get refunds(): Readonly<Record<string, readonly string[]>> {
+    return this._refunds;
   }
 
   /** Starts recording undo steps. Nested calls are not supported. */
@@ -291,6 +299,20 @@ export class Draft implements ProjectionState {
     this.setKey(this._occurrences, key, expenseId);
   }
 
+  /** Records that `refundId` gives money back for `originalId` (I29). The caller checked the link. */
+  linkRefund(originalId: string, refundId: string): void {
+    if (!this.refundsOwned) {
+      const before = this._refunds;
+      this.journal?.push(() => {
+        this._refunds = before;
+        this.refundsOwned = false;
+      });
+      this._refunds = copyRecord(before);
+      this.refundsOwned = true;
+    }
+    this.appendTo(this._refunds, this.ownedRefundLists, originalId, refundId);
+  }
+
   /**
    * Returns the draft as a plain state and marks every object shared, so later writes copy
    * again. O(1). The returned state is never changed by this draft.
@@ -305,6 +327,8 @@ export class Draft implements ProjectionState {
     this.conflictsOwned = false;
     this.pendingOwned = false;
     this.occurrencesOwned = false;
+    this.refundsOwned = false;
+    this.ownedRefundLists = new Set();
     return {
       groupId: this._groupId,
       lastSeq: this._lastSeq,
@@ -323,6 +347,7 @@ export class Draft implements ProjectionState {
       conflicts: this._conflicts,
       pendingEventIds: this._pending,
       occurrences: this._occurrences,
+      refunds: this._refunds,
     };
   }
 

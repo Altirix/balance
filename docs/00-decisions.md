@@ -3,20 +3,9 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37, and questions O1 to O10.
-When a document disagrees with this file about intent, fix the document. The code is the truth about behaviour.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D41, and questions O1 to O10.
 
-## 1. Document rules
-
-| Rule | Value |
-|---|---|
-| Language | Plain English with short sentences, loosely ASD-STE100. At most 20 words a sentence. |
-| Voice | Active. One instruction for each sentence. |
-| Terms | Use the glossary terms below. One word, one meaning. |
-| Layout | Tables and diagrams before prose. Mermaid in Markdown. SVG wireframes in `docs/img/`. |
-| Punctuation | No em dashes. |
-
-## 2. Glossary
+## 1. Glossary
 
 | Term | Meaning |
 |---|---|
@@ -27,6 +16,7 @@ When a document disagrees with this file about intent, fix the document. The cod
 | Device | One browser installation. It has a random device ID. |
 | PIN, PIN grant | An optional group PIN. A device that entered it keeps a grant, so it does not ask again. |
 | Expense | A cost that one or more members paid. A refund is an expense with a negative amount. |
+| Linked refund | A refund saved from Refund on an expense. It names that expense in `refund_of` and gives back part or all of it (D39). |
 | Payer | A member who paid for an expense. |
 | Participant | A member who has a share of an expense. |
 | Share | The part of an expense that one member owes. |
@@ -48,11 +38,11 @@ When a document disagrees with this file about intent, fix the document. The cod
 | Rollback | A new event that restores an earlier state. The app calls it Undo. |
 | Import batch | The events of one Splitwise or Settle Up import. They become visible together. |
 | Device reader | The receipt reader that runs in the browser (D33). |
-| Server reader | The optional receipt reader on the server: a local model or the hosted Claude API (D20). Also called the server scan. |
+| Server reader | The optional receipt reader on the server: the hosted Claude API (D20, D35). Also called the server scan. |
 | Draft | What a reader returns: lines, tax, tip, and total. The member reviews it before anything is saved. |
 | Operator | The person who runs a Balance server. |
 
-## 3. Feature IDs
+## 2. Feature IDs
 
 | ID | Feature |
 |---|---|
@@ -75,22 +65,22 @@ When a document disagrees with this file about intent, fix the document. The cod
 
 All 16 features are built. [01 Features](01-features.md) has a card for each, with acceptance criteria.
 
-## 4. Architecture decisions
+## 3. Architecture decisions
 
 Each row says what was decided, why, and what follows from it. IDs are stable. They are not in date order.
 
-### 4.1 Access and identity
+### 3.1 Access and identity
 
 | # | Decision | Why | What follows |
 |---|---|---|---|
 | D01 | The group link holds a 128-bit random token in the URL fragment. The server stores only its SHA-256 hash. | No accounts: the link is the key. A fragment stays out of server logs. | A leaked link gives full access. D03 and D26 limit the damage. |
 | D02 | On first open, the person picks a member ("Who are you?"). The device keeps the choice. | No sign up. | The log records member and device. The member choice is a claim, not a proof. |
-| D03 | A group can set a PIN. A read-only link is a later option. | Protection if a link leaks. | Every group route needs a PIN grant once a PIN is set. |
+| D03 | A group can set a PIN. There is no read-only link. | Protection if a link leaks. | Every group route needs a PIN grant once a PIN is set. |
 | D26 | A member can rotate the group link. The old token stops at once. | Recovery after a link leak. | Other devices paste the new link. |
 | D34 | By default anyone can create a group in the app (`GROUP_CREATION=open`). An operator can set `GROUP_CREATION=operator`. | A private server should not let strangers fill it. | With `operator`, `POST /v1/groups` answers 403 `group_creation_closed`. The operator makes groups with `balance-admin groups create`. Restore from a file is closed too. D01 is unchanged. |
 | D36 | An operator can offer one public demo group (`DEMO_GROUP=on`, off by default). The start page then shows "Try the demo". The group is replaced by a fresh copy of fixed sample data every `demo.resetHours` hours (6 by default) by the worker, or at once with `balance-admin demo reset`. | A visitor can try the app before making a group, also on a server where only the operator makes groups. A public group must not cost money, host files, or let one visitor lock out the others. | The demo token is stored in clear (only the demo group, D01 is unchanged for every other group). The demo group is outside the group cap and retention, has a smaller quota, and refuses uploads, the server reader, PIN and link changes, delete, imports, and payment details. Each reset is a new group; the old one is deleted with a tombstone, so devices that hold it see that it was reset. |
 
-### 4.2 Events and sync
+### 3.2 Events and sync
 
 | # | Decision | Why | What follows |
 |---|---|---|---|
@@ -102,7 +92,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D17 | Split, balance, and simplification logic is one pure TypeScript package. Client and server share it. | Works offline. One implementation. | `packages/core` has no I/O, clock, or randomness. |
 | D29 | An event author is a member or "system". | Recurring bills have no member author. | Only the worker may write "system" events. |
 
-### 4.3 Money and currency
+### 3.3 Money and currency
 
 | # | Decision | Why | What follows |
 |---|---|---|---|
@@ -113,8 +103,9 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D13 | Offline, the device uses the last cached rate and marks it provisional. Sync replaces it. Sync never replaces a manual rate. | Travel use. | A notice says when a final rate changed balances. |
 | D16 | Net balances first. Exact minimum transfers with subset dynamic programming up to 20 members. Greedy above that. | The exact problem is NP-hard, and groups are small. | Groups above 20 may see more transfers than the minimum. |
 | D31 | A refund is an expense with a negative amount. One expense has no mixed signs. | A refund cancels the original expense exactly. | All payer lines and shares share the sign of the amount. |
+| D39 | Money back for a saved expense is a new linked refund, made from Refund on that expense. It names the expense in `refund_of`. The expense itself never changes. The add and edit form has no Refund switch; a refund saved on its own before keeps its sign and stays editable. The refund reverses the shares and paid amounts in proportion, by `allocate()` on what each member still has to get back, in the currency and at the rate of the expense. A delete of an expense deletes its live refunds in the same step. | A way to cancel or reduce an expense without editing or deleting it, so the history stays clear. A full refund brings every balance back exactly. | Invariant I29: refunds of one expense give back at most its amount and at most each share; a refund is never refunded; the link names a live expense of the group with an amount above 0. A linked refund has no Edit: delete it and refund again. The CSV export names the original in a last column, "Refund of". 04 Algorithms 2.7. |
 
-### 4.4 Roster and recurring bills
+### 3.4 Roster and recurring bills
 
 | # | Decision | Why | What follows |
 |---|---|---|---|
@@ -124,29 +115,31 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D28 | Each group has one time zone. All dates use it. | Join dates and bill dates need one calendar. | Event dates are plain `YYYY-MM-DD`. |
 | D30 | A rollback of an import archives the imported members. It does not delete them. | D14 stays true. | Undo of an import keeps the member list complete. |
 
-### 4.5 Receipts and attachments
+### 3.5 Receipts and attachments
 
 | # | Decision | Why | What follows |
 |---|---|---|---|
 | D19 | The device resizes images to at most 1600 px and removes all metadata. Object storage keeps the files. | Small uploads. No location leak. | The server refuses a file with metadata. |
 | D21 | The member assigns each receipt line to one or more members. Any member can assign for any member. Tax, tip, and discounts follow the assigned lines. | Standard fair rule. One person can split a whole receipt. | A receipt with an unassigned line is an open receipt and adds 0. |
-| D33 | The default reader runs on the device. PaddleOCR on ONNX Runtime Web reads the photo. The pure parsers in `packages/core` turn the text into the same draft as the server reader. English only for now. | Every server can scan, also with no GPU. The photo stays on the device. No cost for each scan. | The reader files come from the app's own origin. The content security policy allows `wasm-unsafe-eval`. A new language is one keyword table and its tests. |
+| D33 | The default reader runs on the device. PaddleOCR on ONNX Runtime Web reads the photo. The pure parsers in `packages/core` turn the text into the same draft as the server reader. English only. | Every server can scan, also with no GPU. The photo stays on the device. No cost for each scan. | The reader files come from the app's own origin. The content security policy allows `wasm-unsafe-eval`. A new language is one keyword table and its tests. |
 | D20 | The server reader is optional and off by default. The member chooses it for each scan. The operator turns on the hosted Claude API of Anthropic (`SCAN_PROVIDER=anthropic`). The app says where the photos go before it sends them. | Better reading of long receipts, when the operator accepts the trade. On one long receipt of 56 lines, the device reader got 47 lines and the hosted model got all 56. | With the hosted choice the photos leave the server (O8). The member always reviews the draft before saving. |
-| D35 | One reader on each side ships: PaddleOCR on the device, the Claude API on the server. Tesseract on the device and the local vision runtime (Ollama on the operator GPU) were removed on 2026-12-07. When the device reader cannot run, there is no second reader: the scan says so and offers "by hand", and the server reader when it is on. Each side has one interface and one registry, so a reader can be added as a module. | On the test receipt Tesseract needed 23 money fixes against 2 for PaddleOCR. A poor reading is worse than none: it looks done and hides errors. The local runtime was never run on a GPU, so it was untested code with its own overlay, network, and budget. Fewer paths are easier to test and to extend. | The low-memory plan of PaddleOCR (1280 px, 3 money fixes) is the smallest allowed; 960 px gave 8 and is not used. Adding a reader: [Developer guide](developer-guide.md), "Adding a receipt reader". The history stays in `tests/eval/results`. |
+| D35 | One reader on each side ships: PaddleOCR on the device, the Claude API on the server. There is no Tesseract reader on the device and no local vision runtime (Ollama on an operator GPU). When the device reader cannot run, there is no second reader: the scan says so and offers "by hand", and the server reader when it is on. Each side has one interface and one registry, so a reader can be added as a module. | On the test receipt Tesseract needed 23 money fixes against 2 for PaddleOCR. A poor reading is worse than none: it looks done and hides errors. A local runtime brings its own overlay, network, and budget, and needs a GPU to test. Fewer paths are easier to test and to extend. | The low-memory plan of PaddleOCR (1280 px, 3 money fixes) is the smallest allowed; 960 px gave 8 and is not used. Adding a reader: [Developer guide](developer-guide.md), "Adding a receipt reader". The measurements are in `tests/eval/results`. |
 
-### 4.6 Privacy, sharing, and data control
+### 3.6 Privacy, sharing, and data control
 
 | # | Decision | Why | What follows |
 |---|---|---|---|
 | D22 | A member can store payment handles. The app builds a payment link with the amount. After the tap, it asks "Mark as paid?". | One tap. | The settlement amount stays editable. Balance never moves money. |
 | D23 | Fixed category list plus custom categories. Charts are computed on the device. | Works offline. No server analytics. | The server never sees a summary. |
 | D37 | Categories have one level of sub-categories. An expense keeps one category, which may be a sub-category ("Utilities › Electricity"), never several. A custom category is top-level or a sub-category of any top-level category, default or custom. A short fixed list of default sub-categories sits under Utilities and Transport; the defaults Internet and Fuel moved under them with their IDs kept. | People want both the whole ("Utilities") and the parts (water, electricity, council tax). One category per expense keeps every total and budget exact: nothing is counted twice. | A sub-category counts in its parent in summaries and budgets, and the summary can break the parent down. A budget on a parent covers its sub-categories. A category with sub-categories cannot become one (I27). Sub-categories count in the custom category limit. |
+| D40 | The expense search runs on the device, over the group data it already holds. A word that reads as an amount or a date also matches as text. Amounts match by size, so refunds are found too. Dates are read day first, as the app shows them. | It works offline, and no search leaves the phone. A guess about what a word means must never hide an expense whose name holds it. | No search index and no server route: a few thousand expenses search in a few milliseconds. Month names and date words are English only, in one table. Settlements are not on the list, so the search does not find them. |
+| D41 | The expense form picks the category from the description, on the device. First the group's own earlier expenses with the same words, then a fixed list of words for the default categories and sub-categories. While no category is chosen by hand, the choice follows the description and shows a **Suggested** mark. A pick by hand ends it for that form. An edit never changes the stored category. | Most bills repeat, and the group's own habit is the best guess, custom categories included. A fixed word list covers a new group. A rule that can be read beats a model: it works offline, sends nothing, and is easy to test. | No suggestion is better than a wrong one: words that point to two categories give none. Nothing new is stored and no event changes. The rules and the word list are in [04 Algorithms](04-algorithms.md) section 12.6. |
 | D24 | No accounts, no email, no analytics, no third-party scripts, no ads. | F16. | CI fails on a third-party origin or a tracking package. |
 | D25 | Rate limits and a storage quota for each group, and caps for the whole server. | There are no accounts to ban. | Every route class has a budget. See [02 Architecture](02-architecture.md) section 12. |
 | D27 | A member can delete the group and all its data, after typing its name. | People control their data. | Every device removes its copy when it learns of the delete. |
 | D32 | CSV, the print summary, and the JSON copy are made on the device. The PDF is a print page (`/more/export/print`) that the browser saves as PDF. A JSON restore always makes a new group. Photos are not in the file. | No new dependency, no server export route, and the server stays the judge of every event. | Restore sends the history through the normal push path. |
 
-## 5. Stack
+## 4. Stack
 
 | Layer | Choice |
 |---|---|
@@ -162,7 +155,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | Deploy | Docker Compose, each config in its own file. NixOS packaging lives in [Altirix/nix-packages](https://github.com/Altirix/nix-packages). |
 | Test | Vitest, fast-check (property tests for money), Playwright |
 
-## 6. Closed and open questions
+## 5. Closed and open questions
 
 | # | Question | Status | Decision |
 |---|---|---|---|
@@ -175,4 +168,4 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | O7 | Base currency change after group creation | Closed | Not in v1 |
 | O8 | Receipt photos go to an external model provider | Closed | Only when the operator chooses the hosted reader and the member starts the scan. Off by default. The device reader stays the default (D20, D33). |
 | O9 | Log snapshots for a fast first load of large groups | Closed | Add when a group passes 5,000 events |
-| O10 | Local vision model and runtime | Closed | Removed on 2026-12-07 without being run on a GPU (D35). A local provider can come back as a module behind the server provider interface. |
+| O10 | Local vision model and runtime | Closed | Not shipped (D35). A local provider can be added as a module behind the server provider interface. |

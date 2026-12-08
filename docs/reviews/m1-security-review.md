@@ -5,7 +5,7 @@ Method: code reading plus proof scripts. The scripts run the real modules (Hono 
 
 ## Result in one line
 
-The M1 exit criterion "Security review has no open high finding" is **met** after the fixes below. The review found 3 High findings. All three were denial of service. None exposed group data or tokens.
+The review found 3 High findings, and all three are fixed. All three were denial of service. None exposed group data or tokens.
 
 ### State of the findings
 
@@ -131,7 +131,7 @@ Fix.
 
 ### F4 (Medium): Unknown time zone through `group.updated` breaks every member's app
 
-Evidence. `TimeZone` checks shape only. `isKnownTimeZone` is checked only in `CreateGroupRequest` (groups.ts:316). The core does not check `group.updated` (apply/group.ts:211-214). The web client calls `Intl.DateTimeFormat` with the group time zone in `dateInZone` on the expense list, expense form, expense detail, activity build, settle up, and join (`addMeToGroup`). There is no React error boundary, so a throw during render blanks the app. M1 has no UI that writes `group.updated`, and rollback UI is M2, so members cannot fix it in the app.
+Evidence. `TimeZone` checks shape only. `isKnownTimeZone` is checked only in `CreateGroupRequest` (groups.ts:316). The core does not check `group.updated` (apply/group.ts:211-214). The web client calls `Intl.DateTimeFormat` with the group time zone in `dateInZone` on the expense list, expense form, expense detail, activity build, settle up, and join (`addMeToGroup`). There is no React error boundary, so a throw during render blanks the app. At review time no screen wrote `group.updated` and there was no rollback screen, so members could not fix it in the app.
 
 Reproduction. `api-probes.mts` P1: push `group.updated` with `time_zone: "Foo/Bar"` gives 200 inserted. `tz-client.mts`: the schema accepts `Foo/Bar`, and the web `dateInZone('Foo/Bar')` throws `RangeError: Invalid time zone specified`.
 
@@ -258,10 +258,10 @@ Evidence by reading. `VITE_API_BASE_URL` and `CORS_ALLOWED_ORIGINS` support an A
 | No tracking | Holds | No analytics dependency in `apps/web/package.json`. CSP is stricter than the doc (`default-src 'none'`, doc says `'self'`). |
 | No third-party scripts | Partly holds | Static scan and runtime audit run in CI. Runtime audit loads only `/` (F12). |
 | No ads | Partly holds | No ad dependency. The promised dependency lint does not exist (F12). |
-| Receipt images stay on operator hardware | Not applicable yet | M5. No scan code. |
+| Receipt images stay on operator hardware | Not applicable yet | No scan code at review time. |
 | No paywall on daily entries | Partly holds | No billing code. But quotas are not "only scans and storage": there are caps of 100 000 events and 200 members per group, and rate limits. The promised e2e test does not exist. |
-| Export any time | Not yet | M4. No export code. |
-| Delete any time | Not yet | M4. `purgeGroup` exists but has no route. |
+| Export any time | Not yet | No export code at review time. |
+| Delete any time | Not yet | No delete route at review time: `purgeGroup` had no route. |
 
 Data inventory rows checked: token (hash only) holds; IP address (memory only, never on disk) holds in the API, and the Caddyfile discards access logs, but compose does not run Caddy yet; device rows store dates only, holds.
 

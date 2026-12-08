@@ -87,7 +87,7 @@ To add an expense:
 1. Tap **"Add expense"** on the Balances tab or the Expenses tab.
 2. Enter the **Amount**. Use a dot or a comma for decimals.
 3. Enter a **Description**, for example "Groceries".
-4. Check **Paid by**, **Date**, and **Category**.
+4. Check **Paid by**, **Date**, and **Category**. The app picks a category from the description and marks it **Suggested**. To change it, tap **Category** and pick another one from the list.
 5. Tap **"Save expense"**.
 
 By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
@@ -96,7 +96,19 @@ To add a photo of the bill, tap the grey **+** tile at the end of the photos und
 
 To change or remove an expense, open it from the **Expenses** tab. At the end of the page, tap **"Edit expense"** or **"Delete expense"**. Delete asks first. The activity log keeps the history.
 
-On the Expenses tab you can search, and filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in.
+To find an expense, type in **Search expenses** at the top of the Expenses tab. Every word must match.
+
+| Type | Finds |
+|---|---|
+| `taxi`, `Ben`, `water` | Words in the name, the note, the receipt items, the category, the people, or the currency. A category also finds its sub-categories. |
+| `12.50`, `12,50`, `£12.50` | That amount: the total, a receipt item, or a share. `12` finds £12.00 to £12.99. |
+| `over 50`, `>50`, `under 20`, `10-20` | Totals in that range. |
+| `march`, `mar 2026`, `12/03`, `2026-03` | Dates, day first: `12/03` is 12 March. |
+| `today`, `yesterday`, `last week`, `this month` | Recent dates. A week starts on Monday. |
+
+A word that looks like an amount or a date is also found as text: `2026` finds "Flight 2026". Accents and capitals do not matter. The line under the box shows the count and the total, such as "7 expenses, £212.40". Search works offline. Opening an expense and going back keeps the search.
+
+On a long list you can also filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in. The filters and the search work together.
 
 ## 3. Choose how to split
 
@@ -133,7 +145,7 @@ Next time, pick it under **Preset** in the expense form. To change or delete pre
 
 **Several people paid.** Under the payer there is an empty, greyed field, **"Add a person"**. Pick a name there to add them as a payer; a new empty field appears for the next one. The total is shared equally between the payers. If someone paid a different amount, type it in their amount field: the others share the rest. To share equally again, clear the amount. To take someone off, tap the **x** next to them. With one payer left, the expense is back to one payer who paid it all. The line under the payers says how much is paid, for example "£40.00 of £60.00 paid. £20.00 to go."
 
-**Money back.** Open **"More options"** and turn on **"Refund"** for a refund or a return. The amount then counts as negative.
+**Money back.** Money came back for an expense, for example a return or a cancelled booking? Open the expense and tap **"Refund"**. The amount is all that is left to refund; lower it for a partial refund. Pick the date, add a note if you like, and tap **"Save refund"**. The money goes back to the people who paid, in proportion. If someone else got it, tap **"Change who got it"**. The expense stays as it was. It shows **"Partly refunded: £20.00 of £60.00"** or **"Refunded"**, with its refunds under it. To change a refund, delete it and refund again. Deleting an expense also deletes its refunds; the confirm step says so.
 
 ## 5. Scan a receipt
 
@@ -343,6 +355,8 @@ To stop it for a while, tap **"Pause"**. Tap **"Resume"** to start it again. **"
 **Categories.** Every group has default categories. To add your own, open **More**, then **Categories**, and tap **"Add category"**. Give it a **Name** and an optional **Icon**. A category you archive stays on old expenses.
 
 **Sub-categories.** A category can have sub-categories, one level deep. **Utilities** comes with **Water**, **Electricity**, **Gas**, **Internet**, **Council tax**, and **Phone**. **Transport** comes with **Fuel**, **Public transport**, and **Parking**. To add your own, tap **"Add a sub-category"** under any category on the Categories screen. You can also choose a **Parent category** when you add or edit one. An expense still has one category. In the expense form, tap **Category** to open the list of categories. Each sub-category sits under its parent. Tap a category or a sub-category to pick it. Type in **Search categories** to find one by name. A category that has sub-categories cannot become one. When you archive a category, its sub-categories leave the lists too, and old expenses keep them.
+
+**Suggested categories.** As you type a description, the app picks a category. First it uses what your group chose before for the same description. Then it uses a built-in list of words, such as "Tesco", "Thames Water", "petrol", or "Netflix". When the words could mean two categories, it picks none. Once you choose a category yourself, it stays. Editing an expense never changes its category.
 
 **Summaries.** The **Summaries** tab shows spending **By category**, **By month**, and **By member**. Pick a range at the top, such as **"This month"** or **"All time"**. A sub-category counts in its parent. Tap a category with **+** to see each sub-category. A line such as **"Other Utilities"** shows what was filed under the category itself. On the Expenses tab, filtering by a category also shows its sub-categories. The spreadsheet download has a **Sub-category** column after **Category**.
 

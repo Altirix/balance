@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This document describes the Balance application as it is built. It is for a developer or an operator who is new to the project.
-The code is the source of truth. [00 Decisions](00-decisions.md) gives the reason for each choice (D01 to D34, O1 to O10). Terms are in its glossary.
+[00 Decisions](00-decisions.md) gives the reason for each choice. Terms are in its glossary.
 
 Related: [01 Features](01-features.md), [03 Data model](03-data-model.md), [04 Algorithms](04-algorithms.md), [05 User flows](05-user-flows.md), [06 Privacy](06-privacy.md), [deploy/README.md](../deploy/README.md) (operator guide).
 
@@ -24,7 +24,7 @@ Related: [01 Features](01-features.md), [03 Data model](03-data-model.md), [04 A
 | 13 | Receipt scan |
 | 14 | Tests |
 | 15 | Build and deploy |
-| 16 | Built but never run, and not built |
+| 16 | Known limits: not run for real, and not built |
 | 17 | Feature to component map |
 
 ## 1. Overview
@@ -176,6 +176,7 @@ Pure functions only. The client and the server share them.
 | `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
 | `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
 | `receipt` | Scan draft to item split expense, tap-to-assign, receipt text parser, tax codes and tax groups | `receiptDraftFromScan`, `parseReceiptText`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon` |
+| `refund` | Linked refunds of an expense (D39, I29): the link rules the fold checks, the refund state, and the refund plan | `planRefund`, `refundStatus`, `refundOriginal`, `liveRefunds`, `refundLinkViolations` |
 | `projection` | Fold of events into state, rollback plan, rate claims | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
 | `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
 | `simplify` | Fewest transfers (D16) | `simplifyDebts`, `greedyTransfers`, `exactTransfers` |
@@ -184,6 +185,7 @@ Pure functions only. The client and the server share them.
 | `preset` | Split presets | `validatePreset`, `applyPreset` |
 | `summary` | Spend by member, category (with the breakdown by sub-category), month | `summarize` |
 | `budget` | Monthly budget IDs and spend against a budget (F15-A4) | `budgetEntityId`, `budgetIdFor`, `budgetReport`, `budgetProgress` |
+| `suggest` | Category from an expense description: group history, then a word list (D41) | `categoryHistory`, `suggestCategory`, `descriptionKey`, `keywordSuggestion` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
 | `payment` | Payment links and handles | `buildPayment`, `paymentOptions`, `epcPayload`, `normalizeHandle` |
 | `import` | Splitwise and Settle Up parse and plan | `parseSplitwiseCsv`, `planSplitwiseImport`, `parseSettleUpCsv`, `planSettleUpImport`, `detectImportSource` |
@@ -1695,13 +1697,13 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 
 `web.env` holds `SITE_ADDRESS` (the domain) and `API_UPSTREAM` (where `/v1` goes).
 
-## 16. Built but never run, and not built
+## 16. Known limits: not run for real, and not built
 
-| Built, never run | Where | Note |
+| Not run for real | Where | Note |
 |---|---|---|
-| Docker images and compose stack | `deploy/Dockerfile`, `deploy/compose.yaml` | Not built or started by the project yet. `docker compose config` parses the files. |
+| Docker images and compose stack | `deploy/Dockerfile`, `deploy/compose.yaml` | Never built or started. `docker compose config` parses the files. |
 | Caddy config | `config/Caddyfile`, `config/security-headers.caddy` | Never loaded by Caddy. Only the e2e static server used the headers. |
-| Server reader evaluation | `tests/eval/src/run.ts` | Moved to the Claude API provider on 2026-12-07 and not run since. It needs a key and bills each photo. |
+| Server reader evaluation | `tests/eval/src/run.ts` | Not run against the Claude API provider. It needs a key and bills each photo. |
 | Settle Up file format | `packages/core/src/import/settleup` | Tested on fixtures only, not on a real export |
 | On-device reader on real photos | `apps/web/src/features/scan/ocr` | Tested on one drawn receipt (spec 29) |
 | Payment link formats, live provider calls | `packages/core/src/payment`, `apps/worker/src/rates` | Not checked against the real apps or the live provider |

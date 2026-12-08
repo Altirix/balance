@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
+import { CloseIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -10,17 +11,20 @@ import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { memberName } from '../../features/expenses/members';
 import { categoryDisplay, listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
+import { parseQuery, rowMatcher, searchDocs } from '../../features/expenses/search';
 import { assignPath } from '../../features/receipt-assign/constants';
 import {
   FILTER_MIN_ROWS,
   NO_FILTERS,
   PAGE_SIZE,
+  SEARCH_DELAY_MS,
   filterRows,
   filtersActive,
   groupByMonth,
   monthLabel,
   recalledList,
   rememberList,
+  rowsTotal,
   type ListFilters,
 } from './list-model';
 
@@ -30,7 +34,7 @@ function paidText(names: readonly string[]): string {
   return names.length === 1 ? s.paidBy(names[0] ?? '') : s.severalPaid(names);
 }
 
-/** Expenses tab: newest first by month, with search and filters once the list is long. */
+/** Expenses tab: newest first by month, with search, and filters once the list is long. */
 export function Expenses() {
   const ctx = useExpenseScreenContext();
 
@@ -54,15 +58,24 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   // Read once: the place Back returns to. A fresh visit starts at the top with no filters.
   const [start] = useState(() => (comingBack ? recalledList(ctx.groupId) : null));
   const [filters, setFilters] = useState<ListFilters>(start?.filters ?? NO_FILTERS);
+  // What is in the search field now. The search runs on `filters.query`, a moment later.
+  const [typed, setTyped] = useState(filters.query);
   const [limit, setLimit] = useState(start?.limit ?? PAGE_SIZE);
   const scrollY = useRef(start?.y ?? 0);
   const restored = useRef(false);
 
   const today = dateInZone(ctx.timeZone);
   const rows = useMemo(() => listExpenseRows(ctx.state, ctx.memberId), [ctx.state, ctx.memberId]);
+  const terms = useMemo(() => parseQuery(filters.query, today), [filters.query, today]);
+  const searching = terms.length > 0;
+  // Built only while a search runs, and again only when the list changes, not on each key.
+  const docs = useMemo(
+    () => (searching ? searchDocs(ctx.state, rows) : new Map()),
+    [searching, ctx.state, rows],
+  );
   const filtered = useMemo(
-    () => filterRows(rows, filters, ctx.memberId),
-    [rows, filters, ctx.memberId],
+    () => filterRows(rows, filters, ctx.memberId, rowMatcher(docs, terms)),
+    [rows, filters, ctx.memberId, docs, terms],
   );
   const shownCount = Math.min(limit, filtered.length);
   const groups = useMemo(() => groupByMonth(filtered.slice(0, limit), filtered), [filtered, limit]);
@@ -80,9 +93,20 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   // Keep what Back needs. Cleared when the list is left by anything but a screen that returns.
   useEffect(() => {
     return () => {
-      rememberList({ groupId: ctx.groupId, y: scrollY.current, limit, filters });
+      const kept = { ...filters, query: typed };
+      rememberList({ groupId: ctx.groupId, y: scrollY.current, limit, filters: kept });
     };
-  }, [ctx.groupId, limit, filters]);
+  }, [ctx.groupId, limit, filters, typed]);
+
+  // The search runs a moment after the last key press.
+  useEffect(() => {
+    if (typed === filters.query) return;
+    const timer = window.setTimeout(() => {
+      setFilters((f) => ({ ...f, query: typed }));
+      setLimit(PAGE_SIZE);
+    }, SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [typed, filters.query]);
 
   useLayoutEffect(() => {
     if (restored.current || rows.length === 0) return;
@@ -92,8 +116,19 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
 
   const setFilter = (patch: Partial<ListFilters>) => {
     setFilters((f) => ({ ...f, ...patch }));
+    if (patch.query !== undefined) setTyped(patch.query);
     setLimit(PAGE_SIZE);
   };
+  const query = filters.query.trim();
+  const none = filtered.length === 0;
+  // One polite status line: the count and total, or that nothing matches.
+  const status = none
+    ? query !== ''
+      ? s.noSearchMatches(query)
+      : s.noMatches
+    : filtersActive(filters)
+      ? s.resultLine(filtered.length, formatAmount(rowsTotal(filtered), ctx.currency))
+      : '';
 
   return (
     <section aria-labelledby="screen-title">
@@ -117,27 +152,26 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
               {s.waiting(waiting)}
             </p>
           ) : null}
+          <SearchBox value={typed} onType={setTyped} onClear={() => setFilter({ query: '' })} />
           {showFilters ? (
             <FilterBar ctx={ctx} rows={rows} filters={filters} onChange={setFilter} />
           ) : null}
-          {filtered.length === 0 ? (
-            <div className="empty-state">
-              <p className="empty-state__title">{s.noMatches}</p>
+          <div className={none ? 'empty-state' : undefined}>
+            <p className={none ? 'empty-state__title' : 'expense-list__count'} role="status">
+              {status}
+            </p>
+            {none ? (
               <button
                 type="button"
                 className="button button--secondary"
-                onClick={() => setFilter(NO_FILTERS)}
+                onClick={() => setFilter(query !== '' ? { query: '' } : NO_FILTERS)}
               >
-                {s.clearFilters}
+                {query !== '' ? s.clearSearch : s.clearFilters}
               </button>
-            </div>
-          ) : (
+            ) : null}
+          </div>
+          {none ? null : (
             <>
-              {filtersActive(filters) ? (
-                <p className="expense-list__count" role="status">
-                  {s.resultCount(filtered.length)}
-                </p>
-              ) : null}
               {groups.map((g) => {
                 const label = monthLabel(g.key);
                 const total = formatAmount(g.total, ctx.currency);
@@ -174,6 +208,53 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   );
 }
 
+/** The search field, with a clear button and one short hint. */
+function SearchBox(props: { value: string; onType: (v: string) => void; onClear: () => void }) {
+  const s = t.expenses.list;
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="expense-search" role="search">
+      <label className="sr-only" htmlFor={id}>
+        {s.search}
+      </label>
+      <div className="expense-search__field">
+        <input
+          ref={input}
+          id={id}
+          type="search"
+          className="input expense-search__input"
+          placeholder={s.searchHint}
+          autoComplete="off"
+          enterKeyHint="search"
+          aria-describedby={`${id}-hint`}
+          value={props.value}
+          onChange={(e) => props.onType(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+        />
+        {props.value === '' ? null : (
+          <button
+            type="button"
+            className="icon-button expense-search__clear"
+            aria-label={s.clearSearch}
+            onClick={() => {
+              props.onClear();
+              input.current?.focus();
+            }}
+          >
+            <CloseIcon className="icon" />
+          </button>
+        )}
+      </div>
+      <p className="field__hint expense-search__hint" id={`${id}-hint`}>
+        {s.searchExamples}
+      </p>
+    </div>
+  );
+}
+
 function FilterBar(props: {
   ctx: ExpenseScreenContext;
   rows: readonly ExpenseRow[];
@@ -206,14 +287,6 @@ function FilterBar(props: {
 
   return (
     <div className="expense-filters" role="group" aria-label={s.filtersLabel}>
-      <input
-        type="search"
-        className="input"
-        aria-label={s.search}
-        placeholder={s.searchHint}
-        value={filters.query}
-        onChange={(e) => onChange({ query: e.target.value })}
-      />
       <div className="expense-filters__chips">
         <button
           type="button"
@@ -279,6 +352,8 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
   const label = [
     s.openLabel(row.title, both, date),
     row.openReceipt ? t.receipt.openBadge : null,
+    row.refunded === 'full' ? t.refunds.tagFull : null,
+    row.refunded === 'partial' ? t.refunds.tagPartial : null,
     row.recurringBillId !== null ? t.recurring.mark : null,
     row.provisional ? t.currency.rate.provisionalLabel : null,
     row.pending ? t.expenses.common.pendingBadge : null,
@@ -295,6 +370,11 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
         <span className="expense-row__head">
           <span className="expense-row__title">{row.title}</span>
           {row.refund ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
+          {row.refunded !== null ? (
+            <span className="badge">
+              {row.refunded === 'full' ? t.refunds.tagFull : t.refunds.tagPartial}
+            </span>
+          ) : null}
           {row.openReceipt ? (
             <span className="badge receipt-open-badge">{t.receipt.openBadge}</span>
           ) : null}

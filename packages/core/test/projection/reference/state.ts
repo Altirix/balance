@@ -200,6 +200,8 @@ export interface ProjectionState {
   readonly pendingEventIds: readonly string[];
   /** Expense ID for each `billId:date` that an `expense.created` claimed (I13). Never shrinks. */
   readonly occurrences: Readonly<Record<string, string>>;
+  /** Refund IDs for each expense that a created refund names (I29), in log order. Never shrinks. */
+  readonly refunds: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Returns the state before any event. Give `groupId` to reject events of other groups. */
@@ -222,5 +224,6 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     conflicts: [],
     pendingEventIds: [],
     occurrences: {},
+    refunds: {},
   };
 }

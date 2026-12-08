@@ -185,6 +185,8 @@ flowchart LR
 | F03-A4 | The app rejects a percent split when the percents do not sum to 100. |
 | F03-A5 | An item split gives each member the sum of their items. |
 | F03-A6 | All amounts use integer minor units. No floating point appears. |
+| F03-A7 | A saved expense can be refunded in full or in part from its detail. The refund is a new entry linked to it; the expense itself does not change (D39). |
+| F03-A8 | Refunds of one expense never give back more than its amount, or more than a member's share. A full refund brings every balance back. |
 
 ### F04 Multi-currency with automatic rates
 
@@ -455,9 +457,9 @@ flowchart LR
 |---|---|
 | Goal | Show where the group money goes. |
 | User story | As a flatmate, I see food versus utilities for this month. |
-| In scope | Fixed and custom categories, with one level of sub-categories. Charts by category, with a breakdown by sub-category. Monthly budget. |
+| In scope | Fixed and custom categories, with one level of sub-categories. Charts by category, with a breakdown by sub-category. Monthly budget. Search of the expense list (D40). |
 | Out of scope (v1) | Server analytics. Forecasts. Budget per member. |
-| Decisions | D23, D37, D09 |
+| Decisions | D23, D37, D41, D09, D40 |
 | Depends on | F03 |
 
 | ID | Criterion |
@@ -469,6 +471,8 @@ flowchart LR
 | F15-A5 | The charts compute on the client and work offline. |
 | F15-A6 | A category can have sub-categories, one level deep: for example Utilities with Water, Electricity, Gas, Internet, Council tax, and Phone. An expense still has one category, which may be a sub-category. A member can add a custom sub-category under any top-level category. |
 | F15-A7 | A sub-category counts in its parent. The summary shows the parent's total and can open it to show each sub-category and the rest filed under the parent itself. A budget on a parent covers its sub-categories. |
+| F15-A8 | The expense form and the receipt review pick a likely category, sub-category included, from the description, marked **Suggested**, until the member picks one by hand. The group's own earlier expenses come first, then a fixed word list. An edit keeps the stored category. |
+| F15-A9 | The Expenses tab has one search box. Every word must match. A word finds the name, note, receipt items, category and its parent, people, and currency. Amounts, amount ranges, and dates match too. It shows the count and total of the matches, works offline, and combines with the filters. |
 
 ### F16 Privacy and ad-free guarantee
 

@@ -174,11 +174,47 @@ Example: "split equally among payers" on 90.01 with payers A, B gives 4501, 4500
 
 | Rule | Value |
 |---|---|
-| Refund | Record a refund as an expense with a negative total. |
+| Refund | Record a refund as an expense with a negative total. Refund on a saved expense makes one linked to it (2.7). A refund entered on its own before linked refunds keeps working. |
 | Sign | All payer lines and shares are 0 or negative. |
 | Payer line | The member who received the refund money is the payer. |
 | Rounding | `allocate()` mirrors the sign (example 9). A refund of the same size and split cancels the original expense exactly. |
 | Mixed signs | Not allowed in one expense. Use two expenses. |
+
+### 2.7 Linked refunds of a saved expense (D39, I29)
+
+Refund on a saved expense makes a new expense with a negative total that names the original in `refund_of`. The original never changes. Core `planRefund` builds it from the state.
+
+| Field of the refund | Value |
+|---|---|
+| Amount | `-R`. `R` is 1 to what is left: the original amount minus its live refunds. The step offers all that is left. |
+| Currency and rate | The original's. In another currency than the group's the rate is stored as an own rate (`manual`), so a later rate update never moves it. Base amounts follow from it (4.3). |
+| Title, category | The original's, a sub-category included (D37). Summaries and budgets count the refund in that category and its parent, in the month of the refund date. |
+| Date, note | From the step. Today by default. |
+| Split | `exact`, with the share lines below. Item lines are not copied: scaling applies to the computed shares. |
+| Shares | `allocate(-R)` with each member's weight = their original share minus what live refunds already gave them back. |
+| Payers | Who got the money back. Default: `allocate(-R)` with each payer's weight = what they paid minus what live refunds already credited them (the paid amounts when that is 0 for all). The step can pick other members with the Paid by rules. |
+| Link | `refund_of` = the original's ID. Never changes. |
+
+Why "what is still to get back": the first refund is the original's shares scaled by `R / amount`. A refund of all that is left gives each member exactly the rest. So a full refund brings every balance back, in one step or after partial ones. A member never gets more than their share back.
+
+| Example: Dinner 100.00, shares A 33.34, B 33.33, C 33.33, paid A 60.00, B 40.00 | Shares | Payers |
+|---|---|---|
+| Refund 20.00 | A -6.67, B -6.67, C -6.66 | A -12.00, B -8.00 |
+| Refund of the rest, 80.00 | A -26.67, B -26.66, C -26.67 | A -48.00, B -32.00 |
+| Sum of both | A -33.34, B -33.33, C -33.33 | A -60.00, B -40.00 |
+
+| Rule (I29) | Checked |
+|---|---|
+| The live refunds of one expense sum to at most its amount | Each create, update, restore, and rollback of a refund or of the original |
+| No member gets back more than their share | Same |
+| A refund is never refunded; the original has an amount above 0, no link, and the same currency | Same |
+| The original is live while it has live refunds; a delete of the original deletes its refunds first, in the same step | Same. The app sends the refund deletes, then the original's. |
+| The link never changes | Each update and rollback |
+| A `batch.rolled_back` may delete an imported original that has refunds | Not checked: the refunds stay and count |
+
+The activity log hides Rollback when the target version would break one of these rules.
+
+Base amounts in another currency: each refund converts its own total. So two partial refunds can differ from one full refund by 1 minor unit in the base currency.
 
 ---
 
@@ -1625,7 +1661,7 @@ stateDiagram-v2
 
 F13. Code: `packages/core/src/import/settleup`. Tests: `packages/core/test/import/settleup*`. Sample files: `tests/fixtures/settleup`.
 
-> The file format was not checked against a real Settle Up export. No public sample or converter was found. The reader follows the expected format below and is tolerant. Test the reader on a real export before you rely on it.
+> The file format was not checked against a real Settle Up export. The reader follows the expected format below and is tolerant. Test the reader on a real export before you rely on it.
 
 ### 11.1 Pipeline
 
@@ -1889,7 +1925,6 @@ Variation selectors, joiners, and skin tones are removed before the lookup. The 
 | Decimal comma | Amounts like `12,50` are `AMOUNT_INVALID`. A localized export would need a reader option. |
 | Several payers with one amount | `LIST_INVALID`. The real export may write one total; then the rule needs the sample. |
 | Main currency | Not in the file. The check in 11.5 needs a base currency row. |
-| Wizard | The web wizard does not yet offer the Settle Up source (`apps` not changed). |
 
 ---
 
@@ -1910,7 +1945,7 @@ The summary (`packages/core/src/summary`) and the budget report (`packages/core/
 
 | Rule | Detail |
 |---|---|
-| Expenses counted | Not deleted, expense date in the range, not an open receipt (I21). Base amounts. Refunds reduce the totals. |
+| Expenses counted | Not deleted, expense date in the range, not an open receipt (I21). Base amounts. Refunds reduce the totals. A linked refund (D39) has the category of its original, so it lowers the same sub-category and its parent. |
 | Top level | `byCategory` has one entry for each top-level category: the expenses filed under it plus those of its sub-categories. Largest total first, ties by id. |
 | Breakdown | `subcategories` of an entry lists each sub-category with expenses in the range, largest first, then the remainder (`remainder: true`): the expenses filed under the category itself. Empty when no sub-category has expenses. |
 | Sums | The breakdown totals and counts sum to the entry. The entries sum to the summary total. |
@@ -1942,7 +1977,29 @@ A budget of 90.00 on Utilities is over by 10.00. A budget of 25.00 on Water is o
 
 | Export | Rule |
 |---|---|
-| CSV of expenses | `Category` holds the top-level name, `Sub-category` (right after it) the sub-category name, or nothing. Payments have `Payment` and nothing. |
+| CSV of expenses | `Category` holds the top-level name, `Sub-category` (right after it) the sub-category name, or nothing. Payments have `Payment` and nothing. `Refund of` (2.7) stays the last column. |
 | JSON copy and restore | `parent_id` is mapped like every other ID; default IDs, sub-categories included, keep their value. |
 | Print page | Totals by top-level category. Each expense shows "Parent › Sub". |
 
+### 12.6 Category suggestion
+
+The expense form and the receipt review pick a category from the description (D41). The rules are in `packages/core/src/suggest`; the word list is the data file `keywords.ts` there. Pure, on the device, no network.
+
+| Step | Rule |
+|---|---|
+| Words | Accents removed, lower case, "&" read as "and", apostrophes dropped ("Sainsbury's" is "sainsburys"), every other character that is not a letter or digit splits words. |
+| History key | The words without words that hold a digit (amounts, dates, references), month names, and small words ("at", "the", "for", ...), each without a plural "s" (words over 3 letters), each once, sorted. "Shop at Tesco 12/03" and "Tesco shops" have the same key. |
+| History | Expenses that are not deleted, with the same key. Left out: Other (the start category, so it says nothing) and categories a picker would not offer (archived custom ones and their sub-categories). Take the latest 5 by expense date, then ID. The category most of them used wins; on a tie, the latest one. |
+| Word list | Used only when the history gives nothing. An entry matches whole words, or the word with "s" or "es" added; never inside a longer word, so "bp" does not match "bpm". A word written with "*" (at least 4 letters before it) matches the start of a word: "restaurant*". Several words match in a row: "council tax". |
+| Longer wins | A hit inside a longer hit is dropped: "tesco mobile" is Phone, not Food; "uber eats" is Eating out. |
+| Parent and sub | A top-level category is dropped when one of its sub-categories is also hit: "Uber parking" is Parking. |
+| One or none | One category left: the suggestion. None or several: no suggestion, and the form shows Other. |
+| Form | While the category is not chosen by hand, each change of the description sets it to the suggestion, or back to Other. A tap on a category, the same one included, ends it for that form. A saved expense opens as chosen by hand. |
+
+| Description | Suggestion | Why |
+|---|---|---|
+| Thames Water | Utilities › Water | Word list |
+| Tesco | Food, or the group's own choice | History first |
+| Octopus electricity | Utilities › Electricity | Sub beats parent |
+| Tesco petrol | None | Two categories |
+| BPM | None | Whole words only |

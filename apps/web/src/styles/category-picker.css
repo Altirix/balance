@@ -28,6 +28,13 @@
   color: var(--color-text-muted);
 }
 
+/* The "Suggested" mark (D41) by the label: no taller than the label line, so the field does not
+   move when it comes and goes. */
+.cat-field__mark {
+  margin-block: -0.25em;
+  line-height: 1.15;
+}
+
 .cat-field__button:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;

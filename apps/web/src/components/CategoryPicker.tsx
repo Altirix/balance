@@ -28,6 +28,10 @@ interface CategoryPickerProps {
   state: Pick<ProjectionState, 'categories'>;
   /** Stored `category_id` that is chosen now. */
   value: string;
+  /** True when the app chose `value` from the description (D41): a small mark shows by the label. */
+  suggested?: boolean;
+  /** Called on every pick in the sheet, also of the category chosen now, so a form can tell that
+   * the person chose it. Closing the sheet without a pick does not call it. */
   onChange: (categoryId: string) => void;
 }
 
@@ -48,7 +52,14 @@ function labelOf(c: CategoryOption): string {
  * expense has one category, a top-level one or a sub-category, never several. An archived custom
  * category shows only when the form opened with it, marked as archived.
  */
-export function CategoryPicker({ legend, name, state, value, onChange }: CategoryPickerProps) {
+export function CategoryPicker({
+  legend,
+  name,
+  state,
+  value,
+  suggested = false,
+  onChange,
+}: CategoryPickerProps) {
   const p = t.categories.picker;
   // An archived category stays a choice for the record that had it when the form opened.
   const [initial] = useState(value);
@@ -63,6 +74,7 @@ export function CategoryPicker({ legend, name, state, value, onChange }: Categor
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const labelId = useId();
+  const markId = `${labelId}-mark`;
 
   let chosen: CategoryOption | undefined;
   let parent: CategoryOption | undefined;
@@ -85,6 +97,11 @@ export function CategoryPicker({ legend, name, state, value, onChange }: Categor
     <div className="field cat-field" data-field={name}>
       <span id={labelId} className="field__label">
         {legend}
+        {suggested ? (
+          <span id={markId} className="badge cat-field__mark">
+            {p.suggested}
+          </span>
+        ) : null}
       </span>
       <button
         ref={triggerRef}
@@ -92,6 +109,7 @@ export function CategoryPicker({ legend, name, state, value, onChange }: Categor
         type="button"
         className="input cat-field__button"
         aria-label={p.trigger(legend, shown)}
+        aria-describedby={suggested ? markId : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -114,7 +132,7 @@ export function CategoryPicker({ legend, name, state, value, onChange }: Categor
               onClose={() => setOpen(false)}
               onPick={(id) => {
                 setOpen(false);
-                if (id !== value) onChange(id);
+                onChange(id);
               }}
             />,
             document.body,
