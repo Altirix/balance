@@ -1,0 +1,80 @@
+import type { Page } from '@playwright/test';
+import { createGroup, expenseRow, openTab, pickCategory, saveExpense } from '../support/app.ts';
+import { expect, test } from '../support/fixtures.ts';
+
+/** The category trigger that names `name`. */
+function trigger(page: Page, name: string) {
+  return page.getByRole('button', { name: `Category: ${name}, change` });
+}
+
+/** The "Suggested" mark by the Category label. */
+function mark(page: Page) {
+  return page.locator('.cat-picker').getByText('Suggested', { exact: true });
+}
+
+/** Opens Add expense and types the amount and the description. */
+async function startExpense(page: Page, amount: string, title: string): Promise<void> {
+  await openTab(page, 'Expenses');
+  await page
+    .getByRole('link', { name: /^Add (the first )?expense$/ })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await page.getByLabel('Amount', { exact: true }).fill(amount);
+  await page.getByLabel('Description').fill(title);
+}
+
+/*
+ * Category suggestion (D41): the description picks the category and sub-category, marked
+ * "Suggested"; a pick by hand stops it; the group's own earlier choice beats the built-in words;
+ * an edit keeps the stored category.
+ */
+test('the description picks the category until one is chosen by hand', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, watch, { group: 'Flat 12', you: 'Ana', others: ['Ben'] });
+  const { page } = a;
+
+  // Built-in words: a water company is Utilities › Water.
+  await startExpense(page, '30.00', 'Thames Water');
+  await expect(trigger(page, 'Utilities')).toBeVisible();
+  await expect(
+    page
+      .getByRole('radiogroup', { name: 'Sub-category of Utilities' })
+      .getByRole('radio', { name: /Water/ }),
+  ).toBeChecked();
+  await expect(mark(page)).toBeVisible();
+  await saveExpense(page, 'Thames Water');
+  await expect(expenseRow(page, 'Thames Water')).toContainText('Utilities › Water');
+
+  // A pick by hand ends the suggestion for this form.
+  await startExpense(page, '12.00', 'Tesco');
+  await expect(trigger(page, 'Food')).toBeVisible();
+  await expect(mark(page)).toBeVisible();
+  await pickCategory(page, 'Household');
+  await expect(mark(page)).toBeHidden();
+  await page.getByLabel('Description').fill('Petrol');
+  await page.getByLabel('Description').fill('Tesco');
+  await expect(trigger(page, 'Household')).toBeVisible();
+  await saveExpense(page, 'Tesco');
+  await expect(expenseRow(page, 'Tesco')).toContainText('Household');
+
+  // The group's own choice beats the built-in words next time.
+  await startExpense(page, '8.00', 'TESCO');
+  await expect(trigger(page, 'Household')).toBeVisible();
+  await expect(mark(page)).toBeVisible();
+  await saveExpense(page, 'TESCO');
+
+  // An edit keeps the stored category, whatever the new description.
+  await expenseRow(page, 'Thames Water').click();
+  await page.getByRole('link', { name: 'Edit expense' }).click();
+  await expect(trigger(page, 'Utilities')).toBeVisible();
+  await page.getByLabel('Description').fill('Petrol');
+  await expect(trigger(page, 'Utilities')).toBeVisible();
+  await expect(mark(page)).toBeHidden();
+  await page.getByRole('button', { name: 'Save expense' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Petrol' })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Utilities › Water' })).toBeVisible();
+});
