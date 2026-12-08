@@ -537,6 +537,23 @@ describe('the review screen', () => {
     expect(screen.getByRole('button', { name: 'Category: Surf lessons, change' })).toBeVisible();
   });
 
+  it('picks the category from the description until one is chosen by hand (D41)', async () => {
+    const pk = en.categories.picker;
+    await openReview();
+    const user = userEvent.setup();
+    expect(screen.getByRole('button', { name: 'Category: Other, change' })).toBeVisible();
+    await user.type(screen.getByLabelText(r.description), 'Deliveroo');
+    expect(screen.getByRole('button', { name: 'Category: Eating out, change' })).toBeVisible();
+    expect(screen.getByText(pk.suggested)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Category: Eating out, change' }));
+    await user.click(screen.getByRole('radio', { name: 'Food' }));
+    expect(screen.queryByText(pk.suggested)).toBeNull();
+    await user.clear(screen.getByLabelText(r.description));
+    await user.type(screen.getByLabelText(r.description), 'Petrol');
+    expect(screen.getByRole('button', { name: 'Category: Food, change' })).toBeVisible();
+    await waitFor(() => expect(loadReviewDraft(world.groupId)?.categoryTouched).toBe(true));
+  });
+
   it('edits a line and updates the total check live', async () => {
     await openReview();
     const user = userEvent.setup();

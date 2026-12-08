@@ -459,7 +459,7 @@ flowchart LR
 | User story | As a flatmate, I see food versus utilities for this month. |
 | In scope | Fixed and custom categories, with one level of sub-categories. Charts by category, with a breakdown by sub-category. Monthly budget. |
 | Out of scope (v1) | Server analytics. Forecasts. Budget per member. |
-| Decisions | D23, D37, D09 |
+| Decisions | D23, D37, D41, D09 |
 | Depends on | F03 |
 
 | ID | Criterion |
@@ -471,6 +471,7 @@ flowchart LR
 | F15-A5 | The charts compute on the client and work offline. |
 | F15-A6 | A category can have sub-categories, one level deep: for example Utilities with Water, Electricity, Gas, Internet, Council tax, and Phone. An expense still has one category, which may be a sub-category. A member can add a custom sub-category under any top-level category. |
 | F15-A7 | A sub-category counts in its parent. The summary shows the parent's total and can open it to show each sub-category and the rest filed under the parent itself. A budget on a parent covers its sub-categories. |
+| F15-A8 | The expense form and the receipt review pick a likely category, sub-category included, from the description, marked **Suggested**, until the member picks one by hand. The group's own earlier expenses come first, then a fixed word list. An edit keeps the stored category. |
 
 ### F16 Privacy and ad-free guarantee
 
