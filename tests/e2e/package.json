@@ -10,7 +10,7 @@
   "devDependencies": {
     "@balance/api": "workspace:*",
     "@electric-sql/pglite": "^0.6.1",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.65.2",
     "drizzle-orm": "^0.45.4",
     "tsx": "^4.0.0"
   }
