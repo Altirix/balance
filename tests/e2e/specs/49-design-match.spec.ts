@@ -54,6 +54,14 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Expenses');
     await page.getByRole('searchbox', { name: 'Search expenses' }).focus();
   },
+  'expenses-search-filtered': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:me >1');
+  },
+  'expenses-search-suggest': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('dinner over 30');
+  },
   activity: async (page) => {
     await tab(page, 'Activity');
   },

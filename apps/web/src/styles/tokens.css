@@ -96,6 +96,13 @@
   /* The dashed outline of an "add" tile (I'm not listed). */
   --color-border-dashed: #c9c5bd;
 
+  /* Search (boards Expenses, SearchB): applied filter chips, the dashed tokens, the "Filter instead?" card. */
+  --color-chip-border: #e0daec;
+  --color-chip-text: #55467f;
+  --color-token-dashed: #d6d3cc;
+  --color-offer-bg: #f8f6fc;
+  --color-offer-border: #c9bfe0;
+
   /* Member avatars: four tones, given out in join order (boards Join, More, Activity). */
   --color-avatar-0-bg: #ece7f6;
   --color-avatar-0-text: #5d4c91;
@@ -214,6 +221,11 @@
   --color-heat-ink-3: #ffffff;
   --color-heat-ink-4: #141317;
   --color-border-dashed: #4a4852;
+  --color-chip-border: #3a3349;
+  --color-chip-text: #d3c9f1;
+  --color-token-dashed: #4a4852;
+  --color-offer-bg: #221f2b;
+  --color-offer-border: #3a3448;
   --color-avatar-0-bg: #2d2838;
   --color-avatar-0-text: #d3c9f1;
   --color-avatar-1-bg: #1c2a22;

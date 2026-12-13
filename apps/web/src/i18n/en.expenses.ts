@@ -100,17 +100,8 @@ export const expenses = {
     notInSplit: 'Not in this split',
     openLabel: (title: string, amount: string, date: string) => `${title}, ${amount}, ${date}`,
     search: 'Search expenses',
-    searchHint: 'Search',
-    /** The one hint under the search field. */
-    searchExamples: 'For example: taxi, 12.50, over 50, march, last week',
     clearSearch: 'Clear search',
     noSearchMatches: (query: string) => `No expenses match "${query}".`,
-    filtersLabel: 'Filter expenses',
-    mine: 'Mine',
-    allCategories: 'All categories',
-    anyPayer: 'Any payer',
-    categoryFilter: 'Category',
-    payerFilter: 'Paid by',
     noMatches: 'No expenses match.',
     clearFilters: 'Clear filters',
     /** Shown count of the filtered list. */

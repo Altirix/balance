@@ -63,7 +63,8 @@ describe('expenses list search', () => {
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Groceries/ });
     expect(rowCount()).toBe(4);
-    expect(box()).toHaveAccessibleDescription(l.searchExamples);
+    // The count and total show for the whole list too (board Expenses).
+    expect(screen.getByText(l.resultLine(4, '£1.80'))).toHaveAttribute('role', 'status');
     expect(screen.getByRole('search')).toBeInTheDocument();
 
     await userEvent.type(box(), 'market');
@@ -71,13 +72,14 @@ describe('expenses list search', () => {
     expect(screen.getByRole('link', { name: /^Groceries/ })).toBeVisible();
 
     await userEvent.clear(box());
-    await userEvent.type(box(), '12,50');
+    // A number is text only; amount: filters by the total.
+    await userEvent.type(box(), 'amount:12,50');
     await screen.findByText(l.resultLine(1, '£12.50'));
     expect(screen.getByRole('link', { name: /^Taxi home/ })).toBeVisible();
 
     // A refund counts as negative in the total.
     await userEvent.clear(box());
-    await userEvent.type(box(), 'oct 2025');
+    await userEvent.type(box(), 'date:oct2025');
     expect(await screen.findByText(l.resultLine(2, '-£52.80'))).toBeVisible();
 
     await userEvent.clear(box());
@@ -85,24 +87,19 @@ describe('expenses list search', () => {
     await screen.findByText(l.resultLine(1, '£7.20'));
   });
 
-  it('clears with the x button and keeps the focus in the field', async () => {
+  it('clears from the empty state, and the count line stays in the page', async () => {
     await seedFew();
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Groceries/ });
-    expect(screen.queryByRole('button', { name: l.clearSearch })).toBeNull();
     await userEvent.type(box(), 'zzz');
     const none = await screen.findByText(l.noSearchMatches('zzz'));
     expect(none).toHaveAttribute('role', 'status');
     expect(rowCount()).toBe(0);
 
-    const field = screen.getByRole('search');
-    await userEvent.click(within(field).getByRole('button', { name: l.clearSearch }));
+    await userEvent.click(within(none.parentElement as HTMLElement).getByRole('button'));
     expect(box()).toHaveValue('');
-    expect(box()).toHaveFocus();
     await waitFor(() => expect(rowCount()).toBe(4));
-    // The same live region stays in the page, now empty, so the next change is announced.
-    expect(none).toBeInTheDocument();
-    expect(none).toBeEmptyDOMElement();
+    expect(screen.getByText(l.resultLine(4, '£1.80'))).toHaveAttribute('role', 'status');
   });
 
   it('keeps the search after opening an expense and going back', async () => {

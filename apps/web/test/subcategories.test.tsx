@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { CategoryPicker } from '../src/components/CategoryPicker';
 import { routes } from '../src/app/routes';
-import { filterRows, NO_FILTERS } from '../src/screens/expenses/list-model';
+import { filterRows } from '../src/screens/expenses/list-model';
+import {
+  parseSearch,
+  queryContextOf,
+  queryDocs,
+  queryMatcher,
+} from '../src/features/expenses/query';
 import { listExpenseRows } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
 import { dateInZone } from '../src/group/events';
@@ -396,10 +402,12 @@ describe('summary breakdown and filters', () => {
   it('finds the sub-categories of a parent in the expense list filter', () => {
     const { log, ana } = subcategoryLog();
     const rows = listExpenseRows(log.state, ana);
-    const titles = (category: string) =>
-      filterRows(rows, { ...NO_FILTERS, category }, ana).map((r) => r.title);
-    expect(titles(UTILITIES).sort()).toEqual(['Bin fee', 'Meter reading', 'Water bill']);
-    expect(titles(WATER)).toEqual(['Water bill']);
+    const ctx = queryContextOf(log.state, ana, '2026-12-13');
+    const docs = queryDocs(log.state, rows);
+    const titles = (query: string) =>
+      filterRows(rows, queryMatcher(docs, parseSearch(query, ctx))).map((r) => r.title);
+    expect(titles('in:utilities').sort()).toEqual(['Bin fee', 'Meter reading', 'Water bill']);
+    expect(titles('in:water')).toEqual(['Water bill']);
     const water = rows.find((r) => r.title === 'Water bill');
     expect(water?.category.label).toBe('Utilities › Water');
   });

@@ -280,3 +280,23 @@ export function SearchIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+/** Sliders: the Filters button in the search field (board Expenses). */
+export function SlidersIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="10" cy="17" r="2" />
+    </Icon>
+  );
+}
+
+/** Spark: the "Filter instead?" card (board SearchB). */
+export function SparkIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" />
+    </Icon>
+  );
+}

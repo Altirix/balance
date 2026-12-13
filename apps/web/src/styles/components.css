@@ -390,6 +390,29 @@ a.app-brand:hover {
   flex: 1;
 }
 
+/* The round "+" at the end of a screen's bar (board Expenses: Add expense). */
+.screen-bar__add {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  border-radius: 22px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.screen-bar__add:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+
+.screen-bar__add .icon {
+  width: 18px;
+  height: 18px;
+}
+
 /* A dot in the accent colour before the group name. */
 .group-dot {
   flex: none;

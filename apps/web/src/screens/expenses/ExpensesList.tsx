@@ -1,8 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
-import { ChevronRightIcon, CloseIcon } from '../../components/icons';
+import { ChevronRightIcon, PlusIcon } from '../../components/icons';
 import { DayGap } from '../../components/DayGap';
 import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
@@ -10,12 +10,16 @@ import { formatShortDate } from '../../group/format';
 import { formatAmount, formatWithBase, sharesSymbol } from '../../features/currency/format';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { memberName } from '../../features/expenses/members';
-import { categoryDisplay, listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
-import { parseQuery, rowMatcher, searchDocs } from '../../features/expenses/search';
+import { listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
+import {
+  parseSearch,
+  queryContextOf,
+  queryDocs,
+  queryMatcher,
+} from '../../features/expenses/query';
+import { SearchPanel } from './SearchPanel';
 import { assignPath } from '../../features/receipt-assign/constants';
 import {
-  FILTER_MIN_ROWS,
   NO_FILTERS,
   PAGE_SIZE,
   SEARCH_DELAY_MS,
@@ -68,21 +72,24 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
 
   const today = dateInZone(ctx.timeZone);
   const rows = useMemo(() => listExpenseRows(ctx.state, ctx.memberId), [ctx.state, ctx.memberId]);
-  const terms = useMemo(() => parseQuery(filters.query, today), [filters.query, today]);
-  const searching = terms.length > 0;
+  const queryCtx = useMemo(
+    () => queryContextOf(ctx.state, ctx.memberId, today),
+    [ctx.state, ctx.memberId, today],
+  );
+  const parsed = useMemo(() => parseSearch(filters.query, queryCtx), [filters.query, queryCtx]);
+  const searching = parsed.terms.length > 0;
   // Built only while a search runs, and again only when the list changes, not on each key.
   const docs = useMemo(
-    () => (searching ? searchDocs(ctx.state, rows) : new Map()),
+    () => (searching ? queryDocs(ctx.state, rows) : new Map()),
     [searching, ctx.state, rows],
   );
   const filtered = useMemo(
-    () => filterRows(rows, filters, ctx.memberId, rowMatcher(docs, terms)),
-    [rows, filters, ctx.memberId, docs, terms],
+    () => filterRows(rows, queryMatcher(docs, parsed)),
+    [rows, docs, parsed],
   );
   const shownCount = Math.min(limit, filtered.length);
   const groups = useMemo(() => groupByMonth(filtered.slice(0, limit), filtered), [filtered, limit]);
   const waiting = rows.filter((r) => r.pending).length;
-  const showFilters = rows.length > FILTER_MIN_ROWS;
 
   useEffect(() => {
     const onScroll = () => {
@@ -121,9 +128,17 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     if (patch.query !== undefined) setTyped(patch.query);
     setLimit(PAGE_SIZE);
   };
+  const addLink = (
+    <ChildLink className="screen-bar__add" to="/group/add" aria-label={s.add}>
+      <PlusIcon className="icon" />
+    </ChildLink>
+  );
   return (
     <section aria-labelledby="screen-title">
-      <PageHeader title={t.screens.expenses.title} />
+      <PageHeader
+        title={t.screens.expenses.title}
+        action={rows.length === 0 ? undefined : addLink}
+      />
 
       {rows.length === 0 ? (
         <div className="empty-state">
@@ -134,19 +149,18 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
         </div>
       ) : (
         <>
-          <ChildLink className="button button--block" to="/group/add">
-            <span aria-hidden="true">+</span>&nbsp;{s.add}
-          </ChildLink>
           {waiting > 0 ? (
             <p className="expense-list__waiting" role="status">
               <WaitIcon />
               {s.waiting(waiting)}
             </p>
           ) : null}
-          <SearchBox value={typed} onType={setTyped} onClear={() => setFilter({ query: '' })} />
-          {showFilters ? (
-            <FilterBar ctx={ctx} rows={rows} filters={filters} onChange={setFilter} />
-          ) : null}
+          <SearchPanel
+            ctx={queryCtx}
+            value={typed}
+            onType={setTyped}
+            onSet={(query) => setFilter({ query })}
+          />
           <MatchStatus
             filters={filters}
             filtered={filtered}
@@ -158,7 +172,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
               groups={groups}
               currency={ctx.currency}
               today={today}
-              // A filter or search skips days on purpose, so the gap marker would only add noise.
+              // A search skips days on purpose, so the gap marker would only add noise.
               gaps={!filtersActive(filters)}
               shownCount={shownCount}
               total={filtered.length}
@@ -168,125 +182,6 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
         </>
       )}
     </section>
-  );
-}
-
-/** The search field, with a clear button and one short hint. */
-function SearchBox(props: { value: string; onType: (v: string) => void; onClear: () => void }) {
-  const s = t.expenses.list;
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <div className="expense-search" role="search">
-      <label className="sr-only" htmlFor={id}>
-        {s.search}
-      </label>
-      <div className="expense-search__field">
-        <input
-          ref={input}
-          id={id}
-          type="search"
-          className="input expense-search__input"
-          placeholder={s.searchHint}
-          autoComplete="off"
-          enterKeyHint="search"
-          aria-describedby={`${id}-hint`}
-          value={props.value}
-          onChange={(e) => props.onType(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.preventDefault();
-          }}
-        />
-        {props.value === '' ? null : (
-          <button
-            type="button"
-            className="icon-button expense-search__clear"
-            aria-label={s.clearSearch}
-            onClick={() => {
-              props.onClear();
-              input.current?.focus();
-            }}
-          >
-            <CloseIcon className="icon" />
-          </button>
-        )}
-      </div>
-      <p className="field__hint expense-search__hint" id={`${id}-hint`}>
-        {s.searchExamples}
-      </p>
-    </div>
-  );
-}
-
-function FilterBar(props: {
-  ctx: ExpenseScreenContext;
-  rows: readonly ExpenseRow[];
-  filters: ListFilters;
-  onChange: (patch: Partial<ListFilters>) => void;
-}) {
-  const s = t.expenses.list;
-  const { filters, onChange } = props;
-  // Only the categories and payers that occur, so every choice finds something. The parent of a
-  // sub-category is a choice too, and finds all of its sub-categories (D37).
-  const categories = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const r of props.rows) {
-      if (!seen.has(r.categoryId)) seen.set(r.categoryId, `${r.category.icon} ${r.category.label}`);
-      const parent = r.categoryParentId;
-      if (parent !== null && !seen.has(parent)) {
-        const c = categoryDisplay(props.ctx.state, parent);
-        seen.set(parent, `${c.icon} ${c.label}`);
-      }
-    }
-    return [...seen].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [props.rows, props.ctx.state]);
-  const payers = useMemo(() => {
-    const ids = new Set<string>();
-    for (const r of props.rows) for (const id of r.payerIds) ids.add(id);
-    return [...ids]
-      .map((id) => [id, memberName(props.ctx.state, id)] as const)
-      .sort((a, b) => a[1].localeCompare(b[1]));
-  }, [props.rows, props.ctx.state]);
-
-  return (
-    <div className="expense-filters" role="group" aria-label={s.filtersLabel}>
-      <div className="expense-filters__chips">
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={filters.mine}
-          onClick={() => onChange({ mine: !filters.mine })}
-        >
-          {s.mine}
-        </button>
-        <select
-          className="expense-filters__select"
-          aria-label={s.categoryFilter}
-          value={filters.category}
-          onChange={(e) => onChange({ category: e.target.value })}
-        >
-          <option value="">{s.allCategories}</option>
-          {categories.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          className="expense-filters__select"
-          aria-label={s.payerFilter}
-          value={filters.payer}
-          onChange={(e) => onChange({ payer: e.target.value })}
-        >
-          <option value="">{s.anyPayer}</option>
-          {payers.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
   );
 }
 
@@ -395,8 +290,8 @@ interface MatchStatusProps {
 }
 
 /**
- * One polite status line: the count and total while filtered, or that nothing matches with a
- * button that clears the search or the filters.
+ * One polite status line: the count and total of what shows (board Expenses), or that nothing
+ * matches with a button that clears the search.
  */
 function MatchStatus({ filters, filtered, currency, onClear }: MatchStatusProps) {
   const s = t.expenses.list;
@@ -404,9 +299,7 @@ function MatchStatus({ filters, filtered, currency, onClear }: MatchStatusProps)
     return (
       <div>
         <p className="expense-list__count" role="status">
-          {filtersActive(filters)
-            ? s.resultLine(filtered.length, formatAmount(rowsTotal(filtered), currency))
-            : ''}
+          {s.resultLine(filtered.length, formatAmount(rowsTotal(filtered), currency))}
         </p>
       </div>
     );

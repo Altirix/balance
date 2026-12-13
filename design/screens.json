@@ -345,8 +345,7 @@
         },
         {
           "role": "button",
-          "name": "Filters",
-          "drift": "The board has a Filters button inside the search field."
+          "name": "Filters"
         }
       ]
     },
@@ -363,9 +362,54 @@
           "name": "Search expenses"
         },
         {
+          "role": "group",
+          "name": "Filter expenses"
+        },
+        {
           "role": "button",
-          "name": "Mine",
-          "drift": "The board opens Mine, Category, Paid by and Date chips when search has focus; the app shows chips only past 30 expenses."
+          "name": "Mine"
+        },
+        {
+          "role": "button",
+          "name": "Category",
+          "drift": "Category, Paid by and Date open sheets drawn after the search build (gaps 54, 60); waiting for the user's OK."
+        }
+      ]
+    },
+    {
+      "id": "expenses-search-filtered",
+      "route": "/expenses",
+      "state": "operators typed, shown as chips",
+      "boards": {
+        "light": "ExpensesSearchFiltered"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Active filters"
+        },
+        {
+          "role": "button",
+          "name": "Remove filter Paid by me"
+        },
+        {
+          "role": "button",
+          "name": "+ Filter"
+        }
+      ]
+    },
+    {
+      "id": "expenses-search-suggest",
+      "route": "/expenses",
+      "state": "a phrase that looks like a filter",
+      "boards": {
+        "light": "SearchB",
+        "dark": "SearchBDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Use"
         }
       ]
     },

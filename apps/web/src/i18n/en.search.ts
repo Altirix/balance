@@ -74,4 +74,32 @@ export const search = {
     paid: (name: string) => `Paid by ${name}`,
     in: (label: string) => `In ${label}`,
   },
+  panel: {
+    /** Placeholder of the field, with a real member's handle as the example. */
+    placeholder: (handle: string) => `Search, or try paid:${handle}`,
+    filters: 'Filters',
+    filterRow: 'Filter expenses',
+    activeRow: 'Active filters',
+    suggestions: 'Suggestions',
+    mine: 'Mine',
+    addFilter: '+ Filter',
+    /** The back chip while adding a filter: "‹ 2 filters". */
+    filterCount: (n: number) => (n === 1 ? '1 filter' : `${n} filters`),
+    backToFilters: (n: number) => `Back to ${n === 1 ? 'the filter' : `the ${n} filters`}`,
+    removeFilter: (label: string) => `Remove filter ${label}`,
+    /** One tappable token of the row under the field: its text and what it filters by. */
+    tokens: [
+      { text: '@', help: 'person involved' },
+      { text: 'paid:', help: 'who paid' },
+      { text: 'with:', help: 'in the split' },
+      { text: 'in:', help: 'category' },
+      { text: 'owes:', help: 'who owes' },
+      { text: 'after:', help: 'date' },
+      { text: 'before:', help: 'date' },
+      { text: '>', help: 'amount over' },
+      { text: 'OR', help: 'either' },
+      { text: '-', help: 'exclude' },
+    ],
+    tokenLabel: (text: string, help: string) => `${text} filters by ${help}`,
+  },
 };

@@ -1,20 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
-import { emptyState, type CategorySpend } from '@balance/core';
+import { emptyState, type CategorySpend, type ProjectionState } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
-import { parseQuery, rowMatcher, searchDocs } from '../src/features/expenses/search';
+import {
+  parseSearch,
+  queryContextOf,
+  queryDocs,
+  queryMatcher,
+} from '../src/features/expenses/query';
 import type { ExpenseRow } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/screens/activity/days';
 import { donutSlices, formatWholePercent } from '../src/screens/summary/donut';
 import {
-  FILTER_MIN_ROWS,
-  NO_FILTERS,
   PAGE_SIZE,
   filterRows,
   dayLabel,
@@ -98,26 +101,30 @@ describe('expense list model', () => {
     expect(dayLabel('nope')).toBe('nope');
   });
 
-  it('filters by text, mine, category and payer', () => {
+  it('filters by text and by operators that combine', () => {
     const rows = [
       row({ id: '1', title: 'Pizza', payerIds: ['ben'], payerNames: ['Ben'], yourShare: 500 }),
       row({ id: '2', title: 'Taxi', categoryId: 'transport', payerIds: ['ana'] }),
       row({ id: '3', title: 'Beer', payerIds: ['chloe'], payerNames: ['Chloe'] }),
     ];
-    const docs = searchDocs(emptyState('g'), rows);
-    const f = (patch: Partial<typeof NO_FILTERS>) => {
-      const filters = { ...NO_FILTERS, ...patch };
-      const matches = rowMatcher(docs, parseQuery(filters.query, '2025-12-01'));
-      return filterRows(rows, filters, 'ana', matches).map((r) => r.id);
-    };
-    expect(f({ query: ' piz' })).toEqual(['1']);
-    expect(f({ query: 'chloe' })).toEqual(['3']);
-    expect(f({ mine: true })).toEqual(['1', '2']);
-    expect(f({ category: 'transport' })).toEqual(['2']);
-    expect(f({ payer: 'ben' })).toEqual(['1']);
-    // The search and the filters combine.
-    expect(f({ query: 'taxi', mine: true })).toEqual(['2']);
-    expect(f({ query: 'taxi', payer: 'ben' })).toEqual([]);
+    const state = {
+      ...emptyState('g'),
+      members: {
+        ana: { id: 'ana', data: { name: 'Ana' } },
+        ben: { id: 'ben', data: { name: 'Ben' } },
+        chloe: { id: 'chloe', data: { name: 'Chloe' } },
+      },
+    } as unknown as ProjectionState;
+    const docs = queryDocs(state, rows);
+    const ctx = queryContextOf(state, 'ana', '2025-12-01');
+    const f = (query: string) =>
+      filterRows(rows, queryMatcher(docs, parseSearch(query, ctx))).map((r) => r.id);
+    expect(f(' piz')).toEqual(['1']);
+    expect(f('chloe')).toEqual(['3']);
+    expect(f('paid:ben')).toEqual(['1']);
+    expect(f('paid:me OR paid:ben')).toEqual(['1', '2']);
+    expect(f('taxi paid:me')).toEqual(['2']);
+    expect(f('taxi paid:ben')).toEqual([]);
   });
 });
 
@@ -153,7 +160,6 @@ describe('expenses list screen', () => {
     const first = await screen.findAllByRole('link', { name: /^Item \d+, £10.00/ });
     expect(first[0]).toBeVisible();
     expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
-    expect(PAGE_SIZE + 5).toBeGreaterThan(FILTER_MIN_ROWS);
 
     // Month heads with the total of the whole month, not only of the rows that show.
     const heads = document.querySelectorAll('.expense-month__head');
@@ -174,25 +180,33 @@ describe('expenses list screen', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'nothing like it');
     const none = await screen.findByText(l.noSearchMatches('nothing like it'));
     expect(none).toHaveAttribute('role', 'status');
-    // The empty state has its own "Clear search" button, next to the "x" in the field.
-    expect(screen.getAllByRole('button', { name: l.clearSearch })).toHaveLength(2);
     await userEvent.click(within(none.parentElement as HTMLElement).getByRole('button'));
     expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
     expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: l.payerFilter }), 'Ben');
+    // Mine writes @me into the field and shows as a chip with its own ×.
+    await userEvent.click(screen.getByRole('searchbox', { name: l.search }));
+    await userEvent.click(screen.getByRole('button', { name: en.search.panel.mine }));
+    expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('@me ');
     expect(screen.getByText(l.resultLine(PAGE_SIZE + 5, '£550.00'))).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: l.mine }));
-    expect(screen.getByRole('button', { name: l.mine })).toHaveAttribute('aria-pressed', 'true');
+    const chips = screen.getByRole('group', { name: en.search.panel.activeRow });
+    await userEvent.click(
+      within(chips).getByRole('button', { name: en.search.panel.removeFilter('Mine') }),
+    );
+    expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
   }, 60_000);
 
-  it('shows the search but hides the filters on a short list', async () => {
+  it('shows the filter row only once the search is open', async () => {
     await seedMany(3);
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Item 000/ });
     expect(screen.getByRole('searchbox', { name: l.search })).toBeVisible();
-    expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.queryByRole('button', { name: l.mine })).toBeNull();
+    expect(screen.queryByRole('group', { name: en.search.panel.filterRow })).toBeNull();
+    const toggle = screen.getByRole('button', { name: en.search.panel.filters });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(screen.getByRole('group', { name: en.search.panel.filterRow })).toBeVisible();
+    await userEvent.click(toggle);
     expect(document.querySelectorAll('.expense-month__head')).toHaveLength(3);
     // One day head per day, and no date repeated on the rows.
     expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
@@ -226,11 +240,11 @@ describe('expenses list screen', () => {
     expect(gaps).toHaveLength(1);
     expect(gaps[0]?.nextElementSibling?.textContent).toMatch(/^Thu 4 Dec/);
 
-    // "£10" finds all three, so the days and the gap between them are still there.
-    await userEvent.type(screen.getByRole('searchbox', { name: l.search }), '10');
-    await screen.findByText(l.resultLine(3, '£30.00'));
+    // ">=10" finds all three, so the days are still there, without the gap.
+    await userEvent.type(screen.getByRole('searchbox', { name: l.search }), '>=10');
+    await waitFor(() => expect(document.querySelectorAll('.day-gap')).toHaveLength(0));
+    expect(screen.getByText(l.resultLine(3, '£30.00'))).toBeVisible();
     expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
-    expect(document.querySelectorAll('.day-gap')).toHaveLength(0);
   });
 
   it('shows one waiting banner and a mark on each waiting row instead of a text line', async () => {

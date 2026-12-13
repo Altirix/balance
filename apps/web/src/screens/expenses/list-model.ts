@@ -1,48 +1,28 @@
 import { daysBetween, formatDayHeading } from '../../group/format';
 import type { ExpenseRow } from '../../features/expenses/view';
 
-/** The filters need more rows than this before they show. */
-export const FILTER_MIN_ROWS = 30;
 /** Rows drawn first, and added by each "Show more". */
 export const PAGE_SIZE = 50;
 /** Wait after the last key press before the search runs, in milliseconds. */
 export const SEARCH_DELAY_MS = 150;
 
 export interface ListFilters {
+  /** What was typed in the search; every filter is an operator in it (features/expenses/query). */
   query: string;
-  /** Only expenses the member paid or shares in. */
-  mine: boolean;
-  /** Category ID, or '' for all. A top-level ID also matches its sub-categories. */
-  category: string;
-  /** Payer member ID, or '' for any. */
-  payer: string;
 }
 
-export const NO_FILTERS: ListFilters = { query: '', mine: false, category: '', payer: '' };
+export const NO_FILTERS: ListFilters = { query: '' };
 
 export function filtersActive(f: ListFilters): boolean {
-  return f.query.trim() !== '' || f.mine || f.category !== '' || f.payer !== '';
+  return f.query.trim() !== '';
 }
 
-/**
- * Rows that pass every active filter. `matches` is the search (`features/expenses/search`): the
- * typed `query` is read there, so the filters and the search combine.
- */
+/** Rows that the search keeps. `matches` reads the query (`features/expenses/query`). */
 export function filterRows(
   rows: readonly ExpenseRow[],
-  f: ListFilters,
-  memberId: string,
   matches: (row: ExpenseRow) => boolean = () => true,
 ): ExpenseRow[] {
-  return rows.filter((r) => {
-    if (f.mine && r.yourShare === null && !r.payerIds.includes(memberId)) return false;
-    // A top-level category also finds its sub-categories (D37).
-    if (f.category !== '' && r.categoryId !== f.category && r.categoryParentId !== f.category) {
-      return false;
-    }
-    if (f.payer !== '' && !r.payerIds.includes(f.payer)) return false;
-    return matches(r);
-  });
+  return rows.filter(matches);
 }
 
 /** Sum of the group-currency amounts of the rows: refunds count as negative. Integer minor units. */
