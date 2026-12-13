@@ -79,6 +79,31 @@ interface Inspection {
 
 type Place = 'confirmed' | 'refused' | 'waiting' | 'missing';
 
+/** How the commit event's place reads in an inspection. */
+const COMMIT_STATE: Record<Place, Inspection['commit']> = {
+  confirmed: 'confirmed',
+  refused: 'refused',
+  waiting: 'queued',
+  missing: 'none',
+};
+
+/** Where one event is: in the log, or by its outbox row. */
+function placeOf(logged: EventRow | undefined, row: OutboxRow | undefined): Place {
+  if (logged !== undefined) return 'confirmed';
+  if (row === undefined) return 'missing';
+  if (row.state === 'confirmed') return 'confirmed';
+  return row.state === 'rejected' ? 'refused' : 'waiting';
+}
+
+/** The first reason code or error of the refused rows, or null. */
+function firstRefusalCode(rows: Iterable<OutboxRow>): string | null {
+  for (const row of rows) {
+    const code = row.state === 'rejected' ? (row.error_code ?? row.error ?? null) : null;
+    if (code !== null) return code;
+  }
+  return null;
+}
+
 /** Where each event of a batch is, from the outbox and the confirmed log. */
 async function inspect(db: BalanceDb, job: ImportJob): Promise<Inspection> {
   const rows = new Map<string, OutboxRow>();
@@ -87,42 +112,16 @@ async function inspect(db: BalanceDb, job: ImportJob): Promise<Inspection> {
   }
   const ids = [...job.eventIds, job.commit.id];
   const logged = await db.events.bulkGet(ids as EventRow['id'][]);
-  const placeOf = (index: number): Place => {
-    const id = ids[index] as string;
-    if (logged[index] !== undefined) return 'confirmed';
-    const row = rows.get(id);
-    if (row === undefined) return 'missing';
-    if (row.state === 'confirmed') return 'confirmed';
-    return row.state === 'rejected' ? 'refused' : 'waiting';
-  };
-  let confirmed = 0;
-  let refused = 0;
-  let waiting = 0;
-  let code: string | null = null;
-  for (const row of rows.values()) {
-    if (row.state === 'rejected' && code === null) code = row.error_code ?? row.error ?? null;
-  }
-  for (let index = 0; index < job.eventIds.length; index += 1) {
-    const place = placeOf(index);
-    if (place === 'confirmed') confirmed += 1;
-    // An event that left the outbox without reaching the log was discarded: the batch is broken.
-    else if (place === 'refused' || place === 'missing') refused += 1;
-    else waiting += 1;
-  }
-  const commit = placeOf(job.eventIds.length);
+  const places = ids.map((id, index) => placeOf(logged[index], rows.get(id)));
+  const commit = places.pop() as Place;
+  const count = (wanted: readonly Place[]) => places.filter((p) => wanted.includes(p)).length;
   return {
-    confirmed,
-    refused,
-    waiting,
-    code,
-    commit:
-      commit === 'confirmed'
-        ? 'confirmed'
-        : commit === 'refused'
-          ? 'refused'
-          : commit === 'waiting'
-            ? 'queued'
-            : 'none',
+    confirmed: count(['confirmed']),
+    // An event that left the outbox without reaching the log was discarded: the batch is broken.
+    refused: count(['refused', 'missing']),
+    waiting: count(['waiting']),
+    code: firstRefusalCode(rows.values()),
+    commit: COMMIT_STATE[commit],
   };
 }
 
