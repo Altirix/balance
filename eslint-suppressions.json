@@ -860,11 +860,6 @@
       "count": 1
     }
   },
-  "packages/core/src/receipt/tax.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/receipt/text/clean.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -886,11 +881,6 @@
     }
   },
   "packages/core/src/receipt/text/repair.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/receipt/text/rows.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
