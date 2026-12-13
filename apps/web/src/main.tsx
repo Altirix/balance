@@ -5,6 +5,7 @@ import { consumeLinkToken } from './app/link-token';
 import { preloadScreensWhenIdle } from './app/lazy';
 import { registerServiceWorker } from './app/pwa';
 import { startSync } from './sync/runtime';
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
