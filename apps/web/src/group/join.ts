@@ -61,6 +61,49 @@ export function joinFromPendingLink(db: BalanceDb = getDb()): Promise<JoinResult
 
 let inflight: Promise<JoinResult> | undefined;
 
+/** Checks the token, pulls and projects the log, and stores the group. Throws what failed. */
+async function joinWith(
+  db: BalanceDb,
+  groupId: string,
+  auth: { token: string; grant: string | null },
+  needsMember: boolean,
+): Promise<JoinResult> {
+  const info = await getGroup(groupId, auth);
+  const events = await pullAll(groupId, auth, 0);
+  // A broken log (gap, wrong group, bad event) must not reach the screen.
+  project(events, groupId);
+  const cursorSeq = events.reduce((max, e) => Math.max(max, e.seq), 0);
+  await saveGroup({
+    groupId,
+    token: auth.token,
+    name: info.name,
+    baseCurrency: info.base_currency,
+    events,
+    cursorSeq,
+    grant: info.pin_set ? auth.grant : null,
+    pinSet: info.pin_set,
+    demo: info.demo,
+  });
+  await clearPendingLink(db);
+  return { kind: 'joined', groupId, needsMember };
+}
+
+/** What a failed join shows. Unknown errors are thrown again. */
+async function joinFailure(db: BalanceDb, groupId: string, error: unknown): Promise<JoinResult> {
+  if (error instanceof ProjectionError) return { kind: 'invalid' };
+  if (!(error instanceof ApiError)) throw error;
+  if (error.kind === 'network') return { kind: 'unreachable' };
+  if (error.kind === 'http' && error.status >= 500) return { kind: 'unreachable' };
+  if (error.isPinRequired) return { kind: 'pin', groupId };
+  if (error.isGroupDeleted) {
+    await clearPendingLink(db);
+    await forgetDeletedGroup(groupId, db);
+    return { kind: 'deleted' };
+  }
+  if (error.isAccessDenied) await clearPendingLink(db);
+  return { kind: 'invalid' };
+}
+
 async function run(db: BalanceDb): Promise<JoinResult> {
   await whenLinkTokenStored();
   const link = await peekPendingLink(db);
@@ -75,47 +118,12 @@ async function run(db: BalanceDb): Promise<JoinResult> {
   // A grant from the PIN screen for this link, or the grant this device holds with this token.
   const grant =
     (await peekPendingGrant(db)) ?? (known?.token === token ? (known.grant ?? null) : null);
-  const auth = { token, grant };
 
   try {
-    const info = await getGroup(groupId, auth);
-    const events = await pullAll(groupId, auth, 0);
-    // A broken log (gap, wrong group, bad event) must not reach the screen.
-    project(events, groupId);
-    const cursorSeq = events.reduce((max, e) => Math.max(max, e.seq), 0);
-    await saveGroup({
-      groupId,
-      token,
-      name: info.name,
-      baseCurrency: info.base_currency,
-      events,
-      cursorSeq,
-      grant: info.pin_set ? grant : null,
-      pinSet: info.pin_set,
-      demo: info.demo,
-    });
-    await clearPendingLink(db);
-    return {
-      kind: 'joined',
-      groupId,
-      needsMember: (known?.selected_member_id ?? null) === null,
-    };
+    const needsMember = (known?.selected_member_id ?? null) === null;
+    return await joinWith(db, groupId, { token, grant }, needsMember);
   } catch (error) {
-    if (error instanceof ApiError && error.kind === 'network') return { kind: 'unreachable' };
-    if (error instanceof ApiError && error.kind === 'http' && error.status >= 500) {
-      return { kind: 'unreachable' };
-    }
-    if (error instanceof ApiError && error.isPinRequired) return { kind: 'pin', groupId };
-    if (error instanceof ApiError && error.isGroupDeleted) {
-      await clearPendingLink(db);
-      await forgetDeletedGroup(groupId, db);
-      return { kind: 'deleted' };
-    }
-    if (error instanceof ApiError || error instanceof ProjectionError) {
-      if (error instanceof ApiError && error.isAccessDenied) await clearPendingLink(db);
-      return { kind: 'invalid' };
-    }
-    throw error;
+    return joinFailure(db, groupId, error);
   }
 }
 
