@@ -27,7 +27,7 @@ export type RunView =
 type Stopped = Extract<RunView, { kind: 'stopped' }>;
 
 /** Why the run stopped: no room on the server, a refusal, or no answer. */
-export function stoppedText(view: Stopped): string {
+function stoppedText(view: Stopped): string {
   if (view.noRoom?.tooLarge === true) return s.tooLarge;
   if (view.noRoom !== null)
     return s.noRoom(view.noRoom.used, view.noRoom.adding, view.noRoom.limit);
