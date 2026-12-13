@@ -699,7 +699,7 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 | New screens | Use `lazyScreen` unless first-load. Import by file, not through `screens/index.tsx`. |
 | Strings | All text from `i18n`. New strings go in a new `en.<area>.ts`. |
 | Styles | Plain CSS with tokens (D42). No inline `style` attributes. The CSP is strict. `test/tokens-contrast.test.ts` checks the contrast of the colour pairs in both themes. |
-| Fonts | Maple Mono and Inter as woff2 subsets in `src/assets/fonts`, with their licences and `subset.sh`, which makes them again. No italic face. |
+| Fonts | Maple Mono Normal v7.9 and Inter 4.1.1 as woff2 subsets in `src/assets/fonts`, with their licences and `subset.sh`, which makes them again. The CSS family name stays `Maple Mono`. No italic face. |
 | Requests | No third-party request. `tools/ci` audits the built app. |
 
 ### 7.6 Secrets on the device

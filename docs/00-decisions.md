@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D47, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D48, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -149,6 +149,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D45 | The Summaries tab shows spending by day as a calendar heat grid, Monday first. Five steps of the accent run from no spending to the busiest day. | It shows at a glance which days cost the most, such as on a trip. | Each day is a button whose name reads the date, the amount, and the count, so the grid needs no extra table. A line under the grid reads the chosen day. Each day number has its own ink colour that passes 4.5:1 on its cell. A long range shows its last 14 weeks. |
 | D46 | Each member has a screen: their balance in the group, Pay when you owe them, the suggested transfers that involve them, and the expenses you share. Each shared expense shows what it moved between the two of you. | A member wants to know why they owe someone, not only how much. | An expense moves your share of what they paid, less their share of what you paid, in the group currency at the expense's own rate. A note says that transfers are worked out for the whole group, so they can differ. |
 | D47 | A whole row is one tap target, with a chevron. A balance row opens the member screen, an expense row opens the expense, and a transfer card opens Settle up. Rows have no separate Pay or Edit buttons. | One big target is easier to hit than a small button inside a row. Every row behaves the same. | Pay moves to the payee's member screen (D46). Edit stays on the expense screen. |
+| D48 | Amounts and labels use Maple Mono Normal v7.9 in place of the Fontsource copy of Maple Mono (D42). | Normal has the usual letter forms built in, such as a plain @ and &. Its licence has no Reserved Font Name, so a subset may keep the name. | `subset.sh` fetches the pinned release zip and checks its SHA-256. The CSS family stays `Maple Mono`, so no token changes. The subsets keep no ligatures. |
 
 ## 4. Stack
 

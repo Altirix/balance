@@ -1,6 +1,7 @@
 /* Self-hosted web fonts, served from the app's own origin (CSP font-src 'self'). Upright only:
    no italic face is shipped, and emphasis is upright text in the accent colour. The files and
-   how they are made: src/assets/fonts (subset.sh, licences). */
+   how they are made: src/assets/fonts (subset.sh, licences). The 'Maple Mono' faces are
+   Maple Mono Normal v7.9 (D48); the family keeps the short name the tokens use. */
 @font-face {
   font-family: 'Maple Mono';
   font-style: normal;
