@@ -88,26 +88,35 @@ export function lineSimilarity(a: LayoutLine, b: LayoutLine): number {
   if (a.lineMinor < 0 !== b.lineMinor < 0) return -4;
   // Each field adds its evidence. A field that agrees is strong evidence of the same line; a
   // field that differs is weaker evidence against, since OCR misreads one field in several.
-  let s = 0;
-  const amounts = amountReadings(a);
-  const others = amountReadings(b);
-  if (amounts.some((x) => others.includes(x))) s += 2;
-  else if (amounts.some((x) => others.some((y) => nearAmount(x, y)))) s += 0.5;
-  else s -= 2;
-  if (a.itemNumber !== null && b.itemNumber !== null) {
-    const d = distance(a.itemNumber, b.itemNumber);
-    const long = Math.max(a.itemNumber.length, b.itemNumber.length);
-    if (d === 0) s += 2;
-    else if (d <= 1) s += 1;
-    // Two digits misread in a long number: no evidence either way.
-    else if (!(d === 2 && long >= 6)) s -= 1.5;
-  }
-  if (key(a.name).length >= 3 && key(b.name).length >= 3) {
-    const r = nameRatio(a.name, b.name);
-    if (r >= 0.8) s += 1.5;
-    else if (r >= 0.6) s += 0.75;
-    else if (r < 0.4) s -= 1;
-  }
+  let s = amountEvidence(a, b) + itemNumberEvidence(a.itemNumber, b.itemNumber);
+  if (key(a.name).length >= 3 && key(b.name).length >= 3) s += nameEvidence(a.name, b.name);
   if (a.taxCode !== null && b.taxCode !== null) s += a.taxCode === b.taxCode ? 0.25 : -0.25;
   return s;
+}
+
+/** Evidence of the amounts: one reading the same, near, or none alike. */
+function amountEvidence(a: LayoutLine, b: LayoutLine): number {
+  const amounts = amountReadings(a);
+  const others = amountReadings(b);
+  if (amounts.some((x) => others.includes(x))) return 2;
+  if (amounts.some((x) => others.some((y) => nearAmount(x, y)))) return 0.5;
+  return -2;
+}
+
+/** Evidence of the item numbers, when both lines have one. */
+function itemNumberEvidence(a: string | null, b: string | null): number {
+  if (a === null || b === null) return 0;
+  const d = distance(a, b);
+  if (d === 0) return 2;
+  if (d <= 1) return 1;
+  // Two digits misread in a long number: no evidence either way.
+  return d === 2 && Math.max(a.length, b.length) >= 6 ? 0 : -1.5;
+}
+
+/** Evidence of the names. */
+function nameEvidence(a: string, b: string): number {
+  const r = nameRatio(a, b);
+  if (r >= 0.8) return 1.5;
+  if (r >= 0.6) return 0.75;
+  return r < 0.4 ? -1 : 0;
 }

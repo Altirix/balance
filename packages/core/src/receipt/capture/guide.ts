@@ -132,6 +132,40 @@ function guidanceOf(
   }
 }
 
+/** How far down the receipt this look is from the last photo. */
+interface TravelRead {
+  readonly match: TravelMatch | null;
+  /** Far enough down for the next photo; null when not known. */
+  readonly moved: boolean | null;
+  /** The overlap with the last photo is lost. */
+  readonly lost: boolean;
+  /** Share of the way to the next photo (0 to 1), or null. */
+  readonly progress: number | null;
+  readonly travel: number | null;
+}
+
+/** The travel of a look against the profile of the last photo. */
+function travelOf(
+  anchor: NonNullable<CaptureState['anchor']>,
+  look: FrameAnalysis,
+  travel: number | null,
+  retake: boolean,
+  config: CaptureConfig,
+): TravelRead {
+  const match = trackTravel(anchor, look.profile, travel, config);
+  if (match === null || match.overlap < config.lostOverlap) {
+    return { match, moved: null, lost: true, progress: null, travel: null };
+  }
+  const span = 1 - config.captureOverlapAim;
+  return {
+    match,
+    moved: retake || (match.shift > 0 && match.overlap <= config.captureOverlapMax),
+    lost: false,
+    progress: Math.max(0, Math.min(1, (1 - match.overlap) / span)),
+    travel: match.shift,
+  };
+}
+
 /** One look of the capture: the message to show and whether to take a photo now. */
 export function stepCapture(
   state: CaptureState,
@@ -143,22 +177,10 @@ export function stepCapture(
   const retake = options.mode === 'retake';
   const framing = framingIssue(look, config);
   const paper = look.paper !== null;
-  let match: TravelMatch | null = null;
-  let moved: boolean | null = null;
-  let lost = false;
-  let progress: number | null = null;
-  let travel = state.travel;
-  if (state.anchor !== null && paper) {
-    match = trackTravel(state.anchor, look.profile, state.travel, config);
-    lost = match === null || match.overlap < config.lostOverlap;
-    if (!lost && match !== null) {
-      travel = match.shift;
-      const span = 1 - config.captureOverlapAim;
-      progress = Math.max(0, Math.min(1, (1 - match.overlap) / span));
-      moved = retake || (match.shift > 0 && match.overlap <= config.captureOverlapMax);
-    } else travel = null;
-    if (retake && lost) moved = null;
-  }
+  const { match, moved, lost, progress, travel } =
+    state.anchor !== null && paper
+      ? travelOf(state.anchor, look, state.travel, retake, config)
+      : { match: null, moved: null, lost: false, progress: null, travel: state.travel };
   const full = !retake && state.taken >= max;
   const step = stepTrigger(
     state.trigger,

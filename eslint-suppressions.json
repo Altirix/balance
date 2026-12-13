@@ -829,46 +829,6 @@
       "count": 1
     }
   },
-  "packages/core/src/receipt/capture/guide.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/receipt/text/clean.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/receipt/text/fuse.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "packages/core/src/receipt/text/pdf-plan.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/receipt/text/position.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/receipt/text/repair.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/receipt/text/similarity.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/receipt/text/words.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/recurrence/expense.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

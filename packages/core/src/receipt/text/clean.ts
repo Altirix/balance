@@ -23,27 +23,23 @@ export function cleanLine(text: string, max: number): string {
   let count = 0;
   for (const ch of text) {
     if (count >= max) break;
-    const cp = ch.codePointAt(0) ?? 0;
     count += 1;
-    if (cp >= 0xd800 && cp <= 0xdfff) continue; // lone surrogate
-    if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || cp === 0x2028 || cp === 0x2029) {
-      out += ' ';
-      continue;
-    }
-    if (INVISIBLE_LETTERS.has(cp)) continue;
-    if (DASHES.has(cp)) {
-      out += '-';
-      continue;
-    }
-    if (cp >= 0xff01 && cp <= 0xff5e && cp !== 0xffe5) {
-      // Full-width ASCII forms (digits, letters, signs) as ASCII.
-      out += String.fromCharCode(cp - 0xfee0);
-      continue;
-    }
-    if (cp > 0x7f && FORMAT_CHAR.test(ch)) continue;
-    out += ch;
+    out += cleanChar(ch);
   }
   return normalizeLabel(out);
+}
+
+/** One character of a line as it is kept: a space, a dash, ASCII, nothing, or itself. */
+function cleanChar(ch: string): string {
+  const cp = ch.codePointAt(0) ?? 0;
+  if (cp >= 0xd800 && cp <= 0xdfff) return ''; // lone surrogate
+  if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || cp === 0x2028 || cp === 0x2029) return ' ';
+  if (INVISIBLE_LETTERS.has(cp)) return '';
+  if (DASHES.has(cp)) return '-';
+  // Full-width ASCII forms (digits, letters, signs) as ASCII.
+  if (cp >= 0xff01 && cp <= 0xff5e && cp !== 0xffe5) return String.fromCharCode(cp - 0xfee0);
+  if (cp > 0x7f && FORMAT_CHAR.test(ch)) return '';
+  return ch;
 }
 
 /** Item name as display text: at most the label length, and never forbidden characters. */

@@ -52,6 +52,36 @@ function vote<T>(values: readonly { value: T; weight: number }[], same: (a: T, b
   return tally;
 }
 
+/** The votes of one field over the readings that have it, weighted by OCR confidence. */
+function voteField<T extends string | number>(
+  lines: readonly LayoutLine[],
+  field: (l: LayoutLine) => T | null,
+): ReturnType<typeof vote<T>> {
+  return vote(
+    lines.flatMap((l) => {
+      const value = field(l);
+      return value === null ? [] : [{ value, weight: l.confidence ?? 0 }];
+    }),
+    (a, b) => a === b,
+  );
+}
+
+/** The name most like the others (the medoid), ties to the longer one; else `fallback`. */
+function medoidName(lines: readonly LayoutLine[], fallback: string): string {
+  const names = lines.map((l) => l.name).filter((n) => key(n) !== '');
+  let name = fallback;
+  let bestScore = -1;
+  for (const [i, n] of names.entries()) {
+    let score = 0;
+    for (const [j, m] of names.entries()) if (j !== i) score += nameRatio(n, m);
+    if (score > bestScore || (score === bestScore && key(n).length > key(name).length)) {
+      bestScore = score;
+      name = n;
+    }
+  }
+  return name;
+}
+
 /**
  * One line from several readings of it, field by field. The amount: every reading gives its line
  * amount and its quantity times unit price; the value given most often wins, the runner-up is
@@ -85,38 +115,11 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
   // the checks may need it.
   const altLineMinor =
     second !== undefined && second.value !== top.value ? sign * second.value : null;
-  const numbers = vote(
-    lines.flatMap((l) =>
-      l.itemNumber === null ? [] : [{ value: l.itemNumber, weight: weight(l) }],
-    ),
-    (a, b) => a === b,
-  );
-  const codes = vote(
-    lines.flatMap((l) => (l.taxCode === null ? [] : [{ value: l.taxCode, weight: weight(l) }])),
-    (a, b) => a === b,
-  );
-  const quantities = vote(
-    lines.map((l) => ({ value: l.quantity, weight: weight(l) })),
-    (a, b) => a === b,
-  );
-  const units = vote(
-    lines.flatMap((l) => (l.unitMinor === null ? [] : [{ value: l.unitMinor, weight: weight(l) }])),
-    (a, b) => a === b,
-  );
-  // The name most like the others (the medoid), ties to the longer one.
-  const names = lines.map((l) => l.name).filter((n) => key(n) !== '');
-  let name = best.name;
-  if (names.length > 0) {
-    let bestScore = -1;
-    for (const [i, n] of names.entries()) {
-      let score = 0;
-      for (const [j, m] of names.entries()) if (j !== i) score += nameRatio(n, m);
-      if (score > bestScore || (score === bestScore && key(n).length > key(name).length)) {
-        bestScore = score;
-        name = n;
-      }
-    }
-  }
+  const numbers = voteField(lines, (l) => l.itemNumber);
+  const codes = voteField(lines, (l) => l.taxCode);
+  const quantities = voteField(lines, (l) => l.quantity);
+  const units = voteField(lines, (l) => l.unitMinor);
+  const name = medoidName(lines, best.name);
   return {
     ...best,
     name,
@@ -144,30 +147,23 @@ function pairLines(a: readonly LayoutLine[], b: readonly LayoutLine[]): number[]
   const m = b.length;
   const score: Float64Array[] = [];
   for (let i = 0; i <= n; i += 1) score.push(new Float64Array(m + 1));
-  const sim: Float64Array[] = [];
-  for (let i = 0; i < n; i += 1) {
-    const row = new Float64Array(m);
-    for (let j = 0; j < m; j += 1)
-      row[j] = readingSimilarity(a[i] as LayoutLine, b[j] as LayoutLine);
-    sim.push(row);
-  }
+  const at = (i: number, j: number): number => (score[i] as Float64Array)[j] ?? 0;
+  const sim = a.map((x) => b.map((y) => readingSimilarity(x, y)));
   for (let i = 1; i <= n; i += 1) {
     const row = score[i] as Float64Array;
-    const up = score[i - 1] as Float64Array;
     for (let j = 1; j <= m; j += 1) {
-      let v = Math.max(up[j] ?? 0, row[j - 1] ?? 0);
-      const s = (sim[i - 1] as Float64Array)[j - 1] ?? 0;
-      if (s >= LINE_MATCH_MIN) v = Math.max(v, (up[j - 1] ?? 0) + s);
-      row[j] = v;
+      const s = sim[i - 1]?.[j - 1] ?? 0;
+      const v = Math.max(at(i - 1, j), at(i, j - 1));
+      row[j] = s >= LINE_MATCH_MIN ? Math.max(v, at(i - 1, j - 1) + s) : v;
     }
   }
   const out = new Array<number>(m).fill(-1);
   let i = n;
   let j = m;
   while (i > 0 && j > 0) {
-    const here = (score[i] as Float64Array)[j] ?? 0;
-    if (here === ((score[i - 1] as Float64Array)[j] ?? 0)) i -= 1;
-    else if (here === ((score[i] as Float64Array)[j - 1] ?? 0)) j -= 1;
+    const here = at(i, j);
+    if (here === at(i - 1, j)) i -= 1;
+    else if (here === at(i, j - 1)) j -= 1;
     else {
       out[j - 1] = i - 1;
       i -= 1;
