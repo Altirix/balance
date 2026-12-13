@@ -302,14 +302,6 @@
       "count": 1
     }
   },
-  "packages/core/src/import/csv.ts": {
-    "max-depth": {
-      "count": 9
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/import/plan.ts": {
     "max-lines-per-function": {
       "count": 1
