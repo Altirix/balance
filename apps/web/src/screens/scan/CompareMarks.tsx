@@ -56,10 +56,8 @@ export function LineMark({
   onCancelConfirm,
 }: LineMarkProps) {
   const r = t.scan.compare.review;
-  const c = t.scan.compare;
   const { row } = info;
   const only = row.kind === 'only_a' || row.kind === 'only_b';
-  const side: CompareSide = row.kind === 'only_a' ? 'a' : 'b';
   const panelId = `${markButtonId(row.id)}-panel`;
   const name = lineName(info);
   const text = markText(info);
@@ -103,93 +101,131 @@ export function LineMark({
             </figure>
           ) : null}
           {confirm !== null ? (
-            <div className="stack" role="alert" data-testid="compare-confirm">
-              <p className="compare-panel__only">{r.confirmEdited}</p>
-              <div className="compare-panel__actions">
-                <button type="button" className="button" onClick={onConfirm}>
-                  {confirm === 'drop' ? r.confirmRemove : r.confirmReplace}
-                </button>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  onClick={onCancelConfirm}
-                >
-                  {r.confirmKeep}
-                </button>
-              </div>
-            </div>
+            <ConfirmEdited confirm={confirm} onConfirm={onConfirm} onCancel={onCancelConfirm} />
           ) : null}
           {only ? (
-            <>
-              <p className="compare-panel__only">
-                {r.onlyHere(side === 'a' ? c.deviceLower : c.serverLower)}{' '}
-                <ReadingText item={(row.a ?? row.b)!} fields={[]} currency={currency} />
-              </p>
-              <div className="compare-panel__actions">
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  aria-pressed={info.explicit && info.choice === side}
-                  onClick={() => onPick(side)}
-                >
-                  {r.keep}
-                </button>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  aria-pressed={info.explicit && info.choice !== side}
-                  onClick={() => onPick('drop')}
-                >
-                  {r.remove}
-                </button>
-              </div>
-            </>
+            <OnlyOneSide info={info} currency={currency} onPick={onPick} />
           ) : (
-            <>
-              <dl className="compare-panel__sides">
-                <div>
-                  <dt>{r.deviceReading}</dt>
-                  <dd>
-                    {row.a === null ? null : (
-                      <ReadingText item={row.a} fields={row.fields} currency={currency} />
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{r.serverReading}</dt>
-                  <dd>
-                    {row.b === null ? null : (
-                      <ReadingText item={row.b} fields={row.fields} currency={currency} />
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              <div className="compare-panel__actions">
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  aria-pressed={info.explicit && info.choice === 'a'}
-                  onClick={() => onPick('a')}
-                >
-                  {r.useDevice}
-                </button>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  aria-pressed={info.explicit && info.choice === 'b'}
-                  onClick={() => onPick('b')}
-                >
-                  {r.useServer}
-                </button>
-                <button type="button" className="button button--ghost" onClick={onSettle}>
-                  {r.looksRight}
-                </button>
-              </div>
-            </>
+            <BothSides info={info} currency={currency} onPick={onPick} onSettle={onSettle} />
           )}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** A side waits for a yes, because the line was changed by hand. */
+function ConfirmEdited({
+  confirm,
+  onConfirm,
+  onCancel,
+}: {
+  confirm: RowChoice;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+}) {
+  const r = t.scan.compare.review;
+  return (
+    <div className="stack" role="alert" data-testid="compare-confirm">
+      <p className="compare-panel__only">{r.confirmEdited}</p>
+      <div className="compare-panel__actions">
+        <button type="button" className="button" onClick={onConfirm}>
+          {confirm === 'drop' ? r.confirmRemove : r.confirmReplace}
+        </button>
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          {r.confirmKeep}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface SideProps {
+  info: MarkInfo;
+  currency: string;
+  onPick: (choice: RowChoice) => void;
+}
+
+/** A line only one reader found: keep it or remove it. */
+function OnlyOneSide({ info, currency, onPick }: SideProps) {
+  const r = t.scan.compare.review;
+  const c = t.scan.compare;
+  const { row } = info;
+  const side: CompareSide = row.kind === 'only_a' ? 'a' : 'b';
+  return (
+    <>
+      <p className="compare-panel__only">
+        {r.onlyHere(side === 'a' ? c.deviceLower : c.serverLower)}{' '}
+        <ReadingText item={(row.a ?? row.b)!} fields={[]} currency={currency} />
+      </p>
+      <div className="compare-panel__actions">
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-pressed={info.explicit && info.choice === side}
+          onClick={() => onPick(side)}
+        >
+          {r.keep}
+        </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-pressed={info.explicit && info.choice !== side}
+          onClick={() => onPick('drop')}
+        >
+          {r.remove}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Both readings side by side: use either, or say the line looks right. */
+function BothSides({ info, currency, onPick, onSettle }: SideProps & { onSettle: () => void }) {
+  const r = t.scan.compare.review;
+  const { row } = info;
+  return (
+    <>
+      <dl className="compare-panel__sides">
+        <div>
+          <dt>{r.deviceReading}</dt>
+          <dd>
+            {row.a === null ? null : (
+              <ReadingText item={row.a} fields={row.fields} currency={currency} />
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{r.serverReading}</dt>
+          <dd>
+            {row.b === null ? null : (
+              <ReadingText item={row.b} fields={row.fields} currency={currency} />
+            )}
+          </dd>
+        </div>
+      </dl>
+      <div className="compare-panel__actions">
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-pressed={info.explicit && info.choice === 'a'}
+          onClick={() => onPick('a')}
+        >
+          {r.useDevice}
+        </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-pressed={info.explicit && info.choice === 'b'}
+          onClick={() => onPick('b')}
+        >
+          {r.useServer}
+        </button>
+        <button type="button" className="button button--ghost" onClick={onSettle}>
+          {r.looksRight}
+        </button>
+      </div>
+    </>
   );
 }
 
