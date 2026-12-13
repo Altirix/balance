@@ -99,7 +99,7 @@ async function createAccount(): Promise<Signed> {
   return { passkey, session, recovery, accountId: body.account_id };
 }
 
-describe('accounts with passkeys (D51)', () => {
+describe('accounts with passkeys (D52)', () => {
   it('says so in the instance settings, and is off without a passkey origin', async () => {
     const info = InstanceResponse.parse(await (await get('/instance')).json());
     expect(info.accounts).toBe(true);
@@ -329,7 +329,7 @@ function memberUpdated(
   });
 }
 
-describe('member links lock a member (D51)', () => {
+describe('member links lock a member (D52)', () => {
   let g: Group;
   let ana: Signed;
   const bob = newId();
@@ -428,7 +428,7 @@ describe('member links lock a member (D51)', () => {
   });
 });
 
-describe('member resets (D51)', () => {
+describe('member resets (D52)', () => {
   let g: Group;
   const bob = newId();
   const cy = newId();
@@ -532,7 +532,7 @@ describe('member resets (D51)', () => {
   });
 });
 
-describe('group admins and claim links (D51)', () => {
+describe('group admins and claim links (D52)', () => {
   let g: Group;
   let ana: Signed;
   const bob = newId();

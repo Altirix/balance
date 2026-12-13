@@ -59,7 +59,7 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
   const [query, setQuery] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
   const s = t.screens.whoAreYou;
-  // A member linked to another account is not for this device (D51): it could not write as it.
+  // A member linked to another account is not for this device (D52): it could not write as it.
   const links = useMemberLinks(group);
   useEffect(() => {
     if (adding) nameRef.current?.focus();
@@ -221,7 +221,7 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
 interface MemberChoiceButtonProps {
   member: MemberChoice;
   today: string;
-  /** Linked to another account (D51): this device cannot write as it. */
+  /** Linked to another account (D52): this device cannot write as it. */
   locked: boolean;
   busy: boolean;
   onChoose: () => void;
@@ -262,7 +262,7 @@ interface AccountPromptsProps {
   onClaimed: (memberId: string) => void;
 }
 
-/** A claim link opened on this device, and a way to sign in to pick a linked member (D51). */
+/** A claim link opened on this device, and a way to sign in to pick a linked member (D52). */
 function AccountPrompts({ group, members, anyLinked, onClaimed }: AccountPromptsProps) {
   const isSignedIn = signedIn.use();
   return (

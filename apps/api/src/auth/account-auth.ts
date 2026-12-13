@@ -16,7 +16,7 @@ export interface AccountAuthEnv {
   Variables: { accountId: string; sessionHash: Uint8Array };
 }
 
-/** The 403 of a push that writes as a linked member without its account (D51). */
+/** The 403 of a push that writes as a linked member without its account (D52). */
 export function accountRequired(c: Context): Response {
   return c.json(
     errorBody(ACCOUNT_REQUIRED_CODE, 'Sign in to the account of this member on this device.'),
@@ -36,7 +36,7 @@ export function readSessionHash(c: Context): Uint8Array | null {
 }
 
 /**
- * Middleware of the account routes of a signed-in device (D51). Reads `X-Account-Session`, finds
+ * Middleware of the account routes of a signed-in device (D52). Reads `X-Account-Session`, finds
  * its account by the SHA-256 hash, and sets `accountId`. A request whose session opens no account
  * is charged to the failed-auth budget of its IP, like a wrong group token (F3).
  */

@@ -1,7 +1,7 @@
 import { MEMBER_RESET_TIMED_WAIT_DAYS, MEMBER_RESET_VOTE_WAIT_HOURS } from '@balance/schema';
 
 /**
- * Strings for accounts, member links, admins, claim links and resets (D51). Merged into `en` as
+ * Strings for accounts, member links, admins, claim links and resets (D52). Merged into `en` as
  * `account`. Honest wording: an account locks who can change a member, nothing more.
  */
 export const account = {

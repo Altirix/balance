@@ -16,14 +16,14 @@ export interface ResetJobOptions {
   log: Log;
 }
 
-/** The member reset job (D51). */
+/** The member reset job (D52). */
 export interface ResetJob {
   /** Finishes the resets that are due at `at`. Never throws. */
   run(at: Date): Promise<void>;
 }
 
 /**
- * Finishes due member resets (D51): unlinks each member and clears its payment details with a
+ * Finishes due member resets (D52): unlinks each member and clears its payment details with a
  * "system" event. Runs beside the bill tick like the retention job.
  */
 export function createResetJob(options: ResetJobOptions): ResetJob {

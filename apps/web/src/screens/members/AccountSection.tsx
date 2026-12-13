@@ -39,7 +39,7 @@ function actionError(error: unknown): string {
 }
 
 /**
- * Account card of one member (D51): who it is linked to, link and unlink, admin actions, claim
+ * Account card of one member (D52): who it is linked to, link and unlink, admin actions, claim
  * links, and the reset. The server checks every action; this card only offers the likely ones.
  */
 export function AccountSection({ group, member, links, self }: AccountSectionProps) {

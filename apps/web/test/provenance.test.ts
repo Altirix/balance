@@ -36,7 +36,7 @@ function event(
   };
 }
 
-describe('lastHandleChange (D51 fix A)', () => {
+describe('lastHandleChange (D52 fix A)', () => {
   it('finds the newest save that changed the details', () => {
     const events = [
       event('e1', 'member.added', ANA, OLD, { name: 'Ana', payment_handles: good }),

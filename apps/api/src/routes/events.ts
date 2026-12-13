@@ -241,7 +241,7 @@ export function eventRoutes(
       if (err instanceof CredentialsChangedError) return unauthorized(c);
       // A PIN change after auth revoked the grant of the request.
       if (err instanceof GrantRevokedError) return pinRequired(c);
-      // The push writes as a member linked to an account, without its session (D51).
+      // The push writes as a member linked to an account, without its session (D52).
       if (err instanceof AccountRequiredError) return accountRequired(c);
       throw err;
     }

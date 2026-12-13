@@ -72,7 +72,7 @@ interface MemberLinksJson {
   admins: string[];
 }
 
-/** The link fields of `GET /groups/:id` and of the link routes (D51). */
+/** The link fields of `GET /groups/:id` and of the link routes (D52). */
 export async function linkFields(
   db: Pick<Database, 'select'>,
   groupId: string,
@@ -192,7 +192,7 @@ type LinkWork = (input: {
 }) => Promise<void>;
 
 /**
- * Member link, claim, admin, and reset routes (D51), behind `groupAuth`. Every change goes in the
+ * Member link, claim, admin, and reset routes (D52), behind `groupAuth`. Every change goes in the
  * security log of the group.
  *
  * | Route | Session | Effect |

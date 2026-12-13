@@ -132,13 +132,13 @@ export interface ApiConfig {
    */
   scan: ScanConfig | null;
   /**
-   * Passkey accounts (D51), from `PASSKEY_ORIGIN`. Null when it is not set: the account routes
+   * Passkey accounts (D52), from `PASSKEY_ORIGIN`. Null when it is not set: the account routes
    * answer 404 and `GET /v1/instance` says `accounts: false`.
    */
   passkey: PasskeyConfig | null;
 }
 
-/** Where passkeys belong (D51). A passkey only works on the site it was made for. */
+/** Where passkeys belong (D52). A passkey only works on the site it was made for. */
 export interface PasskeyConfig {
   /** Origin the browser reports, such as `https://balance.example.org`. */
   origin: string;
@@ -147,7 +147,7 @@ export interface PasskeyConfig {
 }
 
 /**
- * Reads `PASSKEY_ORIGIN` (D51): the public origin of the site, scheme and host with no path. An
+ * Reads `PASSKEY_ORIGIN` (D52): the public origin of the site, scheme and host with no path. An
  * `https` origin, or `http` for a loopback host in local work. Unset: accounts are off.
  */
 function parsePasskeyConfig(
@@ -467,7 +467,7 @@ const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
 const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
 /**
  * Default of `rate.accountPerIp`: account requests with no session yet (passkey options, create,
- * sign in, recovery, add a device), for each client IP (D51). Strict: none of them is part of
+ * sign in, recovery, add a device), for each client IP (D52). Strict: none of them is part of
  * daily use.
  */
 const DEFAULT_ACCOUNT_PER_IP = { max: 30, windowSeconds: 900 } as const;

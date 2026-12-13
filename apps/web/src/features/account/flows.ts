@@ -29,7 +29,7 @@ import { makePasskey, usePasskey } from './passkey';
 import { forgetSession, keepSession } from './session';
 
 /**
- * The account steps of the account screen (D51). Sessions, pairing codes and recovery codes are
+ * The account steps of the account screen (D52). Sessions, pairing codes and recovery codes are
  * made on this device; the server keeps only their hashes. Nothing here is logged.
  */
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { formatRecoveryCode } from '@balance/schema';
 import { t } from '../../i18n';
 
-/** The recovery code, shown once after it was made (D51). */
+/** The recovery code, shown once after it was made (D52). */
 export function RecoveryCodeView({ code, onDone }: { code: string; onDone: () => void }) {
   const r = t.account.recovery;
   const [copied, setCopied] = useState(false);

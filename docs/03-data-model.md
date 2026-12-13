@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and ten account tables (migration `0011`, D51). The rules for a schema change are in the [developer guide](developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and ten account tables (migration `0011`, D52). The rules for a schema change are in the [developer guide](developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram
@@ -162,7 +162,7 @@ Public demo group (D36). The column and the table below exist for `DEMO_GROUP=on
 | `groups.demo` | Demo reset | True for a demo group. Such a group is outside the group cap and retention, has the smaller demo quota, and refuses uploads, the server scan, PIN and link changes, delete, imports, and payment handles. |
 | `demo_group` | Demo reset, operator tool | At most one row: the current demo group, its token in clear (the start page hands it out), when it was made, and when the worker replaces it. The only group token stored in clear (D01 holds for every other group). Removed by `balance-admin demo remove` and by the purge of the group it names. |
 
-Accounts (D51). These tables exist for optional accounts. They hold no email, no password, and no name. Each secret is stored only as a hash.
+Accounts (D52). These tables exist for optional accounts. They hold no email, no password, and no name. Each secret is stored only as a hash.
 
 | Table | Written by | Meaning |
 |---|---|---|

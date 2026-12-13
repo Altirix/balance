@@ -334,7 +334,7 @@ export interface RateLimits {
   download: MiddlewareHandler<GroupAuthEnv>;
   /** Budget of the public rate table (`GET /v1/rates`), for each client IP. No group, no auth. */
   rates: MiddlewareHandler;
-  /** Account requests with no session yet (D51): `accountPerIp`. */
+  /** Account requests with no session yet (D52): `accountPerIp`. */
   account: MiddlewareHandler;
   /**
    * Group delete budgets: buckets of their own (`groupDeletePerIp`,

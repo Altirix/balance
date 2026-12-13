@@ -106,7 +106,7 @@ export const routes: RouteObject[] = [
       { path: '/deleted', element: <GroupDeleted /> },
       // Restore a group from a JSON export. It makes a new group, so it needs no group (F13).
       { path: '/import', element: <JsonImport /> },
-      // One account per person (D51). Needs no group: a pairing link opens it on a new device.
+      // One account per person (D52). Needs no group: a pairing link opens it on a new device.
       { path: '/account', element: <Account /> },
     ],
   },

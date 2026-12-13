@@ -21,7 +21,7 @@ registerServiceWorker();
 // Production only: warm the lazy screens so they open offline even before the worker controls the page.
 if (import.meta.env.PROD) preloadScreensWhenIdle();
 // Push and pull for the active group. Started here, not in App, so tests that render App stay offline.
-// The account session goes with every push (D51), so it is read first.
+// The account session goes with every push (D52), so it is read first.
 void loadAccountSession()
   .catch(() => undefined)
   .finally(() => startSync());

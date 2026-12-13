@@ -9,7 +9,7 @@ import { signedIn } from './session';
 
 /**
  * Who is linked to an account in each group, who the account of this device acts as, and who the
- * admins are (D51). Kept in memory only: the server is the one source, and it is asked again on
+ * admins are (D52). Kept in memory only: the server is the one source, and it is asked again on
  * each screen that needs it. Unknown (offline, older server) reads as nobody linked.
  */
 const links = createStore<Readonly<Record<string, MemberLinksResponse>>>({});
@@ -77,7 +77,7 @@ export function resetLinks(): void {
   links.set({});
 }
 
-/** What the account card of one member shows and offers (D51). The server checks each action. */
+/** What the account card of one member shows and offers (D52). The server checks each action. */
 export interface MemberAccountView {
   link: MemberLinkInfo | undefined;
   /** This device's account is the owner of the member. */

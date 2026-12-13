@@ -85,7 +85,7 @@ export class ApiError extends Error {
  */
 export type GroupAuth = string | { token: string; grant?: string | null };
 
-/** Account session of this device (D51), sent on every call while it is set. Secret. */
+/** Account session of this device (D52), sent on every call while it is set. Secret. */
 let accountSession: string | null = null;
 
 /** Sets or clears the account session that every call sends. Only `features/account` calls it. */
@@ -95,7 +95,7 @@ export function setAccountSession(session: string | null): void {
 
 /**
  * Headers that prove access: `Authorization: Bearer`, with a grant `X-Pin-Grant`, and with an
- * account session `X-Account-Session` (D51).
+ * account session `X-Account-Session` (D52).
  */
 export function authHeaders(auth: GroupAuth): Record<string, string> {
   const { token, grant } = typeof auth === 'string' ? { token: auth, grant: null } : auth;
@@ -180,7 +180,7 @@ export interface GroupInfo {
   deletion_planned_on: string | null;
   /** The reset facts of the public demo group (D36), or null for any other group. */
   demo: DemoInfo | null;
-  /** Members linked to an account, the member this device's account acts as, and the admins (D51). */
+  /** Members linked to an account, the member this device's account acts as, and the admins (D52). */
   links: MemberLinksResponse;
 }
 

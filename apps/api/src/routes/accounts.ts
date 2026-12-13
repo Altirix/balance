@@ -494,7 +494,7 @@ function signedInAccountRoutes(
 }
 
 /**
- * Account routes (D51) under the API prefix. Mounted only when `PASSKEY_ORIGIN` is set. No route
+ * Account routes (D52) under the API prefix. Mounted only when `PASSKEY_ORIGIN` is set. No route
  * puts a session, code, or key in a response, an error, or a log.
  *
  * | Route | Auth | Effect |

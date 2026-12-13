@@ -17,7 +17,7 @@ interface PaymentHandlesProps {
   /** The member this device is. */
   authorId: string;
   member: MemberRecord;
-  /** Linked to another person's account (D51): shown, but only that person can change it. */
+  /** Linked to another person's account (D52): shown, but only that person can change it. */
   locked?: boolean;
 }
 
@@ -184,7 +184,7 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
   );
 }
 
-/** Payment details of a member linked to another account (D51): read only. */
+/** Payment details of a member linked to another account (D52): read only. */
 function LockedHandles({ member }: { member: MemberRecord }) {
   const h = t.pay.handles;
   const values = handleValues(member.data.payment_handles);

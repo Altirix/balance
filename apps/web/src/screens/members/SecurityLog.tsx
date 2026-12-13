@@ -12,7 +12,7 @@ interface SecurityLogProps {
 }
 
 /**
- * Account activity of the group (D51): every link, claim link, admin change and reset, newest
+ * Account activity of the group (D52): every link, claim link, admin change and reset, newest
  * first. Every link holder sees it, so no admin action is hidden. Loaded on request only.
  */
 export function SecurityLog({ group, names }: SecurityLogProps) {

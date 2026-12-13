@@ -7,7 +7,7 @@ import {
 import { ApiError, errorCode, send, type GroupAuth } from './client';
 
 /**
- * Account calls (D51). The account session goes in `X-Account-Session` on every call once this
+ * Account calls (D52). The account session goes in `X-Account-Session` on every call once this
  * device holds one (`setAccountSession` in ./client). Bodies hold sessions and codes that this
  * device made: they are never logged.
  */
@@ -106,7 +106,7 @@ export const signOutCall = () => call('/accounts/me/sign-out', anyObject, { body
 /** Deletes the account. Its members stay in their groups, unlinked. */
 export const deleteAccountCall = () => call('/accounts/me/delete', anyObject, { body: {} });
 
-/** The member actions of a group (D51). */
+/** The member actions of a group (D52). */
 export type MemberAction =
   | 'link'
   | 'unlink'

@@ -11,7 +11,7 @@ import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
 
 /**
- * Store functions of accounts (D51). No function here takes or returns a raw session, pairing
+ * Store functions of accounts (D52). No function here takes or returns a raw session, pairing
  * code, or recovery code: only their SHA-256 hashes. A passkey keeps its public key and counter.
  */
 

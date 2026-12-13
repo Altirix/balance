@@ -7,7 +7,7 @@ import {
 } from '@simplewebauthn/browser';
 
 /**
- * The browser side of passkeys (D51). The server checks every answer; here the options of the
+ * The browser side of passkeys (D52). The server checks every answer; here the options of the
  * server go to the browser, and its answer goes back as JSON. The browser shows its own prompt,
  * and its own QR code for a passkey on a phone nearby.
  */

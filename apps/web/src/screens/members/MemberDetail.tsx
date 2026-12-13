@@ -37,9 +37,9 @@ const MAX_DATE = `${MAX_YEAR}-12-31`;
 interface MemberDetailProps {
   ctx: ExpenseScreenContext;
   member: MemberRecord;
-  /** The stored group, for account actions (D51). */
+  /** The stored group, for account actions (D52). */
   group: GroupRow;
-  /** Linked members of the group (D51). */
+  /** Linked members of the group (D52). */
   links: MemberLinksResponse;
   onBack: () => void;
   onReview: (change: PeriodChange) => void;
@@ -64,7 +64,7 @@ export function MemberDetail({
   const [busy, setBusy] = useState(false);
   const archived = member.archived;
   const accounts = useAccountsAvailable();
-  // Linked to another person's account: only that person can change the name and details (D51).
+  // Linked to another person's account: only that person can change the name and details (D52).
   const locked = lockedForMe(links, member.id);
 
   return (

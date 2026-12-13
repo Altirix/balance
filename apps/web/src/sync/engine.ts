@@ -39,7 +39,7 @@ type SyncProblem =
   | 'mismatch'
   | 'quota'
   | 'instance_full'
-  /** The member of this device is linked to an account, and this device is not signed in (D51). */
+  /** The member of this device is linked to an account, and this device is not signed in (D52). */
   | 'account';
 
 /** Public state of one engine, for the UI. */

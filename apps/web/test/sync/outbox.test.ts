@@ -182,7 +182,7 @@ describe('push refusals', () => {
     expect((await log(a.db, w.groupId)).map((e) => e.id).slice(-2)).toEqual([e1.id, e3.id]);
   });
 
-  it('a 403 `account_required` keeps the row and asks to sign in, not for a new link (D51)', async () => {
+  it('a 403 `account_required` keeps the row and asks to sign in, not for a new link (D52)', async () => {
     const e1 = settle(1);
     await queue(a.db, e1);
     const push: PushFn = () => Promise.reject(new ApiError('http', 403, 'account_required'));

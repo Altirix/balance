@@ -101,7 +101,7 @@ export type AppendCaller =
   | {
       kind: 'client';
       credentials: RequestCredentials;
-      /** SHA-256 of the account session of the request (D51), for the member lock checks. */
+      /** SHA-256 of the account session of the request (D52), for the member lock checks. */
       accountSessionHash?: Uint8Array | null;
     }
   | { kind: 'server' };
@@ -496,7 +496,7 @@ export async function appendInTransaction(
   if (options.caller.kind === 'client') {
     await assertCredentials(tx, groupId, group, options.caller.credentials);
   }
-  // Linked members are locked (D51). Read under the row lock, so a link or an unlink that
+  // Linked members are locked (D52). Read under the row lock, so a link or an unlink that
   // commits meanwhile is seen. The worker writes as "system" and is not checked.
   const memberLocks =
     options.caller.kind === 'client'
@@ -604,7 +604,7 @@ export async function appendInTransaction(
     }
     const lock = memberLocks === null ? null : memberLockProblem(memberLocks, e);
     // Writing as a locked member needs its account: the whole push waits for a sign-in, and
-    // nothing is rejected (D51).
+    // nothing is rejected (D52).
     if (lock === 'account') throw new AccountRequiredError();
     if (lock === 'member') {
       failed = true;

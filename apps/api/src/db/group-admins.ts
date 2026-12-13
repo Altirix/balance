@@ -6,7 +6,7 @@ import type { Database, Transaction } from './client';
 import { groupAdmins, groupSecurityLog, memberClaims } from './schema/index';
 
 /**
- * Group admins, claim links, and the security log of a group (D51). An admin hands out claim
+ * Group admins, claim links, and the security log of a group (D52). An admin hands out claim
  * links for members that no account holds yet. That is all: an admin cannot change, claim, or
  * unlink a linked member, and every action goes in the security log that every link holder reads.
  */

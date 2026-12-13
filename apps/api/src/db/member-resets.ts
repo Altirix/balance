@@ -15,7 +15,7 @@ import { notifyGroupChanged } from './head-notify';
 import { groups, memberResets, memberResetVotes } from './schema/index';
 
 /**
- * Member resets (D51). A reset is the way back for a member whose owner lost every passkey and the
+ * Member resets (D52). A reset is the way back for a member whose owner lost every passkey and the
  * recovery code, and the repair of a link that the wrong person made. It never hands the member to
  * anyone: when it is due, the member is unlinked and its payment details are cleared, so a person
  * who abused a reset gets an empty member, not a working handle.
@@ -190,7 +190,7 @@ export async function dropReset(tx: Transaction, groupId: string, memberId: stri
 }
 
 /**
- * Finishes resets that are due (the worker, D51): unlinks the member, and writes a `member.updated`
+ * Finishes resets that are due (the worker, D52): unlinks the member, and writes a `member.updated`
  * from author "system" that clears its payment details, in one group transaction. Returns how many
  * finished. A deleted group is skipped; its purge removes the reset.
  */

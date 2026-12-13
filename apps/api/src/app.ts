@@ -65,7 +65,7 @@ export interface AppDeps {
    */
   scan?: ScanService;
   /**
-   * Passkey accounts (D51), from `PASSKEY_ORIGIN`. Left out: off. The account routes answer 404
+   * Passkey accounts (D52), from `PASSKEY_ORIGIN`. Left out: off. The account routes answer 404
    * and `GET /v1/instance` says `accounts: false`. Member links are kept and still enforced.
    */
   passkey?: PasskeyConfig | null;
@@ -85,7 +85,7 @@ function dateClock(now?: () => number): (() => Date) | undefined {
 }
 
 /**
- * Accounts (D51) and member links. The account routes need a passkey origin; the link routes and
+ * Accounts (D52) and member links. The account routes need a passkey origin; the link routes and
  * the locks of linked members stay when accounts are turned off.
  */
 function accountAndLinkRoutes(

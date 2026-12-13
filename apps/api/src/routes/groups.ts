@@ -88,7 +88,7 @@ export interface GroupRoutesOptions {
   groupCreation?: GroupCreationMode;
   /** The public demo group (D36). Left out: no demo. */
   demo?: DemoSwitch & { resetHours: number };
-  /** True when passkey accounts are on (D51, `PASSKEY_ORIGIN`). Left out: off. */
+  /** True when passkey accounts are on (D52, `PASSKEY_ORIGIN`). Left out: off. */
   accounts?: boolean;
 }
 

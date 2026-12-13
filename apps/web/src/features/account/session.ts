@@ -3,7 +3,7 @@ import { getDb, type BalanceDb } from '../../db/schema';
 import { createStore } from '../../state/create-store';
 
 /**
- * The account session of this device (D51): one for the whole app, not for each group. It lives in
+ * The account session of this device (D52): one for the whole app, not for each group. It lives in
  * the `meta` store only, like the group token in its row. Never log it.
  */
 

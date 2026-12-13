@@ -18,7 +18,7 @@ const mode = createStore<GroupCreationMode | null>(null);
  */
 const demo = createStore<boolean>(false);
 
-/** True when the server offers accounts (D51), from the same answer. False while unknown. */
+/** True when the server offers accounts (D52), from the same answer. False while unknown. */
 const accounts = createStore<boolean>(false);
 
 let loading: Promise<void> | null = null;
@@ -96,7 +96,7 @@ export function useDemoAvailable(): boolean {
   return demo.use();
 }
 
-/** True when the server offers accounts (D51). Asks the server like `useGroupCreation`. */
+/** True when the server offers accounts (D52). Asks the server like `useGroupCreation`. */
 export function useAccountsAvailable(): boolean {
   useGroupCreation();
   return accounts.use();

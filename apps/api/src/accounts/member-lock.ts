@@ -3,7 +3,7 @@ import { findSession, linksOfGroup } from '../db/accounts';
 import type { Transaction } from '../db/client';
 
 /**
- * Member lock checks of a push (D51). A member linked to an account is locked:
+ * Member lock checks of a push (D52). A member linked to an account is locked:
  *
  * | Event | Allowed when |
  * |---|---|

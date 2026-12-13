@@ -12,7 +12,7 @@ import { SignedIn } from './SignedIn';
 import { SignedOut } from './SignedOut';
 
 /**
- * `/account` (D51): one account per person, with no email and no password. It works without a
+ * `/account` (D52): one account per person, with no email and no password. It works without a
  * group, so a pairing link opens it on a new device.
  */
 export function Account() {

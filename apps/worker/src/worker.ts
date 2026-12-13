@@ -36,7 +36,7 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
    * never throws itself, and the heartbeat does not depend on it.
    */
   demo?: DemoJob;
-  /** Member resets that are due (D51). Runs beside the bill tick; it never throws. */
+  /** Member resets that are due (D52). Runs beside the bill tick; it never throws. */
   resets?: ResetJob;
   log: Log;
 }

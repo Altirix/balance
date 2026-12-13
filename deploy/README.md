@@ -1024,7 +1024,7 @@ What to know:
 
 ## Accounts and passkeys (optional)
 
-A person can make an account to lock their member (D51). It has no email and no password: it signs in with passkeys. Accounts are off by default. With them off, the account routes answer 404 and the app shows no account screen.
+A person can make an account to lock their member (D52). It has no email and no password: it signs in with passkeys. Accounts are off by default. With them off, the account routes answer 404 and the app shows no account screen.
 
 | Setting | Where | Default | Meaning |
 |---|---|---|---|

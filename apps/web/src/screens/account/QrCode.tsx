@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { encode } from 'uqr';
 
 /**
- * A QR code as one SVG path (D51 "Add a device"). Made on this device: the link never goes to a
+ * A QR code as one SVG path (D52 "Add a device"). Made on this device: the link never goes to a
  * QR service. Dark modules on a light square, whatever the theme, so every camera can read it.
  */
 export function QrCode({ value, label }: { value: string; label: string }) {

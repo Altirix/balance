@@ -48,7 +48,7 @@ export function consumeLinkToken(env: Env = window, db: BalanceDb = getDb()): Pr
 
   const token = parseTokenFromHash(hash);
   const groupId = parseGroupIdFromHash(hash);
-  // A claim link (D51) is the group link plus a claim code for one member.
+  // A claim link (D52) is the group link plus a claim code for one member.
   const claim = parseClaim(hash);
   env.history.replaceState(env.history.state, '', pathname + search);
   if (token === null) return Promise.resolve(false);

@@ -5,7 +5,7 @@ import { getDb, type BalanceDb } from '../../db/schema';
 import { createStore } from '../../state/create-store';
 
 /**
- * Codes that arrive in a link (D51), kept until used. Both sit in the URL fragment, so no server
+ * Codes that arrive in a link (D52), kept until used. Both sit in the URL fragment, so no server
  * log or Referer sees them, and both leave the address bar before anything renders.
  *
  * - Pairing link `/account#pair=<code>`: a signed-in device offers it for 5 minutes.

@@ -34,7 +34,7 @@ export interface HandleChangeLine {
 }
 
 /**
- * Who last changed the payee's payment details, always shown (D51 fix C). It is a warning when
+ * Who last changed the payee's payment details, always shown (D52 fix C). It is a warning when
  * someone else (or the payee lately) changed them.
  */
 export function handleChangeNotice(input: ChangeNoticeInput): HandleChangeLine | null {

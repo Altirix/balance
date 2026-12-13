@@ -219,7 +219,7 @@ export function ShieldIcon({ className }: IconProps) {
   );
 }
 
-/** Account (D51): a key. */
+/** Account (D52): a key. */
 export function KeyIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

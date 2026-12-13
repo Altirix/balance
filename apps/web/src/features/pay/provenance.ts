@@ -37,7 +37,7 @@ function handlesOf(event: LogEvent): readonly PaymentHandle[] | null {
 /**
  * The handle list of a member after each of its events, oldest first. An event that carries a list
  * sets it. A rollback (`entity.rolled_back`) sets the list that was in place after its target
- * event, so rolling back to an old, hostile version counts as a change (D51 fix A). Events that
+ * event, so rolling back to an old, hostile version counts as a change (D52 fix A). Events that
  * carry no list keep the list before them.
  */
 function handleTimeline(rows: readonly LogEvent[]): { event: LogEvent; key: string }[] {

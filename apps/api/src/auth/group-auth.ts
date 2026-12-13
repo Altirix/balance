@@ -40,7 +40,7 @@ interface GroupCredentials {
   /** SHA-256 of the valid PIN grant of the request, or null (no PIN, or not checked). */
   grantHash: Uint8Array | null;
   /**
-   * SHA-256 of the account session in `X-Account-Session` (D51), or null when the header is
+   * SHA-256 of the account session in `X-Account-Session` (D52), or null when the header is
    * missing or malformed. Not checked here: the routes that need an account look it up, and a push
    * checks it again under the group row lock.
    */

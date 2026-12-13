@@ -116,14 +116,14 @@ export const CreateGroupResponse = z.strictObject({
 /** Create group response type. */
 export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
 
-/** Hours a member reset waits after the votes it needs (D51). The owner can cancel meanwhile. */
+/** Hours a member reset waits after the votes it needs (D52). The owner can cancel meanwhile. */
 export const MEMBER_RESET_VOTE_WAIT_HOURS = 48;
 
-/** Days a member reset waits when the group has fewer than two other linked members (D51). */
+/** Days a member reset waits when the group has fewer than two other linked members (D52). */
 export const MEMBER_RESET_TIMED_WAIT_DAYS = 7;
 
 /**
- * A member reset in progress (D51). `vote`: `needed` votes of other linked members, then
+ * A member reset in progress (D52). `vote`: `needed` votes of other linked members, then
  * `MEMBER_RESET_VOTE_WAIT_HOURS`. `timed`: `MEMBER_RESET_TIMED_WAIT_DAYS`, no votes. `due_at`
  * is null until the votes are in. When it is due, the member is unlinked and its payment details
  * are cleared.
@@ -168,14 +168,14 @@ export const GroupResponse = z.strictObject({
    * older server still parses.
    */
   demo: DemoInfo.nullable().optional(),
-  /** Members linked to an account (D51). Optional, so an older server still parses. */
+  /** Members linked to an account (D52). Optional, so an older server still parses. */
   member_links: z.array(MemberLinkInfo).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
   /**
-   * The member that the account of the request is linked to (D51), else null. Optional, so an
+   * The member that the account of the request is linked to (D52), else null. Optional, so an
    * older server still parses.
    */
   acting_member_id: MemberId.nullable().optional(),
-  /** Admins of the group: linked members who hand out claim links (D51). Optional. */
+  /** Admins of the group: linked members who hand out claim links (D52). Optional. */
   admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
 });
 /** Group metadata response type. */
@@ -298,7 +298,7 @@ export const InstanceResponse = z.strictObject({
    */
   demo: z.boolean().optional(),
   /**
-   * True when the server offers passkey accounts (D51, `PASSKEY_ORIGIN`). Optional, so an older
+   * True when the server offers passkey accounts (D52, `PASSKEY_ORIGIN`). Optional, so an older
    * server still parses; absent means no accounts.
    */
   accounts: z.boolean().optional(),

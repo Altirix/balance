@@ -33,7 +33,7 @@ const MAX_DATE = `${MAX_YEAR}-12-31`;
 interface MemberListProps {
   ctx: ExpenseScreenContext;
   group: GroupRow;
-  /** Linked members of the group (D51). */
+  /** Linked members of the group (D52). */
   links: MemberLinksResponse;
   members: MemberRecord[];
   archived: MemberRecord[];
@@ -219,7 +219,7 @@ function MemberButton({
 }: {
   member: MemberRecord;
   you: boolean;
-  /** Linked to an account (D51). */
+  /** Linked to an account (D52). */
   linked?: boolean;
   status: string;
   onManage: (memberId: string) => void;

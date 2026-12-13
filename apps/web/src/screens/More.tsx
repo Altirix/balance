@@ -50,7 +50,7 @@ const SECTIONS: { id: string; heading: string; rows: Row[] }[] = [
   },
 ];
 
-/** The account row (D51), shown only when the server offers accounts. */
+/** The account row (D52), shown only when the server offers accounts. */
 const ACCOUNT_ROW: Row = { to: '/account', label: t.account.moreLink, Icon: KeyIcon };
 
 /** The More tab: the group name, then grouped rows. The whole row is the link. */

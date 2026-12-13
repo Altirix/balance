@@ -18,7 +18,7 @@ function dueText(dueAt: string): string {
 }
 
 /**
- * The reset of a linked member (D51): start it, vote, or, for the owner, cancel it. A reset that
+ * The reset of a linked member (D52): start it, vote, or, for the owner, cancel it. A reset that
  * ends unlinks the member and clears its payment details.
  */
 export function ResetSection(props: ResetSectionProps) {

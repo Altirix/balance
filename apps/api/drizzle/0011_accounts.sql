@@ -1,4 +1,4 @@
--- Optional accounts with passkeys (D51). Accounts hold no email, name or password. Sessions,
+-- Optional accounts with passkeys (D52). Accounts hold no email, name or password. Sessions,
 -- pairing codes, claim codes and the recovery code are stored as SHA-256 hashes. A member linked
 -- to an account is locked: only a session of that account may change it or write as it. Admins
 -- hand out claim links; a member reset unlinks a member after votes or a wait.

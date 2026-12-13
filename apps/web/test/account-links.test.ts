@@ -29,7 +29,7 @@ function links(input: {
   });
 }
 
-describe('memberAccountView (D51)', () => {
+describe('memberAccountView (D52)', () => {
   it('offers the first link of a group with no admin to this device only', () => {
     const state = links({});
     expect(memberAccountView(state, ANA, true, true).offers.link).toBe(true);
@@ -69,7 +69,7 @@ describe('memberAccountView (D51)', () => {
   });
 });
 
-describe('claim and pairing links (D51)', () => {
+describe('claim and pairing links (D52)', () => {
   it('a claim link is a working group link with the claim in the fragment', () => {
     const link = buildClaimLink(
       { groupId: GROUP, token: CODE, memberId: ANA, code: CODE },

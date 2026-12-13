@@ -17,7 +17,7 @@ import { bytea } from './bytea';
 import { groups } from './groups';
 
 /**
- * Accounts (D51). An account holds no email, no name, and no password: only passkeys and the
+ * Accounts (D52). An account holds no email, no name, and no password: only passkeys and the
  * SHA-256 of one recovery code. Dates only, no times (06 Privacy).
  */
 export const accounts = pgTable(
@@ -34,7 +34,7 @@ export const accounts = pgTable(
 );
 
 /**
- * Passkeys of an account (D51): the public key and the signature counter that WebAuthn needs.
+ * Passkeys of an account (D52): the public key and the signature counter that WebAuthn needs.
  * `credential_id` is the ID the authenticator chose; it is unique on the server. `label` is a
  * name the device gave ("Phone"), shown to the owner only.
  */
@@ -64,7 +64,7 @@ export const accountPasskeys = pgTable(
 );
 
 /**
- * Sessions of an account (D51): one row for each signed-in device. `session_hash` is SHA-256 of
+ * Sessions of an account (D52): one row for each signed-in device. `session_hash` is SHA-256 of
  * the 128-bit session; the session itself is never stored. `id` orders the rows, so the oldest
  * session is dropped first at the cap.
  */
@@ -85,7 +85,7 @@ export const accountSessions = pgTable(
 );
 
 /**
- * One-use secrets with an expiry (D51): passkey challenges (`register`, `sign_in`, `add_passkey`)
+ * One-use secrets with an expiry (D52): passkey challenges (`register`, `sign_in`, `add_passkey`)
  * and pairing codes (`pair`). A challenge is stored in clear: it is public and only binds an
  * answer to this server. A pairing code is stored as its SHA-256. `account_id` is set for
  * `add_passkey` and `pair`. A row is deleted when it is used; expired rows go on the next insert.
@@ -113,7 +113,7 @@ export const accountChallenges = pgTable(
 );
 
 /**
- * Members linked to an account (D51). At most one account for each member, and at most one member
+ * Members linked to an account (D52). At most one account for each member, and at most one member
  * for each account in a group. A linked member is locked: only a session of its account may
  * change it or write as it. The row goes with the group, or when the owner unlinks.
  */
@@ -137,7 +137,7 @@ export const memberLinks = pgTable(
 );
 
 /**
- * Resets of linked members (D51): the way back for a member whose owner lost every passkey and the
+ * Resets of linked members (D52): the way back for a member whose owner lost every passkey and the
  * recovery code, and the repair of a link that the wrong person made. Any link holder starts one.
  * With at least two other linked members it needs the votes of a majority of them (`needed`),
  * then waits 48 hours; with fewer it waits 7 days. `due_at` is null until then. The owner can
@@ -165,7 +165,7 @@ export const memberResets = pgTable(
   ],
 );
 
-/** Votes for a member reset (D51): one for each other linked member that agreed. */
+/** Votes for a member reset (D52): one for each other linked member that agreed. */
 export const memberResetVotes = pgTable(
   'member_reset_votes',
   {
@@ -187,7 +187,7 @@ export const memberResetVotes = pgTable(
 );
 
 /**
- * Admins of a group (D51): linked members who hand out claim links. The first member linked in a
+ * Admins of a group (D52): linked members who hand out claim links. The first member linked in a
  * group becomes its admin; an admin can add another linked member. An admin cannot change or
  * claim a linked member. When a member stops being linked, its admin role ends with it; a group
  * with links and no admin gets its longest linked member as admin.
@@ -205,7 +205,7 @@ export const groupAdmins = pgTable(
 );
 
 /**
- * Claim links (D51): one open claim code for each member that no account holds yet. An admin makes
+ * Claim links (D52): one open claim code for each member that no account holds yet. An admin makes
  * it; the person it was sent to links the member with it, once, before `expires_at`. The code is
  * stored as its SHA-256.
  */
@@ -226,7 +226,7 @@ export const memberClaims = pgTable(
 );
 
 /**
- * What happened to links, claim links, admins, and resets of a group (D51), for every link holder
+ * What happened to links, claim links, admins, and resets of a group (D52), for every link holder
  * to see. Dates only. `actor_member_id` is the member the request acted as, or null (no account,
  * or the worker).
  */

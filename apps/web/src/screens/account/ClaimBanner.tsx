@@ -16,7 +16,7 @@ interface ClaimBannerProps {
 }
 
 /**
- * A claim link that this device opened for this group (D51): sign in, then claim the member.
+ * A claim link that this device opened for this group (D52): sign in, then claim the member.
  * Renders nothing when there is no claim for this group.
  */
 export function ClaimBanner({ group, names, onClaimed }: ClaimBannerProps) {

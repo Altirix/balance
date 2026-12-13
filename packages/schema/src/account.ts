@@ -5,7 +5,7 @@ import { MAX_MEMBERS_PER_GROUP } from './limits';
 import { IsoDate } from './primitives';
 
 /**
- * Optional accounts (D51). An account has no email, no name, and no password: only passkeys and
+ * Optional accounts (D52). An account has no email, no name, and no password: only passkeys and
  * one recovery code. A member who links their account to their member in a group locks that
  * member: only a device signed in to the account can change its name or payment details, roll
  * it back, or write events as it. The server stores the public key of each passkey and SHA-256
@@ -208,7 +208,7 @@ export const MemberLinksResponse = z.strictObject({
   admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
 });
 
-/** Kinds of entries in the security log of a group (D51). */
+/** Kinds of entries in the security log of a group (D52). */
 export const SECURITY_LOG_KINDS = [
   'linked',
   'unlinked',
