@@ -138,7 +138,7 @@ export interface SplitContext {
   groupMemberIds: readonly string[];
 }
 
-type FieldKind = 'money' | 'percent' | 'weight';
+export type FieldKind = 'money' | 'percent' | 'weight';
 
 export interface SplitBalance {
   /** `pending` when there is nothing to compare yet. */
