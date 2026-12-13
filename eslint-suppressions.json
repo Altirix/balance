@@ -148,11 +148,6 @@
       "count": 1
     }
   },
-  "apps/web/src/api/sse.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/CategoryPicker.tsx": {
     "max-lines-per-function": {
       "count": 1
