@@ -402,9 +402,6 @@
   "apps/web/src/screens/receipt-assign/ReceiptAssign.tsx": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "apps/web/src/screens/receipt-pictures/LinePeek.tsx": {

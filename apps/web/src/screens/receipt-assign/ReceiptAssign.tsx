@@ -61,6 +61,78 @@ function Gone(props: { title: string; body: string; link: string; to: string; al
   );
 }
 
+/** The expense is gone, was deleted, or is not split by item. */
+function GoneScreen({
+  kind,
+  expenseId,
+}: {
+  kind: 'missing' | 'deleted' | 'not_item';
+  expenseId: string;
+}) {
+  const s = t.receipt.assign;
+  if (kind === 'missing') {
+    return (
+      <Gone title={s.notFoundTitle} body={s.notFoundBody} link={s.notFoundLink} to="/expenses" />
+    );
+  }
+  if (kind === 'deleted') {
+    return (
+      <Gone title={s.deletedTitle} body={s.deletedBody} link={s.deletedLink} to="/expenses" alert />
+    );
+  }
+  return (
+    <Gone
+      title={s.notItemTitle}
+      body={s.notItemBody}
+      link={s.notItemLink}
+      to={`/expenses/${expenseId}`}
+    />
+  );
+}
+
+/** "4 of 6 lines", and what is left to go. */
+function progressText(total: number, unassigned: number): string {
+  const s = t.receipt.assign;
+  if (unassigned === 0) return s.progress(total, total);
+  return `${s.progress(total - unassigned, total)}. ${t.expenses.common.toGo(String(unassigned))}`;
+}
+
+interface AssignNoticesProps {
+  status: ReturnType<typeof receiptStatus>;
+  edited: boolean;
+  onEditedOk: () => void;
+  failed: boolean;
+  tooLarge: boolean;
+}
+
+/** Whether every line is counted, that someone edited the receipt, and a failed tap. */
+function AssignNotices({ status, edited, onEditedOk, failed, tooLarge }: AssignNoticesProps) {
+  const s = t.receipt.assign;
+  return (
+    <>
+      <p
+        role="status"
+        className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
+      >
+        {statusText(status)}
+      </p>
+      {edited ? (
+        <div className="notice notice--info assign-edited" role="status">
+          <span>{s.editedNotice}</span>
+          <button type="button" className="button button--secondary" onClick={onEditedOk}>
+            {s.editedOk}
+          </button>
+        </div>
+      ) : null}
+      {failed ? (
+        <Notice tone="error" role="alert">
+          {tooLarge ? s.tooLarge : s.tapFailed}
+        </Notice>
+      ) : null}
+    </>
+  );
+}
+
 function AssignScreen(props: {
   ctx: ExpenseScreenContext;
   expenseId: string;
@@ -130,26 +202,7 @@ function AssignScreen(props: {
     row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
   }, [chosenKey, members.length]);
 
-  if (source.kind === 'missing') {
-    return (
-      <Gone title={s.notFoundTitle} body={s.notFoundBody} link={s.notFoundLink} to="/expenses" />
-    );
-  }
-  if (source.kind === 'deleted') {
-    return (
-      <Gone title={s.deletedTitle} body={s.deletedBody} link={s.deletedLink} to="/expenses" alert />
-    );
-  }
-  if (source.kind === 'not_item') {
-    return (
-      <Gone
-        title={s.notItemTitle}
-        body={s.notItemBody}
-        link={s.notItemLink}
-        to={`/expenses/${expenseId}`}
-      />
-    );
-  }
+  if (source.kind !== 'ready') return <GoneScreen kind={source.kind} expenseId={expenseId} />;
   if (record === undefined || inputs === null || view === null || chosen === undefined) {
     return (
       <section aria-labelledby="screen-title">
@@ -182,29 +235,13 @@ function AssignScreen(props: {
       <PageHeader title={s.title} backTo={`/expenses/${expenseId}`} backLabel={s.back} />
       <p className="assign__subtitle">{record.data.title}</p>
 
-      <p
-        role="status"
-        className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
-      >
-        {statusText(status)}
-      </p>
-      {edited ? (
-        <div className="notice notice--info assign-edited" role="status">
-          <span>{s.editedNotice}</span>
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={() => setAcknowledged(history.length)}
-          >
-            {s.editedOk}
-          </button>
-        </div>
-      ) : null}
-      {controller.failed ? (
-        <Notice tone="error" role="alert">
-          {controller.tooLarge ? s.tooLarge : s.tapFailed}
-        </Notice>
-      ) : null}
+      <AssignNotices
+        status={status}
+        edited={edited}
+        onEditedOk={() => setAcknowledged(history.length)}
+        failed={controller.failed}
+        tooLarge={controller.tooLarge}
+      />
 
       <div className="assign-sticky">
         <div
@@ -299,9 +336,7 @@ function AssignScreen(props: {
 
       <div className="assign-bar">
         <span className="assign-bar__left" data-testid="assign-left">
-          {unassignedCount === 0
-            ? s.progress(lines.length, lines.length)
-            : `${s.progress(lines.length - unassignedCount, lines.length)}. ${t.expenses.common.toGo(String(unassignedCount))}`}
+          {progressText(lines.length, unassignedCount)}
         </span>
         <button
           type="button"
