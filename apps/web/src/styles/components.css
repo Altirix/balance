@@ -413,27 +413,62 @@ a.app-brand:hover {
   font-size: var(--text-sm);
 }
 
-/* More screen */
-.more__group {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
+/* More screen (board More): the group card, then eyebrow sections of rows. */
+.more-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* 16px under the pill, as drawn; the main column already starts 24px down. */
+  margin-top: calc(var(--space-4) - var(--space-5));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
-.more__group-name {
-  margin: 0 0 var(--space-4);
-  color: var(--color-text-muted);
+.more-group__avatars {
+  display: flex;
+  flex: none;
+}
+
+.more-group__ring {
+  margin-right: -8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.member-avatar.more-group__avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8125rem;
+}
+
+.more-group__text {
+  min-width: 0;
+  margin-left: var(--space-2);
+}
+
+.more-group__name {
+  margin: 0;
   font-family: var(--font-mono);
+  font-weight: 500;
   overflow-wrap: break-word;
 }
 
+.more-group__line {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
 .more__section {
-  margin: 0 0 var(--space-5);
+  margin: 0;
 }
 
 /* Section labels are eyebrows: Maple Mono 12, caps, wide tracking. */
 .more__heading {
-  margin: 0 0 var(--space-1);
+  margin: 0;
+  padding: 20px 0 var(--space-1);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -442,27 +477,20 @@ a.app-brand:hover {
   text-transform: uppercase;
 }
 
-/* Rows with rules between them, no box. */
 .more__list {
-  list-style: none;
-  margin: 0;
+  margin: 0 calc(-1 * var(--space-2));
   padding: 0;
-}
-
-.more__list li + li {
-  border-top: 1px solid var(--color-border);
+  list-style: none;
 }
 
 .more__row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
-  margin-inline: calc(-1 * var(--space-2));
-  padding: var(--space-2);
-  border-radius: var(--radius-row);
+  min-height: 54px;
+  padding: 0 var(--space-2);
+  border-radius: 14px;
   color: var(--color-text);
-  font-weight: 500;
   text-decoration: none;
 }
 
@@ -471,28 +499,37 @@ a.app-brand:hover {
   color: var(--color-text);
 }
 
-.more__row-label {
+.more__row-text {
   flex: 1;
   min-width: 0;
+  padding: var(--space-2) 0;
+}
+
+.more__row-label {
+  display: block;
   overflow-wrap: break-word;
 }
 
-/* The icon sits in a round sunken tile. */
+.more__row-sub {
+  display: block;
+  margin-top: 1px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
 .more__row-icon {
-  box-sizing: content-box;
   width: 19px;
   height: 19px;
-  padding: 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-sunken);
-  color: var(--color-text);
+  margin-inline: 2.5px;
+  color: var(--color-accent-text);
   stroke-width: 1.8;
 }
 
 .more__row-chevron {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   color: var(--color-text-muted);
+  stroke-width: 2.2;
 }
 
 /* Loading skeleton: grey rows that pulse. Still when the member asks for less motion. */

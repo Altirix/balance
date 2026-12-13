@@ -456,20 +456,23 @@
         },
         {
           "role": "link",
+          "name": "/^Recurring expenses/",
+          "drift": "The board says 'Recurring expenses'; the app says 'Recurring bills'."
+        },
+        {
+          "role": "link",
           "name": "Export and import"
         },
         {
           "role": "link",
-          "name": "Import from another app"
+          "name": "/^Import from another app Splitwise or Settle Up CSV$/"
         },
         {
           "role": "link",
-          "name": "Settings and privacy"
+          "name": "/^Settings and privacy Theme, this device$/"
         },
         {
-          "role": "link",
-          "name": "Recurring expenses",
-          "drift": "The board says 'Recurring expenses'; the app says 'Recurring bills'."
+          "text": "/^\\d+ members · [A-Z]{3} · you are /"
         }
       ]
     },

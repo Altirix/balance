@@ -1,9 +1,13 @@
 import type { ComponentType } from 'react';
-import { useAccountsAvailable } from '../features/instance';
-import { useGroupSession } from '../group/session';
+import { useExpenseScreenContext } from '../features/expenses/state';
+import { billSchedule, liveBills } from '../features/recurring';
+import { dateInZone } from '../group/events';
+import { activeMembers } from '../group/local';
+import type { ProjectionState } from '@balance/core';
 import { t } from '../i18n';
 import { PageHeader } from '../components/PageHeader';
 import { ChildLink } from '../components/ChildLink';
+import { MemberAvatar } from '../components/MemberAvatar';
 import {
   BookmarkIcon,
   ChevronRightIcon,
@@ -19,67 +23,86 @@ import {
 interface Row {
   to: string;
   label: string;
+  /** A second line under the label, when the board draws one. */
+  sub?: string;
   Icon: ComponentType<{ className?: string }>;
 }
 
 const m = t.screens.more;
 
-const SECTIONS: { id: string; heading: string; rows: Row[] }[] = [
-  {
-    id: 'group',
-    heading: m.groupHeading,
-    rows: [
-      { to: '/more/members', label: m.members, Icon: UsersIcon },
-      { to: '/more/categories', label: t.categories.moreLink, Icon: TagIcon },
-      { to: '/more/presets', label: t.presets.title, Icon: BookmarkIcon },
-      { to: '/more/recurring', label: t.recurring.title, Icon: RepeatIcon },
-    ],
-  },
-  {
-    id: 'data',
-    heading: m.dataHeading,
-    rows: [
-      { to: '/more/export', label: m.exportImport, Icon: DownloadIcon },
-      { to: '/more/import', label: m.importOther, Icon: UploadIcon },
-    ],
-  },
-  {
-    id: 'settings',
-    heading: m.settingsHeading,
-    rows: [{ to: '/more/settings', label: m.settings, Icon: ShieldIcon }],
-  },
-];
+/** How many avatars the group card stacks (board More draws four). */
+const CARD_AVATARS = 4;
 
-/** The account row (D52), shown only when the server offers accounts. */
-const ACCOUNT_ROW: Row = { to: '/account', label: t.account.moreLink, Icon: KeyIcon };
+/** "2 active", "2 active · 1 paused" or "None yet" (gap answer 40): ended bills do not count. */
+function recurringLine(state: ProjectionState, today: string): string {
+  let active = 0;
+  let paused = 0;
+  for (const bill of liveBills(state)) {
+    const status = billSchedule(state, bill, today).status;
+    if (status === 'active') active += 1;
+    else if (status === 'paused') paused += 1;
+  }
+  if (active === 0 && paused === 0) return m.recurringNone;
+  return paused === 0 ? m.recurringActive(active) : m.recurringPaused(active, paused);
+}
 
-/** The More tab: the group name, then grouped rows. The whole row is the link. */
+function sections(recurring: string | undefined): { id: string; heading: string; rows: Row[] }[] {
+  return [
+    {
+      id: 'group',
+      heading: m.groupHeading,
+      rows: [
+        { to: '/more/members', label: m.members, Icon: UsersIcon },
+        { to: '/more/categories', label: t.categories.moreLink, Icon: TagIcon },
+        { to: '/more/presets', label: t.presets.title, Icon: BookmarkIcon },
+        { to: '/more/recurring', label: t.recurring.title, sub: recurring, Icon: RepeatIcon },
+      ],
+    },
+    {
+      id: 'data',
+      heading: m.dataHeading,
+      rows: [
+        { to: '/more/export', label: m.exportImport, Icon: DownloadIcon },
+        { to: '/more/import', label: m.importOther, sub: m.importOtherSub, Icon: UploadIcon },
+      ],
+    },
+    {
+      id: 'settings',
+      heading: m.settingsHeading,
+      rows: [{ to: '/more/settings', label: m.settings, sub: m.settingsSub, Icon: ShieldIcon }],
+    },
+  ];
+}
+
+/**
+ * The More tab (board More): a card with the group's people, then grouped rows. The whole row is
+ * the link. "Your account" joins Settings once member accounts ship (gap answer 39).
+ */
 export function More() {
-  const session = useGroupSession();
-  const groupName =
-    session.status === 'ready' || session.status === 'no-member' ? session.group.name : null;
-  const accounts = useAccountsAvailable();
-  const sections = accounts
-    ? SECTIONS.map((s) => (s.id === 'settings' ? { ...s, rows: [ACCOUNT_ROW, ...s.rows] } : s))
-    : SECTIONS;
+  const ctx = useExpenseScreenContext();
+  const today = ctx ? dateInZone(ctx.timeZone) : null;
+  const recurring = ctx && today ? recurringLine(ctx.state, today) : undefined;
 
   return (
-    <section aria-labelledby="screen-title">
+    <section aria-labelledby="screen-title" className="more">
       <PageHeader title={m.title} />
-      {groupName === null ? null : <p className="more__group-name">{groupName}</p>}
-      {sections.map((section) => (
+      {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
+      {sections(recurring).map((section) => (
         <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>
           <h2 id={`more-${section.id}`} className="more__heading">
             {section.heading}
           </h2>
           <ul className="more__list">
-            {section.rows.map(({ to, label, Icon }) => (
+            {section.rows.map(({ to, label, sub, Icon }) => (
               <li key={to}>
                 {/* Back on each of these returns to More, also where its fixed parent is
                     another screen (Export and the import live under Settings). */}
                 <ChildLink to={to} className="more__row">
                   <Icon className="icon more__row-icon" />
-                  <span className="more__row-label">{label}</span>
+                  <span className="more__row-text">
+                    <span className="more__row-label">{label}</span>
+                    {sub === undefined ? null : <span className="more__row-sub">{sub}</span>}
+                  </span>
                   <ChevronRightIcon className="icon more__row-chevron" />
                 </ChildLink>
               </li>
@@ -88,5 +111,34 @@ export function More() {
         </section>
       ))}
     </section>
+  );
+}
+
+interface GroupCardProps {
+  state: ProjectionState;
+  memberId: string;
+  today: string;
+}
+
+/** The group: stacked avatars, its name, and "4 members · EUR · you are Marta". */
+function GroupCard({ state, memberId, today }: GroupCardProps) {
+  const members = activeMembers(state, today);
+  const me = state.members[memberId]?.data.name ?? '';
+  return (
+    <div className="more-group">
+      <div className="more-group__avatars" aria-hidden="true">
+        {members.slice(0, CARD_AVATARS).map((member) => (
+          <span key={member.id} className="more-group__ring">
+            <MemberAvatar name={member.name} index={member.tone} className="more-group__avatar" />
+          </span>
+        ))}
+      </div>
+      <div className="more-group__text">
+        <p className="more-group__name">{state.group?.data.name}</p>
+        <p className="more-group__line">
+          {m.groupLine(members.length, state.group?.data.base_currency ?? '', me)}
+        </p>
+      </div>
+    </div>
   );
 }

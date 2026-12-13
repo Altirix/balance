@@ -145,6 +145,8 @@
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
+  /* Body text: Inter 400 15 (board Tokens). */
+  --text-body: 0.9375rem;
   --text-lg: 1.25rem;
   --text-xl: 1.625rem;
   /* The landing headline only. */

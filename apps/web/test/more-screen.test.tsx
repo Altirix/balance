@@ -41,11 +41,19 @@ describe('More screen', () => {
       [m.settings, '/more/settings'],
     ];
     for (const [name, href] of expected) {
-      const link = screen.getByRole('link', { name });
+      // The accessible name is the label, then the row's second line where it has one.
+      const link = screen.getByRole('link', { name: new RegExp(`^${name}`) });
       expect(link).toHaveAttribute('href', href);
       expect(link.querySelectorAll('svg')).toHaveLength(2);
     }
     expect(screen.queryByText(en.screens.placeholder)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Recurring bills/ })).toHaveTextContent(
+      m.recurringNone,
+    );
+    expect(screen.getByRole('link', { name: /^Settings and privacy/ })).toHaveTextContent(
+      m.settingsSub,
+    );
+    expect(screen.getByText(m.groupLine(3, 'GBP', 'Ana'))).toBeVisible();
   });
 
   it('keeps the sync pill out of entry screens', async () => {

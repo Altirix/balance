@@ -158,8 +158,7 @@ export function AlertCircleIcon({ className }: IconProps) {
 export function UsersIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .6 3.2 2.3 3.5 5.2" />
+      <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
     </Icon>
   );
 }
@@ -168,8 +167,7 @@ export function UsersIcon({ className }: IconProps) {
 export function TagIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M3 12V4h8l10 10-8 8z" />
-      <path d="M7.5 8h.01" />
+      <path d="M3 12V3h9l9 9-9 9zM7.5 7.5h.01" />
     </Icon>
   );
 }
@@ -187,7 +185,7 @@ export function BookmarkIcon({ className }: IconProps) {
 export function RepeatIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3" />
+      <path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" />
     </Icon>
   );
 }
@@ -196,7 +194,7 @@ export function RepeatIcon({ className }: IconProps) {
 export function DownloadIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M12 3v12M7 10l5 5 5-5M4 20h16" />
+      <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
     </Icon>
   );
 }
@@ -205,7 +203,7 @@ export function DownloadIcon({ className }: IconProps) {
 export function UploadIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+      <path d="M12 21V9M7 14l5-5 5 5M4 3h16" />
     </Icon>
   );
 }
@@ -214,7 +212,7 @@ export function UploadIcon({ className }: IconProps) {
 export function ShieldIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M12 3 4.5 6v6c0 4.5 3 7.5 7.5 9 4.5-1.5 7.5-4.5 7.5-9V6z" />
+      <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
     </Icon>
   );
 }

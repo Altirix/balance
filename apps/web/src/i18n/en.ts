@@ -176,6 +176,13 @@ export const en = {
       settingsHeading: 'Settings',
       exportImport: 'Export and import',
       importOther: 'Import from another app',
+      importOtherSub: 'Splitwise or Settle Up CSV',
+      settingsSub: 'Theme, this device',
+      recurringActive: (active: number) => `${active} active`,
+      recurringPaused: (active: number, paused: number) => `${active} active · ${paused} paused`,
+      recurringNone: 'None yet',
+      groupLine: (members: number, currency: string, me: string) =>
+        `${members === 1 ? '1 member' : `${members} members`} · ${currency} · you are ${me}`,
     },
     members: { title: 'Members' },
     settings: {
