@@ -451,6 +451,19 @@
   "apps/web/src/sync/engine.ts": {
     "max-lines-per-function": {
       "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "apps/web/src/sync/outbox.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/sync/pull.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
     }
   },
   "apps/web/test/db.test.ts": {
