@@ -331,7 +331,7 @@ Stryker changes the money logic of `packages/core` one small edit at a time. The
 | `recurrence-suggest` | recurrence, suggest |
 | `projection` | projection |
 
-Run one shard on your machine. It takes from 10 to 40 minutes:
+Run one shard on your machine. It takes from 20 minutes to 2 hours on 4 cores:
 
 ```bash
 STRYKER_SHARD=split-balance pnpm mutation
