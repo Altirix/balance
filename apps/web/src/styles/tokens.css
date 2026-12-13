@@ -93,6 +93,19 @@
   --color-heat-ink-3: #1d1830;
   --color-heat-ink-4: #ffffff;
 
+  /* The dashed outline of an "add" tile (I'm not listed). */
+  --color-border-dashed: #c9c5bd;
+
+  /* Member avatars: four tones, given out in join order (boards Join, More, Activity). */
+  --color-avatar-0-bg: #ece7f6;
+  --color-avatar-0-text: #5d4c91;
+  --color-avatar-1-bg: #e7f1ea;
+  --color-avatar-1-text: #2e7a4d;
+  --color-avatar-2-bg: #f0eee9;
+  --color-avatar-2-text: #4a4852;
+  --color-avatar-3-bg: #f5f3f9;
+  --color-avatar-3-text: #55467f;
+
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -198,4 +211,13 @@
   --color-heat-ink-2: #ece9f2;
   --color-heat-ink-3: #ffffff;
   --color-heat-ink-4: #141317;
+  --color-border-dashed: #4a4852;
+  --color-avatar-0-bg: #2d2838;
+  --color-avatar-0-text: #d3c9f1;
+  --color-avatar-1-bg: #1c2a22;
+  --color-avatar-1-text: #6fc795;
+  --color-avatar-2-bg: #27252d;
+  --color-avatar-2-text: #c4c2cb;
+  --color-avatar-3-bg: #221f2b;
+  --color-avatar-3-text: #d3c9f1;
 }

@@ -913,3 +913,34 @@ details[open] > summary::after {
   flex: 1;
   border-top: 1px dashed var(--color-border-strong);
 }
+
+/* Member avatar (components/MemberAvatar.tsx): the initial on one of four tones. */
+.member-avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-avatar-0-bg);
+  color: var(--color-avatar-0-text);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.member-avatar[data-tone='1'] {
+  background: var(--color-avatar-1-bg);
+  color: var(--color-avatar-1-text);
+}
+
+.member-avatar[data-tone='2'] {
+  background: var(--color-avatar-2-bg);
+  color: var(--color-avatar-2-text);
+}
+
+.member-avatar[data-tone='3'] {
+  background: var(--color-avatar-3-bg);
+  color: var(--color-avatar-3-text);
+}

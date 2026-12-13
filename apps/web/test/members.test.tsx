@@ -332,9 +332,32 @@ describe('Who are you with a big group', () => {
     const list = screen.getByRole('list', { name: w.listLabel });
     expect(within(list).getAllByRole('listitem')).toHaveLength(14);
     expect(list).not.toHaveTextContent('>');
-    expect(list.querySelector('svg.member-button__chevron')).not.toBeNull();
+    expect(list.querySelector('svg.who-row__chevron')).not.toBeNull();
     await userEvent.type(filter, 'member07');
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('with no match, offers to add the typed name and opens the card filled in', async () => {
+    await seedBalancesGroup({ names });
+    renderWho();
+    const filter = await screen.findByLabelText(w.filterLabel);
+    await userEvent.type(filter, 'rui');
+    expect(screen.getByText(w.filterNone('rui'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: w.addNamedLabel('Rui') }));
+    expect(screen.getByLabelText(w.nameLabel)).toHaveValue('Rui');
+  });
+
+  it('from Settings: marks this device, says who you are, and goes back to Settings', async () => {
+    await seedBalancesGroup({ names: names.slice(0, 3) });
+    renderWho();
+    const list = await screen.findByRole('list', { name: w.listLabel });
+    expect(screen.getByText(w.changeEyebrow)).toBeVisible();
+    expect(screen.getByText(w.footChange)).toBeVisible();
+    expect(within(list).getAllByText(w.thisDevice)).toHaveLength(1);
+    expect(screen.getByRole('link', { name: w.backToSettings })).toHaveAttribute(
+      'href',
+      '/more/settings',
+    );
   });
 
   it('has no filter for a small group', async () => {

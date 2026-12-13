@@ -17,6 +17,7 @@ import { rates } from './en.rates';
 import { receipt } from './en.receipt';
 import { pictures } from './en.receipt-pictures';
 import { landing } from './en.landing';
+import { whoAreYou } from './en.who';
 import { member } from './en.member';
 import { recurring } from './en.recurring';
 import { refunds } from './en.refunds';
@@ -159,29 +160,7 @@ export const en = {
       retry: 'Try again',
       home: 'Go to start',
     },
-    whoAreYou: {
-      title: 'Who are you?',
-      opened: (group: string) => `You opened the group ${group}`,
-      hint: 'Tap your name. This device remembers it.',
-      memberSince: (date: string) => `Member since ${date}`,
-      lockedHint: 'Linked to an account. Sign in to use it.',
-      memberLocked: (name: string) => `${name}, linked to an account`,
-      memberLabel: (name: string, date: string) => `${name}, member since ${date}`,
-      listLabel: 'Members',
-      filterLabel: 'Find your name',
-      filterPlaceholder: 'Type a name',
-      filterNone: 'No member has this name.',
-      notListed: 'I am not listed. Add me',
-      nameLabel: 'Your name',
-      nameHint: 'Your join date is today.',
-      add: 'Add me',
-      cancel: 'Cancel',
-      errorName: (max: number) => `Enter your name. Use 1 to ${max} characters.`,
-      errorNameChars: 'Your name has a hidden or special character. Remove it and try again.',
-      errorFailed: 'Could not save your choice on this device. Try again.',
-      onlyDevice: 'Only this device stores your choice.',
-      changeInSettings: 'You can change it in Settings.',
-    },
+    whoAreYou,
     groupHome: { title: 'Balances' },
     addExpense: { title: 'Add expense' },
     settleUp: { title: 'Settle up' },

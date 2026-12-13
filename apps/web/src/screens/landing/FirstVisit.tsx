@@ -21,7 +21,8 @@ interface FirstVisitProps {
 
 /**
  * The first visit: boards Landing (phone), LandingDesktop and, on a server where only the operator
- * makes groups, LandingClosed (no tile, no demo, the invite card in place of the actions).
+ * makes groups, LandingClosed (no tile, the invite card in place of the actions). The demo stays
+ * on a closed server too (D36), under the card.
  */
 export function FirstVisit({ closed, demo, wide }: FirstVisitProps) {
   if (wide) {
@@ -38,7 +39,7 @@ export function FirstVisit({ closed, demo, wide }: FirstVisitProps) {
         </div>
         <aside className="landing-first__aside">
           <HowItWorks />
-          {demo && !closed ? <Example /> : null}
+          {demo ? <Example /> : null}
         </aside>
       </div>
     );
@@ -51,7 +52,7 @@ export function FirstVisit({ closed, demo, wide }: FirstVisitProps) {
       <Points />
       <div className="landing-first__actions">
         <Create closed={closed} />
-        {demo && !closed ? <TryDemo withHint /> : null}
+        {demo ? <TryDemo withHint /> : null}
       </div>
     </div>
   );

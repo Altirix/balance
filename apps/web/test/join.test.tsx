@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ClientEvent, MAX_MEMBER_NAME_LENGTH } from '@balance/schema';
+import { ClientEvent } from '@balance/schema';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
@@ -78,7 +78,7 @@ describe('join by link', () => {
       s.memberLabel('Chloe', since),
     ]);
     expect(within(list).getAllByText(s.memberSince(since))).toHaveLength(3);
-    expect(screen.getByText(s.onlyDevice)).toBeVisible();
+    expect(screen.getByText(s.foot)).toBeVisible();
 
     // Token went out only as a Bearer header, never in a URL.
     for (const [url, init] of fetchMock.mock.calls as unknown as [string, RequestInit][]) {
@@ -129,7 +129,9 @@ describe('join by link', () => {
     await openLink();
     const user = userEvent.setup();
     renderAt('/g');
-    await user.click(await screen.findByRole('button', { name: s.notListed }));
+    await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
+    // The card opens in place with the name field focused.
+    expect(screen.getByLabelText(s.nameLabel)).toHaveFocus();
     await user.type(screen.getByLabelText(s.nameLabel), '  Dan ');
     await user.click(screen.getByRole('button', { name: s.add }));
 
@@ -167,15 +169,33 @@ describe('join by link', () => {
     expect(Object.keys(state.members)).toHaveLength(4);
   });
 
-  it('rejects an empty name when adding yourself', async () => {
+  it('keeps Add me off for an empty name, without an error', async () => {
     mockServer();
     await openLink();
     const user = userEvent.setup();
     renderAt('/g');
-    await user.click(await screen.findByRole('button', { name: s.notListed }));
-    await user.click(screen.getByRole('button', { name: s.add }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(s.errorName(MAX_MEMBER_NAME_LENGTH));
+    await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
+    expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
+    await user.type(screen.getByLabelText(s.nameLabel), '   ');
+    expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: s.cancel }));
+    expect(screen.getByRole('button', { name: s.notListedLabel })).toBeVisible();
     expect(await getDb().outbox.count()).toBe(0);
+  });
+
+  it('says a name is taken, ignoring case and accents, and keeps Add me off', async () => {
+    mockServer();
+    await openLink();
+    const user = userEvent.setup();
+    renderAt('/g');
+    await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
+    await user.type(screen.getByLabelText(s.nameLabel), 'ána');
+    expect(screen.getByRole('alert')).toHaveTextContent(s.nameTaken('Ana', 'an Ana'));
+    expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
+    await user.type(screen.getByLabelText(s.nameLabel), ' S');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: s.add })).toBeEnabled();
   });
 });
 

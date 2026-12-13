@@ -483,6 +483,7 @@
       "elements": [
         {
           "role": "heading",
+          "level": 1,
           "name": "Who are you?"
         },
         {
@@ -490,11 +491,49 @@
           "name": "/, member since/"
         },
         {
-          "role": "searchbox",
-          "name": "Find your name",
-          "drift": "The board has a name search above the members."
+          "role": "button",
+          "name": "I am not listed. Add me to the group"
+        },
+        {
+          "text": "Only this device stores your choice. You can change it in Settings."
         }
       ]
+    },
+    {
+      "id": "who-are-you-add-me",
+      "route": "/who",
+      "state": "adding yourself",
+      "boards": {
+        "light": "JoinAddMe",
+        "dark": "JoinAddMeDark"
+      }
+    },
+    {
+      "id": "who-are-you-name-taken",
+      "route": "/who",
+      "state": "the typed name is taken",
+      "boards": {
+        "light": "JoinAddMeError",
+        "dark": "JoinAddMeErrorDark"
+      }
+    },
+    {
+      "id": "who-are-you-no-match",
+      "route": "/who",
+      "state": "search found no one (more than 12 members)",
+      "boards": {
+        "light": "JoinNoMatch",
+        "dark": "JoinNoMatchDark"
+      }
+    },
+    {
+      "id": "who-are-you-from-settings",
+      "route": "/who",
+      "state": "opened from Settings to switch",
+      "boards": {
+        "light": "JoinFromSettings",
+        "dark": "JoinFromSettingsDark"
+      }
     },
     {
       "id": "create-group",

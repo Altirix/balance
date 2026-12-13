@@ -17,3 +17,8 @@ export function nameProblem(raw: string, max: number): NameProblem | null {
   if (hasForbiddenChars(text, false)) return 'chars';
   return null;
 }
+
+/** A name with case, accents and outer spaces ignored, to find a name that is already taken. */
+export function nameKey(name: string): string {
+  return normalizeLabel(name).normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+}

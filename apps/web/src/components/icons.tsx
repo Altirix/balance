@@ -273,3 +273,12 @@ export function SunIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+/** Search: a magnifier (the name search on "Who are you?"). */
+export function SearchIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
+    </Icon>
+  );
+}
