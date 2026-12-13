@@ -233,6 +233,130 @@ export async function runUploadQueue(groupId: string, deps: QueueDeps = {}): Pro
   }
 }
 
+/** The queued photos of a group, oldest first. */
+async function queuedRows(db: BalanceDb, groupId: string): Promise<PhotoRow[]> {
+  const rows: PhotoRow[] = [];
+  await db.attachments
+    .where('group_id')
+    .equals(groupId)
+    .each((r) => {
+      const row = asPhotoRow(r);
+      if (row?.state === 'queued') rows.push(row);
+    });
+  return rows.sort((a, b) => a.data.created_at - b.data.created_at);
+}
+
+/** One run of the queue: what every photo needs, and what the run found so far. */
+interface Run {
+  db: BalanceDb;
+  groupId: string;
+  auth: GroupAuth;
+  upload: NonNullable<QueueDeps['upload']>;
+  now: () => number;
+  random: () => number;
+  result: QueueResult;
+  state: Awaited<ReturnType<typeof loadState>>;
+  deviceId: string;
+  /** The soonest retry, for the timer. */
+  nextDelay: number | null;
+}
+
+function later(run: Run, delay: number): void {
+  run.nextDelay = run.nextDelay === null ? delay : Math.min(run.nextDelay, delay);
+}
+
+/** What to do after a failed upload: try again later (and stop the run), or give the photo up. */
+type Retry =
+  | { kind: 'back'; stop: QueueResult['stopped']; delay: number | null }
+  | { kind: 'fail'; failure: NonNullable<ReturnType<typeof failureOf>> };
+
+function retryOf(error: ApiError, attempts: number, random: () => number): Retry {
+  const back = (stop: QueueResult['stopped'], delay: number | null): Retry => ({
+    kind: 'back',
+    stop,
+    delay,
+  });
+  if (error.kind === 'network' || error.kind === 'response') {
+    return back('network', backoffDelay(attempts, random));
+  }
+  if (error.status === 401 || error.status === 403) return back('access', null);
+  if (error.status === 429) {
+    const hint = Math.min((error.retryAfterSeconds ?? 0) * 1000, RETRY_AFTER_MAX_MS);
+    return back('rate', Math.max(hint, backoffDelay(attempts, random)));
+  }
+  if (error.status === 413 && error.code === INSTANCE_FULL_CODE) {
+    return back('full', INSTANCE_FULL_RETRY_MS);
+  }
+  if (error.status >= 500) return back('server', backoffDelay(attempts, random));
+  const failure = failureOf(error);
+  // An answer we do not know (for example 404 from a proxy). Treat it as a server problem.
+  if (failure === null) return back('server', backoffDelay(attempts, random));
+  return { kind: 'fail', failure };
+}
+
+/** A failed upload: the photo is given up, or waits for a retry and stops the run. */
+async function afterUploadError(
+  run: Run,
+  row: PhotoRow,
+  attempts: number,
+  error: ApiError,
+): Promise<'next' | 'stop'> {
+  const retry = retryOf(error, attempts, run.random);
+  if (retry.kind === 'fail') {
+    await update(run.db, row.id, 'failed', { failure: retry.failure, attempts, retry_at: null });
+    run.result.failed += 1;
+    return 'next';
+  }
+  await update(run.db, row.id, 'queued', {
+    attempts,
+    retry_at: retry.delay === null ? null : run.now() + retry.delay,
+    notice: retry.stop === 'full' ? 'instance_full' : null,
+  });
+  run.result.stopped = retry.stop;
+  if (retry.delay !== null) later(run, retry.delay);
+  return 'stop';
+}
+
+/**
+ * Uploads one photo and queues its event. A photo whose owner is not in the projection yet, or
+ * whose retry time has not come, waits. Returns `stop` when the same cause would hit the next
+ * photos too: they stay queued.
+ */
+async function sendRow(run: Run, row: PhotoRow): Promise<'next' | 'stop'> {
+  const { db, result } = run;
+  // The event needs its expense or settlement in the projection. Until then the photo waits.
+  const owner = row.data.owner_type === 'expense' ? run.state.expenses : run.state.settlements;
+  const ownerRecord = owner[row.owner_id];
+  if (ownerRecord === undefined || ownerRecord.deleted) return 'next';
+  if (row.data.retry_at !== null && row.data.retry_at > run.now()) {
+    later(run, row.data.retry_at - run.now());
+    return 'next';
+  }
+  const file = await db.blobs.get(row.id);
+  if (file === undefined) {
+    await update(db, row.id, 'failed', { failure: 'missing_file' }, 'queued');
+    result.failed += 1;
+    return 'next';
+  }
+  const attempts = row.data.attempts + 1;
+  await update(db, row.id, 'uploading', { attempts }, 'queued');
+  try {
+    await run.upload({
+      groupId: run.groupId,
+      attachmentId: row.id,
+      auth: run.auth,
+      blob: file.blob,
+      mime: row.data.mime,
+      sha256: row.data.sha256,
+    });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return afterUploadError(run, row, attempts, error);
+  }
+  if (await release(db, row, run.deviceId)) result.uploaded += 1;
+  return 'next';
+}
+
 async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<QueueResult> {
   const upload = deps.upload ?? uploadAttachment;
   const now = deps.now ?? (() => Date.now());
@@ -254,15 +378,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
     .and((r) => r.state === 'uploading')
     .modify({ state: 'queued' });
 
-  const rows: PhotoRow[] = [];
-  await db.attachments
-    .where('group_id')
-    .equals(groupId)
-    .each((r) => {
-      const row = asPhotoRow(r);
-      if (row?.state === 'queued') rows.push(row);
-    });
-  rows.sort((a, b) => a.data.created_at - b.data.created_at);
+  const rows = await queuedRows(db, groupId);
   if (rows.length === 0) return result;
   // With no connection, no attempt and no timer: a photo never reads `uploading` while offline,
   // so a reload or a closed tab cannot leave it there. The sync engine runs the queue again after
@@ -273,81 +389,20 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
     return result;
   }
 
-  const state = await loadState(groupId, db);
-  const deviceId = await getDeviceId(db);
-  let nextDelay: number | null = null;
-  const later = (delay: number) => {
-    nextDelay = nextDelay === null ? delay : Math.min(nextDelay, delay);
+  const run: Run = {
+    db,
+    groupId,
+    auth,
+    upload,
+    now,
+    random,
+    result,
+    state: await loadState(groupId, db),
+    deviceId: await getDeviceId(db),
+    nextDelay: null,
   };
-
   for (const row of rows) {
-    // The event needs its expense or settlement in the projection. Until then the photo waits.
-    const owner = row.data.owner_type === 'expense' ? state.expenses : state.settlements;
-    const ownerRecord = owner[row.owner_id];
-    if (ownerRecord === undefined || ownerRecord.deleted) {
-      result.waiting += 1;
-      continue;
-    }
-    if (row.data.retry_at !== null && row.data.retry_at > now()) {
-      result.waiting += 1;
-      later(row.data.retry_at - now());
-      continue;
-    }
-    const file = await db.blobs.get(row.id);
-    if (file === undefined) {
-      await update(db, row.id, 'failed', { failure: 'missing_file' }, 'queued');
-      result.failed += 1;
-      continue;
-    }
-    await update(db, row.id, 'uploading', { attempts: row.data.attempts + 1 }, 'queued');
-    try {
-      await upload({
-        groupId,
-        attachmentId: row.id,
-        auth,
-        blob: file.blob,
-        mime: row.data.mime,
-        sha256: row.data.sha256,
-      });
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      const attempts = row.data.attempts + 1;
-      const back = async (stop: QueueResult['stopped'], delay: number | null) => {
-        await update(db, row.id, 'queued', {
-          attempts,
-          retry_at: delay === null ? null : now() + delay,
-          notice: stop === 'full' ? 'instance_full' : null,
-        });
-        result.waiting += 1;
-        result.stopped = stop;
-        if (delay !== null) later(delay);
-      };
-      if (error.kind === 'network' || error.kind === 'response') {
-        await back('network', backoffDelay(attempts, random));
-      } else if (error.status === 401 || error.status === 403) {
-        await back('access', null);
-      } else if (error.status === 429) {
-        const hint = Math.min((error.retryAfterSeconds ?? 0) * 1000, RETRY_AFTER_MAX_MS);
-        await back('rate', Math.max(hint, backoffDelay(attempts, random)));
-      } else if (error.status === 413 && error.code === INSTANCE_FULL_CODE) {
-        await back('full', INSTANCE_FULL_RETRY_MS);
-      } else if (error.status >= 500) {
-        await back('server', backoffDelay(attempts, random));
-      } else {
-        const failure = failureOf(error);
-        if (failure === null) {
-          // An answer we do not know (for example 404 from a proxy). Treat it as a server problem.
-          await back('server', backoffDelay(attempts, random));
-        } else {
-          await update(db, row.id, 'failed', { failure, attempts, retry_at: null });
-          result.failed += 1;
-          continue;
-        }
-      }
-      // The same cause hits the next photos too. Stop and leave them queued.
-      break;
-    }
-    if (await release(db, row, deviceId)) result.uploaded += 1;
+    if ((await sendRow(run, row)) === 'stop') break;
   }
 
   result.waiting = rows.length - result.uploaded - result.failed;
@@ -355,7 +410,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
     setPendingCount(await db.outbox.where('state').anyOf('pending', 'sending', 'error').count());
     await enforceCacheBound(db, { now: now() });
   }
-  if (nextDelay !== null) schedule(groupId, nextDelay);
+  if (run.nextDelay !== null) schedule(groupId, run.nextDelay);
   return result;
 }
 

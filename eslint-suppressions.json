@@ -189,11 +189,6 @@
       "count": 3
     }
   },
-  "apps/web/src/features/attachments/queue.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/expenses/money-input.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
