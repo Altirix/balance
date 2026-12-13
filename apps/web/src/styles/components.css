@@ -861,8 +861,8 @@ details[open] > summary::after {
   transform: rotate(-135deg);
 }
 
-/* Full-screen sheets (Add expense, Edit expense, Settle up): no tab bar. The footer with the
-   main action sits at the bottom edge, so the content needs only room for it. */
-.app-shell--sheet .app-main {
-  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+/* Full-screen sheets (Add expense, Edit expense, Settle up): no tab bar. With no room kept for
+   it, every sticky footer (form actions, split bar, receipt bar) sits at the bottom edge. */
+.app-shell--sheet {
+  --size-nav-space: 0px;
 }
