@@ -53,38 +53,19 @@ export function RateSection(props: RateSectionProps) {
   const invalid = rate.status === 'manual-invalid' ? rateErrorMessage(rate.code) : null;
   const missing = needsManual && props.attempted ? r.needsManual : null;
   const fieldError = invalid ?? missing;
-  const converted =
-    rate.status === 'ready' && props.total !== null
-      ? baseTotalOf(props.total, rate.rate, currency, baseCurrency)
-      : null;
 
   return (
     <section className="card rate-card" aria-labelledby={`${props.id}-title`} id={props.id}>
       <h2 id={`${props.id}-title`} className="card__title">
         {r.title}
       </h2>
-      <div aria-live="polite" className="rate-card">
-        {rate.status === 'loading' ? <p className="field__hint">{r.loading}</p> : null}
-        {rate.status === 'ready' ? (
-          <>
-            <p className="rate-card__line">{rateLine(rate, currency, baseCurrency, props.today)}</p>
-            {rate.source === 'provisional' ? (
-              <p className="rate-card__provisional">
-                <ClockIcon /> <span>{r.provisionalNote}</span>
-              </p>
-            ) : null}
-          </>
-        ) : null}
-        {needsManual ? <p className="field__hint">{r.needsManual}</p> : null}
-        {converted?.ok === true ? (
-          <p className="rate-card__converted">
-            {r.converted(formatAmount(converted.amount, baseCurrency))}
-          </p>
-        ) : null}
-        {converted?.ok === false ? (
-          <p className="field__error">{rateErrorMessage(converted.code)}</p>
-        ) : null}
-      </div>
+      <RateStatus
+        rate={rate}
+        currency={currency}
+        baseCurrency={baseCurrency}
+        today={props.today}
+        total={props.total}
+      />
 
       {fieldOpen ? (
         <MoneyField
@@ -116,5 +97,46 @@ export function RateSection(props: RateSectionProps) {
         </button>
       )}
     </section>
+  );
+}
+
+interface RateStatusProps {
+  rate: DraftRate;
+  currency: string;
+  baseCurrency: string;
+  today: string;
+  total: number | null;
+}
+
+/** The rate line, provisional note, "enter a rate" hint, and the converted total, read politely. */
+function RateStatus({ rate, currency, baseCurrency, today, total }: RateStatusProps) {
+  const r = t.currency.rate;
+  const converted =
+    rate.status === 'ready' && total !== null
+      ? baseTotalOf(total, rate.rate, currency, baseCurrency)
+      : null;
+  return (
+    <div aria-live="polite" className="rate-card">
+      {rate.status === 'loading' ? <p className="field__hint">{r.loading}</p> : null}
+      {rate.status === 'ready' ? (
+        <>
+          <p className="rate-card__line">{rateLine(rate, currency, baseCurrency, today)}</p>
+          {rate.source === 'provisional' ? (
+            <p className="rate-card__provisional">
+              <ClockIcon /> <span>{r.provisionalNote}</span>
+            </p>
+          ) : null}
+        </>
+      ) : null}
+      {rate.status === 'needs-manual' ? <p className="field__hint">{r.needsManual}</p> : null}
+      {converted?.ok === true ? (
+        <p className="rate-card__converted">
+          {r.converted(formatAmount(converted.amount, baseCurrency))}
+        </p>
+      ) : null}
+      {converted?.ok === false ? (
+        <p className="field__error">{rateErrorMessage(converted.code)}</p>
+      ) : null}
+    </div>
   );
 }
