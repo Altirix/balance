@@ -73,63 +73,99 @@ const VP8X_FLAGS: ReadonlyArray<readonly [number, string]> = [
   [0x02, 'animation flag'],
 ];
 
+type Size = { width: number; height: number };
+
+/** What a walk over the WebP chunks found so far. */
+interface WebpWalk {
+  metadata: string[];
+  malformed: boolean;
+  canvas: Size | null;
+  picture: Size | null;
+  pictureChunks: number;
+}
+
+/** The size in a VP8 (lossy) chunk, or null when its frame header is wrong. */
+function vp8Size(bytes: Uint8Array, data: number, size: number): Size | null {
+  const tag = bytes[data + 3] === 0x9d && bytes[data + 4] === 0x01 && bytes[data + 5] === 0x2a;
+  if (size < 10 || !tag) return null;
+  return { width: u16le(bytes, data + 6) & 0x3fff, height: u16le(bytes, data + 8) & 0x3fff };
+}
+
+/** The size in a VP8L (lossless) chunk, or null when its signature is wrong. */
+function vp8lSize(bytes: Uint8Array, data: number, size: number): Size | null {
+  if (size < 5 || bytes[data] !== 0x2f) return null;
+  const bits = u32le(bytes, data + 1);
+  return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+}
+
+/** Reads the VP8X header: its metadata flags and the canvas size. */
+function readVp8x(walk: WebpWalk, bytes: Uint8Array, data: number, size: number): void {
+  if (size < 10) {
+    walk.malformed = true;
+    return;
+  }
+  const flags = bytes[data] ?? 0;
+  for (const [bit, label] of VP8X_FLAGS) if ((flags & bit) !== 0) walk.metadata.push(label);
+  walk.canvas = { width: u24le(bytes, data + 4) + 1, height: u24le(bytes, data + 7) + 1 };
+}
+
+/** Reads one chunk that fits in the file. */
+function readWebpChunk(
+  walk: WebpWalk,
+  bytes: Uint8Array,
+  name: string,
+  data: number,
+  size: number,
+): void {
+  if (!WEBP_PICTURE_CHUNKS.has(name)) {
+    walk.metadata.push(`chunk ${name.trim() || 'unnamed'}`);
+    return;
+  }
+  if (name === 'VP8X') {
+    readVp8x(walk, bytes, data, size);
+    return;
+  }
+  if (name === 'ALPH') return;
+  walk.pictureChunks += 1;
+  const picture = name === 'VP8 ' ? vp8Size(bytes, data, size) : vp8lSize(bytes, data, size);
+  if (picture === null) walk.malformed = true;
+  else walk.picture = picture;
+}
+
+/** One picture chunk, and with a canvas the picture must fill it, or a decoder would refuse or pad the file. */
+function pictureFits(walk: WebpWalk): boolean {
+  const { canvas, picture } = walk;
+  if (walk.pictureChunks !== 1 || picture === null) return false;
+  return canvas === null || (canvas.width === picture.width && canvas.height === picture.height);
+}
+
 function inspectWebp(bytes: Uint8Array): ImageReport {
-  const metadata: string[] = [];
-  let malformed = false;
+  const walk: WebpWalk = {
+    metadata: [],
+    malformed: false,
+    canvas: null,
+    picture: null,
+    pictureChunks: 0,
+  };
   const riffEnd = 8 + u32le(bytes, 4);
-  if (riffEnd > bytes.length || riffEnd < 12) malformed = true;
+  if (riffEnd > bytes.length || riffEnd < 12) walk.malformed = true;
   const end = Math.min(riffEnd, bytes.length);
-  let canvas: { width: number; height: number } | null = null;
-  let picture: { width: number; height: number } | null = null;
-  let pictureChunks = 0;
   let at = 12;
   while (at + 8 <= end) {
-    const name = ascii(bytes, at, 4);
     const size = u32le(bytes, at + 4);
     const data = at + 8;
     if (data + size > end) {
-      malformed = true;
+      walk.malformed = true;
       break;
     }
-    if (!WEBP_PICTURE_CHUNKS.has(name)) {
-      metadata.push(`chunk ${name.trim() || 'unnamed'}`);
-    } else if (name === 'VP8X') {
-      if (size < 10) malformed = true;
-      else {
-        const flags = bytes[data] ?? 0;
-        for (const [bit, label] of VP8X_FLAGS) if ((flags & bit) !== 0) metadata.push(label);
-        canvas = { width: u24le(bytes, data + 4) + 1, height: u24le(bytes, data + 7) + 1 };
-      }
-    } else if (name === 'VP8 ') {
-      pictureChunks += 1;
-      if (
-        size >= 10 &&
-        bytes[data + 3] === 0x9d &&
-        bytes[data + 4] === 0x01 &&
-        bytes[data + 5] === 0x2a
-      ) {
-        picture = {
-          width: u16le(bytes, data + 6) & 0x3fff,
-          height: u16le(bytes, data + 8) & 0x3fff,
-        };
-      } else malformed = true;
-    } else if (name === 'VP8L') {
-      pictureChunks += 1;
-      if (size >= 5 && bytes[data] === 0x2f) {
-        const bits = u32le(bytes, data + 1);
-        picture = { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
-      } else malformed = true;
-    }
+    readWebpChunk(walk, bytes, ascii(bytes, at, 4), data, size);
     at = data + size + (size % 2);
   }
-  if (at < end && !malformed) malformed = true; // a cut off chunk header
-  if (riffEnd < bytes.length) metadata.push('data after the RIFF end');
-  if (pictureChunks !== 1 || picture === null) malformed = true;
-  // With a canvas the picture must fill it, or a decoder would refuse or pad the file.
-  if (canvas !== null && picture !== null) {
-    if (canvas.width !== picture.width || canvas.height !== picture.height) malformed = true;
-  }
-  const size = picture ?? { width: 0, height: 0 };
+  if (at < end) walk.malformed = true; // a cut off chunk header
+  if (riffEnd < bytes.length) walk.metadata.push('data after the RIFF end');
+  if (!pictureFits(walk)) walk.malformed = true;
+  const size = walk.picture ?? { width: 0, height: 0 };
+  const { metadata, malformed } = walk;
   return { format: 'webp', width: size.width, height: size.height, metadata, malformed };
 }
 
@@ -153,75 +189,107 @@ function jpegPartName(marker: number, bytes: Uint8Array, payload: number): strin
   return `marker ${marker.toString(16)}`;
 }
 
+/** One step of a walk over JPEG markers, from a 0xFF byte. */
+type JpegStep =
+  | { kind: 'fill' }
+  | { kind: 'end' }
+  | { kind: 'standalone' }
+  | { kind: 'segment'; marker: number; length: number; payload: number }
+  | { kind: 'bad' };
+
+function jpegStep(bytes: Uint8Array, at: number): JpegStep {
+  if (bytes[at] !== 0xff) return { kind: 'bad' };
+  const marker = bytes[at + 1] ?? 0;
+  if (marker === 0xff) return { kind: 'fill' };
+  if (marker === 0xd9) return { kind: 'end' };
+  if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) return { kind: 'standalone' };
+  const length = u16be(bytes, at + 2);
+  if (at + 4 > bytes.length || length < 2 || at + 2 + length > bytes.length) return { kind: 'bad' };
+  return { kind: 'segment', marker, length, payload: at + 4 };
+}
+
+/** The index of the next real marker after the entropy-coded data of a scan that starts at `at`. */
+function afterScanData(bytes: Uint8Array, at: number): number {
+  let i = at;
+  while (i + 1 < bytes.length) {
+    const next = bytes[i + 1] ?? 0;
+    if (bytes[i] === 0xff && next !== 0x00 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7)) {
+      break;
+    }
+    i += 1;
+  }
+  return i;
+}
+
+/** The metadata a segment holds, or null for picture data and a plain JFIF header. */
+function jpegSegmentNote(bytes: Uint8Array, marker: number, payload: number): string | null {
+  if (marker === 0xe0) {
+    // A JFIF header is allowed when it has no thumbnail. JFXX holds a thumbnail.
+    if (ascii(bytes, payload, 5) !== 'JFIF\0') return 'APP0 not JFIF';
+    const thumb = (bytes[payload + 12] ?? 0) !== 0 || (bytes[payload + 13] ?? 0) !== 0;
+    return thumb ? 'JFIF thumbnail' : null;
+  }
+  return JPEG_PICTURE_MARKERS.has(marker) ? null : jpegPartName(marker, bytes, payload);
+}
+
+/** What a walk over the JPEG markers found so far. */
+interface JpegWalk {
+  metadata: string[];
+  malformed: boolean;
+  width: number;
+  height: number;
+  frames: number;
+}
+
+/** Reads one segment: its frame size, or the metadata it holds. */
+function readJpegSegment(
+  walk: JpegWalk,
+  bytes: Uint8Array,
+  step: Extract<JpegStep, { kind: 'segment' }>,
+): void {
+  const { marker, length, payload } = step;
+  if (SOF_MARKERS.has(marker)) {
+    walk.frames += 1;
+    if (length >= 8) {
+      walk.height = u16be(bytes, payload + 1);
+      walk.width = u16be(bytes, payload + 3);
+    } else walk.malformed = true;
+  }
+  const note = jpegSegmentNote(bytes, marker, payload);
+  if (note !== null) walk.metadata.push(note);
+}
+
+/** Where the step at `at` ends. A scan segment takes its entropy-coded data with it. */
+function stepEnd(bytes: Uint8Array, at: number, step: JpegStep): number {
+  if (step.kind === 'fill') return at + 1;
+  if (step.kind !== 'segment') return at + 2;
+  const after = at + 2 + step.length;
+  // Skip the entropy-coded data up to the next real marker.
+  return step.marker === 0xda ? afterScanData(bytes, after) : after;
+}
+
 function inspectJpeg(bytes: Uint8Array): ImageReport {
-  const metadata: string[] = [];
-  let malformed = false;
-  let width = 0;
-  let height = 0;
-  let frames = 0;
+  const walk: JpegWalk = { metadata: [], malformed: false, width: 0, height: 0, frames: 0 };
   let ended = false;
   let at = 2;
   while (at + 2 <= bytes.length) {
-    if (bytes[at] !== 0xff) {
-      malformed = true;
+    const step = jpegStep(bytes, at);
+    if (step.kind === 'bad') {
+      walk.malformed = true;
       break;
     }
-    const marker = bytes[at + 1] ?? 0;
-    if (marker === 0xff) {
-      at += 1;
-      continue;
-    }
-    if (marker === 0xd9) {
+    if (step.kind === 'end') {
       ended = true;
       at += 2;
       break;
     }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
-      at += 2;
-      continue;
-    }
-    const length = u16be(bytes, at + 2);
-    if (at + 4 > bytes.length || length < 2 || at + 2 + length > bytes.length) {
-      malformed = true;
-      break;
-    }
-    const payload = at + 4;
-    if (SOF_MARKERS.has(marker)) {
-      frames += 1;
-      if (length >= 8) {
-        height = u16be(bytes, payload + 1);
-        width = u16be(bytes, payload + 3);
-      } else malformed = true;
-    }
-    if (marker === 0xe0) {
-      // A JFIF header is allowed when it has no thumbnail. JFXX holds a thumbnail.
-      if (ascii(bytes, payload, 5) !== 'JFIF\0') metadata.push('APP0 not JFIF');
-      else if ((bytes[payload + 12] ?? 0) !== 0 || (bytes[payload + 13] ?? 0) !== 0) {
-        metadata.push('JFIF thumbnail');
-      }
-    } else if (!JPEG_PICTURE_MARKERS.has(marker)) {
-      metadata.push(jpegPartName(marker, bytes, payload));
-    }
-    at += 2 + length;
-    if (marker === 0xda) {
-      // Skip the entropy-coded data up to the next real marker.
-      while (at + 1 < bytes.length) {
-        const next = bytes[at + 1] ?? 0;
-        if (
-          bytes[at] === 0xff &&
-          next !== 0x00 &&
-          next !== 0xff &&
-          !(next >= 0xd0 && next <= 0xd7)
-        ) {
-          break;
-        }
-        at += 1;
-      }
-    }
+    if (step.kind === 'segment') readJpegSegment(walk, bytes, step);
+    at = stepEnd(bytes, at, step);
   }
-  if (!ended) malformed = true;
-  else if (at < bytes.length) metadata.push('data after the end marker');
-  if (frames !== 1) malformed = true;
+  if (!ended) walk.malformed = true;
+  else if (at < bytes.length) walk.metadata.push('data after the end marker');
+  if (walk.frames !== 1) walk.malformed = true;
+  const { width, height, metadata, malformed } = walk;
   return { format: 'jpeg', width, height, metadata, malformed };
 }
 

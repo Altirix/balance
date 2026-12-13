@@ -4,14 +4,6 @@
       "count": 2
     }
   },
-  "apps/api/src/attachments/image.ts": {
-    "max-depth": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "apps/api/src/db/storable.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
