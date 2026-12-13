@@ -58,6 +58,23 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Expenses');
     await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:me >1');
   },
+  'expenses-filter-category': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+    await expect(page.getByText(/^1 expense,/)).toBeVisible();
+    await page.getByRole('button', { name: 'Category', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Category' });
+    await sheet.getByRole('checkbox', { name: /^Food/ }).click();
+  },
+  'expenses-filter-paid-by': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+    await expect(page.getByText(/^1 expense,/)).toBeVisible();
+    await page.getByRole('button', { name: 'Paid by', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Paid by' });
+    await sheet.getByRole('checkbox', { name: /^Me \(/ }).click();
+    await sheet.getByRole('checkbox', { name: /^Ben/ }).click();
+  },
   'expenses-search-mistakes': async (page) => {
     await tab(page, 'Expenses');
     await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:bob (taxi OR uber');
@@ -152,6 +169,7 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       await reach(page);
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
+      if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
     });
   }

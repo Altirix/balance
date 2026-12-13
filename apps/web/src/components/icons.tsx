@@ -96,6 +96,15 @@ export function ChevronLeftIcon({ className }: IconProps) {
   );
 }
 
+/** Opens a menu or sheet: a small chevron pointing down (the filter row's Category, Paid by). */
+export function ChevronDownIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 9l6 6 6-6" />
+    </Icon>
+  );
+}
+
 /** Row link: a chevron pointing to the end. */
 export function ChevronRightIcon({ className }: IconProps) {
   return (

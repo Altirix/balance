@@ -106,6 +106,9 @@
   --color-chip-error-bg: #fbf1ee;
   --color-chip-error-border: #f1d9d2;
   --color-chip-error-text: #b3402c;
+  /* The page behind a filter sheet (boards ExpensesFilterCategory, ExpensesFilterPaidBy). */
+  --color-sheet-scrim: rgb(20 19 23 / 32%);
+  --shadow-sheet: 0 -8px 30px rgb(0 0 0 / 12%);
 
   /* Category tiles: one tone per chart colour token (category icon spec, gap 53). */
   --cat-red-bg: #fae3e3;

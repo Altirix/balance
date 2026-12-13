@@ -127,3 +127,12 @@
   --cat-bg: var(--cat-slate-bg);
   --cat-fg: var(--cat-slate-fg);
 }
+
+.cat-tile[data-size='sheet'] {
+  width: 32px;
+  height: 32px;
+}
+
+.cat-tile[data-size='sheet'] .cat-tile__emoji {
+  font-size: 16px;
+}

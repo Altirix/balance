@@ -2,7 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import type { QueryContext } from '../src/features/expenses/query';
+import type { ProjectionState } from '@balance/core';
+import { parseSearch, type QueryContext } from '../src/features/expenses/query';
+import { pickedOf, withPicks } from '../src/features/expenses/query/pick';
 import {
   addToken,
   replaceWordBeingTyped,
@@ -28,12 +30,23 @@ const CTX: QueryContext = {
   ],
 };
 
+/* Members in join order, for the avatar tones of the Paid by sheet. */
+const STATE = {
+  categories: {},
+  members: Object.fromEntries(CTX.members.map((m) => [m.id, { id: m.id, data: { name: m.name } }])),
+} as unknown as ProjectionState;
+
+/** A stand-in count: how many operators the query holds, so each sheet row shows a number. */
+const countOf = (query: string) => (query.match(/\b(in|paid):/g) ?? []).length + 1;
+
 function Harness({ start = '' }: { start?: string }) {
   const [value, setValue] = useState(start);
   const [dismissed, setDismissed] = useState<string | null>(null);
   return (
     <SearchPanel
+      state={STATE}
       ctx={CTX}
+      countOf={countOf}
       value={value}
       onType={setValue}
       onSet={setValue}
@@ -117,5 +130,67 @@ describe('search panel', () => {
     render(<Harness start="foo:bar (taxi" />);
     const hints = screen.getAllByRole('status').map((h) => h.textContent);
     expect(hints).toEqual(['Unknown filter foo:', 'Added a missing )']);
+  });
+});
+
+describe('filter sheets (gaps 54, 60)', () => {
+  const parse = (q: string) => parseSearch(q, CTX);
+
+  it('reads which categories or payers the query picks, and rewrites them', () => {
+    const q = 'taxi in:eating-out OR in:groceries >20';
+    const picked = pickedOf(parse(q), 'in', CTX);
+    expect(picked.ids).toEqual(['eating-out', 'groceries']);
+    expect(withPicks(q, picked, 'in', ['groceries'], CTX)).toBe('taxi >20 in:groceries ');
+    expect(withPicks(q, picked, 'in', [], CTX)).toBe('taxi >20');
+    expect(pickedOf(parse('paid:me paid:ines'), 'paid', CTX).ids).toEqual(['me', 'ines']);
+    // A mixed OR or a NOT is not the sheet's: it stays as typed.
+    expect(pickedOf(parse('paid:ines OR in:groceries -paid:tiago'), 'paid', CTX).ids).toEqual([]);
+    expect(withPicks('', { ids: [], spans: [] }, 'paid', ['me', 'ines'], CTX)).toBe(
+      'paid:me OR paid:ines ',
+    );
+  });
+
+  it('ticks categories, reads back the operator, and writes it with Show', async () => {
+    render(<Harness start="taxi" />);
+    await userEvent.click(field());
+    await userEvent.click(screen.getByRole('button', { name: p.category }));
+    const sheet = screen.getByRole('dialog', { name: p.category });
+    expect(
+      within(sheet).getByRole('searchbox', { name: en.search.sheet.searchCategories }),
+    ).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: /^Eating out/ }));
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: /^Groceries/ }));
+    const readback = within(sheet).getByRole('status');
+    expect(readback).toHaveTextContent('Eating out or Groceries');
+    expect(readback).toHaveTextContent('in:eating-out OR in:groceries');
+    await userEvent.click(within(sheet).getByRole('button', { name: en.search.sheet.show(3) }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(field()).toHaveValue('taxi in:eating-out OR in:groceries ');
+  });
+
+  it('reopens the sheet from its chip with the ticks it wrote; Clear and × change nothing', async () => {
+    render(<Harness start="paid:me OR paid:ines" />);
+    await userEvent.click(field());
+    const chip = screen.getByRole('button', { name: p.editFilter('Paid by me or Ines') });
+    await userEvent.click(chip);
+    const sheet = screen.getByRole('dialog', { name: p.paidBy });
+    expect(within(sheet).getByRole('checkbox', { name: /^Me \(Marta\)/ })).toBeChecked();
+    expect(within(sheet).getByRole('checkbox', { name: /^Ines/ })).toBeChecked();
+    expect(within(sheet).getByRole('checkbox', { name: /^Tiago/ })).not.toBeChecked();
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Paid by me or Ines');
+    await userEvent.click(within(sheet).getByRole('button', { name: en.search.sheet.clear }));
+    expect(within(sheet).queryByRole('status')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: en.search.sheet.close }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(field()).toHaveValue('paid:me OR paid:ines');
+  });
+
+  it('selects the words of a text chip in the field', async () => {
+    render(<Harness start="lunch (taxi OR uber)" />);
+    await userEvent.click(field());
+    await userEvent.click(screen.getByRole('button', { name: p.editFilter('(taxi OR uber)') }));
+    const input = field() as HTMLInputElement;
+    expect(input).toHaveFocus();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([6, 20]);
   });
 });

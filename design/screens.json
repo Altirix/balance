@@ -371,8 +371,11 @@
         },
         {
           "role": "button",
-          "name": "Category",
-          "drift": "Category, Paid by and Date open sheets drawn after the search build (gaps 54, 60); waiting for the user's OK."
+          "name": "Category"
+        },
+        {
+          "role": "button",
+          "name": "Paid by"
         }
       ]
     },
@@ -395,6 +398,62 @@
         {
           "role": "button",
           "name": "+ Filter"
+        }
+      ]
+    },
+    {
+      "id": "expenses-filter-category",
+      "route": "/expenses",
+      "state": "the Category sheet, a category ticked",
+      "boards": {
+        "light": "ExpensesFilterCategory"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Category"
+        },
+        {
+          "role": "searchbox",
+          "name": "Search categories"
+        },
+        {
+          "role": "checkbox",
+          "name": "/^Food/"
+        },
+        {
+          "role": "button",
+          "name": "Clear"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-filter-paid-by",
+      "route": "/expenses",
+      "state": "the Paid by sheet, me and one other ticked",
+      "boards": {
+        "light": "ExpensesFilterPaidBy"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Paid by"
+        },
+        {
+          "role": "checkbox",
+          "name": "/^Me \\(/"
+        },
+        {
+          "role": "button",
+          "name": "Clear"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
         }
       ]
     },

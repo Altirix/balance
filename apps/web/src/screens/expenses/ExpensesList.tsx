@@ -16,12 +16,12 @@ import {
   noResultsText,
   parseSearch,
   queryContextOf,
-  queryDocs,
   queryMatcher,
   suggestFilter,
 } from '../../features/expenses/query';
 import { NoResults } from './NoResults';
 import { SearchPanel } from './SearchPanel';
+import { rowsFor, useQueryDocs } from './useQueryDocs';
 import { assignPath } from '../../features/receipt-assign/constants';
 import {
   NO_FILTERS,
@@ -93,15 +93,12 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     [ctx.state, ctx.memberId, today],
   );
   const parsed = useMemo(() => parseSearch(filters.query, queryCtx), [filters.query, queryCtx]);
-  const searching = parsed.terms.length > 0;
-  // Built only while a search runs, and again only when the list changes, not on each key.
-  const docs = useMemo(
-    () => (searching ? queryDocs(ctx.state, rows) : new Map()),
-    [searching, ctx.state, rows],
-  );
+  // Search data is built on the first search, and again only when the list changes.
+  const docsOf = useQueryDocs(ctx.state, rows);
   const filtered = useMemo(
-    () => filterRows(rows, queryMatcher(docs, parsed)),
-    [rows, docs, parsed],
+    () => (parsed.terms.length === 0 ? rows : filterRows(rows, queryMatcher(docsOf(), parsed))),
+    // docsOf follows `rows`.
+    [rows, parsed],
   );
   const shownCount = Math.min(limit, filtered.length);
   const groups = useMemo(() => groupByMonth(filtered.slice(0, limit), filtered), [filtered, limit]);
@@ -169,7 +166,9 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
             </p>
           ) : null}
           <SearchPanel
+            state={ctx.state}
             ctx={queryCtx}
+            countOf={(q) => rowsFor(rows, docsOf, q, queryCtx).length}
             value={typed}
             onType={setTyped}
             onSet={(query) => setFilter({ query })}

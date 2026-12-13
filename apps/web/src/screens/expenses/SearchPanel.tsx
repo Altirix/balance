@@ -1,7 +1,9 @@
 import { useId, useMemo, useRef, useState } from 'react';
+import type { ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import {
   AlertCircleIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChipCloseIcon,
   CloseIcon,
@@ -17,8 +19,10 @@ import {
   queryChips,
   removeSpan,
   suggestFilter,
+  type ParsedQuery,
   type QueryChip,
   type QueryContext,
+  type QueryHint,
   type QuerySuggestion,
 } from '../../features/expenses/query';
 import {
@@ -26,9 +30,14 @@ import {
   replaceWordBeingTyped,
   valueSuggestions,
 } from '../../features/expenses/query/typing';
+import { pickedOf, type PickKey } from '../../features/expenses/query/pick';
+import { PickSheet } from './PickSheet';
 
 interface SearchPanelProps {
+  state: ProjectionState;
   ctx: QueryContext;
+  /** How many expenses a query shows: the counts of the Category and Paid by sheets. */
+  countOf: (query: string) => number;
   /** What is in the field now. */
   value: string;
   /** A key press: the list follows a moment later. */
@@ -46,12 +55,14 @@ interface SearchPanelProps {
  * suggestions while a member or category is typed, the applied filters as chips, and the
  * "Filter instead?" card.
  */
-export function SearchPanel({ ctx, value, onType, onSet, dismissed, onDismiss }: SearchPanelProps) {
+export function SearchPanel(props: SearchPanelProps) {
+  const { ctx, value, onType, onSet, dismissed, onDismiss } = props;
   const s = t.search.panel;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(value.trim() !== '');
   const [adding, setAdding] = useState(false);
+  const [sheet, setSheet] = useState<PickKey | null>(null);
 
   const parsed = useMemo(() => parseSearch(value, ctx), [value, ctx]);
   const chips = useMemo(() => queryChips(parsed, value, ctx), [parsed, value, ctx]);
@@ -67,6 +78,15 @@ export function SearchPanel({ ctx, value, onType, onSet, dismissed, onDismiss }:
     setAdding(false);
     setOpen(true);
     input.current?.focus();
+  };
+  // A chip of a sheet's operators reopens that sheet; any other chip selects its words (gap 60).
+  const editChip = (chip: QueryChip) => {
+    const key = sheetOf(chip, parsed, ctx);
+    if (key !== null) setSheet(key);
+    else {
+      input.current?.focus();
+      input.current?.setSelectionRange(chip.start, chip.end);
+    }
   };
   const showChips = open && chips.length > 0 && !adding && values.length === 0;
   const showRow = open && (chips.length === 0 || adding) && values.length === 0;
@@ -109,52 +129,41 @@ export function SearchPanel({ ctx, value, onType, onSet, dismissed, onDismiss }:
           </button>
         </div>
         {open && values.length > 0 ? (
-          <div className="expense-search__values" role="listbox" aria-label={s.suggestions}>
-            {values.map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="option"
-                aria-selected="false"
-                className="search-token search-token--value"
-                onClick={() => write(replaceWordBeingTyped(value, v))}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
+          <ValueList values={values} onPick={(v) => write(replaceWordBeingTyped(value, v))} />
         ) : null}
       </div>
-      {parsed.hints.length > 0 ? (
-        <div className="expense-search__hints" id={`${id}-hints`}>
-          {parsed.hints.map((h) => {
-            const { lead, code } = hintParts(h);
-            return (
-              <p key={hintText(h)} className="expense-search__hint" role="status">
-                <InfoIcon className="icon" />
-                <span>
-                  {lead}
-                  <code className="expense-search__code">{code}</code>
-                </span>
-              </p>
-            );
-          })}
-        </div>
-      ) : null}
+      {parsed.hints.length > 0 ? <Hints id={`${id}-hints`} hints={parsed.hints} /> : null}
       {showRow ? (
         <FilterRow
           count={adding ? chips.length : 0}
           onBack={() => setAdding(false)}
           onAdd={(token) => write(addToken(value, token))}
+          onSheet={setSheet}
         />
       ) : null}
       {showChips ? (
         <ChipRow
           chips={chips}
           onRemove={(c) => write(removeSpan(value, c.start, c.end))}
+          onEdit={editChip}
           onAdd={() => setAdding(true)}
         />
       ) : null}
+      {sheet === null ? null : (
+        <PickSheet
+          pick={sheet}
+          state={props.state}
+          ctx={ctx}
+          query={value}
+          parsed={parsed}
+          countOf={props.countOf}
+          onSet={(query) => {
+            onSet(query);
+            setAdding(false);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {suggestion !== null ? (
         <OfferCard
           suggestion={suggestion}
@@ -166,15 +175,64 @@ export function SearchPanel({ ctx, value, onType, onSet, dismissed, onDismiss }:
   );
 }
 
+/** Whole operators that finish the word being typed (`paid:ti` offers `paid:tiago`). */
+function ValueList({ values, onPick }: { values: readonly string[]; onPick: (v: string) => void }) {
+  return (
+    <div className="expense-search__values" role="listbox" aria-label={t.search.panel.suggestions}>
+      {values.map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="option"
+          aria-selected="false"
+          className="search-token search-token--value"
+          onClick={() => onPick(v)}
+        >
+          {v}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The sheet whose operators make up a chip, or null. */
+function sheetOf(chip: QueryChip, parsed: ParsedQuery, ctx: QueryContext): PickKey | null {
+  for (const key of ['in', 'paid'] as const) {
+    if (pickedOf(parsed, key, ctx).spans.some((sp) => sp.start === chip.start)) return key;
+  }
+  return null;
+}
+
+/** Notes under the field about what the search read in its own way (gap 55). */
+function Hints({ id, hints }: { id: string; hints: readonly QueryHint[] }) {
+  return (
+    <div className="expense-search__hints" id={id}>
+      {hints.map((h) => {
+        const { lead, code } = hintParts(h);
+        return (
+          <p key={hintText(h)} className="expense-search__hint" role="status">
+            <InfoIcon className="icon" />
+            <span>
+              {lead}
+              <code className="expense-search__code">{code}</code>
+            </span>
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 interface FilterRowProps {
   /** Filters already applied, while adding one more: shows the "‹ N filters" chip. */
   count: number;
   onBack: () => void;
   onAdd: (token: string) => void;
+  onSheet: (key: PickKey) => void;
 }
 
-/** Mine, then the tokens that start an operator. */
-function FilterRow({ count, onBack, onAdd }: FilterRowProps) {
+/** Mine, Category and Paid by, then the tokens that start an operator. */
+function FilterRow({ count, onBack, onAdd, onSheet }: FilterRowProps) {
   const s = t.search.panel;
   return (
     <div className="search-row" role="group" aria-label={s.filterRow}>
@@ -191,6 +249,24 @@ function FilterRow({ count, onBack, onAdd }: FilterRowProps) {
       ) : null}
       <button type="button" className="search-pick" onClick={() => onAdd('@me')}>
         {s.mine}
+      </button>
+      <button
+        type="button"
+        className="search-pick search-pick--menu"
+        aria-haspopup="dialog"
+        onClick={() => onSheet('in')}
+      >
+        {s.category}
+        <ChevronDownIcon className="icon" />
+      </button>
+      <button
+        type="button"
+        className="search-pick search-pick--menu"
+        aria-haspopup="dialog"
+        onClick={() => onSheet('paid')}
+      >
+        {s.paidBy}
+        <ChevronDownIcon className="icon" />
       </button>
       {s.tokens.map((token) => (
         <button
@@ -212,6 +288,7 @@ function FilterRow({ count, onBack, onAdd }: FilterRowProps) {
 function ChipRow(props: {
   chips: readonly QueryChip[];
   onRemove: (chip: QueryChip) => void;
+  onEdit: (chip: QueryChip) => void;
   onAdd: () => void;
 }) {
   const s = t.search.panel;
@@ -225,7 +302,14 @@ function ChipRow(props: {
           data-raw={c.raw}
         >
           {c.error ? <AlertCircleIcon className="icon search-chip__alert" /> : null}
-          <span className="search-chip__label">{c.label}</span>
+          <button
+            type="button"
+            className="search-chip__label"
+            aria-label={s.editFilter(c.label)}
+            onClick={() => props.onEdit(c)}
+          >
+            {c.label}
+          </button>
           <button
             type="button"
             className="search-chip__remove"

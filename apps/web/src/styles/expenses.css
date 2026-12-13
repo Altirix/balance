@@ -767,6 +767,17 @@ a.expense-row:hover {
   cursor: pointer;
 }
 
+/* Category and Paid by open a sheet: a small chevron after the words. */
+.search-pick--menu {
+  gap: 4px;
+  padding: 0 12px;
+}
+
+.search-pick--menu .icon {
+  width: 12px;
+  height: 12px;
+}
+
 .search-token {
   flex: none;
   height: 28px;
@@ -795,7 +806,13 @@ a.expense-row:hover {
 }
 
 .search-chip__label {
+  height: 32px;
   padding: 0 2px 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* A group typed as text ("(taxi OR uber)") shows its own words, in mono. */

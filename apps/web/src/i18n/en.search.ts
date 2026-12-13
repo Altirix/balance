@@ -158,5 +158,20 @@ export const search = {
       { text: '-', help: 'exclude' },
     ],
     tokenLabel: (text: string, help: string) => `${text} filters by ${help}`,
+    category: 'Category',
+    paidBy: 'Paid by',
+    /** A chip that opens its sheet, or selects its words in the field (gap 60). */
+    editFilter: (label: string) => `Change filter ${label}`,
+  },
+  /** The Category and Paid by sheets (boards ExpensesFilterCategory, ExpensesFilterPaidBy). */
+  sheet: {
+    close: 'Close',
+    searchCategories: 'Search categories',
+    noCategory: 'No category matches.',
+    me: (name: string) => `Me (${name})`,
+    count: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
+    optionLabel: (name: string, n: number) => `${name}, ${n === 1 ? '1 expense' : `${n} expenses`}`,
+    clear: 'Clear',
+    show: (n: number) => (n === 1 ? 'Show 1 expense' : `Show ${n} expenses`),
   },
 };
