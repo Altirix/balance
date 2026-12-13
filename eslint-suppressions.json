@@ -537,9 +537,6 @@
   "apps/web/src/screens/receipt-pictures/ReceiptViewer.tsx": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "apps/web/src/screens/recurring/BillActions.tsx": {
