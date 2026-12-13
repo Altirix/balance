@@ -37,6 +37,38 @@
       "state": "first visit: no group on this device"
     },
     {
+      "id": "landing-returning",
+      "route": "/",
+      "state": "returning: groups on this device",
+      "boards": {
+        "light": "LandingReturning",
+        "dark": "LandingReturningDark",
+        "desktop": "LandingDesktopReturning"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Welcome back"
+        },
+        {
+          "text": "/^YOUR GROUPS · \\d+$/"
+        },
+        {
+          "role": "link",
+          "name": "Create group"
+        },
+        {
+          "role": "link",
+          "name": "Restore from a file"
+        },
+        {
+          "role": "button",
+          "name": "Switch theme"
+        }
+      ]
+    },
+    {
       "id": "balances",
       "route": "/group",
       "boards": {

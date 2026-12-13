@@ -29,6 +29,9 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
 }
 
 const REACH: Record<string, Reach> = {
+  'landing-returning': async (page) => {
+    await page.goto('/');
+  },
   balances: async (page) => {
     await tab(page, 'Balances');
   },
