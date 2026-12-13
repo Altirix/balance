@@ -60,9 +60,6 @@
   "apps/api/src/sync/stream-hub.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "apps/api/test/admin/cli.test.ts": {
