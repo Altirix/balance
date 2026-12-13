@@ -449,6 +449,55 @@ function buildCreateEvents(input: {
   ];
 }
 
+/** The origin of `--base-url`: an http or https address with no path. */
+function siteOrigin(baseUrl: string): string {
+  try {
+    const url = new URL(baseUrl);
+    if (['http:', 'https:'].includes(url.protocol) && url.pathname === '/' && url.search === '') {
+      return url.origin;
+    }
+  } catch {
+    // Not a URL: the same answer as a wrong shape.
+  }
+  throw new UsageError(
+    '--base-url (or PUBLIC_BASE_URL) must be an http or https address with no path',
+  );
+}
+
+/** The first events of a new group, checked like the public route checks them. */
+function checkedCreateEvents(input: Parameters<typeof buildCreateEvents>[0]): ClientEvent[] {
+  try {
+    const events = buildCreateEvents(input);
+    // The same request check as the public route.
+    const parsed = CreateGroupRequest.safeParse({ events });
+    if (!parsed.success) throw parsed.error;
+    return events;
+  } catch (err) {
+    if (err instanceof ZodError) {
+      const lines = err.issues.map((i) => `  ${i.path.join('.') || 'value'}: ${i.message}`);
+      throw new UsageError(`Invalid group:\n${lines.join('\n')}`);
+    }
+    throw err;
+  }
+}
+
+/** Prints why the server refused to store the new group and gives the exit code. */
+async function createRefusedExit(deps: CliDeps, err: unknown): Promise<number> {
+  if (err instanceof InstanceFullError || err instanceof QuotaExceededError) {
+    await deps.stderr('Refused: the server is at one of its caps. No group was made.\n');
+    return EXIT.refused;
+  }
+  if (err instanceof EventsRejectedError) {
+    await deps.stderr('Refused: the first events were not accepted. No group was made.\n');
+    return EXIT.usage;
+  }
+  if (err instanceof GroupExistsError) {
+    await deps.stderr('Refused: the group could not be stored. Try again.\n');
+    return EXIT.failed;
+  }
+  throw err;
+}
+
 async function create(deps: CliDeps, args: string[]): Promise<number> {
   const { values } = parseArgs({
     args,
@@ -472,40 +521,17 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
       '--base-url is required, the public address of the site (or set PUBLIC_BASE_URL)',
     );
   }
-  let origin: string;
-  try {
-    const url = new URL(baseUrl);
-    if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search !== '') {
-      throw new Error('shape');
-    }
-    origin = url.origin;
-  } catch {
-    throw new UsageError(
-      '--base-url (or PUBLIC_BASE_URL) must be an http or https address with no path',
-    );
-  }
+  const origin = siteOrigin(baseUrl);
   if (!isKnownTimeZone(values['time-zone'] ?? 'UTC')) {
     throw new UsageError('Invalid group:\n  time_zone: Unknown time zone');
   }
-  let events: ClientEvent[];
-  try {
-    events = buildCreateEvents({
-      name: values.name.trim(),
-      currency: values.currency.trim().toUpperCase(),
-      timeZone: values['time-zone'] ?? 'UTC',
-      members: values.member.map((m) => m.trim()),
-      now: new Date(),
-    });
-    // The same request check as the public route.
-    const parsed = CreateGroupRequest.safeParse({ events });
-    if (!parsed.success) throw parsed.error;
-  } catch (err) {
-    if (err instanceof ZodError) {
-      const lines = err.issues.map((i) => `  ${i.path.join('.') || 'value'}: ${i.message}`);
-      throw new UsageError(`Invalid group:\n${lines.join('\n')}`);
-    }
-    throw err;
-  }
+  const events = checkedCreateEvents({
+    name: values.name.trim(),
+    currency: values.currency.trim().toUpperCase(),
+    timeZone: values['time-zone'] ?? 'UTC',
+    members: values.member.map((m) => m.trim()),
+    now: new Date(),
+  });
   const [event, creator, ...others] = events;
   if (event === undefined || creator === undefined) throw new UsageError('Invalid group');
   const token = newGroupToken();
@@ -529,19 +555,7 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
       },
     );
   } catch (err) {
-    if (err instanceof InstanceFullError || err instanceof QuotaExceededError) {
-      await deps.stderr('Refused: the server is at one of its caps. No group was made.\n');
-      return EXIT.refused;
-    }
-    if (err instanceof EventsRejectedError) {
-      await deps.stderr('Refused: the first events were not accepted. No group was made.\n');
-      return EXIT.usage;
-    }
-    if (err instanceof GroupExistsError) {
-      await deps.stderr('Refused: the group could not be stored. Try again.\n');
-      return EXIT.failed;
-    }
-    throw err;
+    return createRefusedExit(deps, err);
   }
   const fragment = new URLSearchParams({ t: token, g: event.group_id }).toString();
   await deps.stdout(
@@ -552,49 +566,64 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
   return EXIT.ok;
 }
 
+type Command = (deps: CliDeps, args: string[]) => Promise<number>;
+
+/** The subcommands of `groups` and `demo`. */
+const SUBCOMMANDS: ReadonlyMap<string, ReadonlyMap<string, Command>> = new Map([
+  [
+    'groups',
+    new Map<string, Command>([
+      ['list', list],
+      ['show', show],
+      ['create', create],
+      ['delete', remove],
+    ]),
+  ],
+  [
+    'demo',
+    new Map<string, Command>([
+      ['status', demoStatus],
+      ['reset', demoReset],
+      ['remove', demoRemove],
+    ]),
+  ],
+]);
+
+/** True when the command line asks for the help text. */
+function wantsHelp(argv: readonly string[]): boolean {
+  const first = argv[0];
+  return first === undefined || first === 'help' || argv.includes('--help') || argv.includes('-h');
+}
+
+/** Prints a failed command's error and gives its exit code. */
+async function failedExit(deps: CliDeps, err: unknown): Promise<number> {
+  // parseArgs errors name the option, never a value.
+  const parseError =
+    err instanceof TypeError && 'code' in err && String(err.code).startsWith('ERR_PARSE_ARGS');
+  if (err instanceof UsageError || parseError) {
+    await deps.stderr(`${(err as Error).message}\n`);
+    return EXIT.usage;
+  }
+  // The class name and SQLSTATE only: database messages can hold SQL and values.
+  await deps.stderr(`Failed: ${safeErrorLabel(err)}\n`);
+  return EXIT.failed;
+}
+
 /** Runs one command and returns its exit code. Prints only through `deps`. */
 export async function runCli(argv: readonly string[], deps: CliDeps): Promise<number> {
   const [first, second, ...rest] = argv;
   try {
-    if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
-      await deps.stdout(HELP);
-      return EXIT.ok;
-    }
-    if (argv.includes('--help') || argv.includes('-h')) {
+    if (wantsHelp(argv)) {
       await deps.stdout(HELP);
       return EXIT.ok;
     }
     if (first === 'stats') return await stats(deps, argv.slice(1));
-    if (first === 'groups') {
-      const args = rest;
-      if (second === 'list') return await list(deps, args);
-      if (second === 'show') return await show(deps, args);
-      if (second === 'create') return await create(deps, args);
-      if (second === 'delete') return await remove(deps, args);
-    }
-    if (first === 'demo') {
-      if (second === 'status') return await demoStatus(deps, rest);
-      if (second === 'reset') return await demoReset(deps, rest);
-      if (second === 'remove') return await demoRemove(deps, rest);
-    }
-    throw new UsageError('Unknown command. Run balance-admin --help');
+    const command =
+      first === undefined || second === undefined ? undefined : SUBCOMMANDS.get(first)?.get(second);
+    if (command === undefined) throw new UsageError('Unknown command. Run balance-admin --help');
+    return await command(deps, rest);
   } catch (err) {
-    if (err instanceof UsageError) {
-      await deps.stderr(`${err.message}\n`);
-      return EXIT.usage;
-    }
-    // parseArgs errors name the option, never a value.
-    if (
-      err instanceof TypeError &&
-      'code' in err &&
-      String(err.code).startsWith('ERR_PARSE_ARGS')
-    ) {
-      await deps.stderr(`${err.message}\n`);
-      return EXIT.usage;
-    }
-    // The class name and SQLSTATE only: database messages can hold SQL and values.
-    await deps.stderr(`Failed: ${safeErrorLabel(err)}\n`);
-    return EXIT.failed;
+    return failedExit(deps, err);
   }
 }
 
@@ -610,8 +639,7 @@ async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   const stdout = write(process.stdout);
   const stderr = write(process.stderr);
-  const first = argv[0];
-  if (first === undefined || argv.includes('--help') || argv.includes('-h') || first === 'help') {
+  if (wantsHelp(argv)) {
     await stdout(HELP);
     return EXIT.ok;
   }
