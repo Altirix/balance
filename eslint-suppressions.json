@@ -158,11 +158,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/import/run.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/receipt-assign/model.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
