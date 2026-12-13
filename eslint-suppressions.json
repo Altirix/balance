@@ -158,11 +158,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/receipt-assign/model.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/scan/camera/browser.ts": {
     "max-depth": {
       "count": 1
