@@ -194,8 +194,10 @@ export function summarize(
     byCategory,
     byMember,
     byMonth: monthList(months, range, options.fillEmptyMonths ?? true),
-    byDay: [...days.keys()].sort().map(
-      (date): DaySpend => ({ date, total: days.get(date) ?? 0, count: dayCounts.get(date) ?? 0 }),
-    ),
+    byDay: [...days.keys()].sort().map((date): DaySpend => ({
+      date,
+      total: days.get(date) ?? 0,
+      count: dayCounts.get(date) ?? 0,
+    })),
   };
 }
