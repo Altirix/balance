@@ -181,11 +181,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/scan/pdf/adapter.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/attachments/PhotoSection.tsx": {
     "max-lines-per-function": {
       "count": 1
