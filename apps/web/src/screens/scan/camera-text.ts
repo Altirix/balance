@@ -51,7 +51,7 @@ export function eventText(event: ScannerView['event']): string {
 }
 
 /** The travel from one photo to the next, measured again after a change of the list. */
-function linkAdvance(before: CameraPiece | undefined, piece: CameraPiece): number | null {
+export function linkAdvance(before: CameraPiece | undefined, piece: CameraPiece): number | null {
   if (before?.profile == null || piece.profile === null) return null;
   const match = trackTravel(before.profile, piece.profile, null, CAPTURE_CONFIG);
   return match === null ? null : match.shift / piece.profile.rows;
