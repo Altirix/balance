@@ -414,6 +414,48 @@
       ]
     },
     {
+      "id": "expenses-search-mistakes",
+      "route": "/expenses",
+      "state": "a name the group lacks and a missing bracket",
+      "boards": {
+        "light": "ExpensesSearchMistakes",
+        "dark": "ExpensesSearchMistakesDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Remove filter No member Bob"
+        },
+        {
+          "role": "button",
+          "name": "Remove filter (taxi OR uber)"
+        },
+        {
+          "role": "button",
+          "name": "Clear the search"
+        }
+      ]
+    },
+    {
+      "id": "expenses-no-results",
+      "route": "/expenses",
+      "state": "plain filters that match nothing",
+      "boards": {
+        "light": "ExpensesNoResults",
+        "dark": "ExpensesNoResultsDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Remove filter Over £200"
+        },
+        {
+          "role": "button",
+          "name": "Clear the search"
+        }
+      ]
+    },
+    {
       "id": "activity",
       "route": "/activity",
       "boards": {

@@ -300,3 +300,12 @@ export function SparkIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+/** A small cross: the × of a search chip (boards ExpensesSearchMistakes, ExpensesNoResults). */
+export function ChipCloseIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 9l6 6M15 9l-6 6" />
+    </Icon>
+  );
+}

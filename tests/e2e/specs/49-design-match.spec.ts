@@ -58,6 +58,16 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Expenses');
     await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:me >1');
   },
+  'expenses-search-mistakes': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:bob (taxi OR uber');
+  },
+  'expenses-no-results': async (page) => {
+    await tab(page, 'Expenses');
+    await page
+      .getByRole('searchbox', { name: 'Search expenses' })
+      .fill('in:food OR in:transport >200');
+  },
   'expenses-search-suggest': async (page) => {
     await tab(page, 'Expenses');
     await page.getByRole('searchbox', { name: 'Search expenses' }).fill('dinner over 30');

@@ -178,9 +178,8 @@ describe('expenses list screen', () => {
 
     await userEvent.clear(screen.getByRole('searchbox', { name: l.search }));
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'nothing like it');
-    const none = await screen.findByText(l.noSearchMatches('nothing like it'));
-    expect(none).toHaveAttribute('role', 'status');
-    await userEvent.click(within(none.parentElement as HTMLElement).getByRole('button'));
+    await screen.findByText(en.search.empty.noText('nothing like it'));
+    await userEvent.click(screen.getByRole('button', { name: en.search.empty.clear }));
     expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
     expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
 

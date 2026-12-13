@@ -30,7 +30,17 @@ const CTX: QueryContext = {
 
 function Harness({ start = '' }: { start?: string }) {
   const [value, setValue] = useState(start);
-  return <SearchPanel ctx={CTX} value={value} onType={setValue} onSet={setValue} />;
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  return (
+    <SearchPanel
+      ctx={CTX}
+      value={value}
+      onType={setValue}
+      onSet={setValue}
+      dismissed={dismissed}
+      onDismiss={setDismissed}
+    />
+  );
 }
 
 const field = () => screen.getByRole('searchbox', { name: en.expenses.list.search });
@@ -105,7 +115,7 @@ describe('search panel', () => {
 
   it('shows a hint for what it read in its own way', async () => {
     render(<Harness start="foo:bar (taxi" />);
-    expect(screen.getByText(en.search.hints.unknownKey('foo'))).toBeVisible();
-    expect(screen.getByText(en.search.hints.closedBracket)).toBeVisible();
+    const hints = screen.getAllByRole('status').map((h) => h.textContent);
+    expect(hints).toEqual(['Unknown filter foo:', 'Added a missing )']);
   });
 });

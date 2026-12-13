@@ -53,11 +53,68 @@ export const search = {
     currency: (value: string) => `No currency ${value}`,
     choice: (value: string) => `Can't read ${value}`,
   },
+  /** A hint under the field: the words, then the operator in mono (board ExpensesSearchMistakes). */
   hints: {
-    unknownKey: (key: string) => `Unknown filter ${key}:`,
-    closedBracket: 'Added a missing )',
-    extraBracket: 'Left out an extra )',
-    extraOr: 'Left out an extra OR',
+    unknownKey: (key: string) => ({ lead: 'Unknown filter ', code: `${key}:` }),
+    closedBracket: { lead: 'Added a missing ', code: ')' },
+    extraBracket: { lead: 'Left out an extra ', code: ')' },
+    extraOr: { lead: 'Left out an extra ', code: 'OR' },
+  },
+  /** The empty list (boards ExpensesNoResults, ExpensesSearchMistakes, SearchBOver; gap 57). */
+  empty: {
+    title: 'Nothing matches',
+    clear: 'Clear the search',
+    /** Only words: "No expense has "zzz" in it." */
+    noText: (query: string) => `No expense has "${query}" in it.`,
+    /** Only plain filters: "No groceries or transport over €200." */
+    noFilters: (what: string) => `No ${what}. Remove a filter, or clear the search.`,
+    other: 'Nothing matches your search.',
+    fix: {
+      member: (value: string, op: string) =>
+        `There is no member called ${value}. Fix the name after ${op}, or remove the red filter.`,
+      category: (value: string, op: string) =>
+        `There is no category called ${value}. Fix the name after ${op}, or remove the red filter.`,
+      date: (value: string, op: string) =>
+        `${value} is not a date. Fix the date after ${op}, or remove the red filter.`,
+      amount: (value: string, op: string) =>
+        `${value} is not an amount. Fix the amount after ${op}, or remove the red filter.`,
+      currency: (value: string, op: string) =>
+        `${value} is not a currency code. Fix the code after ${op}, or remove the red filter.`,
+      choice: (value: string, op: string) =>
+        `${op}${value} is not a filter the search knows. Fix it, or remove the red filter.`,
+    },
+    /** Pieces of the "No ..." sentence, one for each kind of filter. */
+    phrase: {
+      expenses: 'expenses',
+      refunds: 'refunds',
+      recurring: 'recurring',
+      or: ' or ',
+      paid: (name: string) => `paid by ${name}`,
+      with: (name: string) => `with ${name}`,
+      involved: (name: string) => `involving ${name}`,
+      owes: (name: string) => `where ${name} owes`,
+      owed: (name: string) => `where ${name} is owed`,
+      you: 'you',
+      owesYou: 'where you owe',
+      owedYou: 'where you are owed',
+      mine: 'of yours',
+      on: (when: string) => `on ${when}`,
+      inPeriod: (when: string) => `in ${when}`,
+      range: (from: string, to: string) => `from ${from} to ${to}`,
+      after: (when: string) => `after ${when}`,
+      before: (when: string) => `before ${when}`,
+      over: (amount: string) => `over ${amount}`,
+      atLeast: (amount: string) => `of ${amount} or more`,
+      under: (amount: string) => `under ${amount}`,
+      atMost: (amount: string) => `of ${amount} or less`,
+      of: (amount: string) => `of ${amount}`,
+      hasReceipt: 'with a receipt',
+      hasNote: 'with a note',
+      item: (text: string) => `with an item “${text}”`,
+      split: { equal: 'split equally', shares: 'split by shares', exact: 'split exactly' },
+      currency: (code: string) => `in ${code}`,
+      pending: 'not synced yet',
+    },
   },
   suggest: {
     title: 'Filter instead?',

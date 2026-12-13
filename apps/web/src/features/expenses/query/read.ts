@@ -77,13 +77,13 @@ export function findCategory(value: string, ctx: QueryContext): QueryCategory | 
 
 function person(key: PersonKey, value: string, ctx: QueryContext): Filter {
   const member = findMember(value, ctx);
-  if (member === null) return { key: 'error', problem: 'member', value };
+  if (member === null) return { key: 'error', problem: 'member', value, op: '' };
   return { key, memberId: member.id, me: member.id === ctx.meId, name: member.name };
 }
 
 function category(value: string, ctx: QueryContext): Filter {
   const found = findCategory(value, ctx);
-  if (found === null) return { key: 'error', problem: 'category', value };
+  if (found === null) return { key: 'error', problem: 'category', value, op: '' };
   const ids = new Set([found.id]);
   for (const c of ctx.categories) if (c.parentId === found.id) ids.add(c.id);
   return { key: 'in', categoryIds: ids, label: found.label };
@@ -91,7 +91,7 @@ function category(value: string, ctx: QueryContext): Filter {
 
 function date(key: 'date' | 'after' | 'before', value: string, ctx: QueryContext): Filter {
   const span = key === 'date' ? parseDateRange(value, ctx.today) : parseDateValue(value, ctx.today);
-  if (span === null) return { key: 'error', problem: 'date', value };
+  if (span === null) return { key: 'error', problem: 'date', value, op: '' };
   return { key: 'date', span, how: key === 'date' ? 'on' : key };
 }
 
@@ -101,7 +101,7 @@ function choice<T extends string>(
   make: (v: T) => Filter,
 ): Filter {
   const v = foldText(value) as T;
-  return list.includes(v) ? make(v) : { key: 'error', problem: 'choice', value };
+  return list.includes(v) ? make(v) : { key: 'error', problem: 'choice', value, op: '' };
 }
 
 /** The filter of a known key and its value, which is not empty. */
@@ -117,7 +117,7 @@ function filterOf(key: string, value: string, ctx: QueryContext): Filter {
     case 'amount': {
       const test = parseAmountValue(value);
       return test === null
-        ? { key: 'error', problem: 'amount', value }
+        ? { key: 'error', problem: 'amount', value, op: '' }
         : { key: 'amount', test, how: 'exact' };
     }
     case 'has':
@@ -129,7 +129,7 @@ function filterOf(key: string, value: string, ctx: QueryContext): Filter {
     case 'cur':
       return /^[a-z]{3}$/i.test(value)
         ? { key: 'cur', code: value.toUpperCase() }
-        : { key: 'error', problem: 'currency', value };
+        : { key: 'error', problem: 'currency', value, op: '' };
     default:
       return { key: 'item', text: foldText(value) };
   }
@@ -138,13 +138,16 @@ function filterOf(key: string, value: string, ctx: QueryContext): Filter {
 const COMPARISON = /^(>=|<=|>|<)(.*)$/;
 const KEYED = /^([^:"]+):(.*)$/;
 
+/** The filter, with what came before its value when it is an error. */
+function withOp(filter: Filter, op: string): WordReading {
+  return { kind: 'filter', filter: filter.key === 'error' ? { ...filter, op } : filter };
+}
+
 /** Reads one unquoted word. */
 export function readWord(word: string, ctx: QueryContext): WordReading {
   if (word.startsWith('@')) {
     const value = unquote(word.slice(1));
-    return value === ''
-      ? { kind: 'empty' }
-      : { kind: 'filter', filter: person('involved', value, ctx) };
+    return value === '' ? { kind: 'empty' } : withOp(person('involved', value, ctx), '@');
   }
   const cmp = COMPARISON.exec(word);
   if (cmp !== null) {
@@ -153,7 +156,7 @@ export function readWord(word: string, ctx: QueryContext): WordReading {
     const test = parseComparison(cmp[1] ?? '>', raw);
     const filter: Filter =
       test === null
-        ? { key: 'error', problem: 'amount', value: raw }
+        ? { key: 'error', problem: 'amount', value: raw, op: cmp[1] ?? '>' }
         : { key: 'amount', test, how: 'compare' };
     return { kind: 'filter', filter };
   }
@@ -165,7 +168,5 @@ export function readWord(word: string, ctx: QueryContext): WordReading {
   const folded = key.toLowerCase();
   if (!KEYS.has(folded)) return { kind: 'unknown-key', key };
   const value = unquote(keyed[2] ?? '');
-  return value === ''
-    ? { kind: 'empty' }
-    : { kind: 'filter', filter: filterOf(folded, value, ctx) };
+  return value === '' ? { kind: 'empty' } : withOp(filterOf(folded, value, ctx), `${folded}:`);
 }

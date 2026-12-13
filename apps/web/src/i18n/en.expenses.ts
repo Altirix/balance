@@ -100,10 +100,6 @@ export const expenses = {
     notInSplit: 'Not in this split',
     openLabel: (title: string, amount: string, date: string) => `${title}, ${amount}, ${date}`,
     search: 'Search expenses',
-    clearSearch: 'Clear search',
-    noSearchMatches: (query: string) => `No expenses match "${query}".`,
-    noMatches: 'No expenses match.',
-    clearFilters: 'Clear filters',
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
     /** Count and total of the filtered list: "7 expenses, £212.40". */

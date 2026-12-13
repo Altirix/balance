@@ -20,7 +20,7 @@ test('searches the expense list by words, amounts and dates', async ({ newDevice
   await openTab(a.page, 'Expenses');
   const rows = a.page.locator('.expense-row');
   await expect(rows).toHaveCount(3);
-  const status = a.page.locator('.expense-list__count, .empty-state__title');
+  const status = a.page.locator('.expense-list__count');
 
   await expect(status).toHaveText('3 expenses, £90.60');
   await search(a.page, 'TAXI');
@@ -49,9 +49,9 @@ test('searches the expense list by words, amounts and dates', async ({ newDevice
   // The search reads the data on the phone, so it works offline.
   await goOffline(a.page);
   await search(a.page, 'zzz');
-  await expect(a.page.getByText('No expenses match "zzz".')).toBeVisible();
+  await expect(a.page.getByText('No expense has "zzz" in it.')).toBeVisible();
   await expect(rows).toHaveCount(0);
-  await a.page.locator('.empty-state').getByRole('button', { name: 'Clear search' }).click();
+  await a.page.getByRole('button', { name: 'Clear the search' }).click();
   await expect(rows).toHaveCount(3);
   await expect(a.page.getByRole('searchbox', { name: 'Search expenses' })).toHaveValue('');
   await a.page.context().setOffline(false);

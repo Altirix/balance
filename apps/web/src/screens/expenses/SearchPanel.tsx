@@ -1,13 +1,17 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import {
+  AlertCircleIcon,
   ChevronLeftIcon,
+  ChipCloseIcon,
   CloseIcon,
+  InfoIcon,
   SearchIcon,
   SlidersIcon,
   SparkIcon,
 } from '../../components/icons';
 import {
+  hintParts,
   hintText,
   parseSearch,
   queryChips,
@@ -31,6 +35,9 @@ interface SearchPanelProps {
   onType: (query: string) => void;
   /** A tap that rewrites the query (a token, a chip's ×, Use): the list follows at once. */
   onSet: (query: string) => void;
+  /** The query the "Filter instead?" card was closed for. */
+  dismissed: string | null;
+  onDismiss: (query: string) => void;
 }
 
 /**
@@ -39,14 +46,12 @@ interface SearchPanelProps {
  * suggestions while a member or category is typed, the applied filters as chips, and the
  * "Filter instead?" card.
  */
-export function SearchPanel({ ctx, value, onType, onSet }: SearchPanelProps) {
+export function SearchPanel({ ctx, value, onType, onSet, dismissed, onDismiss }: SearchPanelProps) {
   const s = t.search.panel;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(value.trim() !== '');
   const [adding, setAdding] = useState(false);
-  // The query the card was closed for: it stays closed until the query changes.
-  const [dismissed, setDismissed] = useState<string | null>(null);
 
   const parsed = useMemo(() => parseSearch(value, ctx), [value, ctx]);
   const chips = useMemo(() => queryChips(parsed, value, ctx), [parsed, value, ctx]);
@@ -121,11 +126,20 @@ export function SearchPanel({ ctx, value, onType, onSet }: SearchPanelProps) {
         ) : null}
       </div>
       {parsed.hints.length > 0 ? (
-        <ul className="expense-search__hints" id={`${id}-hints`}>
-          {parsed.hints.map((h) => (
-            <li key={hintText(h)}>{hintText(h)}</li>
-          ))}
-        </ul>
+        <div className="expense-search__hints" id={`${id}-hints`}>
+          {parsed.hints.map((h) => {
+            const { lead, code } = hintParts(h);
+            return (
+              <p key={hintText(h)} className="expense-search__hint" role="status">
+                <InfoIcon className="icon" />
+                <span>
+                  {lead}
+                  <code className="expense-search__code">{code}</code>
+                </span>
+              </p>
+            );
+          })}
+        </div>
       ) : null}
       {showRow ? (
         <FilterRow
@@ -145,7 +159,7 @@ export function SearchPanel({ ctx, value, onType, onSet }: SearchPanelProps) {
         <OfferCard
           suggestion={suggestion}
           onUse={() => write(suggestion.query)}
-          onClose={() => setDismissed(value)}
+          onClose={() => onDismiss(value)}
         />
       ) : null}
     </div>
@@ -204,7 +218,13 @@ function ChipRow(props: {
   return (
     <div className="search-row" role="group" aria-label={s.activeRow}>
       {props.chips.map((c) => (
-        <span key={`${c.start}-${c.end}`} className="search-chip" data-error={c.error}>
+        <span
+          key={`${c.start}-${c.end}`}
+          className="search-chip"
+          data-error={c.error}
+          data-raw={c.raw}
+        >
+          {c.error ? <AlertCircleIcon className="icon search-chip__alert" /> : null}
           <span className="search-chip__label">{c.label}</span>
           <button
             type="button"
@@ -212,7 +232,7 @@ function ChipRow(props: {
             aria-label={s.removeFilter(c.label)}
             onClick={() => props.onRemove(c)}
           >
-            <CloseIcon className="icon" />
+            <ChipCloseIcon className="icon" />
           </button>
         </span>
       ))}

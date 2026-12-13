@@ -45,8 +45,8 @@ export type Filter =
   | { key: 'split'; kind: SplitKind }
   | { key: 'cur'; code: string }
   | { key: 'is'; what: IsKind }
-  /** A value the search cannot read: a red chip that matches nothing. */
-  | { key: 'error'; problem: ValueProblem; value: string };
+  /** A value the search cannot read: a red chip that matches nothing. `op` is what came before it (`paid:`, `@`, `>`). */
+  | { key: 'error'; problem: ValueProblem; value: string; op: string };
 
 /** Why a value could not be read: no such member or category, or not a date, amount or choice. */
 export type ValueProblem = 'member' | 'category' | 'date' | 'amount' | 'currency' | 'choice';

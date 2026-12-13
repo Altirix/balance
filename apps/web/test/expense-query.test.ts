@@ -4,6 +4,7 @@ import {
   filterLabel,
   hintText,
   memberHandles,
+  noResultsText,
   parseSearch,
   queryChips,
   queryContextOf,
@@ -311,13 +312,14 @@ describe('query chips', () => {
     expect(chips('paid:ines.s OR paid:tiago')).toEqual(['Paid by Inês Silva or Tiago']);
     expect(chips('(in:food >20) OR paid:me')).toEqual(['(in:food >20) OR paid:me']);
     expect(chips('-taxi -paid:me')).toEqual(['Not “taxi”', '-paid:me']);
+    expect(chips('paid:bob (taxi OR uber')).toEqual(['No member Bob', '(taxi OR uber)']);
   });
 
   it('marks errors and removes a chip from the query', () => {
     const query = 'taxi paid:bob >20';
     const [bob, over] = queryChips(parse(query), query, CTX);
-    expect(bob).toMatchObject({ label: 'No member bob', error: true });
-    expect(filterLabel({ key: 'error', problem: 'date', value: '31feb' }, CTX)).toBe(
+    expect(bob).toMatchObject({ label: 'No member Bob', error: true, raw: false });
+    expect(filterLabel({ key: 'error', problem: 'date', value: '31feb', op: 'after:' }, CTX)).toBe(
       "Can't read date 31feb",
     );
     expect(removeSpan(query, bob!.start, bob!.end)).toBe('taxi >20');
@@ -435,5 +437,50 @@ describe('query context and docs', () => {
     expect(d.split).toBe('shares');
     expect(d.hasReceipt).toBe(true);
     expect(d.hasNote).toBe(false);
+  });
+});
+
+describe('query no-results text (gap 57)', () => {
+  const say = (query: string) => noResultsText(parse(query), query, CTX);
+
+  it('says what is wrong when a chip is red', () => {
+    expect(say('paid:bob (taxi OR uber')).toEqual({
+      kind: 'error',
+      text: 'There is no member called Bob. Fix the name after paid:, or remove the red filter.',
+    });
+    expect(say('after:31feb').text).toBe(
+      '31feb is not a date. Fix the date after after:, or remove the red filter.',
+    );
+    expect(say('>abc').text).toBe(
+      'abc is not an amount. Fix the amount after >, or remove the red filter.',
+    );
+  });
+
+  it('names the words when there are only words (board SearchBOver)', () => {
+    expect(say('dinner over 30')).toEqual({
+      kind: 'text',
+      text: 'No expense has "dinner over 30" in it.',
+    });
+  });
+
+  it('puts plain filters in words (board ExpensesNoResults)', () => {
+    expect(say('in:food OR in:eating-out >200').text).toBe(
+      'No food or eating out over €200. Remove a filter, or clear the search.',
+    );
+    expect(say('paid:me with:tiago date:3dec has:receipt').text).toBe(
+      'No expenses paid by you with Tiago on 3 Dec with a receipt. Remove a filter, or clear the search.',
+    );
+    expect(say('is:refund date:dec').text).toBe(
+      'No refunds in Dec. Remove a filter, or clear the search.',
+    );
+    expect(say('@me is:recurring amount:10..20').text).toBe(
+      'No recurring expenses of yours of €10–€20. Remove a filter, or clear the search.',
+    );
+  });
+
+  it('falls back when words and filters mix, or a group is not one chip', () => {
+    expect(say('taxi >20')).toEqual({ kind: 'other', text: 'Nothing matches your search.' });
+    expect(say('(in:food >20) OR paid:me').kind).toBe('other');
+    expect(say('-paid:me').kind).toBe('other');
   });
 });

@@ -102,6 +102,10 @@
   --color-token-dashed: #d6d3cc;
   --color-offer-bg: #f8f6fc;
   --color-offer-border: #c9bfe0;
+  /* A filter the search cannot read (board ExpensesSearchMistakes, gap 56). */
+  --color-chip-error-bg: #fbf1ee;
+  --color-chip-error-border: #f1d9d2;
+  --color-chip-error-text: #b3402c;
 
   /* Member avatars: four tones, given out in join order (boards Join, More, Activity). */
   --color-avatar-0-bg: #ece7f6;
@@ -226,6 +230,9 @@
   --color-token-dashed: #4a4852;
   --color-offer-bg: #221f2b;
   --color-offer-border: #3a3448;
+  --color-chip-error-bg: #2a1c19;
+  --color-chip-error-border: #4a2c25;
+  --color-chip-error-text: #f08a73;
   --color-avatar-0-bg: #2d2838;
   --color-avatar-0-text: #d3c9f1;
   --color-avatar-1-bg: #1c2a22;

@@ -12,11 +12,14 @@ import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
 import {
+  noResultsText,
   parseSearch,
   queryContextOf,
   queryDocs,
   queryMatcher,
+  suggestFilter,
 } from '../../features/expenses/query';
+import { NoResults } from './NoResults';
 import { SearchPanel } from './SearchPanel';
 import { assignPath } from '../../features/receipt-assign/constants';
 import {
@@ -67,6 +70,8 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   // What is in the search field now. The search runs on `filters.query`, a moment later.
   const [typed, setTyped] = useState(filters.query);
   const [limit, setLimit] = useState(start?.limit ?? PAGE_SIZE);
+  // The query the "Filter instead?" card was closed for: closed until the query changes.
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const scrollY = useRef(start?.y ?? 0);
   const restored = useRef(false);
 
@@ -90,6 +95,8 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const shownCount = Math.min(limit, filtered.length);
   const groups = useMemo(() => groupByMonth(filtered.slice(0, limit), filtered), [filtered, limit]);
   const waiting = rows.filter((r) => r.pending).length;
+  // The "Filter instead?" card shows: an empty list then says one quiet line (board SearchBOver).
+  const offered = dismissed !== filters.query && suggestFilter(filters.query, queryCtx) !== null;
 
   useEffect(() => {
     const onScroll = () => {
@@ -128,16 +135,11 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     if (patch.query !== undefined) setTyped(patch.query);
     setLimit(PAGE_SIZE);
   };
-  const addLink = (
-    <ChildLink className="screen-bar__add" to="/group/add" aria-label={s.add}>
-      <PlusIcon className="icon" />
-    </ChildLink>
-  );
   return (
     <section aria-labelledby="screen-title">
       <PageHeader
         title={t.screens.expenses.title}
-        action={rows.length === 0 ? undefined : addLink}
+        action={rows.length === 0 ? undefined : <AddLink />}
       />
 
       {rows.length === 0 ? (
@@ -160,13 +162,18 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
             value={typed}
             onType={setTyped}
             onSet={(query) => setFilter({ query })}
+            dismissed={dismissed}
+            onDismiss={setDismissed}
           />
-          <MatchStatus
-            filters={filters}
-            filtered={filtered}
-            currency={ctx.currency}
-            onClear={setFilter}
-          />
+          {filtered.length === 0 ? (
+            <NoResults
+              says={noResultsText(parsed, filters.query, queryCtx)}
+              offered={offered}
+              onClear={() => setFilter({ query: '' })}
+            />
+          ) : (
+            <MatchStatus filtered={filtered} currency={ctx.currency} />
+          )}
           {filtered.length === 0 ? null : (
             <MonthGroups
               groups={groups}
@@ -182,6 +189,15 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
         </>
       )}
     </section>
+  );
+}
+
+/** The round + in the header pill (board Expenses). */
+function AddLink() {
+  return (
+    <ChildLink className="screen-bar__add" to="/group/add" aria-label={t.expenses.list.add}>
+      <PlusIcon className="icon" />
+    </ChildLink>
   );
 }
 
@@ -283,42 +299,16 @@ function RowMoney({ row }: { row: ExpenseRow }) {
 }
 
 interface MatchStatusProps {
-  filters: ListFilters;
   filtered: readonly ExpenseRow[];
   currency: string;
-  onClear: (patch: Partial<ListFilters>) => void;
 }
 
-/**
- * One polite status line: the count and total of what shows (board Expenses), or that nothing
- * matches with a button that clears the search.
- */
-function MatchStatus({ filters, filtered, currency, onClear }: MatchStatusProps) {
-  const s = t.expenses.list;
-  if (filtered.length > 0) {
-    return (
-      <div>
-        <p className="expense-list__count" role="status">
-          {s.resultLine(filtered.length, formatAmount(rowsTotal(filtered), currency))}
-        </p>
-      </div>
-    );
-  }
-  const query = filters.query.trim();
-  const searched = query !== '';
+/** One polite status line: the count and total of what shows (board Expenses). */
+function MatchStatus({ filtered, currency }: MatchStatusProps) {
   return (
-    <div className="empty-state">
-      <p className="empty-state__title" role="status">
-        {searched ? s.noSearchMatches(query) : s.noMatches}
-      </p>
-      <button
-        type="button"
-        className="button button--secondary"
-        onClick={() => onClear(searched ? { query: '' } : NO_FILTERS)}
-      >
-        {searched ? s.clearSearch : s.clearFilters}
-      </button>
-    </div>
+    <p className="expense-list__count" role="status">
+      {t.expenses.list.resultLine(filtered.length, formatAmount(rowsTotal(filtered), currency))}
+    </p>
   );
 }
 

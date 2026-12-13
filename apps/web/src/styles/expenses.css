@@ -723,11 +723,32 @@ a.expense-row:hover {
 }
 
 .expense-search__hints {
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
+  margin-top: var(--space-2);
+}
+
+/* A hint under the field: 12px grey with an info icon, the operator in mono purple (gap 55). */
+.expense-search__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-left: 14px;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: 0.75rem;
+}
+
+.expense-search__hint .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.expense-search__code {
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+}
+
+.expense-search__hints + .search-row {
+  margin-top: 10px;
 }
 
 .search-row {
@@ -787,6 +808,30 @@ a.expense-row:hover {
   padding: 0 2px 0 12px;
 }
 
+/* A group typed as text ("(taxi OR uber)") shows its own words, in mono. */
+.search-chip[data-raw='true'] {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* A value the search cannot read: red, with an alert icon (gap 56). */
+.search-chip[data-error='true'] {
+  gap: var(--space-1);
+  padding-left: 12px;
+  border-color: var(--color-chip-error-border);
+  background: var(--color-chip-error-bg);
+  color: var(--color-chip-error-text);
+}
+
+.search-chip[data-error='true'] .search-chip__label {
+  padding-left: 0;
+}
+
+.search-chip .search-chip__alert {
+  width: 14px;
+  height: 14px;
+}
+
 .search-chip__remove {
   display: flex;
   align-items: center;
@@ -801,8 +846,8 @@ a.expense-row:hover {
 }
 
 .search-chip__remove .icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .search-chip--back {
@@ -896,6 +941,62 @@ a.expense-row:hover {
 .search-offer__close .icon {
   width: 16px;
   height: 16px;
+}
+
+/* Nothing matches (boards ExpensesNoResults, ExpensesSearchMistakes). */
+.expense-empty {
+  margin: 56px var(--space-2) 0;
+  text-align: center;
+}
+
+.expense-empty__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.expense-empty__tile .icon {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.8;
+}
+
+.expense-empty__title {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+}
+
+.expense-empty__text {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.expense-empty__clear {
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* With the "Filter instead?" card above: one quiet line (board SearchBOver). */
+.expense-empty__line {
+  margin: 40px var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
 }
 
 .expense-month {

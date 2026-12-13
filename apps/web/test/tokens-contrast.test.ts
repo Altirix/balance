@@ -91,6 +91,10 @@ const TEXT_PAIRS: [string, string[]][] = [
   ['color-info', ['color-bg', 'color-surface', 'color-info-bg']],
   ['color-disabled-text', ['color-disabled-bg']],
   ['color-on-brand', ['color-brand']],
+  // Search (boards Expenses, SearchB, ExpensesSearchMistakes).
+  ['color-chip-text', ['color-accent-tint']],
+  ['color-accent-text', ['color-accent-tint', 'color-offer-bg']],
+  ['color-chip-error-text', ['color-chip-error-bg']],
   ...[0, 1, 2, 3, 4].map((i): [string, string[]] => [`color-heat-ink-${i}`, [`color-heat-${i}`]]),
   ...[0, 1, 2, 3].map((i): [string, string[]] => [
     `color-avatar-${i}-text`,

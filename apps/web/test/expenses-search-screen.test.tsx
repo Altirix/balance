@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -87,16 +87,19 @@ describe('expenses list search', () => {
     await screen.findByText(l.resultLine(1, '£7.20'));
   });
 
-  it('clears from the empty state, and the count line stays in the page', async () => {
+  it('clears from the empty state, and the count line comes back', async () => {
     await seedFew();
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Groceries/ });
     await userEvent.type(box(), 'zzz');
-    const none = await screen.findByText(l.noSearchMatches('zzz'));
-    expect(none).toHaveAttribute('role', 'status');
+    expect(await screen.findByText(en.search.empty.title)).toBeVisible();
+    expect(screen.getByText(en.search.empty.noText('zzz'))).toBeVisible();
+    // The sentence is the live status; the board has no "0 expenses" line here.
+    expect(screen.getByText(en.search.empty.noText('zzz'))).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(l.resultCount(0))).toBeNull();
     expect(rowCount()).toBe(0);
 
-    await userEvent.click(within(none.parentElement as HTMLElement).getByRole('button'));
+    await userEvent.click(screen.getByRole('button', { name: en.search.empty.clear }));
     expect(box()).toHaveValue('');
     await waitFor(() => expect(rowCount()).toBe(4));
     expect(screen.getByText(l.resultLine(4, '£1.80'))).toHaveAttribute('role', 'status');
