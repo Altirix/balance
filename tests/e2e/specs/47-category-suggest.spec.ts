@@ -77,7 +77,8 @@ test('the description picks the category until one is chosen by hand', async ({
   await page.getByLabel('Description').fill('Tesco');
   await expect(trigger(page, 'Household')).toBeVisible();
   await saveExpense(page, 'Tesco');
-  await expect(expenseRow(page, 'Tesco')).toContainText('Household');
+  // Household, by the tone of the row's tile.
+  await expect(expenseRow(page, 'Tesco').locator('.cat-tile')).toHaveAttribute('data-tone', 'cyan');
 
   // The group's own choice beats the built-in words next time.
   await startExpense(page, '8.00', 'TESCO');
@@ -95,7 +96,11 @@ test('the description picks the category until one is chosen by hand', async ({
   await expect(trigger(page, 'Transport')).toBeVisible();
   await expect(mark(page)).toBeHidden();
   await saveExpense(page, 'Netflix');
-  await expect(expenseRow(page, 'Netflix')).toContainText('Transport');
+  // Transport, by the tone of the row's tile.
+  await expect(expenseRow(page, 'Netflix').locator('.cat-tile')).toHaveAttribute(
+    'data-tone',
+    'blue',
+  );
 
   // An edit keeps the stored category, whatever the new description.
   await expenseRow(page, 'Thames Water').click();
