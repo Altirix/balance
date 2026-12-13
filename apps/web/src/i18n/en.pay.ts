@@ -43,6 +43,7 @@ const handles = {
   otherCancel: 'Cancel',
   save: 'Save payment details',
   saved: 'Payment details saved.',
+  noneLocked: 'No payment details yet.',
   saveFailed: 'The details were not saved. Try again.',
   none: 'No payment details yet.',
 } as const;

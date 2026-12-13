@@ -1,3 +1,4 @@
+import { account } from './en.account';
 import { activity } from './en.activity';
 import { attachments } from './en.attachments';
 import { balances } from './en.balances';
@@ -29,6 +30,7 @@ import { syncNotices } from './en.sync';
  * To add a language, make a module with the same shape and select it in `i18n/index.ts`.
  */
 export const en = {
+  account,
   activity,
   attachments,
   balances,
@@ -94,6 +96,7 @@ export const en = {
       instance_full: 'The server is full.',
       link: 'The group link is no longer valid.',
       pin: 'The group PIN is needed.',
+      account: 'Sign in to your account to send changes.',
     },
   },
   update: {
@@ -169,6 +172,8 @@ export const en = {
       opened: (group: string) => `You opened the group ${group}`,
       hint: 'Tap your name. This device remembers it.',
       memberSince: (date: string) => `Member since ${date}`,
+      lockedHint: 'Linked to an account. Sign in to use it.',
+      memberLocked: (name: string) => `${name}, linked to an account`,
       memberLabel: (name: string, date: string) => `${name}, member since ${date}`,
       listLabel: 'Members',
       filterLabel: 'Find your name',

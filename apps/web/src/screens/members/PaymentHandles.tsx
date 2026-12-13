@@ -17,6 +17,8 @@ interface PaymentHandlesProps {
   /** The member this device is. */
   authorId: string;
   member: MemberRecord;
+  /** Linked to another person's account (D51): shown, but only that person can change it. */
+  locked?: boolean;
 }
 
 function problemText(problem: HandleProblem): string {
@@ -34,7 +36,7 @@ function problemText(problem: HandleProblem): string {
 }
 
 /** Payment details of one member (F11-A1, D22): one field for each provider. */
-export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProps) {
+export function PaymentHandles({ groupId, authorId, member, locked = false }: PaymentHandlesProps) {
   const h = t.pay.handles;
   const [values, setValues] = useState(() => handleValues(member.data.payment_handles));
   const [problems, setProblems] = useState<Partial<Record<PaymentProvider, HandleProblem>>>({});
@@ -78,6 +80,8 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
       setBusy(false);
     }
   }
+
+  if (locked) return <LockedHandles member={member} />;
 
   if (demo) {
     return (
@@ -177,5 +181,30 @@ export function PaymentHandles({ groupId, authorId, member }: PaymentHandlesProp
         </button>
       )}
     </form>
+  );
+}
+
+/** Payment details of a member linked to another account (D51): read only. */
+function LockedHandles({ member }: { member: MemberRecord }) {
+  const h = t.pay.handles;
+  const values = handleValues(member.data.payment_handles);
+  const set = PROVIDER_ORDER.filter((p) => values[p] !== '');
+  return (
+    <section className="member-card" aria-labelledby="handles-title">
+      <h2 id="handles-title">{h.heading}</h2>
+      <p className="field__hint">{t.account.member.other}</p>
+      {set.length === 0 ? (
+        <p className="field__hint">{h.noneLocked}</p>
+      ) : (
+        <dl className="card__rows">
+          {set.map((p) => (
+            <div key={p} className="card__row">
+              <dt>{h.fields[p]}</dt>
+              <dd translate="no">{values[p]}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
   );
 }

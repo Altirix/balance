@@ -15,7 +15,7 @@ import { discardRejected } from './outbox';
 import { useRateNotice, useSyncEngineStatus, useSyncNotices } from './hooks';
 import { dismissRateNotice } from './rate-notice';
 import { CONFLICT_NOTICES_VISIBLE, RATE_MISMATCH_CODE, RATE_UNAVAILABLE_CODE } from './constants';
-import { DATA_REJECTED_REJECT_CODE, EVENT_TOO_LARGE_CODE } from './push';
+import { DATA_REJECTED_REJECT_CODE, EVENT_TOO_LARGE_CODE, MEMBER_LOCKED_CODE } from './push';
 import { activeEngine } from './runtime';
 import { getDb } from '../db/schema';
 import { useGroupSession } from '../group/session';
@@ -149,6 +149,7 @@ function rejectedText(code: string | null, title: string): string {
   if (code === ENTITY_DELETED_CODE) return s.rejectedDeleted(title);
   if (code === EVENT_TOO_LARGE_CODE) return s.rejectedTooLarge(title);
   if (code === DATA_REJECTED_REJECT_CODE) return s.rejectedData(title);
+  if (code === MEMBER_LOCKED_CODE) return s.rejectedLocked(title);
   if (code === RATE_MISMATCH_CODE || code === RATE_UNAVAILABLE_CODE) return s.rejectedRate(title);
   return s.rejected(title);
 }
@@ -159,6 +160,7 @@ interface EngineFlags {
   pinRequired: boolean;
   quotaFull: boolean;
   instanceFull: boolean;
+  accountRequired: boolean;
   clockAhead: boolean;
 }
 
@@ -167,6 +169,7 @@ const NO_FLAGS: EngineFlags = {
   pinRequired: false,
   quotaFull: false,
   instanceFull: false,
+  accountRequired: false,
   clockAhead: false,
 };
 
@@ -177,6 +180,7 @@ function engineFlags(engine: EngineStatus | null, groupId: string | undefined): 
     pinRequired: engine.pinRequired,
     quotaFull: engine.problem === 'quota',
     instanceFull: engine.problem === 'instance_full',
+    accountRequired: engine.problem === 'account',
     clockAhead: engine.clockAhead,
   };
 }
@@ -213,6 +217,16 @@ function EngineNotices({ flags, groupId }: { flags: EngineFlags; groupId: string
       {flags.instanceFull ? (
         <NoticeBox variant="warning">
           <p role="status">{s.instanceFull}</p>
+        </NoticeBox>
+      ) : null}
+      {flags.accountRequired ? (
+        <NoticeBox variant="warning">
+          <p role="alert">{s.accountRequired}</p>
+          <div className="notice__actions">
+            <Link className="button button--secondary" to="/account">
+              {s.accountRequiredAction}
+            </Link>
+          </div>
         </NoticeBox>
       ) : null}
       {flags.clockAhead ? (

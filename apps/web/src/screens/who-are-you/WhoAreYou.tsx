@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { MAX_MEMBER_NAME_LENGTH } from '@balance/schema';
 import { setSelectedMember } from '../../db/identity';
@@ -13,6 +13,9 @@ import { ChevronRightIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { filterByName, FILTER_FROM } from '../members/filter';
+import { lockedForMe, useMemberLinks } from '../../features/account/links';
+import { ClaimBanner } from '../account';
+import { signedIn } from '../../features/account/session';
 import './who-are-you.css';
 
 /** Route state that Settings sets so a device with a chosen member can pick again. */
@@ -56,6 +59,8 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
   const [query, setQuery] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
   const s = t.screens.whoAreYou;
+  // A member linked to another account is not for this device (D51): it could not write as it.
+  const links = useMemberLinks(group);
   useEffect(() => {
     if (adding) nameRef.current?.focus();
   }, [adding]);
@@ -99,6 +104,13 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
       <PageHeader title={s.title} />
       <p className="who__hint">{s.hint}</p>
 
+      <AccountPrompts
+        group={group}
+        members={list?.members ?? []}
+        anyLinked={links.member_links.length > 0}
+        onClaimed={(id) => void choose(id)}
+      />
+
       {list && list.members.length > FILTER_FROM ? (
         <div className="field who__filter">
           <label className="field__label" htmlFor="who-filter">
@@ -121,29 +133,16 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
           {(list.members.length > FILTER_FROM
             ? filterByName(list.members, query, (x) => x.name)
             : list.members
-          ).map((m) => {
-            const since = formatShortDate(m.since, list.today);
-            return (
-              <li key={m.id}>
-                <button
-                  type="button"
-                  className="member-button"
-                  disabled={busy}
-                  aria-label={s.memberLabel(m.name, since)}
-                  onClick={() => void choose(m.id)}
-                >
-                  <span className="member-button__avatar" aria-hidden="true">
-                    {[...m.name][0]?.toUpperCase()}
-                  </span>
-                  <span className="member-button__text" aria-hidden="true">
-                    <span className="member-button__name">{m.name}</span>
-                    <span className="member-button__since">{s.memberSince(since)}</span>
-                  </span>
-                  <ChevronRightIcon className="member-button__chevron" />
-                </button>
-              </li>
-            );
-          })}
+          ).map((m) => (
+            <MemberChoiceButton
+              key={m.id}
+              member={m}
+              today={list.today}
+              locked={lockedForMe(links, m.id)}
+              busy={busy}
+              onChoose={() => void choose(m.id)}
+            />
+          ))}
         </ul>
       ) : null}
       {list &&
@@ -216,5 +215,68 @@ function MemberPicker({ group, changing }: { group: GroupRow; changing: boolean 
         <p>{s.changeInSettings}</p>
       </div>
     </section>
+  );
+}
+
+interface MemberChoiceButtonProps {
+  member: MemberChoice;
+  today: string;
+  /** Linked to another account (D51): this device cannot write as it. */
+  locked: boolean;
+  busy: boolean;
+  onChoose: () => void;
+}
+
+function MemberChoiceButton({ member, today, locked, busy, onChoose }: MemberChoiceButtonProps) {
+  const s = t.screens.whoAreYou;
+  const since = formatShortDate(member.since, today);
+  return (
+    <li>
+      <button
+        type="button"
+        className="member-button"
+        disabled={busy || locked}
+        aria-label={locked ? s.memberLocked(member.name) : s.memberLabel(member.name, since)}
+        onClick={onChoose}
+      >
+        <span className="member-button__avatar" aria-hidden="true">
+          {[...member.name][0]?.toUpperCase()}
+        </span>
+        <span className="member-button__text" aria-hidden="true">
+          <span className="member-button__name">{member.name}</span>
+          <span className="member-button__since">
+            {locked ? s.lockedHint : s.memberSince(since)}
+          </span>
+        </span>
+        <ChevronRightIcon className="member-button__chevron" />
+      </button>
+    </li>
+  );
+}
+
+interface AccountPromptsProps {
+  group: GroupRow;
+  members: MemberChoice[];
+  /** Some member of the group is linked to an account. */
+  anyLinked: boolean;
+  onClaimed: (memberId: string) => void;
+}
+
+/** A claim link opened on this device, and a way to sign in to pick a linked member (D51). */
+function AccountPrompts({ group, members, anyLinked, onClaimed }: AccountPromptsProps) {
+  const isSignedIn = signedIn.use();
+  return (
+    <>
+      <ClaimBanner
+        group={group}
+        names={Object.fromEntries(members.map((x) => [x.id, x.name]))}
+        onClaimed={onClaimed}
+      />
+      {!isSignedIn && anyLinked ? (
+        <Link className="button button--secondary" to="/account">
+          {t.account.member.linkSignIn}
+        </Link>
+      ) : null}
+    </>
   );
 }

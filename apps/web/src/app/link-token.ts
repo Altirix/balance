@@ -1,5 +1,6 @@
 import { isUuidV7 } from '@balance/schema';
 import { getDb, type BalanceDb } from '../db/schema';
+import { keepClaim, parseClaim } from '../features/account/pending';
 
 /** Meta key for a token that arrived by link before the group ID is known. */
 export const PENDING_TOKEN_KEY = 'pending_group_token';
@@ -47,8 +48,11 @@ export function consumeLinkToken(env: Env = window, db: BalanceDb = getDb()): Pr
 
   const token = parseTokenFromHash(hash);
   const groupId = parseGroupIdFromHash(hash);
+  // A claim link (D51) is the group link plus a claim code for one member.
+  const claim = parseClaim(hash);
   env.history.replaceState(env.history.state, '', pathname + search);
   if (token === null) return Promise.resolve(false);
+  if (claim !== null) void keepClaim(claim, db).catch(() => undefined);
 
   const stored = db
     .transaction('rw', db.meta, async () => {

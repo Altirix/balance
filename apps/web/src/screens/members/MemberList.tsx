@@ -6,6 +6,7 @@ import {
   MAX_YEAR,
   MIN_YEAR,
   normalizeLabel,
+  type MemberLinksResponse,
 } from '@balance/schema';
 import type { GroupRow } from '../../db/schema';
 import { initialOf } from '../../features/expenses/members';
@@ -20,6 +21,11 @@ import { t } from '../../i18n';
 import { Avatar } from '../expenses/fields';
 import { filterByName, FILTER_FROM } from './filter';
 import { checkMemberName, statusText } from './messages';
+import { linkOf } from '../../features/account/links';
+import { useAccountsAvailable } from '../../features/instance';
+import { setSelectedMember } from '../../db/identity';
+import { ClaimBanner } from '../account';
+import { SecurityLog } from './SecurityLog';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
@@ -27,6 +33,8 @@ const MAX_DATE = `${MAX_YEAR}-12-31`;
 interface MemberListProps {
   ctx: ExpenseScreenContext;
   group: GroupRow;
+  /** Linked members of the group (D51). */
+  links: MemberLinksResponse;
   members: MemberRecord[];
   archived: MemberRecord[];
   notice: string | null;
@@ -38,6 +46,7 @@ interface MemberListProps {
 export function MemberList({
   ctx,
   group,
+  links,
   members,
   archived,
   notice,
@@ -53,6 +62,8 @@ export function MemberList({
   const [query, setQuery] = useState('');
 
   const everyone = [...members, ...archived];
+  const accounts = useAccountsAvailable();
+  const names = Object.fromEntries(everyone.map((x) => [x.id, x.data.name]));
 
   async function share() {
     const result = await shareGroupLink(
@@ -107,6 +118,15 @@ export function MemberList({
         </p>
       ) : null}
 
+      <ClaimBanner
+        group={group}
+        names={names}
+        onClaimed={(id) => {
+          void setSelectedMember(group.group_id, id);
+          onNotice(t.account.claim.done(names[id] ?? ''));
+        }}
+      />
+
       {adding ? (
         <AddMemberForm
           ctx={ctx}
@@ -139,6 +159,7 @@ export function MemberList({
             <MemberButton
               member={member}
               you={member.id === ctx.memberId}
+              linked={linkOf(links, member.id) !== undefined}
               status={statusText(memberStatus(member, today), today)}
               onManage={onManage}
             />
@@ -157,6 +178,8 @@ export function MemberList({
         onManage={onManage}
         onRestore={(member) => void restore(member)}
       />
+
+      {accounts ? <SecurityLog group={group} names={names} /> : null}
     </section>
   );
 }
@@ -190,11 +213,14 @@ function MemberFilter({ query, onQuery }: { query: string; onQuery: (query: stri
 function MemberButton({
   member,
   you,
+  linked = false,
   status,
   onManage,
 }: {
   member: MemberRecord;
   you: boolean;
+  /** Linked to an account (D51). */
+  linked?: boolean;
   status: string;
   onManage: (memberId: string) => void;
 }) {
@@ -211,6 +237,7 @@ function MemberButton({
         <span className="member-row__name">
           {member.data.name}
           {you ? <span className="badge">{m.youBadge}</span> : null}
+          {linked ? <span className="badge">{m.linkedBadge}</span> : null}
         </span>
         <span className="member-row__status">{status}</span>
       </span>

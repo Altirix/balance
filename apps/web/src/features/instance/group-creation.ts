@@ -18,17 +18,25 @@ const mode = createStore<GroupCreationMode | null>(null);
  */
 const demo = createStore<boolean>(false);
 
+/** True when the server offers accounts (D51), from the same answer. False while unknown. */
+const accounts = createStore<boolean>(false);
+
 let loading: Promise<void> | null = null;
 
 /** Asks the server once for each page load. Never throws: no answer leaves the mode as it was. */
 function loadGroupCreation(
-  fetcher: () => Promise<{ group_creation: GroupCreationMode; demo?: boolean }> = getInstance,
+  fetcher: () => Promise<{
+    group_creation: GroupCreationMode;
+    demo?: boolean;
+    accounts?: boolean;
+  }> = getInstance,
 ): Promise<void> {
   if (loading !== null) return loading;
   const pending = fetcher()
     .then((answer) => {
       mode.set(answer.group_creation);
       demo.set(answer.demo === true);
+      accounts.set(answer.accounts === true);
     })
     .catch(() => {
       // Not kept: the next screen may ask again.
@@ -52,6 +60,7 @@ export function isGroupCreationClosed(err: unknown): boolean {
 export function resetGroupCreation(): void {
   mode.set(null);
   demo.set(false);
+  accounts.set(false);
   loading = null;
 }
 
@@ -85,4 +94,10 @@ export function useKnownGroupCreationClosed(): boolean {
 export function useDemoAvailable(): boolean {
   useGroupCreation();
   return demo.use();
+}
+
+/** True when the server offers accounts (D51). Asks the server like `useGroupCreation`. */
+export function useAccountsAvailable(): boolean {
+  useGroupCreation();
+  return accounts.use();
 }

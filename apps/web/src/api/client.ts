@@ -1,9 +1,12 @@
 import {
+  ACCOUNT_REQUIRED_CODE,
+  ACCOUNT_SESSION_HEADER,
   DEMO_REFUSED_CODE,
   DemoInfo,
   EVENTS_REJECTED_CODE,
   GROUP_DELETED_CODE,
   GroupSecurityResponse,
+  MemberLinksResponse,
   PIN_GRANT_HEADER,
   PIN_INCORRECT_CODE,
   PIN_REQUIRED_CODE,
@@ -46,7 +49,7 @@ export class ApiError extends Error {
    * not a refused link: the link is right and the device must enter the PIN (`isPinRequired`).
    */
   get isAccessDenied(): boolean {
-    if (this.isPinRequired || this.isDemoRefused) return false;
+    if (this.isPinRequired || this.isDemoRefused || this.isAccountRequired) return false;
     return this.status === 401 || this.status === 403 || this.status === 404;
   }
 
@@ -65,6 +68,11 @@ export class ApiError extends Error {
     return this.status === 403 && this.code === DEMO_REFUSED_CODE;
   }
 
+  /** The push writes as a member linked to an account, and this device is not signed in to it. */
+  get isAccountRequired(): boolean {
+    return this.status === 403 && this.code === ACCOUNT_REQUIRED_CODE;
+  }
+
   /** The PIN that was sent is not the group PIN. */
   get isPinIncorrect(): boolean {
     return this.status === 403 && this.code === PIN_INCORRECT_CODE;
@@ -77,11 +85,23 @@ export class ApiError extends Error {
  */
 export type GroupAuth = string | { token: string; grant?: string | null };
 
-/** Headers that prove access: `Authorization: Bearer` and, with a grant, `X-Pin-Grant`. */
+/** Account session of this device (D51), sent on every call while it is set. Secret. */
+let accountSession: string | null = null;
+
+/** Sets or clears the account session that every call sends. Only `features/account` calls it. */
+export function setAccountSession(session: string | null): void {
+  accountSession = session;
+}
+
+/**
+ * Headers that prove access: `Authorization: Bearer`, with a grant `X-Pin-Grant`, and with an
+ * account session `X-Account-Session` (D51).
+ */
 export function authHeaders(auth: GroupAuth): Record<string, string> {
   const { token, grant } = typeof auth === 'string' ? { token: auth, grant: null } : auth;
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (typeof grant === 'string') headers[PIN_GRANT_HEADER] = grant;
+  if (accountSession !== null) headers[ACCOUNT_SESSION_HEADER] = accountSession;
   return headers;
 }
 
@@ -122,6 +142,7 @@ export async function send(
     Accept: 'application/json',
     ...(options.token === undefined ? {} : authHeaders(options.token)),
   };
+  if (accountSession !== null) headers[ACCOUNT_SESSION_HEADER] = accountSession;
   // Group data never goes into the HTTP cache (02 Architecture 7.5).
   const init: RequestInit = { method: options.method ?? 'GET', headers, cache: 'no-store' };
   if (options.signal) init.signal = options.signal;
@@ -159,6 +180,8 @@ export interface GroupInfo {
   deletion_planned_on: string | null;
   /** The reset facts of the public demo group (D36), or null for any other group. */
   demo: DemoInfo | null;
+  /** Members linked to an account, the member this device's account acts as, and the admins (D51). */
+  links: MemberLinksResponse;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -200,6 +223,15 @@ export async function getGroup(
     demo: DemoInfo.nullable()
       .catch(null)
       .parse(json.demo ?? null),
+    links: MemberLinksResponse.catch({
+      member_links: [],
+      acting_member_id: null,
+      admins: [],
+    }).parse({
+      member_links: json.member_links ?? [],
+      acting_member_id: json.acting_member_id ?? null,
+      admins: json.admins ?? [],
+    }),
   };
 }
 
