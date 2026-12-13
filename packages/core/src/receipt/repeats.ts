@@ -55,16 +55,13 @@ export function findRepeatedRuns(
 ): RepeatedRun[] {
   const n = lines.length;
   const same: boolean[][] = lines.map((a, i) => lines.map((b, j) => j > i && sameLine(a, b)));
+  const isSame = (i: number, j: number): boolean => same[i]?.[j] ?? false;
   const found: RepeatedRun[] = [];
   for (let i = 0; i < n; i += 1) {
     for (let j = i + 1; j < n; j += 1) {
-      if (!(same[i]?.[j] ?? false)) continue;
       // Only from the start of a run.
-      if (i > 0 && (same[i - 1]?.[j - 1] ?? false)) continue;
-      let length = 1;
-      while (j + length < n && i + length < j && (same[i + length]?.[j + length] ?? false)) {
-        length += 1;
-      }
+      if (!isSame(i, j) || (i > 0 && isSame(i - 1, j - 1))) continue;
+      const length = runLength(isSame, i, j, n);
       if (length >= minRun) found.push({ first: i, copy: j, length });
     }
   }
@@ -72,13 +69,29 @@ export function findRepeatedRuns(
   const taken = new Array<boolean>(n).fill(false);
   const out: RepeatedRun[] = [];
   for (const run of found) {
-    let free = true;
-    for (let k = 0; k < run.length && free; k += 1) {
-      free = !taken[run.copy + k] && !taken[run.first + k];
-    }
-    if (!free) continue;
+    if (!runFree(run, taken)) continue;
     for (let k = 0; k < run.length; k += 1) taken[run.copy + k] = true;
     out.push(run);
   }
   return out.sort((a, b) => a.copy - b.copy);
+}
+
+/** The length of the run of equal lines from `i` and its copy from `j`, not into the copy. */
+function runLength(
+  isSame: (i: number, j: number) => boolean,
+  i: number,
+  j: number,
+  n: number,
+): number {
+  let length = 1;
+  while (j + length < n && i + length < j && isSame(i + length, j + length)) length += 1;
+  return length;
+}
+
+/** No line of the run or its copy is in a copy taken before. */
+function runFree(run: RepeatedRun, taken: readonly boolean[]): boolean {
+  for (let k = 0; k < run.length; k += 1) {
+    if (taken[run.copy + k] === true || taken[run.first + k] === true) return false;
+  }
+  return true;
 }
