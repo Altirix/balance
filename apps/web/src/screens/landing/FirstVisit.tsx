@@ -19,7 +19,10 @@ interface FirstVisitProps {
   wide: boolean;
 }
 
-/** The first visit: boards Landing (phone) and LandingDesktop. */
+/**
+ * The first visit: boards Landing (phone), LandingDesktop and, on a server where only the operator
+ * makes groups, LandingClosed (no tile, no demo, the invite card in place of the actions).
+ */
 export function FirstVisit({ closed, demo, wide }: FirstVisitProps) {
   if (wide) {
     return (
@@ -35,20 +38,20 @@ export function FirstVisit({ closed, demo, wide }: FirstVisitProps) {
         </div>
         <aside className="landing-first__aside">
           <HowItWorks />
-          {demo ? <Example /> : null}
+          {demo && !closed ? <Example /> : null}
         </aside>
       </div>
     );
   }
   return (
-    <div className="landing-first">
-      <BrandMark tile className="landing__mark" />
+    <div className={closed ? 'landing-first landing-first--closed' : 'landing-first'}>
+      {closed ? null : <BrandMark tile className="landing__mark" />}
       <Title />
       <p className="landing__lead">{s.valueStatement}</p>
       <Points />
       <div className="landing-first__actions">
         <Create closed={closed} />
-        {demo ? <TryDemo withHint /> : null}
+        {demo && !closed ? <TryDemo withHint /> : null}
       </div>
     </div>
   );
@@ -82,13 +85,17 @@ function Points() {
 }
 
 function Create({ closed }: { closed: boolean }) {
+  // Board LandingClosed: one card in place of Create group, Try the demo and Restore.
   if (closed)
     return (
-      <div className="notice notice--info notice--icon landing__notice">
-        <InfoIcon className="notice__icon" />
-        <p role="status" className="notice__body">
-          {s.creationClosed}
-        </p>
+      <div className="landing-invite" role="status">
+        <span className="landing-invite__icon" aria-hidden="true">
+          <InfoIcon className="landing-invite__svg" />
+        </span>
+        <span className="landing-invite__text">
+          <span className="landing-invite__title">{s.closedTitle}</span>
+          <span className="landing-invite__body">{s.creationClosed}</span>
+        </span>
       </div>
     );
   return (

@@ -19,8 +19,8 @@ const s = t.screens.landing;
  * as a list (boards LandingReturning, LandingDesktopReturning). The header pill holds the brand
  * and the theme toggle; on desktop "Restore from a file" moves into it.
  *
- * On a server where only the operator creates groups (D36), "Create group" and restore give way
- * to the operator note, as before the redesign: no board draws that case yet.
+ * On a server where only the operator creates groups (D36), restore is hidden and the screens
+ * follow boards LandingClosed and LandingReturningClosed.
  */
 export function Landing() {
   const groups = useDeviceGroups();

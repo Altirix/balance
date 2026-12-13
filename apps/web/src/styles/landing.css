@@ -155,10 +155,6 @@
   text-align: center;
 }
 
-.landing__notice {
-  text-align: start;
-}
-
 .landing__restore {
   align-self: center;
   display: inline-flex;
@@ -548,4 +544,62 @@
 .landing--wide:has(.landing-first--wide) .landing__hint {
   margin-top: 56px;
   padding-top: var(--space-4);
+}
+
+/* Board LandingClosed: the title starts the page, and one card replaces the actions. */
+.landing-first--closed .landing__title {
+  margin-top: 0;
+}
+
+.landing-invite {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.landing-invite__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+}
+
+.landing-invite__svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.landing-invite__text {
+  flex: 1;
+}
+
+.landing-invite__title {
+  display: block;
+  font-weight: 600;
+}
+
+.landing-invite__body {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+/* Board LandingReturningNoName: "Who are you?" where the balance would be. */
+.landing-group__who {
+  flex: none;
+  color: var(--color-accent-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
 }

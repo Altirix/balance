@@ -69,6 +69,33 @@
       ]
     },
     {
+      "id": "landing-closed",
+      "route": "/",
+      "state": "first visit, only the operator makes groups",
+      "boards": {
+        "light": "LandingClosed",
+        "dark": "LandingClosedDark"
+      }
+    },
+    {
+      "id": "landing-returning-closed",
+      "route": "/",
+      "state": "returning, only the operator makes groups",
+      "boards": {
+        "light": "LandingReturningClosed",
+        "dark": "LandingReturningClosedDark"
+      }
+    },
+    {
+      "id": "landing-returning-noname",
+      "route": "/",
+      "state": "returning, a group without a picked name",
+      "boards": {
+        "light": "LandingReturningNoName",
+        "dark": "LandingReturningNoNameDark"
+      }
+    },
+    {
       "id": "balances",
       "route": "/group",
       "boards": {

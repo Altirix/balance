@@ -341,4 +341,18 @@ describe('landing', () => {
     await user.click(row);
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
   });
+
+  it('returning: a group without a picked name says "Who are you?" and opens it', async () => {
+    await seedGroup({ selected: false });
+    const t = en.screens.landing;
+    const user = userEvent.setup();
+    const { router } = renderAt('/');
+    await screen.findByRole('heading', { level: 1, name: t.welcomeBack });
+    const row = within(screen.getByRole('list', { name: t.groupsLabel })).getByRole('link', {
+      name: /^Flat 12/,
+    });
+    expect(row).toHaveTextContent(t.whoAreYou);
+    await user.click(row);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/who'));
+  });
 });

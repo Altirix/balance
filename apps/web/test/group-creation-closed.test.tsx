@@ -73,6 +73,7 @@ describe('group creation closed', () => {
     stub(() => json({ group_creation: 'operator' }));
     renderAt('/');
     expect(await screen.findByText(landing.creationClosed)).toBeVisible();
+    expect(screen.getByText(landing.closedTitle)).toBeVisible();
     expect(screen.queryByRole('link', { name: landing.create })).toBeNull();
     expect(screen.queryByRole('link', { name: en.splitwise.landing.restore })).toBeNull();
   });

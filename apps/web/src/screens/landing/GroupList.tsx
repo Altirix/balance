@@ -72,7 +72,10 @@ function GroupRow({ group }: { group: DeviceGroup }) {
           {when === null || when === '' ? people : s.rowMeta(people, when)}
         </span>
       </span>
-      {group.amount === null ? null : (
+      {group.amount === null ? (
+        // Board LandingReturningNoName: this device has not picked a name in the group yet.
+        <span className="landing-group__who">{s.whoAreYou}</span>
+      ) : (
         <span className="landing-group__balance" data-direction={group.direction ?? 'settled'}>
           <span className="landing-group__amount">
             {group.amount === 0

@@ -21,6 +21,7 @@ export const landing = {
   pointsLabel: 'What it does',
   create: 'Create group',
   openLinkHint: 'Have a group link? Open it in this browser.',
+  closedTitle: 'Groups are made by invite here',
   creationClosed: 'New groups are created by the person who runs this server. Ask them for a link.',
   switchTheme: 'Switch theme',
   // Desktop: how it works, beside the title.
@@ -60,4 +61,5 @@ export const landing = {
   youOwe: 'You owe',
   youAreOwed: 'You are owed',
   settled: 'Settled',
+  whoAreYou: 'Who are you?',
 } as const;
