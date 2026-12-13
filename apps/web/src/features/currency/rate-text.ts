@@ -64,3 +64,18 @@ export function baseTotalOf(amount: number, rate: string, from: string, to: stri
     throw error;
   }
 }
+
+/**
+ * True when a foreign amount cannot be saved yet: there is no rate, or the rate cannot convert
+ * the total. An amount in the group currency never waits for a rate.
+ */
+export function rateBlocks(
+  currency: string,
+  baseCurrency: string,
+  rate: ReadyRate | null,
+  total: number | null,
+): boolean {
+  if (currency === baseCurrency) return false;
+  if (rate === null) return true;
+  return total !== null && !baseTotalOf(total, rate.rate, currency, baseCurrency).ok;
+}
