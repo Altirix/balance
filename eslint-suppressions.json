@@ -302,11 +302,6 @@
       "count": 1
     }
   },
-  "packages/core/src/import/settleup/rates.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/import/splitwise.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

@@ -68,6 +68,86 @@ function rowTotal(row: SettleUpRow): number {
   return total;
 }
 
+/** The inverse of a rate, rounded once; null when it cannot be inverted. */
+function inverseOf(rate: string): string | null {
+  try {
+    return formatRate(invertRate(parseRate(rate)));
+  } catch {
+    return null;
+  }
+}
+
+/** What the first pass over the rows found. */
+interface RateVotes {
+  readonly invalidLines: number[];
+  /** False once a base row shows that the file's main currency is not `base`. */
+  mainIsBase: boolean;
+  direct: number;
+  inverse: number;
+  /** The readable file rate of each foreign row. */
+  readonly read: Map<number, string>;
+}
+
+/** A base row with a rate other than 1, or a converted amount other than its amount. */
+function baseRowDiffers(row: SettleUpRow, rate: string, base: string): boolean {
+  const converted = convertedOf(row, base);
+  return rate !== '1' || (converted !== null && converted !== Math.abs(rowTotal(row)));
+}
+
+/** A foreign row votes for the direction its converted amount confirms. */
+function voteDirection(votes: RateVotes, row: SettleUpRow, rate: string, base: string): void {
+  const converted = convertedOf(row, base);
+  const total = rowTotal(row);
+  if (converted === null || total === 0) return;
+  const a = convertsTo(total, rate, row, base);
+  const inverse = inverseOf(rate);
+  const b = inverse === null ? null : convertsTo(total, inverse, row, base);
+  if (a !== null && close(a, converted)) votes.direct += 1;
+  if (b !== null && close(b, converted)) votes.inverse += 1;
+}
+
+/** Reads the rate cell of one row into the votes. */
+function readRowRate(votes: RateVotes, row: SettleUpRow, cell: string, base: string): void {
+  const rate = readFileRate(cell);
+  if (rate === null) {
+    if (row.currency !== base) votes.invalidLines.push(row.line);
+    return;
+  }
+  if (row.currency === base) {
+    if (baseRowDiffers(row, rate, base)) votes.mainIsBase = false;
+    return;
+  }
+  votes.read.set(row.line, rate);
+  voteDirection(votes, row, rate, base);
+}
+
+/** Our rate of each foreign row in the chosen direction, and the rows whose converted amount differs. */
+function ourRates(
+  file: SettleUpFile,
+  votes: RateVotes,
+  direction: FileRateDirection,
+  base: string,
+): { byLine: Map<number, string>; convertedDiffers: number[] } {
+  const byLine = new Map<number, string>();
+  const convertedDiffers: number[] = [];
+  for (const row of file.rows) {
+    const fileRate = votes.read.get(row.line);
+    if (fileRate === undefined) continue;
+    const ours = direction === 'direct' ? fileRate : inverseOf(fileRate);
+    if (ours === null) {
+      votes.invalidLines.push(row.line);
+      continue;
+    }
+    byLine.set(row.line, ours);
+    const converted = convertedOf(row, base);
+    const total = rowTotal(row);
+    if (converted === null || total === 0) continue;
+    const got = convertsTo(total, ours, row, base);
+    if (got === null || !close(got, converted)) convertedDiffers.push(row.line);
+  }
+  return { byLine, convertedDiffers };
+}
+
 /**
  * Works out the file's own rates for a group with base currency `base`.
  *
@@ -79,60 +159,27 @@ function rowTotal(row: SettleUpRow): number {
  * - A foreign row with a readable rate gets our rate: the rate, or its inverse rounded once.
  */
 export function resolveFileRates(file: SettleUpFile, base: string, enabled = true): FileRates {
-  const invalidLines: number[] = [];
-  let mainIsBase = enabled;
-  let direct = 0;
-  let inverse = 0;
-  const read = new Map<number, string>();
+  const votes: RateVotes = {
+    invalidLines: [],
+    mainIsBase: enabled,
+    direct: 0,
+    inverse: 0,
+    read: new Map(),
+  };
   for (const row of file.rows) {
-    if (row.exchangeRate === null) continue;
-    const rate = readFileRate(row.exchangeRate);
-    if (rate === null) {
-      if (row.currency !== base) invalidLines.push(row.line);
-      continue;
-    }
-    const converted = convertedOf(row, base);
-    const total = rowTotal(row);
-    if (row.currency === base) {
-      if (rate !== '1' || (converted !== null && converted !== Math.abs(total))) mainIsBase = false;
-      continue;
-    }
-    read.set(row.line, rate);
-    if (converted === null || total === 0) continue;
-    const a = convertsTo(total, rate, row, base);
-    let b: number | null;
-    try {
-      b = convertsTo(total, formatRate(invertRate(parseRate(rate))), row, base);
-    } catch {
-      b = null;
-    }
-    if (a !== null && close(a, converted)) direct += 1;
-    if (b !== null && close(b, converted)) inverse += 1;
+    if (row.exchangeRate !== null) readRowRate(votes, row, row.exchangeRate, base);
   }
-  const direction: FileRateDirection = inverse > direct ? 'inverse' : 'direct';
-  const byLine = new Map<number, string>();
-  const convertedDiffers: number[] = [];
-  if (mainIsBase) {
-    for (const row of file.rows) {
-      const fileRate = read.get(row.line);
-      if (fileRate === undefined) continue;
-      let ours: string;
-      try {
-        ours = direction === 'direct' ? fileRate : formatRate(invertRate(parseRate(fileRate)));
-      } catch {
-        invalidLines.push(row.line);
-        continue;
-      }
-      byLine.set(row.line, ours);
-      const converted = convertedOf(row, base);
-      const total = rowTotal(row);
-      if (converted !== null && total !== 0) {
-        const got = convertsTo(total, ours, row, base);
-        if (got === null || !close(got, converted)) convertedDiffers.push(row.line);
-      }
-    }
-  }
-  return { usable: mainIsBase, direction, byLine, invalidLines, convertedDiffers };
+  const direction: FileRateDirection = votes.inverse > votes.direct ? 'inverse' : 'direct';
+  const { byLine, convertedDiffers } = votes.mainIsBase
+    ? ourRates(file, votes, direction, base)
+    : { byLine: new Map<number, string>(), convertedDiffers: [] };
+  return {
+    usable: votes.mainIsBase,
+    direction,
+    byLine,
+    invalidLines: votes.invalidLines,
+    convertedDiffers,
+  };
 }
 
 /**
