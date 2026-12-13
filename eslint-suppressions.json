@@ -367,14 +367,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/expenses/ItemEditor.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "apps/web/src/screens/expenses/RateSection.tsx": {
     "sonarjs/cognitive-complexity": {
       "count": 1
