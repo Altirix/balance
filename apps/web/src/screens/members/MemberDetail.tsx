@@ -1,12 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { MemberRecord } from '@balance/core';
-import {
-  IsoDate,
-  MAX_YEAR,
-  MIN_YEAR,
-  normalizeLabel,
-  type MemberLinksResponse,
-} from '@balance/schema';
+import { IsoDate, MAX_YEAR, MIN_YEAR, normalizeLabel } from '@balance/schema';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import {
   hasLastDay,
@@ -63,25 +57,13 @@ export function MemberDetail({
   // Rename and restore share one busy state: one write at a time.
   const [busy, setBusy] = useState(false);
   const archived = member.archived;
-  const accounts = useAccountsAvailable();
-  // Linked to another person's account: only that person can change the name and details (D52).
-  const locked = lockedForMe(links, member.id);
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
       <PageHeader title={member.data.name} onBack={onBack} backLabel={d.back} />
       <p className="member-row__status">{statusText(memberStatus(member, today), today)}</p>
 
-      <RenameForm ctx={ctx} member={member} busy={busy} onBusy={setBusy} locked={locked} />
-
-      {accounts && !archived ? (
-        <AccountSection
-          group={group}
-          member={member}
-          links={links}
-          self={member.id === ctx.memberId}
-        />
-      ) : null}
+      <RenameForm ctx={ctx} member={member} busy={busy} onBusy={setBusy} />
 
       {archived ? null : (
         <PaymentHandles
@@ -134,7 +116,7 @@ interface WriteProps {
   onBusy: (busy: boolean) => void;
 }
 
-function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked: boolean }) {
+function RenameForm({ ctx, member, busy, onBusy }: WriteProps) {
   const d = t.members.detail;
   const [name, setName] = useState(member.data.name);
   const [failed, setFailed] = useState<string | null>(null);
@@ -185,7 +167,6 @@ function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked
       aria-labelledby="rename-title"
     >
       <h2 id="rename-title">{d.renameHeading}</h2>
-      {locked ? <p className="field__hint">{t.account.member.other}</p> : null}
       <div className="field">
         <label className="field__label" htmlFor="rename-field">
           {d.nameLabel}
@@ -195,7 +176,6 @@ function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked
           className="input"
           value={name}
           autoComplete="off"
-          readOnly={locked}
           onChange={(e) => setName(e.target.value)}
           aria-invalid={nameError ? true : undefined}
           aria-describedby={describedBy || undefined}
@@ -221,11 +201,9 @@ function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked
           {done}
         </p>
       ) : null}
-      {locked ? null : (
-        <button type="submit" className="button" disabled={busy}>
-          {d.saveName}
-        </button>
-      )}
+      <button type="submit" className="button" disabled={busy}>
+        {d.saveName}
+      </button>
     </form>
   );
 }

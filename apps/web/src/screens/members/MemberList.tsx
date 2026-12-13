@@ -21,11 +21,6 @@ import { t } from '../../i18n';
 import { Avatar } from '../expenses/fields';
 import { filterByName, FILTER_FROM } from './filter';
 import { checkMemberName, statusText } from './messages';
-import { linkOf } from '../../features/account/links';
-import { useAccountsAvailable } from '../../features/instance';
-import { setSelectedMember } from '../../db/identity';
-import { ClaimBanner } from '../account/ClaimBanner';
-import { SecurityLog } from './SecurityLog';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
@@ -62,8 +57,6 @@ export function MemberList({
   const [query, setQuery] = useState('');
 
   const everyone = [...members, ...archived];
-  const accounts = useAccountsAvailable();
-  const names = Object.fromEntries(everyone.map((x) => [x.id, x.data.name]));
 
   async function share() {
     const result = await shareGroupLink(
@@ -152,7 +145,6 @@ export function MemberList({
             <MemberButton
               member={member}
               you={member.id === ctx.memberId}
-              linked={linkOf(links, member.id) !== undefined}
               status={statusText(memberStatus(member, today), today)}
               onManage={onManage}
             />
@@ -171,31 +163,7 @@ export function MemberList({
         onManage={onManage}
         onRestore={(member) => void restore(member)}
       />
-
-      {accounts ? <SecurityLog group={group} names={names} /> : null}
     </section>
-  );
-}
-
-/** A claim link this device opened for this group (D52): claim, then act as that member. */
-function ClaimForMember({
-  group,
-  names,
-  onNotice,
-}: {
-  group: GroupRow;
-  names: Record<string, string>;
-  onNotice: (message: string | null) => void;
-}) {
-  return (
-    <ClaimBanner
-      group={group}
-      names={names}
-      onClaimed={(id) => {
-        void setSelectedMember(group.group_id, id);
-        onNotice(t.account.claim.done(names[id] ?? ''));
-      }}
-    />
   );
 }
 
@@ -228,14 +196,11 @@ function MemberFilter({ query, onQuery }: { query: string; onQuery: (query: stri
 function MemberButton({
   member,
   you,
-  linked = false,
   status,
   onManage,
 }: {
   member: MemberRecord;
   you: boolean;
-  /** Linked to an account (D52). */
-  linked?: boolean;
   status: string;
   onManage: (memberId: string) => void;
 }) {
@@ -252,7 +217,6 @@ function MemberButton({
         <span className="member-row__name">
           {member.data.name}
           {you ? <span className="badge">{m.youBadge}</span> : null}
-          {linked ? <span className="badge">{m.linkedBadge}</span> : null}
         </span>
         <span className="member-row__status">{status}</span>
       </span>
