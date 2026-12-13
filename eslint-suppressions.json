@@ -842,11 +842,6 @@
       "count": 1
     }
   },
-  "packages/core/src/receipt/capture/sweep.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/core/src/receipt/compare/align.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

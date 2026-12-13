@@ -158,11 +158,117 @@ function leastNeeded(
   return worst;
 }
 
+type RecentLook = SweepState['recent'][number];
+
+/** Speed down the receipt (strips a second, over the last second) and looks a second. */
+function sweepRates(
+  recent: readonly RecentLook[],
+  lastSecond: readonly RecentLook[],
+  now: number,
+  travel: number,
+): { speed: number | null; fps: number | null } {
+  const first = lastSecond[0]!;
+  const span = (now - first.time) / 1_000;
+  const fpsSpan = (now - recent[0]!.time) / 1_000;
+  return {
+    speed: span >= 0.25 ? (travel - first.travel) / span : null,
+    fps: recent.length >= 4 && fpsSpan > 0 ? (recent.length - 1) / fpsSpan : null,
+  };
+}
+
+/** Too fast, or too many blurred looks against the sweep's own sharp end: slower. */
+function sweepPace(
+  recent: readonly RecentLook[],
+  lastSecond: readonly RecentLook[],
+  speed: number | null,
+  config: CaptureConfig,
+): SweepPace {
+  const sharpValues = recent.flatMap((r) => (r.sharpness === null ? [] : [r.sharpness]));
+  const base = quantile(sharpValues, config.sharpQuantile);
+  const blurred = lastSecond.filter(
+    (r) => r.sharpness !== null && base !== null && r.sharpness < base * config.sharpRatio,
+  ).length;
+  const blurShare = lastSecond.length >= 3 ? blurred / lastSecond.length : 0;
+  const fast = speed !== null && speed > config.sweepMaxSpeed;
+  return fast || blurShare > config.sweepBlurShare ? 'slower' : 'ok';
+}
+
+/**
+ * The newest frame so far gives up its own band: it stays only as the best of its stretch.
+ * Returns the frame that goes, or null.
+ */
+function tailLoser(
+  kept: readonly SweepFrame[],
+  tailId: number | null,
+  firstId: number,
+  config: CaptureConfig,
+): SweepFrame | null {
+  const tail = kept.find((f) => f.id === tailId && f.id !== firstId);
+  if (tail === undefined) return null;
+  const band = bandOf(tail, config, firstId, -1);
+  const rival = kept.find((f) => f.id !== tail.id && bandOf(f, config, firstId, -1) === band);
+  if (rival === undefined) return null;
+  return quality(tail) > quality(rival) ? rival : tail;
+}
+
+/** Keeps the frame of this look as the best of its band; returns the frames kept and let go. */
+function keepFrame(
+  state: SweepState,
+  frame: SweepFrame,
+  config: CaptureConfig,
+): { kept: SweepFrame[]; release: number[] } {
+  const firstId = state.firstId ?? frame.id;
+  const release: number[] = [];
+  let kept = [...state.kept];
+  const loser = tailLoser(kept, state.tailId, firstId, config);
+  if (loser !== null) {
+    release.push(loser.id);
+    kept = kept.filter((f) => f.id !== loser.id);
+  }
+  kept.push(frame);
+  while (kept.length > config.sweepMaxKept) {
+    const out = leastNeeded(kept, config, new Set([firstId, frame.id]));
+    if (out === null) break;
+    release.push(out.id);
+    kept = kept.filter((f) => f.id !== out.id);
+  }
+  return { kept, release };
+}
+
+/** The end: the paper gone, or the phone still, after some way down. */
+function sweepEnd(
+  keptAny: boolean,
+  paperSeen: number | null,
+  stillSince: number | null,
+  reach: number,
+  now: number,
+  config: CaptureConfig,
+): SweepEnd | null {
+  if (keptAny && paperSeen !== null && now - paperSeen >= config.sweepEndNoPaperMs) {
+    return 'paper_gone';
+  }
+  if (reach >= 1 && stillSince !== null && now - stillSince >= config.sweepEndStillMs) {
+    return 'still';
+  }
+  return null;
+}
+
+/** The lowest and highest sharpness of the sweep with this look's. */
+function sharpRange(
+  state: SweepState,
+  sharp: number | null,
+): { sharpMin: number | null; sharpMax: number | null } {
+  if (sharp === null) return { sharpMin: state.sharpMin, sharpMax: state.sharpMax };
+  return {
+    sharpMin: Math.min(state.sharpMin ?? sharp, sharp),
+    sharpMax: Math.max(state.sharpMax ?? sharp, sharp),
+  };
+}
+
 /** One look of the sweep. */
 export function stepSweep(state: SweepState, look: SweepLook, config: CaptureConfig): SweepStep {
   const now = look.time;
   const id = state.nextId;
-  const started = state.started ?? now;
   const sure = look.paper && look.step !== null;
   const travel = state.travel + (sure ? (look.step as number) : 0);
   const reach = Math.max(state.reach, travel);
@@ -171,86 +277,40 @@ export function stepSweep(state: SweepState, look: SweepLook, config: CaptureCon
     { time: now, travel, sharpness: look.paper ? look.sharpness : null },
   ];
   const lastSecond = recent.filter((r) => now - r.time <= 1_000);
-  const first = lastSecond[0]!;
-  const span = (now - first.time) / 1_000;
-  const speed = span >= 0.25 ? (travel - first.travel) / span : null;
-  const fpsSpan = (now - recent[0]!.time) / 1_000;
-  const fps = recent.length >= 4 && fpsSpan > 0 ? (recent.length - 1) / fpsSpan : null;
-
-  // Blurred looks against the sweep's own sharp end.
-  const sharpValues = recent.flatMap((r) => (r.sharpness === null ? [] : [r.sharpness]));
-  const base = quantile(sharpValues, config.sharpQuantile);
-  const blurred = lastSecond.filter(
-    (r) => r.sharpness !== null && base !== null && r.sharpness < base * config.sharpRatio,
-  ).length;
-  const blurShare = lastSecond.length >= 3 ? blurred / lastSecond.length : 0;
-  const pace: SweepPace =
-    (speed !== null && speed > config.sweepMaxSpeed) || blurShare > config.sweepBlurShare
-      ? 'slower'
-      : 'ok';
+  const { speed, fps } = sweepRates(recent, lastSecond, now, travel);
+  const pace = sweepPace(recent, lastSecond, speed, config);
 
   // Keep the best frame of its band.
-  let kept = [...state.kept];
-  const release: number[] = [];
-  let keep = false;
-  if (look.paper) {
-    const frame: SweepFrame = {
-      id,
-      time: now,
-      travel: sure || state.looks === 0 ? travel : null,
-      sharpness: look.sharpness ?? 0,
-      coverage: look.framed ? 1 : 0.5,
-    };
-    const firstId = state.firstId ?? id;
-    // The newest frame so far gives up its own band: it stays only as the best of its stretch.
-    const tail = kept.find((f) => f.id === state.tailId && f.id !== firstId);
-    if (tail !== undefined) {
-      const band = bandOf(tail, config, firstId, -1);
-      const rival = kept.find((f) => f.id !== tail.id && bandOf(f, config, firstId, -1) === band);
-      const loser = rival === undefined ? null : quality(tail) > quality(rival) ? rival : tail;
-      if (loser !== null) {
-        release.push(loser.id);
-        kept = kept.filter((f) => f.id !== loser.id);
-      }
-    }
-    keep = true;
-    kept.push(frame);
-    while (kept.length > config.sweepMaxKept) {
-      const out = leastNeeded(kept, config, new Set([firstId, id]));
-      if (out === null) break;
-      release.push(out.id);
-      kept = kept.filter((f) => f.id !== out.id);
-    }
-  }
+  const keep = look.paper;
+  const frame: SweepFrame = {
+    id,
+    time: now,
+    travel: sure || state.looks === 0 ? travel : null,
+    sharpness: look.sharpness ?? 0,
+    coverage: look.framed ? 1 : 0.5,
+  };
+  const { kept, release } = keep
+    ? keepFrame(state, frame, config)
+    : { kept: [...state.kept], release: [] };
   const released = release.filter((r) => r !== id).length;
 
-  // The end: the paper gone, or the phone still, after some way down.
   const paperSeen = look.paper ? now : state.paperSeen;
   const still = speed !== null && Math.abs(speed) < config.sweepStillSpeed && look.paper;
   const stillSince = still ? (state.stillSince ?? now) : null;
-  let end: SweepEnd | null = null;
-  if (kept.length > 0 && paperSeen !== null && now - paperSeen >= config.sweepEndNoPaperMs) {
-    end = 'paper_gone';
-  } else if (reach >= 1 && stillSince !== null && now - stillSince >= config.sweepEndStillMs) {
-    end = 'still';
-  }
-
-  const sharp = look.paper ? look.sharpness : null;
   return {
     state: {
       ...state,
-      started,
+      started: state.started ?? now,
       travel,
       reach,
       kept,
       looks: state.looks + 1,
-      dropped: state.dropped + released + (look.paper && !keep ? 1 : 0),
+      dropped: state.dropped + released,
       recent,
       paperSeen,
       stillSince,
       lost: look.paper && look.step === null && state.looks > 0,
-      sharpMin: sharp === null ? state.sharpMin : Math.min(state.sharpMin ?? sharp, sharp),
-      sharpMax: sharp === null ? state.sharpMax : Math.max(state.sharpMax ?? sharp, sharp),
+      ...sharpRange(state, look.paper ? look.sharpness : null),
       nextId: id + 1,
       firstId: state.firstId ?? (keep ? id : null),
       tailId: keep ? id : state.tailId,
@@ -261,7 +321,7 @@ export function stepSweep(state: SweepState, look: SweepLook, config: CaptureCon
     pace,
     speed,
     fps,
-    end,
+    end: sweepEnd(kept.length > 0, paperSeen, stillSince, reach, now, config),
   };
 }
 
@@ -312,44 +372,7 @@ export function chooseSweepFrames(
   const sure = usable
     .filter((f) => f.travel !== null)
     .sort((a, b) => a.travel! - b.travel! || a.time - b.time);
-  const chosen: SweepFrame[] = [];
-  if (sure.length > 0) {
-    const top = sure[0]!.travel!;
-    const bottom = sure[sure.length - 1]!.travel!;
-    const reach = 1 - config.sweepOverlap;
-    /** The sharp enough frame of a list farthest down (or, for the top, nearest the top). */
-    const pick = (list: readonly SweepFrame[], far: boolean): SweepFrame => {
-      const best = Math.max(...list.map(quality));
-      const good = list.filter((f) => quality(f) >= best * config.sweepSharpKeep);
-      return (far ? good[good.length - 1] : good[0])!;
-    };
-    // The top: a frame at most a few rows below the highest one, so no row above is lost.
-    let at = pick(
-      sure.filter((f) => f.travel! <= top + config.sweepTopSlack),
-      false,
-    );
-    chosen.push(at);
-    while (at.travel! < bottom) {
-      const from = at.travel!;
-      const ahead = sure.filter((f) => f.travel! > from);
-      const inReach = ahead.filter(
-        (f) => f.travel! >= from + config.sweepMinStep && f.travel! <= from + reach,
-      );
-      let next: SweepFrame;
-      if (inReach.length > 0) {
-        // The bottom frame itself when it is in reach: the last piece must show the end.
-        const last = inReach.filter((f) => f.travel! >= bottom - config.sweepMinStep);
-        next = last.length > 0 ? pick(last, true) : pick(inReach, true);
-      } else {
-        const beyond = ahead.filter((f) => f.travel! > from + reach);
-        // A gap wider than a picture: the nearest frame past it. Or only small steps are left:
-        // the last one, so the bottom rows are not lost.
-        next = beyond.length > 0 ? beyond[0]! : pick(ahead.slice(-1), true);
-      }
-      chosen.push(next);
-      at = next;
-    }
-  }
+  const chosen = sure.length > 0 ? coverTravel(sure, config) : [];
   const unsure = usable.filter((f) => f.travel === null);
   let out = [...chosen, ...unsure];
   while (out.length > max) {
@@ -358,6 +381,57 @@ export function chooseSweepFrames(
     out = out.filter((f) => f.id !== worst.id);
   }
   return out.sort((a, b) => a.time - b.time);
+}
+
+/** The sharp enough frame of a list farthest down (or, for the top, nearest the top). */
+function pickSharp(list: readonly SweepFrame[], far: boolean, config: CaptureConfig): SweepFrame {
+  const best = Math.max(...list.map(quality));
+  const good = list.filter((f) => quality(f) >= best * config.sweepSharpKeep);
+  return (far ? good[good.length - 1] : good[0])!;
+}
+
+/**
+ * The fewest frames of sure travel (sorted by travel) from the top to the bottom, with about
+ * `sweepOverlap` in common between neighbours.
+ */
+function coverTravel(sure: readonly SweepFrame[], config: CaptureConfig): SweepFrame[] {
+  const top = sure[0]!.travel!;
+  const bottom = sure[sure.length - 1]!.travel!;
+  // The top: a frame at most a few rows below the highest one, so no row above is lost.
+  let at = pickSharp(
+    sure.filter((f) => f.travel! <= top + config.sweepTopSlack),
+    false,
+    config,
+  );
+  const chosen = [at];
+  while (at.travel! < bottom) {
+    at = nextFrame(sure, at.travel!, bottom, config);
+    chosen.push(at);
+  }
+  return chosen;
+}
+
+/** The frame after the one at travel `from`. */
+function nextFrame(
+  sure: readonly SweepFrame[],
+  from: number,
+  bottom: number,
+  config: CaptureConfig,
+): SweepFrame {
+  const reach = 1 - config.sweepOverlap;
+  const ahead = sure.filter((f) => f.travel! > from);
+  const inReach = ahead.filter(
+    (f) => f.travel! >= from + config.sweepMinStep && f.travel! <= from + reach,
+  );
+  if (inReach.length > 0) {
+    // The bottom frame itself when it is in reach: the last piece must show the end.
+    const last = inReach.filter((f) => f.travel! >= bottom - config.sweepMinStep);
+    return pickSharp(last.length > 0 ? last : inReach, true, config);
+  }
+  const beyond = ahead.filter((f) => f.travel! > from + reach);
+  // A gap wider than a picture: the nearest frame past it. Or only small steps are left: the last
+  // one, so the bottom rows are not lost.
+  return beyond.length > 0 ? beyond[0]! : pickSharp(ahead.slice(-1), true, config);
 }
 
 /** What the diagnostics show of a sweep. */
