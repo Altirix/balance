@@ -7,7 +7,7 @@ import { presetRows } from '../../features/presets';
 import type { PastRuns, RecurringDraft, RecurringEvaluation } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { shownAmountMessage, splitProblem, titleMessage } from '../expenses/messages';
+import { amountMessage, splitProblem, titleMessage } from '../expenses/messages';
 import { Avatar, Notice } from '../expenses/fields';
 import { recurrenceIssueMessage } from './messages';
 
@@ -35,7 +35,7 @@ export function recurringErrors(
   attempted: boolean,
 ): RecurringErrors {
   return {
-    amount: shownAmountMessage(evaluation.amountError, draft.amount, attempted, draft.currency),
+    amount: amountErrorOf(draft, evaluation, attempted),
     title: attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null,
     anchor: evaluation.anchorError ? f.errors.date : null,
     day: evaluation.dayError !== null ? f.errors.day : null,
@@ -44,6 +44,18 @@ export function recurringErrors(
     split: splitErrorOf(draft, evaluation, attempted),
     rule: evaluation.ruleError !== null ? recurrenceIssueMessage(evaluation.ruleError) : null,
   };
+}
+
+/** An empty amount is only an error after a save; a bad one shows while typing. */
+function amountErrorOf(
+  draft: RecurringDraft,
+  evaluation: RecurringEvaluation,
+  attempted: boolean,
+): string | null {
+  const issue = evaluation.amountError;
+  if (issue === null) return null;
+  const shown = attempted || (draft.amount.trim() !== '' && issue.error !== 'empty');
+  return shown ? amountMessage(issue.error, issue.digits, draft.currency) : null;
 }
 
 function endErrorOf(error: RecurringEvaluation['endError']): string | null {
@@ -59,6 +71,38 @@ function splitErrorOf(
   if (draft.presetId !== null) return evaluation.presetError ? f.errors.preset : null;
   if (evaluation.total === null) return attempted ? f.errors.needAmount : null;
   return splitProblem(evaluation.split, draft.currency);
+}
+
+interface HintedFieldProps {
+  id: string;
+  label: string;
+  hint: string;
+  error: string | null;
+  /** The input, given its `aria-invalid` and `aria-describedby`. */
+  children: (aria: { 'aria-invalid': true | undefined; 'aria-describedby': string }) => ReactNode;
+}
+
+/** A field with a hint below it, and its error under the hint. */
+export function HintedField({ id, label, hint, error, children }: HintedFieldProps) {
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        {label}
+      </label>
+      {children({
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': `${id}-hint${error ? ` ${id}-error` : ''}`,
+      })}
+      <p id={`${id}-hint`} className="field__hint">
+        {hint}
+      </p>
+      {error ? (
+        <p id={`${id}-error`} className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 interface SplitCardProps {

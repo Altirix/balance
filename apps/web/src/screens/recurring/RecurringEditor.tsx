@@ -42,8 +42,7 @@ import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { SplitEditor } from '../expenses/SplitEditor';
 import { BillActions } from './BillActions';
 import { recurrenceIssueMessage } from './messages';
-import { HintedField } from '../../components/HintedField';
-import { recurringErrors, RunPreview, SplitCard } from './RecurringParts';
+import { HintedField, recurringErrors, RunPreview, SplitCard } from './RecurringParts';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
