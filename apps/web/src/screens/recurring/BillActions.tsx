@@ -7,7 +7,7 @@ import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { HintedField } from './RecurringParts';
+import { HintedField } from '../../components/HintedField';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
