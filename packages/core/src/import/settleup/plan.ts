@@ -1,33 +1,14 @@
-import { ClientEvent, MAX_TITLE_LENGTH, type ExpenseCreatedPayload } from '@balance/schema';
+import { ClientEvent, MAX_TITLE_LENGTH } from '@balance/schema';
 import { convertMinor } from '../../fx/convert';
-import { convertExpenseLines } from '../../fx/lines';
 import { SAME_CURRENCY_RATE } from '../../fx/limits';
 import { normalizeRate } from '../../fx/rate';
-import { compareMemberIds } from '../../money/allocate';
-import { validateExpenseInvariants, validateSettlementRate } from '../../projection/invariants';
+import { cleanLabel, hasOwn, planMembers, validImportContext } from '../common';
+import { issue, type BlockerCode, type ImportIssue, type SkipReason } from '../issues';
 import {
-  chooseSplit,
-  cleanLabel,
-  hasOwn,
-  planMembers,
-  validImportContext,
-  type MemberLine,
-} from '../common';
-import {
-  issue,
-  type BlockerCode,
-  type ImportIssue,
-  type SkipReason,
-  type WarningCode,
-} from '../issues';
-import {
-  IMPORT_EVENT_SCHEMA_VERSION,
   type CurrencyCheck,
-  type ImportCounts,
   type ImportPlan,
   type MemberBalanceCheck,
   type PlannedMember,
-  type PlannedRow,
   type SkippedRow,
   type SplitwiseImportOptions,
 } from '../plan';
@@ -35,6 +16,7 @@ import { settleUpCategoryEntityId } from './categories';
 import { settleUpRowLines, settleUpRowNets } from './lines';
 import type { SettleUpFile, SettleUpRow } from './parse';
 import { requiredSettleUpRates, resolveFileRates, type FileRates } from './rates';
+import { addTo, finishPlan, type BuiltRow, type PlanIssues } from '../events';
 
 /** Title of an imported expense whose purpose cannot be used as a title. */
 export const SETTLEUP_FALLBACK_TITLE = 'Settle Up expense';
@@ -50,39 +32,8 @@ export interface SettleUpImportOptions extends SplitwiseImportOptions {
   readonly useFileRates?: boolean;
 }
 
-interface Built {
-  readonly row: SettleUpRow;
-  readonly entityId: string;
-  /** Balance change of each member index, in row currency. */
-  readonly delta: readonly number[];
-  readonly expense?: {
-    readonly amount: number;
-    readonly paid: readonly number[];
-    readonly owed: readonly number[];
-    readonly title: string;
-  };
-  readonly transfer?: { readonly from: number; readonly to: number; readonly amount: number };
-}
-
-function addTo(map: Map<string, bigint[]>, currency: string, values: readonly (number | bigint)[]) {
-  let sums = map.get(currency);
-  if (sums === undefined) {
-    sums = values.map(() => 0n);
-    map.set(currency, sums);
-  }
-  values.forEach((v, i) => {
-    sums[i] = (sums[i] as bigint) + BigInt(v);
-  });
-}
-
-/** The blockers and warnings of a plan, in the order they are found. */
-interface Issues {
-  readonly blockers: ImportIssue<BlockerCode>[];
-  readonly warnings: ImportIssue<WarningCode>[];
-}
-
 /** Issues of the file and options that need no member or rate. */
-function fileIssues(file: SettleUpFile, options: SettleUpImportOptions, out: Issues): void {
+function fileIssues(file: SettleUpFile, options: SettleUpImportOptions, out: PlanIssues): void {
   if (!validImportContext(options)) {
     out.blockers.push(
       issue('OPTIONS_INVALID', 'The group, author, device, time, or file hash is not valid'),
@@ -125,7 +76,7 @@ function fileRateWarnings(
   file: SettleUpFile,
   fileRates: FileRates,
   useFileRates: boolean,
-  out: Issues,
+  out: PlanIssues,
 ): void {
   if (useFileRates && !fileRates.usable && file.rows.some((r) => r.exchangeRate !== null)) {
     out.warnings.push(
@@ -156,7 +107,7 @@ function planRates(
   file: SettleUpFile,
   options: SettleUpImportOptions,
   useFileRates: boolean,
-  out: Issues,
+  out: PlanIssues,
 ): PlanRates {
   const base = options.baseCurrency;
   const fileRates = resolveFileRates(file, base, useFileRates);
@@ -219,14 +170,14 @@ function rowAmounts(row: SettleUpRow, width: number): RowAmounts | null {
 }
 
 /** What one row plans: the built item, or the reason it is skipped. */
-type RowPlan = { built: Built } | { skip: SkipReason };
+type RowPlan = { built: BuiltRow<SettleUpRow> } | { skip: SkipReason };
 
 /** Everything a row plan reads. */
 interface RowContext {
   readonly file: SettleUpFile;
   readonly options: SettleUpImportOptions;
   readonly rates: PlanRates;
-  readonly out: Issues;
+  readonly out: PlanIssues;
 }
 
 /**
@@ -301,7 +252,11 @@ function rowTitle(ctx: RowContext, row: SettleUpRow): string {
   return title?.text ?? SETTLEUP_FALLBACK_TITLE;
 }
 
-function expenseBuilt(ctx: RowContext, row: SettleUpRow, amounts: RowAmounts): Built {
+function expenseBuilt(
+  ctx: RowContext,
+  row: SettleUpRow,
+  amounts: RowAmounts,
+): BuiltRow<SettleUpRow> {
   if (amounts.adjusted) {
     ctx.out.warnings.push(
       issue(
@@ -328,7 +283,7 @@ function skippedMemberBlockers(
   members: readonly PlannedMember[],
   line: number,
   amounts: RowAmounts,
-  out: Issues,
+  out: PlanIssues,
 ): void {
   amounts.paid.forEach((p, i) => {
     const touched = p !== 0 || amounts.owed[i] !== 0;
@@ -347,7 +302,7 @@ function skippedMemberBlockers(
 
 /** The rows of a plan, with the balances the file states and the balances they import. */
 interface PlannedRows {
-  readonly built: Built[];
+  readonly built: BuiltRow<SettleUpRow>[];
   readonly skipped: SkippedRow[];
   /** Balance change of each member index per currency, straight from the rows. */
   readonly expected: Map<string, bigint[]>;
@@ -386,7 +341,7 @@ function currencyRate(
   file: SettleUpFile,
   rates: PlanRates,
   code: string,
-  out: Issues,
+  out: PlanIssues,
 ): string | null {
   if (code === rates.base) return SAME_CURRENCY_RATE;
   const typed = rates.manual.get(code);
@@ -452,189 +407,6 @@ function currencyChecks(
   });
 }
 
-/** Collects the events of a plan, each checked against the event schema. */
-class EventSink {
-  readonly events: ClientEvent[] = [];
-  /** Base currency balance change of each member id. */
-  readonly baseTotals = new Map<string, bigint>();
-
-  constructor(
-    private readonly options: SettleUpImportOptions,
-    private readonly batchId: string,
-    private readonly out: Issues,
-  ) {}
-
-  addBase(id: string, v: number): void {
-    this.baseTotals.set(id, (this.baseTotals.get(id) ?? 0n) + BigInt(v));
-  }
-
-  push(entityId: string, body: object, line: number | null): boolean {
-    const o = this.options;
-    const parsed = ClientEvent.safeParse({
-      id: o.nextId(),
-      group_id: o.groupId,
-      entity_id: entityId,
-      base_version: 0,
-      author_kind: 'member',
-      author_member_id: o.authorMemberId,
-      device_id: o.deviceId,
-      batch_id: this.batchId,
-      client_ts: o.clientTs,
-      schema_version: IMPORT_EVENT_SCHEMA_VERSION,
-      ...body,
-    });
-    if (!parsed.success) {
-      this.out.blockers.push(
-        issue('EVENT_INVALID', 'An event for the import did not pass the event schema', line),
-      );
-      return false;
-    }
-    this.events.push(parsed.data);
-    return true;
-  }
-}
-
-/** Everything the events of the rows read. */
-interface EventContext {
-  readonly rates: PlanRates;
-  readonly sink: EventSink;
-  readonly out: Issues;
-  readonly memberIdOf: (index: number) => string;
-  readonly width: number;
-}
-
-/** The rate fields of a row's event. */
-function rateFields(ctx: EventContext, row: SettleUpRow) {
-  const rate = rateOf(ctx.rates, row) as string;
-  const foreign = row.currency !== ctx.rates.base;
-  return { rate, foreign };
-}
-
-function settlementEvent(ctx: EventContext, b: Built, t: NonNullable<Built['transfer']>): void {
-  const row = b.row;
-  const base = ctx.rates.base;
-  const { rate, foreign } = rateFields(ctx, row);
-  const baseAmount = foreign ? convertMinor(t.amount, rate, row.currency, base) : t.amount;
-  if (baseAmount < 1) {
-    ctx.out.blockers.push(
-      issue(
-        'RATE_TOO_SMALL',
-        'A payment is worth less than one minor unit at the given rate',
-        row.line,
-      ),
-    );
-    return;
-  }
-  const payload = {
-    from_member_id: ctx.memberIdOf(t.from),
-    to_member_id: ctx.memberIdOf(t.to),
-    amount: t.amount,
-    currency: row.currency,
-    ...(foreign ? { rate, rate_source: 'manual' as const } : { rate: SAME_CURRENCY_RATE }),
-    base_amount: baseAmount,
-    settled_date: row.date,
-    method: 'manual' as const,
-    note: null,
-  };
-  if (validateSettlementRate(payload, base).length > 0) {
-    ctx.out.blockers.push(
-      issue('EVENT_INVALID', 'A payment did not pass the core checks', row.line),
-    );
-    return;
-  }
-  const body = { type: 'settlement.created', entity_type: 'settlement', payload };
-  if (ctx.sink.push(b.entityId, body, row.line)) {
-    ctx.sink.addBase(payload.from_member_id, baseAmount);
-    ctx.sink.addBase(payload.to_member_id, -baseAmount);
-  }
-}
-
-/** The payer and owed lines of an expense item, by member id. */
-function expenseLines(ctx: EventContext, e: NonNullable<Built['expense']>) {
-  const payers: MemberLine[] = [];
-  const owed: MemberLine[] = [];
-  for (let i = 0; i < ctx.width; i++) {
-    const p = e.paid[i] as number;
-    const o = e.owed[i] as number;
-    if (p !== 0) payers.push({ member_id: ctx.memberIdOf(i), amount: p });
-    if (o !== 0) owed.push({ member_id: ctx.memberIdOf(i), amount: o });
-  }
-  payers.sort((a, c) => compareMemberIds(a.member_id, c.member_id));
-  return { payers, owed };
-}
-
-/** The expense event of an item. `onSplit` gets the split kind for the preview row first. */
-function expenseEvent(
-  ctx: EventContext,
-  b: Built,
-  e: NonNullable<Built['expense']>,
-  onSplit: (kind: 'equal' | 'exact') => void,
-): void {
-  const row = b.row;
-  const base = ctx.rates.base;
-  const { rate, foreign } = rateFields(ctx, row);
-  const { payers, owed } = expenseLines(ctx, e);
-  const { split, shares } = chooseSplit(e.amount, owed);
-  onSplit(split.method === 'equal' ? 'equal' : 'exact');
-  const converted = convertExpenseLines({
-    amount: e.amount,
-    currency: row.currency,
-    baseCurrency: base,
-    rate,
-    payers,
-    shares,
-  });
-  const payload: ExpenseCreatedPayload = {
-    title: e.title,
-    expense_date: row.date,
-    category_id: settleUpCategoryEntityId(row.category) as ExpenseCreatedPayload['category_id'],
-    amount: e.amount,
-    currency: row.currency,
-    rate,
-    rate_source: foreign ? 'manual' : 'provider',
-    base_amount: converted.base_amount,
-    payers: converted.payers as ExpenseCreatedPayload['payers'],
-    split,
-    shares: converted.shares as ExpenseCreatedPayload['shares'],
-    items: [],
-    preset_id: null,
-    recurring_bill_id: null,
-    occurrence_date: null,
-    note: null,
-  };
-  if (validateExpenseInvariants(payload, { baseCurrency: base }).length > 0) {
-    ctx.out.blockers.push(
-      issue('EVENT_INVALID', 'An expense did not pass the core checks', row.line),
-    );
-    return;
-  }
-  const body = { type: 'expense.created', entity_type: 'expense', payload };
-  if (ctx.sink.push(b.entityId, body, row.line)) {
-    for (const l of converted.payers) ctx.sink.addBase(l.member_id, l.base_amount);
-    for (const l of converted.shares) ctx.sink.addBase(l.member_id, -l.base_amount);
-  }
-}
-
-/** The `member.added` events of the members the import creates. */
-function memberEvents(sink: EventSink, members: readonly PlannedMember[], joinDate: string): void {
-  for (const m of members) {
-    if (m.action !== 'create' || m.memberId === null || m.name === null) continue;
-    sink.push(
-      m.memberId,
-      {
-        type: 'member.added',
-        entity_type: 'member',
-        payload: {
-          name: m.name,
-          periods: [{ join_date: joinDate, leave_date: null }],
-          payment_handles: [],
-        },
-      },
-      null,
-    );
-  }
-}
-
 /** Balance change of each member id per currency, from the built events themselves. */
 function eventNets(events: readonly ClientEvent[]): Map<string, Map<string, bigint>> {
   const nets = new Map<string, Map<string, bigint>>();
@@ -662,7 +434,7 @@ function eventBalanceCheck(
   planned: PlannedRows,
   codes: readonly string[],
   events: readonly ClientEvent[],
-  out: Issues,
+  out: PlanIssues,
 ): void {
   const fromEvents = eventNets(events);
   for (const code of codes) {
@@ -694,7 +466,7 @@ function eventBalanceCheck(
  * sequence. Never throws on bad input.
  */
 export function planSettleUpImport(file: SettleUpFile, options: SettleUpImportOptions): ImportPlan {
-  const out: Issues = { blockers: [], warnings: [] };
+  const out: PlanIssues = { blockers: [], warnings: [] };
   const { blockers, warnings } = out;
   const batchId = options.nextId();
   const useFileRates = options.useFileRates ?? true;
@@ -715,111 +487,18 @@ export function planSettleUpImport(file: SettleUpFile, options: SettleUpImportOp
   const codes = [...planned.rowCounts.keys()].sort();
   const currencies = currencyChecks(ctx, members, planned, codes);
 
-  if (built.length === 0 && !members.some((m) => m.action === 'create')) {
-    blockers.push(issue('NOTHING_TO_IMPORT', 'The file has no rows or members to import'));
-  }
-
-  const dates = file.rows.map((r) => r.date).sort();
-  const dateRange =
-    dates.length === 0 ? null : { from: dates[0] as string, to: dates[dates.length - 1] as string };
-
-  const rows: PlannedRow[] = built.map((b) => ({
-    line: b.row.line,
-    kind: b.transfer !== undefined ? 'settlement' : 'expense',
-    entityId: b.entityId,
-    date: b.row.date,
-    currency: b.row.currency,
-    amount: b.transfer?.amount ?? b.expense?.amount ?? 0,
-    split: null,
-  }));
-
-  const counts = (events: number): ImportCounts => ({
-    rows: file.rows.length,
-    expenses: built.filter((b) => b.expense !== undefined).length,
-    settlements: built.filter((b) => b.transfer !== undefined).length,
-    skipped: skipped.length,
-    rowErrors: file.rowErrors.length,
-    membersCreated: members.filter((m) => m.action === 'create').length,
-    membersMapped: members.filter((m) => m.action === 'map').length,
-    membersSkipped: members.filter((m) => m.action === 'skip').length,
-    events,
-  });
-
-  const notReady = (): ImportPlan => ({
-    ready: false,
+  return finishPlan({
+    source: 'settleup',
+    options,
     batchId,
-    blockers,
-    warnings,
-    members,
-    rows,
-    skipped,
-    currencies,
-    baseBalances: null,
-    counts: counts(0),
-    dateRange,
-    events: [],
-  });
-
-  if (blockers.length > 0) return notReady();
-
-  // Events.
-  const sink = new EventSink(options, batchId, out);
-  memberEvents(sink, members, dateRange?.from ?? options.clientTs.slice(0, 10));
-  const ectx: EventContext = {
-    rates,
-    sink,
     out,
-    memberIdOf: (index) => members[index]?.memberId as string,
-    width: file.members.length,
-  };
-  built.forEach((b, k) => {
-    try {
-      if (b.transfer !== undefined) settlementEvent(ectx, b, b.transfer);
-      else if (b.expense !== undefined) {
-        expenseEvent(ectx, b, b.expense, (split) => {
-          rows[k] = { ...(rows[k] as PlannedRow), split };
-        });
-      }
-    } catch {
-      // Core helpers throw on values past the money limits (a huge amount times a large rate).
-      blockers.push(
-        issue('EVENT_INVALID', 'A row could not be converted into a valid event', b.row.line),
-      );
-    }
-  });
-  if (blockers.length > 0) return notReady();
-
-  const { events } = sink;
-  eventBalanceCheck(file, members, planned, codes, events, out);
-  if (blockers.length > 0) return notReady();
-
-  sink.push(
-    batchId,
-    {
-      type: 'import.committed',
-      entity_type: 'batch',
-      payload: { source: 'settleup', file_sha256: options.fileSha256, event_count: events.length },
-    },
-    null,
-  );
-  if (blockers.length > 0) return notReady();
-
-  const baseBalances = [...sink.baseTotals.entries()]
-    .map(([memberId, v]) => ({ memberId, amount: Number(v) }))
-    .sort((a, b) => compareMemberIds(a.memberId, b.memberId));
-
-  return {
-    ready: true,
-    batchId,
-    blockers,
-    warnings,
+    file,
     members,
-    rows,
+    built,
     skipped,
     currencies,
-    baseBalances,
-    counts: counts(events.length),
-    dateRange,
-    events,
-  };
+    rateOf: (row) => rateOf(rates, row) as string,
+    categoryOf: (row) => settleUpCategoryEntityId(row.category),
+    checkEvents: (events) => eventBalanceCheck(file, members, planned, codes, events, out),
+  });
 }

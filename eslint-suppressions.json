@@ -297,19 +297,6 @@
       "count": 3
     }
   },
-  "packages/core/src/import/common.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/import/plan.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/core/src/import/settleup/parse.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

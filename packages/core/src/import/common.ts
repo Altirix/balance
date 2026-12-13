@@ -17,13 +17,10 @@ import { issue, type BlockerCode, type ImportIssue, type WarningCode } from './i
 import type { ExistingMember, MemberMapping, PlannedMember, SplitwiseImportOptions } from './plan';
 import type { SplitwiseMember } from './splitwise';
 
-/**
- * Helpers that more than one import source uses (F13). The Splitwise planner keeps its own
- * copies for now; they have the same rules.
- */
+/** Helpers that more than one import source uses (F13). */
 
 /** Name key for matching: NFC, outer spaces removed, lower case. */
-function normalName(name: string): string {
+export function normalName(name: string): string {
   return name.normalize('NFC').trim().toLowerCase();
 }
 
@@ -97,108 +94,140 @@ export interface PlannedMembers {
   readonly warnings: ImportIssue<WarningCode>[];
 }
 
+/** Wording of the mapping issues: Splitwise maps member columns, other sources members. */
+type MemberNoun = 'column' | 'member';
+
+/** The state of a mapping walk: issues so far, and the names and members already taken. */
+interface MappingWalk {
+  readonly out: { blockers: ImportIssue<BlockerCode>[]; warnings: ImportIssue<WarningCode>[] };
+  readonly noun: MemberNoun;
+  readonly existingById: ReadonlyMap<string, ExistingMember>;
+  readonly usedExisting: Set<string>;
+  readonly takenNames: Set<string>;
+  readonly takenSkeletons: Set<string>;
+}
+
+type SourcePart = Pick<PlannedMember, 'index' | 'column' | 'sourceName'>;
+
+/** A source member mapped "new": takes its ID, cleans the name, and warns about lookalikes. */
+function newMember(
+  walk: MappingWalk,
+  planned: SourcePart,
+  name: string,
+  id: string,
+): PlannedMember {
+  const { out } = walk;
+  const clean = cleanLabel(name, MAX_MEMBER_NAME_LENGTH);
+  if (clean === null) {
+    out.blockers.push(
+      issue(
+        'MEMBER_NAME_INVALID',
+        'A new member name is empty or has invalid characters',
+        null,
+        planned.column,
+      ),
+    );
+    return { ...planned, action: 'create', memberId: id, name: null };
+  }
+  if (clean.shortened) {
+    out.warnings.push(
+      issue(
+        'NAME_SHORTENED',
+        'A member name was shortened to the length limit',
+        null,
+        planned.column,
+      ),
+    );
+  }
+  const key = normalName(clean.text);
+  const skeleton = nameSkeleton(clean.text);
+  if (walk.takenNames.has(key)) {
+    out.warnings.push(
+      issue('DUPLICATE_NAME', 'Two members will have the same name', null, planned.column),
+    );
+  } else if (walk.takenSkeletons.has(skeleton)) {
+    // Another script or a digit for a letter (M4 security review, T17).
+    out.warnings.push(
+      issue('LOOKALIKE_NAME', 'Two members will have names that look alike', null, planned.column),
+    );
+  }
+  walk.takenNames.add(key);
+  walk.takenSkeletons.add(skeleton);
+  return { ...planned, action: 'create', memberId: id, name: clean.text };
+}
+
+/** A source member mapped to a member the group has. */
+function existingMember(walk: MappingWalk, planned: SourcePart, memberId: string): PlannedMember {
+  const { out, noun } = walk;
+  const found = walk.existingById.get(memberId);
+  if (found === undefined) {
+    out.blockers.push(
+      issue(
+        'MEMBER_UNKNOWN',
+        `A ${noun} is mapped to a member the group does not have`,
+        null,
+        planned.column,
+      ),
+    );
+    return { ...planned, action: 'map', memberId: null, name: null };
+  }
+  if (walk.usedExisting.has(found.id)) {
+    out.blockers.push(
+      issue(
+        'MEMBER_MAPPED_TWICE',
+        `Two ${noun}s are mapped to the same member`,
+        null,
+        planned.column,
+      ),
+    );
+  }
+  if (found.archived === true) {
+    out.warnings.push(
+      issue('MEMBER_ARCHIVED', `A ${noun} is mapped to an archived member`, null, planned.column),
+    );
+  }
+  walk.usedExisting.add(found.id);
+  return { ...planned, action: 'map', memberId: found.id, name: found.name };
+}
+
 /**
  * Applies the wizard mapping to the source members (04 Algorithms sections 10.9 and 11). Takes
- * one ID from `nextId` for each member mapped "new", in member order. Same rules and messages
- * as the Splitwise planner.
+ * one ID from `nextId` for each member mapped "new", in member order. `noun` names what is
+ * mapped in the issue texts: Splitwise maps member columns.
  */
 export function planMembers(
   sourceMembers: readonly SplitwiseMember[],
   mapping: readonly MemberMapping[],
   existing: readonly ExistingMember[],
   nextId: () => string,
+  noun: MemberNoun = 'member',
 ): PlannedMembers {
-  const blockers: ImportIssue<BlockerCode>[] = [];
-  const warnings: ImportIssue<WarningCode>[] = [];
-  const existingById = new Map(existing.map((m) => [m.id, m]));
-  const usedExisting = new Set<string>();
-  const members: PlannedMember[] = [];
+  const out = {
+    blockers: [] as ImportIssue<BlockerCode>[],
+    warnings: [] as ImportIssue<WarningCode>[],
+  };
   const mappingOk = mapping.length === sourceMembers.length;
   if (!mappingOk) {
-    blockers.push(
-      issue('MAPPING_INVALID', 'The member mapping does not have one entry for each member'),
+    out.blockers.push(
+      issue('MAPPING_INVALID', `The member mapping does not have one entry for each ${noun}`),
     );
   }
-  const takenNames = new Set(existing.map((m) => normalName(m.name)));
-  const takenSkeletons = new Set(existing.map((m) => nameSkeleton(m.name)));
-  for (const m of sourceMembers) {
+  const walk: MappingWalk = {
+    out,
+    noun,
+    existingById: new Map(existing.map((m) => [m.id, m])),
+    usedExisting: new Set(),
+    takenNames: new Set(existing.map((m) => normalName(m.name))),
+    takenSkeletons: new Set(existing.map((m) => nameSkeleton(m.name))),
+  };
+  const members = sourceMembers.map((m): PlannedMember => {
     const map = mappingOk ? mapping[m.index] : undefined;
     const planned = { index: m.index, column: m.column, sourceName: m.name };
-    if (map === undefined) {
-      members.push({ ...planned, action: 'skip', memberId: null, name: null });
-      continue;
+    if (map === undefined || map.kind === 'skip') {
+      return { ...planned, action: 'skip', memberId: null, name: null };
     }
-    if (map.kind === 'skip') {
-      members.push({ ...planned, action: 'skip', memberId: null, name: null });
-      continue;
-    }
-    if (map.kind === 'new') {
-      const clean = cleanLabel(map.name, MAX_MEMBER_NAME_LENGTH);
-      const id = nextId();
-      if (clean === null) {
-        blockers.push(
-          issue(
-            'MEMBER_NAME_INVALID',
-            'A new member name is empty or has invalid characters',
-            null,
-            m.column,
-          ),
-        );
-        members.push({ ...planned, action: 'create', memberId: id, name: null });
-        continue;
-      }
-      if (clean.shortened) {
-        warnings.push(
-          issue(
-            'NAME_SHORTENED',
-            'A member name was shortened to the length limit',
-            null,
-            m.column,
-          ),
-        );
-      }
-      const key = normalName(clean.text);
-      const skeleton = nameSkeleton(clean.text);
-      if (takenNames.has(key)) {
-        warnings.push(
-          issue('DUPLICATE_NAME', 'Two members will have the same name', null, m.column),
-        );
-      } else if (takenSkeletons.has(skeleton)) {
-        // Another script or a digit for a letter (M4 security review, T17).
-        warnings.push(
-          issue('LOOKALIKE_NAME', 'Two members will have names that look alike', null, m.column),
-        );
-      }
-      takenNames.add(key);
-      takenSkeletons.add(skeleton);
-      members.push({ ...planned, action: 'create', memberId: id, name: clean.text });
-      continue;
-    }
-    const found = existingById.get(map.memberId);
-    if (found === undefined) {
-      blockers.push(
-        issue(
-          'MEMBER_UNKNOWN',
-          'A member is mapped to a member the group does not have',
-          null,
-          m.column,
-        ),
-      );
-      members.push({ ...planned, action: 'map', memberId: null, name: null });
-      continue;
-    }
-    if (usedExisting.has(found.id)) {
-      blockers.push(
-        issue('MEMBER_MAPPED_TWICE', 'Two members are mapped to the same member', null, m.column),
-      );
-    }
-    if (found.archived === true) {
-      warnings.push(
-        issue('MEMBER_ARCHIVED', 'A member is mapped to an archived member', null, m.column),
-      );
-    }
-    usedExisting.add(found.id);
-    members.push({ ...planned, action: 'map', memberId: found.id, name: found.name });
-  }
-  return { members, blockers, warnings };
+    if (map.kind === 'new') return newMember(walk, planned, map.name, nextId());
+    return existingMember(walk, planned, map.memberId);
+  });
+  return { members, ...out };
 }
