@@ -40,6 +40,41 @@ interface Errors {
   form?: string;
 }
 
+/** One name error: bad characters, too long, or missing. */
+function nameError(
+  problem: ReturnType<typeof nameProblem>,
+  texts: { chars: string; long: string; missing: string },
+): string {
+  if (problem === 'chars') return texts.chars;
+  return problem === 'long' ? texts.long : texts.missing;
+}
+
+/** The errors of the group name, your name and the other names. Empty when all are fine. */
+function formErrors(name: string, yourName: string, otherNames: readonly string[]): Errors {
+  const strings = t.screens.createGroup;
+  const next: Errors = {};
+  if (!GroupCreatedPayload.shape.name.safeParse(name).success) {
+    next.name = nameError(nameProblem(name, MAX_GROUP_NAME_LENGTH), {
+      chars: strings.errorNameChars,
+      long: strings.errorNameLong(MAX_GROUP_NAME_LENGTH),
+      missing: strings.errorName,
+    });
+  }
+  if (cleanMemberName(yourName) === null) {
+    next.yourName = nameError(nameProblem(yourName, MAX_MEMBER_NAME_LENGTH), {
+      chars: strings.errorYourNameChars,
+      long: strings.errorYourNameLong(MAX_MEMBER_NAME_LENGTH),
+      missing: strings.errorYourName,
+    });
+  }
+  if (otherNames.some((n) => cleanMemberName(n) === null)) {
+    next.otherMembers = otherNames.some((n) => nameProblem(n, MAX_MEMBER_NAME_LENGTH) === 'chars')
+      ? strings.errorMemberChars
+      : strings.errorMemberName(MAX_MEMBER_NAME_LENGTH);
+  }
+  return next;
+}
+
 /** Create group: name, base currency, time zone, your name, optional members. Then share step. */
 export function CreateGroup() {
   const navigate = useNavigate();
@@ -95,32 +130,8 @@ export function CreateGroup() {
     const otherNames = others.map((o) => o.trim()).filter((o) => o !== '');
     const cleanOthers = otherNames.map(cleanMemberName);
 
-    const next: Errors = {};
-    if (!groupName.success) {
-      const problem = nameProblem(name, MAX_GROUP_NAME_LENGTH);
-      next.name =
-        problem === 'chars'
-          ? strings.errorNameChars
-          : problem === 'long'
-            ? strings.errorNameLong(MAX_GROUP_NAME_LENGTH)
-            : strings.errorName;
-    }
-    if (creatorName === null) {
-      const problem = nameProblem(yourName, MAX_MEMBER_NAME_LENGTH);
-      next.yourName =
-        problem === 'chars'
-          ? strings.errorYourNameChars
-          : problem === 'long'
-            ? strings.errorYourNameLong(MAX_MEMBER_NAME_LENGTH)
-            : strings.errorYourName;
-    }
-    if (cleanOthers.some((n) => n === null)) {
-      next.otherMembers = otherNames.some((n) => nameProblem(n, MAX_MEMBER_NAME_LENGTH) === 'chars')
-        ? strings.errorMemberChars
-        : strings.errorMemberName(MAX_MEMBER_NAME_LENGTH);
-    }
     if (!groupName.success || creatorName === null || cleanOthers.some((n) => n === null)) {
-      setErrors(next);
+      setErrors(formErrors(name, yourName, otherNames));
       return;
     }
 
