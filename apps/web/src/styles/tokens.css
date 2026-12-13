@@ -66,6 +66,8 @@
   /* Warning: a warm amber. Info: the accent family. */
   --color-warning: #8a5a00;
   --color-warning-bg: #fbf3e2;
+  /* Activity: an entry changed on two devices at once. */
+  --color-conflict-text: #9a5a1f;
   --color-info: #6b5a9e;
   --color-info-bg: #f5f3f9;
 
@@ -244,6 +246,7 @@
   --color-success-bg: #1c2a22;
   --color-warning: #e3b25f;
   --color-warning-bg: #2c2417;
+  --color-conflict-text: #e0a46b;
   --color-info: #c2b6e6;
   --color-info-bg: #221f2b;
   --color-disabled-bg: #25232a;

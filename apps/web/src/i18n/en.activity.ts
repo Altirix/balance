@@ -1,3 +1,6 @@
+/** Author of this device's own entries. */
+const YOU = 'You';
+
 /** Strings of the Activity screen (F08). */
 export const activity = {
   title: 'Activity',
@@ -6,16 +9,38 @@ export const activity = {
   filters: {
     all: 'All',
     expenses: 'Expenses',
-    settlements: 'Settlements',
+    settlements: 'Payments',
     edits: 'Edits',
+    mine: 'Mine',
   },
   empty: 'No activity yet.',
   emptyFiltered: 'No activity for this filter.',
-  loadMore: (shown: number, total: number) => `Show older activity (${shown} of ${total})`,
+  loadMore: 'Load more',
+  loadMoreLabel: (shown: number, total: number) => `Load more (${shown} of ${total} shown)`,
   pending: 'Not synced yet',
   todayHeading: 'Today',
   yesterdayHeading: 'Yesterday',
-  system: 'System',
+  /** Author of entries the app made itself, such as a posted recurring bill. */
+  system: 'Balance',
+  you: YOU,
+  /** Short facts on a row, before the time. */
+  meta: {
+    to: (amount: string, payee: string) => `${amount} to ${payee}`,
+    fromTo: (amount: string, payer: string, payee: string) => `${amount} from ${payer} to ${payee}`,
+    splitWays: (n: number) => `split ${n} ways`,
+    recurring: 'recurring bill',
+    notSynced: 'not synced',
+    /** Accessible text of the row preview of an edit. */
+    previewLabel: (from: string, to: string) => `was ${from}, now ${to}`,
+  },
+  /** The change panel that a tap on a row opens. */
+  panel: {
+    openExpense: 'Open expense',
+    viewDeleted: 'View deleted',
+    undoImport: 'Undo import',
+    restoreBefore: 'Restore the version before',
+    editedLater: (who: string) => `Edited again later by ${who}`,
+  },
   someone: 'Someone',
   unknownEntity: 'an item',
   today: (time: string) => `Today ${time}`,
@@ -28,15 +53,17 @@ export const activity = {
     groupUpdated: (who: string) => `${who} changed the group settings`,
     memberAdded: (name: string) => `${name} joined the group`,
     memberUpdated: (who: string, name: string) => `${who} updated ${name}`,
-    memberUpdatedOwn: (who: string) => `${who} updated their details`,
-    paymentDetailsOwn: (who: string) => `${who} changed their payment details`,
+    memberUpdatedOwn: (who: string) =>
+      who === YOU ? 'You updated your details' : `${who} updated their details`,
+    paymentDetailsOwn: (who: string) =>
+      who === YOU ? 'You changed your payment details' : `${who} changed their payment details`,
     paymentDetailsOther: (who: string, name: string) =>
       `${who} changed the payment details of ${name}`,
     memberPeriod: (who: string, name: string) => `${who} changed the dates of ${name}`,
     memberArchived: (who: string, name: string) => `${who} archived ${name}`,
     memberRestored: (who: string, name: string) => `${who} restored ${name}`,
     expenseAdded: (who: string, title: string) => `${who} added ${title}`,
-    expensePosted: (who: string, title: string) => `${who} posted ${title}`,
+    expensePosted: (who: string, title: string) => `${who} added ${title}`,
     expenseEdited: (who: string, title: string) => `${who} edited ${title}`,
     expenseRate: (who: string, title: string) => `${who} confirmed the rate of ${title}`,
     expenseItemsAssigned: (who: string, title: string) => `${who} assigned items on ${title}`,
@@ -67,8 +94,8 @@ export const activity = {
     categoryArchived: (who: string, name: string) => `${who} archived the category ${name}`,
     attachmentAdded: (who: string, owner: string) => `${who} added a file to ${owner}`,
     attachmentRemoved: (who: string, owner: string) => `${who} removed a file from ${owner}`,
-    importCommitted: (who: string, source = 'splitwise') =>
-      `${who} imported from ${source === 'settleup' ? 'Settle Up' : 'Splitwise'}`,
+    importCommitted: (who: string, source = 'splitwise', what?: string) =>
+      `${who} imported ${what === undefined ? '' : `${what} `}from ${source === 'settleup' ? 'Settle Up' : 'Splitwise'}`,
     rolledBack: (who: string, name: string) => `${who} restored an earlier version of ${name}`,
     rolledBackTo: (who: string, name: string, date: string) =>
       `${who} restored ${name} to the version from ${date}`,
@@ -103,7 +130,7 @@ export const activity = {
     itemsReweighted: (name: string, items: string) => `${name} changed shares of ${items}`,
   },
   diff: {
-    change: (label: string, from: string, to: string) => `${label} ${from} to ${to}`,
+    change: (label: string, from: string, to: string) => `${label} ${from} → ${to}`,
     added: (label: string, value: string) => `${label} added ${value}`,
     removed: (label: string) => `${label} removed`,
     shareLabel: (name: string) => `${name}'s share`,
@@ -126,7 +153,7 @@ export const activity = {
     taxAmountOf: (code: string) => `Tax code ${code} amount`,
     handles: 'Payment details changed',
     other: 'Other details changed',
-    deletedState: (from: string, to: string) => `Status ${from} to ${to}`,
+    deletedState: (from: string, to: string) => `Status ${from} → ${to}`,
     stateActive: 'Active',
     stateDeleted: 'Deleted',
     stateArchived: 'Archived',
@@ -153,21 +180,19 @@ export const activity = {
     },
   },
   conflict: {
-    notice: 'Changed on two devices. The later change won.',
-    show: 'View both versions',
+    notice: 'Edited on two phones at once. Both versions are kept.',
+    show: 'Show both versions',
     hide: 'Hide versions',
     kept: 'Later change (kept)',
     replaced: 'Earlier change (replaced)',
     versionsLabel: 'Both versions',
   },
   undo: {
-    hint: 'Undo adds a new entry to the log. It never erases history.',
     action: 'Undo this change',
     /** Visible text of the quiet button on an entry. The accessible name stays the long one. */
     actionShort: 'Undo',
     actionLabel: (sentence: string) => `Undo this change: ${sentence}`,
     restoreBefore: 'Restore the version before this change',
-    restoreBeforeShort: 'Restore before',
     restoreBeforeLabel: (sentence: string) => `Restore the version before this change: ${sentence}`,
     dropsLater: 'This also removes later changes to this item.',
     alreadyUndone: 'Already undone',
@@ -220,7 +245,7 @@ export const activity = {
     open: 'Details',
   },
   links: {
-    openExpense: (title: string) => `Open ${title}`,
+    openExpense: (title: string) => `Open expense: ${title}`,
     viewDeleted: (title: string) => `View deleted ${title}`,
     viewDeletedPayment: 'View deleted payment',
   },

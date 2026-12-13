@@ -5,8 +5,14 @@ import {
   type DesignElement,
   type DesignScreen,
 } from '@balance/tools-ci/design-map';
-import { addExpense, leaveSheet, openMember, openTab, startFlat } from '../support/app.ts';
-import { captureDesign as sideBySide } from '../support/design-shots.ts';
+import {
+  addExpense,
+  expenseRow,
+  leaveSheet,
+  openMember,
+  openTab,
+  startFlat,
+} from '../support/app.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
 
 /*
@@ -91,6 +97,16 @@ const REACH: Record<string, Reach> = {
   },
   activity: async (page) => {
     await tab(page, 'Activity');
+  },
+  'activity-undo': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByLabel('Amount', { exact: true }).fill('52.00');
+    await page.getByRole('button', { name: 'Save expense' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
+    await tab(page, 'Activity');
+    await page.getByRole('button', { name: 'You edited Groceries' }).click();
   },
   summaries: async (page) => {
     await tab(page, 'Summary');

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  activityEntry,
   addDays,
   expectBalances,
   londonToday,
@@ -142,7 +143,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   const posted = (await serverLog(apiUrl, link)).filter((e) => e.type === 'expense.created');
   expect(posted.map((e) => e.device_id)).toEqual(['system', 'system', 'system']);
   await openTab(a.page, 'Activity');
-  await expect(a.page.getByText('System posted Rent').first()).toBeVisible();
+  await expect(activityEntry(a.page, 'Balance added Rent').first()).toBeVisible();
 
   // A second tick with the same clock adds nothing.
   expect(await runWorkerTick(noon(afterThree))).toMatchObject({ posted: 0 });

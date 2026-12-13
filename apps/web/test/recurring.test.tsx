@@ -8,6 +8,7 @@ import { pauseRecurring, resumeRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
+import { openEntry } from './activity-support';
 import { resetAll } from './helpers';
 import { postRun, saveBill, seedFlat } from './recurring-support';
 
@@ -442,8 +443,9 @@ describe('expenses made by a bill', () => {
     if (bill === undefined) throw new Error('no bill');
     await resumeRecurring(g.who, bill, '2026-11-01');
     renderAt('/activity');
-    expect(await screen.findByText('System posted Rent')).toBeVisible();
-    expect(screen.getByText('Ana set up the recurring bill Rent')).toBeVisible();
-    expect(screen.getByText('Ana resumed the recurring bill Rent')).toBeVisible();
+    const posted = await openEntry('Balance added Rent');
+    expect(posted).toHaveTextContent(en.activity.meta.recurring);
+    expect(await openEntry('You set up the recurring bill Rent')).toBeVisible();
+    expect(await openEntry('You resumed the recurring bill Rent')).toBeVisible();
   });
 });

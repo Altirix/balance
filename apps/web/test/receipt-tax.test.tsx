@@ -167,15 +167,15 @@ describe('the receipt in the activity log', () => {
         return { ...l, tax_code: 'Z' };
       });
     expect(change((i) => ({ ...i, items: satin(i) }))).toEqual([
-      'Tax code of KS TRIP SATIN 10X4 A to Z',
+      'Tax code of KS TRIP SATIN 10X4 A → Z',
     ]);
     const coupon = change((i) => ({
       ...i,
       items: i.items.map((l) => (l.coupon === 450 ? { ...l, coupon: 500 } : l)),
     }));
     expect(coupon).toEqual([
-      'Coupon of PITD MEDJOOL DATE £4.50 to £5.00',
-      'Coupon of PITD MEDJOOL DATE £4.50 to £5.00',
+      'Coupon of PITD MEDJOOL DATE £4.50 → £5.00',
+      'Coupon of PITD MEDJOOL DATE £4.50 → £5.00',
     ]);
   });
 
@@ -188,7 +188,7 @@ describe('the receipt in the activity log', () => {
           g.code === 'A' ? { ...g, amount: 3000, rate: '18' } : g,
         ),
       })),
-    ).toEqual(['Tax code A rate 20% to 18%', 'Tax code A amount £32.74 to £30.00']);
+    ).toEqual(['Tax code A rate 20% → 18%', 'Tax code A amount £32.74 → £30.00']);
     expect(
       change((i) => ({ ...i, tax_groups: (i.tax_groups ?? []).filter((g) => g.code !== 'Z') })),
     ).toEqual(['Tax code Z removed']);
@@ -199,7 +199,7 @@ describe('the receipt in the activity log', () => {
       })),
     ).toEqual(['Tax code B added £0.00 at 5%']);
     expect(change((i) => ({ ...i, tax_included: true }))).toEqual([
-      'Tax added on top to in the prices',
+      'Tax added on top → in the prices',
     ]);
   });
 

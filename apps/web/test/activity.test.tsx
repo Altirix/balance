@@ -8,6 +8,7 @@ import { routes } from '../src/app/routes';
 import { getDeviceId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
 import { en } from '../src/i18n/en';
+import { activityRows, entriesOf, entryOf } from './activity-support';
 import { FOOD, LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
 
@@ -34,17 +35,14 @@ async function feed() {
   return screen.findByRole('list', { name: a.listLabel });
 }
 
-const entryTexts = (list: HTMLElement) =>
-  within(list)
-    .getAllByRole('listitem')
-    .filter((li) => li.classList.contains('activity-entry'));
+const entryTexts = activityRows;
 
 /** A log with every event type of the catalogue. Returns the sentence that each should give. */
 function fullLog() {
   const log = new LogBuilder();
   log.createGroup();
   const day = (n: number, hh = '10') => `2025-11-${String(n).padStart(2, '0')}T${hh}:00:00.000Z`;
-  const sentences: string[] = ['Ana created the group Flat 12'];
+  const sentences: string[] = ['You created the group Flat 12'];
   const expect_ = (s: string) => sentences.push(s);
 
   log.add({
@@ -54,7 +52,7 @@ function fullLog() {
     payload: { name: 'Flat 12', time_zone: 'Europe/Paris' },
     ts: day(21),
   });
-  expect_('Ana changed the group settings');
+  expect_('You changed the group settings');
 
   const dan = newId();
   log.ids.Dan = dan;
@@ -77,7 +75,7 @@ function fullLog() {
     payload: { name: 'Ben', payment_handles: [{ provider: 'paypal', value: 'ben@example.com' }] },
     ts: day(21, '12'),
   });
-  expect_('Ana changed the payment details of Ben');
+  expect_('You changed the payment details of Ben');
   log.add({
     type: 'member.updated',
     entity_type: 'member',
@@ -85,7 +83,7 @@ function fullLog() {
     payload: { name: 'Ana', payment_handles: [{ provider: 'paypal', value: 'ana@example.com' }] },
     ts: '2025-11-21T12:30:00.000Z',
   });
-  expect_('Ana changed their payment details');
+  expect_('You changed your payment details');
   log.add({
     type: 'member.period_changed',
     entity_type: 'member',
@@ -93,7 +91,7 @@ function fullLog() {
     payload: { periods: [{ join_date: '2025-11-20', leave_date: '2025-12-01' }] },
     ts: day(21, '13'),
   });
-  expect_('Ana changed the dates of Chloe');
+  expect_('You changed the dates of Chloe');
   log.add({
     type: 'member.archived',
     entity_type: 'member',
@@ -101,7 +99,7 @@ function fullLog() {
     payload: { reason: 'manual' },
     ts: day(21, '14'),
   });
-  expect_('Ana archived Dan');
+  expect_('You archived Dan');
   log.add({
     type: 'member.restored',
     entity_type: 'member',
@@ -109,10 +107,10 @@ function fullLog() {
     payload: {},
     ts: day(21, '15'),
   });
-  expect_('Ana restored Dan');
+  expect_('You restored Dan');
 
   const groceries = log.expense('Groceries', 4800, 'Ben', ['Ana', 'Ben'], { ts: day(22) });
-  expect_('Ana added Groceries');
+  expect_('You added Groceries');
   const dinner = log.expense('Dinner', 6000, 'Ana', ['Ana', 'Ben'], { ts: day(22, '11') });
   log.add({
     type: 'expense.updated',
@@ -123,7 +121,7 @@ function fullLog() {
     payload: log.expensePayload('Dinner', 6400, 'Ana', ['Ana', 'Ben'], 3200),
     ts: day(22, '12'),
   });
-  expect_('Ana added Dinner');
+  expect_('You added Dinner');
   expect_('Ben edited Dinner');
 
   const euro = log.expense(
@@ -144,7 +142,7 @@ function fullLog() {
       ],
     },
   );
-  expect_('Ana added Museum');
+  expect_('You added Museum');
   log.add({
     type: 'expense.rate_confirmed',
     entity_type: 'expense',
@@ -160,10 +158,10 @@ function fullLog() {
     },
     ts: day(23, '11'),
   });
-  expect_('Ana confirmed the rate of Museum');
+  expect_('You confirmed the rate of Museum');
 
   const taxi = log.expense('Taxi', 2000, 'Ana', ['Ana', 'Ben'], { ts: day(24) });
-  expect_('Ana added Taxi');
+  expect_('You added Taxi');
   log.add({
     type: 'expense.deleted',
     entity_type: 'expense',
@@ -171,7 +169,7 @@ function fullLog() {
     payload: {},
     ts: day(24, '11'),
   });
-  expect_('Ana deleted Taxi');
+  expect_('You deleted Taxi');
   log.add({
     type: 'expense.restored',
     entity_type: 'expense',
@@ -179,7 +177,7 @@ function fullLog() {
     payload: {},
     ts: day(24, '12'),
   });
-  expect_('Ana restored Taxi');
+  expect_('You restored Taxi');
 
   const pay = log.settlement('Chloe', 'Ana', 2000, { author: log.id('Chloe'), ts: day(25) });
   expect_('Chloe recorded a payment');
@@ -199,7 +197,7 @@ function fullLog() {
     payload: {},
     ts: day(25, '12'),
   });
-  expect_('Ana deleted a payment');
+  expect_('You deleted a payment');
   log.add({
     type: 'settlement.restored',
     entity_type: 'settlement',
@@ -207,7 +205,7 @@ function fullLog() {
     payload: {},
     ts: day(25, '13'),
   });
-  expect_('Ana restored a payment');
+  expect_('You restored a payment');
 
   const preset = newId();
   const split = (bp: [number, number]) => ({
@@ -226,7 +224,7 @@ function fullLog() {
     payload: { name: 'Weekend', split: split([5000, 5000]) },
     ts: day(26),
   });
-  expect_('Ana saved the preset Weekend');
+  expect_('You saved the preset Weekend');
   log.add({
     type: 'preset.updated',
     entity_type: 'preset',
@@ -234,7 +232,7 @@ function fullLog() {
     payload: { name: 'Weekend', split: split([6000, 4000]) },
     ts: day(26, '11'),
   });
-  expect_('Ana edited the preset Weekend');
+  expect_('You edited the preset Weekend');
   log.add({
     type: 'preset.deleted',
     entity_type: 'preset',
@@ -242,7 +240,7 @@ function fullLog() {
     payload: {},
     ts: day(26, '12'),
   });
-  expect_('Ana deleted the preset Weekend');
+  expect_('You deleted the preset Weekend');
 
   const bill = newId();
   const recurring = (amount: number) => ({
@@ -269,7 +267,7 @@ function fullLog() {
     payload: recurring(90000),
     ts: day(27),
   });
-  expect_('Ana set up the recurring bill Rent');
+  expect_('You set up the recurring bill Rent');
   log.add({
     type: 'recurring.updated',
     entity_type: 'recurring',
@@ -277,7 +275,7 @@ function fullLog() {
     payload: recurring(95000),
     ts: day(27, '11'),
   });
-  expect_('Ana edited the recurring bill Rent');
+  expect_('You edited the recurring bill Rent');
   log.add({
     type: 'recurring.paused',
     entity_type: 'recurring',
@@ -285,7 +283,7 @@ function fullLog() {
     payload: {},
     ts: day(27, '12'),
   });
-  expect_('Ana paused the recurring bill Rent');
+  expect_('You paused the recurring bill Rent');
   log.add({
     type: 'recurring.resumed',
     entity_type: 'recurring',
@@ -293,7 +291,7 @@ function fullLog() {
     payload: { resume_from: '2025-12-01' },
     ts: day(27, '13'),
   });
-  expect_('Ana resumed the recurring bill Rent');
+  expect_('You resumed the recurring bill Rent');
   log.add({
     type: 'expense.created',
     entity_type: 'expense',
@@ -305,7 +303,7 @@ function fullLog() {
     }),
     ts: '2025-12-01T00:05:00.000Z',
   });
-  expect_('System posted Rent');
+  expect_('Balance added Rent');
   log.add({
     type: 'recurring.deleted',
     entity_type: 'recurring',
@@ -313,7 +311,7 @@ function fullLog() {
     payload: {},
     ts: day(28),
   });
-  expect_('Ana deleted the recurring bill Rent');
+  expect_('You deleted the recurring bill Rent');
 
   const category = newId();
   log.add({
@@ -323,7 +321,7 @@ function fullLog() {
     payload: { name: 'Pets', icon: 'paw' },
     ts: day(28, '11'),
   });
-  expect_('Ana added the category Pets');
+  expect_('You added the category Pets');
   log.add({
     type: 'category.updated',
     entity_type: 'category',
@@ -331,7 +329,7 @@ function fullLog() {
     payload: { name: 'Pets', icon: 'dog' },
     ts: day(28, '12'),
   });
-  expect_('Ana edited the category Pets');
+  expect_('You edited the category Pets');
   log.add({
     type: 'category.archived',
     entity_type: 'category',
@@ -339,7 +337,7 @@ function fullLog() {
     payload: {},
     ts: day(28, '13'),
   });
-  expect_('Ana archived the category Pets');
+  expect_('You archived the category Pets');
 
   const file = newId();
   log.add({
@@ -357,7 +355,7 @@ function fullLog() {
     },
     ts: day(29),
   });
-  expect_('Ana added a file to Groceries');
+  expect_('You added a file to Groceries');
   log.add({
     type: 'attachment.removed',
     entity_type: 'attachment',
@@ -365,7 +363,7 @@ function fullLog() {
     payload: {},
     ts: day(29, '11'),
   });
-  expect_('Ana removed a file from Groceries');
+  expect_('You removed a file from Groceries');
 
   log.add({
     type: 'entity.rolled_back',
@@ -374,7 +372,7 @@ function fullLog() {
     payload: { target_event_id: dinner.id },
     ts: day(30),
   });
-  expect_('Ana restored Dinner to the version from 22 Nov');
+  expect_('You restored Dinner to the version from 22 Nov');
 
   const batch = newId();
   const eve = newId();
@@ -406,7 +404,7 @@ function fullLog() {
     payload: { source: 'splitwise', file_sha256: 'b'.repeat(64), event_count: 2 },
     ts: day(30, '11'),
   });
-  expect_('Ana imported from Splitwise');
+  expect_('You imported 1 expense from Splitwise');
   log.add({
     type: 'batch.rolled_back',
     entity_type: 'batch',
@@ -414,7 +412,7 @@ function fullLog() {
     payload: { target_batch_id: batch },
     ts: day(30, '12'),
   });
-  expect_('Ana rolled back an import');
+  expect_('You rolled back an import');
 
   return { log, sentences, groceries, dinner, taxi };
 }
@@ -426,7 +424,7 @@ describe('activity feed', () => {
     renderActivity();
     const list = await feed();
     for (const sentence of sentences) {
-      expect(within(list).getAllByText(sentence)).toHaveLength(1);
+      expect(entriesOf(list, sentence)).toHaveLength(1);
     }
     // The new group and the import batch each give one entry, so entries match sentences.
     expect(entryTexts(list)).toHaveLength(sentences.length);
@@ -440,8 +438,8 @@ describe('activity feed', () => {
     renderActivity();
     const items = entryTexts(await feed());
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent('Ana added Groceries');
-    expect(items[1]).toHaveTextContent('Ana created the group Flat 12');
+    expect(items[0]).toHaveTextContent('You added Groceries');
+    expect(items[1]).toHaveTextContent('You created the group Flat 12');
     expect(items[1]).toHaveTextContent('Members Ana, Ben, Chloe');
   });
 
@@ -450,11 +448,11 @@ describe('activity feed', () => {
     await log.save();
     renderActivity();
     const list = await feed();
-    const item = within(list).getByText('Ana imported from Splitwise').closest('li');
+    const item = entryOf(list, 'You imported 1 expense from Splitwise');
     expect(item).toHaveTextContent('1 expense');
     expect(item).toHaveTextContent('1 member');
     expect(within(list).queryByText('Eve joined the group')).not.toBeInTheDocument();
-    expect(within(list).queryByText('Ana added Old rent')).not.toBeInTheDocument();
+    expect(within(list).queryByText('You added Old rent')).not.toBeInTheDocument();
   });
 
   it('shows the key facts of a create and the removed content of a delete', async () => {
@@ -462,12 +460,12 @@ describe('activity feed', () => {
     await log.save();
     renderActivity();
     const list = await feed();
-    const created = within(list).getByText('Ana added Groceries').closest('li');
+    const created = entryOf(list, 'You added Groceries');
     expect(created).toHaveTextContent('New expense £48.00');
     expect(created).toHaveTextContent('Paid by Ben');
-    const deleted = within(list).getByText('Ana deleted Taxi').closest('li');
+    const deleted = entryOf(list, 'You deleted Taxi');
     expect(deleted).toHaveTextContent('Removed Taxi £20.00');
-    const payment = within(list).getByText('Chloe recorded a payment').closest('li');
+    const payment = entryOf(list, 'Chloe recorded a payment');
     expect(payment).toHaveTextContent('Chloe to Ana £20.00');
   });
 
@@ -481,9 +479,7 @@ describe('activity feed', () => {
     renderActivity();
     const list = await feed();
     const when = (title: string) =>
-      within(within(list).getByText(`Ana added ${title}`).closest('li') as HTMLElement).getByText(
-        /\d\d:\d\d/,
-      );
+      within(entryOf(list, `You added ${title}`)).getByText(/\d\d:\d\d/);
     // The day is in a header, the entry shows the clock time.
     expect(when('Today bill')).toHaveTextContent('10:42');
     expect(when('Yesterday bill')).toHaveTextContent('18:20');
@@ -493,7 +489,7 @@ describe('activity feed', () => {
       ['Yesterday bill', 'Yesterday'],
       ['Old bill', 'Sun 30 Nov'],
     ] as const) {
-      const entry = within(list).getByText(`Ana added ${title}`).closest('li') as HTMLElement;
+      const entry = entryOf(list, `You added ${title}`);
       const group = entry.closest('.activity-day') as HTMLElement;
       expect(within(group).getByRole('heading', { name: day })).toBeInTheDocument();
     }
@@ -516,8 +512,7 @@ describe('activity feed', () => {
     await log.save();
     renderActivity();
     const list = await feed();
-    const row = (title: string) =>
-      within(list).getByText(`Ana added ${title}`).closest('li') as HTMLElement;
+    const row = (title: string) => entryOf(list, `You added ${title}`);
     expect(row('Mine')).toHaveTextContent(a.devices.thisDevice);
     expect(row('Theirs')).not.toHaveTextContent(a.devices.thisDevice);
   });
@@ -563,18 +558,16 @@ describe('field diff', () => {
     await log.save();
     renderActivity();
     const list = await feed();
-    const [second, first] = within(list)
-      .getAllByText('Ben edited Dinner')
-      .map((n) => n.closest('li') as HTMLElement) as [HTMLElement, HTMLElement];
-    expect(first).toHaveTextContent('Amount £60.00 to £64.00');
+    const [second, first] = entriesOf(list, 'Ben edited Dinner') as [HTMLElement, HTMLElement];
+    expect(first).toHaveTextContent('Amount £60.00 → £64.00');
     await userEvent.click(within(first).getByRole('button', { expanded: false }));
-    expect(first).toHaveTextContent("Ana's share £30.00 to £32.00");
-    expect(first).toHaveTextContent("Ben's share £30.00 to £32.00");
+    expect(first).toHaveTextContent("Ana's share £30.00 → £32.00");
+    expect(first).toHaveTextContent("Ben's share £30.00 → £32.00");
 
-    expect(second).toHaveTextContent('Split Equal to Percent');
+    expect(second).toHaveTextContent('Split Equal → Percent');
     await userEvent.click(within(second).getByRole('button', { expanded: false }));
-    expect(second).toHaveTextContent("Ana's share £32.00 to £48.00");
-    expect(second).toHaveTextContent("Ben's share £32.00 to £16.00");
+    expect(second).toHaveTextContent("Ana's share £32.00 → £48.00");
+    expect(second).toHaveTextContent("Ben's share £32.00 → £16.00");
     expect(second).not.toHaveTextContent('Amount');
   });
 });
@@ -585,7 +578,7 @@ describe('open an entry', () => {
     await log.save();
     const router = renderActivity();
     const list = await feed();
-    const item = within(list).getByText('Ana added Groceries').closest('li') as HTMLElement;
+    const item = entryOf(list, 'You added Groceries');
     await userEvent.click(within(item).getByRole('button', { expanded: false }));
     await userEvent.click(
       within(item).getByRole('link', { name: a.links.openExpense('Groceries') }),
@@ -610,7 +603,7 @@ describe('open an entry', () => {
     await log.save();
     renderActivity();
     const list = await feed();
-    const item = within(list).getByText('Ana deleted Taxi').closest('li') as HTMLElement;
+    const item = entryOf(list, 'You deleted Taxi');
     await userEvent.click(within(item).getByRole('button', { expanded: false }));
     await userEvent.click(within(item).getByRole('link', { name: a.links.viewDeleted('Taxi') }));
     expect(
@@ -638,7 +631,7 @@ describe('filters', () => {
     expect(chip(a.filters.expenses)).toHaveAttribute('aria-pressed', 'true');
     let texts = entryTexts(await feed()).map((li) => li.textContent ?? '');
     expect(texts.length).toBeGreaterThan(5);
-    expect(texts.some((x) => x.includes('Ana added Groceries'))).toBe(true);
+    expect(texts.some((x) => x.includes('You added Groceries'))).toBe(true);
     expect(texts.some((x) => x.includes('recorded a payment'))).toBe(false);
     expect(texts.some((x) => x.includes('joined the group'))).toBe(false);
 
@@ -650,7 +643,7 @@ describe('filters', () => {
     await userEvent.click(chip(a.filters.edits));
     texts = entryTexts(await feed()).map((li) => li.textContent ?? '');
     expect(texts.some((x) => x.includes('Ben edited Dinner'))).toBe(true);
-    expect(texts.some((x) => x.includes('Ana added Groceries'))).toBe(false);
+    expect(texts.some((x) => x.includes('You added Groceries'))).toBe(false);
 
     await userEvent.click(chip(a.filters.all));
     expect(entryTexts(await feed()).length).toBeGreaterThan(texts.length);
@@ -690,9 +683,9 @@ describe('pending and conflict', () => {
     renderActivity();
     const items = entryTexts(await feed());
     expect(items[0]).toHaveTextContent('Ben added Offline bill');
-    expect(items[0]).toHaveTextContent(a.pending);
+    expect(items[0]).toHaveTextContent(a.meta.notSynced);
     expect(items[0]).toHaveTextContent('11:00');
-    expect(items[1]).not.toHaveTextContent(a.pending);
+    expect(items[1]).not.toHaveTextContent(a.meta.notSynced);
   });
 
   it('shows the conflict notice and both versions', async () => {
@@ -724,11 +717,10 @@ describe('pending and conflict', () => {
     await log.save();
     renderActivity();
     const list = await feed();
-    const item = within(list).getByText('Chloe edited Dinner').closest('li') as HTMLElement;
+    const item = entryOf(list, 'Chloe edited Dinner');
     expect(item).toHaveTextContent(a.conflict.notice);
-    expect(within(list).getByText('Ben edited Dinner').closest('li')).not.toHaveTextContent(
-      a.conflict.notice,
-    );
+    expect(entryOf(list, 'Ben edited Dinner')).not.toHaveTextContent(a.conflict.notice);
+    await userEvent.click(within(item).getByRole('button', { name: 'Chloe edited Dinner' }));
     await userEvent.click(within(item).getByRole('button', { name: a.conflict.show }));
     const versions = within(item).getByRole('group', { name: a.conflict.versionsLabel });
     expect(within(versions).getByText(a.conflict.kept)).toBeInTheDocument();
@@ -771,9 +763,9 @@ describe('robustness and paging', () => {
 
     renderActivity();
     const list = await feed();
-    expect(within(list).getByText(a.sentences.unknown('Ben'))).toBeInTheDocument();
+    expect(entryOf(list, a.sentences.unknown('Ben'))).toBeInTheDocument();
     expect(within(list).getByText('Event type hologram.projected')).toBeInTheDocument();
-    expect(within(list).getByText('Ana added Groceries')).toBeInTheDocument();
+    expect(entryOf(list, 'You added Groceries')).toBeInTheDocument();
   });
 
   it('shows the empty state', async () => {
@@ -798,11 +790,11 @@ describe('robustness and paging', () => {
     renderActivity();
     let list = await feed();
     expect(entryTexts(list)).toHaveLength(50);
-    expect(entryTexts(list)[0]).toHaveTextContent('Ana added Bill 199');
-    expect(within(list).queryByText('Ana added Bill 149')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: a.loadMore(50, 201) }));
+    expect(entryTexts(list)[0]).toHaveTextContent('You added Bill 199');
+    expect(within(list).queryByText('You added Bill 149')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: a.loadMoreLabel(50, 201) }));
     list = await feed();
     expect(entryTexts(list)).toHaveLength(100);
-    await waitFor(() => expect(within(list).getByText('Ana added Bill 100')).toBeInTheDocument());
+    await waitFor(() => expect(entryOf(list, 'You added Bill 100')).toBeInTheDocument());
   }, 30_000);
 });

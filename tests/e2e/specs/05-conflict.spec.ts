@@ -140,7 +140,7 @@ test('same field: the later change wins; the replaced phone sees both versions a
   // The activity log keeps both versions.
   await openTab(a.page, 'Activity');
   await expect(
-    a.page.getByText('Changed on two devices. The later change won.').first(),
+    a.page.getByText('Edited on two phones at once. Both versions are kept.').first(),
   ).toBeVisible();
 });
 

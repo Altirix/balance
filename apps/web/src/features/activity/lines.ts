@@ -23,6 +23,17 @@ export interface LineContext {
   state: ProjectionState;
   /** Today in the group time zone, `YYYY-MM-DD`. */
   today: string;
+  /** This device's member: their entries say "You". */
+  meId?: string | undefined;
+  /** Called for each field change a diff line names, in line order (the row preview). */
+  onChange?: ((change: FieldChange) => void) | undefined;
+}
+
+/** One changed field: label, old value and new value, as the diff line shows them. */
+export interface FieldChange {
+  label: string;
+  from: string;
+  to: string;
 }
 
 type Data = Record<string, unknown>;
@@ -30,7 +41,10 @@ type Data = Record<string, unknown>;
 const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
 export const date = (ctx: LineContext, iso: string) => formatShortDate(iso, ctx.today);
 const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
-const change = a.diff.change;
+function change(ctx: LineContext, label: string, from: string, to: string): string {
+  ctx.onChange?.({ label, from, to });
+  return a.diff.change(label, from, to);
+}
 
 export function categoryName(ctx: LineContext, id: string): string {
   const c = categoryDisplay(ctx.state, id);
@@ -286,7 +300,7 @@ function flatDiff(before: Data, after: Data, ctx: LineContext): string[] {
     const from = showValue(key, before[key], before, ctx);
     const to = showValue(key, after[key], after, ctx);
     if (from === null || to === null) other = true;
-    else lines.push(change(fieldLabel(key), from, to));
+    else lines.push(change(ctx, fieldLabel(key), from, to));
   }
   if (other) lines.push(a.diff.other);
   return lines;
@@ -304,10 +318,11 @@ function rateSourceName(source: string): string {
 function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] {
   const out: string[] = [];
   const l = a.diff.labels;
+  if (b.title !== e.title) out.push(change(ctx, l.title, b.title, e.title));
   const amountChanged = b.amount !== e.amount || b.currency !== e.currency;
   if (amountChanged) {
     out.push(
-      change(l.amount, formatAmount(b.amount, b.currency), formatAmount(e.amount, e.currency)),
+      change(ctx, l.amount, formatAmount(b.amount, b.currency), formatAmount(e.amount, e.currency)),
     );
   }
   // The base amount is in the group currency, not in the currency of the expense.
@@ -316,16 +331,18 @@ function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] 
   if (b.base_amount !== e.base_amount && !(amountChanged && sameCurrencyAsBase)) {
     out.push(
       change(
+        ctx,
         l.baseAmount,
         formatAmount(b.base_amount, baseCurrency),
         formatAmount(e.base_amount, baseCurrency),
       ),
     );
   }
-  if (b.rate !== e.rate) out.push(change(l.rate, b.rate, e.rate));
+  if (b.rate !== e.rate) out.push(change(ctx, l.rate, b.rate, e.rate));
   if (b.rate_source !== e.rate_source && e.currency !== baseCurrency) {
     out.push(
       change(
+        ctx,
         t.currency.diff.rateSource,
         rateSourceName(b.rate_source),
         rateSourceName(e.rate_source),
@@ -384,22 +401,62 @@ function expenseDiff(b: ExpenseData, e: ExpenseData, ctx: LineContext) {
   if (b.title !== e.title) out.push(change(l.title, b.title, e.title));
   out.push(...moneyLines(b, e, ctx));
   if (b.expense_date !== e.expense_date) {
-    out.push(change(l.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
+    out.push(change(ctx, l.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
   }
   if (b.category_id !== e.category_id) {
     out.push(
-      change(l.category, categoryName(ctx, b.category_id), categoryName(ctx, e.category_id)),
+      change(ctx, l.category, categoryName(ctx, b.category_id), categoryName(ctx, e.category_id)),
     );
   }
   const wasPayers = payersText(ctx, b);
   const nowPayers = payersText(ctx, e);
-  if (wasPayers !== nowPayers) out.push(change(l.paidBy, wasPayers, nowPayers));
-  out.push(...splitLines(b, e), ...shareLines(b, e, ctx));
+  if (wasPayers !== nowPayers) out.push(change(ctx, l.paidBy, wasPayers, nowPayers));
+  if (b.split.method !== e.split.method) {
+    out.push(
+      change(ctx, l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
+    );
+  } else {
+    const taxLines = taxDiffLines(b, e);
+    const inputsDiffer = !same(b.split.inputs, e.split.inputs);
+    const otherDiffers = !same(withoutTaxData(b), withoutTaxData(e));
+    if (same(b.shares, e.shares) && (otherDiffers || (inputsDiffer && taxLines.length === 0))) {
+      out.push(a.diff.splitInputs);
+    }
+    out.push(...taxLines);
+  }
+  const ids = [...new Set([...b.shares, ...e.shares].map((s) => s.member_id))];
+  for (const id of ids) {
+    const was = b.shares.find((s) => s.member_id === id);
+    const now = e.shares.find((s) => s.member_id === id);
+    if (was?.amount === now?.amount) continue;
+    if (was !== undefined && now !== undefined) {
+      out.push(
+        change(
+          ctx,
+          a.diff.shareLabel(who(ctx, id)),
+          formatAmount(was.amount, b.currency),
+          formatAmount(now.amount, e.currency),
+        ),
+      );
+    } else if (now !== undefined) {
+      out.push(a.diff.shareAdded(who(ctx, id), formatAmount(now.amount, e.currency)));
+    } else {
+      out.push(a.diff.shareRemoved(who(ctx, id)));
+    }
+  }
   if (!same(b.items, e.items)) out.push(a.diff.items);
   if (b.preset_id !== e.preset_id) {
-    out.push(change(l.preset, presetText(b.preset_id), presetText(e.preset_id)));
+    out.push(
+      change(
+        ctx,
+        l.preset,
+        b.preset_id === null ? a.facts.none : a.diff.presetSet,
+        e.preset_id === null ? a.facts.none : a.diff.presetSet,
+      ),
+    );
   }
-  if (b.note !== e.note) out.push(change(l.note, b.note ?? a.facts.none, e.note ?? a.facts.none));
+  if (b.note !== e.note)
+    out.push(change(ctx, l.note, b.note ?? a.facts.none, e.note ?? a.facts.none));
   return out;
 }
 
@@ -440,7 +497,12 @@ export function diffLines(
       lines = flatDiff({ name: b.name }, { name: e.name }, ctx);
       if (!same(b.periods, e.periods)) {
         lines.push(
-          change(a.diff.labels.periods, periodsText(ctx, b.periods), periodsText(ctx, e.periods)),
+          change(
+            ctx,
+            a.diff.labels.periods,
+            periodsText(ctx, b.periods),
+            periodsText(ctx, e.periods),
+          ),
         );
       }
       if (!same(b.payment_handles, e.payment_handles)) lines.push(a.diff.handles);
@@ -449,7 +511,7 @@ export function diffLines(
     case 'budget': {
       const was = budgetAmountText(ctx, before as BudgetRecord);
       const now = budgetAmountText(ctx, after as BudgetRecord);
-      lines = was === now ? [] : [change(t.budget.activity.amountLabel, was, now)];
+      lines = was === now ? [] : [change(ctx, t.budget.activity.amountLabel, was, now)];
       break;
     }
     default:

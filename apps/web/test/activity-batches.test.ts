@@ -62,7 +62,7 @@ describe('activity feed and import batches', () => {
     const { log, batch } = openBatch();
     commit(log, batch);
     const sentences = feed(log);
-    expect(sentences.filter((s) => s === 'Ana imported from Splitwise')).toHaveLength(1);
+    expect(sentences.filter((s) => s === 'Ana imported 1 expense from Splitwise')).toHaveLength(1);
     expect(sentences).toHaveLength(2);
   });
 
@@ -78,7 +78,7 @@ describe('activity feed and import batches', () => {
       error: null,
       event: stored as never,
     };
-    expect(feed(log, [row])).toContain('Ana imported from Splitwise');
+    expect(feed(log, [row])).toContain('Ana imported 1 expense from Splitwise');
   });
 
   it('shows a rolled back open batch as one cancelled import, not as an undone import', () => {
@@ -104,7 +104,7 @@ describe('activity feed and import batches', () => {
       payload: { target_batch_id: batch },
     });
     const sentences = feed(log);
-    expect(sentences).toContain('Ana imported from Splitwise');
+    expect(sentences).toContain('Ana imported 1 expense from Splitwise');
     expect(sentences).toContain('Ana rolled back an import');
     expect(sentences).not.toContain('Ana cancelled an import');
   });

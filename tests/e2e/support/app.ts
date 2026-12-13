@@ -258,6 +258,18 @@ export async function openSplitOf(page: Page, title: string): Promise<void> {
 }
 
 /** The link of one expense in the Expenses list (name: "Title, amount, date"). */
+/**
+ * The sentence of an Activity row, read whole although its names are in bold. A string must be
+ * the whole sentence; a RegExp is matched as given.
+ */
+export function activityEntry(page: Page, sentence: string | RegExp): Locator {
+  const whole = typeof sentence === 'string' ? new RegExp(`^${escapeRegExp(sentence)}$`) : sentence;
+  return page
+    .getByRole('list', { name: 'Activity, newest first' })
+    .locator('.activity-row__toggle, .activity-row__sentence')
+    .filter({ hasText: whole });
+}
+
 export function expenseRow(page: Page, title: string): Locator {
   return page.getByRole('link', { name: new RegExp(`^${escapeRegExp(title)}, `) });
 }

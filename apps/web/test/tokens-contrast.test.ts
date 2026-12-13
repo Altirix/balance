@@ -88,6 +88,7 @@ const TEXT_PAIRS: [string, string[]][] = [
   ['color-on-error', ['color-error']],
   ['color-success', ['color-bg', 'color-surface', 'color-sunken', 'color-success-bg']],
   ['color-warning', ['color-bg', 'color-surface', 'color-warning-bg']],
+  ['color-conflict-text', ['color-bg', 'color-surface']],
   ['color-info', ['color-bg', 'color-surface', 'color-info-bg']],
   ['color-disabled-text', ['color-disabled-bg']],
   ['color-on-brand', ['color-brand']],

@@ -9,6 +9,7 @@ import {
   type EntityRecord,
   type ExpenseRecord,
   type MemberAssignmentChange,
+  type SettlementRecord,
   type ProjectionState,
   type Revision,
 } from '@balance/core';
@@ -27,8 +28,10 @@ import {
   entityTypeOf,
   factLines,
   removedLines,
+  type FieldChange,
   type LineContext,
 } from './lines';
+import { memberName } from '../expenses/members';
 import type {
   ActivityEntry,
   ActivityModel,
@@ -68,6 +71,8 @@ export interface ActivityInput {
   outbox: readonly OutboxRow[];
   /** Fallback group time zone when the log has no `group.created`. */
   timeZone?: string;
+  /** This device's member: their entries say "You" and match the Mine filter. */
+  meId?: string | undefined;
 }
 
 type Known = StoredEvent | ClientEvent;
@@ -128,8 +133,11 @@ function layerPending(confirmed: ProjectionState, pending: readonly LooseEvent[]
   }
 }
 
-function filtersOf(e: LooseEvent): FilterKey[] {
+function filtersOf(e: LooseEvent, meId: string | undefined): FilterKey[] {
   const out: FilterKey[] = ['all'];
+  if (meId !== undefined && e.author_kind !== 'system' && e.author_member_id === meId) {
+    out.push('mine');
+  }
   if (!isKnown(e)) return out;
   if (e.entity_type === 'expense') out.push('expenses');
   if (e.entity_type === 'settlement') out.push('settlements');
@@ -141,6 +149,8 @@ interface Described {
   sentence: string;
   lines: string[];
   entityType: EntityType | null;
+  /** The name the row sets in bold, or null. */
+  subject: string | null;
 }
 
 /**
@@ -192,37 +202,59 @@ function describe(
   const created = (): string[] =>
     entityType !== null && after !== undefined ? createdLines(entityType, after, ctx) : [];
   const s = a.sentences;
-  const out = (sentence: string, lines: string[]): Described => ({ sentence, lines, entityType });
+  const out = (sentence: string, lines: string[], subject: string | null = null): Described => ({
+    sentence,
+    lines,
+    entityType,
+    subject: subject === '' ? null : subject,
+  });
 
   switch (e.type) {
     case 'group.created':
-      return out(s.groupCreated(who, e.payload.name), []);
+      return out(s.groupCreated(who, e.payload.name), [], e.payload.name);
     case 'group.updated':
       return out(s.groupUpdated(who), diff());
     case 'member.added':
-      return out(s.memberAdded(e.payload.name), created());
+      return out(s.memberAdded(e.payload.name), created(), e.payload.name);
     case 'member.updated': {
       const lines = diff();
-      return out(memberUpdatedSentence(e, lines, who, labelOf), lines);
+      const own = e.author_member_id !== null && String(e.author_member_id) === String(e.entity_id);
+      // Only the payment details changed: say so, and say whose they are (security relevant).
+      if (lines.length === 1 && lines[0] === a.diff.handles) {
+        return own
+          ? out(s.paymentDetailsOwn(who), lines)
+          : out(s.paymentDetailsOther(who, labelOf()), lines, labelOf());
+      }
+      return own
+        ? out(s.memberUpdatedOwn(who), lines)
+        : out(s.memberUpdated(who, labelOf()), lines, labelOf());
     }
     case 'member.period_changed':
-      return out(s.memberPeriod(who, labelOf()), diff());
+      return out(s.memberPeriod(who, labelOf()), diff(), labelOf());
     case 'member.archived':
-      return out(s.memberArchived(who, labelOf()), diff());
+      return out(s.memberArchived(who, labelOf()), diff(), labelOf());
     case 'member.restored':
-      return out(s.memberRestored(who, labelOf()), diff());
-    case 'expense.created':
-      return out(expenseCreatedSentence(e, who), created());
+      return out(s.memberRestored(who, labelOf()), diff(), labelOf());
+    case 'expense.created': {
+      const title = e.payload.title;
+      const sentence =
+        e.author_kind === 'system'
+          ? s.expensePosted(who, title)
+          : e.payload.refund_of !== undefined
+            ? t.refunds.activity(who, title)
+            : s.expenseAdded(who, title);
+      return out(sentence, created(), title);
+    }
     case 'expense.updated':
-      return out(s.expenseEdited(who, labelOf()), diff());
+      return out(s.expenseEdited(who, labelOf()), diff(), labelOf());
     case 'expense.rate_confirmed':
-      return out(s.expenseRate(who, labelOf()), diff());
+      return out(s.expenseRate(who, labelOf()), diff(), labelOf());
     case 'expense.items_assigned':
-      return out(s.expenseItemsAssigned(who, labelOf()), diff());
+      return out(s.expenseItemsAssigned(who, labelOf()), diff(), labelOf());
     case 'expense.deleted':
-      return out(s.expenseDeleted(who, labelOf()), removed(entityType, after, ctx));
+      return out(s.expenseDeleted(who, labelOf()), removed(entityType, after, ctx), labelOf());
     case 'expense.restored':
-      return out(s.expenseRestored(who, labelOf()), diff());
+      return out(s.expenseRestored(who, labelOf()), diff(), labelOf());
     case 'settlement.created':
       return out(s.paymentRecorded(who), created());
     case 'settlement.updated':
@@ -234,41 +266,42 @@ function describe(
     case 'settlement.restored':
       return out(s.paymentRestored(who), diff());
     case 'preset.created':
-      return out(s.presetCreated(who, e.payload.name), created());
+      return out(s.presetCreated(who, e.payload.name), created(), e.payload.name);
     case 'preset.updated':
-      return out(s.presetEdited(who, labelOf()), diff());
+      return out(s.presetEdited(who, labelOf()), diff(), labelOf());
     case 'preset.deleted':
-      return out(s.presetDeleted(who, labelOf()), removed(entityType, after, ctx));
+      return out(s.presetDeleted(who, labelOf()), removed(entityType, after, ctx), labelOf());
     case 'recurring.created':
-      return out(s.recurringCreated(who, e.payload.title), created());
+      return out(s.recurringCreated(who, e.payload.title), created(), e.payload.title);
     case 'recurring.updated':
-      return out(s.recurringEdited(who, labelOf()), diff());
+      return out(s.recurringEdited(who, labelOf()), diff(), labelOf());
     case 'recurring.paused':
-      return out(s.recurringPaused(who, labelOf()), diff());
+      return out(s.recurringPaused(who, labelOf()), diff(), labelOf());
     case 'recurring.resumed':
-      return out(s.recurringResumed(who, labelOf()), diff());
+      return out(s.recurringResumed(who, labelOf()), diff(), labelOf());
     case 'recurring.deleted':
-      return out(s.recurringDeleted(who, labelOf()), removed(entityType, after, ctx));
-    case 'category.created':
-      return out(s.categoryCreated(who, categoryStateLabel(ctx, e.payload)), created());
+      return out(s.recurringDeleted(who, labelOf()), removed(entityType, after, ctx), labelOf());
+    case 'category.created': {
+      const name = categoryStateLabel(ctx, e.payload);
+      return out(s.categoryCreated(who, name), created(), name);
+    }
     case 'category.updated':
-      return out(s.categoryEdited(who, labelOf()), diff());
+      return out(s.categoryEdited(who, labelOf()), diff(), labelOf());
     case 'category.archived':
-      return out(s.categoryArchived(who, labelOf()), diff());
+      return out(s.categoryArchived(who, labelOf()), diff(), labelOf());
     case 'budget.set':
-      return out(t.budget.activity.set(who, labelOf()), diff());
+      return out(t.budget.activity.set(who, labelOf()), diff(), labelOf());
     case 'budget.cleared':
-      return out(t.budget.activity.cleared(who, labelOf()), diff());
-    case 'attachment.added':
-      return out(
-        s.attachmentAdded(who, ownerTitle(ctx, e.payload.owner_type, e.payload.owner_id)),
-        created(),
-      );
+      return out(t.budget.activity.cleared(who, labelOf()), diff(), labelOf());
+    case 'attachment.added': {
+      const owner = ownerTitle(ctx, e.payload.owner_type, e.payload.owner_id);
+      return out(s.attachmentAdded(who, owner), created(), owner);
+    }
     case 'attachment.removed': {
       const data = (after as { data?: { owner_type: string; owner_id: string } } | undefined)?.data;
       const owner =
         data === undefined ? a.unknownEntity : ownerTitle(ctx, data.owner_type, data.owner_id);
-      return out(s.attachmentRemoved(who, owner), []);
+      return out(s.attachmentRemoved(who, owner), [], owner);
     }
     case 'import.committed':
       return out(s.importCommitted(who, e.payload.source), []);
@@ -278,6 +311,7 @@ function describe(
           ? s.rolledBack(who, labelOf())
           : s.rolledBackTo(who, labelOf(), restoredDate),
         diff(),
+        labelOf(),
       );
     case 'batch.rolled_back': {
       // A batch that never committed was closed before it showed: a cancelled import.
@@ -302,10 +336,59 @@ function ownerTitle(ctx: LineContext, ownerType: string, ownerId: string): strin
   return a.unknownEntity;
 }
 
-function authorOf(e: LooseEvent, state: ProjectionState): string {
+function authorOf(e: LooseEvent, ctx: LineContext): string {
   if (e.author_kind === 'system') return a.system;
-  const member = e.author_member_id === null ? undefined : state.members[e.author_member_id];
+  if (e.author_member_id !== null && e.author_member_id === ctx.meId) return a.you;
+  const member = e.author_member_id === null ? undefined : ctx.state.members[e.author_member_id];
   return member?.data.name ?? a.someone;
+}
+
+/** Who made the next change of the item, when this change is not its newest. */
+function laterAuthor(
+  e: LooseEvent,
+  located: Located | undefined,
+  ctx: LineContext,
+  feed: FeedIndex,
+): string | null {
+  if (located === undefined || located.newest) return null;
+  const revisions = revisionsOf(ctx.state, e.entity_id);
+  const at = revisions.findIndex((r) => r.record.lastEventId === e.id);
+  const next = at < 0 ? undefined : revisions[at + 1];
+  const event = next === undefined ? undefined : feed.events.get(next.record.lastEventId);
+  return event === undefined ? null : authorOf(event, ctx);
+}
+
+function authorIdOf(e: LooseEvent): string | null {
+  return e.author_kind === 'system' ? null : e.author_member_id;
+}
+
+/**
+ * Short facts on the row before the time (gap 71). A new payment: its amount and payee, and the
+ * payer when someone else recorded it. A new expense: its amount, and how many share it when that
+ * is not every active member. Other entries show the time alone.
+ */
+function metaOf(e: LooseEvent, located: Located | undefined, ctx: LineContext): string[] {
+  const record = located?.after.record;
+  if (record === undefined) return [];
+  if (e.type === 'settlement.created') {
+    const s = (record as SettlementRecord).data;
+    const amount = amountOf('settlement', record, ctx);
+    const payee = memberName(ctx.state, s.to_member_id);
+    return [
+      s.from_member_id === e.author_member_id
+        ? a.meta.to(amount, payee)
+        : a.meta.fromTo(amount, memberName(ctx.state, s.from_member_id), payee),
+    ];
+  }
+  if (e.type === 'expense.created') {
+    const data = (record as ExpenseRecord).data;
+    const sharing = data.shares.filter((share) => share.amount !== 0).length;
+    const active = Object.values(ctx.state.members).filter((m) => !m.archived).length;
+    const amount = amountOf('expense', record, ctx);
+    if (e.author_kind === 'system') return [amount, a.meta.recurring];
+    return sharing > 0 && sharing !== active ? [amount, a.meta.splitWays(sharing)] : [amount];
+  }
+  return [];
 }
 
 function targetOf(e: LooseEvent, state: ProjectionState): ActivityTarget | null {
@@ -348,12 +431,17 @@ function whenOf(item: Item): string {
 }
 
 /** Time of every event of the feed by ID, for "restored to the version from 3 May". */
-type TimeIndex = ReadonlyMap<string, string>;
+interface FeedIndex {
+  /** Time of every event of the feed by ID. */
+  times: ReadonlyMap<string, string>;
+  /** Every event of the feed by ID, for the author of a later change. */
+  events: ReadonlyMap<string, LooseEvent>;
+}
 
-function restoredDateOf(e: LooseEvent, times: TimeIndex, ctx: LineContext, zone: string) {
+function restoredDateOf(e: LooseEvent, feed: FeedIndex, ctx: LineContext, zone: string) {
   if (e.type !== 'entity.rolled_back') return null;
   const targetId = (e.payload as { target_event_id?: string } | null)?.target_event_id;
-  const at = targetId === undefined ? undefined : times.get(targetId);
+  const at = targetId === undefined ? undefined : feed.times.get(targetId);
   if (at === undefined) return null;
   const when = new Date(at);
   return Number.isNaN(when.getTime()) ? null : formatShortDate(dateInZone(zone, when), ctx.today);
@@ -367,7 +455,7 @@ function undoOf(
   e: LooseEvent,
   located: Located | undefined,
   state: ProjectionState,
-  times: TimeIndex,
+  feed: FeedIndex,
 ): EntryUndo | null {
   const type = entityTypeOf(e);
   if (type === null || !isKnown(e) || e.batch_id !== null) return null;
@@ -379,7 +467,7 @@ function undoOf(
     return {
       kind: 'available',
       target,
-      versionAt: times.get(target.id) ?? e.client_ts,
+      versionAt: feed.times.get(target.id) ?? e.client_ts,
       newest: located?.newest ?? true,
     };
   }
@@ -390,21 +478,26 @@ function single(
   item: Item,
   index: Map<string, Located>,
   ctx: LineContext,
-  times: TimeIndex,
+  feed: FeedIndex,
   zone: string,
 ): ActivityEntry {
   const e = item.event;
   const { state } = ctx;
   const located = index.get(e.id);
-  const author = authorOf(e, state);
+  const author = authorOf(e, ctx);
   const known = isKnown(e);
+  const changes: FieldChange[] = [];
+  const watched: LineContext = { ...ctx, onChange: (c) => changes.push(c) };
   const described: Described = known
-    ? describe(e as unknown as Known, located, ctx, author, restoredDateOf(e, times, ctx, zone))
+    ? describe(e as unknown as Known, located, watched, author, restoredDateOf(e, feed, ctx, zone))
     : {
         sentence: a.sentences.unknown(author),
         lines: [a.facts.unknownType(String(e.type))],
         entityType: null,
+        subject: null,
       };
+  const filters = filtersOf(e, ctx.meId);
+  const first = changes[0];
   const conflict =
     !item.pending && known && e.conflict === true ? conflictVersions(e, located, state, ctx) : null;
   return {
@@ -412,15 +505,22 @@ function single(
     eventIds: [e.id],
     sentence: described.sentence,
     author,
+    authorId: authorIdOf(e),
+    subject: described.subject,
+    meta: known ? metaOf(e, located, ctx) : [],
+    laterBy: laterAuthor(e, located, ctx, feed),
+    removal: known && e.type.endsWith('.deleted'),
+    preview:
+      filters.includes('edits') && first !== undefined ? { from: first.from, to: first.to } : null,
     at: whenOf(item),
     deviceId: e.device_id,
     pending: item.pending,
     amount: amountOfEntry(e, located, ctx),
     lines: described.lines,
     conflict,
-    filters: filtersOf(e),
+    filters,
     target: targetOf(e, state),
-    undo: undoOf(e, located, state, times),
+    undo: undoOf(e, located, state, feed),
     entityId: known ? e.entity_id : null,
   };
 }
@@ -448,21 +548,34 @@ function amountOfEntry(
   return amountOf(type, record, ctx) || null;
 }
 
+interface MergedText {
+  author: string;
+  sentence: string;
+  /** The name the row sets in bold, or null. */
+  subject: string | null;
+  lines: string[];
+}
+
 function merged(
   items: readonly Item[],
-  author: string,
-  sentence: string,
-  lines: string[],
+  { author, sentence, subject, lines }: MergedText,
+  meId: string | undefined,
   undo: EntryUndo | null = null,
 ): ActivityEntry {
   const first = items[0] as Item;
   const last = items[items.length - 1] as Item;
-  const filters = [...new Set(items.flatMap((i) => filtersOf(i.event)))];
+  const filters = [...new Set(items.flatMap((i) => filtersOf(i.event, meId)))];
   return {
     key: last.event.id,
     eventIds: items.map((i) => i.event.id),
     sentence,
     author,
+    authorId: authorIdOf(first.event),
+    subject,
+    meta: [],
+    preview: null,
+    laterBy: null,
+    removal: false,
     at: whenOf(last),
     deviceId: first.event.device_id,
     pending: items.some((i) => i.pending),
@@ -504,6 +617,21 @@ function importLines(items: readonly Item[]): string[] {
     members > 0 ? a.facts.memberCount(members) : null,
     others > 0 ? a.facts.otherCount(others) : null,
   ].filter((x): x is string => x !== null);
+}
+
+/** One entry for a committed import: "You imported 42 expenses from Splitwise". */
+function importEntry(items: readonly Item[], batch: string, ctx: LineContext): ActivityEntry {
+  const author = authorOf((items[0] as Item).event, ctx);
+  const lines = importLines(items);
+  const what = lines[0];
+  const source = ctx.state.batches[batch]?.data?.source;
+  const text = {
+    author,
+    sentence: a.sentences.importCommitted(author, source, what),
+    subject: what ?? null,
+    lines: lines.length > 0 ? [lines.join(', ')] : [],
+  };
+  return merged(items, text, ctx.meId, batchUndo(ctx.state, batch));
 }
 
 /** Weight of one member on one line of an expense record, 0 when absent. */
@@ -601,7 +729,7 @@ function sessionEntry(
     after.data.items.map((item, position) => [item.id as string, position]),
   );
   const changes = sessionChanges(group, index, order);
-  const author = authorOf(first.event, ctx.state);
+  const author = authorOf(first.event, ctx);
   const title = after.data.title;
   const s = a.sentences;
   const authorId = first.event.author_member_id;
@@ -633,13 +761,22 @@ function sessionEntry(
     eventIds: group.map((i) => i.event.id),
     sentence,
     author,
+    authorId,
+    subject: title,
+    meta: [],
+    preview: null,
+    laterBy: null,
+    removal: false,
     at: whenOf(last),
     deviceId: first.event.device_id,
     pending: group.some((i) => i.pending),
     amount: null,
     lines,
     conflict: null,
-    filters: ['all', 'expenses'],
+    filters:
+      authorId !== null && authorId === ctx.meId
+        ? ['all', 'expenses', 'mine']
+        : ['all', 'expenses'],
     target: targetOf(last.event, ctx.state),
     undo: null,
     entityId: last.event.entity_id,
@@ -752,7 +889,7 @@ function groupItems(
   items: readonly Item[],
   index: Map<string, Located>,
   ctx: LineContext,
-  times: TimeIndex,
+  feed: FeedIndex,
   zone: string,
 ) {
   const env: GroupEnv = { index, ctx, times, zone };
@@ -768,16 +905,40 @@ function groupItems(
     const session = sessionOf.get(e.id);
     let entry: ActivityEntry | null;
     if (session !== undefined) {
-      // A session shows where its last tap is.
-      const last = session[session.length - 1]?.event.id === e.id;
-      entry = last ? (sessionEntry(session, index, ctx) ?? singleOf(item, env)) : null;
+      if (session[session.length - 1]?.event.id === e.id) {
+        const entry = sessionEntry(session, index, ctx);
+        entries.push(entry ?? single(item, index, ctx, feed, zone));
+      }
     } else if (batch !== null) {
-      entry = batchEntry(batch, batches.get(batch) as Batch, i, ctx);
+      const group = batches.get(batch) as { items: Item[]; last: number };
+      // A batch shows as imported only once its `import.committed` is in the state. Until then
+      // (or after a cancel) its events stay out of the feed.
+      const committed = ctx.state.batches[batch]?.data != null;
+      if (committed && group.last === i) {
+        entries.push(importEntry(group.items, batch, ctx));
+      }
     } else if (e.type === 'group.created') {
       while (end < items.length && continuesGroupCreate(e, (items[end] as Item).event)) end += 1;
-      entry = groupCreateEntry(items.slice(i, end), env);
+      const run = items.slice(i, end);
+      if (run.length === 1) {
+        entries.push(single(item, index, ctx, feed, zone));
+      } else {
+        const names = run
+          .slice(1)
+          .map((r) => (r.event.payload as { name?: string }).name ?? '')
+          .filter((n) => n !== '');
+        const name = (e.payload as { name?: string }).name ?? '';
+        const author = authorOf(e, ctx);
+        const text = {
+          author,
+          sentence: a.sentences.groupCreated(author, name),
+          subject: name === '' ? null : name,
+          lines: names.length > 0 ? [a.facts.members(names.join(', '))] : [],
+        };
+        entries.push(merged(run, text, ctx.meId));
+      }
     } else {
-      entry = singleOf(item, env);
+      entries.push(single(item, index, ctx, feed, zone));
     }
     if (entry !== null) entries.push(entry);
     i = end;
@@ -810,7 +971,7 @@ export function buildActivity(input: ActivityInput): ActivityModel {
   const confirmed = projectSafely(input.groupId, input.events);
   const state = layerPending(confirmed, pendingEvents);
   const timeZone = state.group?.data.time_zone ?? input.timeZone ?? 'UTC';
-  const ctx: LineContext = { state, today: dateInZone(timeZone) };
+  const ctx: LineContext = { state, today: dateInZone(timeZone), meId: input.meId };
   const index = indexHistory(state);
 
   const items: Item[] = [
@@ -820,8 +981,11 @@ export function buildActivity(input: ActivityInput): ActivityModel {
       pending: row.state !== 'confirmed',
     })),
   ];
-  const times = new Map(items.map((i) => [i.event.id, whenOf(i)]));
-  const entries = groupItems(items, index, ctx, times, timeZone).reverse();
+  const feed: FeedIndex = {
+    times: new Map(items.map((i) => [i.event.id, whenOf(i)])),
+    events: new Map(items.map((i) => [i.event.id, i.event])),
+  };
+  const entries = groupItems(items, index, ctx, feed, timeZone).reverse();
   return { entries, state, timeZone };
 }
 

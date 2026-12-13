@@ -17,7 +17,8 @@ async function expenseEntries(page: Page): Promise<string[]> {
   await openTab(page, 'Activity');
   await page.getByRole('button', { name: 'Expenses', exact: true }).click();
   const list = page.getByRole('list', { name: 'Activity, newest first' });
-  return (await list.locator('.activity-entry__sentence').allTextContents()).reverse();
+  const sentences = list.locator('.activity-row__toggle, .activity-row__sentence');
+  return (await sentences.allTextContents()).reverse();
 }
 
 test('device B undoes the amount edit of device A from the activity log', async ({
@@ -44,9 +45,7 @@ test('device B undoes the amount edit of device A from the activity log', async 
 
   // B opens the log, taps Undo, reads the confirm step, and confirms.
   await openTab(b.page, 'Activity');
-  await expect(
-    b.page.getByText('Undo adds a new entry to the log. It never erases history.'),
-  ).toBeVisible();
+  await b.page.getByRole('button', { name: 'Ana edited Lunch' }).click();
   await b.page.getByRole('button', { name: 'Undo this change: Ana edited Lunch' }).click();
   const dialog = b.page.getByRole('dialog', { name: 'Restore the earlier version?' });
   await expect(dialog).toBeVisible();
@@ -73,15 +72,15 @@ test('device B undoes the amount edit of device A from the activity log', async 
   expect(onA).toEqual({ Ana: 2000, Ben: -1000, Chloe: -1000 });
 
   // The log keeps all three entries about Lunch, on both phones, and the server holds them.
-  const expected = [
-    'Ana added Lunch',
-    'Ana edited Lunch',
-    'Ben restored Lunch to the version from',
-  ];
-  for (const device of [a, b]) {
+  // Each phone says "You" for its own member's changes.
+  const expected = new Map([
+    [a, ['You added Lunch', 'You edited Lunch', 'Ben restored Lunch to the version from']],
+    [b, ['Ana added Lunch', 'Ana edited Lunch', 'You restored Lunch to the version from']],
+  ]);
+  for (const [device, texts] of expected) {
     const entries = await expenseEntries(device.page);
     expect(entries).toHaveLength(3);
-    expected.forEach((text, i) => expect(entries[i]).toContain(text));
+    texts.forEach((text, i) => expect(entries[i]).toContain(text));
   }
   const types = (await serverLog(apiUrl, link)).map((e) => e.type);
   expect(types.filter((t) => t.startsWith('expense.') || t === 'entity.rolled_back')).toEqual([

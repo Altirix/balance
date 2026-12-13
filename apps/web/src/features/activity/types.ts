@@ -1,7 +1,7 @@
 import type { ProjectionState, RollbackTarget } from '@balance/core';
 
 /** Filter chips of the Activity screen (wireframe element 1). */
-export const FILTER_KEYS = ['all', 'expenses', 'settlements', 'edits'] as const;
+export const FILTER_KEYS = ['all', 'expenses', 'settlements', 'edits', 'mine'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 /** One version of an entity in a conflict, as plain lines. */
@@ -45,8 +45,20 @@ export interface ActivityEntry {
   key: string;
   eventIds: readonly string[];
   sentence: string;
-  /** Name of the author, or the system label. */
+  /** Name of the author, "You" for this device's member, or the system label. */
   author: string;
+  /** Member who made the change, null for the system or an unknown author. */
+  authorId: string | null;
+  /** Name in the sentence that the row sets in bold (an expense title, a member), or null. */
+  subject: string | null;
+  /** Short facts before the time on the row, such as "€38.00" and "split 4 ways". */
+  meta: readonly string[];
+  /** The first field change of an edit, for the row ("€8.40 → €9.60"), or null. */
+  preview: { from: string; to: string } | null;
+  /** The change deleted the item: its undo sits on the row itself. */
+  removal: boolean;
+  /** Who changed the item after this change, when undo restores the version before it. */
+  laterBy: string | null;
   /** ISO timestamp. The screen formats it in the group time zone. */
   at: string;
   /** Device ID of the author, or null when the event has none. */

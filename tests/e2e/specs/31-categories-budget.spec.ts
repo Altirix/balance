@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 import {
+  activityEntry,
   becomeOfflineReady,
   expenseRow,
+  goOffline,
   leaveSheet,
   openCategorySheet,
   openTab,
@@ -9,7 +11,6 @@ import {
   pill,
   startFlat,
   syncByReload,
-  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -138,11 +139,14 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
 
   // The activity log names every change.
   await openTab(a.page, 'Activity');
-  const feed = a.page.getByRole('list', { name: 'Activity, newest first' });
-  await expect(feed.getByText('Ben added the category Pets')).toBeVisible();
-  await expect(feed.getByText('Ben set the budget for Whole group')).toBeVisible();
-  await expect(feed.getByText('Ana removed the budget for Pets')).toBeVisible();
-  await expect(feed.getByText('Ana archived the category Pets')).toBeVisible();
+  for (const sentence of [
+    'Ben added the category Pets',
+    'Ben set the budget for Whole group',
+    'You removed the budget for Pets',
+    'You archived the category Pets',
+  ]) {
+    await expect(activityEntry(a.page, sentence)).toBeVisible();
+  }
 
   // Ben syncs and sees the same state.
   await syncByReload(b.page);

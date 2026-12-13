@@ -105,6 +105,24 @@ export function ChevronDownIcon({ className }: IconProps) {
   );
 }
 
+/** An open row: a small chevron pointing up (Activity change panel). */
+export function ChevronUpIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 15l6-6 6 6" />
+    </Icon>
+  );
+}
+
+/** Undo: an arrow that turns back. */
+export function UndoIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+    </Icon>
+  );
+}
+
 /** Row link: a chevron pointing to the end. */
 export function ChevronRightIcon({ className }: IconProps) {
   return (

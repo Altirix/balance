@@ -546,14 +546,51 @@
           "name": "Expenses"
         },
         {
+          "role": "button",
+          "name": "Payments"
+        },
+        {
+          "role": "button",
+          "name": "Edits"
+        },
+        {
+          "role": "button",
+          "name": "Mine"
+        },
+        {
           "role": "heading",
           "level": 2,
           "name": "Today"
         },
         {
           "role": "button",
-          "name": "Payments",
-          "drift": "The board's filters are All, Expenses, Payments, Mine; the app has All, Expenses, Settlements, Edits."
+          "name": "You added Groceries"
+        }
+      ]
+    },
+    {
+      "id": "activity-undo",
+      "route": "/activity",
+      "state": "an edited expense with its change panel open",
+      "boards": {
+        "light": "ActivityUndo",
+        "dark": "ActivityUndoDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^You edited Groceries$/"
+        },
+        {
+          "text": "/^Amount £48\\.00 → £52\\.00$/"
+        },
+        {
+          "role": "button",
+          "name": "/^Undo this change: You edited Groceries$/"
+        },
+        {
+          "role": "link",
+          "name": "/^Open expense: Groceries$/"
         }
       ]
     },

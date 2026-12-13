@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  activityEntry,
   enterReceiptByHand,
   escapeRegExp,
   expectBalances,
@@ -135,7 +136,7 @@ test('two phones assign items at the same time, and the receipt goes from open t
 
   // The activity log shows one row for Ben's taps, not one for each tap.
   await openTab(b.page, 'Activity');
-  await expect(b.page.getByText('Ben chose 3 items on Dinner')).toHaveCount(1);
+  await expect(activityEntry(b.page, 'You chose 3 items on Dinner')).toHaveCount(1);
 
   // The server took every tap as a plain event: no conflict flag.
   const taps = (await serverLog(apiUrl, link)).filter((e) => e.type === 'expense.items_assigned');
