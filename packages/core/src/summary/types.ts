@@ -76,6 +76,16 @@ export interface MonthSpend {
   readonly total: number;
 }
 
+/** Spending of one day that has expenses. */
+export interface DaySpend {
+  /** `YYYY-MM-DD`, the expense date in the group time zone. */
+  readonly date: string;
+  /** Net spending of the day: refunds reduce it, so it can be 0 or below. */
+  readonly total: number;
+  /** Number of expenses dated that day. */
+  readonly count: number;
+}
+
 /** Result of `summarize`. Every amount is an integer in minor units of the base currency. */
 export interface Summary {
   readonly currency: string;
@@ -89,4 +99,6 @@ export interface Summary {
   readonly byMember: readonly MemberSpend[];
   /** Oldest month first. */
   readonly byMonth: readonly MonthSpend[];
+  /** Days with at least one counted expense, oldest first. Days with none are left out. */
+  readonly byDay: readonly DaySpend[];
 }

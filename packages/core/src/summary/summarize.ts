@@ -5,6 +5,7 @@ import type { ProjectionState } from '../projection/state';
 import { PERCENT_TOTAL } from './constants';
 import type {
   CategorySpend,
+  DaySpend,
   SubcategorySpend,
   MemberSpend,
   MonthSpend,
@@ -133,6 +134,8 @@ export function summarize(
   const shares = new Map<string, number>();
   const paid = new Map<string, number>();
   const months = new Map<string, number>();
+  const days = new Map<string, number>();
+  const dayCounts = new Map<string, number>();
   let total = 0;
   let count = 0;
 
@@ -155,6 +158,8 @@ export function summarize(
     for (const share of data.shares) add(shares, share.member_id, share.base_amount);
     for (const payer of data.payers) add(paid, payer.member_id, payer.base_amount);
     add(months, data.expense_date.slice(0, 7), data.base_amount);
+    add(days, data.expense_date, data.base_amount);
+    add(dayCounts, data.expense_date, 1);
   }
 
   const byCategory: CategorySpend[] = ranked(tops).map((e) => ({
@@ -189,5 +194,8 @@ export function summarize(
     byCategory,
     byMember,
     byMonth: monthList(months, range, options.fillEmptyMonths ?? true),
+    byDay: [...days.keys()].sort().map(
+      (date): DaySpend => ({ date, total: days.get(date) ?? 0, count: dayCounts.get(date) ?? 0 }),
+    ),
   };
 }

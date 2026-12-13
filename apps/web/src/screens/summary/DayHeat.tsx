@@ -1,0 +1,107 @@
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { DaySpend, SummaryRange } from '@balance/core';
+import { formatAmount } from '../../features/settlements/money';
+import {
+  dayOfMonth,
+  formatDayLong,
+  formatDayShort,
+  HEAT_MAX_WEEKS,
+  heatModel,
+  type HeatDay,
+} from '../../features/summary';
+import { t } from '../../i18n';
+
+interface DayHeatProps {
+  byDay: readonly DaySpend[];
+  range: SummaryRange;
+  currency: string;
+}
+
+/** Moves of the arrow keys, in days. */
+const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+/**
+ * Spending by day as a calendar heat grid (D45). Each day is a button whose name says the date,
+ * the amount and the count. The chosen day shows in a line under the grid. One day is in the tab
+ * order at a time; the arrow keys move between days.
+ */
+export function DayHeat({ byDay, range, currency }: DayHeatProps) {
+  const s = t.summary;
+  const model = useMemo(() => heatModel(byDay, range), [byDay, range]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  if (model === null) return null;
+
+  const days = model.weeks.flat().filter((d): d is HeatDay => d !== null);
+  const chosen = days.find((d) => d.date === picked) ?? model.peak;
+  const amountOf = (d: HeatDay) => (d.count === 0 ? null : formatAmount(d.total, currency));
+
+  function move(e: KeyboardEvent<HTMLButtonElement>, from: HeatDay) {
+    const index = days.indexOf(from);
+    const step = MOVES[e.key];
+    const target =
+      step !== undefined
+        ? days[index + step]
+        : e.key === 'Home'
+          ? days[0]
+          : e.key === 'End'
+            ? days[days.length - 1]
+            : undefined;
+    if (step === undefined && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    if (target === undefined) return;
+    setPicked(target.date);
+    grid.current?.querySelector<HTMLButtonElement>(`[data-date="${target.date}"]`)?.focus();
+  }
+
+  return (
+    <div className="heat">
+      <div ref={grid} className="heat__grid" role="group" aria-label={s.dayGrid}>
+        {s.weekdays.map((w) => (
+          <span key={w} className="heat__weekday" aria-hidden="true">
+            {w}
+          </span>
+        ))}
+        {model.weeks.flatMap((week, w) =>
+          week.map((day, i) =>
+            day === null ? (
+              <span key={`pad-${w}-${i}`} className="heat__pad" aria-hidden="true" />
+            ) : (
+              <button
+                key={day.date}
+                type="button"
+                data-date={day.date}
+                className={`heat__day heat__day--${day.level}`}
+                aria-label={s.dayCell(
+                  formatDayLong(day.date),
+                  amountOf(day),
+                  s.expenseCount(day.count),
+                )}
+                aria-pressed={day.date === chosen.date}
+                tabIndex={day.date === chosen.date ? 0 : -1}
+                onClick={() => setPicked(day.date)}
+                onKeyDown={(e) => move(e, day)}
+              >
+                {dayOfMonth(day.date)}
+              </button>
+            ),
+          ),
+        )}
+      </div>
+      <p className="heat__readout" aria-live="polite">
+        {s.dayReadout(formatDayShort(chosen.date), amountOf(chosen), s.expenseCount(chosen.count))}
+      </p>
+      <div className="heat__legend">
+        <span aria-hidden="true">{s.heatLess}</span>
+        {[0, 1, 2, 3, 4].map((level) => (
+          <span key={level} className={`heat__swatch heat__day--${level}`} aria-hidden="true" />
+        ))}
+        <span aria-hidden="true">{s.heatMore}</span>
+        <span className="heat__peak">
+          {s.heatPeak(formatDayShort(model.peak.date), formatAmount(model.peak.total, currency))}
+        </span>
+      </div>
+      {model.capped ? <p className="summary__meta">{s.heatCapped(HEAT_MAX_WEEKS)}</p> : null}
+    </div>
+  );
+}

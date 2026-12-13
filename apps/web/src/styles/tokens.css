@@ -88,6 +88,12 @@
   --color-heat-2: #b9aadb;
   --color-heat-3: #8f7cc0;
   --color-heat-4: #5d4c91;
+  /* Day numbers on the heat cells: each passes 4.5:1 on its own cell. */
+  --color-heat-ink-0: #66646e;
+  --color-heat-ink-1: #5d4c91;
+  --color-heat-ink-2: #3f3266;
+  --color-heat-ink-3: #1d1830;
+  --color-heat-ink-4: #ffffff;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -191,5 +197,10 @@
     --color-heat-2: #4f4470;
     --color-heat-3: #7565a6;
     --color-heat-4: #d3c9f1;
+    --color-heat-ink-0: #a9a6b3;
+    --color-heat-ink-1: #c2b6e6;
+    --color-heat-ink-2: #ece9f2;
+    --color-heat-ink-3: #ffffff;
+    --color-heat-ink-4: #141317;
   }
 }

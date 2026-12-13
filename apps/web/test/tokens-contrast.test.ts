@@ -92,6 +92,7 @@ const TEXT_PAIRS: [string, string[]][] = [
   ['color-info', ['color-bg', 'color-surface', 'color-info-bg']],
   ['color-disabled-text', ['color-disabled-bg']],
   ['color-on-brand', ['color-brand']],
+  ...[0, 1, 2, 3, 4].map((i): [string, string[]] => [`color-heat-ink-${i}`, [`color-heat-${i}`]]),
 ];
 
 const MARK_PAIRS: [string, string[]][] = [

@@ -610,6 +610,8 @@ flowchart LR
   A["Summaries tab"] --> B["Pick month"]
   B --> C["Donut by category"]
   B --> D["Bars by month"]
+  B --> H["Heat grid by day"]
+  H -->|"Tap a day"| R["Readout line for the day"]
   C -->|"Tap slice"| E["Expense list for category"]
 ```
 
@@ -623,6 +625,7 @@ Charts compute on the device (D23).
 | 2 | Donut chart | Spending share by category. |
 | 3 | Legend | Category, colour, amount. Also readable as text. |
 | 4 | Monthly bars | Last four months. Current month is dark. |
+| 4a | Heat grid by day | A calendar, Monday first, above the donut (D45). Darker cells mean more spending. Each day is a button named "Mon 8 June, €148.00, 4 expenses". A line under the grid reads the chosen day, first the busiest. A legend runs from less to more and names the peak. Arrow keys move between days. A long range shows its last 14 weeks. |
 | 5 | Filters | Limit by member or category. |
 
 ### n. The group was deleted while this device has unsent changes (D27, security review T7)

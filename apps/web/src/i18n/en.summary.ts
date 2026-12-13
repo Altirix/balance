@@ -43,6 +43,21 @@ export const summary = {
   monthTable: 'Spending by month',
   columnMonth: 'Month',
   monthsShown: (shown: number, total: number) => `Showing the newest ${shown} of ${total} months.`,
+  byDay: 'By day',
+  /** Accessible name of the heat grid. */
+  dayGrid: 'Spending by day. Use the arrow keys to move between days.',
+  /** Column heads of the heat grid, Monday first. */
+  weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+  /** Name of a day cell: "Mon 8 June, €148.00, 4 expenses" or "Tue 9 June, nothing". */
+  dayCell: (day: string, amount: string | null, count: string) =>
+    amount === null ? `${day}, nothing` : `${day}, ${amount}, ${count}`,
+  /** The line under the grid for the chosen day: "Sat 8 Jun · €148.00 · 4 expenses". */
+  dayReadout: (day: string, amount: string | null, count: string) =>
+    amount === null ? `${day} · nothing spent` : `${day} · ${amount} · ${count}`,
+  heatLess: 'less',
+  heatMore: 'more',
+  heatPeak: (day: string, amount: string) => `Peak: ${day}, ${amount}`,
+  heatCapped: (weeks: number) => `Showing the last ${weeks} weeks with spending.`,
   byMember: 'By member',
   byBudget: 'Budgets',
   memberTable: 'Share and payments by member',

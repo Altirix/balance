@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D44, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D45, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -146,6 +146,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D42 | One visual theme in a light and a dark set: warm neutral surfaces, one violet accent, red for "owes" and green for "is owed". Maple Mono shows amounts, numbers, labels, titles, and the navigation. Inter shows body text, buttons, and tab labels. The header and the tab bar float as pills. A pill is half its height round, a card is 20 px round (24 px on a wide screen), and a shape inside another shares its centre. | One calm look with clear money colours. A monospaced face keeps amounts in columns. Few shape rules keep screens consistent. | Both fonts are woff2 subsets from the app's own origin (SIL OFL 1.1), so `font-src 'self'` stays. Maple Mono ships upright only: emphasis is upright text in the accent colour. Scripts outside Latin use the system fonts. Every text colour passes 4.5:1 in both themes, and a unit test checks the pairs. The values are in `apps/web/src/styles/tokens.css`. |
 | D43 | The group link shows as a pill that copies itself. The whole pill is one button with the link and a copy icon. A status line under it says "Link copied." | One tap does the common job. The member sees the link they share. | The pill names itself "Copy group link" for screen readers. When the clipboard refuses, a read-only field with the link selected replaces the pill. "Share link" stays where the device can share. |
 | D44 | Add expense, Edit expense and Settle up open as full-screen sheets. The bottom navigation hides there. The main action is pinned in a footer at the bottom edge, with a one-line summary above it. | A form is one task. Hiding the tabs gives it the room, and the summary shows what Save does before the tap. | `SHEET_PATHS` in `AppShell.tsx` lists the sheet routes. Back in the app bar leaves a sheet. The summary is plain text, so screen readers read it before the button. |
+| D45 | The Summaries tab shows spending by day as a calendar heat grid, Monday first. Five steps of the accent run from no spending to the busiest day. | It shows at a glance which days cost the most, such as on a trip. | Each day is a button whose name reads the date, the amount, and the count, so the grid needs no extra table. A line under the grid reads the chosen day. Each day number has its own ink colour that passes 4.5:1 on its cell. A long range shows its last 14 weeks. |
 
 ## 4. Stack
 

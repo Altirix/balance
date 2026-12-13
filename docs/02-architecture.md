@@ -183,7 +183,7 @@ Pure functions only. The client and the server share them.
 | `roster` | Member active periods | `leavePeriods`, `rejoinPeriods`, `activeMemberIds`, `defaultParticipants`, `periodChangeImpact` |
 | `recurrence` | Recurring schedule and catch-up | `nextOccurrence`, `dueOccurrences`, `buildOccurrenceExpense`, `occurrenceEventId` |
 | `preset` | Split presets | `validatePreset`, `applyPreset` |
-| `summary` | Spend by member, category (with the breakdown by sub-category), month | `summarize` |
+| `summary` | Spend by member, category (with the breakdown by sub-category), month, day | `summarize` |
 | `budget` | Monthly budget IDs and spend against a budget (F15-A4) | `budgetEntityId`, `budgetIdFor`, `budgetReport`, `budgetProgress` |
 | `suggest` | Category from an expense description: group history, then a word list (D41) | `categoryHistory`, `suggestCategory`, `descriptionKey`, `keywordSuggestion` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |

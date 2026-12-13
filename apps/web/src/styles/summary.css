@@ -275,3 +275,101 @@
 .summary-table__sub td {
   color: var(--color-text-muted);
 }
+
+/* Spending by day (D45): a calendar of heat cells, Monday first. Cells are buttons; the day
+   number takes the ink of its level, which passes 4.5:1 on that cell. Corners are 8px. */
+.heat {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.heat__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 24rem;
+}
+
+.heat__weekday {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.heat__day {
+  min-width: 0;
+  min-height: var(--size-touch);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.heat__day[aria-pressed='true'] {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.heat__day:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.heat__day--0 {
+  background: var(--color-heat-0);
+  color: var(--color-heat-ink-0);
+}
+
+.heat__day--1 {
+  background: var(--color-heat-1);
+  color: var(--color-heat-ink-1);
+}
+
+.heat__day--2 {
+  background: var(--color-heat-2);
+  color: var(--color-heat-ink-2);
+}
+
+.heat__day--3 {
+  background: var(--color-heat-3);
+  color: var(--color-heat-ink-3);
+}
+
+.heat__day--4 {
+  background: var(--color-heat-4);
+  color: var(--color-heat-ink-4);
+  font-weight: 700;
+}
+
+.heat__readout {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.heat__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.heat__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.heat__peak {
+  margin-left: auto;
+}
