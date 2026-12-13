@@ -78,7 +78,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await expect(expenseRow(b.page, 'Vet')).toBeVisible();
 
   await openTab(b.page, 'Summary');
-  await expect(b.page.getByRole('table', { name: 'Spending by category' })).toContainText('Pets');
+  await expect(b.page.getByRole('region', { name: 'By category' })).toContainText('Pets');
   await openBudget(b.page);
   await expect(budget(b.page).getByText('No budget set.')).toBeVisible();
   await setBudget(b.page, 'Whole group', '20.00');

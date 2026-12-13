@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
-import { emptyState, type CategorySpend, type ProjectionState } from '@balance/core';
+import { emptyState, type ProjectionState } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
@@ -16,7 +16,7 @@ import {
 import type { ExpenseRow } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/screens/activity/days';
-import { donutSlices, formatWholePercent } from '../src/screens/summary/donut';
+import { formatWholePercent } from '../src/features/summary/view';
 import {
   PAGE_SIZE,
   filterRows,
@@ -264,36 +264,7 @@ describe('expenses list screen', () => {
   }, 60_000);
 });
 
-describe('summary donut', () => {
-  function spend(n: number): CategorySpend[] {
-    return Array.from({ length: n }, (_, i) => ({
-      categoryId: `c${i}`,
-      name: `Cat ${i}`,
-      icon: 'x',
-      color: 'red',
-      total: 1000 - i,
-      percent: Math.floor(10000 / n),
-      count: 1,
-      subcategories: [],
-    }));
-  }
-
-  it('keeps the top 7 and joins the rest into Other, each slice in its own colour', () => {
-    const rows = spend(22);
-    const slices = donutSlices(rows, 'Other categories');
-    expect(slices).toHaveLength(8);
-    expect(slices.at(-1)).toMatchObject({ name: 'Other categories', other: true });
-    expect(new Set(slices.map((s) => s.fill)).size).toBe(8);
-    const joined = rows.slice(7).reduce((n, r) => n + r.percent, 0);
-    expect(slices.at(-1)?.percent).toBe(joined);
-    expect(slices.reduce((n, s) => n + s.percent, 0)).toBe(rows.reduce((n, r) => n + r.percent, 0));
-  });
-
-  it('shows every category when there are 8 or fewer', () => {
-    expect(donutSlices(spend(8), 'Other categories')).toHaveLength(8);
-    expect(donutSlices(spend(3), 'Other categories').some((s) => s.other)).toBe(false);
-  });
-
+describe('summary percents', () => {
   it('rounds percents to whole numbers and marks tiny shares', () => {
     expect(formatWholePercent(4550)).toBe('46%');
     expect(formatWholePercent(10000)).toBe('100%');

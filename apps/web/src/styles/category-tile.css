@@ -16,6 +16,11 @@
   height: 28px;
 }
 
+.cat-tile[data-size='summary'] {
+  width: 30px;
+  height: 30px;
+}
+
 .cat-tile[data-size='head'] {
   width: 44px;
   height: 44px;
@@ -40,6 +45,10 @@
   font-size: 14px;
 }
 
+.cat-tile[data-size='summary'] .cat-tile__emoji {
+  font-size: 15px;
+}
+
 .cat-tile[data-size='head'] .cat-tile__emoji {
   font-size: 22px;
 }
@@ -48,84 +57,116 @@
   font-size: 28px;
 }
 
-.cat-tile[data-tone='red'] {
+.cat-tile[data-tone='red'],
+.cat-bar[data-tone='red'] {
   --cat-bg: var(--cat-red-bg);
   --cat-fg: var(--cat-red-fg);
+  --cat-bar: var(--cat-red-bar);
 }
 
-.cat-tile[data-tone='orange'] {
+.cat-tile[data-tone='orange'],
+.cat-bar[data-tone='orange'] {
   --cat-bg: var(--cat-orange-bg);
   --cat-fg: var(--cat-orange-fg);
+  --cat-bar: var(--cat-orange-bar);
 }
 
-.cat-tile[data-tone='amber'] {
+.cat-tile[data-tone='amber'],
+.cat-bar[data-tone='amber'] {
   --cat-bg: var(--cat-amber-bg);
   --cat-fg: var(--cat-amber-fg);
+  --cat-bar: var(--cat-amber-bar);
 }
 
-.cat-tile[data-tone='lime'] {
+.cat-tile[data-tone='lime'],
+.cat-bar[data-tone='lime'] {
   --cat-bg: var(--cat-lime-bg);
   --cat-fg: var(--cat-lime-fg);
+  --cat-bar: var(--cat-lime-bar);
 }
 
-.cat-tile[data-tone='green'] {
+.cat-tile[data-tone='green'],
+.cat-bar[data-tone='green'] {
   --cat-bg: var(--cat-green-bg);
   --cat-fg: var(--cat-green-fg);
+  --cat-bar: var(--cat-green-bar);
 }
 
-.cat-tile[data-tone='teal'] {
+.cat-tile[data-tone='teal'],
+.cat-bar[data-tone='teal'] {
   --cat-bg: var(--cat-teal-bg);
   --cat-fg: var(--cat-teal-fg);
+  --cat-bar: var(--cat-teal-bar);
 }
 
-.cat-tile[data-tone='cyan'] {
+.cat-tile[data-tone='cyan'],
+.cat-bar[data-tone='cyan'] {
   --cat-bg: var(--cat-cyan-bg);
   --cat-fg: var(--cat-cyan-fg);
+  --cat-bar: var(--cat-cyan-bar);
 }
 
-.cat-tile[data-tone='sky'] {
+.cat-tile[data-tone='sky'],
+.cat-bar[data-tone='sky'] {
   --cat-bg: var(--cat-sky-bg);
   --cat-fg: var(--cat-sky-fg);
+  --cat-bar: var(--cat-sky-bar);
 }
 
-.cat-tile[data-tone='blue'] {
+.cat-tile[data-tone='blue'],
+.cat-bar[data-tone='blue'] {
   --cat-bg: var(--cat-blue-bg);
   --cat-fg: var(--cat-blue-fg);
+  --cat-bar: var(--cat-blue-bar);
 }
 
-.cat-tile[data-tone='indigo'] {
+.cat-tile[data-tone='indigo'],
+.cat-bar[data-tone='indigo'] {
   --cat-bg: var(--cat-indigo-bg);
   --cat-fg: var(--cat-indigo-fg);
+  --cat-bar: var(--cat-indigo-bar);
 }
 
-.cat-tile[data-tone='violet'] {
+.cat-tile[data-tone='violet'],
+.cat-bar[data-tone='violet'] {
   --cat-bg: var(--cat-violet-bg);
   --cat-fg: var(--cat-violet-fg);
+  --cat-bar: var(--cat-violet-bar);
 }
 
-.cat-tile[data-tone='purple'] {
+.cat-tile[data-tone='purple'],
+.cat-bar[data-tone='purple'] {
   --cat-bg: var(--cat-purple-bg);
   --cat-fg: var(--cat-purple-fg);
+  --cat-bar: var(--cat-purple-bar);
 }
 
-.cat-tile[data-tone='fuchsia'] {
+.cat-tile[data-tone='fuchsia'],
+.cat-bar[data-tone='fuchsia'] {
   --cat-bg: var(--cat-fuchsia-bg);
   --cat-fg: var(--cat-fuchsia-fg);
+  --cat-bar: var(--cat-fuchsia-bar);
 }
 
-.cat-tile[data-tone='pink'] {
+.cat-tile[data-tone='pink'],
+.cat-bar[data-tone='pink'] {
   --cat-bg: var(--cat-pink-bg);
   --cat-fg: var(--cat-pink-fg);
+  --cat-bar: var(--cat-pink-bar);
 }
 
-.cat-tile[data-tone='brown'] {
+.cat-tile[data-tone='brown'],
+.cat-bar[data-tone='brown'] {
   --cat-bg: var(--cat-brown-bg);
   --cat-fg: var(--cat-brown-fg);
+  --cat-bar: var(--cat-brown-bar);
 }
 
-.cat-tile[data-tone='slate'] {
+.cat-tile[data-tone='slate'],
+.cat-bar[data-tone='slate'] {
   --cat-bg: var(--cat-slate-bg);
   --cat-fg: var(--cat-slate-fg);
+  --cat-bar: var(--cat-slate-bar);
 }
 
 .cat-tile[data-size='sheet'] {

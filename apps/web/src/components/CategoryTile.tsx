@@ -5,9 +5,10 @@ import '../styles/category-tile.css';
 
 /**
  * Sizes of the tile (category icon spec): list rows 36, filter sheet rows 32 (board
- * ExpensesFilterCategory), chips and legends 28, picker head 44, detail 56.
+ * ExpensesFilterCategory), Summary category rows 30, chips and legends 28, picker head 44,
+ * detail 56.
  */
-export type TileSize = 'row' | 'sheet' | 'chip' | 'head' | 'detail';
+export type TileSize = 'row' | 'sheet' | 'summary' | 'chip' | 'head' | 'detail';
 
 /** A Lucide line icon on a 24 grid: 1.8 stroke, round caps and joins, the text colour. */
 export function LineIcon({ name, className }: { name: LineIconKey; className?: string }) {

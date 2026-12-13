@@ -3,18 +3,22 @@ import type { DaySpend, SummaryRange } from '@balance/core';
 import { formatAmount } from '../../features/settlements/money';
 import {
   dayOfMonth,
+  formatDayBrief,
   formatDayLong,
   formatDayShort,
   HEAT_MAX_WEEKS,
   heatModel,
   type HeatDay,
 } from '../../features/summary';
+import { formatWhole } from '../../features/summary/view';
 import { t } from '../../i18n';
 
 interface DayHeatProps {
   byDay: readonly DaySpend[];
   range: SummaryRange;
   currency: string;
+  /** Today, `YYYY-MM-DD`: picked first when the grid shows it (gap 81). */
+  today?: string;
 }
 
 /** Moves of the arrow keys, in days. */
@@ -25,15 +29,16 @@ const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
  * the amount and the count. The chosen day shows in a line under the grid. One day is in the tab
  * order at a time; the arrow keys move between days.
  */
-export function DayHeat({ byDay, range, currency }: DayHeatProps) {
+export function DayHeat({ byDay, range, currency, today }: DayHeatProps) {
   const s = t.summary;
-  const model = useMemo(() => heatModel(byDay, range), [byDay, range]);
+  const model = useMemo(() => heatModel(byDay, range, today), [byDay, range, today]);
   const [picked, setPicked] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   if (model === null) return null;
 
   const days = model.weeks.flat().filter((d): d is HeatDay => d !== null);
-  const chosen = days.find((d) => d.date === picked) ?? model.peak;
+  const chosen =
+    days.find((d) => d.date === picked) ?? days.find((d) => d.date === today) ?? model.peak;
   const amountOf = (d: HeatDay) => (d.count === 0 ? null : formatAmount(d.total, currency));
 
   function move(e: KeyboardEvent<HTMLButtonElement>, from: HeatDay) {
@@ -98,7 +103,7 @@ export function DayHeat({ byDay, range, currency }: DayHeatProps) {
         ))}
         <span aria-hidden="true">{s.heatMore}</span>
         <span className="heat__peak">
-          {s.heatPeak(formatDayShort(model.peak.date), formatAmount(model.peak.total, currency))}
+          {s.heatPeak(formatDayBrief(model.peak.date), formatWhole(model.peak.total, currency))}
         </span>
       </div>
       {model.capped ? <p className="summary__meta">{s.heatCapped(HEAT_MAX_WEEKS)}</p> : null}

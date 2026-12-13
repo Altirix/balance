@@ -111,6 +111,10 @@ const REACH: Record<string, Reach> = {
   summaries: async (page) => {
     await tab(page, 'Summary');
   },
+  'summary-year': async (page) => {
+    await tab(page, 'Summary');
+    await page.getByRole('button', { name: 'This year' }).click();
+  },
   more: async (page) => {
     await tab(page, 'More');
   },

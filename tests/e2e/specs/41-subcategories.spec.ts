@@ -37,9 +37,9 @@ async function saveExpense(page: Page, title: string): Promise<void> {
 
 /*
  * Sub-categories (D37): a custom sub-category under a default parent, an expense filed under it,
- * and the roll-up and breakdown in Summaries on the other phone after a sync.
+ * and the roll-up in Summaries on the other phone after a sync.
  */
-test('a custom sub-category rolls up into its parent and shows in the breakdown', async ({
+test('a custom sub-category rolls up into its parent in Summaries', async ({
   newDevice,
   watch,
 }) => {
@@ -107,18 +107,10 @@ test('a custom sub-category rolls up into its parent and shows in the breakdown'
   ).toBeFocused();
   await expect(pill(a.page)).toHaveText('Synced');
 
-  // Ben sees the roll-up and opens the breakdown.
+  // Ben sees the roll-up. Sub-category rows wait for board SummaryBudgets.
   await syncByReload(b.page);
   await openTab(b.page, 'Summary');
-  const table = b.page.getByRole('table', { name: 'Spending by category' });
-  const utilities = table.getByRole('row').filter({ hasText: 'Utilities' }).first();
-  await expect(utilities).toContainText('£60.00');
-  await expect(table.getByRole('row')).toHaveCount(2);
-  await table.getByRole('button', { name: 'Show the sub-categories of Utilities' }).click();
-  await expect(table.getByRole('row')).toHaveCount(5);
-  await expect(table.getByRole('row').nth(2)).toContainText('Water£30.00');
-  await expect(table.getByRole('row').nth(3)).toContainText('Council bins£20.00');
-  await expect(table.getByRole('row').nth(4)).toContainText('Other Utilities£10.00');
-  await table.getByRole('button', { name: 'Hide the sub-categories of Utilities' }).click();
-  await expect(table.getByRole('row')).toHaveCount(2);
+  const byCategory = b.page.getByRole('region', { name: 'By category' });
+  await expect(byCategory.getByRole('listitem')).toHaveCount(1);
+  await expect(byCategory.getByRole('listitem').first()).toContainText('Utilities£60.00');
 });

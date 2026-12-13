@@ -6,16 +6,19 @@ interface PeriodControlProps {
   value: RangeKey;
   label: string;
   onChange: (key: RangeKey) => void;
+  /** The periods offered, in order. Default: all five, with Custom (Export). */
+  keys?: readonly RangeKey[];
 }
 
 /**
- * The period choice shared by Summaries and Export: This month, Last month, This year, All time,
- * Custom, in that order, as one segmented row. The row scrolls sideways when it is too narrow.
+ * The period choice shared by Summaries and Export (board Summaries): a grey track with the chosen
+ * period as a white thumb. Summaries offers four periods, Export adds Custom. The row scrolls
+ * sideways when it is too narrow.
  */
-export function PeriodControl({ value, label, onChange }: PeriodControlProps) {
+export function PeriodControl({ value, label, onChange, keys = RANGE_KEYS }: PeriodControlProps) {
   return (
     <div className="period-control" role="group" aria-label={label}>
-      {RANGE_KEYS.map((k) => (
+      {keys.map((k) => (
         <button
           key={k}
           type="button"

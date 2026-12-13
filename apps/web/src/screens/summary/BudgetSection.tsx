@@ -6,7 +6,7 @@ import { categoryDisplay } from '../../features/expenses/view';
 import { amountFieldText, formatAmount, parseAmountField } from '../../features/settlements/money';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
-import { formatWholePercent } from './donut';
+import { formatWholePercent } from '../../features/summary/view';
 import { AmountField } from '../balances/AmountField';
 import { CategoryGlyph } from '../../components/CategoryTile';
 import { iconText } from '../../features/categories/visual';

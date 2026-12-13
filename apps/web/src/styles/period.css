@@ -1,40 +1,39 @@
-/* Period control shared by Summaries and Export. Tokens only. */
+/* Period control shared by Summaries and Export (board Summaries). Tokens only. */
 .period-control {
   display: flex;
   flex-wrap: nowrap;
   gap: 2px;
+  padding: 3px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-sunken);
+  scrollbar-width: none;
+  border-radius: 19px;
+  background: var(--color-track);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
 .period-control__option {
   flex: 1 0 auto;
-  min-height: calc(var(--size-touch) - 8px);
-  padding: 0 var(--space-4);
+  height: 32px;
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: 16px;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .period-control__option:hover {
-  background: var(--color-accent-tint);
+  color: var(--color-text);
 }
 
 .period-control__option[aria-pressed='true'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 600;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-thumb);
 }
 
 /* The track scrolls, so the ring sits inside the option. */

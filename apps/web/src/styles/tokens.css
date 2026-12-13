@@ -113,6 +113,8 @@
   /* The page behind a filter sheet (boards ExpensesFilterCategory, ExpensesFilterPaidBy). */
   --color-sheet-scrim: rgb(20 19 23 / 32%);
   --shadow-sheet: 0 -8px 30px rgb(0 0 0 / 12%);
+  /* The chosen segment of a segmented track. */
+  --shadow-thumb: 0 1px 2px rgb(20 18 30 / 12%);
 
   /* Category tiles: one tone per chart colour token (category icon spec, gap 53). */
   --cat-red-bg: #fae3e3;
@@ -147,6 +149,28 @@
   --cat-brown-fg: #5b2809;
   --cat-slate-bg: #e7e9ec;
   --cat-slate-fg: #2c3541;
+  /* Summary bars: the category's CATEGORY_PALETTE colour (@balance/schema), in both themes. */
+  --cat-red-bar: #dc2626;
+  --cat-orange-bar: #ea580c;
+  --cat-amber-bar: #ca8a04;
+  --cat-lime-bar: #65a30d;
+  --cat-green-bar: #16a34a;
+  --cat-teal-bar: #0d9488;
+  --cat-cyan-bar: #0891b2;
+  --cat-sky-bar: #0284c7;
+  --cat-blue-bar: #2563eb;
+  --cat-indigo-bar: #4f46e5;
+  --cat-violet-bar: #7c3aed;
+  --cat-purple-bar: #9333ea;
+  --cat-fuchsia-bar: #c026d3;
+  --cat-pink-bar: #db2777;
+  --cat-brown-bar: #92400e;
+  --cat-slate-bar: #475569;
+  /* Budget bars: near the budget (90% or more) and over it. */
+  --color-budget-near: #c98a1a;
+  --color-budget-over: #b3402c;
+  /* Tracks of bars and of the period control. */
+  --color-track: #f0eee9;
 
   /* Member avatars: four tones, given out in join order (boards Join, More, Activity). */
   --color-avatar-0-bg: #ece7f6;
@@ -258,6 +282,8 @@
   --color-nav-bg: rgb(29 28 34 / 0.86);
   --shadow-nav: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 28px rgb(0 0 0 / 0.35);
   --color-heat-0: #27252d;
+  --color-track: #27252d;
+  --color-budget-over: #f08a73;
   --color-heat-1: #342d46;
   --color-heat-2: #4f4470;
   --color-heat-3: #7565a6;

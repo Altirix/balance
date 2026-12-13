@@ -1,39 +1,42 @@
-import { useMemo, useState } from 'react';
-import { summarize } from '@balance/core';
+import { useMemo, useState, type ReactNode } from 'react';
+import { summarize, type SummaryRange } from '@balance/core';
 import { wholeMonthOf } from '../../features/budget/month';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import { formatAmount } from '../../features/settlements/money';
-import { DEFAULT_RANGE_KEY, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { DEFAULT_RANGE_KEY, rangeFor, type RangeKey } from '../../features/summary';
+import { categoryRows, monthRows, periodLabel, spanLine } from '../../features/summary/view';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
-import { PageHeader } from '../../components/PageHeader';
+import { ScreenBar } from '../../components/HeaderSlot';
 import { PeriodControl } from '../../components/PeriodControl';
 import { BudgetSection } from './BudgetSection';
-import { CategoryChart } from './CategoryChart';
+import { CategoryBars } from './CategoryBars';
 import { DayHeat } from './DayHeat';
-import { MemberTable } from './MemberTable';
-import { MonthChart } from './MonthChart';
+import { MemberRows } from './MemberRows';
+import { MonthBars } from './MonthBars';
 import '../../styles/summary.css';
 
 type GroupState = NonNullable<ReturnType<typeof useGroupState>>;
 
-/** Summaries tab (F15, D23): spending by category, month, and member. Computed on the device. */
+/** The periods the Summary offers (board Summaries). Custom waits for the owner (gap 82). */
+const SUMMARY_KEYS: readonly RangeKey[] = ['thisMonth', 'lastMonth', 'thisYear', 'all'];
+
+/**
+ * Summary tab (F15, D23; boards Summaries, SummaryYear, SummaryScrolled): the group and the
+ * period in the header, the period control, the total spent together, then white cards: By day
+ * (a month) or By month (a year or all time), By category and By member. Computed on the device.
+ */
 export function Summary() {
   const session = useGroupSession();
   const groupId = session.status === 'ready' ? session.group.group_id : undefined;
   const state = useGroupState(groupId);
   const s = t.summary;
   const [key, setKey] = useState<RangeKey>(DEFAULT_RANGE_KEY);
-  const [custom, setCustom] = useState({ from: '', to: '' });
 
   const today = state ? todayOf(state) : '';
-  const range = useMemo(() => rangeFor(key, today, custom), [key, today, custom]);
-  const backwards = isBackwards(range);
-  const result = useMemo(
-    () => (state && !backwards ? summarize(state, range) : null),
-    [state, range, backwards],
-  );
+  const range = useMemo(() => rangeFor(key, today, { from: '', to: '' }), [key, today]);
+  const result = useMemo(() => (state ? summarize(state, range) : null), [state, range]);
   const memberId = session.status === 'ready' ? session.memberId : '';
   const month = wholeMonthOf(range) === null ? null : result;
   const budget =
@@ -48,16 +51,17 @@ export function Summary() {
 
   return (
     <section aria-labelledby="screen-title" className="summary">
-      <PageHeader title={t.screens.summaries.title} />
-      <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} />
-      {key === 'custom' ? (
-        <CustomRange value={custom} backwards={backwards} onChange={setCustom} />
-      ) : null}
-      {backwards ? (
-        <p role="alert" className="field__error">
-          {s.customBackwards}
+      <ScreenBar>
+        <p className="app-brand">
+          <span className="group-dot" aria-hidden="true" />
+          <span className="app-brand__name">{state?.group?.data.name}</span>
         </p>
-      ) : null}
+        <p className="summary__period">{periodLabel(key, range)}</p>
+      </ScreenBar>
+      <h1 id="screen-title" className="sr-only">
+        {t.screens.summaries.title}
+      </h1>
+      <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} keys={SUMMARY_KEYS} />
 
       {!state ? (
         <p role="status" className="field__hint">
@@ -68,29 +72,10 @@ export function Summary() {
       {result && result.count === 0 ? <EmptyRange rangeKey={key} onRange={setKey} /> : null}
       {result && result.count === 0 ? budget : null}
 
-      {result && result.count > 0 ? (
+      {state && result && result.count > 0 ? (
         <>
-          <TotalSection result={result} state={state} />
-          <section aria-labelledby="summary-day" className="summary__section">
-            <h2 id="summary-day">{s.byDay}</h2>
-            <DayHeat byDay={result.byDay} range={range} currency={result.currency} />
-          </section>
-          <section aria-labelledby="summary-category" className="summary__section">
-            <h2 id="summary-category">{s.byCategory}</h2>
-            <CategoryChart
-              rows={result.byCategory}
-              total={result.total}
-              currency={result.currency}
-            />
-          </section>
-          <section aria-labelledby="summary-month" className="summary__section">
-            <h2 id="summary-month">{s.byMonth}</h2>
-            <MonthChart months={result.byMonth} currency={result.currency} />
-          </section>
-          <section aria-labelledby="summary-member" className="summary__section">
-            <h2 id="summary-member">{s.byMember}</h2>
-            <MemberTable rows={result.byMember} currency={result.currency} />
-          </section>
+          <TotalSection result={result} state={state} rangeKey={key} />
+          <Cards result={result} state={state} rangeKey={key} range={range} today={today} />
           {budget}
         </>
       ) : null}
@@ -98,38 +83,54 @@ export function Summary() {
   );
 }
 
-interface CustomRangeProps {
-  value: { from: string; to: string };
-  backwards: boolean;
-  onChange: (value: { from: string; to: string }) => void;
+interface CardsProps {
+  result: Result;
+  state: GroupState;
+  rangeKey: RangeKey;
+  range: SummaryRange;
+  today: string;
 }
 
-/** From and To of a custom range. */
-function CustomRange({ value, backwards, onChange }: CustomRangeProps) {
+/** The white cards: By day or By month, By category, By member. */
+function Cards({ result, state, rangeKey, range, today }: CardsProps) {
   const s = t.summary;
+  const wholeYear = rangeKey === 'thisYear' || rangeKey === 'all';
+  const budgetPeriod =
+    rangeKey === 'thisMonth'
+      ? s.budget.thisMonth
+      : rangeKey === 'lastMonth'
+        ? s.budget.lastMonth
+        : null;
   return (
-    <div className="summary__custom">
-      <label className="field">
-        <span className="field__label">{s.customFrom}</span>
-        <input
-          className="input"
-          type="date"
-          value={value.from}
-          aria-invalid={backwards}
-          onChange={(e) => onChange({ ...value, from: e.target.value })}
-        />
-      </label>
-      <label className="field">
-        <span className="field__label">{s.customTo}</span>
-        <input
-          className="input"
-          type="date"
-          value={value.to}
-          aria-invalid={backwards}
-          onChange={(e) => onChange({ ...value, to: e.target.value })}
-        />
-      </label>
-    </div>
+    <>
+      {wholeYear ? (
+        <Card id="summary-month" title={s.byMonth}>
+          <MonthBars rows={monthRows(result.byMonth, range, today, result.currency)} />
+        </Card>
+      ) : (
+        <Card id="summary-day" title={s.byDay}>
+          <DayHeat byDay={result.byDay} range={range} currency={result.currency} today={today} />
+        </Card>
+      )}
+      <Card id="summary-category" title={s.byCategory}>
+        <CategoryBars rows={categoryRows(state, result, budgetPeriod, wholeYear)} />
+      </Card>
+      <Card id="summary-member" title={s.byMember}>
+        <MemberRows rows={result.byMember} currency={result.currency} />
+      </Card>
+    </>
+  );
+}
+
+/** A white card with its title in the accent mono (board Summaries). */
+function Card({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="summary-card">
+      <h2 id={id} className="summary-card__title">
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }
 
@@ -160,19 +161,35 @@ function EmptyRange({
 
 type Result = ReturnType<typeof summarize>;
 
-/** The total, the count, and a note when some expenses were in another currency. */
-function TotalSection({ result, state }: { result: Result; state: GroupState | undefined }) {
+/** "Spent together", the total, and "23 expenses over 9 days, €72 a day". */
+function TotalSection({
+  result,
+  state,
+  rangeKey,
+}: {
+  result: Result;
+  state: GroupState;
+  rangeKey: RangeKey;
+}) {
   const s = t.summary;
-  const mixed =
-    state !== undefined &&
-    Object.values(state.expenses).some((x) => !x.deleted && x.data.currency !== result.currency);
+  const mixed = Object.values(state.expenses).some(
+    (x) => !x.deleted && x.data.currency !== result.currency,
+  );
+  const span = spanLine(result, rangeKey);
   return (
-    <div className="summary__section">
+    <div className="summary__hero">
+      <p className="summary__eyebrow">{s.spentTogether}</p>
       <p className="summary__total">{formatAmount(result.total, result.currency)}</p>
-      <p className="summary__meta">
-        {s.totalLine}, {s.expenseCount(result.count)}
+      <p className="summary__span">
+        {span.text}
+        {span.perDay === null ? null : (
+          <>
+            {', '}
+            <em className="summary__per-day">{span.perDay}</em> {s.aDay}
+          </>
+        )}
       </p>
-      {mixed ? <p className="summary__meta">{t.currency.summaryNote(result.currency)}</p> : null}
+      {mixed ? <p className="summary__span">{t.currency.summaryNote(result.currency)}</p> : null}
     </div>
   );
 }

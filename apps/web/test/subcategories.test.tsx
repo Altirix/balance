@@ -371,32 +371,13 @@ describe('summary breakdown and filters', () => {
       ],
     });
     renderAt('/summaries');
-    const table = await screen.findByRole('table', { name: s.categoryTable });
+    const card = await screen.findByRole('region', { name: s.byCategory });
+    // Sub-categories roll up into their parent; their own rows wait for board SummaryBudgets.
     expect(
-      within(table)
-        .getAllByRole('row')
+      within(card)
+        .getAllByRole('listitem')
         .map((r) => r.textContent),
-    ).toEqual([
-      `${s.columnCategory}${s.columnAmount}${s.columnShare}`,
-      '💡 Utilities+£100.0083%',
-      '🐶 Pets+£20.0017%',
-    ]);
-    await userEvent.click(
-      within(table).getByRole('button', { name: s.showBreakdown('Utilities') }),
-    );
-    const rows = within(table)
-      .getAllByRole('row')
-      .map((r) => r.textContent);
-    expect(rows.slice(1, 5)).toEqual([
-      '💡 Utilities−£100.0083%',
-      '⚡ Electricity£60.0060% of Utilities',
-      '💧 Water£30.0030% of Utilities',
-      '💡 Other Utilities£10.0010% of Utilities',
-    ]);
-    await userEvent.click(
-      within(table).getByRole('button', { name: s.hideBreakdown('Utilities') }),
-    );
-    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    ).toEqual(['Utilities£100.0083%', '🐶Pets£20.0017%']);
   });
 
   it('finds the sub-categories of a parent in the expense list filter', () => {

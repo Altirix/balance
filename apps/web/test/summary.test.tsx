@@ -118,63 +118,70 @@ describe('summary screen', () => {
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
   });
 
-  it('shows charts with text tables for this month', async () => {
+  it('shows the total, category bars and member rows for this month (board Summaries)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
     expect(await screen.findByText('£120.00', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText(s.spentTogether)).toBeVisible();
+    expect(screen.getByText(/^2 expenses over 1 day,/)).toHaveTextContent(
+      '2 expenses over 1 day, £120 a day',
+    );
 
-    const categories = screen.getByRole('table', { name: s.categoryTable });
-    const rows = within(categories).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('🐶 Pets');
-    expect(rows[0]).toHaveTextContent('£90.00');
-    expect(rows[0]).toHaveTextContent('75%');
-    expect(rows[1]).toHaveTextContent('🚌 Trips');
-    expect(rows[1]).toHaveTextContent('25%');
-
-    const charts = screen.getAllByRole('img');
-    expect(charts.map((c) => c.getAttribute('aria-label'))).toEqual([s.categoryChart('£120.00')]);
-    expect(screen.getByRole('group', { name: /^Spending by month, / })).toBeInTheDocument();
-    // Colours are SVG attributes, because the CSP blocks style attributes.
-    const arcs = charts[0]?.querySelectorAll('circle[stroke]') ?? [];
-    expect(arcs).toHaveLength(2);
+    const categories = within(screen.getByRole('region', { name: s.byCategory })).getAllByRole(
+      'listitem',
+    );
+    expect(categories).toHaveLength(2);
+    expect(categories[0]).toHaveTextContent('🐶Pets£90.0075%');
+    expect(categories[1]).toHaveTextContent('🚌Trips£30.0025%');
+    // The largest category fills its bar; the others are measured against it.
+    const bars = categories.map((li) => li.querySelector('meter')?.getAttribute('value'));
+    expect(bars).toEqual(['100', '33.33333333333333']);
+    // Colours come from tokens: the CSP blocks style attributes.
     expect(document.querySelector('[style]')).toBeNull();
+    expect(screen.getByRole('region', { name: s.byDay })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: s.byMonth })).not.toBeInTheDocument();
 
     const members = screen.getByRole('table', { name: s.memberTable });
-    expect(within(members).getByRole('row', { name: /Ana/ })).toHaveTextContent('£55.00');
-    expect(within(members).getByRole('row', { name: /Ana/ })).toHaveTextContent('£90.00');
-    expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent('£65.00');
-    expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent('£30.00');
+    expect(within(members).getByRole('row', { name: /Ana/ })).toHaveTextContent(
+      'paid £90.00£55.00',
+    );
+    expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent(
+      'paid £30.00£65.00',
+    );
+    expect(screen.getByText(s.shareNote)).toBeVisible();
   });
 
-  it('switches to all time and lists every month', async () => {
+  it('switches to all time and lists every month in By month', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
     await screen.findByText('£120.00', { selector: 'p' });
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
     expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
-    const months = screen.getByRole('table', { name: s.monthTable, hidden: true });
-    expect(within(months).getAllByRole('row', { hidden: true })).toHaveLength(3);
-    const percents = within(screen.getByRole('table', { name: s.categoryTable }))
-      .getAllByRole('row')
-      .slice(1)
-      .map((r) => Number((r.lastChild?.textContent ?? '').replace('%', '')));
+    const months = within(screen.getByRole('region', { name: s.byMonth })).getAllByRole('listitem');
+    expect(months).toHaveLength(2);
+    expect(months[1]).toHaveTextContent('£120');
+    expect(screen.queryByRole('region', { name: s.byDay })).not.toBeInTheDocument();
+    const percents = within(screen.getByRole('region', { name: s.byCategory }))
+      .getAllByRole('listitem')
+      .map((li) => Number(li.querySelector('.cat-bar__share')?.textContent?.replace('%', '')));
     // Whole numbers: each is within one point of its exact share, so the sum is within one per row.
     expect(percents.every(Number.isInteger)).toBe(true);
-    expect(Math.abs(percents.reduce((a, b) => a + b, 0) - 100)).toBeLessThanOrEqual(
+    expect(Math.abs(percents.reduce((x, y) => x + y, 0) - 100)).toBeLessThanOrEqual(
       percents.length,
     );
   });
 
-  it('asks for a valid custom range', async () => {
+  it('offers four periods, with the period in the header pill', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
-    await screen.findByText('£120.00', { selector: 'p' });
-    await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
-    await userEvent.type(screen.getByLabelText(s.customFrom), '2030-05-02');
-    await userEvent.type(screen.getByLabelText(s.customTo), '2030-05-01');
-    expect(await screen.findByRole('alert')).toHaveTextContent(s.customBackwards);
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const periods = await screen.findByRole('group', { name: s.rangeLabel });
+    expect(
+      within(periods)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['This month', 'Last month', 'This year', 'All']);
+    await userEvent.click(within(periods).getByRole('button', { name: 'All' }));
+    expect(await screen.findByText(s.ranges.allTime)).toBeVisible();
   });
 });
 
@@ -193,7 +200,9 @@ describe('legacy category ids', () => {
       ],
     });
     renderSummary();
-    const table = await screen.findByRole('table', { name: s.categoryTable });
-    expect(within(table).getByRole('row', { name: /Food/ })).toHaveTextContent('🛒');
+    const card = await screen.findByRole('region', { name: s.byCategory });
+    const row = within(card).getByRole('listitem');
+    expect(row).toHaveTextContent('Food');
+    expect(row.querySelector('.cat-tile svg')).not.toBeNull();
   });
 });

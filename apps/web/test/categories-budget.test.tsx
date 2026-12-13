@@ -166,7 +166,7 @@ describe('monthly budget', () => {
     await userEvent.type(screen.getByLabelText(b.amount), '200');
     await userEvent.click(screen.getByRole('button', { name: b.save }));
     expect(await screen.findByText(b.line('£90.00', '£200.00'))).toBeInTheDocument();
-    expect(screen.getByText(/£110\.00 left/)).toBeInTheDocument();
+    expect(screen.getAllByText(/£110\.00 left/).length).toBeGreaterThan(0);
     expect(document.querySelector('[style]')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: b.clear(b.groupName) }));

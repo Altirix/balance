@@ -1,29 +1,56 @@
-/* Summaries screen (F15). Tokens only. Charts use SVG classes, never inline styles (CSP). */
+/* Summary screen (F15; boards Summaries, SummaryYear, SummaryScrolled). Tokens only. Bars are
+   <meter> elements drawn by CSS, never inline styles (CSP). */
 .summary {
   display: grid;
-  gap: var(--space-4);
+  gap: 20px;
 }
 
-.summary__custom {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
-.summary__section {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.summary__section h2 {
+/* The period at the end of the header pill: "Jun 2026". */
+.summary__period {
+  flex: none;
   margin: 0;
-  font-size: var(--text-md);
+  padding-inline-end: var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+/* The period control sits 14px under the header, 16px from the screen edges. */
+.summary .period-control {
+  margin: calc(14px - var(--space-5)) calc(-1 * var(--space-2)) 0;
+}
+
+.summary__hero p {
+  margin: 0;
+}
+
+.summary__hero .summary__eyebrow {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .summary__total {
-  margin: 0;
-  font-size: var(--text-xl);
+  font-family: var(--font-mono);
+  font-size: 40px;
   font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__hero .summary__span {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.summary__per-day {
+  color: var(--color-primary);
+  font-style: normal;
 }
 
 .summary__meta {
@@ -32,132 +59,198 @@
   font-size: var(--text-sm);
 }
 
-.chart {
-  display: block;
-  width: 100%;
-  max-width: 280px;
-  height: auto;
-  margin: 0 auto;
+/* A white card with its title in the accent mono. */
+.summary-card {
+  padding: 14px var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
 }
 
-.chart--months {
-  display: block;
-  width: auto;
-  max-width: none;
-  margin: 0;
+.summary-card__title {
+  margin: 0 0 10px;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
 }
 
-.chart__month {
+.summary-card__more {
+  margin: var(--space-1) 0 0 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
   cursor: pointer;
 }
 
-.chart__hit {
-  fill: transparent;
+.summary-card__note {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
 }
 
-.chart__month:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-
-.chart__label--year {
-  font-weight: 700;
-}
-
-.summary__figure {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.summary__picked {
-  font-variant-numeric: tabular-nums;
-}
-
-.chart-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+/* By category: tile, name, amount and share over a bar in the category's colour. */
+.cat-bars {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.cat-bar {
+  padding: 7px 0;
+}
+
+.cat-bar__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
   font-size: var(--text-sm);
 }
 
-.chart-legend__item {
-  display: inline-flex;
+.cat-bar__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-bar__amount {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-bar__share {
+  width: 34px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: end;
+}
+
+.cat-bar__meter,
+.month-bars__meter {
+  display: block;
+  appearance: none;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--color-track);
+  --bar-fill: var(--cat-bar);
+}
+
+.cat-bar__meter {
+  width: calc(100% - 40px);
+  margin: 5px 0 0 40px;
+}
+
+.cat-bar[data-budget='near'] .cat-bar__meter {
+  --bar-fill: var(--color-budget-near);
+}
+
+.cat-bar[data-budget='over'] .cat-bar__meter {
+  --bar-fill: var(--color-budget-over);
+}
+
+.cat-bar__meter::-webkit-meter-bar,
+.month-bars__meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--color-track);
+}
+
+.cat-bar__meter::-webkit-meter-optimum-value,
+.month-bars__meter::-webkit-meter-optimum-value {
+  border-radius: 3px;
+  background: var(--bar-fill);
+}
+
+.cat-bar__meter::-moz-meter-bar,
+.month-bars__meter::-moz-meter-bar {
+  border-radius: 3px;
+  background: var(--bar-fill);
+}
+
+.cat-bar__note {
+  margin: 3px 0 0 40px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* By month: label, bar, amount. */
+.month-bars {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month-bars__row {
+  display: flex;
   align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
-.chart__track {
-  fill: none;
-  stroke: var(--color-border);
+.month-bars__label {
+  width: 30px;
+  color: var(--color-text-muted);
 }
 
-.chart__label {
-  fill: var(--color-text-muted);
-  font-size: 10px;
-  font-family: var(--font-sans);
+.month-bars__meter {
+  flex: 1;
+  height: 12px;
+  --bar-fill: var(--color-primary);
 }
 
-.chart__center {
-  fill: var(--color-text);
-  font-family: var(--font-sans);
-  font-weight: 700;
-  font-size: 5px;
+.month-bars__meter::-webkit-meter-bar,
+.month-bars__meter::-webkit-meter-optimum-value {
+  height: 12px;
 }
 
-.chart__swatch {
-  stroke: var(--color-text);
+.month-bars__amount {
+  width: 52px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
-.chart__bar {
-  fill: var(--color-pill-bg);
-  stroke: var(--color-border);
-}
-
-.chart__bar--current {
-  fill: var(--color-primary);
-  stroke: var(--color-primary);
-}
-
-.summary-table {
+/* By member: name, "paid €38.00", the share in bold. */
+.member-rows {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-sm);
 }
 
-.summary-table caption {
-  padding-bottom: var(--space-2);
-  text-align: left;
+.member-rows th,
+.member-rows td {
+  height: 30px;
+  padding: 0;
+  text-align: start;
+  font-weight: 400;
+}
+
+.member-rows tr + tr > * {
+  border-top: 1px solid var(--color-track);
+}
+
+.member-rows__paid {
+  width: 96px;
   color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
-.summary-table th,
-.summary-table td {
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  text-align: right;
-  overflow-wrap: break-word;
-}
-
-/* Amounts and percents stay on one line. */
-.summary-table td {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.summary-table th:first-child,
-.summary-table td:first-child {
-  text-align: left;
-}
-
-.summary-table__swatch {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-right: var(--space-2);
-  vertical-align: middle;
+.member-rows .member-rows__share {
+  width: 74px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-align: end;
 }
 
 .summary-details > summary {
@@ -242,83 +335,49 @@
   font-size: var(--text-md);
 }
 
-/* A category with sub-categories opens its breakdown in the table (D37). */
-.summary-table__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--size-touch);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.summary-table__toggle:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.summary-table__marker {
-  min-width: 1ch;
-  font-weight: 700;
-}
-
-.summary-table__sub th {
-  padding-left: var(--space-6);
-  font-weight: 400;
-}
-
-.summary-table__sub td {
-  color: var(--color-text-muted);
-}
-
-/* Spending by day (D45): a calendar of heat cells, Monday first. Cells are buttons; the day
-   number takes the ink of its level, which passes 4.5:1 on that cell. Corners are 8px. */
+/* By day (D45, board Summaries): a calendar of heat cells, Monday first. Cells are buttons; the
+   day number takes the ink of its level, which passes 4.5:1 on that cell. Corners are 8px. */
 .heat {
   display: grid;
-  gap: var(--space-3);
 }
 
 .heat__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  max-width: 24rem;
+  gap: 6px;
 }
 
 .heat__weekday {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: 10px;
   text-align: center;
 }
 
 .heat__day {
   min-width: 0;
-  min-height: var(--size-touch);
+  height: 34px;
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: 8px;
   font: inherit;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
+/* The chosen day: a ring in the text colour, with a gap in the card colour. */
 .heat__day[aria-pressed='true'] {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-text);
 }
 
 .heat__day:focus-visible {
   outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
 
 .heat__day--0 {
@@ -344,30 +403,30 @@
 .heat__day--4 {
   background: var(--color-heat-4);
   color: var(--color-heat-ink-4);
-  font-weight: 700;
 }
 
 .heat__readout {
-  margin: 0;
+  margin: 10px 0 0;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .heat__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: 5px;
   align-items: center;
+  margin-top: var(--space-2);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: 11px;
 }
 
 .heat__swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
 }
 
 .heat__peak {

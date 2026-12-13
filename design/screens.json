@@ -608,6 +608,13 @@
           "name": "Summaries"
         },
         {
+          "text": "/^Spent together$/"
+        },
+        {
+          "role": "button",
+          "name": "This month"
+        },
+        {
           "role": "region",
           "name": "By day"
         },
@@ -616,8 +623,31 @@
           "name": "By category"
         },
         {
-          "text": "/^Spent together$/i",
-          "drift": "The board leads with the total spent together and ranks categories as bars; the app shows a donut and a table."
+          "role": "region",
+          "name": "By member"
+        }
+      ]
+    },
+    {
+      "id": "summary-year",
+      "route": "/summaries",
+      "state": "This year picked: months as bars",
+      "boards": {
+        "light": "SummaryYear",
+        "dark": "SummaryYearDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "This year"
+        },
+        {
+          "role": "region",
+          "name": "By month"
+        },
+        {
+          "role": "region",
+          "name": "By category"
         }
       ]
     },
