@@ -13,7 +13,7 @@ type Line = { member_id: string; amount: number };
  * What the receivers give core: undefined for the payers in proportion, or null while the
  * hand-picked list does not add up.
  */
-export function chosenReceivers(
+function chosenReceivers(
   receivers: PaidBy | null,
   value: number | null,
   evaluation: Evaluation,

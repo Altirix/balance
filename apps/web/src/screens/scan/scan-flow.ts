@@ -42,7 +42,7 @@ export function linesPrint(state: ReviewState): string {
  * A new reading of the photos: the lines are new, what the member typed about the expense stays,
  * the whole "Paid by" setup included (several payers, their entry mode and amounts).
  */
-export function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
+function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
   if (old === null) return made;
   return {
     ...made,

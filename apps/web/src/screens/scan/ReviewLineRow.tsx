@@ -50,7 +50,7 @@ export interface ReviewLineRowProps {
   onKeepOpen: () => void;
 }
 
-export function lineName(line: ReviewLine): string {
+function lineName(line: ReviewLine): string {
   return line.name.trim() === '' ? r.unnamedLine : line.name.trim();
 }
 

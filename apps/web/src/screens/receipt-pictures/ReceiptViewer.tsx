@@ -9,7 +9,6 @@ import {
   joinedLayout,
   type ViewerLine,
   type ViewerPhoto,
-  type ViewerProcessed,
 } from '../../features/receipt-pictures/viewer';
 import { trapTab, useMadePictures, usePanZoom, useSize, type PanZoom } from './useViewer';
 import {
@@ -35,7 +34,7 @@ import '../../styles/receipt-pictures.css';
  * drawn in an SVG with attributes only, so the strict style policy holds.
  */
 
-export type { ViewerLine, ViewerMode, ViewerPhoto, ViewerProcessed };
+export type { ViewerLine, ViewerMode, ViewerPhoto };
 
 interface Props {
   photos: readonly ViewerPhoto[];
