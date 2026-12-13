@@ -855,14 +855,6 @@
       "count": 2
     }
   },
-  "packages/core/src/receipt/ocr/detect.ts": {
-    "max-depth": {
-      "count": 4
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/core/src/receipt/repeats.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -881,11 +873,6 @@
   "packages/core/src/receipt/text/fuse.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "packages/core/src/receipt/text/image.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "packages/core/src/receipt/text/paper.ts": {

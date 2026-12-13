@@ -111,6 +111,32 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
   const cols = Math.floor(width / MAP_CELL);
   const rows = Math.floor(height / MAP_CELL);
   if (cols < 4 || rows < 4) return null;
+  const level = paperLevels(rgba, width, cols, rows);
+  const threshold = otsu(level);
+  const area = largestArea(level, threshold, cols, rows);
+  if (area === null) return null;
+  const { minX, maxX, minY, maxY } = areaBounds(area.label, area.id, cols);
+  if (maxX - minX + 1 < cols * MIN_PAPER_SHARE || maxY - minY + 1 < rows * MIN_PAPER_SHARE) {
+    return null;
+  }
+  const m = PAPER_MARGIN_CELLS;
+  // Only the sides are cut: the paper in shade at the top or bottom of a photo is as dark as the
+  // table, and a receipt photo has the paper from top to bottom.
+  return {
+    x0: Math.max(0, (minX - m) * MAP_CELL),
+    y0: 0,
+    x1: Math.min(width, (maxX + 1 + m) * MAP_CELL),
+    y1: height,
+  };
+}
+
+/** Each cell of the coarse map: the 80th percentile of the smallest channel of its pixels. */
+function paperLevels(
+  rgba: ArrayLike<number>,
+  width: number,
+  cols: number,
+  rows: number,
+): Float64Array {
   const level = new Float64Array(cols * rows);
   const sample: number[] = [];
   for (let cy = 0; cy < rows; cy += 1) {
@@ -126,46 +152,81 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
       level[cy * cols + cx] = sample[Math.floor(sample.length * CELL_PERCENTILE)] ?? 0;
     }
   }
-  const threshold = otsu(level);
-  // Largest 4-connected area of paper cells.
+  return level;
+}
+
+/** The 4 neighbours of cell `k` in the map, -1 off the edge. */
+function neighbours(k: number, cols: number, rows: number): number[] {
+  const x = k % cols;
+  const y = (k - x) / cols;
+  return [
+    x > 0 ? k - 1 : -1,
+    x < cols - 1 ? k + 1 : -1,
+    y > 0 ? k - cols : -1,
+    y < rows - 1 ? k + cols : -1,
+  ];
+}
+
+/**
+ * Labels the 4-connected area of paper cells from `start` with `start`. Returns its size in
+ * cells.
+ */
+function fillArea(
+  start: number,
+  label: Int32Array,
+  paper: (k: number) => boolean,
+  cols: number,
+  rows: number,
+): number {
+  let size = 0;
+  const stack = [start];
+  label[start] = start;
+  while (stack.length > 0) {
+    const k = stack.pop() as number;
+    size += 1;
+    for (const n of neighbours(k, cols, rows)) {
+      if (n < 0 || label[n] !== -1 || !paper(n)) continue;
+      label[n] = start;
+      stack.push(n);
+    }
+  }
+  return size;
+}
+
+/** The largest 4-connected area of paper cells: the label of each cell and the area's id. */
+function largestArea(
+  level: Float64Array,
+  threshold: number,
+  cols: number,
+  rows: number,
+): { label: Int32Array; id: number } | null {
   const label = new Int32Array(cols * rows).fill(-1);
+  const paper = (k: number): boolean => (level[k] ?? 0) > threshold;
   let bestLabel = -1;
   let bestSize = 0;
-  const stack: number[] = [];
   for (let start = 0; start < label.length; start += 1) {
-    if (label[start] !== -1 || (level[start] ?? 0) <= threshold) continue;
-    let size = 0;
-    stack.push(start);
-    label[start] = start;
-    while (stack.length > 0) {
-      const k = stack.pop() as number;
-      size += 1;
-      const x = k % cols;
-      const y = (k - x) / cols;
-      const next = [
-        x > 0 ? k - 1 : -1,
-        x < cols - 1 ? k + 1 : -1,
-        y > 0 ? k - cols : -1,
-        y < rows - 1 ? k + cols : -1,
-      ];
-      for (const n of next) {
-        if (n < 0 || label[n] !== -1 || (level[n] ?? 0) <= threshold) continue;
-        label[n] = start;
-        stack.push(n);
-      }
-    }
+    if (label[start] !== -1 || !paper(start)) continue;
+    const size = fillArea(start, label, paper, cols, rows);
     if (size > bestSize) {
       bestSize = size;
       bestLabel = start;
     }
   }
-  if (bestLabel < 0) return null;
+  return bestLabel < 0 ? null : { label, id: bestLabel };
+}
+
+/** The bounds of the cells of one area, in cells. */
+function areaBounds(
+  label: Int32Array,
+  id: number,
+  cols: number,
+): { minX: number; maxX: number; minY: number; maxY: number } {
   let minX = cols;
   let maxX = -1;
-  let minY = rows;
+  let minY = Number.POSITIVE_INFINITY;
   let maxY = -1;
   for (let k = 0; k < label.length; k += 1) {
-    if (label[k] !== bestLabel) continue;
+    if (label[k] !== id) continue;
     const x = k % cols;
     const y = (k - x) / cols;
     minX = Math.min(minX, x);
@@ -173,18 +234,7 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
     minY = Math.min(minY, y);
     maxY = Math.max(maxY, y);
   }
-  if (maxX - minX + 1 < cols * MIN_PAPER_SHARE || maxY - minY + 1 < rows * MIN_PAPER_SHARE) {
-    return null;
-  }
-  const m = PAPER_MARGIN_CELLS;
-  // Only the sides are cut: the paper in shade at the top or bottom of a photo is as dark as the
-  // table, and a receipt photo has the paper from top to bottom.
-  return {
-    x0: Math.max(0, (minX - m) * MAP_CELL),
-    y0: 0,
-    x1: Math.min(width, (maxX + 1 + m) * MAP_CELL),
-    y1: height,
-  };
+  return { minX, maxX, minY, maxY };
 }
 
 /**
