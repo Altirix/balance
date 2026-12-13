@@ -323,14 +323,6 @@
       "count": 1
     }
   },
-  "packages/core/src/import/settleup/plan.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/core/src/import/settleup/rates.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
