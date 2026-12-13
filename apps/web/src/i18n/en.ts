@@ -183,6 +183,8 @@ export const en = {
       recurringActive: (active: number) => `${active} active`,
       recurringPaused: (active: number, paused: number) => `${active} active · ${paused} paused`,
       recurringNone: 'None yet',
+      /** The circle after the first four avatars: "+3". */
+      moreMembers: (n: number) => `+${n}`,
       groupLine: (members: number, currency: string, me: string) =>
         `${members === 1 ? '1 member' : `${members} members`} · ${currency} · you are ${me}`,
     },

@@ -120,7 +120,7 @@ interface GroupCardProps {
   today: string;
 }
 
-/** The group: stacked avatars, its name, and "4 members · EUR · you are Marta". */
+/** The group: the first four avatars and "+N" (board MoreAvatarsPlusN), its name, and "4 members · EUR · you are Marta". */
 function GroupCard({ state, memberId, today }: GroupCardProps) {
   const members = activeMembers(state, today);
   const me = state.members[memberId]?.data.name ?? '';
@@ -132,6 +132,11 @@ function GroupCard({ state, memberId, today }: GroupCardProps) {
             <MemberAvatar name={member.name} index={member.tone} className="more-group__avatar" />
           </span>
         ))}
+        {members.length > CARD_AVATARS ? (
+          <span className="more-group__ring more-group__ring--more">
+            <span className="more-group__more">{m.moreMembers(members.length - CARD_AVATARS)}</span>
+          </span>
+        ) : null}
       </div>
       <div className="more-group__text">
         <p className="more-group__name">{state.group?.data.name}</p>

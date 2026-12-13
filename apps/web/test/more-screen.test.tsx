@@ -7,6 +7,8 @@ import { PageHeader } from '../src/components/PageHeader';
 import { UpdateBanner } from '../src/components/UpdateBanner';
 import { en } from '../src/i18n/en';
 import { pwaState } from '../src/state/pwa';
+import { buildCreateGroupEvents } from '../src/group/events';
+import { toStoredEvent } from '../src/group/local';
 import { resetAll, seedGroup } from './helpers';
 
 afterEach(async () => {
@@ -54,6 +56,27 @@ describe('More screen', () => {
       m.settingsSub,
     );
     expect(screen.getByText(m.groupLine(3, 'GBP', 'Ana'))).toBeVisible();
+  });
+
+  it('stacks the first four avatars and a +N circle for the rest (board MoreAvatarsPlusN)', async () => {
+    const built = buildCreateGroupEvents({
+      name: 'Flat 12',
+      baseCurrency: 'GBP',
+      timeZone: 'Europe/London',
+      creatorName: 'Ana',
+      otherNames: ['Ben', 'Chloe', 'Dan', 'Eve', 'Finn'],
+      deviceId: 'device-of-ana',
+      now: new Date('2025-09-01T10:00:00Z'),
+    });
+    await seedGroup({
+      log: { ...built, stored: built.events.map((e, i) => toStoredEvent(e, i + 1)) },
+    });
+    renderAt('/more');
+    const more = await screen.findByText(en.screens.more.moreMembers(2));
+    const stack = more.closest('.more-group__avatars');
+    expect(stack?.querySelectorAll('.member-avatar')).toHaveLength(4);
+    expect(stack).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText(en.screens.more.groupLine(6, 'GBP', 'Ana'))).toBeVisible();
   });
 
   it('keeps the sync pill out of entry screens', async () => {
