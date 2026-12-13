@@ -1,5 +1,5 @@
 {
-  "id": "706a0a16-f8fe-4dba-aea0-9a8a464db784",
+  "id": "5f38a6ca-85c9-4a3d-8398-0c0403ad66ef",
   "prevId": "caed374a-d8d6-4e94-b1c2-99fa04b4a3ce",
   "version": "7",
   "dialect": "postgresql",
@@ -1534,6 +1534,159 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.member_reset_votes": {
+      "name": "member_reset_votes",
+      "schema": "",
+      "columns": {
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voter_member_id": {
+          "name": "voter_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "member_reset_votes_reset_fk": {
+          "name": "member_reset_votes_reset_fk",
+          "tableFrom": "member_reset_votes",
+          "tableTo": "member_resets",
+          "columnsFrom": [
+            "group_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "group_id",
+            "member_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "member_reset_votes_pkey": {
+          "name": "member_reset_votes_pkey",
+          "columns": [
+            "group_id",
+            "member_id",
+            "voter_member_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.member_resets": {
+      "name": "member_resets",
+      "schema": "",
+      "columns": {
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needed": {
+          "name": "needed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_on": {
+          "name": "started_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "member_resets_due_at_idx": {
+          "name": "member_resets_due_at_idx",
+          "columns": [
+            {
+              "expression": "due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"member_resets\".\"due_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "member_resets_group_id_groups_id_fk": {
+          "name": "member_resets_group_id_groups_id_fk",
+          "tableFrom": "member_resets",
+          "tableTo": "groups",
+          "columnsFrom": [
+            "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "member_resets_pkey": {
+          "name": "member_resets_pkey",
+          "columns": [
+            "group_id",
+            "member_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "member_resets_kind": {
+          "name": "member_resets_kind",
+          "value": "\"member_resets\".\"kind\" in ('vote', 'timed')"
+        },
+        "member_resets_needed": {
+          "name": "member_resets_needed",
+          "value": "\"member_resets\".\"needed\" between 0 and 200"
+        }
+      },
       "isRLSEnabled": false
     }
   },

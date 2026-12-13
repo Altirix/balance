@@ -51,6 +51,7 @@ export {
   pendingPurges,
 } from './db/group-delete';
 export { GroupDeletedError } from './db/group-security';
+export { finishDueResets } from './db/member-resets';
 export {
   deletionPlannedOn,
   dueForDeletion,

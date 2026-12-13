@@ -3,7 +3,9 @@ import {
   bigint,
   check,
   date,
+  foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -131,6 +133,56 @@ export const memberLinks = pgTable(
     primaryKey({ name: 'member_links_pkey', columns: [t.groupId, t.memberId] }),
     uniqueIndex('member_links_group_account_key').on(t.groupId, t.accountId),
     index('member_links_account_id_idx').on(t.accountId),
+  ],
+);
+
+/**
+ * Resets of linked members (D51): the way back for a member whose owner lost every passkey and the
+ * recovery code, and the repair of a link that the wrong person made. Any link holder starts one.
+ * With at least two other linked members it needs the votes of a majority of them (`needed`),
+ * then waits 48 hours; with fewer it waits 7 days. `due_at` is null until then. The owner can
+ * cancel it. When it is due, the worker unlinks the member and clears its payment details.
+ */
+export const memberResets = pgTable(
+  'member_resets',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    memberId: uuid('member_id').notNull(),
+    kind: text('kind').notNull(),
+    needed: integer('needed').notNull(),
+    startedOn: date('started_on', { mode: 'string' }).notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ name: 'member_resets_pkey', columns: [t.groupId, t.memberId] }),
+    index('member_resets_due_at_idx')
+      .on(t.dueAt)
+      .where(sql`${t.dueAt} is not null`),
+    check('member_resets_kind', sql`${t.kind} in ('vote', 'timed')`),
+    check('member_resets_needed', sql`${t.needed} between 0 and 200`),
+  ],
+);
+
+/** Votes for a member reset (D51): one for each other linked member that agreed. */
+export const memberResetVotes = pgTable(
+  'member_reset_votes',
+  {
+    groupId: uuid('group_id').notNull(),
+    memberId: uuid('member_id').notNull(),
+    voterMemberId: uuid('voter_member_id').notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'member_reset_votes_pkey',
+      columns: [t.groupId, t.memberId, t.voterMemberId],
+    }),
+    foreignKey({
+      name: 'member_reset_votes_reset_fk',
+      columns: [t.groupId, t.memberId],
+      foreignColumns: [memberResets.groupId, memberResets.memberId],
+    }).onDelete('cascade'),
   ],
 );
 

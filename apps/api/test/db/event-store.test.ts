@@ -86,6 +86,8 @@ describe('migrations', () => {
       'fx_rates',
       'groups',
       'member_links',
+      'member_reset_votes',
+      'member_resets',
       'pin_grants',
       'recurring_bills',
       'recurring_occurrences',

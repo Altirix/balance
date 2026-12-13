@@ -116,11 +116,35 @@ export const CreateGroupResponse = z.strictObject({
 /** Create group response type. */
 export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
 
+/** Hours a member reset waits after the votes it needs (D51). The owner can cancel meanwhile. */
+export const MEMBER_RESET_VOTE_WAIT_HOURS = 48;
+
+/** Days a member reset waits when the group has fewer than two other linked members (D51). */
+export const MEMBER_RESET_TIMED_WAIT_DAYS = 7;
+
+/**
+ * A member reset in progress (D51). `vote`: `needed` votes of other linked members, then
+ * `MEMBER_RESET_VOTE_WAIT_HOURS`. `timed`: `MEMBER_RESET_TIMED_WAIT_DAYS`, no votes. `due_at`
+ * is null until the votes are in. When it is due, the member is unlinked and its payment details
+ * are cleared.
+ */
+export const MemberResetInfo = z.strictObject({
+  kind: z.enum(['vote', 'timed']),
+  started_on: IsoDate,
+  needed: z.int().min(0).max(MAX_MEMBERS_PER_GROUP),
+  voters: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
+  due_at: z.iso.datetime().nullable(),
+});
+/** Member reset info type. */
+export type MemberResetInfo = z.infer<typeof MemberResetInfo>;
+
 /** One linked member, as every link holder sees it. No account ID. */
 export const MemberLinkInfo = z.strictObject({
   member_id: MemberId,
   /** UTC date the member was linked to an account. */
   linked_on: IsoDate,
+  /** The reset in progress, or null. Optional, so an older server still parses. */
+  reset: MemberResetInfo.nullable().optional(),
 });
 /** Member link info type. */
 export type MemberLinkInfo = z.infer<typeof MemberLinkInfo>;

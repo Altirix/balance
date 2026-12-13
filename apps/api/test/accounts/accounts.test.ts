@@ -13,6 +13,8 @@ import {
 } from '@balance/schema';
 import type { Hono } from 'hono';
 import { newGroupToken } from '../../src/auth/token';
+import { finishDueResets } from '../../src/db/member-resets';
+import { createFoldingStateLoader } from '../../src/sync/state-loader';
 import { accountPasskeys, accountSessions, memberLinks } from '../../src/db/schema/index';
 import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import { createGroup, makeApp, socket, type Group } from '../security/helpers';
@@ -333,12 +335,14 @@ describe('member links lock a member (D51)', () => {
     const res = await link(g, CREATOR, ana.session);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      member_links: [{ member_id: CREATOR, linked_on: '2026-12-13' }],
+      member_links: [{ member_id: CREATOR, linked_on: '2026-12-13', reset: null }],
       acting_member_id: CREATOR,
     });
     const info = await app.request(`/v1/groups/${g.id}`, { headers: groupHeaders(g) }, socket(IP));
     const body = GroupResponse.parse(await info.json());
-    expect(body.member_links).toEqual([{ member_id: CREATOR, linked_on: '2026-12-13' }]);
+    expect(body.member_links).toEqual([
+      { member_id: CREATOR, linked_on: '2026-12-13', reset: null },
+    ]);
     expect(body.acting_member_id).toBeNull();
   });
 
@@ -408,5 +412,101 @@ describe('member links lock a member (D51)', () => {
     expect(res.status).toBe(200);
     expect(await t.db.select().from(memberLinks).where(eq(memberLinks.groupId, g.id))).toEqual([]);
     expect((await pushAs(g, [memberUpdated(g, CREATOR, bob, 1, 'bob')])).status).toBe(200);
+  });
+});
+
+describe('member resets (D51)', () => {
+  let g: Group;
+  const bob = newId();
+  const cy = newId();
+  const dee = newId();
+
+  beforeEach(async () => {
+    g = await createGroup(app);
+    const added = await pushAs(g, [
+      memberAdded(g.id, 'Bob', bob),
+      memberAdded(g.id, 'Cy', cy),
+      memberAdded(g.id, 'Dee', dee),
+    ]);
+    expect(added.status).toBe(200);
+  });
+
+  async function linked(memberId: string): Promise<Signed> {
+    const a = await createAccount();
+    expect((await link(g, memberId, a.session)).status).toBe(200);
+    return a;
+  }
+
+  async function view() {
+    const res = await app.request(`/v1/groups/${g.id}`, { headers: groupHeaders(g) }, socket(IP));
+    return GroupResponse.parse(await res.json()).member_links ?? [];
+  }
+
+  const finish = () => finishDueResets(t.db, createFoldingStateLoader(), new Date(clock), 10);
+
+  it('waits 7 days with fewer than two other linked members, then unlinks and clears', async () => {
+    const ana = await linked(CREATOR);
+    expect(
+      (await pushAs(g, [memberUpdated(g, CREATOR, CREATOR, 1, 'ana')], ana.session)).status,
+    ).toBe(200);
+    expect((await link(g, CREATOR, undefined, 'reset')).status).toBe(200);
+    const [row] = await view();
+    expect(row?.reset).toMatchObject({ kind: 'timed', needed: 0, voters: [] });
+    expect(await finish()).toBe(0);
+    clock += 7 * 86_400_000;
+    expect(await finish()).toBe(1);
+    expect(await view()).toEqual([]);
+    const log = await app.request(
+      `/v1/groups/${g.id}/events`,
+      { headers: groupHeaders(g) },
+      socket(IP),
+    );
+    const events = (
+      (await log.json()) as { events: { type: string; author_kind: string; payload: unknown }[] }
+    ).events;
+    expect(events.at(-1)).toMatchObject({
+      type: 'member.updated',
+      author_kind: 'system',
+      payload: { name: 'Ana', payment_handles: [] },
+    });
+  });
+
+  it('needs a majority of the other linked members, then 48 hours', async () => {
+    await linked(CREATOR);
+    const b = await linked(bob);
+    const c = await linked(cy);
+    const d = await linked(dee);
+    // Bob starts it and votes; 3 others, so 2 votes are needed.
+    expect((await link(g, CREATOR, b.session, 'reset')).status).toBe(200);
+    let row = (await view()).find((l) => l.member_id === CREATOR);
+    expect(row?.reset).toMatchObject({ kind: 'vote', needed: 2, voters: [bob], due_at: null });
+    // A vote needs an account linked to another member.
+    expect((await link(g, CREATOR, undefined, 'reset/vote')).status).toBe(401);
+    expect((await link(g, CREATOR, b.session, 'reset/vote')).status).toBe(409);
+    expect((await link(g, CREATOR, c.session, 'reset/vote')).status).toBe(200);
+    row = (await view()).find((l) => l.member_id === CREATOR);
+    expect(row?.reset?.due_at).toBe(new Date(clock + 48 * 3_600_000).toISOString());
+    expect((await link(g, CREATOR, d.session, 'reset/vote')).status).toBe(200);
+    clock += 48 * 3_600_000;
+    expect(await finish()).toBe(1);
+    expect((await view()).map((l) => l.member_id)).not.toContain(CREATOR);
+  });
+
+  it('lets only the owner cancel', async () => {
+    const ana = await linked(CREATOR);
+    const b = await linked(bob);
+    expect((await link(g, CREATOR, b.session, 'reset')).status).toBe(200);
+    expect((await link(g, CREATOR, b.session, 'reset/cancel')).status).toBe(403);
+    expect((await link(g, CREATOR, ana.session, 'reset/cancel')).status).toBe(200);
+    clock += 8 * 86_400_000;
+    expect(await finish()).toBe(0);
+    expect((await view()).map((l) => l.member_id)).toContain(CREATOR);
+  });
+
+  it('refuses a reset of a member that is not linked, or one in progress', async () => {
+    expect((await link(g, bob, undefined, 'reset')).status).toBe(404);
+    await linked(bob);
+    expect((await link(g, bob, undefined, 'reset')).status).toBe(200);
+    expect((await link(g, bob, undefined, 'reset')).status).toBe(409);
   });
 });

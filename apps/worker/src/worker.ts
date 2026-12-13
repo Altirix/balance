@@ -4,6 +4,7 @@ import type { AttachmentGc } from './attachments/gc';
 import type { DemoJob } from './demo/job';
 import type { Log } from './log';
 import type { RateJob } from './rates/job';
+import type { ResetJob } from './resets/job';
 import type { RetentionJob } from './retention/job';
 import { runTick, type TickDeps, type TickReport } from './tick';
 
@@ -35,6 +36,8 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
    * never throws itself, and the heartbeat does not depend on it.
    */
   demo?: DemoJob;
+  /** Member resets that are due (D51). Runs beside the bill tick; it never throws. */
+  resets?: ResetJob;
   log: Log;
 }
 
@@ -90,6 +93,11 @@ export function createWorker(options: WorkerOptions): Worker {
     await options.demo.run(at);
   };
 
+  const runResets = async (at: Date): Promise<void> => {
+    if (options.resets === undefined || stopping) return;
+    await options.resets.run(at);
+  };
+
   const once = async (): Promise<TickReport | null> => {
     const at = options.now();
     // Started first and awaited last: a slow or failing provider or object store cannot hold up
@@ -98,6 +106,7 @@ export function createWorker(options: WorkerOptions): Worker {
     const attachmentsRun = runAttachments(at);
     const retentionRun = runRetention(at);
     const demoRun = runDemo(at);
+    const resetsRun = runResets(at);
     try {
       const report = await runTick({ ...options, shouldStop: () => stopping }, at);
       log(
@@ -111,7 +120,7 @@ export function createWorker(options: WorkerOptions): Worker {
       log('error', `tick failed: ${safeErrorLabel(err)}`);
       return null;
     } finally {
-      await Promise.all([ratesRun, attachmentsRun, retentionRun, demoRun]);
+      await Promise.all([ratesRun, attachmentsRun, retentionRun, demoRun, resetsRun]);
     }
   };
 

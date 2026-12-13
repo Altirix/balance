@@ -15,6 +15,7 @@ import { createDemoJob } from './demo/job';
 import { makeLog } from './log';
 import { createFrankfurterProvider } from './rates/frankfurter';
 import { createRateJob } from './rates/job';
+import { createResetJob } from './resets/job';
 import { createRetentionJob } from './retention/job';
 import { createWorker, heartbeatFile } from './worker';
 
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
     intervalMs: config.tickSeconds * 1000,
     now: () => new Date(),
     log,
+    resets: createResetJob({ db: dbClient.db, loader, log }),
     ...(config.ratesEnabled
       ? {
           rates: createRateJob({

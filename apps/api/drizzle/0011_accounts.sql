@@ -1,6 +1,7 @@
 -- Optional accounts with passkeys (D51). Accounts hold no email, name or password. Sessions,
 -- pairing codes and the recovery code are stored as SHA-256 hashes. A member linked to an account
--- is locked: only a session of that account may change it or write as it.
+-- is locked: only a session of that account may change it or write as it. A member reset unlinks
+-- it after votes of the other linked members, or after a wait.
 CREATE TABLE "account_challenges" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"kind" text NOT NULL,
@@ -50,11 +51,32 @@ CREATE TABLE "member_links" (
 	CONSTRAINT "member_links_pkey" PRIMARY KEY("group_id","member_id")
 );
 --> statement-breakpoint
+CREATE TABLE "member_reset_votes" (
+	"group_id" uuid NOT NULL,
+	"member_id" uuid NOT NULL,
+	"voter_member_id" uuid NOT NULL,
+	CONSTRAINT "member_reset_votes_pkey" PRIMARY KEY("group_id","member_id","voter_member_id")
+);
+--> statement-breakpoint
+CREATE TABLE "member_resets" (
+	"group_id" uuid NOT NULL,
+	"member_id" uuid NOT NULL,
+	"kind" text NOT NULL,
+	"needed" integer NOT NULL,
+	"started_on" date NOT NULL,
+	"due_at" timestamp with time zone,
+	CONSTRAINT "member_resets_pkey" PRIMARY KEY("group_id","member_id"),
+	CONSTRAINT "member_resets_kind" CHECK ("member_resets"."kind" in ('vote', 'timed')),
+	CONSTRAINT "member_resets_needed" CHECK ("member_resets"."needed" between 0 and 200)
+);
+--> statement-breakpoint
 ALTER TABLE "account_challenges" ADD CONSTRAINT "account_challenges_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account_passkeys" ADD CONSTRAINT "account_passkeys_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account_sessions" ADD CONSTRAINT "account_sessions_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "member_links" ADD CONSTRAINT "member_links_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "member_links" ADD CONSTRAINT "member_links_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "member_reset_votes" ADD CONSTRAINT "member_reset_votes_reset_fk" FOREIGN KEY ("group_id","member_id") REFERENCES "public"."member_resets"("group_id","member_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "member_resets" ADD CONSTRAINT "member_resets_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "account_challenges_expires_at_idx" ON "account_challenges" USING btree ("expires_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "account_challenges_pair_secret_key" ON "account_challenges" USING btree ("secret") WHERE "account_challenges"."kind" = 'pair';--> statement-breakpoint
 CREATE UNIQUE INDEX "account_passkeys_credential_id_key" ON "account_passkeys" USING btree ("credential_id");--> statement-breakpoint
@@ -62,4 +84,5 @@ CREATE INDEX "account_passkeys_account_id_idx" ON "account_passkeys" USING btree
 CREATE INDEX "account_sessions_account_id_id_idx" ON "account_sessions" USING btree ("account_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "accounts_recovery_hash_key" ON "accounts" USING btree ("recovery_hash");--> statement-breakpoint
 CREATE UNIQUE INDEX "member_links_group_account_key" ON "member_links" USING btree ("group_id","account_id");--> statement-breakpoint
-CREATE INDEX "member_links_account_id_idx" ON "member_links" USING btree ("account_id");
+CREATE INDEX "member_links_account_id_idx" ON "member_links" USING btree ("account_id");--> statement-breakpoint
+CREATE INDEX "member_resets_due_at_idx" ON "member_resets" USING btree ("due_at") WHERE "member_resets"."due_at" is not null;
