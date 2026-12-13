@@ -159,6 +159,8 @@ export function stripPage(page: OcrPage, strip: TallStrip): OcrPage {
 const fail = (kind: ScanFailure['kind']): PdfOutcome =>
   ({ kind: 'failed', failure: { kind } }) as PdfOutcome;
 
+const CANCELLED: PdfOutcome = { kind: 'cancelled' };
+
 /** Opens a receipt PDF and makes its parts. Never throws. */
 export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOutcome> {
   const { file, signal } = input;
@@ -166,71 +168,104 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
   let doc: PdfDocument | null = null;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (signal.aborted) return { kind: 'cancelled' };
-    try {
-      doc = await deps.open(bytes);
-    } catch (error) {
-      if (signal.aborted) return { kind: 'cancelled' };
-      return fail(
-        error instanceof PdfReadError && error.code === 'locked' ? 'pdf_locked' : 'pdf_damaged',
-      );
-    }
-    if (doc.pageCount > PDF_MAX_PAGES) return fail('pdf_too_many_pages');
-    if (doc.pageCount < 1) return fail('pdf_empty');
-    const pages: PdfPageData[] = [];
-    for (let i = 0; i < doc.pageCount; i += 1) {
-      pages.push(await doc.page(i));
-      if (signal.aborted) return { kind: 'cancelled' };
-    }
-    const count = pages.length;
-
-    if (paginatedImage(pages.map((p) => p.facts))) {
-      const picture = await doc.picture(0);
-      if (signal.aborted) return { kind: 'cancelled' };
-      if (picture !== null) {
-        const files = await stripFiles(
-          picture,
-          tallPictureStrips(picture, true, deps.stripAspect) ?? [{ y0: 0, y1: picture.height }],
-          deps,
-          'pdf-picture',
-        );
-        if (files !== null && files.length > 0) {
-          return {
-            kind: 'ok',
-            pieces: files.map((f) => ({ file: f, read: null, prepared: null })),
-            review: { kind: 'pdf', pages: count, pictured: [], image: true },
-          };
-        }
-      }
-      // No picture from the library: the pages are rendered and read one by one below.
-    }
-
-    const pieces: PdfPiece[] = [];
-    const pictured: number[] = [];
-    for (const [index, page] of pages.entries()) {
-      const kind = pdfPageKind(page.facts);
-      if (kind === 'empty') continue;
-      const scale = renderScale(page.viewport(1, page.rotate).width);
-      if (kind === 'picture') pictured.push(index + 1);
-      const made =
-        kind === 'text'
-          ? await textPieces(doc, index, page, scale, pieces.length, input.currency)
-          : await picturePieces(doc, index, page, scale, pieces.length);
-      if (signal.aborted) return { kind: 'cancelled' };
-      pieces.push(...made);
-      if (pieces.length >= PDF_MAX_STRIPS) break;
-    }
-    if (pieces.length === 0) return fail('pdf_empty');
-    return {
-      kind: 'ok',
-      pieces: pieces.slice(0, PDF_MAX_STRIPS),
-      review: { kind: 'pdf', pages: count, pictured, image: false },
-    };
+    if (signal.aborted) return CANCELLED;
+    const opened = await openDoc(bytes, deps, signal);
+    if ('kind' in opened) return opened;
+    doc = opened;
+    const pages = await loadPages(doc, signal);
+    if (!Array.isArray(pages)) return pages;
+    const image = paginatedImage(pages.map((p) => p.facts))
+      ? await imagePieces(doc, pages.length, deps, signal)
+      : null;
+    // No picture from the library: the pages are rendered and read one by one.
+    return image ?? (await pagePieces(doc, pages, input));
   } catch {
-    return signal.aborted ? { kind: 'cancelled' } : fail('pdf_damaged');
+    return signal.aborted ? CANCELLED : fail('pdf_damaged');
   } finally {
     await doc?.close().catch(() => undefined);
   }
+}
+
+/** Opens the document, or says why it cannot be read. */
+async function openDoc(
+  bytes: Uint8Array,
+  deps: PdfDeps,
+  signal: AbortSignal,
+): Promise<PdfDocument | PdfOutcome> {
+  try {
+    return await deps.open(bytes);
+  } catch (error) {
+    if (signal.aborted) return CANCELLED;
+    return fail(
+      error instanceof PdfReadError && error.code === 'locked' ? 'pdf_locked' : 'pdf_damaged',
+    );
+  }
+}
+
+/** Every page, after the page count is checked. */
+async function loadPages(
+  doc: PdfDocument,
+  signal: AbortSignal,
+): Promise<PdfPageData[] | PdfOutcome> {
+  if (doc.pageCount > PDF_MAX_PAGES) return fail('pdf_too_many_pages');
+  if (doc.pageCount < 1) return fail('pdf_empty');
+  const pages: PdfPageData[] = [];
+  for (let i = 0; i < doc.pageCount; i += 1) {
+    pages.push(await doc.page(i));
+    if (signal.aborted) return CANCELLED;
+  }
+  return pages;
+}
+
+/** One tall picture split over pages: its strips, or null when the library gives no picture. */
+async function imagePieces(
+  doc: PdfDocument,
+  count: number,
+  deps: PdfDeps,
+  signal: AbortSignal,
+): Promise<PdfOutcome | null> {
+  const picture = await doc.picture(0);
+  if (signal.aborted) return CANCELLED;
+  if (picture === null) return null;
+  const strips = tallPictureStrips(picture, true, deps.stripAspect) ?? [
+    { y0: 0, y1: picture.height },
+  ];
+  const files = await stripFiles(picture, strips, deps, 'pdf-picture');
+  if (files === null || files.length === 0) return null;
+  return {
+    kind: 'ok',
+    pieces: files.map((f) => ({ file: f, read: null, prepared: null })),
+    review: { kind: 'pdf', pages: count, pictured: [], image: true },
+  };
+}
+
+/** The pieces of each page: text pages read from the text layer, scanned pages left to read. */
+async function pagePieces(
+  doc: PdfDocument,
+  pages: readonly PdfPageData[],
+  input: ReadPdfInput,
+): Promise<PdfOutcome> {
+  const pieces: PdfPiece[] = [];
+  const pictured: number[] = [];
+  for (const [index, page] of pages.entries()) {
+    const kind = pdfPageKind(page.facts);
+    if (kind === 'empty') continue;
+    const scale = renderScale(page.viewport(1, page.rotate).width);
+    if (kind === 'picture') pictured.push(index + 1);
+    const made =
+      kind === 'text'
+        ? await textPieces(doc, index, page, scale, pieces.length, input.currency)
+        : await picturePieces(doc, index, page, scale, pieces.length);
+    if (input.signal.aborted) return CANCELLED;
+    pieces.push(...made);
+    if (pieces.length >= PDF_MAX_STRIPS) break;
+  }
+  if (pieces.length === 0) return fail('pdf_empty');
+  return {
+    kind: 'ok',
+    pieces: pieces.slice(0, PDF_MAX_STRIPS),
+    review: { kind: 'pdf', pages: pages.length, pictured, image: false },
+  };
 }
 
 /** The strips of a text page: rendered for the viewer, read from the text layer. */
