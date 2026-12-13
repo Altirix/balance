@@ -484,11 +484,6 @@
       "count": 1
     }
   },
-  "apps/web/src/sync/push.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/test/db.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 1
