@@ -66,44 +66,69 @@ function chunkName(bytes: Uint8Array, at: number): string {
   return name;
 }
 
+/** What a walk over the PNG chunks found so far. */
+interface PngWalk {
+  metadata: string[];
+  malformed: boolean;
+  width: number;
+  height: number;
+  idat: number;
+  first: boolean;
+}
+
+/** Reads one chunk that fits in the file. False when the walk must stop: a wrong first chunk. */
+function readPngChunk(
+  walk: PngWalk,
+  bytes: Uint8Array,
+  name: string,
+  data: number,
+  length: number,
+): boolean {
+  if (walk.first) {
+    if (name !== 'IHDR' || length !== 13) {
+      walk.malformed = true;
+      return false;
+    }
+    walk.width = u32be(bytes, data);
+    walk.height = u32be(bytes, data + 4);
+    walk.first = false;
+  } else if (name === 'IHDR') {
+    walk.malformed = true;
+  }
+  if (!PNG_ALLOWED_CHUNKS.has(name)) walk.metadata.push(`chunk ${name}`);
+  if (name === 'IDAT') walk.idat += 1;
+  return true;
+}
+
 function inspectPng(bytes: Uint8Array): ScanImageReport {
-  const metadata: string[] = [];
-  let malformed = false;
-  let width = 0;
-  let height = 0;
-  let idat = 0;
+  const walk: PngWalk = {
+    metadata: [],
+    malformed: false,
+    width: 0,
+    height: 0,
+    idat: 0,
+    first: true,
+  };
   let ended = false;
   let at = 8;
-  let first = true;
   while (at + 12 <= bytes.length) {
     const length = u32be(bytes, at);
     const name = chunkName(bytes, at + 4);
     const data = at + 8;
     if (length > 0x7fffffff || data + length + 4 > bytes.length) {
-      malformed = true;
+      walk.malformed = true;
       break;
     }
-    if (first) {
-      if (name !== 'IHDR' || length !== 13) {
-        malformed = true;
-        break;
-      }
-      width = u32be(bytes, data);
-      height = u32be(bytes, data + 4);
-      first = false;
-    } else if (name === 'IHDR') {
-      malformed = true;
-    }
-    if (!PNG_ALLOWED_CHUNKS.has(name)) metadata.push(`chunk ${name}`);
-    if (name === 'IDAT') idat += 1;
+    if (!readPngChunk(walk, bytes, name, data, length)) break;
     at = data + length + 4;
     if (name === 'IEND') {
       ended = true;
       break;
     }
   }
-  if (first || !ended || idat === 0) malformed = true;
-  else if (at < bytes.length) metadata.push('data after the IEND chunk');
+  if (walk.first || !ended || walk.idat === 0) walk.malformed = true;
+  else if (at < bytes.length) walk.metadata.push('data after the IEND chunk');
+  const { width, height, metadata, malformed } = walk;
   return { mime: 'image/png', width, height, metadata, malformed };
 }
 

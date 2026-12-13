@@ -30,6 +30,41 @@ function joinChunks(chunks: readonly Uint8Array[], total: number): Uint8Array {
 }
 
 /**
+ * Collects body chunks: into one array of the announced size while they fit, then in a chunk
+ * list when the body turns out longer.
+ */
+class BodyBuffer {
+  private fixed: Uint8Array | null;
+  private readonly chunks: Uint8Array[] = [];
+  total = 0;
+
+  constructor(expected: number | null) {
+    this.fixed = expected === null ? null : new Uint8Array(expected);
+  }
+
+  add(value: Uint8Array): void {
+    const at = this.total;
+    this.total += value.byteLength;
+    if (this.fixed !== null && this.total <= this.fixed.length) {
+      this.fixed.set(value, at);
+      return;
+    }
+    if (this.fixed !== null) {
+      // Longer than announced: keep what arrived and go on with the chunk list.
+      this.chunks.push(this.fixed.subarray(0, at));
+      this.fixed = null;
+    }
+    this.chunks.push(value);
+  }
+
+  bytes(): Uint8Array {
+    const { fixed, total } = this;
+    if (fixed === null) return joinChunks(this.chunks, total);
+    return total === fixed.length ? fixed : fixed.slice(0, total);
+  }
+}
+
+/**
  * Reads a request body up to `max` bytes, chunk by chunk. It stops and cancels the stream at the
  * first byte over the limit, so memory use is bounded by `max` plus one chunk, whatever the
  * `Content-Length` says or whether there is one. It also cancels the stream when `deadlineMs`
@@ -54,34 +89,18 @@ export async function readCapped(
     void reader.cancel().catch(() => undefined);
   }, deadlineMs);
   try {
-    let fixed: Uint8Array | null = expected === null ? null : new Uint8Array(expected);
-    const chunks: Uint8Array[] = [];
-    let total = 0;
+    const buffer = new BodyBuffer(expected);
     for (;;) {
       const { done, value } = await reader.read();
       if (timedOut) return { kind: 'timeout' };
       if (done) break;
-      const at = total;
-      total += value.byteLength;
-      if (total > max) {
+      if (buffer.total + value.byteLength > max) {
         await reader.cancel().catch(() => undefined);
         return { kind: 'too_large' };
       }
-      if (fixed !== null && total <= fixed.length) {
-        fixed.set(value, at);
-        continue;
-      }
-      if (fixed !== null) {
-        // Longer than announced: keep what arrived and go on with the chunk list.
-        chunks.push(fixed.subarray(0, at));
-        fixed = null;
-      }
-      chunks.push(value);
+      buffer.add(value);
     }
-    if (fixed !== null) {
-      return { kind: 'ok', bytes: total === fixed.length ? fixed : fixed.slice(0, total) };
-    }
-    return { kind: 'ok', bytes: joinChunks(chunks, total) };
+    return { kind: 'ok', bytes: buffer.bytes() };
   } finally {
     clearTimeout(timer);
   }
