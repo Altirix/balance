@@ -9,7 +9,7 @@ export interface FileFailure {
 }
 
 /** Thrown by a row reader to leave the row out with a row error. */
-export class RowStop extends Error {
+class RowStop extends Error {
   constructor(readonly issue: ImportIssue<RowIssueCode>) {
     super(issue.message);
   }
