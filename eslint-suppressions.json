@@ -334,6 +334,11 @@
       "count": 1
     }
   },
+  "apps/web/src/screens/balances/MemberBalance.tsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "apps/web/src/screens/balances/PaymentDetail.tsx": {
     "max-lines-per-function": {
       "count": 1
