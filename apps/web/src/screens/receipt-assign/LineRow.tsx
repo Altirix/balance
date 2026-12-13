@@ -102,26 +102,8 @@ export function LineRow(props: LineRowProps) {
             </span>
             {couponText !== null ? <span className="assign-line__note">{couponText}</span> : null}
           </span>
-          {line.taxCode !== null ? (
-            <span className="assign-line__tax" aria-hidden="true" title={taxText ?? undefined}>
-              {line.taxCode}
-              {line.rate !== null ? <span className="assign-line__rate"> {line.rate}%</span> : null}
-            </span>
-          ) : null}
-          <span className="assign-line__avatars" aria-hidden="true">
-            {assigned ? (
-              <>
-                {line.assignees.slice(0, 3).map((a) => (
-                  <Avatar key={a.memberId} letter={initialOf(a.name)} />
-                ))}
-                {line.assignees.length > 3 ? (
-                  <span className="assign-line__more">+{line.assignees.length - 3}</span>
-                ) : null}
-              </>
-            ) : (
-              <span className="assign-line__mark" title={s.noOne} />
-            )}
-          </span>
+          <TaxMark line={line} title={taxText} />
+          <LineAvatars line={line} />
           <span className="assign-line__price" aria-hidden="true">
             {price}
           </span>
@@ -187,5 +169,36 @@ export function LineRow(props: LineRowProps) {
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** The tax code and rate of a line, when the receipt printed one. */
+function TaxMark({ line, title }: { line: ReceiptLineView; title: string | null }) {
+  if (line.taxCode === null) return null;
+  return (
+    <span className="assign-line__tax" aria-hidden="true" title={title ?? undefined}>
+      {line.taxCode}
+      {line.rate !== null ? <span className="assign-line__rate"> {line.rate}%</span> : null}
+    </span>
+  );
+}
+
+/** Up to three avatars and "+N", or the empty mark of a line nobody has. */
+function LineAvatars({ line }: { line: ReceiptLineView }) {
+  return (
+    <span className="assign-line__avatars" aria-hidden="true">
+      {line.assignees.length > 0 ? (
+        <>
+          {line.assignees.slice(0, 3).map((a) => (
+            <Avatar key={a.memberId} letter={initialOf(a.name)} />
+          ))}
+          {line.assignees.length > 3 ? (
+            <span className="assign-line__more">+{line.assignees.length - 3}</span>
+          ) : null}
+        </>
+      ) : (
+        <span className="assign-line__mark" title={t.receipt.assign.noOne} />
+      )}
+    </span>
   );
 }
