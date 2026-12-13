@@ -236,16 +236,20 @@ export async function enterReceiptByHand(
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 }
 
-/** Opens a saved expense in the editor and opens its split editor, from Assign items or a tab. */
+/** From Assign items (after `enterReceiptByHand`), opens the expense editor and its split editor. */
 export async function openSplitOf(page: Page, title: string): Promise<void> {
-  const back = page.getByRole('link', { name: 'Back to expense' });
-  if (await back.isVisible()) {
-    await back.click();
-  } else {
+  await page.getByRole('link', { name: 'Back to expense' }).click();
+  const edit = page.getByRole('link', { name: 'Edit expense' });
+  // Back can land elsewhere while the new expense is still loading; then go by the list.
+  const shown = await edit.waitFor({ timeout: 5000 }).then(
+    () => true,
+    () => false,
+  );
+  if (!shown) {
     await openTab(page, 'Expenses');
     await expenseRow(page, title).click();
   }
-  await page.getByRole('link', { name: 'Edit expense' }).click();
+  await edit.click();
   await page.getByRole('button', { name: 'Edit split' }).click();
 }
 
