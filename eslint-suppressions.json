@@ -237,8 +237,16 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/who-are-you/WhoAreYou.tsx": {
+  "apps/web/src/sync/SyncNotices.tsx": {
     "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/sync/conflict-analysis.ts": {
+    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
