@@ -140,7 +140,7 @@ export interface ApiConfig {
 
 /** Where passkeys belong (D52). A passkey only works on the site it was made for. */
 export interface PasskeyConfig {
-  /** Origin the browser reports, such as `https://balance.example.org`. */
+  /** Origin the browser reports: scheme and host, no path. */
   origin: string;
   /** Relying party ID: the host name of the origin. */
   rpId: string;
@@ -160,7 +160,7 @@ function parsePasskeyConfig(
   try {
     url = new URL(raw);
   } catch {
-    issues.push('PASSKEY_ORIGIN must be an origin such as https://balance.example.org');
+    issues.push('PASSKEY_ORIGIN must be an origin: a scheme and a host, with no path');
     return null;
   }
   const secure =
