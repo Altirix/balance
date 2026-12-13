@@ -8,7 +8,7 @@
  * Every step is linear in the pixels (the small sorts are of 64 values).
  */
 
-import { otsu } from './paper';
+import { cellLevels, otsu } from './paper';
 
 /** A grey picture: one byte a pixel, rows top to bottom. */
 export interface GreyImage {
@@ -111,7 +111,12 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
   const cols = Math.floor(width / MAP_CELL);
   const rows = Math.floor(height / MAP_CELL);
   if (cols < 4 || rows < 4) return null;
-  const level = paperLevels(rgba, width, cols, rows);
+  const level = cellLevels(rgba, width, {
+    cols,
+    rows,
+    cell: MAP_CELL,
+    percentile: CELL_PERCENTILE,
+  });
   const threshold = otsu(level);
   const area = largestArea(level, threshold, cols, rows);
   if (area === null) return null;
@@ -128,31 +133,6 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
     x1: Math.min(width, (maxX + 1 + m) * MAP_CELL),
     y1: height,
   };
-}
-
-/** Each cell of the coarse map: the 80th percentile of the smallest channel of its pixels. */
-function paperLevels(
-  rgba: ArrayLike<number>,
-  width: number,
-  cols: number,
-  rows: number,
-): Float64Array {
-  const level = new Float64Array(cols * rows);
-  const sample: number[] = [];
-  for (let cy = 0; cy < rows; cy += 1) {
-    for (let cx = 0; cx < cols; cx += 1) {
-      sample.length = 0;
-      for (let y = cy * MAP_CELL; y < (cy + 1) * MAP_CELL; y += 2) {
-        for (let x = cx * MAP_CELL; x < (cx + 1) * MAP_CELL; x += 2) {
-          const i = (y * width + x) * 4;
-          sample.push(Math.min(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0));
-        }
-      }
-      sample.sort((a, b) => a - b);
-      level[cy * cols + cx] = sample[Math.floor(sample.length * CELL_PERCENTILE)] ?? 0;
-    }
-  }
-  return level;
 }
 
 /** The 4 neighbours of cell `k` in the map, -1 off the edge. */

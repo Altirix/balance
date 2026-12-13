@@ -166,45 +166,17 @@ export function findPaperEdges(
   const cols = Math.floor(width / cell);
   const rows = Math.floor(height / cell);
   if (cols < 4 || rows < MIN_EDGE_ROWS) return null;
-  const level = new Float64Array(cols * rows);
-  const sample: number[] = [];
-  for (let cy = 0; cy < rows; cy += 1) {
-    for (let cx = 0; cx < cols; cx += 1) {
-      sample.length = 0;
-      for (let y = cy * cell; y < (cy + 1) * cell; y += 2) {
-        for (let x = cx * cell; x < (cx + 1) * cell; x += 2) {
-          const i = (y * width + x) * 4;
-          sample.push(Math.min(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0));
-        }
-      }
-      sample.sort((a, b) => a - b);
-      level[cy * cols + cx] = sample[Math.floor(sample.length * EDGE_PERCENTILE)] ?? 0;
-    }
-  }
+  const level = cellLevels(rgba, width, { cols, rows, cell, percentile: EDGE_PERCENTILE });
   const threshold = otsu(level);
   const ys: number[] = [];
   const lefts: number[] = [];
   const rights: number[] = [];
   for (let cy = 0; cy < rows; cy += 1) {
-    let bestStart = -1;
-    let bestEnd = -1;
-    let start = -1;
-    let lastPaper = -1;
-    for (let cx = 0; cx <= cols; cx += 1) {
-      const paper = cx < cols && (level[cy * cols + cx] ?? 0) > threshold;
-      if (paper) {
-        if (start < 0 || cx - lastPaper > RUN_GAP_CELLS + 1) start = cx;
-        lastPaper = cx;
-        if (lastPaper - start > bestEnd - bestStart) {
-          bestStart = start;
-          bestEnd = lastPaper;
-        }
-      }
-    }
-    if (bestStart < 0 || bestEnd - bestStart + 1 < cols * MIN_RUN_SHARE) continue;
+    const run = longestRun((cx) => (level[cy * cols + cx] ?? 0) > threshold, cols);
+    if (run === null || run.end - run.start + 1 < cols * MIN_RUN_SHARE) continue;
     ys.push((cy + 0.5) * cell);
-    lefts.push(bestStart * cell);
-    rights.push((bestEnd + 1) * cell);
+    lefts.push(run.start * cell);
+    rights.push((run.end + 1) * cell);
   }
   if (ys.length < MIN_EDGE_ROWS) return null;
   const left = robustLine(ys, lefts, cell);
@@ -219,6 +191,61 @@ export function findPaperEdges(
   return { left, right, y0: Math.floor(y0), y1: Math.ceil(y1) };
 }
 
+/** A coarse map of square cells over a picture. */
+export interface CellGrid {
+  readonly cols: number;
+  readonly rows: number;
+  readonly cell: number;
+  /** The percentile of its samples that each cell gets. */
+  readonly percentile: number;
+}
+
+/**
+ * Each cell of a coarse map: the percentile of the smallest channel of its pixels (every second
+ * pixel on each axis). White paper is bright in all three channels, so this is the paper between
+ * the letters.
+ */
+export function cellLevels(rgba: ArrayLike<number>, width: number, grid: CellGrid): Float64Array {
+  const { cols, rows, cell, percentile } = grid;
+  const level = new Float64Array(cols * rows);
+  const sample: number[] = [];
+  for (let cy = 0; cy < rows; cy += 1) {
+    for (let cx = 0; cx < cols; cx += 1) {
+      sample.length = 0;
+      for (let y = cy * cell; y < (cy + 1) * cell; y += 2) {
+        for (let x = cx * cell; x < (cx + 1) * cell; x += 2) {
+          const i = (y * width + x) * 4;
+          sample.push(Math.min(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0));
+        }
+      }
+      sample.sort((a, b) => a - b);
+      level[cy * cols + cx] = sample[Math.floor(sample.length * percentile)] ?? 0;
+    }
+  }
+  return level;
+}
+
+/**
+ * The longest run of paper cells in a row of `cols`, with gaps of up to `RUN_GAP_CELLS` inside
+ * it; its first and last cell, or null when the row has no paper.
+ */
+function longestRun(
+  paper: (cx: number) => boolean,
+  cols: number,
+): { start: number; end: number } | null {
+  // A run counts once it is longer than one cell.
+  let best = { start: -1, end: -1 };
+  let start = -1;
+  let lastPaper = -1;
+  for (let cx = 0; cx < cols; cx += 1) {
+    if (!paper(cx)) continue;
+    if (start < 0 || cx - lastPaper > RUN_GAP_CELLS + 1) start = cx;
+    lastPaper = cx;
+    if (lastPaper - start > best.end - best.start) best = { start, end: lastPaper };
+  }
+  return best.start < 0 ? null : best;
+}
+
 /** Options of `balancedGrey`. */
 export interface BalancedGreyOptions {
   /** Remove ball pen strokes (blue). Default true. */
@@ -229,6 +256,18 @@ export interface BalancedGreyOptions {
 
 /** Default of `BalancedGreyOptions.inkBlue`. */
 const INK_BLUE = 0.05;
+
+/** The value of a histogram of `n` samples with `1 - BALANCE_PERCENTILE` of them above it. */
+function histogramTop(hist: Uint32Array, n: number): number {
+  const above = Math.floor(n * (1 - BALANCE_PERCENTILE));
+  let seen = 0;
+  let v = 255;
+  for (; v > 0; v -= 1) {
+    seen += hist[v] ?? 0;
+    if (seen > above) break;
+  }
+  return v;
+}
 
 /** The paper colour of each channel on a coarse grid (90th percentile of each cell). */
 function paperColour(
@@ -256,15 +295,7 @@ function paperColour(
           n += 1;
         }
       }
-      // The value with `1 - BALANCE_PERCENTILE` of the samples above it.
-      const above = Math.floor(n * (1 - BALANCE_PERCENTILE));
-      let seen = 0;
-      let v = 255;
-      for (; v > 0; v -= 1) {
-        seen += hist[v] ?? 0;
-        if (seen > above) break;
-      }
-      level[cy * cols + cx] = Math.max(1, n === 0 ? 255 : v);
+      level[cy * cols + cx] = Math.max(1, n === 0 ? 255 : histogramTop(hist, n));
     }
   }
   return { cols, rows, level };
@@ -366,27 +397,33 @@ function removePen(
       stack.push(k);
     }
   }
-  while (stack.length > 0) {
-    const k = stack.pop() as number;
-    const x = k % width;
-    const y = (k - x) / width;
-    for (let dy = -1; dy <= 1; dy += 1) {
-      const yy = y + dy;
-      if (yy < 0 || yy >= height) continue;
-      for (let dx = -1; dx <= 1; dx += 1) {
-        const xx = x + dx;
-        if (xx < 0 || xx >= width) continue;
-        const n = yy * width + xx;
-        if (mark[n] === 1) continue;
-        const v = data[n] ?? 255;
-        if ((blue[n] ?? 0) >= weak && v > PRINT_DARK && v < PAPER_LIGHT) {
-          mark[n] = 1;
-          stack.push(n);
-        }
-      }
+  const soft = (n: number): boolean => {
+    const v = data[n] ?? 255;
+    return (blue[n] ?? 0) >= weak && v > PRINT_DARK && v < PAPER_LIGHT;
+  };
+  while (stack.length > 0) markAround(stack.pop() as number, mark, soft, width, height, stack);
+  for (let k = 0; k < data.length; k += 1) if (mark[k] === 1) data[k] = 255;
+}
+
+/** Marks the unmarked neighbours of pixel `k` that pass `take`, and puts them on the stack. */
+function markAround(
+  k: number,
+  mark: Uint8Array,
+  take: (n: number) => boolean,
+  width: number,
+  height: number,
+  stack: number[],
+): void {
+  const x = k % width;
+  const y = (k - x) / width;
+  for (let yy = Math.max(0, y - 1); yy <= Math.min(height - 1, y + 1); yy += 1) {
+    for (let xx = Math.max(0, x - 1); xx <= Math.min(width - 1, x + 1); xx += 1) {
+      const n = yy * width + xx;
+      if (mark[n] === 1 || !take(n)) continue;
+      mark[n] = 1;
+      stack.push(n);
     }
   }
-  for (let k = 0; k < data.length; k += 1) if (mark[k] === 1) data[k] = 255;
 }
 
 /** Options of `rectifyPaper`. */
@@ -524,8 +561,33 @@ export function rectifyPaper(
  * (sharp rows of print and clean gaps) wins. Searches `-max..max` in `steps` steps.
  */
 export function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
+  const { xs, ys } = darkPixels(image, dark);
+  if (xs.length === 0) return 0;
+  let best = 0;
+  let bestScore = -1;
+  const sums = new Float64Array(image.height + 2 * Math.ceil(max * image.width) + 2);
+  const offset = Math.ceil(max * image.width) + 1;
+  for (let k = 0; k < steps; k += 1) {
+    const slope = steps === 1 ? 0 : -max + (2 * max * k) / (steps - 1);
+    sums.fill(0);
+    for (let i = 0; i < xs.length; i += 1) {
+      const row = Math.round((ys[i] ?? 0) - slope * (xs[i] ?? 0)) + offset;
+      sums[row] = (sums[row] ?? 0) + 1;
+    }
+    let score = 0;
+    for (const v of sums) score += v * v;
+    const tie = Math.abs(score - bestScore) <= 1e-9;
+    if (score > bestScore + 1e-9 || (tie && Math.abs(slope) < Math.abs(best))) {
+      bestScore = score;
+      best = slope;
+    }
+  }
+  return best;
+}
+
+/** The dark pixels of every second column, x from the middle. */
+function darkPixels(image: GreyImage, dark: number): { xs: number[]; ys: number[] } {
   const { width, height, data } = image;
-  // Dark pixels, every second column, for speed.
   const xs: number[] = [];
   const ys: number[] = [];
   for (let y = 0; y < height; y += 1) {
@@ -536,29 +598,7 @@ export function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128
       }
     }
   }
-  if (xs.length === 0) return 0;
-  let best = 0;
-  let bestScore = -1;
-  const sums = new Float64Array(height + 2 * Math.ceil(max * width) + 2);
-  const offset = Math.ceil(max * width) + 1;
-  for (let k = 0; k < steps; k += 1) {
-    const slope = steps === 1 ? 0 : -max + (2 * max * k) / (steps - 1);
-    sums.fill(0);
-    for (let i = 0; i < xs.length; i += 1) {
-      const row = Math.round((ys[i] ?? 0) - slope * (xs[i] ?? 0)) + offset;
-      sums[row] = (sums[row] ?? 0) + 1;
-    }
-    let score = 0;
-    for (const v of sums) score += v * v;
-    if (
-      score > bestScore + 1e-9 ||
-      (Math.abs(score - bestScore) <= 1e-9 && Math.abs(slope) < Math.abs(best))
-    ) {
-      bestScore = score;
-      best = slope;
-    }
-  }
-  return best;
+  return { xs, ys };
 }
 
 /** Moves each column up by `slope * (x - width / 2)` pixels (undoes a row slope). White fill. */
