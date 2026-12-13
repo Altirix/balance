@@ -7,7 +7,7 @@ import { presetRows } from '../../features/presets';
 import type { PastRuns, RecurringDraft, RecurringEvaluation } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { amountMessage, splitProblem, titleMessage } from '../expenses/messages';
+import { shownAmountMessage, splitProblem, titleMessage } from '../expenses/messages';
 import { Avatar, Notice } from '../expenses/fields';
 import { recurrenceIssueMessage } from './messages';
 
@@ -35,7 +35,7 @@ export function recurringErrors(
   attempted: boolean,
 ): RecurringErrors {
   return {
-    amount: amountErrorOf(draft, evaluation, attempted),
+    amount: shownAmountMessage(evaluation.amountError, draft.amount, attempted, draft.currency),
     title: attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null,
     anchor: evaluation.anchorError ? f.errors.date : null,
     day: evaluation.dayError !== null ? f.errors.day : null,
@@ -44,18 +44,6 @@ export function recurringErrors(
     split: splitErrorOf(draft, evaluation, attempted),
     rule: evaluation.ruleError !== null ? recurrenceIssueMessage(evaluation.ruleError) : null,
   };
-}
-
-/** An empty amount is only an error after a save; a bad one shows while typing. */
-function amountErrorOf(
-  draft: RecurringDraft,
-  evaluation: RecurringEvaluation,
-  attempted: boolean,
-): string | null {
-  const issue = evaluation.amountError;
-  if (issue === null) return null;
-  const shown = attempted || (draft.amount.trim() !== '' && issue.error !== 'empty');
-  return shown ? amountMessage(issue.error, issue.digits, draft.currency) : null;
 }
 
 function endErrorOf(error: RecurringEvaluation['endError']): string | null {
