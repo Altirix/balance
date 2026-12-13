@@ -4,6 +4,8 @@ import process from 'node:process';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+import sonarjs from 'eslint-plugin-sonarjs';
+import vitest from '@vitest/eslint-plugin';
 
 // Layering rules (docs/02-architecture.md section 2).
 // The allowed workspace dependency graph is also checked by tools/ci/test/layering.test.ts.
@@ -81,7 +83,15 @@ const LAYERING_PLUGIN = {
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', 'docs/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      'docs/**',
+      '.stryker-tmp/**',
+      'reports/**',
+      '.lighthouseci/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -251,6 +261,39 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+
+  // Code quality signals (docs/developer-guide.md, section 10). Hits that existed when a rule came
+  // in are listed in eslint-suppressions.json: new code must pass. Fixing an old hit shrinks the
+  // list (`pnpm lint:prune`). Never add to the list by hand.
+  {
+    files: ['{apps,packages,tools}/*/src/**/*.{ts,tsx}'],
+    plugins: { sonarjs },
+    rules: {
+      'sonarjs/cognitive-complexity': ['error', 15],
+      'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
+      'max-depth': ['error', 4],
+    },
+  },
+
+  // Tests that cannot fail: no assertion, an assertion behind a branch, a focused or skipped test.
+  {
+    files: ['{apps,packages,tools,tests}/*/test/**/*.{ts,tsx}'],
+    plugins: { vitest },
+    rules: {
+      'vitest/expect-expect': [
+        'error',
+        {
+          assertFunctionNames: ['expect', 'expect*', 'assert*', 'fc.assert', '*.expect*', 'push*'],
+        },
+      ],
+      'vitest/valid-expect': ['error', { maxArgs: 2 }],
+      'vitest/no-conditional-expect': 'error',
+      'vitest/no-identical-title': 'error',
+      'vitest/no-focused-tests': 'error',
+      'vitest/no-disabled-tests': 'error',
+      'vitest/valid-title': ['error', { allowArguments: true }],
     },
   },
 );

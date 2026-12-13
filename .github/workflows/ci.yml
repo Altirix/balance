@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+  # The release workflow runs this whole file first (.github/workflows/release.yml).
+  workflow_call:
 
 permissions:
   contents: read
@@ -38,6 +40,13 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Unused files and dependencies fail; unused exports are listed as warnings.
+      - name: Dead code
+        run: pnpm knip
+
+      - name: Duplication
+        run: pnpm duplication
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -51,11 +60,35 @@ jobs:
             exit 1
           fi
 
-      - name: Unit tests
-        run: pnpm test
+      # A test that passes only on a retry is listed in the step summary as flaky.
+      - name: Unit tests with coverage
+        run: pnpm test:coverage --retry 2
+
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            pnpm --filter @balance/tools-ci exec tsx src/coverage-summary.ts "$GITHUB_WORKSPACE/coverage/coverage-summary.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload coverage and flaky test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: |
+            coverage/lcov.info
+            coverage/coverage-summary.json
+            coverage/coverage-final.json
+            test-results/flaky.json
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Build web app
         run: pnpm --filter @balance/web build
+
+      - name: Bundle size
+        run: pnpm --filter @balance/web size
 
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"

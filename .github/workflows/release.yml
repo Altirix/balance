@@ -1,0 +1,170 @@
+name: Release
+
+# Run by hand: Actions, Release, Run workflow. It runs every CI check, then the slow checks that
+# are too long for each pull request (mutation testing of the money logic, Lighthouse), builds the
+# three images, and opens a draft GitHub release. Publishing the draft creates the tag.
+# Steps and what to do when a check fails: docs/developer-guide.md, section 11.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, such as 0.2.0 or 0.2.0-rc.1 (no leading v)'
+        required: true
+        type: string
+      checks_only:
+        description: 'Run the checks only, with no draft release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - name: Check the version and that it is new
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$'; then
+            echo "Version '$VERSION' is not like 0.2.0 or 0.2.0-rc.1." >&2
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" > /dev/null 2>&1; then
+            echo "Tag $VERSION already exists." >&2
+            exit 1
+          fi
+          case "$VERSION" in *-*) echo prerelease=true ;; *) echo prerelease=false ;; esac >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  # Mutation testing of the money logic in packages/core (stryker.config.mjs). One job a shard,
+  # in parallel. The incremental file is cached, so a release after a small change only tests the
+  # mutants of the changed code and tests.
+  mutation:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [split-balance, fx-payment-budget, recurrence-suggest, projection]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Restore the incremental results
+        uses: actions/cache@v6
+        with:
+          path: reports/stryker-incremental-${{ matrix.shard }}.json
+          key: stryker-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: stryker-${{ matrix.shard }}-
+
+      - name: Mutation testing
+        run: pnpm mutation
+        env:
+          STRYKER_SHARD: ${{ matrix.shard }}
+
+      - name: Upload the mutation report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-${{ matrix.shard }}
+          path: reports/mutation
+          retention-days: 30
+
+  lighthouse:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web app
+        run: pnpm --filter @balance/web build
+
+      # Budgets in lighthouserc.json.
+      - name: Lighthouse
+        run: pnpm lighthouse
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Upload the Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse
+          path: reports/lighthouse
+          retention-days: 30
+
+  # The images of deploy/compose.yaml build from this commit. Nothing is pushed.
+  images:
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [api, worker, web]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build balance-${{ matrix.target }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: ${{ matrix.target }}
+          push: false
+          tags: balance-${{ matrix.target }}:${{ inputs.version }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  draft:
+    needs: [version, ci, mutation, lighthouse, images]
+    if: ${{ !inputs.checks_only }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Open a draft release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$VERSION" \
+            -f target_commitish="$GITHUB_SHA" \
+            -f name="$VERSION" \
+            -F draft=true \
+            -F prerelease="$PRERELEASE" \
+            -F generate_release_notes=true \
+            --jq '"Draft release: " + .html_url' >> "$GITHUB_STEP_SUMMARY"

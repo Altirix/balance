@@ -8,6 +8,7 @@
     "screenshots": "playwright test -c screenshots/playwright.config.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@balance/api": "workspace:*",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "1.65.2",
