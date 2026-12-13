@@ -299,7 +299,7 @@ The balances and the suggested transfers update at once. A part payment leaves a
 
 A member can save payment details: Monzo, Revolut, PayPal, Venmo, an IBAN, or other bank details.
 
-1. On a suggested transfer, tap the Pay button. It shows the name, for example **"Pay Ana"**.
+1. On **Balances**, tap the person you pay, for example Ana. Tap **"Pay Ana"**, which shows the amount.
 2. Tap **"Pay with"** a provider, for example **"Pay with PayPal"**. Your payment app opens with the amount filled in. For an IBAN, tap **"Copy IBAN"**.
 3. Pay in your payment app, then come back.
 4. Tap **"Mark as paid"**, then **"Yes, mark as paid"**.

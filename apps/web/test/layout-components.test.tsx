@@ -12,22 +12,20 @@ describe('TransferList', () => {
   ];
   const names: Record<string, string> = { a: 'Marta', b: 'Tiago', c: 'Jonas' };
 
-  it('puts the Pay button inside the card of the transfer it belongs to', () => {
+  it('makes each card one link to Settle up, with no Pay button (D47)', () => {
     render(
       <MemoryRouter>
-        <TransferList
-          transfers={transfers}
-          currency="EUR"
-          nameOf={(id) => names[id] ?? id}
-          canPay={(x) => x.from === 'a'}
-        />
+        <TransferList transfers={transfers} currency="EUR" nameOf={(id) => names[id] ?? id} />
       </MemoryRouter>,
     );
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(2);
-    expect(within(items[0] as HTMLElement).getByRole('link', { name: 'Pay Tiago' })).toBeTruthy();
-    expect(within(items[1] as HTMLElement).queryByRole('link', { name: /^Pay / })).toBeNull();
-    for (const item of items) expect(item.className).toBe('transfer-item');
+    for (const item of items) {
+      expect(item.className).toBe('transfer-item');
+      const links = within(item).getAllByRole('link');
+      expect(links).toHaveLength(1);
+      expect(links[0]?.getAttribute('href')).toMatch(/^\/group\/settle\?from=/);
+    }
   });
 });
 

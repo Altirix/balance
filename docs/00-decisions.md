@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D46, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D47, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -148,6 +148,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D44 | Add expense, Edit expense and Settle up open as full-screen sheets. The bottom navigation hides there. The main action is pinned in a footer at the bottom edge, with a one-line summary above it. | A form is one task. Hiding the tabs gives it the room, and the summary shows what Save does before the tap. | `SHEET_PATHS` in `AppShell.tsx` lists the sheet routes. Back in the app bar leaves a sheet. The summary is plain text, so screen readers read it before the button. |
 | D45 | The Summaries tab shows spending by day as a calendar heat grid, Monday first. Five steps of the accent run from no spending to the busiest day. | It shows at a glance which days cost the most, such as on a trip. | Each day is a button whose name reads the date, the amount, and the count, so the grid needs no extra table. A line under the grid reads the chosen day. Each day number has its own ink colour that passes 4.5:1 on its cell. A long range shows its last 14 weeks. |
 | D46 | Each member has a screen: their balance in the group, Pay when you owe them, the suggested transfers that involve them, and the expenses you share. Each shared expense shows what it moved between the two of you. | A member wants to know why they owe someone, not only how much. | An expense moves your share of what they paid, less their share of what you paid, in the group currency at the expense's own rate. A note says that transfers are worked out for the whole group, so they can differ. |
+| D47 | A whole row is one tap target, with a chevron. A balance row opens the member screen, an expense row opens the expense, and a transfer card opens Settle up. Rows have no separate Pay or Edit buttons. | One big target is easier to hit than a small button inside a row. Every row behaves the same. | Pay moves to the payee's member screen (D46). Edit stays on the expense screen. |
 
 ## 4. Stack
 

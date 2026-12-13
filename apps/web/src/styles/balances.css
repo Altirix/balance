@@ -87,9 +87,12 @@
   counter-reset: balance-row;
 }
 
+/* The whole row is a link to the member screen (D46, D47), with a chevron at the end. */
 .balance-row {
   display: grid;
-  grid-template-columns: 20px 28px minmax(7rem, 1fr) minmax(0, 22%) auto;
+  grid-template-columns: 20px 28px minmax(7rem, 1fr) minmax(0, 22%) auto 18px;
+  color: var(--color-text);
+  text-decoration: none;
   align-items: center;
   gap: var(--space-3);
   min-height: 54px;
@@ -152,7 +155,7 @@
 
 @container (max-width: 28rem) {
   .balance-row {
-    grid-template-columns: 20px 28px minmax(7rem, 1fr) auto;
+    grid-template-columns: 20px 28px minmax(7rem, 1fr) auto 18px;
   }
 
   .balance-row__bar {
@@ -541,8 +544,7 @@
   color: var(--color-error);
 }
 
-.row-chevron {
-  width: 18px;
-  height: 18px;
-  color: var(--color-text-muted);
+.balance-row:hover .balance-row__name,
+.shared-row:hover .shared-row__title {
+  text-decoration: underline;
 }

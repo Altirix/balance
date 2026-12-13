@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
-import { CloseIcon } from '../../components/icons';
+import { ChevronRightIcon, CloseIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -401,6 +401,7 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
             : s.yourShare(formatAmount(row.yourShare, row.currency))}
         </span>
       </span>
+      <ChevronRightIcon className="icon row-chevron expense-row__chevron" />
     </Link>
   );
 }

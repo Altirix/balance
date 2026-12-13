@@ -187,10 +187,6 @@ function Populated({ view, scope }: { view: BalanceView; scope: ActionScope }) {
         transfers={view.transfers}
         currency={view.currency}
         nameOf={view.nameOf}
-        canPay={(x) =>
-          x.from === scope.memberId &&
-          (scope.state.members[x.to]?.data.payment_handles.length ?? 0) > 0
-        }
         {...(big ? { visible: mine.length > 0 ? mine.length : 3 } : {})}
       />
       {view.method === 'greedy' ? (

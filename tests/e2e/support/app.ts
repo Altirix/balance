@@ -234,6 +234,15 @@ export async function readBalances(page: Page): Promise<Record<string, number>> 
   return result;
 }
 
+/** Opens the member screen (D46) from the member's balance row on the Balances tab. */
+export async function openMember(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('region', { name: /^Balances in / })
+    .getByRole('link', { name: new RegExp(`\\b${name}\\b`) })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
 /** Waits until the Balances tab shows exactly these balances (minor units). */
 export async function expectBalances(page: Page, expected: Record<string, number>): Promise<void> {
   await expect.poll(() => readBalances(page), { message: 'balances' }).toEqual(expected);

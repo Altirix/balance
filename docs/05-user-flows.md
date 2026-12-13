@@ -95,7 +95,7 @@ When the operator offers the public demo group (`DEMO_GROUP=on`, D36), `GET /v1/
 | 1 | Sync pill | Shows connection state (section 5). |
 | 2 | Your balance | Shows what you owe or are owed. |
 | 3 | Share link | Opens the share sheet with the group link. |
-| 4 | Balance rows | Show each member balance with a bar. |
+| 4 | Balance rows | Show each member balance with a bar. The whole row opens the member screen. |
 | 5 | Suggested transfers | Show the fewest payments (F02). Tap to open Settle up. |
 | 6 | Settle up | Opens the Settle up screen. |
 | 7 | Add expense button | Opens the Add expense form. |
@@ -267,10 +267,10 @@ The app has three screens for this flow. The table shows which does what.
 | Screen | Route | When | What it does |
 |---|---|---|---|
 | Settle up | `/group/settle` | "Settle up" button, or tap a transfer card | Amount, currency, rate, and "Mark as paid". No payment app. |
-| Pay | `/group/pay` | "Pay" button on a transfer card | Payment app links with the amount, copy buttons, then "Mark as paid?". |
+| Pay | `/group/pay` | "Pay" button on the member screen | Payment app links with the amount, copy buttons, then "Mark as paid?". |
 | Member | `/group/member/:memberId` | A link to the member | The member's balance in the group, "Pay Ana £25.00" when you pay them, the transfers that involve them, and the expenses you share (D46). |
 
-The "Pay" button shows when this member is the payer and the payee has saved payment details. Members save them under More, Members, the member, Payment details. On the Pay screen the amount to send is editable, and the links follow it. The prompt "Mark as paid?" opens when the member returns after tapping a link. It also opens when the member taps "Mark as paid". Its amount is editable. A partial payment keeps the rest as a smaller transfer. Foreign currency and the over-payment check use the same rules as Settle up.
+Each row and card is one tap target with a chevron, with no separate Pay or Edit buttons (D47). The "Pay" button is on the payee's member screen. It shows when this member pays them in a suggested transfer and they have saved payment details. Members save them under More, Members, the member, Payment details. On the Pay screen the amount to send is editable, and the links follow it. The prompt "Mark as paid?" opens when the member returns after tapping a link. It also opens when the member taps "Mark as paid". Its amount is editable. A partial payment keeps the rest as a smaller transfer. Foreign currency and the over-payment check use the same rules as Settle up.
 
 The member screen lists each expense that moved money between you and the member. Its amount is what the expense moved: your share of what they paid, less their share of what you paid. A note says that transfers are worked out for the whole group, so they can differ.
 
