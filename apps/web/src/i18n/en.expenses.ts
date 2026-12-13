@@ -93,12 +93,14 @@ export const expenses = {
     empty: 'No expenses yet.',
     emptyAction: 'Add the first expense',
     add: 'Add expense',
-    paidBy: (names: string) => `Paid by ${names}`,
     /** Two or more payers, the one who paid most first: "Ana and Ben paid", "Ana and 2 others paid". */
     severalPaid: (names: readonly string[]) => `${namesPhrase(names)} paid`,
-    yourShare: (amount: string) => `Your share ${amount}`,
-    notInSplit: 'Not in this split',
-    openLabel: (title: string, amount: string, date: string) => `${title}, ${amount}, ${date}`,
+    /** The row's second line (board Expenses): "Marta paid · your share €9.50". */
+    rowShare: (amount: string) => `your share ${amount}`,
+    rowNotInSplit: 'not in this split',
+    /** The link name: title, amount, who paid, date. */
+    rowLabel: (title: string, amount: string, paid: string, date: string) =>
+      `${title}, ${amount}, ${paid}, ${date}`,
     search: 'Search expenses',
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),

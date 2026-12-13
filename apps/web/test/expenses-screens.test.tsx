@@ -401,8 +401,7 @@ describe('expenses list', () => {
     await seedExpense(g, 'Groceries');
     const row = await screen.findByRole('link', { name: /^Groceries, £48.00/ });
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
-    expect(row).toHaveTextContent(e.list.paidBy('Ben'));
-    expect(row).toHaveTextContent(e.list.yourShare('£16.00'));
+    expect(row).toHaveTextContent(`${e.list.severalPaid(['Ben'])} · ${e.list.rowShare('£16.00')}`);
     // A waiting row has a mark and a name; one banner says it in words.
     expect(row).toHaveAccessibleName(new RegExp(e.common.pendingBadge));
     expect(screen.getByText(e.list.waiting(1))).toBeVisible();
@@ -531,7 +530,8 @@ describe('category picker', () => {
     await seedExpense(g, 'Groceries');
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Groceries, £48.00/ });
-    expect(row).toHaveTextContent('📦 Other');
+    // The list shows the category as its tile (gap 53); the name is on the detail screen.
+    expect(row.querySelector('.cat-tile[data-tone]')).not.toBeNull();
     await userEvent.click(row);
     expect(await screen.findByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
     expect(screen.getByText('Other', { selector: 'dd' })).toHaveTextContent('📦 Other');

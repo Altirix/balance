@@ -43,6 +43,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     amount: 1000,
     currency: 'GBP',
     baseAmount: 1000,
+    tile: { tone: 'green', icon: { kind: 'line', key: 'tag' } },
     baseCurrency: 'GBP',
     provisional: false,
     refund: false,
@@ -210,7 +211,7 @@ describe('expenses list screen', () => {
     // One day head per day, and no date repeated on the rows.
     expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
     const meta = document.querySelector('.expense-row__meta')?.textContent ?? '';
-    expect(meta).not.toMatch(/\d/);
+    expect(meta).not.toMatch(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\d{4}-\d{2}/);
   });
 
   it('marks skipped days with a gap line, except while searching', async () => {

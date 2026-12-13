@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
-import { ChevronRightIcon, PlusIcon } from '../../components/icons';
+import { PlusIcon } from '../../components/icons';
+import { CategoryTile } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
 import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
@@ -38,9 +39,19 @@ import {
 } from './list-model';
 
 /** "Paid by Ben" for one payer, "Ana and Ben paid" for several. */
+/** "Marta paid", "Marta and Ines paid" (board Expenses). */
 function paidText(names: readonly string[]): string {
+  return t.expenses.list.severalPaid(names);
+}
+
+/** The row's second line: who paid, then your share (board Expenses). */
+function rowMeta(row: ExpenseRow): string {
   const s = t.expenses.list;
-  return names.length === 1 ? s.paidBy(names[0] ?? '') : s.severalPaid(names);
+  const share =
+    row.yourShare === null
+      ? s.rowNotInSplit
+      : s.rowShare(formatAmount(row.yourShare, row.currency));
+  return `${paidText(row.payerNames)} · ${share}`;
 }
 
 /** Expenses tab: newest first by month, then by day, with search, and filters once the list is long. */
@@ -227,17 +238,15 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
       to={row.openReceipt ? assignPath(row.id) : `/expenses/${row.id}`}
       aria-label={label}
     >
+      <CategoryTile visual={row.tile} />
       <span className="expense-row__main" aria-hidden="true">
         <span className="expense-row__head">
           <span className="expense-row__title">{row.title}</span>
           <RowBadges row={row} />
         </span>
-        <span className="expense-row__meta">
-          {row.category.icon} {row.category.label} · {paidText(row.payerNames)}
-        </span>
+        <span className="expense-row__meta">{rowMeta(row)}</span>
       </span>
       <RowMoney row={row} />
-      <ChevronRightIcon className="icon row-chevron expense-row__chevron" />
     </Link>
   );
 }
@@ -245,7 +254,7 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
 /** The link's label: the title, amount and date, then each badge in words. */
 function rowLabel(row: ExpenseRow, both: string, date: string): string {
   return [
-    t.expenses.list.openLabel(row.title, both, date),
+    t.expenses.list.rowLabel(row.title, both, paidText(row.payerNames), date),
     row.openReceipt ? t.receipt.openBadge : null,
     row.refunded === 'full' ? t.refunds.tagFull : null,
     row.refunded === 'partial' ? t.refunds.tagPartial : null,
@@ -276,9 +285,8 @@ function RowBadges({ row }: { row: ExpenseRow }) {
   );
 }
 
-/** The amount, the group currency amount when foreign, and your share. */
+/** The amount, and the group currency amount when foreign. */
 function RowMoney({ row }: { row: ExpenseRow }) {
-  const s = t.expenses.list;
   return (
     <span className="expense-row__money" aria-hidden="true">
       <span className="expense-row__amount">{formatAmount(row.amount, row.currency)}</span>
@@ -289,11 +297,6 @@ function RowMoney({ row }: { row: ExpenseRow }) {
           })}
         </span>
       ) : null}
-      <span className="expense-row__share">
-        {row.yourShare === null
-          ? s.notInSplit
-          : s.yourShare(formatAmount(row.yourShare, row.currency))}
-      </span>
     </span>
   );
 }

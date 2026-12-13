@@ -535,15 +535,10 @@ a.expense-row:hover {
   min-width: 0;
 }
 
-/* The chevron (D47) sits close to the money, at the end of the row. */
-.expense-row__chevron {
-  margin-left: calc(var(--space-3) * -1 + var(--space-1));
-}
-
 /* The text takes the room it has. When the money no longer fits beside it (large text), the
    money wraps under the title instead of pushing sideways. */
 .expense-row__main {
-  flex: 1 1 14rem;
+  flex: 1 1 9rem;
 }
 
 .expense-row__money {
@@ -563,28 +558,23 @@ a.expense-row:hover {
 
 .expense-row__title {
   min-width: 0;
-  font-weight: 500;
-  overflow-wrap: break-word;
-}
-
-.expense-row__meta {
   overflow: hidden;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.expense-row__meta,
-.expense-row__share {
+.expense-row__meta {
+  overflow: hidden;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.expense-row__share {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .expense-row__amount {
+  font-family: var(--font-mono);
   font-weight: 700;
 }
 
