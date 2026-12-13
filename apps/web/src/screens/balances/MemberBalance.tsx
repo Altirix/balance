@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ChevronRightIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { memberTones } from '../../group/local';
 import { PageHeader } from '../../components/PageHeader';
@@ -13,6 +12,7 @@ import { buildBalanceView } from '../../features/settlements/view';
 import { formatShortDate } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
+import { MemberTransfers } from './MemberTransfers';
 import { TransferList } from './TransferList';
 import '../../styles/balances.css';
 
@@ -57,6 +57,7 @@ export function MemberBalance() {
       today={todayOf(state)}
       canPay={canPay}
       tone={memberTones(state).get(member.memberId) ?? 0}
+      meId={memberId}
       nameOf={(id) => state.members[id]?.data.name ?? id}
     />
   );
@@ -77,14 +78,14 @@ interface MemberBodyProps {
   canPay: boolean;
   /** Avatar tone: the member's place in join order. */
   tone: number;
+  /** The viewer's member id. */
+  meId: string;
   nameOf: (id: string) => string;
 }
 
-function MemberBody({ member, currency, today, canPay, tone, nameOf }: MemberBodyProps) {
+function MemberBody({ member, currency, today, canPay, tone, meId, nameOf }: MemberBodyProps) {
   const m = t.member;
-  const location = useLocation();
   const state = stateText(member);
-  const pay = member.myTransfer;
   return (
     <section aria-labelledby="screen-title" className="balances member-balance">
       <PageHeader title={member.name} backTo="/group" backLabel={m.back} />
@@ -101,19 +102,7 @@ function MemberBody({ member, currency, today, canPay, tone, nameOf }: MemberBod
         </p>
       </div>
 
-      {pay !== null && canPay ? (
-        <Link
-          className="button button--block"
-          to={`/group/pay?${new URLSearchParams({ from: pay.from, to: pay.to }).toString()}`}
-          state={originState(location)}
-        >
-          {m.pay(member.name, formatAmount(pay.amount, currency))}
-        </Link>
-      ) : null}
-
-      {onlyMine(member) && pay !== null ? (
-        <MyTransferCard member={member} amount={formatAmount(pay.amount, currency)} />
-      ) : (
+      {member.isMe ? (
         <section aria-labelledby="member-transfers" className="balances__section">
           <h2 id="member-transfers">{m.transfersTitle}</h2>
           {member.transfers.length === 0 ? (
@@ -122,44 +111,18 @@ function MemberBody({ member, currency, today, canPay, tone, nameOf }: MemberBod
             <TransferList transfers={member.transfers} currency={currency} nameOf={nameOf} />
           )}
         </section>
+      ) : member.transfers.length === 0 ? null : (
+        <MemberTransfers
+          member={member}
+          meId={meId}
+          currency={currency}
+          canPay={canPay}
+          nameOf={nameOf}
+        />
       )}
 
       {member.isMe ? null : <SharedSection member={member} currency={currency} today={today} />}
     </section>
-  );
-}
-
-/** True when the only transfer with the member is yours to them (board Person). */
-function onlyMine(member: MemberView): boolean {
-  return member.transfers.length === 1 && member.myTransfer !== null;
-}
-
-/**
- * Board Person: the one transfer, yours to them, as a card that opens Settle up with it filled
- * in. Several transfers, or ones that are not yours, keep the list until board PersonSeveral is
- * approved.
- */
-function MyTransferCard({ member, amount }: { member: MemberView; amount: string }) {
-  const m = t.member;
-  const pay = member.myTransfer;
-  if (pay === null) return null;
-  const query = new URLSearchParams({ from: pay.from, to: pay.to });
-  return (
-    <Link
-      className="member-transfer"
-      to={`/group/settle?${query.toString()}`}
-      aria-label={m.pay(member.name, amount)}
-    >
-      <span className="member-transfer__text" aria-hidden="true">
-        <span className="member-transfer__title">{m.transfersTitle}</span>
-        <span className="member-transfer__line">
-          {m.youPay(member.name)} <b>{amount}</b>
-        </span>
-      </span>
-      <span className="member-transfer__go" aria-hidden="true">
-        <ChevronRightIcon />
-      </span>
-    </Link>
   );
 }
 

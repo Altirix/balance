@@ -883,3 +883,23 @@ a.shared-row:hover {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
+
+/* Board PersonPaysYou: "Got it? Record the payment." under the line. */
+.member-transfer__hint {
+  margin-top: -2px;
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+}
+
+/* They pay you: a quiet round button with a tick, as on the Balances card. */
+.member-transfer__go[data-kind='receive'] {
+  border: 1px solid var(--color-chip-border);
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+}
+
+/* Board PersonSeveral: the Balances transfers card, under the member's head. */
+.your-transfers.member-transfers {
+  margin-top: 20px;
+}

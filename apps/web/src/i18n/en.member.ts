@@ -14,6 +14,15 @@ export const member = {
   transfersTitle: 'In the fewest transfers',
   /** The transfer card (board Person): "You pay Ines €188.01", the amount in bold. */
   youPay: (name: string) => `You pay ${name}`,
+  /** Board PersonPaysYou: "Jonas pays you €40.00", then a hint to record it. */
+  paysYou: (name: string) => `${name} pays you`,
+  paysYouLabel: (name: string, amount: string) => `${name} pays you ${amount}, record it`,
+  recordHint: 'Got it? Record the payment.',
+  /** Board PersonSeveral: "Transfers with Tiago · 2", the others' lines muted. */
+  transfersWith: (name: string) => `Transfers with ${name}`,
+  transfersWithCount: (name: string, n: number) => `Transfers with ${name} · ${n}`,
+  notYours: (from: string, to: string, amount: string) =>
+    `${from} → ${to} ${amount} · not yours to pay`,
   noTransfers: 'No transfers to make.',
   sharedTitle: (name: string, n: number) => `Shared with ${name} · ${n}`,
   noShared: (name: string) => `No expenses moved money between you and ${name}.`,

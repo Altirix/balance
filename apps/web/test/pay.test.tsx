@@ -206,11 +206,12 @@ describe('Pay on the member screen (D47)', () => {
     expect(button).toHaveAttribute('href', expect.stringMatching(/^\/group\/pay\?from=.+&to=.+/));
   });
 
-  it('is hidden when the payee has no details', async () => {
+  it('opens Settle up instead when the payee has no details (gap 70)', async () => {
     const seeded = await seedBalancesGroup(flat(null));
     renderAt(`/group/member/${seeded.ids.Ana}`);
     await screen.findByRole('heading', { level: 1, name: 'Ana' });
-    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /^Pay Ana / });
+    expect(link.getAttribute('href')).toMatch(/^\/group\/settle\?/);
   });
 
   it('is hidden for a member who is not the payer', async () => {

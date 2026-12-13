@@ -282,8 +282,7 @@
       "id": "member",
       "route": "/group/member/:memberId",
       "boards": {
-        "light": "Person",
-        "dark": "PersonDark"
+        "light": "PersonSeveral"
       },
       "elements": [
         {
@@ -292,13 +291,22 @@
         },
         {
           "role": "region",
-          "name": "In the fewest transfers"
+          "name": "/^Transfers with /"
+        },
+        {
+          "role": "link",
+          "name": "/^Pay /"
+        },
+        {
+          "role": "link",
+          "name": "/· not yours to pay$/"
         },
         {
           "role": "region",
           "name": "/^Shared with /"
         }
-      ]
+      ],
+      "state": "two transfers with the member, one of them yours"
     },
     {
       "id": "assign-items",

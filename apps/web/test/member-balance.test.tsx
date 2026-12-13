@@ -87,11 +87,13 @@ describe('member screen', () => {
     expect(screen.getByText(m.note)).toBeInTheDocument();
   });
 
-  it('has no Pay when the member saved no payment details', async () => {
+  it('opens Settle up, not Pay, when the member saved no payment details (gap 70)', async () => {
     const seeded = await seedBalancesGroup({ ...GROUP, handles: {} });
     renderAt(`/group/member/${seeded.ids.Ana}`);
     await screen.findByRole('heading', { level: 1, name: 'Ana' });
-    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
+    for (const link of screen.queryAllByRole('link', { name: /^Pay / })) {
+      expect(link.getAttribute('href')).toMatch(/^\/group\/settle\?/);
+    }
   });
 
   it('says so for an unknown member', async () => {
