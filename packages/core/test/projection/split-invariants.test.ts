@@ -43,3 +43,26 @@ describe('validateSplitInvariants I15 ranges', () => {
     ]);
   });
 });
+
+function exact(amounts: readonly number[]): Split {
+  return {
+    method: 'exact',
+    inputs: { participants: amounts.map((amount, i) => ({ member_id: `m${i}`, amount })) },
+  } as unknown as Split;
+}
+
+describe('validateSplitInvariants I04 exact sum', () => {
+  it('accepts exact inputs that sum to the amount', () => {
+    expect(validateSplitInvariants(exact([300, 700]), 1000)).toEqual([]);
+  });
+
+  it('rejects exact inputs that do not sum to the amount, and names both', () => {
+    expect(validateSplitInvariants(exact([300, 600]), 1000)).toEqual([
+      { invariant: 'I04', message: 'exact inputs sum to 900, not 1000' },
+    ]);
+  });
+
+  it('does not check the sum without an amount', () => {
+    expect(validateSplitInvariants(exact([300, 600]))).toEqual([]);
+  });
+});

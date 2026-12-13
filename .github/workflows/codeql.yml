@@ -1,0 +1,40 @@
+name: CodeQL
+
+# Security scanning of the TypeScript and JavaScript code (docs/developer-guide.md, 10.5).
+# Findings show under Security > Code scanning and on the pull request. GitHub-hosted runners
+# only: this is pull request work, and the repository is public.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    # Weekly, for new queries on code that has not changed: Monday 05:23 UTC.
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript

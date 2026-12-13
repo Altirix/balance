@@ -8,7 +8,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "audit:requests": "tsx src/cli.ts",
-    "icons": "tsx src/make-icons.ts"
+    "icons": "tsx src/make-icons.ts",
+    "diff-coverage": "tsx src/diff-coverage.ts",
+    "changed-mutants": "tsx src/changed-mutants.ts"
   },
   "devDependencies": {
     "playwright": "1.65.2",

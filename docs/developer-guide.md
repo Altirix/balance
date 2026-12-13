@@ -289,17 +289,23 @@ Each pull request runs these checks in CI. Each one has a command, so you can ru
 | Coverage | `pnpm test:coverage` | Coverage falls under the floor in `vitest.config.ts`. |
 | Complexity and test lint | `pnpm lint` | New code breaks a rule of section 10.2. |
 | Dead code | `pnpm knip` | A file or a dependency is not used. Unused exports are warnings. |
+| Changed-line coverage | `pnpm --filter @balance/tools-ci diff-coverage coverage/lcov.info origin/main` | Under 80% of the code lines the pull request changes are covered (`tools/ci/diff-coverage.config.json`). |
 | Duplication | `pnpm duplication` | More than 1% of the source lines are copies (`.jscpd.json`). |
+| Module graph | `pnpm depcruise` | Two modules load each other, a package imports a layer it may not, or a `@balance/` import does not resolve (`.dependency-cruiser.mjs`). |
+| Mutation testing of changed lines | section 10.4 | A changed line of the money logic has a mutant that no test notices: score under 75%. |
+| Security scan | CodeQL (section 10.6) | CodeQL finds a security problem. |
 | Bundle size | `pnpm --filter @balance/web size` | A script or style file is over its budget (`apps/web/.size-limit.json`). Build first. |
 | Accessibility | e2e spec `48-accessibility.spec.ts` | axe finds a WCAG 2.2 AA problem on a main screen, in light or dark. |
 
-The release workflow runs two slower checks: mutation testing (section 10.4) and Lighthouse (section 11).
+The release workflow runs two slower checks: mutation testing of the whole money logic (section 10.4) and Lighthouse (section 11).
 
 ### 10.1 Coverage
 
 CI runs the unit tests with coverage and adds a table by package to the run summary. The `coverage` artifact holds `lcov.info` for editors.
 
 The thresholds are a floor just under today's coverage. When coverage goes up, raise the floor in the same change.
+
+On a pull request, CI also checks the lines it adds or changes. At least 80% of those that are code must run in a test. The summary lists the uncovered ones by file. Lines that are not code, such as types and comments, do not count.
 
 ### 10.2 Lint rules for complexity and tests
 
@@ -326,6 +332,8 @@ Code that broke a rule when it came in is listed in `eslint-suppressions.json`. 
 
 The bundle budgets are brotli sizes, a little over today's sizes. Raise a budget only with a reason in the pull request.
 
+ESLint checks each import as it is written (section 2). dependency-cruiser checks what each file really loads, after package entry points and re-exports. Type-only imports do not count as a cycle, because they vanish at build. TypeScript 7.0 has no API that dependency-cruiser can use, so it parses with swc.
+
 ### 10.4 Mutation testing
 
 Stryker changes the money logic of `packages/core` one small edit at a time. Then it runs the core tests. A change that no test notices is a "survived" mutant: a test is missing or too weak.
@@ -351,6 +359,14 @@ Some mutants change nothing a caller can see, for example a fast path that gives
 // Stryker disable next-line ConditionalExpression: the slow path gives the same result
 ```
 
+Each pull request runs Stryker on the lines it changes in the shard folders, in the `mutation-changed` job. `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
+
+```bash
+STRYKER_MUTATE="$(pnpm --silent --filter @balance/tools-ci changed-mutants origin/main)" pnpm mutation
+```
+
+The shard folders live in `stryker.shards.json`.
+
 To check a few files quickly, run Stryker on those files only, with a throwaway incremental file:
 
 ```bash
@@ -362,6 +378,12 @@ STRYKER_SHARD=split-balance pnpm mutation --mutate packages/core/src/money/money
 CI runs the unit tests with `--retry 2`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
 
 A flaky test is a bug in the test or in the code. Fix it. Do not add retries to it.
+
+### 10.6 Security scan
+
+CodeQL scans the TypeScript and JavaScript code on each pull request, on `main`, and once a week (`.github/workflows/codeql.yml`). It runs the default and extended security queries on source and tooling, not on tests (`.github/codeql/codeql-config.yml`). Findings show under Security, Code scanning, and on the pull request.
+
+A finding is fixed, or dismissed in GitHub with the reason. Do not turn a query off to get a clean run.
 
 ## 11. Making a release
 

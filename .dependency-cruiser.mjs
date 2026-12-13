@@ -1,0 +1,79 @@
+// Module graph rules (docs/developer-guide.md, section 10.3). Run: pnpm depcruise
+//
+// ESLint checks import specifiers as written (eslint.config.js). This checks the resolved graph:
+// what each file really loads, after re-exports and package entry points.
+//
+// TypeScript 7.0 has no API that dependency-cruiser can use, so it parses with swc.
+
+/** Files of one workspace package, by its folder. */
+const pkg = (folder) => `^${folder}/src/`;
+
+export default {
+  forbidden: [
+    {
+      name: 'no-runtime-cycle',
+      comment:
+        'Two modules that load each other at run time: the load order decides which one sees ' +
+        'the other half-built. Type-only imports do not count, they vanish at build.',
+      severity: 'error',
+      from: {},
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
+    },
+    {
+      name: 'schema-imports-no-workspace-package',
+      severity: 'error',
+      from: { path: pkg('packages/schema') },
+      to: { path: '^(apps|packages|tools)/', pathNot: pkg('packages/schema') },
+    },
+    {
+      name: 'core-imports-only-schema',
+      severity: 'error',
+      from: { path: pkg('packages/core') },
+      to: {
+        path: '^(apps|packages|tools)/',
+        pathNot: `${pkg('packages/core')}|${pkg('packages/schema')}`,
+      },
+    },
+    {
+      name: 'api-imports-only-core-and-schema',
+      severity: 'error',
+      from: { path: pkg('apps/api') },
+      to: { path: '^(apps|tools)/', pathNot: pkg('apps/api') },
+    },
+    {
+      name: 'worker-uses-the-api-store-only',
+      severity: 'error',
+      from: { path: pkg('apps/worker') },
+      to: { path: pkg('apps/api'), pathNot: '^apps/api/src/store\\.ts$' },
+    },
+    {
+      name: 'web-imports-no-server-code',
+      severity: 'error',
+      from: { path: pkg('apps/web') },
+      to: { path: '^(apps/api|apps/worker|tools)/' },
+    },
+    {
+      name: 'workspace-import-resolves',
+      comment:
+        'A @balance/ import that does not resolve: the package is not a dependency of the ' +
+        'importer, or the path is not one of its exports.',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true, path: '^@balance/' },
+    },
+  ],
+  options: {
+    doNotFollow: { path: 'node_modules' },
+    exclude: { path: '(^|/)(test|dist|coverage)/' },
+    parser: 'swc',
+    tsPreCompilationDeps: true,
+    tsConfig: { fileName: 'tsconfig.base.json' },
+    combinedDependencies: true,
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default', 'types'],
+      extensions: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'],
+    },
+    reporterOptions: { text: { highlightFocused: true } },
+  },
+};

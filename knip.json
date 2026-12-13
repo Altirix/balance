@@ -1,6 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
+    ".": {
+      "ignoreDependencies": ["@swc/core"]
+    },
     "apps/web": {
       "entry": [
         "ocr-assets.ts",
