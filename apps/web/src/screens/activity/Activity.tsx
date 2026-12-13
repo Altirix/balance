@@ -85,23 +85,13 @@ export function Activity() {
     setLimit(PAGE_SIZE);
   }
 
+  const undoAction = memberId === undefined ? undefined : startUndo;
+
   return (
     <section aria-labelledby="screen-title" className="activity">
       <PageHeader title={a.title} />
       <p className="activity-hint">{a.undo.hint}</p>
-      <div className="activity-chips" role="group" aria-label={a.filtersLabel}>
-        {FILTER_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className="activity-chip"
-            aria-pressed={filter === key}
-            onClick={() => select(key)}
-          >
-            {a.filters[key]}
-          </button>
-        ))}
-      </div>
+      <FilterChips value={filter} onSelect={select} />
 
       {unavailable ? (
         <p className="activity-notice" role="alert">
@@ -110,65 +100,169 @@ export function Activity() {
       ) : null}
 
       {model === undefined ? null : filtered.length === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state__title">{filter === 'all' ? a.empty : a.emptyFiltered}</p>
-        </div>
+        <EmptyList filtered={filter !== 'all'} />
       ) : (
-        <>
-          <ul className="activity-list" aria-label={a.listLabel}>
-            {days.map((day, i) => (
-              <li className="activity-day" key={`${day.day}-${i}`}>
-                {day.gapBefore && filter === 'all' ? <DayGap /> : null}
-                <h2 className="day-head activity-day__head" id={`activity-day-${i}`}>
-                  {day.label}
-                </h2>
-                <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>
-                  {day.entries.map((entry) => (
-                    <ActivityEntryCard
-                      key={entry.key}
-                      entry={entry}
-                      timeZone={model.timeZone}
-                      ownDeviceId={ownDeviceId}
-                      {...(memberId === undefined ? {} : { onUndo: startUndo })}
-                    />
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-          {shown.length < filtered.length ? (
-            <button
-              type="button"
-              className="button button--secondary activity-more"
-              onClick={() => setLimit(limit + PAGE_SIZE)}
-            >
-              {a.loadMore(shown.length, filtered.length)}
-            </button>
-          ) : null}
-        </>
+        <DayList
+          days={days}
+          timeZone={model.timeZone}
+          ownDeviceId={ownDeviceId}
+          onUndo={undoAction}
+          // A filter skips days on purpose, so the gap marker would only add noise.
+          gaps={filter === 'all'}
+          shownCount={shown.length}
+          total={filtered.length}
+          onMore={() => setLimit(limit + PAGE_SIZE)}
+        />
       )}
 
-      {preparing !== null && groupId !== undefined && memberId !== undefined ? (
-        <RollbackDialog
-          prepared={preparing}
-          groupId={groupId}
-          memberId={memberId}
-          confirmLabel={newest ? a.undo.confirm : a.undo.confirmRestoreBefore}
-          {...(newest ? {} : { warning: a.undo.dropsLater })}
-          onDone={() => setPreparing(null)}
-          onCancel={() => setPreparing(null)}
-        />
-      ) : null}
-
-      {preparingBatch !== null && groupId !== undefined && memberId !== undefined ? (
-        <BatchRollbackDialog
-          prepared={preparingBatch}
-          groupId={groupId}
-          memberId={memberId}
-          onDone={() => setPreparingBatch(null)}
-          onCancel={() => setPreparingBatch(null)}
+      {groupId !== undefined && memberId !== undefined ? (
+        <UndoDialogs
+          who={{ groupId, memberId }}
+          preparing={preparing}
+          newest={newest}
+          preparingBatch={preparingBatch}
+          onClose={() => setPreparing(null)}
+          onCloseBatch={() => setPreparingBatch(null)}
         />
       ) : null}
     </section>
+  );
+}
+
+/** The filter chips: all, expenses, payments, members and so on. */
+function FilterChips({
+  value,
+  onSelect,
+}: {
+  value: FilterKey;
+  onSelect: (key: FilterKey) => void;
+}) {
+  const a = t.activity;
+  return (
+    <div className="activity-chips" role="group" aria-label={a.filtersLabel}>
+      {FILTER_KEYS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          className="activity-chip"
+          aria-pressed={value === key}
+          onClick={() => onSelect(key)}
+        >
+          {a.filters[key]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function EmptyList({ filtered }: { filtered: boolean }) {
+  const a = t.activity;
+  return (
+    <div className="empty-state">
+      <p className="empty-state__title">{filtered ? a.emptyFiltered : a.empty}</p>
+    </div>
+  );
+}
+
+interface DayListProps {
+  days: ReturnType<typeof groupByDay>;
+  timeZone: string;
+  ownDeviceId: string | null;
+  /** Missing when this device has no member (no undo). */
+  onUndo: ((entry: ActivityEntry) => void) | undefined;
+  /** Show the gap marker between days that are not next to each other. */
+  gaps: boolean;
+  shownCount: number;
+  total: number;
+  onMore: () => void;
+}
+
+/** The entries by day, then "Load more". */
+function DayList({
+  days,
+  timeZone,
+  ownDeviceId,
+  onUndo,
+  gaps,
+  shownCount,
+  total,
+  onMore,
+}: DayListProps) {
+  const a = t.activity;
+  return (
+    <>
+      <ul className="activity-list" aria-label={a.listLabel}>
+        {days.map((day, i) => (
+          <li className="activity-day" key={`${day.day}-${i}`}>
+            {gaps && day.gapBefore ? <DayGap /> : null}
+            <h2 className="day-head activity-day__head" id={`activity-day-${i}`}>
+              {day.label}
+            </h2>
+            <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>
+              {day.entries.map((entry) => (
+                <ActivityEntryCard
+                  key={entry.key}
+                  entry={entry}
+                  timeZone={timeZone}
+                  ownDeviceId={ownDeviceId}
+                  {...(onUndo === undefined ? {} : { onUndo })}
+                />
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      {shownCount < total ? (
+        <button type="button" className="button button--secondary activity-more" onClick={onMore}>
+          {a.loadMore(shownCount, total)}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+interface UndoDialogsProps {
+  who: { groupId: string; memberId: string };
+  preparing: PreparedRollback | null;
+  /** The undo is of the newest change; otherwise it restores the version before. */
+  newest: boolean;
+  preparingBatch: PreparedBatchRollback | null;
+  onClose: () => void;
+  onCloseBatch: () => void;
+}
+
+/** The confirm step of an undo, or of an import undo. */
+function UndoDialogs({
+  who,
+  preparing,
+  newest,
+  preparingBatch,
+  onClose,
+  onCloseBatch,
+}: UndoDialogsProps) {
+  const a = t.activity;
+  return (
+    <>
+      {preparing !== null ? (
+        <RollbackDialog
+          prepared={preparing}
+          groupId={who.groupId}
+          memberId={who.memberId}
+          confirmLabel={newest ? a.undo.confirm : a.undo.confirmRestoreBefore}
+          {...(newest ? {} : { warning: a.undo.dropsLater })}
+          onDone={onClose}
+          onCancel={onClose}
+        />
+      ) : null}
+      {preparingBatch !== null ? (
+        <BatchRollbackDialog
+          prepared={preparingBatch}
+          groupId={who.groupId}
+          memberId={who.memberId}
+          onDone={onCloseBatch}
+          onCancel={onCloseBatch}
+        />
+      ) : null}
+    </>
   );
 }

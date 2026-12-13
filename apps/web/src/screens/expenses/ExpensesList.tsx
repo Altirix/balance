@@ -121,19 +121,6 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     if (patch.query !== undefined) setTyped(patch.query);
     setLimit(PAGE_SIZE);
   };
-  const query = filters.query.trim();
-  const none = filtered.length === 0;
-  // A filter or search skips days on purpose, so the gap marker would only add noise.
-  const filtering = filtersActive(filters);
-  // One polite status line: the count and total, or that nothing matches.
-  const status = none
-    ? query !== ''
-      ? s.noSearchMatches(query)
-      : s.noMatches
-    : filtering
-      ? s.resultLine(filtered.length, formatAmount(rowsTotal(filtered), ctx.currency))
-      : '';
-
   return (
     <section aria-labelledby="screen-title">
       <PageHeader title={t.screens.expenses.title} />
@@ -160,62 +147,23 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
           {showFilters ? (
             <FilterBar ctx={ctx} rows={rows} filters={filters} onChange={setFilter} />
           ) : null}
-          <div className={none ? 'empty-state' : undefined}>
-            <p className={none ? 'empty-state__title' : 'expense-list__count'} role="status">
-              {status}
-            </p>
-            {none ? (
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() => setFilter(query !== '' ? { query: '' } : NO_FILTERS)}
-              >
-                {query !== '' ? s.clearSearch : s.clearFilters}
-              </button>
-            ) : null}
-          </div>
-          {none ? null : (
-            <>
-              {groups.map((g) => {
-                const label = monthLabel(g.key);
-                const total = formatAmount(g.total, ctx.currency);
-                return (
-                  <div className="expense-month" key={g.key}>
-                    <h2 className="expense-month__head" id={`expense-month-${g.key}`}>
-                      <span>{label}</span>
-                      <span className="expense-month__total">{total}</span>
-                    </h2>
-                    {g.days.map((d) => (
-                      <div className="expense-day" key={d.date}>
-                        {d.gapBefore && !filtering ? <DayGap /> : null}
-                        <h3 className="day-head expense-day__head" id={`expense-day-${d.date}`}>
-                          <span>{dayLabel(d.date)}</span>
-                          <span className="day-head__total">
-                            {formatAmount(d.total, ctx.currency)}
-                          </span>
-                        </h3>
-                        <ul className="expense-list" aria-labelledby={`expense-day-${d.date}`}>
-                          {d.rows.map((row) => (
-                            <li key={row.id}>
-                              <ExpenseListRow row={row} today={today} />
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-              {filtered.length > shownCount ? (
-                <button
-                  type="button"
-                  className="button button--secondary button--block"
-                  onClick={() => setLimit((n) => n + PAGE_SIZE)}
-                >
-                  {s.showMore(shownCount, filtered.length)}
-                </button>
-              ) : null}
-            </>
+          <MatchStatus
+            filters={filters}
+            filtered={filtered}
+            currency={ctx.currency}
+            onClear={setFilter}
+          />
+          {filtered.length === 0 ? null : (
+            <MonthGroups
+              groups={groups}
+              currency={ctx.currency}
+              today={today}
+              // A filter or search skips days on purpose, so the gap marker would only add noise.
+              gaps={!filtersActive(filters)}
+              shownCount={shownCount}
+              total={filtered.length}
+              onMore={() => setLimit((n) => n + PAGE_SIZE)}
+            />
           )}
         </>
       )}
@@ -359,22 +307,9 @@ function WaitIcon() {
 }
 
 function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
-  const s = t.expenses.list;
-  const amount = formatAmount(row.amount, row.currency);
   const both = formatWithBase(row.amount, row.currency, row.baseAmount, row.baseCurrency);
-  const foreign = row.currency !== row.baseCurrency;
   const date = formatShortDate(row.date, today);
-  const label = [
-    s.openLabel(row.title, both, date),
-    row.openReceipt ? t.receipt.openBadge : null,
-    row.refunded === 'full' ? t.refunds.tagFull : null,
-    row.refunded === 'partial' ? t.refunds.tagPartial : null,
-    row.recurringBillId !== null ? t.recurring.mark : null,
-    row.provisional ? t.currency.rate.provisionalLabel : null,
-    row.pending ? t.expenses.common.pendingBadge : null,
-  ]
-    .filter((x) => x !== null)
-    .join(', ');
+  const label = rowLabel(row, both, date);
   return (
     <Link
       className="expense-row"
@@ -384,39 +319,190 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
       <span className="expense-row__main" aria-hidden="true">
         <span className="expense-row__head">
           <span className="expense-row__title">{row.title}</span>
-          {row.refund ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
-          {row.refunded !== null ? (
-            <span className="badge">
-              {row.refunded === 'full' ? t.refunds.tagFull : t.refunds.tagPartial}
-            </span>
-          ) : null}
-          {row.openReceipt ? (
-            <span className="badge receipt-open-badge">{t.receipt.openBadge}</span>
-          ) : null}
-          {row.recurringBillId !== null ? <span className="badge">{t.recurring.mark}</span> : null}
-          {row.provisional ? <ProvisionalMark /> : null}
-          {row.pending ? <WaitIcon /> : null}
+          <RowBadges row={row} />
         </span>
         <span className="expense-row__meta">
           {row.category.icon} {row.category.label} · {paidText(row.payerNames)}
         </span>
       </span>
-      <span className="expense-row__money" aria-hidden="true">
-        <span className="expense-row__amount">{amount}</span>
-        {foreign ? (
-          <span className="expense-row__base">
-            {formatAmount(row.baseAmount, row.baseCurrency, {
-              withCode: sharesSymbol(row.currency, row.baseCurrency),
-            })}
-          </span>
-        ) : null}
-        <span className="expense-row__share">
-          {row.yourShare === null
-            ? s.notInSplit
-            : s.yourShare(formatAmount(row.yourShare, row.currency))}
-        </span>
-      </span>
+      <RowMoney row={row} />
       <ChevronRightIcon className="icon row-chevron expense-row__chevron" />
     </Link>
+  );
+}
+
+/** The link's label: the title, amount and date, then each badge in words. */
+function rowLabel(row: ExpenseRow, both: string, date: string): string {
+  return [
+    t.expenses.list.openLabel(row.title, both, date),
+    row.openReceipt ? t.receipt.openBadge : null,
+    row.refunded === 'full' ? t.refunds.tagFull : null,
+    row.refunded === 'partial' ? t.refunds.tagPartial : null,
+    row.recurringBillId !== null ? t.recurring.mark : null,
+    row.provisional ? t.currency.rate.provisionalLabel : null,
+    row.pending ? t.expenses.common.pendingBadge : null,
+  ]
+    .filter((x) => x !== null)
+    .join(', ');
+}
+
+function RowBadges({ row }: { row: ExpenseRow }) {
+  return (
+    <>
+      {row.refund ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
+      {row.refunded !== null ? (
+        <span className="badge">
+          {row.refunded === 'full' ? t.refunds.tagFull : t.refunds.tagPartial}
+        </span>
+      ) : null}
+      {row.openReceipt ? (
+        <span className="badge receipt-open-badge">{t.receipt.openBadge}</span>
+      ) : null}
+      {row.recurringBillId !== null ? <span className="badge">{t.recurring.mark}</span> : null}
+      {row.provisional ? <ProvisionalMark /> : null}
+      {row.pending ? <WaitIcon /> : null}
+    </>
+  );
+}
+
+/** The amount, the group currency amount when foreign, and your share. */
+function RowMoney({ row }: { row: ExpenseRow }) {
+  const s = t.expenses.list;
+  return (
+    <span className="expense-row__money" aria-hidden="true">
+      <span className="expense-row__amount">{formatAmount(row.amount, row.currency)}</span>
+      {row.currency !== row.baseCurrency ? (
+        <span className="expense-row__base">
+          {formatAmount(row.baseAmount, row.baseCurrency, {
+            withCode: sharesSymbol(row.currency, row.baseCurrency),
+          })}
+        </span>
+      ) : null}
+      <span className="expense-row__share">
+        {row.yourShare === null
+          ? s.notInSplit
+          : s.yourShare(formatAmount(row.yourShare, row.currency))}
+      </span>
+    </span>
+  );
+}
+
+interface MatchStatusProps {
+  filters: ListFilters;
+  filtered: readonly ExpenseRow[];
+  currency: string;
+  onClear: (patch: Partial<ListFilters>) => void;
+}
+
+/**
+ * One polite status line: the count and total while filtered, or that nothing matches with a
+ * button that clears the search or the filters.
+ */
+function MatchStatus({ filters, filtered, currency, onClear }: MatchStatusProps) {
+  const s = t.expenses.list;
+  if (filtered.length > 0) {
+    return (
+      <div>
+        <p className="expense-list__count" role="status">
+          {filtersActive(filters)
+            ? s.resultLine(filtered.length, formatAmount(rowsTotal(filtered), currency))
+            : ''}
+        </p>
+      </div>
+    );
+  }
+  const query = filters.query.trim();
+  const searched = query !== '';
+  return (
+    <div className="empty-state">
+      <p className="empty-state__title" role="status">
+        {searched ? s.noSearchMatches(query) : s.noMatches}
+      </p>
+      <button
+        type="button"
+        className="button button--secondary"
+        onClick={() => onClear(searched ? { query: '' } : NO_FILTERS)}
+      >
+        {searched ? s.clearSearch : s.clearFilters}
+      </button>
+    </div>
+  );
+}
+
+type MonthGroup = ReturnType<typeof groupByMonth>[number];
+
+interface MonthGroupsProps {
+  groups: readonly MonthGroup[];
+  currency: string;
+  today: string;
+  /** Show the gap marker between days that are not next to each other. */
+  gaps: boolean;
+  shownCount: number;
+  total: number;
+  onMore: () => void;
+}
+
+/** The rows by month and day, each with its total, then "Show more". */
+function MonthGroups({
+  groups,
+  currency,
+  today,
+  gaps,
+  shownCount,
+  total,
+  onMore,
+}: MonthGroupsProps) {
+  return (
+    <>
+      {groups.map((g) => (
+        <div className="expense-month" key={g.key}>
+          <h2 className="expense-month__head" id={`expense-month-${g.key}`}>
+            <span>{monthLabel(g.key)}</span>
+            <span className="expense-month__total">{formatAmount(g.total, currency)}</span>
+          </h2>
+          {g.days.map((d) => (
+            <DayBlock
+              key={d.date}
+              day={d}
+              currency={currency}
+              today={today}
+              gap={gaps && d.gapBefore}
+            />
+          ))}
+        </div>
+      ))}
+      {total > shownCount ? (
+        <button type="button" className="button button--secondary button--block" onClick={onMore}>
+          {t.expenses.list.showMore(shownCount, total)}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+interface DayBlockProps {
+  day: MonthGroup['days'][number];
+  currency: string;
+  today: string;
+  gap: boolean;
+}
+
+/** One day: the gap marker when days were skipped, the purple day head with its total, the rows. */
+function DayBlock({ day, currency, today, gap }: DayBlockProps) {
+  return (
+    <div className="expense-day">
+      {gap ? <DayGap /> : null}
+      <h3 className="day-head expense-day__head" id={`expense-day-${day.date}`}>
+        <span>{dayLabel(day.date)}</span>
+        <span className="day-head__total">{formatAmount(day.total, currency)}</span>
+      </h3>
+      <ul className="expense-list" aria-labelledby={`expense-day-${day.date}`}>
+        {day.rows.map((row) => (
+          <li key={row.id}>
+            <ExpenseListRow row={row} today={today} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
