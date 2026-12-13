@@ -213,6 +213,106 @@ function signed(value: number, refund: boolean, currency: string): number {
   return negate(money(value, currency)).amount;
 }
 
+type MembersMethod = Exclude<SplitDraft['method'], 'item'>;
+
+/** The participants for core, the fields that are not valid, and how far the inputs are off. */
+interface ReadParticipants {
+  participants: Record<string, unknown>[];
+  fieldErrors: Record<string, FieldKind>;
+  balance: SplitBalance;
+}
+
+function readParticipants(draft: SplitDraft, ctx: SplitContext): ReadParticipants {
+  switch (draft.method as MembersMethod) {
+    case 'exact':
+      return exactParticipants(draft, ctx);
+    case 'percent':
+      return percentParticipants(draft);
+    case 'weight':
+      return weightParticipants(draft);
+    default:
+      return {
+        participants: draft.included.map((id) => ({ member_id: MemberId.parse(id) })),
+        fieldErrors: {},
+        balance: PENDING,
+      };
+  }
+}
+
+function exactParticipants(draft: SplitDraft, ctx: SplitContext): ReadParticipants {
+  const fieldErrors: Record<string, FieldKind> = {};
+  const amounts: number[] = [];
+  const participants = draft.included.map((id) => {
+    const parsed = parseAmountText(draft.exact[id] ?? '', ctx.currency, {
+      allowZero: true,
+      emptyIsZero: true,
+    });
+    if (!parsed.ok) fieldErrors[id] = 'money';
+    const amount = parsed.ok ? parsed.amount : 0;
+    amounts.push(amount);
+    return { member_id: MemberId.parse(id), amount: signed(amount, ctx.refund, ctx.currency) };
+  });
+  const total = sumMinor(amounts, ctx.currency);
+  return {
+    participants,
+    fieldErrors,
+    balance: total === null ? PENDING : moneyBalance(ctx.total, total),
+  };
+}
+
+function percentParticipants(draft: SplitDraft): ReadParticipants {
+  const fieldErrors: Record<string, FieldKind> = {};
+  let total = 0;
+  const participants = draft.included.map((id) => {
+    const text = draft.percent[id] ?? '';
+    const bp = text.trim() === '' ? 0 : parseScaled(text, 2, 10_000);
+    if (bp === null) fieldErrors[id] = 'percent';
+    total += bp ?? 0;
+    return { member_id: MemberId.parse(id), basis_points: bp ?? 0 };
+  });
+  const gap = 10_000 - total;
+  const balance: SplitBalance =
+    gap === 0
+      ? { kind: 'balanced', unit: 'percent', gap: 0 }
+      : { kind: gap > 0 ? 'short' : 'over', unit: 'percent', gap: Math.abs(gap) };
+  return { participants, fieldErrors, balance };
+}
+
+function weightParticipants(draft: SplitDraft): ReadParticipants {
+  const fieldErrors: Record<string, FieldKind> = {};
+  const participants = draft.included.map((id) => {
+    const text = draft.weight[id] ?? '';
+    const thousandths = text.trim() === '' ? 0 : parseScaled(text, 3, 1_000_000_000);
+    if (thousandths === null) fieldErrors[id] = 'weight';
+    return { member_id: MemberId.parse(id), thousandths: thousandths ?? 0 };
+  });
+  return { participants, fieldErrors, balance: PENDING };
+}
+
+/**
+ * Core's shares of a valid split, or its error. Without an amount, a split other than Exact is
+ * checked with a probe amount and gives no shares.
+ */
+function sharesOf(
+  split: Split | null,
+  includedCount: number,
+  method: SplitDraft['method'],
+  ctx: SplitContext,
+): { shares: ShareLine[] | null; error: SplitErrorCode | null } {
+  if (split === null) {
+    return { shares: null, error: includedCount === 0 ? 'NO_PARTICIPANTS' : 'SHARES_SUM_MISMATCH' };
+  }
+  const context = { memberIds: ctx.groupMemberIds };
+  try {
+    if (ctx.total !== null)
+      return { shares: computeShares(ctx.total, split, context), error: null };
+    if (method !== 'exact') computeShares(PROBE_TOTAL, split, context);
+    return { shares: null, error: null };
+  } catch (e) {
+    return { shares: null, error: codeOf(e) };
+  }
+}
+
 function evaluateMembersSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
   // An unchanged percent split shown as Shares saves as the percent split it was (D50). The
   // ratios are the same, so the shares are the same to the cent.
@@ -225,82 +325,19 @@ function evaluateMembersSplit(draft: SplitDraft, ctx: SplitContext): SplitEvalua
     };
   }
   const { method, included } = draft;
-  const fieldErrors: Record<string, FieldKind> = {};
-  let balance: SplitBalance = PENDING;
-  let participants: Record<string, unknown>[];
-
-  switch (method) {
-    case 'exact': {
-      const amounts: number[] = [];
-      participants = included.map((id) => {
-        const parsed = parseAmountText(draft.exact[id] ?? '', ctx.currency, {
-          allowZero: true,
-          emptyIsZero: true,
-        });
-        if (!parsed.ok) fieldErrors[id] = 'money';
-        const amount = parsed.ok ? parsed.amount : 0;
-        amounts.push(amount);
-        return { member_id: MemberId.parse(id), amount: signed(amount, ctx.refund, ctx.currency) };
-      });
-      const total = sumMinor(amounts, ctx.currency);
-      balance = total === null ? PENDING : moneyBalance(ctx.total, total);
-      break;
-    }
-    case 'percent': {
-      let total = 0;
-      participants = included.map((id) => {
-        const text = draft.percent[id] ?? '';
-        const bp = text.trim() === '' ? 0 : parseScaled(text, 2, 10_000);
-        if (bp === null) fieldErrors[id] = 'percent';
-        total += bp ?? 0;
-        return { member_id: MemberId.parse(id), basis_points: bp ?? 0 };
-      });
-      const gap = 10_000 - total;
-      balance =
-        gap === 0
-          ? { kind: 'balanced', unit: 'percent', gap: 0 }
-          : { kind: gap > 0 ? 'short' : 'over', unit: 'percent', gap: Math.abs(gap) };
-      break;
-    }
-    case 'weight': {
-      participants = included.map((id) => {
-        const text = draft.weight[id] ?? '';
-        const thousandths = text.trim() === '' ? 0 : parseScaled(text, 3, 1_000_000_000);
-        if (thousandths === null) fieldErrors[id] = 'weight';
-        return { member_id: MemberId.parse(id), thousandths: thousandths ?? 0 };
-      });
-      break;
-    }
-    default: {
-      participants = included.map((id) => ({ member_id: MemberId.parse(id) }));
-      break;
-    }
-  }
-
-  const parsedSplit = Split.safeParse({ method, inputs: { participants } });
+  const read = readParticipants(draft, ctx);
+  const { fieldErrors } = read;
+  const parsedSplit = Split.safeParse({ method, inputs: { participants: read.participants } });
   const split = parsedSplit.success ? parsedSplit.data : null;
-  let shares: ShareLine[] | null = null;
-  let error: SplitErrorCode | null = null;
-
-  if (Object.keys(fieldErrors).length === 0) {
-    if (split === null) {
-      error = included.length === 0 ? 'NO_PARTICIPANTS' : 'SHARES_SUM_MISMATCH';
-    } else {
-      const context = { memberIds: ctx.groupMemberIds };
-      try {
-        if (ctx.total !== null) shares = computeShares(ctx.total, split, context);
-        else if (method !== 'exact') computeShares(PROBE_TOTAL, split, context);
-      } catch (e) {
-        error = codeOf(e);
-      }
-    }
-  }
-  if (method === 'equal' && error === null) {
-    balance = { kind: 'balanced', unit: 'none', gap: 0 };
-  }
-  if (method === 'weight' && error === null) {
-    balance = { kind: 'balanced', unit: 'none', gap: 0 };
-  }
+  const { shares, error } =
+    Object.keys(fieldErrors).length === 0
+      ? sharesOf(split, included.length, method, ctx)
+      : { shares: null, error: null };
+  // Equal and Shares have no total to reach: a split core takes is balanced.
+  const balance: SplitBalance =
+    (method === 'equal' || method === 'weight') && error === null
+      ? { kind: 'balanced', unit: 'none', gap: 0 }
+      : read.balance;
   return {
     method,
     split,
@@ -320,48 +357,43 @@ function optionalAmount(text: string, currency: string): number | null {
   return parsed.ok ? parsed.amount : null;
 }
 
-function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
-  const { lines, taxIncluded } = draft.items;
+/** Prices of the lines, the optional amounts, and which fields are not valid. */
+function readItemFields(draft: SplitDraft, currency: string) {
   const itemErrors: ItemFieldErrors = { lines: {}, discount: false, tax: false, tip: false };
   const prices: Record<string, number> = {};
-  for (const line of lines) {
+  for (const line of draft.items.lines) {
     // A negative price is a discount line.
-    const price = parseAmountText(line.price, ctx.currency, { allowNegative: true });
+    const price = parseAmountText(line.price, currency, { allowNegative: true });
     if (price.ok) prices[line.id] = price.amount;
-    itemErrors.lines[line.id] = {
-      name: itemNameProblem(line.name),
-      price: !price.ok,
-    };
+    itemErrors.lines[line.id] = { name: itemNameProblem(line.name), price: !price.ok };
   }
-  const discount = optionalAmount(draft.items.discount, ctx.currency);
-  const tax = optionalAmount(draft.items.tax, ctx.currency);
-  const tip = optionalAmount(draft.items.tip, ctx.currency);
-  const service = optionalAmount(draft.items.service ?? '', ctx.currency);
-  itemErrors.discount = discount === null;
-  itemErrors.tax = tax === null;
-  itemErrors.tip = tip === null;
-  itemErrors.service = service === null;
-
-  const base = {
-    method: 'item' as const,
-    split: null,
-    shares: null,
-    fieldErrors: {},
-    itemErrors,
-    balance: PENDING,
-    preview: null,
-    receiptTotal: null,
+  const amounts = {
+    discount: optionalAmount(draft.items.discount, currency),
+    tax: optionalAmount(draft.items.tax, currency),
+    tip: optionalAmount(draft.items.tip, currency),
+    service: optionalAmount(draft.items.service ?? '', currency),
   };
-  const fieldInvalid =
+  itemErrors.discount = amounts.discount === null;
+  itemErrors.tax = amounts.tax === null;
+  itemErrors.tip = amounts.tip === null;
+  itemErrors.service = amounts.service === null;
+  const invalid =
     Object.values(itemErrors.lines).some((e) => e.price) ||
     itemErrors.discount ||
     itemErrors.tax ||
     itemErrors.tip ||
-    itemErrors.service === true;
-  if (fieldInvalid) return { ...base, error: null, valid: false };
+    itemErrors.service;
+  return { itemErrors, prices, amounts, invalid };
+}
 
-  const inputs = {
-    items: lines.map((line) => ({
+type ItemAmounts = ReturnType<typeof readItemFields>['amounts'];
+
+/** The item split inputs for core. */
+function itemInputsOf(draft: SplitDraft, prices: Record<string, number>, amounts: ItemAmounts) {
+  const { items } = draft;
+  const service = amounts.service ?? 0;
+  return {
+    items: items.lines.map((line) => ({
       item_id: ItemId.parse(line.id),
       price: prices[line.id] ?? 0,
       ...(line.quantity === undefined ? {} : { quantity: line.quantity }),
@@ -373,20 +405,68 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
         weight: line.weights?.[id] ?? 1,
       })),
     })),
-    discount: discount ?? 0,
-    tax: tax ?? 0,
-    tax_included: taxIncluded,
-    ...(draft.items.taxGroups === undefined || draft.items.taxGroups.length === 0
+    discount: amounts.discount ?? 0,
+    tax: amounts.tax ?? 0,
+    tax_included: items.taxIncluded,
+    ...(items.taxGroups === undefined || items.taxGroups.length === 0
       ? {}
-      : { tax_groups: draft.items.taxGroups }),
-    ...((service ?? 0) > 0 ? { service: service ?? 0 } : {}),
-    ...serviceSplitInput(service ?? 0, draft.items.serviceSplit),
-    tip: tip ?? 0,
-    ...(draft.items.receiptPictures === undefined || draft.items.receiptPictures.length === 0
+      : { tax_groups: items.taxGroups }),
+    ...(service > 0 ? { service } : {}),
+    ...serviceSplitInput(service, items.serviceSplit),
+    tip: amounts.tip ?? 0,
+    ...(items.receiptPictures === undefined || items.receiptPictures.length === 0
       ? {}
-      : { receipt_pictures: draft.items.receiptPictures }),
+      : { receipt_pictures: items.receiptPictures }),
   };
+}
 
+/** Why the item split cannot be saved yet, before core computes the shares. */
+function itemSaveError(
+  preview: ItemSplitPreview,
+  lineCount: number,
+  ctx: SplitContext,
+): SplitErrorCode | null {
+  if (ctx.refund) return 'ITEM_REFUND_UNSUPPORTED';
+  if (lineCount === 0) return 'NO_ASSIGNED_ITEMS';
+  return preview.saveError;
+}
+
+/** Core's item split and shares, or its error. */
+function itemShares(
+  inputs: ReturnType<typeof itemInputsOf>,
+  total: number,
+  ctx: SplitContext,
+): { split: Split | null; shares: ShareLine[] | null; error: SplitErrorCode | null } {
+  const parsed = Split.safeParse({ method: 'item', inputs });
+  const split = parsed.success ? parsed.data : null;
+  if (split === null) return { split, shares: null, error: null };
+  try {
+    return {
+      split,
+      shares: computeShares(total, split, { memberIds: ctx.groupMemberIds }),
+      error: null,
+    };
+  } catch (e) {
+    return { split, shares: null, error: codeOf(e) };
+  }
+}
+
+function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
+  const { lines } = draft.items;
+  const fields = readItemFields(draft, ctx.currency);
+  const base = {
+    method: 'item' as const,
+    split: null,
+    shares: null,
+    fieldErrors: {},
+    itemErrors: fields.itemErrors,
+    balance: PENDING,
+    preview: null,
+    receiptTotal: null,
+  };
+  if (fields.invalid) return { ...base, error: null, valid: false };
+
+  const inputs = itemInputsOf(draft, fields.prices, fields.amounts);
   let preview: ItemSplitPreview;
   try {
     preview = itemSplitPreview(inputs, { memberIds: ctx.groupMemberIds });
@@ -394,35 +474,22 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
     return { ...base, error: codeOf(e), valid: false };
   }
   const receiptTotal = preview.receipt.total;
-  let error: SplitErrorCode | null = preview.saveError;
-  if (ctx.refund) error = 'ITEM_REFUND_UNSUPPORTED';
-  else if (lines.length === 0) error = 'NO_ASSIGNED_ITEMS';
-
-  let shares: ShareLine[] | null = null;
-  let split: Split | null = null;
+  const saveError = itemSaveError(preview, lines.length, ctx);
+  const made =
+    saveError === null
+      ? itemShares(inputs, ctx.total ?? receiptTotal, ctx)
+      : { split: null, shares: null, error: saveError };
   const namesOk = lines.every((l) => itemNameProblem(l.name) === null);
-  if (error === null) {
-    const parsed = Split.safeParse({ method: 'item', inputs });
-    split = parsed.success ? parsed.data : null;
-    const total = ctx.total ?? receiptTotal;
-    if (split !== null) {
-      try {
-        shares = computeShares(total, split, { memberIds: ctx.groupMemberIds });
-      } catch (e) {
-        error = codeOf(e);
-      }
-    }
-  }
   return {
     ...base,
-    split,
-    shares,
-    error,
+    ...made,
     preview,
     receiptTotal,
     balance:
-      error === null ? { kind: 'balanced', unit: 'money', gap: 0 } : { ...PENDING, unit: 'money' },
-    valid: error === null && shares !== null && namesOk,
+      made.error === null
+        ? { kind: 'balanced', unit: 'money', gap: 0 }
+        : { ...PENDING, unit: 'money' },
+    valid: made.error === null && made.shares !== null && namesOk,
   };
 }
 
