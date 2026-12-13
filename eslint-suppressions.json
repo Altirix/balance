@@ -506,10 +506,5 @@
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
-  },
-  "tools/docs/src/extract.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
   }
 }
