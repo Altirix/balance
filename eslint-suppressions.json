@@ -120,7 +120,7 @@
   },
   "apps/api/test/config.test.ts": {
     "vitest/no-conditional-expect": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/api/test/routes/groups.test.ts": {
@@ -703,11 +703,6 @@
       "count": 1
     }
   },
-  "apps/web/test/roster-presets-logic.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
   "apps/web/test/scan-compare.test.tsx": {
     "vitest/expect-expect": {
       "count": 1
@@ -1053,11 +1048,6 @@
       "count": 6
     }
   },
-  "packages/core/test/import/plan.test.ts": {
-    "vitest/expect-expect": {
-      "count": 1
-    }
-  },
   "packages/core/test/import/rebuild.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 2
@@ -1206,11 +1196,6 @@
   "packages/core/test/split/tax-groups.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 8
-    }
-  },
-  "packages/core/test/support/arbitraries.test.ts": {
-    "vitest/expect-expect": {
-      "count": 1
     }
   },
   "packages/schema/src/text.ts": {

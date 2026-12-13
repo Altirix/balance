@@ -285,7 +285,17 @@ export default tseslint.config(
       'vitest/expect-expect': [
         'error',
         {
-          assertFunctionNames: ['expect', 'expect*', 'assert*', 'fc.assert', '*.expect*', 'push*'],
+          assertFunctionNames: [
+            'expect',
+            'expect*',
+            'assert*',
+            'fc.assert',
+            '*.expect*',
+            'push*',
+            'check',
+            'importAndCheck',
+            '*.ended',
+          ],
         },
       ],
       'vitest/valid-expect': ['error', { maxArgs: 2 }],

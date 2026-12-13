@@ -100,11 +100,7 @@ describe('loadMigrateConfig', () => {
   it('refuses a placeholder password unless API_ENV is development, without printing it', () => {
     const env = { DATABASE_URL: 'postgres://u:change-me-1234@postgres:5432/db' };
     expect(() => loadMigrateConfig(env)).toThrow(/placeholder password/);
-    try {
-      loadMigrateConfig(env);
-    } catch (err) {
-      expect(String(err)).not.toContain('change-me-1234');
-    }
+    expect(() => loadMigrateConfig(env)).not.toThrow(/change-me-1234/);
     expect(loadMigrateConfig({ ...env, API_ENV: 'development' }).databaseUrl).toBe(
       env.DATABASE_URL,
     );

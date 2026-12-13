@@ -308,7 +308,7 @@ The thresholds are a floor just under today's coverage. When coverage goes up, r
 | `sonarjs/cognitive-complexity` | `src` | 15 a function |
 | `max-lines-per-function` | `src` | 120 lines, with no blank and comment lines |
 | `max-depth` | `src` | 4 nested blocks |
-| `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*` or `push*` count. |
+| `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*`, `push*`, `check` and `importAndCheck` count. |
 | `vitest/no-conditional-expect` | `test` | No assertion behind an `if` or in a `catch`. Use `expect(...).rejects` or `toThrow`. |
 | `vitest/no-disabled-tests`, `vitest/no-focused-tests` | `test` | No `skip` or `only`. |
 
