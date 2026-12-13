@@ -424,11 +424,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/import/RunStep.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/import/SplitwiseImport.tsx": {
     "max-lines-per-function": {
       "count": 1

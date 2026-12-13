@@ -24,6 +24,18 @@ export type RunView =
       noRoom: ImportCapacity | null;
     };
 
+type Stopped = Extract<RunView, { kind: 'stopped' }>;
+
+/** Why the run stopped: no room on the server, a refusal, or no answer. */
+export function stoppedText(view: Stopped): string {
+  if (view.noRoom?.tooLarge === true) return s.tooLarge;
+  if (view.noRoom !== null)
+    return s.noRoom(view.noRoom.used, view.noRoom.adding, view.noRoom.limit);
+  if (view.outcome !== 'refused') return s.stalled;
+  if (view.code === OPEN_LIMIT_CODE) return s.refusedLimit;
+  return view.code === BATCH_SIZE_CODE ? s.refusedSize : s.refused(view.refused);
+}
+
 interface Props {
   view: RunView;
   onRetry: () => void;
@@ -53,17 +65,7 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
       ) : (
         <>
           <p role="alert" className="field__error">
-            {view.noRoom?.tooLarge === true
-              ? s.tooLarge
-              : view.noRoom !== null
-                ? s.noRoom(view.noRoom.used, view.noRoom.adding, view.noRoom.limit)
-                : view.outcome === 'refused'
-                  ? view.code === OPEN_LIMIT_CODE
-                    ? s.refusedLimit
-                    : view.code === BATCH_SIZE_CODE
-                      ? s.refusedSize
-                      : s.refused(view.refused)
-                  : s.stalled}
+            {stoppedText(view)}
           </p>
           <div className="button-row">
             {view.outcome === 'stalled' ? (
