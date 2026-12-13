@@ -5,7 +5,7 @@ import { categoryById } from '@balance/schema';
 import {
   categoryRows,
   formatWhole,
-  monthRows,
+  monthBars,
   periodLabel,
   spanLine,
 } from '../src/features/summary/view';
@@ -66,19 +66,28 @@ describe('summary header and total (board Summaries)', () => {
 });
 
 describe('summary cards', () => {
-  it('lists every month of the year up to this month, "–" for none', () => {
-    const rows = monthRows(
-      [
-        { month: '2026-01', total: 82000 },
-        { month: '2026-05', total: 118000 },
-      ],
+  it('hides empty months and keeps the older ones behind a button (gap 94)', () => {
+    const totals = { '01': 38000, '05': 52000, '07': 61000, '08': 72000, '10': 38000, '12': 38000 };
+    const model = monthBars(
+      Object.entries(totals).map(([m, total]) => ({ month: `2026-${m}`, total })),
       { from: '2026-01-01', to: '2026-12-31' },
-      '2026-06-13',
+      '2026-12-13',
       'EUR',
     );
-    expect(rows.map((r) => r.label)).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']);
-    expect(rows.map((r) => r.amount)).toEqual(['€820', null, null, null, '€1,180', null]);
-    expect(rows[4]?.bar).toBe(100);
+    expect(model.recent.map((r) => r.label)).toEqual(['Jul', 'Aug', 'Oct', 'Dec']);
+    expect(model.older.map((r) => r.label)).toEqual(['Jan', 'May']);
+    expect(model.recent[1]).toMatchObject({ amount: '€720', bar: 100 });
+  });
+
+  it('shows every month when the year is young', () => {
+    const model = monthBars(
+      [{ month: '2026-02', total: 1000 }],
+      { from: '2026-01-01', to: '2026-12-31' },
+      '2026-03-01',
+      'EUR',
+    );
+    expect(model.recent.map((r) => r.label)).toEqual(['Feb']);
+    expect(model.older).toEqual([]);
   });
 
   it('ends the day grid at the Sunday of this week, and shows a past month whole', () => {

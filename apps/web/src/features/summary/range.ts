@@ -73,6 +73,15 @@ export function formatMonth(month: string): string {
   }).format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
+/** "May" for a `YYYY-MM` month key: the month's full name, as in "€20.80 left in May". */
+export function formatMonthName(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  if (y === undefined || m === undefined) return month;
+  return new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, 1)),
+  );
+}
+
 /** "Sep" for a `YYYY-MM` month key. */
 export function formatMonthShort(month: string): string {
   const [y, m] = month.split('-').map(Number);

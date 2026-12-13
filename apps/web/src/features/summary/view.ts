@@ -1,4 +1,5 @@
 import {
+  budgetProgress,
   budgetReport,
   type BudgetLine,
   type CategorySpend,
@@ -85,18 +86,28 @@ export function formatWholePercent(hundredths: number): string {
   return `${Math.floor((hundredths + 50) / 100)}%`;
 }
 
-function budgetOf(line: BudgetLine, currency: string, period: string) {
+/**
+ * The budgets that apply to the shown period: monthly budgets, times `months` (a year is 12 ×
+ * monthly, user 13 Dec). `period` ends the note: "this month", "in May", "a year".
+ */
+export interface BudgetScope {
+  period: string;
+  months: number;
+}
+
+function budgetOf(line: BudgetLine, currency: string, scope: BudgetScope) {
   const b = t.summary.budget;
-  const level: BudgetLevel = line.over
+  const progress = budgetProgress(line.amount * scope.months, line.spent);
+  const level: BudgetLevel = progress.over
     ? 'over'
-    : line.percent >= BUDGET_NEAR_PERCENT * 100
+    : progress.percent >= BUDGET_NEAR_PERCENT * 100
       ? 'near'
       : 'under';
-  const amount = formatWhole(line.amount, currency);
-  const rest = line.over
-    ? b.over(formatAmount(-line.remaining, currency))
-    : b.left(formatAmount(line.remaining, currency));
-  return { level, note: b.note(amount, period, rest), of: amount };
+  const amount = formatWhole(progress.amount, currency);
+  const rest = progress.over
+    ? b.over(formatAmount(-progress.remaining, currency))
+    : b.left(formatAmount(progress.remaining, currency));
+  return { level, note: b.note(amount, scope.period, rest), of: amount, total: progress.amount };
 }
 
 /**
@@ -106,41 +117,41 @@ function budgetOf(line: BudgetLine, currency: string, period: string) {
 export function groupBudgetRow(
   state: Pick<ProjectionState, 'categories' | 'budgets'>,
   result: Summary,
-  budgetPeriod: string | null,
+  scope: BudgetScope | null,
+  whole = false,
 ): Omit<CategoryRow, 'visual'> | null {
-  if (budgetPeriod === null) return null;
+  if (scope === null) return null;
   const line = budgetReport(state, result).group;
   if (line === null) return null;
-  const budget = budgetOf(line, result.currency, budgetPeriod);
+  const budget = budgetOf(line, result.currency, scope);
   return {
     id: 'group',
     name: t.summary.wholeGroup,
     amount: t.summary.budget.of(
-      formatAmount(Math.max(0, result.total), result.currency),
+      (whole ? formatWhole : formatAmount)(Math.max(0, result.total), result.currency),
       budget.of,
     ),
     share: null,
-    bar: line.amount > 0 ? Math.min(100, (Math.max(0, result.total) / line.amount) * 100) : 0,
+    bar: budget.total > 0 ? Math.min(100, (Math.max(0, result.total) / budget.total) * 100) : 0,
     budget: { level: budget.level, note: budget.note },
     subcategories: [],
   };
 }
 
 /**
- * The rows of the By category card. Budgets are monthly, so they show on a whole month only:
- * `budgetPeriod` names it ("this month"), null otherwise. A budgeted category shows "€279.20 of
- * €300", a bar measured against the budget and a note; the others are measured against the
- * largest category. A year or all time shows whole amounts (board SummaryYear).
+ * The rows of the By category card. `scope` says which budgets apply (a month, or a year at 12 ×
+ * monthly), null for none. A budgeted category shows "€279.20 of €300", a bar measured against the
+ * budget and a note; the others are measured against the largest category. A year or all time shows whole amounts (board SummaryYear).
  */
 export function categoryRows(
   state: Pick<ProjectionState, 'categories' | 'budgets'>,
   result: Summary,
-  budgetPeriod: string | null,
+  scope: BudgetScope | null,
   whole = false,
 ): CategoryRow[] {
   const format = whole ? formatWhole : formatAmount;
   const budgets = new Map<string, BudgetLine>();
-  if (budgetPeriod !== null) {
+  if (scope !== null) {
     for (const line of budgetReport(state, result).categories) {
       if (line.categoryId !== null) budgets.set(line.categoryId, line);
     }
@@ -149,11 +160,9 @@ export function categoryRows(
   const row = (c: Omit<CategorySpend, 'subcategories'>, parentTotal: number): CategoryRow => {
     const line = budgets.get(c.categoryId);
     const budget =
-      line === undefined || budgetPeriod === null
-        ? null
-        : budgetOf(line, result.currency, budgetPeriod);
+      line === undefined || scope === null ? null : budgetOf(line, result.currency, scope);
     const total = format(Math.max(0, c.total), result.currency);
-    const scale = line === undefined ? parentTotal : line.amount;
+    const scale = budget === null ? parentTotal : budget.total;
     return {
       id: c.categoryId,
       name: c.name,
@@ -189,11 +198,49 @@ function nextMonth(month: string): string {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
 
+/** By month shows this many months up to the last one, then "Show Jan – Jun" (gap 94). */
+export const RECENT_MONTHS = 6;
+
+/** The By month card: the recent rows, and the older ones behind "Show Jan – Jun". */
+export interface MonthBarsModel {
+  recent: MonthRow[];
+  older: MonthRow[];
+}
+
+/**
+ * The rows of the By month card (boards SummaryYearCompact, SummaryYearExpanded): each month with
+ * spending from the start of the range (or the first month with spending) to the month of
+ * `today`, or the end of the range. Months with nothing are hidden. The last `RECENT_MONTHS`
+ * months show first; months before them wait behind a button.
+ */
+export function monthBars(
+  byMonth: readonly MonthSpend[],
+  range: SummaryRange,
+  today: string,
+  currency: string,
+): MonthBarsModel {
+  const all = monthRows(byMonth, range, today, currency);
+  const last = all[all.length - 1]?.month;
+  const spent = all.filter((r) => r.amount !== null);
+  if (last === undefined) return { recent: [], older: [] };
+  let start = last;
+  for (let n = 1; n < RECENT_MONTHS; n += 1) start = previousMonth(start);
+  return {
+    recent: spent.filter((r) => r.month >= start),
+    older: spent.filter((r) => r.month < start),
+  };
+}
+
+function previousMonth(month: string): string {
+  const [y = 0, m = 1] = month.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
 /**
  * The rows of the By month card (board SummaryYear): every month from the start of the range
  * (or the first month with spending) to the month of `today`, or the end of the range.
  */
-export function monthRows(
+function monthRows(
   byMonth: readonly MonthSpend[],
   range: SummaryRange,
   today: string,

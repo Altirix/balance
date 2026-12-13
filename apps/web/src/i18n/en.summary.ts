@@ -27,6 +27,10 @@ export const summary = {
     left: (amount: string) => `${amount} left`,
     over: (amount: string) => `${amount} over`,
     thisMonth: 'this month',
+    /** An opened month that is not the current one: "in May". */
+    inMonth: (month: string) => `in ${month}`,
+    /** This year: 12 × the monthly budget. */
+    aYear: 'a year',
   },
   allCategories: (n: number) => `All ${n} categories`,
   topCategories: 'Show the top 5',
@@ -44,7 +48,11 @@ export const summary = {
   /** The group budget's row at the top of By category (gap 83). */
   wholeGroup: 'Whole group',
   /** Under By month (gap 86). */
-  monthHint: 'Tap a month to see its days.',
+  monthHint: 'Tap a month to see its days. Months with nothing are hidden.',
+  /** Shows the months before the recent six (gap 94). */
+  showMonths: (first: string, last: string) =>
+    first === last ? `Show ${first}` : `Show ${first} – ${last}`,
+  showLess: 'Show less',
   openMonth: (month: string, amount: string) => `${month}, ${amount}. Show its days`,
   /** Above an opened month: "Back to 2026". */
   backTo: (period: string) => `Back to ${period}`,

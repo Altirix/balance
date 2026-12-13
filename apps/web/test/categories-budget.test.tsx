@@ -167,6 +167,15 @@ describe('monthly budget', () => {
       `${en.summary.wholeGroup}£120.00 of £100Budget £100 this month · £20.00 over`,
     );
     expect(groupRow).toHaveAttribute('data-budget', 'over');
+    // This year counts 12 × the monthly budget (user, 13 Dec).
+    await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.thisYear }));
+    const yearRow = within(
+      await screen.findByRole('region', { name: en.summary.byCategory }),
+    ).getAllByRole('listitem')[0];
+    expect(yearRow).toHaveTextContent(
+      `${en.summary.wholeGroup}£120 of £1,200Budget £1,200 a year · £1,080.00 left`,
+    );
+    await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.thisMonth }));
 
     await userEvent.click(screen.getByRole('button', { name: b.set }));
     await userEvent.selectOptions(screen.getByLabelText(b.scope), PETS);

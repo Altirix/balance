@@ -4,11 +4,18 @@ import { wholeMonthOf } from '../../features/budget/month';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import { formatAmount } from '../../features/settlements/money';
-import { DEFAULT_RANGE_KEY, rangeFor, rangeOfMonth, type RangeKey } from '../../features/summary';
 import {
+  DEFAULT_RANGE_KEY,
+  formatMonthName,
+  rangeFor,
+  rangeOfMonth,
+  type RangeKey,
+} from '../../features/summary';
+import {
+  type BudgetScope,
   categoryRows,
   groupBudgetRow,
-  monthRows,
+  monthBars,
   periodLabel,
   spanLine,
 } from '../../features/summary/view';
@@ -57,8 +64,7 @@ export function Summary() {
   );
   // An opened month reads like a month; budgets show only on the current one.
   const viewKey: RangeKey = opened === null ? key : 'thisMonth';
-  const current = viewKey === 'thisMonth' && range.from?.slice(0, 7) === today.slice(0, 7);
-  const budgetPeriod = current ? s.budget.thisMonth : null;
+  const budgetScope = scopeOf(viewKey, range, today);
   const result = useMemo(() => (state ? summarize(state, range) : null), [state, range]);
   const memberId = session.status === 'ready' ? session.memberId : '';
   const month = wholeMonthOf(range) === null ? null : result;
@@ -115,7 +121,7 @@ export function Summary() {
             rangeKey={viewKey}
             range={range}
             today={today}
-            budgetPeriod={budgetPeriod}
+            budgetScope={budgetScope}
             onOpenMonth={setOpened}
           />
           {budget}
@@ -125,19 +131,32 @@ export function Summary() {
   );
 }
 
+/**
+ * Budgets are monthly (user, 13 Dec): a month shows them ("this month", or "in May" for another
+ * month), This year at 12 × monthly ("a year"), All time none.
+ */
+function scopeOf(key: RangeKey, range: SummaryRange, today: string): BudgetScope | null {
+  const b = t.summary.budget;
+  if (key === 'thisYear') return { period: b.aYear, months: 12 };
+  if (key !== 'thisMonth' || range.from === null) return null;
+  const month = range.from.slice(0, 7);
+  if (month === today.slice(0, 7)) return { period: b.thisMonth, months: 1 };
+  return { period: b.inMonth(formatMonthName(month)), months: 1 };
+}
+
 interface CardsProps {
   result: Result;
   state: GroupState;
   rangeKey: RangeKey;
   range: SummaryRange;
   today: string;
-  /** "this month" when the budgets of the shown month apply, else null. */
-  budgetPeriod: string | null;
+  /** The budgets that apply to the shown period, null for none. */
+  budgetScope: BudgetScope | null;
   onOpenMonth: (month: string) => void;
 }
 
 /** The white cards: By day or By month, By category, By member. */
-function Cards({ result, state, rangeKey, range, today, budgetPeriod, onOpenMonth }: CardsProps) {
+function Cards({ result, state, rangeKey, range, today, budgetScope, onOpenMonth }: CardsProps) {
   const s = t.summary;
   const wholeYear = rangeKey === 'thisYear' || rangeKey === 'all';
   return (
@@ -145,7 +164,7 @@ function Cards({ result, state, rangeKey, range, today, budgetPeriod, onOpenMont
       {wholeYear ? (
         <Card id="summary-month" title={s.byMonth}>
           <MonthBars
-            rows={monthRows(result.byMonth, range, today, result.currency)}
+            model={monthBars(result.byMonth, range, today, result.currency)}
             onOpen={onOpenMonth}
           />
         </Card>
@@ -156,8 +175,8 @@ function Cards({ result, state, rangeKey, range, today, budgetPeriod, onOpenMont
       )}
       <Card id="summary-category" title={s.byCategory}>
         <CategoryBars
-          rows={categoryRows(state, result, budgetPeriod, wholeYear)}
-          group={groupBudgetRow(state, result, budgetPeriod)}
+          rows={categoryRows(state, result, budgetScope, wholeYear)}
+          group={groupBudgetRow(state, result, budgetScope, wholeYear)}
         />
       </Card>
       <Card id="summary-member" title={s.byMember}>
