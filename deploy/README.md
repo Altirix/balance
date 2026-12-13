@@ -499,6 +499,14 @@ git pull
 deploy/postgres-upgrade/upgrade.sh 'postgres:19-alpine@sha256:<old digest>' balance_postgres /var/lib/postgresql
 ```
 
+Before the first upgrade to 19, add this line to `config/postgres.env`, if it is not there yet:
+
+```
+POSTGRES_INITDB_ARGS=--locale-provider=builtin --locale=C.UTF-8
+```
+
+The new cluster is created once, at step 4, with these settings. The builtin locale sorts text the same way on every image and OS, so a later image change cannot break the text indexes. The old image used the libc locale, which can change under you. After the cluster exists, the line has no effect.
+
 The move from 17 to 19 also moved the volume, because Postgres 17 kept its data in `balance_pgdata` at `/var/lib/postgresql/data`:
 
 ```bash
