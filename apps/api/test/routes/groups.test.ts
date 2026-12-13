@@ -335,6 +335,7 @@ describe('GET /v1/groups/:id and group auth', () => {
       demo: null,
       member_links: [],
       acting_member_id: null,
+      admins: [],
     });
   });
 
