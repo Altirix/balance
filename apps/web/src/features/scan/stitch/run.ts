@@ -212,17 +212,14 @@ function assemblePieces(
   };
 }
 
-/**
- * Makes sure the reader of this device can read: it runs here, and its files are on the device
- * (downloaded now when they are not). Null when it can, `cancelled`, or the failure to show. Shared
- * by the single photo scan and the stitch. Never throws.
- */
-export async function readerReady(
+type ReaderCheck = ScanFailure | 'cancelled' | null;
+
+/** Whether the reader runs here and has its files: `download` when only the files are missing. */
+async function readerInstalled(
   signal: AbortSignal,
   deps: StitchDeps,
-  onDownload: (share: number) => void,
-): Promise<ScanFailure | 'cancelled' | null> {
-  const online = deps.online ?? (() => navigator.onLine);
+  online: () => boolean,
+): Promise<ReaderCheck | 'download'> {
   const reader = deps.reader ?? deviceReader;
   try {
     if (deps.engine === undefined && (await reader.engine()) === null) {
@@ -234,18 +231,97 @@ export async function readerReady(
     if (signal.aborted) return 'cancelled';
     return { kind: online() ? 'reader_download' : 'reader_offline' };
   }
+  return 'download';
+}
+
+/** Downloads the reader's files. */
+async function downloadReader(
+  signal: AbortSignal,
+  deps: StitchDeps,
+  online: () => boolean,
+  onDownload: (share: number) => void,
+): Promise<ReaderCheck> {
+  const reader = deps.reader ?? deviceReader;
   if (!online()) return { kind: 'reader_offline' };
   onDownload(0);
   try {
     await (deps.download ?? ((o) => reader.download(o)))({ signal, onProgress: onDownload });
   } catch (error) {
     if (signal.aborted) return 'cancelled';
-    return {
-      kind:
-        !online() && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
-    };
+    const offline = !online() && error instanceof ReaderDownloadError;
+    return { kind: offline ? 'reader_offline' : 'reader_download' };
   }
   return signal.aborted ? 'cancelled' : null;
+}
+
+/**
+ * Makes sure the reader of this device can read: it runs here, and its files are on the device
+ * (downloaded now when they are not). Null when it can, `cancelled`, or the failure to show. Shared
+ * by the single photo scan and the stitch. Never throws.
+ */
+export async function readerReady(
+  signal: AbortSignal,
+  deps: StitchDeps,
+  onDownload: (share: number) => void,
+): Promise<ReaderCheck> {
+  const online = deps.online ?? (() => navigator.onLine);
+  const installed = await readerInstalled(signal, deps, online);
+  if (installed !== 'download') return installed;
+  return downloadReader(signal, deps, online, onDownload);
+}
+
+type StitchPhoto = StitchInput['photos'][number];
+
+const failedWith = (failure: ScanFailure): StitchOutcome => ({ kind: 'failed', failure });
+
+/** Reads one photo that has no read yet. */
+function readOne(input: StitchInput, deps: StitchDeps, photo: StitchPhoto) {
+  const { signal, photos } = input;
+  const index = photos.indexOf(photo);
+  const place = { index: index + 1, count: photos.length };
+  return readPhoto(
+    {
+      file: photo.file,
+      currency: input.currency,
+      index,
+      signal,
+      onStage: (stage, share) => input.onStage(stage, share, place),
+      // Unread parts of a PDF are its scanned pages.
+      ...(input.pieces?.review.kind === 'pdf' ? { flat: true } : {}),
+      ...(input.onPrepared === undefined
+        ? {}
+        : { onPrepared: (p: PreparedPhoto) => input.onPrepared?.(photo.id, p) }),
+    },
+    deps,
+  );
+}
+
+/**
+ * Reads the photos in `todo` into `reads`, after making sure the reader is ready. Null when the
+ * run goes on to assemble, else the outcome that ends it.
+ */
+async function readTodo(
+  input: StitchInput,
+  deps: StitchDeps,
+  todo: readonly [StitchPhoto, ...StitchPhoto[]],
+  reads: Map<string, PhotoRead>,
+): Promise<StitchOutcome | null> {
+  const { signal, photos } = input;
+  const at = { index: photos.indexOf(todo[0]) + 1, count: photos.length };
+  const ready = await readerReady(signal, deps, (share) => input.onStage('download', share, at));
+  if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failedWith(ready);
+  for (const photo of todo) {
+    if (signal.aborted) return { kind: 'cancelled' };
+    const out = await readOne(input, deps, photo);
+    if (out.kind === 'cancelled' || signal.aborted) return { kind: 'cancelled' };
+    reads.set(photo.id, out);
+    input.onRead?.(photo.id, out);
+    // A reader that cannot run here ends the run: the next photo would fail the same way.
+    if (out.kind === 'bad' && out.failure.kind === 'reader_unavailable') {
+      return failedWith(out.failure);
+    }
+  }
+  return null;
 }
 
 /**
@@ -255,53 +331,19 @@ export async function readerReady(
  */
 export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Promise<StitchOutcome> {
   const { signal, photos } = input;
-  const failed = (failure: ScanFailure): StitchOutcome => ({ kind: 'failed', failure });
   try {
-    const todo = photos.filter((p) => p.read === null);
-    const count = photos.length;
+    const [first, ...rest] = photos.filter((p) => p.read === null);
     const reads = new Map<string, PhotoRead>();
-    if (todo.length > 0) {
-      const first = photos.indexOf(todo[0] as ScanPhoto);
-      const at = { index: first + 1, count };
-      const ready = await readerReady(signal, deps, (share) =>
-        input.onStage('download', share, at),
-      );
-      if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failed(ready);
-      for (const photo of todo) {
-        if (signal.aborted) return { kind: 'cancelled' };
-        const index = photos.indexOf(photo as ScanPhoto);
-        const place = { index: index + 1, count };
-        const out = await readPhoto(
-          {
-            file: photo.file,
-            currency: input.currency,
-            index,
-            signal,
-            onStage: (stage, share) => input.onStage(stage, share, place),
-            // Unread parts of a PDF are its scanned pages.
-            ...(input.pieces?.review.kind === 'pdf' ? { flat: true } : {}),
-            ...(input.onPrepared === undefined
-              ? {}
-              : { onPrepared: (p: PreparedPhoto) => input.onPrepared?.(photo.id, p) }),
-          },
-          deps,
-        );
-        if (out.kind === 'cancelled' || signal.aborted) return { kind: 'cancelled' };
-        reads.set(photo.id, out);
-        input.onRead?.(photo.id, out);
-        // A reader that cannot run here ends the run: the next photo would fail the same way.
-        if (out.kind === 'bad' && out.failure.kind === 'reader_unavailable') {
-          return failed(out.failure);
-        }
-      }
+    if (first !== undefined) {
+      const ended = await readTodo(input, deps, [first, ...rest], reads);
+      if (ended !== null) return ended;
     }
-    const done = assembleStitch(
+    return assembleStitch(
       photos.map((p) => ({ read: p.read ?? reads.get(p.id) ?? null })),
       input.currency,
       input.pieces ?? null,
     );
-    return done;
   } catch {
-    return signal.aborted ? { kind: 'cancelled' } : failed({ kind: 'unknown' });
+    return signal.aborted ? { kind: 'cancelled' } : failedWith({ kind: 'unknown' });
   }
 }
