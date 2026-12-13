@@ -195,6 +195,42 @@ describe('planRefund', () => {
     ).toThrow(/RECEIVERS_INVALID/);
   });
 
+  it('drops receivers of 0, and refuses no receiver or a negative one even when the sum fits', () => {
+    const { log, ana, ben } = dinnerGroup();
+    const plan = (receivers: { member_id: string; amount: number }[]) => () =>
+      planRefund(log.state, DINNER, { amount: 3_000, date: '2026-01-15', note: null, receivers });
+    expect(
+      plan([
+        { member_id: ana, amount: 0 },
+        { member_id: CLEO, amount: 3_000 },
+      ])().payers.map((p) => [p.member_id, p.amount]),
+    ).toEqual([[CLEO, -3_000]]);
+    expect(plan([])).toThrow(/RECEIVERS_INVALID/);
+    expect(plan([{ member_id: ana, amount: 0 }])).toThrow(/RECEIVERS_INVALID/);
+    expect(
+      plan([
+        { member_id: ana, amount: 4_000 },
+        { member_id: ben, amount: -1_000 },
+      ]),
+    ).toThrow(/RECEIVERS_INVALID/);
+  });
+
+  it('keeps the rate source of an original in the group currency', () => {
+    const { log, ana, ben } = flatGroup();
+    const gbp = expensePayload(
+      1_000,
+      ana,
+      [
+        [ana, 500],
+        [ben, 500],
+      ],
+      { rate_source: 'provider' },
+    );
+    log.add(DINNER, body('expense.created', gbp));
+    const payload = planRefund(log.state, DINNER, { amount: 400, date: '2026-01-15', note: null });
+    expect(payload.rate_source).toBe('provider');
+  });
+
   it('keeps the rate of a foreign original as an own rate', () => {
     const { log, ana, ben } = flatGroup();
     const usd = expensePayload(
