@@ -199,11 +199,6 @@
       "count": 2
     }
   },
-  "apps/web/src/features/export/prepare.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/import/run.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
