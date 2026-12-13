@@ -951,17 +951,6 @@
       "count": 4
     }
   },
-  "packages/core/src/receipt/text/parse.ts": {
-    "max-depth": {
-      "count": 8
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/receipt/text/pdf-plan.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
