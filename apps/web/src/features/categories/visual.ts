@@ -1,6 +1,7 @@
 import { resolveCategory, type ProjectionState } from '@balance/core';
 import type { CategoryColor } from '@balance/schema';
 import { LINE_ICONS, type LineIconKey } from './line-icons';
+import { DEFAULT_CUSTOM_ICON } from './view';
 
 /**
  * How a category looks in a list (approved category icon spec, gap 53, project file
@@ -83,6 +84,14 @@ export function isLineIcon(value: string): value is LineIconKey {
   return Object.hasOwn(LINE_ICONS, value);
 }
 
+/**
+ * A stored icon where only text fits (an option of a select, a line of the activity log): the
+ * emoji as it is, nothing for a line icon key, which the tile or glyph draws instead.
+ */
+export function iconText(stored: string): string {
+  return isLineIcon(stored) ? '' : stored;
+}
+
 type Info = ReturnType<typeof resolveCategory>;
 
 /** A category's own icon: a built-in's line icon, a stored line icon key, or a stored emoji. */
@@ -92,7 +101,8 @@ function ownIcon(info: Info): CategoryVisual['icon'] | null {
     return key === undefined ? null : { kind: 'line', key };
   }
   const stored = info.icon.trim();
-  if (stored === '') return null;
+  // An empty icon field was stored as the default tag emoji: it means "no icon", so it falls back.
+  if (stored === '' || stored === DEFAULT_CUSTOM_ICON) return null;
   return isLineIcon(stored) ? { kind: 'line', key: stored } : { kind: 'emoji', text: stored };
 }
 

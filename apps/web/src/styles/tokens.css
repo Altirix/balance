@@ -27,6 +27,8 @@
   /* Text */
   --color-text: #26252b;
   --color-text-muted: #66646e;
+  /* Icons on plain tiles (board CategoryIcons, icon grid). */
+  --color-text-soft: #4a4852;
 
   /* Accent: the primary fill and the focus ring. Text in the accent colour uses accent-text. */
   --color-primary: #7a68a6;
@@ -217,6 +219,7 @@
   --color-border-strong: #36343d;
   --color-text: #ecebef;
   --color-text-muted: #a9a6b3;
+  --color-text-soft: #cfccd6;
   --color-primary: #b3a5d9;
   --color-primary-hover: #c2b6e6;
   --color-primary-pressed: #d3c9f1;

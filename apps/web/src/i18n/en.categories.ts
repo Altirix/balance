@@ -31,7 +31,10 @@ export const categories = {
   name: 'Name',
   nameHint: 'For example: Pets',
   icon: 'Icon',
-  iconHint: 'One emoji or a short word. Leave it empty for a tag.',
+  iconHint:
+    'Pick one. Without one, a sub-category shows its parent’s icon and a top-level category a tag.',
+  /** An emoji an older group stored, shown as the first tile of the icon grid. */
+  iconEmoji: (emoji: string) => `Current icon ${emoji}`,
   save: 'Save category',
   cancel: 'Cancel',
   edit: (name: string) => `Edit ${name}`,
@@ -51,7 +54,6 @@ export const categories = {
   errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,
   errorChars: 'The text has a hidden or special character. Remove it and try again.',
   errorDuplicate: 'A category already has this name. Use another name.',
-  errorIcon: (max: number) => `Use at most ${max} characters for the icon.`,
   errorFailed: 'The change was not saved. Try again.',
   archivedOption: (name: string) => `${name} (archived)`,
   /** Category field and its list of categories in a sheet. */

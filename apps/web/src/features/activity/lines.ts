@@ -14,6 +14,7 @@ import { t } from '../../i18n';
 import { formatAmount, formatWithBase } from '../currency/format';
 import { memberName } from '../expenses/members';
 import { taxDiffLines, withoutTaxData } from './tax-lines';
+import { iconText } from '../categories/visual';
 
 const a = t.activity;
 
@@ -33,7 +34,8 @@ const change = a.diff.change;
 
 export function categoryName(ctx: LineContext, id: string): string {
   const c = categoryDisplay(ctx.state, id);
-  return `${c.icon} ${c.label}`;
+  const icon = iconText(c.icon);
+  return icon === '' ? c.label : `${icon} ${c.label}`;
 }
 
 /** Name of a custom category state, with its parent when it is a sub-category (D37). */

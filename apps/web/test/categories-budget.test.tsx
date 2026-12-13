@@ -100,8 +100,10 @@ describe('categories screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: c.edit('Pets') }));
     await userEvent.clear(screen.getByLabelText(c.name));
     await userEvent.type(screen.getByLabelText(c.name), 'Animals');
-    await userEvent.clear(screen.getByLabelText(c.icon));
-    await userEvent.type(screen.getByLabelText(c.icon), '🐾');
+    // The icon grid (board CategoryIcons): one radio per line icon.
+    const icons = screen.getByRole('radiogroup', { name: c.icon });
+    await userEvent.click(within(icons).getByRole('radio', { name: 'paw print' }));
+    expect(within(icons).getByRole('radio', { name: 'paw print' })).toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: c.save }));
     expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 

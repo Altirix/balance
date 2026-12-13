@@ -50,7 +50,7 @@ test('a custom sub-category rolls up into its parent and shows in the breakdown'
   await a.page.getByRole('button', { name: 'Add a sub-category to Utilities' }).click();
   await expect(a.page.getByLabel('Parent category')).toHaveValue(/./);
   await a.page.getByLabel('Name', { exact: true }).fill('Council bins');
-  await a.page.getByLabel('Icon', { exact: true }).fill('🗑️');
+  await a.page.getByRole('radio', { name: 'house' }).click();
   await a.page.getByRole('button', { name: 'Save category' }).click();
   await expect(a.page.getByText('The category Council bins was added.')).toBeVisible();
   await expect(
@@ -64,7 +64,7 @@ test('a custom sub-category rolls up into its parent and shows in the breakdown'
   await startExpense(a.page, 'Bin collection', '20.00');
   let sheet = await openCategorySheet(a.page);
   await sheet.getByRole('searchbox', { name: 'Search categories' }).fill('bins');
-  await expect(sheet.getByRole('option')).toHaveText(['💡Utilities', '🗑️Council bins']);
+  await expect(sheet.getByRole('option')).toHaveText(['💡Utilities', 'Council bins']);
   await sheet.getByRole('option', { name: 'Council bins' }).click();
   await expect(sheet).toBeHidden();
   await expect(
@@ -81,7 +81,11 @@ test('a custom sub-category rolls up into its parent and shows in the breakdown'
   await pickSubcategory(a.page, 'Utilities', 'Gas');
   await pickCategory(a.page, 'Utilities');
   await saveExpense(a.page, 'Meter fee');
-  await expect(expenseRow(a.page, 'Bin collection')).toContainText('Utilities › Council bins');
+  // The row shows the category as its tile: a sub-category takes its parent's tone (gap 53).
+  await expect(expenseRow(a.page, 'Bin collection').locator('.cat-tile')).toHaveAttribute(
+    'data-tone',
+    'amber',
+  );
 
   // Editing the expense opens the list with its sub-category ticked, and Escape keeps it.
   await expenseRow(a.page, 'Bin collection').click();

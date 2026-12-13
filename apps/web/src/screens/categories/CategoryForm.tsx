@@ -1,17 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
-import {
-  CategoryId,
-  MAX_CATEGORY_ICON_LENGTH,
-  MAX_CATEGORY_NAME_LENGTH,
-  normalizeLabel,
-} from '@balance/schema';
+import { CategoryId, MAX_CATEGORY_NAME_LENGTH, normalizeLabel } from '@balance/schema';
 import {
   archiveCategory,
-  categoryIconProblem,
   categoryIconValue,
   categoryNameProblem,
   createCategory,
+  DEFAULT_CUSTOM_ICON,
   liveSubcategories,
   parentChoices,
   updateCategory,
@@ -19,6 +14,8 @@ import {
 import { categoryDisplay } from '../../features/expenses/view';
 import { HintedField } from '../../components/HintedField';
 import { t } from '../../i18n';
+import { iconText } from '../../features/categories/visual';
+import { IconGrid } from './IconGrid';
 
 /*
  * The form of the Categories screen (`Categories`): name, icon and parent of a new or custom
@@ -40,11 +37,6 @@ function nameErrorOf(problem: ReturnType<typeof categoryNameProblem>): string | 
   if (problem === null) return null;
   if (problem === 'duplicate') return c.errorDuplicate;
   return problem === 'chars' ? c.errorChars : c.errorName(MAX_CATEGORY_NAME_LENGTH);
-}
-
-function iconErrorOf(problem: ReturnType<typeof categoryIconProblem>): string | null {
-  if (problem === null) return null;
-  return problem === 'chars' ? c.errorChars : c.errorIcon(MAX_CATEGORY_ICON_LENGTH);
 }
 
 function headingOf(editing: NonNullable<Editing>, labelOf: (id: string) => string): string {
@@ -88,15 +80,13 @@ export function CategoryForm({
   const locked = ownId !== null && hasSubcategories(state, ownId);
   const labelOf = (id: string) => categoryDisplay(state, id).label;
   const nameProblem = categoryNameProblem(name, state, ownId);
-  const iconProblem = categoryIconProblem(icon);
   const nameError = !attempted && name === '' ? null : nameErrorOf(nameProblem);
-  const iconError = iconErrorOf(iconProblem);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setAttempted(true);
-    if (nameProblem !== null || iconProblem !== null) {
-      document.getElementById(nameProblem !== null ? 'category-name' : 'category-icon')?.focus();
+    if (nameProblem !== null) {
+      document.getElementById('category-name')?.focus();
       return;
     }
     const payload = {
@@ -134,19 +124,15 @@ export function CategoryForm({
           />
         )}
       </HintedField>
-      <HintedField id="category-icon" label={c.icon} hint={c.iconHint} error={iconError}>
-        {(aria) => (
-          <input
-            id="category-icon"
-            className="input category-form__icon"
-            value={icon}
-            autoComplete="off"
-            maxLength={MAX_CATEGORY_ICON_LENGTH}
-            onChange={(e) => setIcon(e.target.value)}
-            {...aria}
-          />
-        )}
-      </HintedField>
+      <div className="field">
+        <p id="category-icon-label" className="field__label">
+          {c.icon}
+        </p>
+        <IconGrid value={icon === DEFAULT_CUSTOM_ICON ? '' : icon} onChange={setIcon} />
+        <p id="category-icon-hint" className="field__hint">
+          {c.iconHint}
+        </p>
+      </div>
       <ParentField
         state={state}
         ownId={ownId}
@@ -206,7 +192,7 @@ function ParentField({
         <option value="">{c.parentNone}</option>
         {choices.map((o) => (
           <option key={o.id} value={o.id}>
-            {`${o.icon} ${o.label}`}
+            {`${iconText(o.icon)} ${o.label}`.trim()}
           </option>
         ))}
         {value !== '' && !choices.some((o) => o.id === value) ? (

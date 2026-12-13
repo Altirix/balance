@@ -8,6 +8,8 @@ import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import { formatWholePercent } from './donut';
 import { AmountField } from '../balances/AmountField';
+import { CategoryGlyph } from '../../components/CategoryTile';
+import { iconText } from '../../features/categories/visual';
 
 /** Bar geometry in SVG user units: the width is 100, so a length is a percent. */
 const BAR_WIDTH = 100;
@@ -171,7 +173,11 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
           {lines.map((line) => (
             <li key={line.budgetId} className="budget-line">
               <p className="budget-line__name">
-                {line.icon !== '' ? <span aria-hidden="true">{line.icon} </span> : null}
+                {line.icon !== '' ? (
+                  <span aria-hidden="true">
+                    <CategoryGlyph icon={line.icon} />{' '}
+                  </span>
+                ) : null}
                 {budgetLineName(line)}
                 {month === null ? `: ${formatAmount(line.amount, currency)}` : null}
               </p>
@@ -220,7 +226,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
               <option value={GROUP_SCOPE}>{b.groupName}</option>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {`${o.icon} ${categoryDisplay(state, o.id).label}`}
+                  {`${iconText(o.icon)} ${categoryDisplay(state, o.id).label}`.trim()}
                 </option>
               ))}
             </select>

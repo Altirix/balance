@@ -406,7 +406,8 @@
       "route": "/expenses",
       "state": "the Category sheet, a category ticked",
       "boards": {
-        "light": "ExpensesFilterCategory"
+        "light": "ExpensesFilterCategory",
+        "dark": "ExpensesFilterCategoryDark"
       },
       "elements": [
         {
@@ -436,7 +437,8 @@
       "route": "/expenses",
       "state": "the Paid by sheet, me and one other ticked",
       "boards": {
-        "light": "ExpensesFilterPaidBy"
+        "light": "ExpensesFilterPaidBy",
+        "dark": "ExpensesFilterPaidByDark"
       },
       "elements": [
         {

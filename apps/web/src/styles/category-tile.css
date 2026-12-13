@@ -136,3 +136,10 @@
 .cat-tile[data-size='sheet'] .cat-tile__emoji {
   font-size: 16px;
 }
+
+/* A line icon inline with text (CategoryGlyph): the size of the letters, on the baseline. */
+.icon.cat-glyph {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+}

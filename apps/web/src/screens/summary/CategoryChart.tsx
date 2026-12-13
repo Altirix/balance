@@ -4,6 +4,8 @@ import { formatAmount } from '../../features/settlements/money';
 import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
 import { donutSlices, formatWholePercent, swatchOf } from './donut';
+import { CategoryGlyph } from '../../components/CategoryTile';
+import { iconText } from '../../features/categories/visual';
 
 /** Donut geometry in SVG user units. `pathLength` is 100, so a segment length is a percent. */
 const VIEW = 42;
@@ -89,7 +91,7 @@ export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
               <svg className="chart__swatch summary-table__swatch" viewBox="0 0 12 12">
                 <rect width="12" height="12" rx="3" fill={slice.fill} />
               </svg>
-              {slice.icon === '' ? '' : `${slice.icon} `}
+              {iconText(slice.icon) === '' ? '' : `${iconText(slice.icon)} `}
               {slice.name} {formatWholePercent(slice.percent)}
             </li>
           ))}
@@ -110,7 +112,10 @@ export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
               const expanded = open.has(row.categoryId);
               const name = (
                 <>
-                  <span aria-hidden="true">{row.icon}</span> {row.name}
+                  <span aria-hidden="true">
+                    <CategoryGlyph icon={row.icon} />
+                  </span>{' '}
+                  {row.name}
                 </>
               );
               return [
@@ -152,7 +157,9 @@ export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
                         className="summary-table__sub"
                       >
                         <th scope="row">
-                          <span aria-hidden="true">{sub.icon}</span>{' '}
+                          <span aria-hidden="true">
+                            <CategoryGlyph icon={sub.icon} />
+                          </span>{' '}
                           {sub.remainder ? s.remainder(row.name) : sub.name}
                         </th>
                         <td>{formatAmount(sub.total, currency)}</td>

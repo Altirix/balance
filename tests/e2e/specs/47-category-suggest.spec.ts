@@ -61,7 +61,11 @@ test('the description picks the category until one is chosen by hand', async ({
   await expect(sheet).toBeHidden();
   await expect(mark(page)).toBeVisible();
   await saveExpense(page, 'Thames Water');
-  await expect(expenseRow(page, 'Thames Water')).toContainText('Utilities › Water');
+  // The row shows the category as its tile: Water's droplet on the Utilities tone (gap 53).
+  await expect(expenseRow(page, 'Thames Water').locator('.cat-tile')).toHaveAttribute(
+    'data-tone',
+    'amber',
+  );
 
   // A pick by hand ends the suggestion for this form.
   await startExpense(page, '12.00', 'Tesco');

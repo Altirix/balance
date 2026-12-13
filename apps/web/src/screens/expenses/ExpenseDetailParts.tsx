@@ -13,6 +13,7 @@ import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { Avatar, Notice } from './fields';
+import { CategoryGlyph } from '../../components/CategoryTile';
 
 type State = NonNullable<ReturnType<typeof useExpenseScreenContext>>['state'];
 type ExpenseRecord = NonNullable<State['expenses'][string]>;
@@ -93,7 +94,10 @@ export function DetailFields({ state, record, original, baseCurrency, today }: D
       <div>
         <dt>{d.category}</dt>
         <dd>
-          <span aria-hidden="true">{category.icon}</span> {category.label}
+          <span aria-hidden="true">
+            <CategoryGlyph icon={category.icon} />
+          </span>{' '}
+          {category.label}
         </dd>
       </div>
       <BillRow bill={billOfExpense(state, record)} />

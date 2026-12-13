@@ -18,6 +18,7 @@ import {
 import { t } from '../i18n';
 import { CloseIcon } from './icons';
 import { useModal } from './useModal';
+import { CategoryGlyph } from './CategoryTile';
 import '../styles/category-picker.css';
 
 interface CategoryPickerProps {
@@ -115,7 +116,7 @@ export function CategoryPicker({
         onClick={() => setOpen(true)}
       >
         <span className="cat-field__icon" aria-hidden="true">
-          {chosen?.icon}
+          <CategoryGlyph icon={chosen?.icon ?? ''} />
         </span>
         <span className="cat-field__name">{shown}</span>
         <span className="cat-field__chevron" aria-hidden="true">
@@ -246,7 +247,7 @@ function CategorySheet({ legend, groups, value, returnRef, onClose, onPick }: Ca
         onClick={() => onPick(o.id)}
       >
         <span className="cat-item__icon" aria-hidden="true">
-          {o.icon}
+          <CategoryGlyph icon={o.icon} />
         </span>
         <span className="cat-item__name">{labelOf(o)}</span>
         <span className="cat-item__tick" aria-hidden="true">

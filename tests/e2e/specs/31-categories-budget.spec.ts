@@ -58,7 +58,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await openCategories(b.page);
   await b.page.getByRole('button', { name: 'Add category' }).click();
   await b.page.getByLabel('Name', { exact: true }).fill('Pets');
-  await b.page.getByLabel('Icon', { exact: true }).fill('🐶');
+  await b.page.getByRole('radio', { name: 'paw print' }).click();
   await b.page.getByRole('button', { name: 'Save category' }).click();
   await expect(b.page.getByText('The category Pets was added.')).toBeVisible();
   await expect(b.page.getByRole('list', { name: 'Custom categories of this group' })).toContainText(
@@ -86,7 +86,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await expect(
     budget(b.page).getByRole('img', { name: 'Whole group: £30.00 spent of a £20.00 budget' }),
   ).toBeVisible();
-  await setBudget(b.page, '🐶 Pets', '50.00');
+  await setBudget(b.page, 'Pets', '50.00');
   await expect(budget(b.page).getByText('£30.00 spent of £50.00')).toBeVisible();
   await expect(budget(b.page).getByText(/£20\.00 left/)).toBeVisible();
   await expect(pill(b.page)).toContainText('waiting');
@@ -123,7 +123,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
 
   await openTab(a.page, 'Expenses');
   await expenseRow(a.page, 'Vet').click();
-  await expect(a.page.getByRole('definition').filter({ hasText: 'Pets' })).toHaveText('🐶 Pets');
+  await expect(a.page.getByRole('definition').filter({ hasText: 'Pets' })).toHaveText('Pets');
   await openTab(a.page, 'Expenses');
   await a.page
     .getByRole('link', { name: /^Add (the first )?expense$/ })

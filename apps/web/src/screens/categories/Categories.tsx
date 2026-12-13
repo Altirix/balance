@@ -19,6 +19,7 @@ import { t } from '../../i18n';
 import { CategoryForm, type Editing } from './CategoryForm';
 import '../../styles/categories.css';
 import '../../styles/compact-list.css';
+import { CategoryGlyph } from '../../components/CategoryTile';
 
 /** Where the open form shows: under the custom list, under a parent, or under the edited row. */
 function anchorOf(editing: Editing): string | null {
@@ -129,7 +130,10 @@ export function Categories() {
           {DEFAULT_CATEGORIES.map((category) => (
             <li key={category.id}>
               <p className="category-default">
-                <span aria-hidden="true">{category.icon}</span> {category.label}
+                <span aria-hidden="true">
+                  <CategoryGlyph icon={category.icon} />
+                </span>{' '}
+                {category.label}
               </p>
               <SubBlock
                 parentId={category.entityId}
@@ -186,7 +190,10 @@ function EditRow({
         onClick={() => open({ kind: 'edit', category })}
       >
         <span className="bill-link__title" title={category.data.name}>
-          <span aria-hidden="true">{category.data.icon}</span> {category.data.name}
+          <span aria-hidden="true">
+            <CategoryGlyph icon={category.data.icon} />
+          </span>{' '}
+          {category.data.name}
         </span>
       </button>
       {anchor === own ? form : null}
@@ -210,7 +217,10 @@ function SubBlock(
         <ul className="category-chips" aria-label={c.subList(parentName)}>
           {seeds.map((seed) => (
             <li key={seed.id} className="category-chip">
-              <span aria-hidden="true">{seed.icon}</span> {seed.label}
+              <span aria-hidden="true">
+                <CategoryGlyph icon={seed.icon} />
+              </span>{' '}
+              {seed.label}
             </li>
           ))}
         </ul>
@@ -261,7 +271,9 @@ function ArchivedList({
       <ul className="category-chips" aria-label={c.archivedList}>
         {archived.map((category) => (
           <li key={category.id} className="category-chip">
-            <span aria-hidden="true">{category.data.icon}</span>{' '}
+            <span aria-hidden="true">
+              <CategoryGlyph icon={category.data.icon} />
+            </span>{' '}
             {categoryDisplay(state, category.id).label}
           </li>
         ))}

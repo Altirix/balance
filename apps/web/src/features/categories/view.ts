@@ -8,7 +8,6 @@ import {
   categoryById,
   DEFAULT_CATEGORIES,
   isSeedCategory,
-  MAX_CATEGORY_ICON_LENGTH,
   MAX_CATEGORY_NAME_LENGTH,
   normalizeLabel,
   SEED_CATEGORIES,
@@ -184,12 +183,6 @@ export function categoryNameProblem(
     SEED_CATEGORIES.some((c) => c.label.toLocaleLowerCase() === wanted) ||
     liveCategories(state).some((c) => c.id !== ownId && c.data.name.toLocaleLowerCase() === wanted);
   return clash ? 'duplicate' : null;
-}
-
-/** Why an icon is refused, or null. An empty field uses `DEFAULT_CUSTOM_ICON`. */
-export function categoryIconProblem(raw: string): NameProblem | null {
-  if (raw.trim() === '') return null;
-  return nameProblem(raw, MAX_CATEGORY_ICON_LENGTH);
 }
 
 /** The icon to store for a typed icon field. */
