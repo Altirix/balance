@@ -42,6 +42,7 @@ export function usePhotoFile(
       live = false;
     };
     // `photo` is a new object on each render; its ID and group say which photo it is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `photo` is new on each render, see above
   }, [row === null, canFetch, id, photo.groupId, attempt]);
 
   useEffect(() => {

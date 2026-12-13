@@ -46,6 +46,7 @@ export function useMemberLinks(
   useEffect(() => {
     if (group !== null && online) void refreshLinks(group);
     // The row object changes on every write; the group, the network, and the session matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the row object changes on every write, see above
   }, [groupId, online, session]);
   return groupId === null ? EMPTY : (all[groupId] ?? EMPTY);
 }

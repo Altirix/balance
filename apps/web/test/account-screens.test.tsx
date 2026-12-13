@@ -19,12 +19,12 @@ import { AccountServer } from './account-fake-server';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { resetAll } from './helpers';
 
-const usePasskey = vi.fn(async () => ({ id: 'credential' }));
+const getPasskey = vi.fn(async () => ({ id: 'credential' }));
 
 vi.mock('../src/features/account/passkey', () => ({
   passkeysSupported: () => true,
   makePasskey: async () => ({ id: 'credential' }),
-  usePasskey: () => usePasskey(),
+  getPasskey: () => getPasskey(),
 }));
 
 const a = en.account;
@@ -57,7 +57,7 @@ async function openMember(name: string) {
 
 beforeEach(async () => {
   await resetAll();
-  usePasskey.mockClear();
+  getPasskey.mockClear();
   await seed();
 });
 
@@ -78,7 +78,7 @@ describe('account screen (D52)', () => {
   });
 
   it('signs in with a passkey and says so when the prompt is closed', async () => {
-    usePasskey.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
+    getPasskey.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
     renderAt('/account');
     await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }));
     expect(await screen.findByRole('alert')).toHaveTextContent(a.errors.cancelled);

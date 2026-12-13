@@ -184,7 +184,7 @@ function CategorySheet({ legend, groups, value, returnRef, onClose, onPick }: Ca
 
   useEffect(() => {
     if (activeId === undefined) return;
-    document.getElementById(optionId(activeId))?.scrollIntoView?.({ block: 'nearest' });
+    document.getElementById(`${uid}-opt-${activeId}`)?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId, uid]);
 
   function move(event: KeyboardEvent<HTMLElement>): boolean {

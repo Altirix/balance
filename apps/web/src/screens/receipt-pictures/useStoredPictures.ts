@@ -61,6 +61,7 @@ export function useStoredPictures(
       live = false;
     };
     // The IDs, the rows, and the records say what to fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the IDs, rows and records say what to fetch; `outcomes` only skips done fetches
   }, [rows, idsKey, groupId, state.attachments]);
 
   const pictures = useMemo((): StoredPicture[] => {
@@ -78,6 +79,7 @@ export function useStoredPictures(
       const outcome = outcomes[id];
       return outcome === 'missing' || outcome === 'error' ? null : 'loading';
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `idsKey` stands for `ids`, which is new on each render
   }, [idsKey, rows, state.attachments, outcomes]);
 
   // The decodes of the kept pictures stay while the expense is on screen, for every peek.

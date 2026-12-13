@@ -123,7 +123,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
 
   const setRow = (id: string, choice: RowChoice) =>
     setChoices((c) => ({ ...c, rows: { ...c.rows, [id]: choice } }));
-  const useAll = (side: CompareSide) => {
+  const takeAll = (side: CompareSide) => {
     setChoices(chooseAll(result, side));
     setTotalsChosen(true);
   };
@@ -181,10 +181,10 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
         {suggestion}
       </p>
       <div className="button-row">
-        <button type="button" className="button button--secondary" onClick={() => useAll('a')}>
+        <button type="button" className="button button--secondary" onClick={() => takeAll('a')}>
           {v.useAllDevice}
         </button>
-        <button type="button" className="button button--secondary" onClick={() => useAll('b')}>
+        <button type="button" className="button button--secondary" onClick={() => takeAll('b')}>
           {v.useAllServer}
         </button>
       </div>

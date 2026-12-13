@@ -21,7 +21,7 @@ export function Presets() {
 
   // Show the "saved" or "deleted" notice once: drop it from the history entry.
   useEffect(() => {
-    if (arrivedWithNotice) navigate(location.pathname + location.search, { replace: true });
+    if (arrivedWithNotice) void navigate(location.pathname + location.search, { replace: true });
   }, [arrivedWithNotice, location.pathname, location.search, navigate]);
   const p = t.presets;
 

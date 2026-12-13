@@ -177,6 +177,7 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
       live = false;
     };
     // Only on open: a later change of the group must not start a second run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on open, see above
   }, [ctx.groupId]);
 
   function onLoaded(loaded: LoadedFile) {

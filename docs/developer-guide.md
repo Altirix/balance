@@ -305,12 +305,18 @@ The thresholds are a floor just under today's coverage. When coverage goes up, r
 
 | Rule | Where | Limit |
 |---|---|---|
-| `sonarjs/cognitive-complexity` | `src` | 15 a function |
+| `sonarjs/cognitive-complexity` | `src` | 20 a function |
 | `max-lines-per-function` | `src` | 120 lines, with no blank and comment lines |
 | `max-depth` | `src` | 4 nested blocks |
+| `eqeqeq` | `src` | `===` and `!==`, except `== null` |
+| `@typescript-eslint/no-floating-promises`, `no-misused-promises`, `await-thenable` | `src` | Every promise is awaited, handled, or marked with `void`. |
+| `@typescript-eslint/switch-exhaustiveness-check` | `src` | A `switch` on a union names every member, or has a `default`. |
+| `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps` | `apps/web/src` | Only hooks may be named `use…`. An effect that leaves out a dependency on purpose says why in its disable comment. |
 | `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*`, `push*`, `check` and `importAndCheck` count. |
 | `vitest/no-conditional-expect` | `test` | No assertion behind an `if` or in a `catch`. Use `expect(...).rejects` or `toThrow`. |
 | `vitest/no-disabled-tests`, `vitest/no-focused-tests` | `test` | No `skip` or `only`. |
+
+The complexity limit is 20, not 15. Below 20, splitting a function mostly spread readable code over single-use helpers. Split a part out when it has a name of its own, is shared, or is worth testing alone. Do not split only to lower the score.
 
 Code that broke a rule when it came in is listed in `eslint-suppressions.json`. New code must pass. When you fix an old hit, run `pnpm lint:prune` to shrink the list. Never add to the list by hand.
 

@@ -66,6 +66,7 @@ export function PreviewStep({
       live = false;
     };
     // `onPlan` is stable for the screen; a new `input` is the only reason to plan again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onPlan` is stable, see above
   }, [runner, file, input]);
 
   return (

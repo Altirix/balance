@@ -40,6 +40,7 @@ export function useModal<T extends HTMLElement = HTMLButtonElement>(
       if (back !== null && back.isConnected) back.focus();
     };
     // Runs once per open: the opener is the element focused at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per open, see above
   }, []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {

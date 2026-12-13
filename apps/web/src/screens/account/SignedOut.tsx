@@ -39,7 +39,7 @@ export function useStep() {
 }
 
 /** Signs in with a pairing code, which works once: used or refused, it is gone. */
-export async function usePairCode(code: string): Promise<void> {
+export async function redeemPairCode(code: string): Promise<void> {
   try {
     await claimPair(code);
   } finally {
@@ -77,7 +77,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
               type="button"
               className="button"
               disabled={busy}
-              onClick={() => void run(() => usePairCode(pair))}
+              onClick={() => void run(() => redeemPairCode(pair))}
             >
               {a.pair.submit}
             </button>

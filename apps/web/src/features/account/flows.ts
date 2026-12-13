@@ -25,7 +25,7 @@ import {
 } from '../../api/accounts';
 import { newGroupToken } from '../../group/token';
 import { newRecoveryCode } from './codes';
-import { makePasskey, usePasskey } from './passkey';
+import { makePasskey, getPasskey } from './passkey';
 import { forgetSession, keepSession } from './session';
 
 /**
@@ -75,7 +75,7 @@ export async function createAccount(
 /** Signs this device in with a passkey. */
 export async function signIn(): Promise<AccountResponse> {
   const { challenge_id, options } = await signInOptions();
-  const answer = await usePasskey(options);
+  const answer = await getPasskey(options);
   const session = newGroupToken();
   const account = await signInCall({ challengeId: challenge_id, answer, session });
   await keepSession(session);

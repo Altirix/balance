@@ -805,6 +805,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         limits,
         session,
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `review` is new on each render; its scan and source say what changed
     [review?.scanned, review?.source, list.photos, photo, readings, prepared, limits, session],
   );
 
