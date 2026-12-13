@@ -148,20 +148,28 @@ describe('migration runner', () => {
 });
 
 describe('upgrade from every earlier release', () => {
-  it('gives the same schema as a fresh database, from each earlier migration count', async () => {
-    const fresh = await freshDb();
-    await migrateConnection(fresh);
-    const expected = await schemaSnapshot(fresh);
-    for (let count = 1; count < migrationCount(); count++) {
+  // One test for each earlier count, so each one gets the whole time limit of a test.
+  let expected: Promise<string[]> | undefined;
+  const freshSchema = (): Promise<string[]> =>
+    (expected ??= (async () => {
+      const fresh = await freshDb();
+      await migrateConnection(fresh);
+      return schemaSnapshot(fresh);
+    })());
+
+  it.each(Array.from({ length: migrationCount() - 1 }, (_, i) => i + 1))(
+    'gives the same schema as a fresh database, from %i migrations',
+    async (count) => {
+      const want = await freshSchema();
       const folder = scratchFolder();
       keepFirstMigrations(folder, count);
       const client = await freshDb();
       await migrateConnection(client, folder);
       const report = await migrateConnection(client);
-      expect(report.applied, `from ${count}`).toHaveLength(count);
-      expect(await schemaSnapshot(client), `from ${count}`).toEqual(expected);
-    }
-  });
+      expect(report.applied).toHaveLength(count);
+      expect(await schemaSnapshot(client)).toEqual(want);
+    },
+  );
 
   it('keeps the rows written before the upgrade', async () => {
     // 10 migrations (0000 to 0009) is the first release that ran on a real server. The rows
