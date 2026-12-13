@@ -224,6 +224,17 @@ jobs:
         env:
           CI: 'true'
           E2E_SKIP_BUILD: '1'
+          # On pull requests, specs/49-design-match.spec.ts also saves app-next-to-board pictures.
+          DESIGN_COMPARE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/test-results/design-compare', github.workspace) || '' }}
+
+      - name: Upload app and design side by side
+        if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-compare
+          path: test-results/design-compare
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Upload Playwright report
         if: failure()

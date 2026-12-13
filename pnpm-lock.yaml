@@ -213,6 +213,9 @@ importers:
       '@balance/api':
         specifier: workspace:*
         version: link:../../apps/api
+      '@balance/tools-ci':
+        specifier: workspace:*
+        version: link:../../tools/ci
       '@electric-sql/pglite':
         specifier: ^0.6.3
         version: 0.6.3

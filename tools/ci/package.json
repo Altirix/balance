@@ -2,6 +2,9 @@
   "name": "@balance/tools-ci",
   "private": true,
   "type": "module",
+  "exports": {
+    "./design-map": "./src/design-map.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "audit:requests": "tsx src/cli.ts",
