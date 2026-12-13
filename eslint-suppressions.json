@@ -22,14 +22,6 @@
       "count": 1
     }
   },
-  "apps/api/src/routes/events.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/api/src/routes/group-security.ts": {
     "max-lines-per-function": {
       "count": 1
