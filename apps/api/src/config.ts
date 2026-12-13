@@ -269,115 +269,102 @@ export function parseDemoGroup(
   return raw === 'on';
 }
 
-/** Reads and validates configuration. Throws ConfigError listing every problem. */
-export function loadConfig(env: Env = process.env): ApiConfig {
-  const issues: string[] = [];
-  const get = (key: string): string | undefined => {
-    const v = env[key]?.trim();
-    return v === undefined || v === '' ? undefined : v;
-  };
+type Get = (key: string) => string | undefined;
 
+function readPort(get: Get, issues: string[]): number {
   const portRaw = get('API_PORT');
-  let port = 0;
-  if (portRaw === undefined) issues.push('API_PORT is required');
-  else {
-    const p = parseInteger(portRaw, 1, 65535);
-    if (p === undefined) issues.push('API_PORT must be an integer from 1 to 65535');
-    else port = p;
+  if (portRaw === undefined) {
+    issues.push('API_PORT is required');
+    return 0;
   }
+  const p = parseInteger(portRaw, 1, 65535);
+  if (p === undefined) issues.push('API_PORT must be an integer from 1 to 65535');
+  return p ?? 0;
+}
 
+function readDatabaseUrl(get: Get, issues: string[]): string | undefined {
   const databaseUrl = get('DATABASE_URL');
   if (databaseUrl === undefined) issues.push('DATABASE_URL is required');
   else if (!parseUrl(databaseUrl, ['postgres:', 'postgresql:'])) {
     issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
   }
+  return databaseUrl;
+}
 
-  const logLevelRaw = get('LOG_LEVEL') ?? 'info';
-  const logLevel = LOG_LEVELS.find((l) => l === logLevelRaw);
-  if (logLevel === undefined) issues.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`);
+/** Reads a key that must be one of `choices`, lowercased first when `lower` is set. */
+function readChoice<T extends string>(
+  get: Get,
+  issues: string[],
+  key: string,
+  choices: readonly T[],
+  fallback: string,
+  lower = true,
+): T | undefined {
+  const raw = get(key) ?? fallback;
+  const value = lower ? raw.toLowerCase() : raw;
+  const found = choices.find((c) => c === value);
+  if (found === undefined) issues.push(`${key} must be one of: ${choices.join(', ')}`);
+  return found;
+}
 
-  const bodyRaw = get('API_MAX_BODY_BYTES') ?? '1048576';
-  const maxBodyBytes = parseInteger(bodyRaw, 1, 1073741824);
-  if (maxBodyBytes === undefined) {
-    issues.push('API_MAX_BODY_BYTES must be an integer from 1 to 1073741824');
-  }
-
-  const version = get('APP_VERSION') ?? '0.0.0';
-
-  const host = get('API_HOST') ?? '127.0.0.1';
-  if (/[\s/]/.test(host)) issues.push('API_HOST must be an IP address or a host name');
-
+/** Reads the proxy hop count. TRUST_PROXY=true is the old name for one hop. */
+function readProxyHops(get: Get, issues: string[]): number {
   // Proxy trust is a count of hops, not a switch: the client address is the entry at that
-  // position from the right of X-Forwarded-For. TRUST_PROXY=true is the old name for one hop.
+  // position from the right of X-Forwarded-For.
   const trustRaw = get('TRUST_PROXY')?.toLowerCase();
   if (trustRaw !== undefined && trustRaw !== 'true' && trustRaw !== 'false') {
     issues.push('TRUST_PROXY must be true or false');
   }
   const hopsRaw = get('TRUSTED_PROXY_HOPS');
-  let trustedProxyHops = trustRaw === 'true' ? 1 : 0;
-  if (hopsRaw !== undefined) {
-    const n = parseInteger(hopsRaw, 0, MAX_TRUSTED_PROXY_HOPS);
-    if (n === undefined) {
-      issues.push(`TRUSTED_PROXY_HOPS must be an integer from 0 to ${MAX_TRUSTED_PROXY_HOPS}`);
-    } else {
-      if ((trustRaw === 'true' && n === 0) || (trustRaw === 'false' && n > 0)) {
-        issues.push('TRUST_PROXY and TRUSTED_PROXY_HOPS disagree. Set only TRUSTED_PROXY_HOPS');
-      }
-      trustedProxyHops = n;
-    }
+  const legacy = trustRaw === 'true' ? 1 : 0;
+  if (hopsRaw === undefined) return legacy;
+  const n = parseInteger(hopsRaw, 0, MAX_TRUSTED_PROXY_HOPS);
+  if (n === undefined) {
+    issues.push(`TRUSTED_PROXY_HOPS must be an integer from 0 to ${MAX_TRUSTED_PROXY_HOPS}`);
+    return legacy;
   }
+  if ((trustRaw === 'true' && n === 0) || (trustRaw === 'false' && n > 0)) {
+    issues.push('TRUST_PROXY and TRUSTED_PROXY_HOPS disagree. Set only TRUSTED_PROXY_HOPS');
+  }
+  return n;
+}
 
+/** Reads API_ACK_NO_PROXY and refuses a public host with no proxy unless it is acknowledged. */
+function readAckNoProxy(get: Get, issues: string[], host: string, hops: number): boolean {
   const ackRaw = (get('API_ACK_NO_PROXY') ?? 'false').toLowerCase();
-  if (ackRaw !== 'true' && ackRaw !== 'false')
+  if (ackRaw !== 'true' && ackRaw !== 'false') {
     issues.push('API_ACK_NO_PROXY must be true or false');
+  }
   const ackNoProxy = ackRaw === 'true';
-  if (!isLoopbackHost(host) && trustedProxyHops === 0 && !ackNoProxy) {
+  if (!isLoopbackHost(host) && hops === 0 && !ackNoProxy) {
     issues.push(
       'API_HOST is not a loopback address and TRUSTED_PROXY_HOPS is 0. Behind a proxy every ' +
         'user would share one rate limit key. Set TRUSTED_PROXY_HOPS=1 when Caddy is the only way ' +
         'in, or set API_ACK_NO_PROXY=true if clients connect to the API directly',
     );
   }
+  return ackNoProxy;
+}
 
-  // Same-origin only (F19): there is no split-origin option. Refuse a leftover setting, so a
-  // security setting is never silently ignored.
-  if (get('CORS_ALLOWED_ORIGINS') !== undefined) {
-    issues.push('CORS_ALLOWED_ORIGINS is not supported. The web app and the API share one origin');
-  }
-
-  const appEnvRaw = (get('API_ENV') ?? 'production').toLowerCase();
-  const appEnv = APP_ENVS.find((e) => e === appEnvRaw);
-  if (appEnv === undefined) issues.push(`API_ENV must be one of: ${APP_ENVS.join(', ')}`);
-  const objectStorage = parseObjectStorageConfig(get, appEnv === 'development', issues);
-  if (appEnv !== 'development') {
-    const secrets = [
-      ['DATABASE_URL', databaseUrl === undefined ? null : urlPassword(databaseUrl)],
-      ['POSTGRES_PASSWORD', get('POSTGRES_PASSWORD') ?? null],
-      ['MINIO_ROOT_PASSWORD', get('MINIO_ROOT_PASSWORD') ?? null],
-    ] as const;
-    for (const [name, value] of secrets) {
-      if (value !== null && value.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
-        issues.push(
-          `${name} still holds a placeholder password from the example file. Set a real one ` +
-            '(for example: openssl rand -base64 24), or set API_ENV=development for local work',
-        );
-      }
+/** Outside development, refuses the placeholder passwords of the example file. */
+function checkPlaceholderSecrets(get: Get, issues: string[], databaseUrl: string | undefined) {
+  const secrets = [
+    ['DATABASE_URL', databaseUrl === undefined ? null : urlPassword(databaseUrl)],
+    ['POSTGRES_PASSWORD', get('POSTGRES_PASSWORD') ?? null],
+    ['MINIO_ROOT_PASSWORD', get('MINIO_ROOT_PASSWORD') ?? null],
+  ] as const;
+  for (const [name, value] of secrets) {
+    if (value !== null && value.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
+      issues.push(
+        `${name} still holds a placeholder password from the example file. Set a real one ` +
+          '(for example: openssl rand -base64 24), or set API_ENV=development for local work',
+      );
     }
   }
+}
 
-  const groupCreationRaw = (get('GROUP_CREATION') ?? 'open').toLowerCase();
-  const groupCreation = GROUP_CREATION_MODES.find((m) => m === groupCreationRaw);
-  if (groupCreation === undefined) {
-    issues.push(`GROUP_CREATION must be one of: ${GROUP_CREATION_MODES.join(', ')}`);
-  }
-
-  const demoGroup = parseDemoGroup(get, issues);
-
-  const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
-  const scan = parseScanConfig(get, issues);
-  const passkey = parsePasskeyConfig(get, issues);
-
-  // Request timeouts (PIN review, R2). Headers may not take longer than the whole request.
+/** Request timeouts (PIN review, R2). Headers may not take longer than the whole request. */
+function readTimeouts(get: Get, issues: string[]) {
   const timeout = (key: string): number | undefined => {
     const n = parseInteger(
       get(key) ?? String(DEFAULT_REQUEST_TIMEOUT_SECONDS),
@@ -389,15 +376,53 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     }
     return n;
   };
-  const requestTimeoutSeconds = timeout('API_REQUEST_TIMEOUT_SECONDS');
-  const headersTimeoutSeconds = timeout('API_HEADERS_TIMEOUT_SECONDS');
-  if (
-    requestTimeoutSeconds !== undefined &&
-    headersTimeoutSeconds !== undefined &&
-    headersTimeoutSeconds > requestTimeoutSeconds
-  ) {
+  const request = timeout('API_REQUEST_TIMEOUT_SECONDS');
+  const headers = timeout('API_HEADERS_TIMEOUT_SECONDS');
+  if (request !== undefined && headers !== undefined && headers > request) {
     issues.push('API_HEADERS_TIMEOUT_SECONDS must not be above API_REQUEST_TIMEOUT_SECONDS');
   }
+  return { request, headers };
+}
+
+/** Reads and validates configuration. Throws ConfigError listing every problem. */
+export function loadConfig(env: Env = process.env): ApiConfig {
+  const issues: string[] = [];
+  const get = (key: string): string | undefined => {
+    const v = env[key]?.trim();
+    return v === undefined || v === '' ? undefined : v;
+  };
+
+  const port = readPort(get, issues);
+  const databaseUrl = readDatabaseUrl(get, issues);
+  const logLevel = readChoice(get, issues, 'LOG_LEVEL', LOG_LEVELS, 'info', false);
+
+  const maxBodyBytes = parseInteger(get('API_MAX_BODY_BYTES') ?? '1048576', 1, 1073741824);
+  if (maxBodyBytes === undefined) {
+    issues.push('API_MAX_BODY_BYTES must be an integer from 1 to 1073741824');
+  }
+
+  const version = get('APP_VERSION') ?? '0.0.0';
+
+  const host = get('API_HOST') ?? '127.0.0.1';
+  if (/[\s/]/.test(host)) issues.push('API_HOST must be an IP address or a host name');
+  const trustedProxyHops = readProxyHops(get, issues);
+  const ackNoProxy = readAckNoProxy(get, issues, host, trustedProxyHops);
+
+  // Same-origin only (F19): there is no split-origin option. Refuse a leftover setting, so a
+  // security setting is never silently ignored.
+  if (get('CORS_ALLOWED_ORIGINS') !== undefined) {
+    issues.push('CORS_ALLOWED_ORIGINS is not supported. The web app and the API share one origin');
+  }
+
+  const appEnv = readChoice(get, issues, 'API_ENV', APP_ENVS, 'production');
+  const objectStorage = parseObjectStorageConfig(get, appEnv === 'development', issues);
+  if (appEnv !== 'development') checkPlaceholderSecrets(get, issues, databaseUrl);
+
+  const groupCreation = readChoice(get, issues, 'GROUP_CREATION', GROUP_CREATION_MODES, 'open');
+  const demoGroup = parseDemoGroup(get, issues);
+  const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
+  const scan = parseScanConfig(get, issues);
+  const timeouts = readTimeouts(get, issues);
 
   if (
     issues.length > 0 ||
@@ -405,8 +430,8 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     maxBodyBytes === undefined ||
     appEnv === undefined ||
     groupCreation === undefined ||
-    requestTimeoutSeconds === undefined ||
-    headersTimeoutSeconds === undefined
+    timeouts.request === undefined ||
+    timeouts.headers === undefined
   ) {
     throw new ConfigError(issues);
   }
@@ -424,8 +449,8 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     ackNoProxy,
     appEnv,
     limitsFile,
-    requestTimeoutMs: requestTimeoutSeconds * 1000,
-    headersTimeoutMs: headersTimeoutSeconds * 1000,
+    requestTimeoutMs: timeouts.request * 1000,
+    headersTimeoutMs: timeouts.headers * 1000,
     scan,
     passkey,
   };
