@@ -3,6 +3,7 @@
 //
 // Usage, from apps/web, with lucide-static 1.91.0 unpacked somewhere:
 //   node tools/category-icons.mjs /path/to/lucide-static/icons
+//   pnpm exec prettier --write src/features/categories/line-icons.ts
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import console from 'node:console';
