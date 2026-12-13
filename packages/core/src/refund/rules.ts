@@ -66,6 +66,26 @@ function capViolations(
   return out;
 }
 
+/** I29 for a refund record: a live refund names a live original that is not a refund itself. */
+function refundViolations(
+  state: ProjectionState,
+  next: ExpenseRecord,
+  link: string,
+): InvariantViolation[] {
+  if (next.deleted) return [];
+  const original = link === next.id ? undefined : state.expenses[link];
+  if (original === undefined) {
+    return [{ invariant: 'I29', message: `refund ${next.id} names no expense ${link}` }];
+  }
+  if (original.deleted) {
+    return [{ invariant: 'I29', message: `refund ${next.id} names deleted expense ${link}` }];
+  }
+  if (original.data.refund_of !== undefined || original.data.amount <= 0) {
+    return [{ invariant: 'I29', message: `refund ${next.id} names refund ${link}` }];
+  }
+  return capViolations(original, liveRefunds(state, link, next));
+}
+
 /**
  * Checks I29 for one expense record that an event is about to store, replacing `prev` (undefined
  * for a create):
@@ -86,20 +106,7 @@ export function refundLinkViolations(
   if (prev !== undefined && prev.data.refund_of !== link) {
     return [{ invariant: 'I29', message: `the refund link of ${next.id} cannot change` }];
   }
-  if (link !== undefined) {
-    if (next.deleted) return [];
-    const original = link === next.id ? undefined : state.expenses[link];
-    if (original === undefined) {
-      return [{ invariant: 'I29', message: `refund ${next.id} names no expense ${link}` }];
-    }
-    if (original.deleted) {
-      return [{ invariant: 'I29', message: `refund ${next.id} names deleted expense ${link}` }];
-    }
-    if (original.data.refund_of !== undefined || original.data.amount <= 0) {
-      return [{ invariant: 'I29', message: `refund ${next.id} names refund ${link}` }];
-    }
-    return capViolations(original, liveRefunds(state, link, next));
-  }
+  if (link !== undefined) return refundViolations(state, next, link);
   const refunds = liveRefunds(state, next.id);
   if (refunds.length === 0) return [];
   if (next.deleted) {
