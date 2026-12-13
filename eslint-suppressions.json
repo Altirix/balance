@@ -369,11 +369,6 @@
       "count": 1
     }
   },
-  "apps/web/src/sync/pull.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/test/db.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 1
