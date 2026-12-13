@@ -189,7 +189,9 @@ describe('expense form in another currency', () => {
 
     // The list and the detail screen carry the mark.
     const row = await screen.findByRole('link', { name: /Taxi/ });
-    expect(within(row).getByText(c.rate.provisionalBadge)).toBeInTheDocument();
+    // The row puts ≈ before the group amount (gap 62); its name says it in words.
+    expect(row.querySelector('.expense-row__under')).toHaveTextContent(/^≈ /);
+    expect(row).toHaveAccessibleName(new RegExp(c.rate.provisionalLabel));
     const user2 = userEvent.setup();
     await user2.click(row);
     expect(await screen.findByText(c.rate.detailSource)).toBeVisible();

@@ -552,7 +552,7 @@ a.expense-row:hover {
 .expense-row__head {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
   min-width: 0;
 }
 
@@ -578,15 +578,28 @@ a.expense-row:hover {
   font-weight: 700;
 }
 
-.expense-row__head .badge {
+/* Recurring and waiting to send: 13px grey marks after the title (gap 62). */
+.expense-row__head .expense-row__mark {
   flex: none;
-  margin-left: 0;
-  padding: 0 var(--space-2);
-  font-size: var(--text-xs);
-  line-height: 1.5;
+  width: 13px;
+  height: 13px;
+  color: var(--color-text-muted);
 }
 
-.expense-row__wait {
+/* An open receipt: "4 items to assign" in the accent (gap 65). */
+.expense-row__meta[data-assign='true'] {
+  color: var(--color-accent-text);
+}
+
+/* Under the amount: the group amount, or the refund state (gaps 62, 63). */
+.expense-row__under {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* The waiting banner's arrow. */
+.expense-list__waiting .expense-row__mark {
   flex: none;
   width: 16px;
   height: 16px;
@@ -1006,36 +1019,9 @@ a.expense-row:hover {
   text-align: center;
 }
 
-.expense-month {
-  margin-top: var(--space-3);
-}
-
-.expense-month__head {
-  position: sticky;
-  top: calc(var(--size-header-space) + env(safe-area-inset-top));
-  z-index: 2;
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-2);
-  padding: var(--space-2) 0;
-  background: var(--color-bg);
-  font-size: var(--text-md);
-}
-
-.expense-month__total {
-  color: var(--color-text-muted);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Day heads inside a month (the look is .day-head in components.css). */
+/* Day heads (the look is .day-head in components.css). */
 .expense-day__head {
-  margin-top: var(--space-3);
-}
-
-.expense-day:first-of-type .expense-day__head {
-  margin-top: 0;
+  margin-top: 14px;
 }
 
 .detail-shares {

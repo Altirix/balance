@@ -97,7 +97,22 @@ export const expenses = {
     severalPaid: (names: readonly string[]) => `${namesPhrase(names)} paid`,
     /** The row's second line (board Expenses): "Marta paid · your share €9.50". */
     rowShare: (amount: string) => `your share ${amount}`,
-    rowNotInSplit: 'not in this split',
+    rowNotInSplit: 'not in the split',
+    /** Who paid, on the row (gap 66): "Marta paid", "Marta +1 paid". */
+    rowPaid: (first: string, others: number) =>
+      others === 0 ? `${first} paid` : `${first} +${others} paid`,
+    /** Who a refund went to (row states board): "To Ines", "To Ines +1". */
+    rowTo: (first: string, others: number) =>
+      others === 0 ? `To ${first}` : `To ${first} +${others}`,
+    /** An item split (gap 65). */
+    rowToAssign: (n: number) => (n === 1 ? '1 item to assign' : `${n} items to assign`),
+    rowItemsYours: (mine: number, total: number) => `${mine} of ${total} items yours`,
+    /** A refund row's title (row states board). */
+    rowRefundTitle: (title: string) => (/^refund\b/i.test(title) ? title : `Refund: ${title}`),
+    rowRefunded: 'refunded',
+    rowPartRefunded: 'part refunded',
+    /** The group-currency amount under a provisional rate (gap 62). */
+    rowApprox: (amount: string) => `≈ ${amount}`,
     /** The link name: title, amount, who paid, date. */
     rowLabel: (title: string, amount: string, paid: string, date: string) =>
       `${title}, ${amount}, ${paid}, ${date}`,

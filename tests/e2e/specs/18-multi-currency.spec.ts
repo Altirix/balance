@@ -69,15 +69,11 @@ test('a EUR expense in a GBP group gives equal balances on both phones, and a pr
   await expect(a.page.getByText('In the group currency: £25.71')).toBeVisible();
   await saveExpense(a.page, 'Taxi');
   await expect(a.page.getByRole('link', { name: /^Taxi, €30\.00 \(£25\.71\), / })).toBeVisible();
-  await expect(
-    a.page.getByRole('link', { name: /^Taxi, / }).getByText('Provisional'),
-  ).toBeVisible();
+  await expect(a.page.getByRole('link', { name: /^Taxi, / }).getByText(/^≈ /)).toBeVisible();
 
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
-  await expect(
-    b.page.getByRole('link', { name: /^Taxi, / }).getByText('Provisional'),
-  ).toBeVisible();
+  await expect(b.page.getByRole('link', { name: /^Taxi, / }).getByText(/^≈ /)).toBeVisible();
   await openTab(a.page, 'Balances');
   await openTab(b.page, 'Balances');
   const provisional = await readBalances(a.page);
@@ -100,9 +96,7 @@ test('a EUR expense in a GBP group gives equal balances on both phones, and a pr
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
   await expect(b.page.getByRole('link', { name: /^Taxi, €30\.00 \(£25\.80\), / })).toBeVisible();
-  await expect(b.page.getByRole('link', { name: /^Taxi, / }).getByText('Provisional')).toHaveCount(
-    0,
-  );
+  await expect(b.page.getByRole('link', { name: /^Taxi, / }).getByText(/^≈ /)).toHaveCount(0);
   await expect(
     b.page.getByText('A final exchange rate replaced a provisional rate. Balances changed.'),
   ).toBeVisible();

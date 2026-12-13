@@ -420,12 +420,6 @@ html:has(.assign-sticky) {
   text-decoration: none;
 }
 
-.receipt-open-badge {
-  border: 1px dashed var(--color-error);
-  color: var(--color-error);
-  font-weight: 700;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .assign-line__toggle {
     transition: none;

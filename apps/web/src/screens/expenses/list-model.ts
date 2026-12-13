@@ -32,8 +32,8 @@ export function rowsTotal(rows: readonly ExpenseRow[]): number {
   return total;
 }
 
-/** One day inside a month group: a head with the day's total, then its rows. */
-interface DayGroup {
+/** One day of the list: a head with the day's total, then its rows (board Expenses, gap 61). */
+export interface DayGroup {
   /** "2026-12-07". */
   date: string;
   rows: ExpenseRow[];
@@ -43,72 +43,33 @@ interface DayGroup {
   gapBefore: boolean;
 }
 
-export interface MonthGroup {
-  /** "2026-12". */
-  key: string;
-  rows: ExpenseRow[];
-  /** The month's rows split by day, newest first. */
-  days: DayGroup[];
-  /** Sum of the group-currency amounts of every row of the month in the source list. */
-  total: number;
-  /** Count of every row of the month in the source list. */
-  count: number;
-}
-
 /**
- * Splits `shown` (already newest first) into month groups. Totals and counts cover every row of
- * that month in `all`, so a month cut by "Show more" still shows its full total. Integer sums.
+ * Splits `shown` (already newest first) into days. A day's total covers every row of that day in
+ * `all`, so a day cut by "Show more" still shows its full total. Integer sums. No month heads
+ * (gap 61): a day of another year says its year.
  */
-export function groupByMonth(
+export function groupExpenseDays(
   shown: readonly ExpenseRow[],
   all: readonly ExpenseRow[],
-): MonthGroup[] {
-  const totals = new Map<string, { total: number; count: number }>();
+): DayGroup[] {
   const dayTotals = new Map<string, number>();
-  for (const r of all) {
-    const key = r.date.slice(0, 7);
-    const t = totals.get(key) ?? { total: 0, count: 0 };
-    t.total += r.baseAmount;
-    t.count += 1;
-    totals.set(key, t);
-    dayTotals.set(r.date, (dayTotals.get(r.date) ?? 0) + r.baseAmount);
-  }
-  const groups: MonthGroup[] = [];
+  for (const r of all) dayTotals.set(r.date, (dayTotals.get(r.date) ?? 0) + r.baseAmount);
+  const days: DayGroup[] = [];
   for (const r of shown) {
-    const key = r.date.slice(0, 7);
-    let g = groups[groups.length - 1];
-    if (g?.key !== key) {
-      const t = totals.get(key) ?? { total: 0, count: 0 };
-      g = { key, rows: [], days: [], total: t.total, count: t.count };
-      groups.push(g);
-    }
-    g.rows.push(r);
-    let d = g.days[g.days.length - 1];
+    let d = days[days.length - 1];
     if (d?.date !== r.date) {
-      // A gap only within a month: the month head already marks the step between months.
       const gapBefore = d !== undefined && daysBetween(r.date, d.date) > 1;
       d = { date: r.date, rows: [], total: dayTotals.get(r.date) ?? 0, gapBefore };
-      g.days.push(d);
+      days.push(d);
     }
     d.rows.push(r);
   }
-  return groups;
+  return days;
 }
 
-/** "Tue 8 Dec" for "2026-12-08". The month head above it shows the year. */
-export function dayLabel(date: string): string {
-  return formatDayHeading(date);
-}
-
-/** "December 2026" for "2026-12". The month has no zone, so it is formatted as UTC. */
-export function monthLabel(key: string): string {
-  const [y, m] = key.split('-').map(Number);
-  if (y === undefined || m === undefined) return key;
-  return new Intl.DateTimeFormat('en-GB', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(y, m - 1, 1)));
+/** "Tue 8 Dec" for "2026-12-08"; "Wed 5 Jun 2025" for a day of another year than `today`. */
+export function dayLabel(date: string, today: string): string {
+  return formatDayHeading(date, today);
 }
 
 /** What the list remembers while another screen is open, so Back finds it as it was. */

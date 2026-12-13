@@ -45,12 +45,12 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   ).toBeVisible();
   await a.page.getByRole('button', { name: 'Save expense' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
-  await expect(a.page.getByText('Ana and Ben paid')).toBeVisible();
+  await expect(a.page.getByText('Ana +1 paid')).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
-  await expect(b.page.getByText('Ana and Ben paid')).toBeVisible();
+  await expect(b.page.getByText('Ana +1 paid')).toBeVisible();
 
   const expected = { Ana: 2000, Ben: 0, Chloe: -2000 };
   for (const device of [a, b]) {

@@ -21,8 +21,7 @@ import {
   PAGE_SIZE,
   filterRows,
   dayLabel,
-  groupByMonth,
-  monthLabel,
+  groupExpenseDays,
 } from '../src/screens/expenses/list-model';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
@@ -57,27 +56,13 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     recurringBillId: null,
     openReceipt: false,
     refunded: null,
+    items: null,
     ...over,
   };
 }
 
 describe('expense list model', () => {
-  it('groups by month with integer totals over the whole month', () => {
-    const all = [
-      row({ id: 'a', date: '2025-12-02', baseAmount: 1010 }),
-      row({ id: 'b', date: '2025-11-30', baseAmount: 20 }),
-      row({ id: 'c', date: '2025-11-29', baseAmount: 5, amount: -5 }),
-      row({ id: 'd', date: '2025-11-01', baseAmount: 1 }),
-    ];
-    const groups = groupByMonth(all.slice(0, 2), all);
-    expect(groups.map((g) => g.key)).toEqual(['2025-12', '2025-11']);
-    // The second month is cut after one row but its total and count cover all three rows.
-    expect(groups[1]).toMatchObject({ total: 26, count: 3 });
-    expect(groups[1]?.rows).toHaveLength(1);
-    expect(monthLabel('2025-12')).toBe('December 2025');
-  });
-
-  it('splits each month by day, with day totals over the whole day and gaps marked', () => {
+  it('splits the list by day, with day totals over the whole day and gaps marked (gap 61)', () => {
     const all = [
       row({ id: 'a', date: '2026-12-08', baseAmount: 9640 }),
       row({ id: 'b', date: '2026-12-08', baseAmount: 4780 }),
@@ -86,20 +71,20 @@ describe('expense list model', () => {
       row({ id: 'e', date: '2026-12-04', baseAmount: -90 }),
       row({ id: 'f', date: '2026-11-30', baseAmount: 1 }),
     ];
-    const [dec, nov] = groupByMonth(all.slice(0, 4), all);
-    expect(dec?.days.map((d) => [d.date, d.total, d.gapBefore])).toEqual([
+    const days = groupExpenseDays(all.slice(0, 4), all);
+    expect(days.map((d) => [d.date, d.total, d.gapBefore])).toEqual([
       ['2026-12-08', 14420, false],
       ['2026-12-07', 3250, false],
       // Cut after one row by "Show more", but the total covers the whole day.
       ['2026-12-04', 1000, true],
     ]);
-    expect(dec?.days[0]?.rows.map((r) => r.id)).toEqual(['a', 'b']);
-    // The step from 4 Dec to 30 Nov is a new month, not a gap.
-    expect(nov).toBeUndefined();
-    const all2 = groupByMonth(all, all);
-    expect(all2[1]?.days[0]).toMatchObject({ date: '2026-11-30', gapBefore: false });
-    expect(dayLabel('2026-12-08')).toBe('Tue 8 Dec');
-    expect(dayLabel('nope')).toBe('nope');
+    expect(days[0]?.rows.map((r) => r.id)).toEqual(['a', 'b']);
+    // No month heads: the step from 4 Dec to 30 Nov is a gap like any other.
+    expect(groupExpenseDays(all, all)[3]).toMatchObject({ date: '2026-11-30', gapBefore: true });
+    expect(dayLabel('2026-12-08', '2026-12-13')).toBe('Tue 8 Dec');
+    // A day of another year says its year.
+    expect(dayLabel('2025-06-05', '2026-12-13')).toBe('Thu 5 Jun 2025');
+    expect(dayLabel('nope', '2026-12-13')).toBe('nope');
   });
 
   it('filters by text and by operators that combine', () => {
@@ -155,18 +140,18 @@ function renderAt(path: string) {
 }
 
 describe('expenses list screen', () => {
-  it('shows the first 50, groups by month, filters, and adds more', async () => {
+  it('shows the first 50, groups by day, filters, and adds more', async () => {
     await seedMany(PAGE_SIZE + 5);
     renderAt('/expenses');
     const first = await screen.findAllByRole('link', { name: /^Item \d+, £10.00/ });
     expect(first[0]).toBeVisible();
     expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
 
-    // Month heads with the total of the whole month, not only of the rows that show.
-    const heads = document.querySelectorAll('.expense-month__head');
+    // Day heads only (gap 61), each with its total; these days are of another year.
+    expect(document.querySelectorAll('.expense-month__head')).toHaveLength(0);
+    const heads = [...document.querySelectorAll('.expense-day__head')];
     expect(heads.length).toBeGreaterThan(1);
-    const totals = [...heads].map((h) => h.querySelector('.expense-month__total')?.textContent);
-    expect(totals.every((x) => /^£\d/.test(x ?? ''))).toBe(true);
+    expect(heads.every((h) => / 2025£\d/.test(h.textContent ?? ''))).toBe(true);
 
     const showMore = screen.getByRole('button', { name: l.showMore(PAGE_SIZE, PAGE_SIZE + 5) });
     await userEvent.click(showMore);
@@ -207,7 +192,6 @@ describe('expenses list screen', () => {
     await userEvent.click(toggle);
     expect(screen.getByRole('group', { name: en.search.panel.filterRow })).toBeVisible();
     await userEvent.click(toggle);
-    expect(document.querySelectorAll('.expense-month__head')).toHaveLength(3);
     // One day head per day, and no date repeated on the rows.
     expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
     const meta = document.querySelector('.expense-row__meta')?.textContent ?? '';
@@ -235,7 +219,8 @@ describe('expenses list screen', () => {
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Dinner/ });
     const heads = [...document.querySelectorAll('.expense-day__head')].map((h) => h.textContent);
-    expect(heads).toEqual(['Mon 8 Dec£10.00', 'Sun 7 Dec£10.00', 'Thu 4 Dec£10.00']);
+    // These days are of another year than today, so each head says its year (gap 61).
+    expect(heads).toEqual(['Mon 8 Dec 2025£10.00', 'Sun 7 Dec 2025£10.00', 'Thu 4 Dec 2025£10.00']);
     const gaps = document.querySelectorAll('.day-gap');
     expect(gaps).toHaveLength(1);
     expect(gaps[0]?.nextElementSibling?.textContent).toMatch(/^Thu 4 Dec/);
@@ -254,7 +239,7 @@ describe('expenses list screen', () => {
     const rows = screen.getAllByRole('link', { name: /^Item/ });
     for (const r of rows) {
       expect(r).toHaveAccessibleName(new RegExp(en.expenses.common.pendingBadge));
-      expect(r.querySelector('.expense-row__wait')).not.toBeNull();
+      expect(r.querySelector('.expense-row__mark')).not.toBeNull();
       expect(r).not.toHaveTextContent(en.expenses.common.pendingBadge);
     }
   });

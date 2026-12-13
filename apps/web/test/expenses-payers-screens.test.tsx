@@ -369,7 +369,8 @@ describe('edit, list, detail and activity with several payers', () => {
     const created = await seedPayers(g, { [g.ana]: '40.00', [g.ben]: '20.00' });
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Dinner, £60.00/ });
-    expect(row).toHaveTextContent('Ana and Ben paid');
+    // The row says the first payer and how many more (gap 66).
+    expect(row).toHaveTextContent('Ana +1 paid');
 
     renderAt(`/expenses/${created.entity_id}`);
     const heading = await screen.findByRole('heading', { name: e.detail.payers });

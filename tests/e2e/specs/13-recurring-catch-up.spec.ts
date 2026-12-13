@@ -43,11 +43,11 @@ async function expectOnServer(
 
 /**
  * The Expenses list: the aria-label of each row ("Rent, £90.00, 1 Sep"), newest first. The list
- * has one group for each month, so the rows of every group are read in page order.
+ * has one group for each day, so the rows of every group are read in page order.
  */
 async function expenseLabels(page: Page): Promise<string[]> {
   await openTab(page, 'Expenses');
-  const rows = page.locator('.expense-month .expense-list').getByRole('link');
+  const rows = page.locator('.expense-day .expense-list').getByRole('link');
   return rows.evaluateAll((links) => links.map((a) => a.getAttribute('aria-label') ?? ''));
 }
 
@@ -130,7 +130,8 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   await syncByReload(b.page);
   await expectRuns([a.page, b.page], runs);
   for (const page of [a.page, b.page]) {
-    await expect(page.getByText('Recurring', { exact: true })).toHaveCount(3);
+    // Each run has the grey repeat mark after its title (gap 62).
+    await expect(page.locator('.expense-row__head .expense-row__mark')).toHaveCount(3);
     await openTab(page, 'Balances');
     await expectBalances(page, { Ana: 18000, Ben: -9000, Chloe: -9000 });
   }

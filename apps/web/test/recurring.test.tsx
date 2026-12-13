@@ -408,7 +408,8 @@ describe('expenses made by a bill', () => {
     await postRun(g, id, '2026-10-01');
     const router = renderAt('/expenses');
     const link = await screen.findByRole('link', { name: /^Rent, / });
-    expect(within(link).getByText(r.mark)).toBeInTheDocument();
+    // A grey repeat mark after the title (gap 62).
+    expect(link.querySelector('.expense-row__head .expense-row__mark')).not.toBeNull();
     // The mark is hidden from screen readers, so the row label carries it.
     expect(link).toHaveAccessibleName(/, Recurring$/);
     await userEvent.click(link);

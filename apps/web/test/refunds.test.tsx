@@ -138,11 +138,14 @@ describe('Refund action and step', () => {
     await refundExpense(who(g), dinner.entity_id, { amount: 2000, date: '2025-11-03', note: null });
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Dinner, £60\.00/ });
-    expect(within(row).getByText(r.tagPartial)).toBeVisible();
+    // "part refunded" under the amount (gap 62), and in words in the name.
+    expect(within(row).getByText(e.list.rowPartRefunded)).toBeVisible();
     expect(row).toHaveAccessibleName(new RegExp(r.tagPartial));
-    const refundRow = screen.getByRole('link', { name: /^Dinner, -£20\.00/ });
-    expect(within(refundRow).getByText(e.common.refundBadge)).toBeVisible();
-    expect(within(refundRow).queryByText(r.tagPartial)).toBeNull();
+    // The refund row: "Refund: Dinner", money back to the payer (row states board).
+    const refundRow = screen.getByRole('link', { name: /^Refund: Dinner, -£20\.00/ });
+    expect(refundRow).toHaveTextContent(/To \w+( \+\d+)? · your share \u2212£/);
+    expect(refundRow).toHaveTextContent(/\u2212£20\.00$/);
+    expect(within(refundRow).queryByText(e.list.rowPartRefunded)).toBeNull();
   });
 
   it('refuses more than is left and saves nothing', async () => {

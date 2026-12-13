@@ -55,8 +55,8 @@ test('a partial and then a full refund of an expense, on two phones', async ({
   const refunds = a.page.getByRole('heading', { name: 'Refunds' }).locator('+ ul');
   await expect(refunds.getByRole('link')).toHaveText([/, £15\.00$/]);
   await openTab(a.page, 'Expenses');
-  await expect(dinnerRow(a.page).getByText('Partly refunded')).toBeVisible();
-  await expect(a.page.getByRole('link', { name: /^Dinner, -£15\.00, / })).toBeVisible();
+  await expect(dinnerRow(a.page).getByText('part refunded')).toBeVisible();
+  await expect(a.page.getByRole('link', { name: /^Refund: Dinner, -£15\.00, / })).toBeVisible();
   await openTab(a.page, 'Balances');
   await expectBalances(a.page, { Ana: 3000, Ben: -1500, Chloe: -1500 });
   await expect(pill(a.page)).toHaveText('Synced');
@@ -66,7 +66,7 @@ test('a partial and then a full refund of an expense, on two phones', async ({
   await openTab(b.page, 'Balances');
   await expectBalances(b.page, { Ana: 3000, Ben: -1500, Chloe: -1500 });
   await openTab(b.page, 'Expenses');
-  await expect(dinnerRow(b.page).getByText('Partly refunded')).toBeVisible();
+  await expect(dinnerRow(b.page).getByText('part refunded')).toBeVisible();
 
   // The rest came back too: a full refund brings every balance to 0.
   await refund(a.page, null, '45.00');
@@ -79,7 +79,7 @@ test('a partial and then a full refund of an expense, on two phones', async ({
 
   // The refund entry links back, and deleting it gives its amount back to refund.
   await openTab(a.page, 'Expenses');
-  await a.page.getByRole('link', { name: /^Dinner, -£15\.00, / }).click();
+  await a.page.getByRole('link', { name: /^Refund: Dinner, -£15\.00, / }).click();
   await expect(a.page.getByRole('link', { name: 'Refund of Dinner' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Delete expense' }).click();
   await a.page.getByRole('button', { name: 'Yes, delete it' }).click();
