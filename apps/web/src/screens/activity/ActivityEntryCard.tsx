@@ -35,7 +35,6 @@ function targetPath(entry: ActivityEntry): string | null {
 export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Props) {
   const a = t.activity;
   const [open, setOpen] = useState(false);
-  const [versionsOpen, setVersionsOpen] = useState(false);
   const clock = clockOf(entry.at, timeZone);
   const device = deviceLabel(entry, ownDeviceId);
   const path = targetPath(entry);
@@ -44,7 +43,6 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
   const more = entry.lines.slice(1);
   const canOpen = more.length > 0 || device !== null || path !== null;
   const detailsId = `activity-lines-${entry.key}`;
-  const versionsId = `activity-versions-${entry.key}`;
 
   const headline = (
     <>
@@ -80,31 +78,7 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
           {entry.amount !== null ? (
             <span className="activity-entry__amount">{entry.amount}</span>
           ) : null}
-          {entry.undo?.kind === 'available' && onUndo !== undefined ? (
-            <button
-              type="button"
-              className="activity-link-button activity-undo"
-              aria-label={
-                entry.undo.newest
-                  ? a.undo.actionLabel(entry.sentence)
-                  : a.undo.restoreBeforeLabel(entry.sentence)
-              }
-              onClick={() => onUndo(entry)}
-            >
-              {entry.undo.newest ? a.undo.actionShort : a.undo.restoreBeforeShort}
-            </button>
-          ) : entry.undo?.kind === 'batch' && onUndo !== undefined ? (
-            <button
-              type="button"
-              className="activity-link-button activity-undo"
-              aria-label={t.splitwise.undo.actionLabel(entry.sentence)}
-              onClick={() => onUndo(entry)}
-            >
-              {t.splitwise.undo.action}
-            </button>
-          ) : entry.undo?.kind === 'done' ? (
-            <span className="activity-undone">{a.undo.alreadyUndone}</span>
-          ) : null}
+          <UndoAction entry={entry} onUndo={onUndo} />
         </div>
       ) : null}
 
@@ -112,23 +86,86 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
         <p className="activity-entry__conflict">{a.conflict.notice}</p>
       )}
 
-      <div className="activity-entry__details" id={detailsId} hidden={!open}>
-        {more.length > 0 ? (
-          <ul className="activity-entry__lines">
-            {more.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        ) : null}
-        {device === null ? null : <p className="activity-entry__device">{device}</p>}
-        {path !== null && entry.target !== null ? (
-          <ChildLink className="activity-link-button" to={path}>
-            {entry.target.label}
-          </ChildLink>
-        ) : null}
-      </div>
+      <EntryDetails
+        id={detailsId}
+        open={open}
+        more={more}
+        device={device}
+        entry={entry}
+        path={path}
+      />
 
-      {entry.conflict !== null && entry.conflict.length > 0 ? (
+      {entry.conflict !== null ? (
+        <ConflictVersions entry={entry} conflict={entry.conflict} />
+      ) : null}
+    </li>
+  );
+}
+
+/** Undo, restore-before or undo-import, or the note that the entry is already undone. */
+function UndoAction({ entry, onUndo }: Pick<Props, 'entry' | 'onUndo'>) {
+  const a = t.activity;
+  const undo = entry.undo;
+  if (undo?.kind === 'done') return <span className="activity-undone">{a.undo.alreadyUndone}</span>;
+  if (undo === null || onUndo === undefined) return null;
+  const [label, text] =
+    undo.kind === 'available'
+      ? undo.newest
+        ? [a.undo.actionLabel(entry.sentence), a.undo.actionShort]
+        : [a.undo.restoreBeforeLabel(entry.sentence), a.undo.restoreBeforeShort]
+      : [t.splitwise.undo.actionLabel(entry.sentence), t.splitwise.undo.action];
+  return (
+    <button
+      type="button"
+      className="activity-link-button activity-undo"
+      aria-label={label}
+      onClick={() => onUndo(entry)}
+    >
+      {text}
+    </button>
+  );
+}
+
+interface EntryDetailsProps {
+  id: string;
+  open: boolean;
+  more: readonly string[];
+  device: string | null;
+  entry: ActivityEntry;
+  path: string | null;
+}
+
+/** The opened part: the other facts, the device, and the link to the expense. */
+function EntryDetails({ id, open, more, device, entry, path }: EntryDetailsProps) {
+  return (
+    <div className="activity-entry__details" id={id} hidden={!open}>
+      {more.length > 0 ? (
+        <ul className="activity-entry__lines">
+          {more.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+      {device === null ? null : <p className="activity-entry__device">{device}</p>}
+      {path !== null && entry.target !== null ? (
+        <ChildLink className="activity-link-button" to={path}>
+          {entry.target.label}
+        </ChildLink>
+      ) : null}
+    </div>
+  );
+}
+
+type Conflict = NonNullable<ActivityEntry['conflict']>;
+
+/** "Show both versions" of a conflict, and the kept and replaced versions when open. */
+function ConflictVersions({ entry, conflict }: { entry: ActivityEntry; conflict: Conflict }) {
+  const a = t.activity;
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const versionsId = `activity-versions-${entry.key}`;
+  return (
+    <>
+      {conflict.length > 0 ? (
         <div className="activity-entry__actions">
           <button
             type="button"
@@ -141,15 +178,14 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
           </button>
         </div>
       ) : null}
-
-      {versionsOpen && entry.conflict !== null ? (
+      {versionsOpen ? (
         <div
           className="activity-versions"
           id={versionsId}
           role="group"
           aria-label={a.conflict.versionsLabel}
         >
-          {entry.conflict.map((version) => (
+          {conflict.map((version) => (
             <section key={version.kind} className="activity-version">
               <h3>{version.kind === 'kept' ? a.conflict.kept : a.conflict.replaced}</h3>
               <ul>
@@ -161,6 +197,6 @@ export function ActivityEntryCard({ entry, timeZone, ownDeviceId, onUndo }: Prop
           ))}
         </div>
       ) : null}
-    </li>
+    </>
   );
 }
