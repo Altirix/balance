@@ -290,14 +290,6 @@
   "apps/worker/src/rates/frankfurter.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/rates/json-numbers.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "apps/worker/test/config.test.ts": {
