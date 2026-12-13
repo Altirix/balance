@@ -159,6 +159,67 @@ describe('search query: dates', () => {
   });
 });
 
+describe('search query: date ranges', () => {
+  /** A Sunday, as on the day the ranges were added. */
+  const SUNDAY = '2026-12-13';
+  const range = (text: string, today = SUNDAY) => {
+    const terms = q(text, today);
+    expect(terms, text).toHaveLength(1);
+    return terms[0]?.date;
+  };
+
+  it('joins two dates with to, until, till, a dash, or between and', () => {
+    const week = { from: '2026-12-01', to: '2026-12-07' };
+    for (const text of [
+      '1 dec to 7 dec',
+      '1 Dec until 7 Dec',
+      '1 dec till 7 dec',
+      '1/12 - 7/12',
+      'from 1 dec to 7 dec',
+      'between 1 dec and 7 dec',
+    ]) {
+      expect(range(text), text).toEqual(week);
+    }
+    expect(range('march to may')).toEqual({ from: '2026-03-01', to: '2026-05-31' });
+    expect(range('2025 to 2026')).toEqual({ from: '2025-01-01', to: '2026-12-31' });
+  });
+
+  it('takes a missing year from the other end, or runs over a new year', () => {
+    expect(range('1 dec to 7 dec 2025')).toEqual({ from: '2025-12-01', to: '2025-12-07' });
+    expect(range('1 dec 2025 to 5 jan')).toEqual({ from: '2025-12-01', to: '2026-01-05' });
+    expect(range('20 dec to 5 jan')).toEqual({ from: '2025-12-20', to: '2026-01-05' });
+    // An end before the start joins nothing: the dates stay apart, and both must match.
+    expect(q('20 dec 2025 to 5 jan 2025', SUNDAY)).toHaveLength(3);
+  });
+
+  it('reads since, after, until, and before as open ranges on the most recent such day', () => {
+    expect(range('since 3 dec')).toEqual({ from: '2026-12-03', to: '9999-12-31' });
+    expect(range('from 3 dec')).toEqual({ from: '2026-12-03', to: '9999-12-31' });
+    expect(range('after 3 dec')).toEqual({ from: '2026-12-04', to: '9999-12-31' });
+    expect(range('until 3 dec')).toEqual({ from: '0001-01-01', to: '2026-12-03' });
+    expect(range('before 3 dec')).toEqual({ from: '0001-01-01', to: '2026-12-02' });
+    // 20 December has not come yet this year, so it is last year's.
+    expect(range('since 20 dec')).toEqual({ from: '2025-12-20', to: '9999-12-31' });
+    expect(range('since march')).toEqual({ from: '2026-03-01', to: '9999-12-31' });
+    expect(range('after march')).toEqual({ from: '2026-04-01', to: '9999-12-31' });
+    expect(range('since 2025')).toEqual({ from: '2025-01-01', to: '9999-12-31' });
+  });
+
+  it('leaves the words as words when they join no date, or are in quotes', () => {
+    expect(q('trip to porto')).toEqual([{ text: 'trip' }, { text: 'to' }, { text: 'porto' }]);
+    expect(q('since')).toEqual([{ text: 'since' }]);
+    expect(q('"to" 7 dec', SUNDAY)).toEqual([
+      { text: 'to' },
+      { text: '7 dec', date: { month: 12, day: 7 } },
+    ]);
+    expect(q('"since" 3 dec', SUNDAY)).toHaveLength(2);
+    expect(q('taxi since 3 dec', SUNDAY)).toEqual([
+      { text: 'taxi' },
+      { text: 'since 3 dec', date: { from: '2026-12-03', to: '9999-12-31' } },
+    ]);
+  });
+});
+
 function row(over: Partial<ExpenseRow>): ExpenseRow {
   return {
     id: 'x',
@@ -361,6 +422,16 @@ describe('search match', () => {
     }
     expect(finds(doc, 'yesterday', '2026-03-13')).toBe(true);
     expect(finds(doc, 'last month', '2026-04-02')).toBe(true);
+  });
+
+  it('finds by date ranges', () => {
+    // pizza is on 12 March 2026.
+    for (const text of ['1 mar to 31 mar', 'since 12 march', 'until 12/03', 'march to may']) {
+      expect(finds(doc, text, '2026-12-13'), text).toBe(true);
+    }
+    for (const text of ['after 12 march', 'before 12/03', '13 mar to 1 apr']) {
+      expect(finds(doc, text, '2026-12-13'), text).toBe(false);
+    }
   });
 
   it('finds a word that looks like a date or number as text too', () => {

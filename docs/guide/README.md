@@ -105,6 +105,7 @@ To find an expense, type in **Search expenses** at the top of the Expenses tab. 
 | `over 50`, `>50`, `under 20`, `10-20` | Totals in that range. |
 | `march`, `mar 2026`, `12/03`, `2026-03` | Dates, day first: `12/03` is 12 March. |
 | `today`, `yesterday`, `last week`, `this month` | Recent dates. A week starts on Monday. |
+| `1 dec to 7 dec`, `between 1 dec and 7 dec`, `since 3 dec`, `before march` | Date ranges, both ends included. `after` and `before` leave out the day itself. A date with no year is the most recent one. |
 
 A word that looks like an amount or a date is also found as text: `2026` finds "Flight 2026". Accents and capitals do not matter. The line under the box shows the count and the total, such as "7 expenses, £212.40". Search works offline. Opening an expense and going back keeps the search.
 
