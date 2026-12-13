@@ -220,11 +220,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/scan/ocr/assets.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/scan/ocr/run.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
