@@ -388,9 +388,6 @@
   "apps/web/src/sync/engine.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
     }
   },
   "apps/web/src/sync/pull.ts": {
