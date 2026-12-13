@@ -270,14 +270,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/scan/run.ts": {
-    "max-depth": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "apps/web/src/features/scan/save.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
