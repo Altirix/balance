@@ -54,7 +54,7 @@ export function MemberBalance() {
       currency={currency}
       today={todayOf(state)}
       canPay={canPay}
-      nameOf={(id) => (id === memberId ? t.balances.you : (state.members[id]?.data.name ?? id))}
+      nameOf={(id) => state.members[id]?.data.name ?? id}
     />
   );
 }
