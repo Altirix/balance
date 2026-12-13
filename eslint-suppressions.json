@@ -171,11 +171,6 @@
       "count": 3
     }
   },
-  "apps/web/src/features/activity/rollback.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/attachments/image/metadata.ts": {
     "max-depth": {
       "count": 1

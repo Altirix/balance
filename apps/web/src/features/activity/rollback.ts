@@ -99,6 +99,48 @@ function lineList(
     .join(', ');
 }
 
+/** What a field's words need: the record's currency, the other version, and which side. */
+interface FieldEnv {
+  ctx: LineContext;
+  currency: string;
+  baseCurrency: string;
+  otherData: Record<string, unknown>;
+  side: 'now' | 'after';
+}
+
+type MoneyLines = { member_id: string; amount: number }[];
+
+const none = (): string => t.activity.facts.none;
+
+/** The method, or "same method" words when both versions use it. */
+function splitText(value: unknown, env: FieldEnv): string {
+  const method = (value as { method?: keyof typeof t.expenses.methods } | undefined)?.method;
+  if (method === undefined) return none();
+  const same = (env.otherData.split as { method?: string } | undefined)?.method === method;
+  const name = t.expenses.methods[method];
+  if (!same) return name;
+  return env.side === 'now' ? u.sameMethodNow(name) : u.sameMethodAfter(name);
+}
+
+/** Words for the fields that need more than a plain value. */
+const FIELD_TEXT: Record<string, (value: unknown, env: FieldEnv) => string> = {
+  amount: (v, env) => (typeof v === 'number' ? formatAmount(v, env.currency) : none()),
+  base_amount: (v, env) => (typeof v === 'number' ? formatAmount(v, env.baseCurrency) : none()),
+  payers: (v, env) =>
+    Array.isArray(v) ? lineList(env.ctx, v as MoneyLines, env.currency) : none(),
+  shares: (v, env) =>
+    Array.isArray(v) ? lineList(env.ctx, v as MoneyLines, env.currency) : none(),
+  split: splitText,
+  items: (v) => (Array.isArray(v) ? u.itemCount(v.length) : none()),
+  payment_handles: (v) => (Array.isArray(v) ? u.handleCount(v.length) : none()),
+  periods: (v, env) =>
+    Array.isArray(v) ? periodsText(env.ctx, v as Parameters<typeof periodsText>[1]) : none(),
+  category_id: (v, env) => (typeof v === 'string' ? categoryName(env.ctx, v) : none()),
+  parent_id: (v, env) => (typeof v === 'string' ? categoryName(env.ctx, v) : none()),
+  preset_id: (v) => (v === null || v === undefined ? none() : t.activity.diff.presetSet),
+  resumeFrom: (v, env) => (typeof v === 'string' ? shortDate(env.ctx, v) : none()),
+};
+
 /** Words for one changed field. `side` picks the record whose context (currency) applies. */
 function fieldText(
   field: string,
@@ -109,51 +151,19 @@ function fieldText(
   side: 'now' | 'after',
 ): string {
   const data = recordData(record);
-  const otherData = recordData(other);
   // A budget has no currency field: its amount is in the group currency.
   const groupCurrency = ctx.state.group?.data.base_currency;
   const currency = typeof data.currency === 'string' ? data.currency : (groupCurrency ?? 'GBP');
-  const baseCurrency = groupCurrency ?? currency;
-  const none = t.activity.facts.none;
-  switch (field) {
-    case 'amount':
-      return typeof value === 'number' ? formatAmount(value, currency) : none;
-    case 'base_amount':
-      return typeof value === 'number' ? formatAmount(value, baseCurrency) : none;
-    case 'payers':
-      return Array.isArray(value)
-        ? lineList(ctx, value as { member_id: string; amount: number }[], currency)
-        : none;
-    case 'shares':
-      return Array.isArray(value)
-        ? lineList(ctx, value as { member_id: string; amount: number }[], currency)
-        : none;
-    case 'split': {
-      const method = (value as { method?: keyof typeof t.expenses.methods } | undefined)?.method;
-      if (method === undefined) return none;
-      const same = (otherData.split as { method?: string } | undefined)?.method === method;
-      if (!same) return t.expenses.methods[method];
-      return side === 'now'
-        ? u.sameMethodNow(t.expenses.methods[method])
-        : u.sameMethodAfter(t.expenses.methods[method]);
-    }
-    case 'items':
-      return Array.isArray(value) ? u.itemCount(value.length) : none;
-    case 'payment_handles':
-      return Array.isArray(value) ? u.handleCount(value.length) : none;
-    case 'periods':
-      return Array.isArray(value)
-        ? periodsText(ctx, value as Parameters<typeof periodsText>[1])
-        : none;
-    case 'category_id':
-    case 'parent_id':
-      return typeof value === 'string' ? categoryName(ctx, value) : none;
-    case 'preset_id':
-      return value === null || value === undefined ? none : t.activity.diff.presetSet;
-    case 'resumeFrom':
-      return typeof value === 'string' ? shortDate(ctx, value) : none;
-    default:
-      break;
+  const special = Object.hasOwn(FIELD_TEXT, field) ? FIELD_TEXT[field] : undefined;
+  if (special !== undefined) {
+    const env: FieldEnv = {
+      ctx,
+      currency,
+      baseCurrency: groupCurrency ?? currency,
+      otherData: recordData(other),
+      side,
+    };
+    return special(value, env);
   }
   if (STATUS_FIELDS.has(field)) return statusText(field, value);
   const plain = showValue(field, value, data, ctx);
