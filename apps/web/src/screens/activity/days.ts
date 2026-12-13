@@ -17,7 +17,7 @@ export interface DayGroup {
 }
 
 /** Day header text for a `YYYY-MM-DD` day, as seen on `now`. */
-export function dayLabel(day: string, timeZone: string, now: Date = new Date()): string {
+function dayLabel(day: string, timeZone: string, now: Date = new Date()): string {
   const today = dateInZone(timeZone, now);
   if (day === today) return t.activity.todayHeading;
   if (day === addDays(today, -1)) return t.activity.yesterdayHeading;

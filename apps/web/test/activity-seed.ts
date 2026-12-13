@@ -5,7 +5,6 @@ import { saveGroup } from '../src/group/local';
 import { TOKEN } from './helpers';
 
 export const FOOD = '00000000-0000-7000-8000-000000000001';
-export const OTHER = '00000000-0000-7000-8000-000000000005';
 
 interface Add {
   type: string;

@@ -37,7 +37,7 @@ import { MAX_IMAGE_SIDE } from '../attachments/image/constants';
  */
 
 /** Narrowest width, in pixels, that a joined picture may have after the 1600 pixel rule. */
-export const KEEP_MIN_WIDTH_PX = 600;
+const KEEP_MIN_WIDTH_PX = 600;
 
 /** What the plan needs about the strips of the device reading. */
 export interface KeepInput {
@@ -56,7 +56,7 @@ export interface KeepInput {
 }
 
 /** The kept part of one strip, and where it sits on its kept picture. */
-export interface KeptPart extends StripCut {
+interface KeptPart extends StripCut {
   /** Top of the part on its picture, in strip widths (a picture is one strip wide). */
   readonly offset: number;
   /** Height of the part, in strip widths. */
@@ -64,7 +64,7 @@ export interface KeptPart extends StripCut {
 }
 
 /** One kept picture: one strip part, or neighbouring short parts joined in their places. */
-export interface KeptPicture {
+interface KeptPicture {
   readonly parts: readonly KeptPart[];
   /** Height over width of the picture. */
   readonly aspect: number;
@@ -84,11 +84,6 @@ export interface KeepPlan {
   strips: number;
   /** Pictures that the whole part needs. More than `pictures` means some of it is left out. */
   needed: number;
-}
-
-/** True when the kept part has strips that are not on a kept picture. */
-export function planDrops(plan: KeepPlan): boolean {
-  return plan.cuts.length < plan.strips;
 }
 
 /** The part of a cut in the joined view, in strip widths. */

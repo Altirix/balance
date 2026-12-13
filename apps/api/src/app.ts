@@ -27,8 +27,6 @@ import { RefusedCommits } from './sync/refused-commits';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
 import { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
 
-export type { ErrorBody } from './http/errors';
-
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
   config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
@@ -72,7 +70,7 @@ export interface AppDeps {
 }
 
 /** Path prefix of every API route. */
-export const API_PREFIX = '/v1';
+const API_PREFIX = '/v1';
 
 /** Builds the Hono app with security headers, body limit, routes, and JSON errors. */
 export function createApp(deps: AppDeps): Hono {

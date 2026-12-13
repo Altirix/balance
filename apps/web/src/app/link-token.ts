@@ -27,7 +27,7 @@ export function parseTokenFromHash(hash: string): string | null {
  * Read the group ID `g` from a URL fragment like `#t=abc&g=<uuid>`.
  * The group link is `/g#t=<token>&g=<group id>`. Returns null if absent or not a UUIDv7.
  */
-export function parseGroupIdFromHash(hash: string): string | null {
+function parseGroupIdFromHash(hash: string): string | null {
   const params = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
   const id = params.get('g');
   return id !== null && isUuidV7(id) ? id : null;

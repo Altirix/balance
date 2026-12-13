@@ -25,7 +25,7 @@ export interface RuntimeAuditOptions {
 const LOCAL_SCHEMES = new Set(['data:', 'blob:', 'about:']);
 
 /** Map a request URL to the origin used for comparison (ws is treated as http). */
-export function originOf(url: string): string | null {
+function originOf(url: string): string | null {
   try {
     const u = new URL(url);
     if (LOCAL_SCHEMES.has(u.protocol)) return null;

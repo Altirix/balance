@@ -18,7 +18,7 @@ export interface BandResult {
 }
 
 /** Refused days in a row that a band keeps to decide a re-anchor. */
-export const REANCHOR_AFTER_REFUSED_DAYS = 3;
+const REANCHOR_AFTER_REFUSED_DAYS = 3;
 
 /**
  * Refused quotes that no good day has followed yet, per base and quote, newest last. A job keeps one

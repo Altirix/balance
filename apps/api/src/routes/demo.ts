@@ -9,7 +9,7 @@ import type { RateLimits } from '../security/rate-limit';
 import type { GroupStateLoader } from '../sync/state-loader';
 
 /** Path of the demo link, under the API prefix. */
-export const DEMO_PATH = '/demo';
+const DEMO_PATH = '/demo';
 
 /** The demo group switch of a running app (D36). */
 export interface DemoSwitch {

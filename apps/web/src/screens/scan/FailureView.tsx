@@ -15,7 +15,7 @@ interface FailureViewProps {
 }
 
 /** Message of one failure: what happened, and why it ends well (usually "by hand"). */
-export function failureText(failure: ScanFailure): { title: string; body: string } {
+function failureText(failure: ScanFailure): { title: string; body: string } {
   const f = t.scan.failure;
   switch (failure.kind) {
     case 'quota':

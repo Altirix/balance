@@ -2,7 +2,7 @@ import type { ExpenseRecord, ProjectionState, Transfer } from '@balance/core';
 import { directionOf, type BalanceView, type Direction } from './view';
 
 /** One expense on the member screen, with what it moved between the viewer and the member. */
-export interface SharedExpense {
+interface SharedExpense {
   id: string;
   title: string;
   date: string;

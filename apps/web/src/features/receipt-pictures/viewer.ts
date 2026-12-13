@@ -16,7 +16,7 @@ export interface ViewBox {
 }
 
 /** Closest zoom: the whole content. Farthest: this many times larger. */
-export const MAX_ZOOM = 8;
+const MAX_ZOOM = 8;
 
 /** The whole content in view. */
 export function fitView(content: { width: number; height: number }): ViewBox {

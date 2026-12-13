@@ -9,7 +9,7 @@ import type {
 } from './state';
 
 /** State key of the record map for each entity type except `group`. */
-export const COLLECTION_KEY = {
+const COLLECTION_KEY = {
   member: 'members',
   expense: 'expenses',
   settlement: 'settlements',

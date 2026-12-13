@@ -63,7 +63,7 @@ export const ATTACHMENT_PATH = '/groups/:id/attachments/:attachmentId';
  * Content-Security-Policy of a downloaded file: nothing may load and the document is sandboxed, so
  * a file that a browser opened as a page could run nothing and reach nothing.
  */
-export const ATTACHMENT_CSP = "default-src 'none'; sandbox";
+const ATTACHMENT_CSP = "default-src 'none'; sandbox";
 
 /** Fixed file name of a download. The name never comes from a request. */
 const FILE_NAME: Record<ImageFormat, string> = { webp: 'attachment.webp', jpeg: 'attachment.jpg' };

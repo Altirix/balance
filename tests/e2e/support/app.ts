@@ -259,7 +259,7 @@ export function expenseRow(page: Page, title: string): Locator {
 }
 
 /** Parses "+£32.00" or "-£16.00" to minor units. */
-export function toMinor(text: string): number {
+function toMinor(text: string): number {
   const match = /([+-])?£(\d+)\.(\d{2})/.exec(text);
   if (match === null) throw new Error(`Not an amount: ${text}`);
   const value = Number(match[2]) * 100 + Number(match[3]);

@@ -20,15 +20,14 @@ import { errorBody } from '../http/errors';
  */
 
 /** Fixed text of the 403. */
-export const DEMO_REFUSED_MESSAGE =
-  'This is the public demo group. This action is turned off here.';
+const DEMO_REFUSED_MESSAGE = 'This is the public demo group. This action is turned off here.';
 
 /** Fixed reason of a pushed event that the demo group refuses. No request data in it. */
 export const DEMO_REFUSED_REASON =
   'The public demo group takes no photos, imports, or payment details.';
 
 /** The 403 of a request that the demo group refuses. */
-export function demoRefused(c: Context): Response {
+function demoRefused(c: Context): Response {
   return c.json(errorBody(DEMO_REFUSED_CODE, DEMO_REFUSED_MESSAGE), 403);
 }
 

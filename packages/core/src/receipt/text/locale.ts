@@ -27,7 +27,7 @@ export type RowKeyword =
   | 'total';
 
 /** One rule: the first rule (in table order) with a matching phrase sets the row kind. */
-export interface KeywordRule {
+interface KeywordRule {
   readonly kind: RowKeyword;
   /** Phrases in plain lower case, words split by spaces, as printed on receipts. */
   readonly phrases: readonly string[];

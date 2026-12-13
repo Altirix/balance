@@ -11,47 +11,47 @@ import {
 import { PROVIDER_KEY_PATTERN, type RatesFallback } from './rates/frankfurter';
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
-export const WORKER_ENVS = ['development', 'production'] as const;
+const WORKER_ENVS = ['development', 'production'] as const;
 /** Run mode type. */
 export type WorkerEnv = (typeof WORKER_ENVS)[number];
 
 /** Default seconds between two ticks (02 Architecture section 6.2: 15 minutes). */
 export const DEFAULT_TICK_SECONDS = 900;
 /** Shortest and longest tick interval the worker accepts. */
-export const MIN_TICK_SECONDS = 10;
-export const MAX_TICK_SECONDS = 86_400;
+const MIN_TICK_SECONDS = 10;
+const MAX_TICK_SECONDS = 86_400;
 
 /** Default number of due bills that one query of a tick reads. */
 export const DEFAULT_BATCH_SIZE = 100;
 /** Largest batch size the worker accepts. */
-export const MAX_BATCH_SIZE = 10_000;
+const MAX_BATCH_SIZE = 10_000;
 
 /** Default and largest number of past days the rate backfill loads at start. */
-export const DEFAULT_RATES_BACKFILL_DAYS = 90;
-export const MAX_RATES_BACKFILL_DAYS = 365;
+const DEFAULT_RATES_BACKFILL_DAYS = 90;
+const MAX_RATES_BACKFILL_DAYS = 365;
 /** Default UTC time after which the daily rate fetch runs (ECB publishes about 16:00 CET). */
-export const DEFAULT_RATES_PUBLISH_UTC = '16:30';
+const DEFAULT_RATES_PUBLISH_UTC = '16:30';
 /** Default rate provider URL (Frankfurter API version 2, D12). Version 1 is deprecated. */
-export const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v2';
+const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v2';
 /** Default reference provider of the rates: the European Central Bank (key `ECB`). */
-export const DEFAULT_RATES_REFERENCE_PROVIDER = 'ECB';
+const DEFAULT_RATES_REFERENCE_PROVIDER = 'ECB';
 /** Default for currencies the reference provider does not publish: leave them out. */
-export const DEFAULT_RATES_FALLBACK: RatesFallback = 'none';
+const DEFAULT_RATES_FALLBACK: RatesFallback = 'none';
 
 /** Grace time before an attachment file without an event is an orphan: 24 hours (02 section 6b). */
-export const DEFAULT_ATTACHMENT_GRACE_SECONDS = ORPHAN_GRACE_SECONDS;
+const DEFAULT_ATTACHMENT_GRACE_SECONDS = ORPHAN_GRACE_SECONDS;
 /** Shortest and longest grace time. A device that was offline may push its event much later. */
-export const MIN_ATTACHMENT_GRACE_SECONDS = 3600;
-export const MAX_ATTACHMENT_GRACE_SECONDS = 2_592_000;
+const MIN_ATTACHMENT_GRACE_SECONDS = 3600;
+const MAX_ATTACHMENT_GRACE_SECONDS = 2_592_000;
 /** Default and largest number of orphan files handled by one call of the clean up. */
-export const DEFAULT_ATTACHMENT_GC_BATCH = 100;
-export const MAX_ATTACHMENT_GC_BATCH = 1000;
+const DEFAULT_ATTACHMENT_GC_BATCH = 100;
+const MAX_ATTACHMENT_GC_BATCH = 1000;
 /** Default and largest number of calls in one tick, so a huge backlog is spread over ticks. */
-export const DEFAULT_ATTACHMENT_GC_MAX_BATCHES = 20;
-export const MAX_ATTACHMENT_GC_MAX_BATCHES = 1000;
+const DEFAULT_ATTACHMENT_GC_MAX_BATCHES = 20;
+const MAX_ATTACHMENT_GC_MAX_BATCHES = 1000;
 
 /** Settings of the orphan attachment clean up (02 Architecture section 9). */
-export interface AttachmentGcConfig {
+interface AttachmentGcConfig {
   /** Object storage of the API. The same settings as in config/api.env. */
   objectStorage: ObjectStorageConfig;
   /** A file younger than this is never an orphan. */

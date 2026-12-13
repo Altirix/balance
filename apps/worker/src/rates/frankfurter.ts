@@ -48,11 +48,11 @@ export const RATE_USER_AGENT = 'balance-rate-fetch/1 (+https://github.com/altiri
  */
 export const MAX_RESPONSE_BYTES = 4_194_304;
 /** Milliseconds until one request is aborted. */
-export const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 10_000;
 /** Most attempts for one call (the first and the retries). */
-export const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 3;
 /** Wait before the first retry; doubles for each retry. */
-export const RETRY_BASE_MS = 500;
+const RETRY_BASE_MS = 500;
 /** Fewest known currencies in a response. ECB publishes about 30; fewer means a broken answer. */
 export const MIN_CURRENCIES = 20;
 

@@ -18,7 +18,7 @@ export interface HeadNotice {
 }
 
 /** Builds the payload of a notice. */
-export function headNoticePayload(groupId: string, seq: number): string {
+function headNoticePayload(groupId: string, seq: number): string {
   return `${groupId}:${seq}`;
 }
 

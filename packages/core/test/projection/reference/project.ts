@@ -28,10 +28,7 @@ export function applyEvent(state: ProjectionState, event: StoredEvent): Projecti
 }
 
 /** Applies confirmed events in seq order. Events at or below `state.lastSeq` are skipped. */
-export function applyEvents(
-  state: ProjectionState,
-  events: readonly StoredEvent[],
-): ProjectionState {
+function applyEvents(state: ProjectionState, events: readonly StoredEvent[]): ProjectionState {
   return [...events].sort((a, b) => a.seq - b.seq).reduce(applyEvent, state);
 }
 

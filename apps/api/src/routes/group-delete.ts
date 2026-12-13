@@ -34,8 +34,8 @@ import type { ObjectStorage } from '../storage/types';
 import type { GroupStateLoader } from '../sync/state-loader';
 
 /** Paths under the API prefix. */
-export const DELETE_PATH = '/groups/:id/delete';
-export const KEEP_PATH = '/groups/:id/keep';
+const DELETE_PATH = '/groups/:id/delete';
+const KEEP_PATH = '/groups/:id/keep';
 
 /** Options of `groupDeleteRoutes`. */
 export interface GroupDeleteRoutesOptions {

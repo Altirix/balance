@@ -24,7 +24,7 @@ import {
 } from './seed-data';
 
 /** Device ID of the demo seed events. A fixed label, like the operator tool's. */
-export const DEMO_SEED_DEVICE_ID = 'demo-seed';
+const DEMO_SEED_DEVICE_ID = 'demo-seed';
 
 /** Event schema version of the seed events: the version the app writes. */
 const SCHEMA_VERSION = 1;
@@ -38,7 +38,7 @@ export interface DemoSeedEvents {
 }
 
 /** Thrown when the seed data breaks a rule. A test runs the seed, so this never reaches a user. */
-export class DemoSeedError extends Error {
+class DemoSeedError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'DemoSeedError';

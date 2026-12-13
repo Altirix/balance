@@ -26,7 +26,7 @@ export function paddleDetLimit(facts: DeviceFacts): number | null {
 }
 
 /** The reader. `deps` are seams for tests. */
-export function paddleReader(deps: Omit<PaddleEngineDeps, 'detLimit'> = {}): OcrReader {
+function paddleReader(deps: Omit<PaddleEngineDeps, 'detLimit'> = {}): OcrReader {
   return {
     id: 'paddle',
     files: paddleFileSet,

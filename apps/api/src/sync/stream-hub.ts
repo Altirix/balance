@@ -49,14 +49,14 @@ export function streamSettings(limits: LimitsConfig['stream']): StreamSettings {
 }
 
 /** Credentials a stream was opened with, as hashes. Checked again while the stream is open. */
-export interface StreamCredentials {
+interface StreamCredentials {
   tokenHash: Uint8Array;
   /** Hash of the PIN grant of the request, or null when the group had no PIN. */
   grantHash: Uint8Array | null;
 }
 
 /** What `open` needs. */
-export interface StreamOpenInput {
+interface StreamOpenInput {
   groupId: string;
   /** Rate limit key of the client IP. Used as a map key only. */
   ipKey: string;
@@ -68,14 +68,14 @@ export interface StreamOpenInput {
 }
 
 /** Why `open` refused. `ip` covers both the IP cap and the cap of one IP key in one group. */
-export type StreamRefusal = 'instance' | 'ip' | 'group' | 'closing';
+type StreamRefusal = 'instance' | 'ip' | 'group' | 'closing';
 
 /** Result of `open`. */
-export type StreamOpenResult =
+type StreamOpenResult =
   { ok: true; body: ReadableStream<Uint8Array> } | { ok: false; reason: StreamRefusal };
 
 /** Counts for tests and health checks. */
-export interface StreamHubStats {
+interface StreamHubStats {
   streams: number;
   groups: number;
   ips: number;

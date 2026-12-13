@@ -2,7 +2,7 @@ import { Dexie, type EntityTable, type Table } from 'dexie';
 import type { ClientEvent, DemoInfo, StoredEvent } from '@balance/schema';
 
 /** Database name in IndexedDB. */
-export const DB_NAME = 'balance';
+const DB_NAME = 'balance';
 
 /** Current schema version. Bump and add an upgrade step for every store change. */
 export const DB_VERSION = 5;
@@ -233,10 +233,4 @@ let shared: BalanceDb | undefined;
 export function getDb(): BalanceDb {
   shared ??= new BalanceDb();
   return shared;
-}
-
-/** Close and forget the shared instance. For tests that simulate a reload. */
-export function closeDb(): void {
-  shared?.close();
-  shared = undefined;
 }

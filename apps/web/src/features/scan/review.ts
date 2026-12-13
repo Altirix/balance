@@ -61,7 +61,7 @@ export type ReviewNote =
   'low_confidence' | 'line_unparsed' | 'amount_corrected' | 'subtotal_mismatch' | 'input_truncated';
 
 /** A photo of a stitched receipt that could not be read: its number in the list and why. */
-export interface ReviewUnreadable {
+interface ReviewUnreadable {
   /** 1-based number of the photo, as the list shows it. */
   photo: number;
   /** The kind of the failure (`failure.ts`), for its title. */
@@ -402,7 +402,7 @@ export function deleteLine(state: ReviewState, key: string): ReviewState {
 }
 
 /** Cleans typed tax code text: upper-case letters and digits, at most 4. */
-export function cleanTaxCodeText(text: string): string {
+function cleanTaxCodeText(text: string): string {
   return text
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')

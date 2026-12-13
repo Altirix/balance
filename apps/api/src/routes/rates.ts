@@ -9,7 +9,7 @@ import { toIssues } from '../http/request';
 import type { RateLimits } from '../security/rate-limit';
 
 /** Path of the public rate table, under the API prefix. */
-export const RATES_PATH = '/rates';
+const RATES_PATH = '/rates';
 
 /**
  * Base currency of the stored rates. The only provider so far (Frankfurter, ECB) quotes EUR; a
@@ -21,7 +21,7 @@ export const RATES_BASE = 'EUR';
 const DEFAULT_RATES_SOURCE = 'frankfurter';
 
 /** `Cache-Control` of a rates answer. The table changes once a day at most. */
-export const RATES_CACHE_CONTROL = `public, max-age=${RATES_MAX_AGE_SECONDS}`;
+const RATES_CACHE_CONTROL = `public, max-age=${RATES_MAX_AGE_SECONDS}`;
 
 /** True when an `If-None-Match` header holds `etag` (weak comparison, list, or `*`). */
 function matches(header: string | undefined, etag: string): boolean {

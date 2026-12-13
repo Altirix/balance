@@ -21,8 +21,8 @@ import { saveGroup } from '../src/group/local';
 import { TOKEN } from './helpers';
 
 /** Default category IDs the tests use. */
-export const FOOD = DEFAULT_CATEGORIES[0]?.entityId as string;
-export const RENT = DEFAULT_CATEGORIES.find((c) => c.id === 'rent')?.entityId as string;
+const FOOD = DEFAULT_CATEGORIES[0]?.entityId as string;
+const RENT = DEFAULT_CATEGORIES.find((c) => c.id === 'rent')?.entityId as string;
 
 export interface EventOptions {
   readonly author?: string | 'system';

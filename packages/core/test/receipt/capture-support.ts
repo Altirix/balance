@@ -5,9 +5,9 @@ import type { RgbaFrame } from '../../src/receipt/index';
  * paper, and rows of print as dark bars of different lengths, so no two rows look the same.
  */
 
-export const TABLE: Rgb = [60, 55, 50];
-export const PAPER: Rgb = [235, 232, 228];
-export const INK: Rgb = [25, 25, 25];
+const TABLE: Rgb = [60, 55, 50];
+const PAPER: Rgb = [235, 232, 228];
+const INK: Rgb = [25, 25, 25];
 
 export type Rgb = readonly [number, number, number];
 

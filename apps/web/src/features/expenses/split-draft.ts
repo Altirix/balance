@@ -108,7 +108,7 @@ function keepsPercent(draft: SplitDraft): boolean {
   );
 }
 
-export function emptyItems(): ItemsDraft {
+function emptyItems(): ItemsDraft {
   return { lines: [], discount: '', tax: '', taxIncluded: false, tip: '' };
 }
 
@@ -138,7 +138,7 @@ export interface SplitContext {
   groupMemberIds: readonly string[];
 }
 
-export type FieldKind = 'money' | 'percent' | 'weight';
+type FieldKind = 'money' | 'percent' | 'weight';
 
 export interface SplitBalance {
   /** `pending` when there is nothing to compare yet. */
@@ -153,7 +153,7 @@ export function itemNameProblem(name: string): NameProblem | null {
   return nameProblem(name, MAX_ITEM_LABEL_LENGTH);
 }
 
-export interface ItemFieldErrors {
+interface ItemFieldErrors {
   lines: Record<string, { name: NameProblem | null; price: boolean }>;
   discount: boolean;
   tax: boolean;

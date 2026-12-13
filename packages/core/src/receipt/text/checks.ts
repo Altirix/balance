@@ -113,7 +113,7 @@ function lineTarget(totals: LayoutTotals, included: boolean): number | null {
 }
 
 /** The rows of the tax table with a code, each code once, as `inferTaxCodes` takes them. */
-export function taxGroupsOf(totals: LayoutTotals): PrintedTaxGroup[] {
+function taxGroupsOf(totals: LayoutTotals): PrintedTaxGroup[] {
   const out: PrintedTaxGroup[] = [];
   for (const g of totals.taxGroups) {
     if (g.code === null || out.some((o) => o.code === g.code)) continue;

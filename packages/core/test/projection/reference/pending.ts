@@ -5,7 +5,7 @@ import { resolveClientEvent } from './stamp';
 import type { ProjectionState } from './state';
 
 /** A pending event that does not apply on the current confirmed state. */
-export interface PendingFailure {
+interface PendingFailure {
   readonly event: ClientEvent;
   readonly error: ProjectionError;
 }

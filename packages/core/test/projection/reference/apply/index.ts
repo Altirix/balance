@@ -114,7 +114,7 @@ function dispatch(state: ProjectionState, event: AppliedEvent): ProjectionState 
 }
 
 /** Applies one event that is not staged: entity and version checks, the change, the notice. */
-export function applyDirect(state: ProjectionState, event: AppliedEvent): ProjectionState {
+function applyDirect(state: ProjectionState, event: AppliedEvent): ProjectionState {
   checkEntity(state, event);
   const next = dispatch(state, event);
   if (!event.conflict) return next;

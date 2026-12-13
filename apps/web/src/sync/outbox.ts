@@ -16,7 +16,7 @@ const WAITING: ReadonlySet<OutboxState> = new Set<OutboxState>(['pending', 'send
  * True for a rate confirmation (D13). The device makes these by itself, so a refused one is
  * dropped without a notice; the rate hook plans it again on the newer state.
  */
-export function isRateConfirmation(event: Pick<ClientEvent, 'type'>): boolean {
+function isRateConfirmation(event: Pick<ClientEvent, 'type'>): boolean {
   return event.type === 'expense.rate_confirmed' || event.type === 'settlement.rate_confirmed';
 }
 

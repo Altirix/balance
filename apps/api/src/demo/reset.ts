@@ -16,7 +16,7 @@ import { buildDemoSeed } from './seed';
  * reads the current demo again under it. The value only has to be the same in every process. One
  * key form: the bill locks of the worker use the two key form, a separate key space.
  */
-export const DEMO_LOCK_KEY = 7_340_012;
+const DEMO_LOCK_KEY = 7_340_012;
 
 /** The live demo group. */
 export interface CurrentDemo {

@@ -17,7 +17,7 @@ import { columnMembers } from './members';
 const s = t.exportData.print;
 
 /** One balance line of the print view. */
-export interface PrintBalance {
+interface PrintBalance {
   readonly name: string;
   readonly amount: number;
   readonly text: string;
@@ -25,7 +25,7 @@ export interface PrintBalance {
 }
 
 /** One suggested transfer of the print view. */
-export interface PrintTransfer {
+interface PrintTransfer {
   readonly from: string;
   readonly to: string;
   readonly amount: number;
@@ -33,7 +33,7 @@ export interface PrintTransfer {
 }
 
 /** One row of the expense table. */
-export interface PrintExpense {
+interface PrintExpense {
   readonly id: string;
   readonly date: string;
   readonly title: string;
@@ -48,7 +48,7 @@ export interface PrintExpense {
 }
 
 /** One row of the category totals. */
-export interface PrintCategory {
+interface PrintCategory {
   readonly name: string;
   readonly count: number;
   readonly totalText: string;
@@ -56,7 +56,7 @@ export interface PrintCategory {
 }
 
 /** One row of the budget table. Spent and status are null when the period is not one month. */
-export interface PrintBudget {
+interface PrintBudget {
   readonly name: string;
   readonly amountText: string;
   readonly spentText: string | null;
@@ -66,7 +66,7 @@ export interface PrintBudget {
 }
 
 /** Budgets of the period for the print view. Empty `rows` when the group has no budget. */
-export interface PrintBudgets {
+interface PrintBudgets {
   /** Note under the table: which month is counted, or why there is no spending. */
   readonly noteText: string;
   readonly rows: readonly PrintBudget[];

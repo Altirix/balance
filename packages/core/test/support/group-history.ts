@@ -21,7 +21,6 @@ import {
   currentEntityVersion,
   project,
   stampEvent,
-  type ExpenseRecord,
   type ProjectionState,
 } from '../../src/index';
 import { GROUP_ID, KIND, uid } from '../projection/builders';
@@ -30,7 +29,7 @@ import { dayToIso } from './arbitraries';
 /** Base currency of every generated group. */
 export const BASE_CURRENCY = 'EUR';
 /** Foreign currency of generated expenses and settlements. The rate is a whole number. */
-export const FOREIGN_CURRENCY = 'USD';
+const FOREIGN_CURRENCY = 'USD';
 
 const SERVER_TS = '2026-01-02T00:00:00.000Z';
 const CATEGORY_ID = uid(KIND.entity, 9999);
@@ -38,10 +37,10 @@ const INITIAL_FRESH = 500_000;
 const RESUMED_FRESH = 5_000_000;
 
 /** Split methods of the plan. */
-export type MethodName = 'equal' | 'exact' | 'percent' | 'weight' | 'item';
+type MethodName = 'equal' | 'exact' | 'percent' | 'weight' | 'item';
 
 /** One receipt line of an item split, as picks. */
-export interface ItemSpec {
+interface ItemSpec {
   readonly price: number;
   readonly who: readonly number[];
   readonly weights: readonly number[];
@@ -76,7 +75,7 @@ export interface ExpenseSpec {
 }
 
 /** Recipe for one settlement. */
-export interface SettleSpec {
+interface SettleSpec {
   /** True: a part of what a debtor owes a creditor. Falls back to `any` if nobody owes. */
   readonly partial: boolean;
   readonly from: number;
@@ -120,7 +119,7 @@ export type HistoryStep =
   | { readonly kind: 'archive'; readonly pick: number };
 
 /** A member of the starting roster. Days count from 2020-01-01. */
-export interface MemberSpec {
+interface MemberSpec {
   /** Unique key. It becomes the member ID, so it also sets the canonical order. */
   readonly key: number;
   readonly join: number;
@@ -170,7 +169,7 @@ function noNegativeZero(n: number): number {
 }
 
 /** Member ID for a roster key. */
-export function memberIdOf(key: number): string {
+function memberIdOf(key: number): string {
   return uid(KIND.member, key);
 }
 
@@ -425,10 +424,7 @@ export function refundPayload(
 }
 
 /** Builds a valid `settlement.created` payload from a recipe. */
-export function buildSettlement(
-  state: ProjectionState,
-  spec: SettleSpec,
-): SettlementCreatedPayload {
+function buildSettlement(state: ProjectionState, spec: SettleSpec): SettlementCreatedPayload {
   const all = canonicalMemberIds(state);
   let from = at(all, spec.from % all.length);
   let to = at(all, (spec.from + 1 + (spec.to % (all.length - 1))) % all.length);
@@ -801,7 +797,7 @@ export const refundableExpenseSpec: fc.Arbitrary<ExpenseSpec> = expenseSpecOf([
 ]);
 
 /** Recipe for a settlement. About half are a part of what a debtor owes a creditor. */
-export const settleSpec: fc.Arbitrary<SettleSpec> = fc.record({
+const settleSpec: fc.Arbitrary<SettleSpec> = fc.record({
   partial: fc.boolean(),
   from: fc.nat({ max: 50 }),
   to: fc.nat({ max: 50 }),
@@ -888,7 +884,7 @@ const memberSpec: fc.Arbitrary<MemberSpec> = fc.record({
 });
 
 /** Recipe for a whole history: 2 to 8 members, then 0 to `maxSteps` steps. */
-export function historyPlanOf(maxSteps = 30, maxMembers = 8): fc.Arbitrary<HistoryPlan> {
+function historyPlanOf(maxSteps = 30, maxMembers = 8): fc.Arbitrary<HistoryPlan> {
   return fc.record({
     members: fc.uniqueArray(memberSpec, {
       minLength: 2,
@@ -904,14 +900,9 @@ export function historyPlanOf(maxSteps = 30, maxMembers = 8): fc.Arbitrary<Histo
 export const historyPlan: fc.Arbitrary<HistoryPlan> = historyPlanOf();
 
 /** A valid stored event log of one group, with its projection. Built from `historyPlanOf`. */
-export function groupHistoryOf(maxSteps = 30, maxMembers = 8): fc.Arbitrary<GroupHistory> {
+function groupHistoryOf(maxSteps = 30, maxMembers = 8): fc.Arbitrary<GroupHistory> {
   return historyPlanOf(maxSteps, maxMembers).map(buildHistory);
 }
 
 /** Default valid group history: up to 8 members and 30 steps. */
 export const groupHistory: fc.Arbitrary<GroupHistory> = groupHistoryOf();
-
-/** Live (not deleted) expense records of a state. */
-export function liveExpenses(state: ProjectionState): ExpenseRecord[] {
-  return Object.values(state.expenses).filter((e) => !e.deleted);
-}

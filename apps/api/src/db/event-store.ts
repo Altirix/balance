@@ -63,13 +63,13 @@ import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
 export type { Transaction } from './client';
-export { rowToStoredEvent, toStoredEventJson, type StoredEventJson } from './stored-event';
+export { rowToStoredEvent, toStoredEventJson } from './stored-event';
 
 /** Largest page that `readEvents` returns: the pull limit of packages/schema. */
 export const MAX_READ_LIMIT = MAX_PULL_LIMIT;
 
 /** Store status for one pushed event; the push statuses that the store decides. */
-export type AppendStatus = 'inserted' | 'duplicate' | 'id_reuse' | 'invalid' | 'aborted';
+type AppendStatus = 'inserted' | 'duplicate' | 'id_reuse' | 'invalid' | 'aborted';
 
 /** Result for one pushed event, in push order. `event` is the stored row for `inserted` and `duplicate`. */
 export interface AppendResult {
@@ -213,7 +213,7 @@ export class ReceiptWorkRefusedError extends Error {
 }
 
 /** Thrown when an append gets more events than one push allows. */
-export class PushTooLargeError extends Error {
+class PushTooLargeError extends Error {
   constructor() {
     super(`A push holds at most ${MAX_PUSH_EVENTS} events`);
     this.name = 'PushTooLargeError';
@@ -250,7 +250,7 @@ function canonicalJson(value: unknown): string {
  * Value of `events.payload_hash`: SHA-256 of the canonical JSON (sorted keys) of the whole client
  * event, envelope and payload. A reused event ID with any changed client field is `id_reuse` (I03).
  */
-export function hashClientEvent(event: ClientEvent): Uint8Array {
+function hashClientEvent(event: ClientEvent): Uint8Array {
   return new Uint8Array(createHash('sha256').update(canonicalJson(event), 'utf8').digest());
 }
 
@@ -292,12 +292,11 @@ function unstorable(id: string): AppendResult {
 export const ABORTED_REASON = 'Not stored: another event in this push failed';
 
 /** Fixed reason of a batch event that would open one import batch too many. */
-export const BATCH_OPEN_LIMIT_REASON =
+const BATCH_OPEN_LIMIT_REASON =
   'This group has too many unfinished imports. Finish or roll back one first.';
 
 /** Fixed reason of a batch event that would take its batch over `quota.maxBatchBytes`. */
-export const BATCH_BYTES_LIMIT_REASON =
-  'This import is too large for one batch. Import a smaller file.';
+const BATCH_BYTES_LIMIT_REASON = 'This import is too large for one batch. Import a smaller file.';
 
 const MS_PER_DAY = 86_400_000;
 
@@ -812,7 +811,7 @@ export async function appendEvents(
 }
 
 /** Device row written with a new group (data model `devices`). Dates only (06 Privacy). */
-export interface CreateGroupDevice {
+interface CreateGroupDevice {
   deviceId: string;
   memberId: string;
   /** Local calendar date in the group time zone, `YYYY-MM-DD` (D28). */

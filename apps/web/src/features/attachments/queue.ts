@@ -166,7 +166,7 @@ async function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<
  * and `release` queues the same event (same ID) again. A photo without its file on this device
  * then fails as `missing_file`, as any queued photo does. Returns the photos put back.
  */
-export async function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<number> {
+async function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<number> {
   return db.transaction('rw', db.outbox, db.attachments, db.blobs, async () => {
     const refused = await db.outbox
       .where('[group_id+local_order]')
@@ -364,7 +364,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
  * queue never runs inside the sync lock, so a slow upload cannot hold up pushes and pulls. It
  * must not throw.
  */
-export function createUploadHook(deps: QueueDeps = {}): AfterPullHook {
+function createUploadHook(deps: QueueDeps = {}): AfterPullHook {
   return async ({ groupId, db }) => {
     void runUploadQueue(groupId, { db, ...deps }).catch(() => undefined);
   };

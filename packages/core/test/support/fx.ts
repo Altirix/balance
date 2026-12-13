@@ -113,7 +113,7 @@ export function fxGroup(baseCurrency: string): { log: LogBuilder; members: strin
 let freshCounter = 700_000;
 
 /** A fresh entity or item ID for generated payloads. */
-export function freshId(kind: number): string {
+function freshId(kind: number): string {
   freshCounter += 1;
   return uid(kind, freshCounter);
 }

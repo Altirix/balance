@@ -13,7 +13,7 @@ export interface LedgerExpense {
 }
 
 /** One payment from member `from` to member `to`. */
-export interface LedgerPayment {
+interface LedgerPayment {
   readonly kind: 'payment';
   readonly day: number;
   readonly currency: string;
@@ -135,7 +135,7 @@ function quote(cell: string): string {
 }
 
 /** Net of each member for one row: + is owed, - owes. */
-export function rowNets(row: LedgerExpense | LedgerPayment, n: number): number[] {
+function rowNets(row: LedgerExpense | LedgerPayment, n: number): number[] {
   if (row.kind === 'expense') return row.paid.map((p, i) => p - (row.owed[i] as number));
   const nets = new Array<number>(n).fill(0);
   nets[row.from] = row.amount;

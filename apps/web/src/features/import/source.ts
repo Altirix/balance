@@ -21,10 +21,10 @@ export type ImportFile = SplitwiseFile | SettleUpFile;
 export type SourceId = 'splitwise' | 'settleup';
 
 /** Options of a plan: the Splitwise options and, for Settle Up, the choice about file rates. */
-export type PlanOptions = SplitwiseImportOptions & { readonly useFileRates?: boolean };
+type PlanOptions = SplitwiseImportOptions & { readonly useFileRates?: boolean };
 
 /** Result of reading a file. */
-export type SourceParse =
+type SourceParse =
   | { readonly ok: true; readonly file: ImportFile }
   | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };
 
@@ -44,10 +44,6 @@ export interface ImportSource {
   columnIsEmpty(file: ImportFile, index: number): boolean;
 }
 
-function isSplitwise(file: ImportFile): file is SplitwiseFile {
-  return 'totals' in file;
-}
-
 /** Splitwise group export (04 Algorithms section 10). */
 export const splitwiseSource: ImportSource = {
   id: 'splitwise',
@@ -64,7 +60,7 @@ export const splitwiseSource: ImportSource = {
 };
 
 /** Settle Up export (04 Algorithms section 11). The format was not checked against a real file. */
-export const settleupSource: ImportSource = {
+const settleupSource: ImportSource = {
   id: 'settleup',
   parse: (bytes) => parseSettleUpCsv(bytes),
   plan: (file, options) => planSettleUpImport(file as SettleUpFile, options),
@@ -83,13 +79,13 @@ export const settleupSource: ImportSource = {
 };
 
 /** Sources the wizard knows, by ID. */
-export const IMPORT_SOURCES: Readonly<Record<string, ImportSource>> = {
+const IMPORT_SOURCES: Readonly<Record<string, ImportSource>> = {
   [splitwiseSource.id]: splitwiseSource,
   [settleupSource.id]: settleupSource,
 };
 
 /** Source used when a request names none. */
-export const DEFAULT_SOURCE_ID: SourceId = splitwiseSource.id;
+const DEFAULT_SOURCE_ID: SourceId = splitwiseSource.id;
 
 /** The adapter for an ID, or the default one. */
 export function sourceFor(id: string = DEFAULT_SOURCE_ID): ImportSource {
@@ -100,6 +96,3 @@ export function sourceFor(id: string = DEFAULT_SOURCE_ID): ImportSource {
 export function detectSource(bytes: Uint8Array): SourceId | 'unknown' {
   return detectImportSource(bytes);
 }
-
-/** True for a parsed Splitwise file. */
-export const isSplitwiseFile = isSplitwise;

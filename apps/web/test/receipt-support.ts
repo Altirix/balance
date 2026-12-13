@@ -36,7 +36,7 @@ const LABELS = {
 };
 
 /** Item IDs by line name, in the order of the scan. */
-export type LineIds = Record<string, string>;
+type LineIds = Record<string, string>;
 
 /** Who is on which line: names of lines to lists of `[memberId, weight]`. */
 export type Assignment = Record<string, readonly (readonly [string, number])[]>;

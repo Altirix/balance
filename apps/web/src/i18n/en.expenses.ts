@@ -37,7 +37,7 @@ const splitErrors = {
 } as const satisfies Record<SplitErrorCode, string>;
 
 /** Codes that core `validatePayerLines` and `splitAmongPayers` can throw. */
-export type PayerErrorCode = Extract<
+type PayerErrorCode = Extract<
   SplitErrorCode,
   | 'EXPENSE_ZERO'
   | 'NO_PAYERS'

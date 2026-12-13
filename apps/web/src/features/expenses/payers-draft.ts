@@ -37,7 +37,7 @@ export interface PayersContext {
   groupMemberIds: readonly string[];
 }
 
-export interface PayersBalance {
+interface PayersBalance {
   /** `pending` when there is nothing to compare yet. */
   kind: 'balanced' | 'short' | 'over' | 'pending';
   /** Size of the difference, 0 or more, in minor units. */

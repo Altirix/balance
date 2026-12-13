@@ -19,7 +19,7 @@ export interface ImportRunner {
 }
 
 /** The page could not get an answer from the work. */
-export class RunnerError extends Error {
+class RunnerError extends Error {
   constructor() {
     super('The import work failed');
     this.name = 'RunnerError';

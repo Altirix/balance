@@ -105,7 +105,7 @@ export type SettleUpParseResult =
   | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };
 
 /** Normalized header name: lower case, `&` as "and", letters and digits only. */
-export function normalHeader(cell: string): string {
+function normalHeader(cell: string): string {
   return cell
     .normalize('NFC')
     .toLowerCase()

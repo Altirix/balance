@@ -48,7 +48,7 @@ export const PERCENT_TOTAL_BP = 10_000;
 export const WEIGHT_MAX = 1_000_000_000;
 
 /** Maximum number of members the property tests use (section 9). */
-export const MAX_MEMBERS = 25;
+const MAX_MEMBERS = 25;
 
 /** First day used for roster dates. */
 const EPOCH_MS = Date.UTC(2020, 0, 1);
@@ -67,10 +67,10 @@ export const currencyCode: fc.Arbitrary<string> = fc.oneof(
 );
 
 /** Small amount in minor units, -1000 to 1000. */
-export const smallAmount: fc.Arbitrary<number> = fc.integer({ min: -1000, max: 1000 });
+const smallAmount: fc.Arbitrary<number> = fc.integer({ min: -1000, max: 1000 });
 
 /** Amount at a boundary: 0, 1, -1, and the limit and its neighbours. */
-export const boundaryAmount: fc.Arbitrary<number> = fc.constantFrom(
+const boundaryAmount: fc.Arbitrary<number> = fc.constantFrom(
   0,
   1,
   -1,
@@ -83,7 +83,7 @@ export const boundaryAmount: fc.Arbitrary<number> = fc.constantFrom(
 );
 
 /** Amount over the whole documented range, -MONEY_MAX_ABS to MONEY_MAX_ABS. */
-export const largeAmount: fc.Arbitrary<number> = fc.integer({
+const largeAmount: fc.Arbitrary<number> = fc.integer({
   min: -MONEY_MAX_ABS,
   max: MONEY_MAX_ABS,
 });
@@ -124,7 +124,7 @@ const idUnit = fc.constantFrom(
 );
 
 /** A short non-empty member ID. Includes non-ASCII and non-BMP characters to test code point order. */
-export const memberId: fc.Arbitrary<MemberId> = fc.string({
+const memberId: fc.Arbitrary<MemberId> = fc.string({
   unit: idUnit,
   minLength: 1,
   maxLength: 8,
@@ -144,7 +144,7 @@ export function shuffled<T>(items: readonly T[]): fc.Arbitrary<T[]> {
 export const shuffledMemberIds: fc.Arbitrary<MemberId[]> = memberIds().chain(shuffled);
 
 /** A single weight: small, thousandths-sized or up to the weight method limit. Zero is common. */
-export const weight: fc.Arbitrary<number> = fc.oneof(
+const weight: fc.Arbitrary<number> = fc.oneof(
   { weight: 2, arbitrary: fc.constant(0) },
   { weight: 3, arbitrary: fc.integer({ min: 0, max: 10 }) },
   { weight: 2, arbitrary: fc.integer({ min: 0, max: 10_000 }) },
@@ -177,7 +177,7 @@ function splitByCuts(total: number, cuts: readonly number[]): number[] {
 }
 
 /** `n` non-negative integers that sum to exactly `total` (total >= 0). Zeros are common. */
-export function partition(total: number, n: number): fc.Arbitrary<number[]> {
+function partition(total: number, n: number): fc.Arbitrary<number[]> {
   return fc
     .array(fc.integer({ min: 0, max: total }), { minLength: n - 1, maxLength: n - 1 })
     .map((cuts) => splitByCuts(total, cuts));
@@ -192,17 +192,6 @@ export function percentBasisPoints(n: number): fc.Arbitrary<number[]> {
 export const percentSplit: fc.Arbitrary<WeightedMembers> = shuffledMemberIds.chain((ids) =>
   percentBasisPoints(ids.length).map((ws) => ({ ids, weights: ws })),
 );
-
-/** One active period. `leave` is null or on or after `join`. Both inclusive. */
-export const activePeriod: fc.Arbitrary<ActivePeriod> = fc
-  .tuple(
-    fc.integer({ min: 0, max: 3650 }),
-    fc.option(fc.integer({ min: 0, max: 400 }), { nil: null }),
-  )
-  .map(([join, length]) => ({
-    join: dayToIso(join),
-    leave: length === null ? null : dayToIso(join + length),
-  }));
 
 /**
  * One to three non-overlapping periods, oldest first. Only the last can be open.

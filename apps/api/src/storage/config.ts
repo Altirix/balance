@@ -4,13 +4,11 @@ import { createS3Storage, type S3Storage } from './s3';
 import type { ObjectStorage } from './types';
 
 /** Drivers of the object storage port. */
-export const STORAGE_DRIVERS = ['s3', 'filesystem', 'memory'] as const;
-/** Driver name type. */
-export type StorageDriver = (typeof STORAGE_DRIVERS)[number];
+const STORAGE_DRIVERS = ['s3', 'filesystem', 'memory'] as const;
 
 /** Default bucket and region. MinIO ignores the region but SigV4 needs one value. */
-export const DEFAULT_STORAGE_BUCKET = 'balance-attachments';
-export const DEFAULT_STORAGE_REGION = 'us-east-1';
+const DEFAULT_STORAGE_BUCKET = 'balance-attachments';
+const DEFAULT_STORAGE_REGION = 'us-east-1';
 
 /** Prefix of every placeholder secret in config/*.env.example. Same value as in `config.ts`. */
 const PLACEHOLDER_PREFIX = 'change-me';

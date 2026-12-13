@@ -4,7 +4,7 @@ import { buildCreateGroupEvents, EVENT_SCHEMA_VERSION } from '../src/group/event
 import { saveGroup, toStoredEvent } from '../src/group/local';
 import { TOKEN } from './helpers';
 
-export interface SeedExpense {
+interface SeedExpense {
   title: string;
   date?: string;
   /** Custom category ID from `SeedOptions.categories`. Default: an unknown category. */
@@ -15,7 +15,7 @@ export interface SeedExpense {
   shares: Record<string, number>;
 }
 
-export interface SeedSettlement {
+interface SeedSettlement {
   from: string;
   to: string;
   amount: number;

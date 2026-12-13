@@ -13,7 +13,7 @@ import { KIND, uid } from '../projection/builders';
 const DAY_MS = 86_400_000;
 
 /** Day 0 of the roster tests: 2027-01-01. */
-export const BASE_DAY = Date.UTC(2027, 0, 1) / DAY_MS;
+const BASE_DAY = Date.UTC(2027, 0, 1) / DAY_MS;
 
 /** Date `n` days after 2027-01-01 (negative values go back). */
 export function dateAt(n: number): string {
@@ -35,12 +35,12 @@ export function deepFreeze<T>(value: T): T {
 }
 
 /** Number of days from 2027-01-01 to `date`. */
-export function dayIndex(date: string): number {
+function dayIndex(date: string): number {
   return Date.parse(`${date}T00:00:00Z`) / DAY_MS - BASE_DAY;
 }
 
 /** One leave or rejoin attempt. The date is the cursor plus `gap`; a negative gap goes back. */
-export interface PeriodOp {
+interface PeriodOp {
   readonly kind: 'leave' | 'rejoin';
   readonly gap: number;
 }

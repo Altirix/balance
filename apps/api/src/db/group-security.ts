@@ -125,7 +125,7 @@ async function unique<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** A grant to store for one device. */
-export interface NewGrant {
+interface NewGrant {
   /** Device that asked. Information only: grants are keyed by their hash (PIN review, R4). */
   deviceId: string;
   grantHash: Uint8Array;

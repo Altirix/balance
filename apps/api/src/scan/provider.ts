@@ -15,12 +15,12 @@ export interface ScanImage {
 }
 
 /** What a provider needs to make a draft: the group currency sets the decimal places. */
-export interface ScanReadOptions {
+interface ScanReadOptions {
   baseCurrency: string;
 }
 
 /** The structured receipt result of one job. The service checks it with `ScanJobResponse`. */
-export interface ScanReadResult {
+interface ScanReadResult {
   draft: ScanDraft;
   warnings: ScanWarning[];
 }
@@ -59,7 +59,7 @@ export class ScanRuntimeError extends Error {
 /** Allowed values of `SCAN_RESPONSE_FORMAT`. */
 export const SCAN_RESPONSE_FORMATS = ['json_schema', 'none'] as const;
 /** How a provider asks its model for JSON. */
-export type ScanResponseFormat = (typeof SCAN_RESPONSE_FORMATS)[number];
+type ScanResponseFormat = (typeof SCAN_RESPONSE_FORMATS)[number];
 
 /** The settings of every provider, read by the scan config from the shared keys. */
 export interface ScanSharedSettings {

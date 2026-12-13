@@ -54,7 +54,7 @@ function dateMatches(date: string, test: DateTest): boolean {
 }
 
 /** True when one term finds the expense: as text, or as an amount, a limit, or a date. */
-export function termMatches(doc: SearchDoc, term: SearchTerm): boolean {
+function termMatches(doc: SearchDoc, term: SearchTerm): boolean {
   if (term.text !== '' && doc.text.includes(term.text)) return true;
   if (term.date !== undefined && dateMatches(doc.date, term.date)) return true;
   const { amount, range } = term;

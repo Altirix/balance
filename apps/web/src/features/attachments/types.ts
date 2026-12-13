@@ -1,5 +1,5 @@
 import type { AttachmentAddedPayload } from '@balance/schema';
-import type { AttachmentRow, BlobRow } from '../../db/schema';
+import type { AttachmentRow } from '../../db/schema';
 
 /**
  * Local state of one photo (docs/02 section 6b).
@@ -17,7 +17,7 @@ export type PhotoFailure =
   'quota' | 'too_large' | 'unsupported' | 'invalid' | 'conflict' | 'rejected' | 'missing_file';
 
 /** Why a queued photo still waits, when it is not only offline. */
-export type PhotoNotice = 'instance_full';
+type PhotoNotice = 'instance_full';
 
 /** What `AttachmentRow.data` holds. */
 export interface PhotoMeta extends Omit<AttachmentAddedPayload, 'owner_id'> {
@@ -41,10 +41,6 @@ export interface PhotoRow extends Omit<AttachmentRow, 'state' | 'data'> {
   state: PhotoState;
   data: PhotoMeta;
 }
-
-/** A file row with its typed state. */
-export type PhotoBlobState = 'queued' | 'uploaded' | 'remote';
-export type PhotoBlobRow = Omit<BlobRow, 'state'> & { state: PhotoBlobState };
 
 const STATES: ReadonlySet<string> = new Set([
   'draft',

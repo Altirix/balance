@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { t } from '../../i18n';
 
 /** A name filter (and, for the split editor, Everyone / No one) shows above this many members. */
-export const MEMBER_TOOLS_FROM = 10;
+const MEMBER_TOOLS_FROM = 10;
 
 /** True when a member list is long enough to need the filter. */
 export function needsMemberTools(count: number): boolean {

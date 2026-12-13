@@ -40,13 +40,6 @@ async function library(): Promise<Pdfjs> {
   }
 }
 
-/** Stops the pdf.js worker; the next PDF starts a new one. */
-export function stopPdfWorker(): void {
-  worker?.terminate();
-  worker = null;
-  loaded = null;
-}
-
 /** Draws rows `top` to `top + height` of a page to a canvas, then to a PNG. */
 async function renderStrip(
   page: PdfjsPage,

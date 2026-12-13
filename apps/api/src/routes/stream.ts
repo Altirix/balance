@@ -12,10 +12,10 @@ import { scanIpKey } from '../scan/ip-key';
 import type { StreamHub } from '../sync/stream-hub';
 
 /** Path of the live update stream of one group, under the API prefix (D08). */
-export const STREAM_PATH = '/groups/:id/stream';
+const STREAM_PATH = '/groups/:id/stream';
 
 /** Content type of the stream. */
-export const EVENT_STREAM_TYPE = 'text/event-stream; charset=utf-8';
+const EVENT_STREAM_TYPE = 'text/event-stream; charset=utf-8';
 
 /** Options of `streamRoutes`. */
 export interface StreamRoutesOptions {

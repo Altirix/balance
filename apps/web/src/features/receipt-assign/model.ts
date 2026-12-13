@@ -102,7 +102,7 @@ export function effectiveRows(
 }
 
 /** One member on one line. */
-export interface LineAssignee {
+interface LineAssignee {
   memberId: string;
   name: string;
   weight: number;

@@ -14,7 +14,7 @@ function firstJoin(member: MemberRecord): string {
 }
 
 /** Members in join order, then ID order. */
-export function membersByJoin(state: ProjectionState): MemberRecord[] {
+function membersByJoin(state: ProjectionState): MemberRecord[] {
   return Object.values(state.members).sort(
     (a, b) => firstJoin(a).localeCompare(firstJoin(b)) || compareMemberIds(a.id, b.id),
   );

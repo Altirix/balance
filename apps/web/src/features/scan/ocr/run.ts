@@ -10,12 +10,7 @@ import { OCR_MAX_SIDE } from './constants';
 import type { ScanPlaces } from '../places';
 import { draftFromPage, type DeviceDraft, type DeviceReviewInfo } from './page-draft';
 
-export {
-  draftFromPage,
-  type DeviceDraft,
-  type DeviceNote,
-  type DeviceReviewInfo,
-} from './page-draft';
+export { type DeviceReviewInfo } from './page-draft';
 
 /** Where an on-device scan is. `download` has a share from 0 to 1, `reading` too. */
 export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';

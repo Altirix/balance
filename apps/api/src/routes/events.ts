@@ -42,10 +42,10 @@ import type { GroupStateLoader } from '../sync/state-loader';
 import { toPushResult, type PushResultJson } from '../sync/wire';
 
 /** Path of the event log of one group, under the API prefix. */
-export const EVENTS_PATH = '/groups/:id/events';
+const EVENTS_PATH = '/groups/:id/events';
 
 /** Fixed reason of a pushed event that does not match the event schema. No request data in it. */
-export const SCHEMA_INVALID_REASON = 'Event does not match the event schema';
+const SCHEMA_INVALID_REASON = 'Event does not match the event schema';
 
 /** The envelope of a push before its events are checked one by one. */
 const PushEnvelope = z.strictObject({

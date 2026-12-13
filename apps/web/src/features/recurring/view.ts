@@ -30,7 +30,7 @@ export function lastPostedRun(state: ProjectionState, billId: string): string | 
   return last;
 }
 
-export type BillStatus = 'active' | 'paused' | 'ended';
+type BillStatus = 'active' | 'paused' | 'ended';
 
 /** What the list shows about the schedule of one bill. */
 export interface BillSchedule {

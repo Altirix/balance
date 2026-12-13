@@ -21,7 +21,7 @@ import {
  */
 
 /** Warnings that only the text parser gives (the five new codes). */
-export type DeviceNote =
+type DeviceNote =
   'low_confidence' | 'line_unparsed' | 'amount_corrected' | 'subtotal_mismatch' | 'input_truncated';
 
 /** What the review shows beside the draft of an on-device scan. */

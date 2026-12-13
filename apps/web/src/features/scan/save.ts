@@ -56,7 +56,7 @@ export interface SaveReceiptInput {
 }
 
 /** One processed strip: the picture the reader read (in memory only). */
-export interface SaveStrip {
+interface SaveStrip {
   image: Blob;
   width: number;
   height: number;
@@ -96,7 +96,7 @@ export interface SavePictureDeps {
 }
 
 /** The plan of the kept processed pictures, or null when none is kept. */
-export function keepPlanOf(state: ReviewState, pictures: SavePictures | null): KeepPlan | null {
+function keepPlanOf(state: ReviewState, pictures: SavePictures | null): KeepPlan | null {
   if (!state.keepPicture || pictures === null) return null;
   const aspects = new Map<number, number>();
   pictures.strips.forEach((strip, page) => {

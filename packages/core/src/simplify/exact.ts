@@ -8,7 +8,7 @@ import { greedyCore, nonZeroEntries, sortTransfers } from './greedy';
  * Returns the zero-sum subgroups as lists of indices; their count is the maximum k.
  * Ties pick the lowest index (R2): ascending scan with a strict `>`.
  */
-export function zeroSumGroups(values: readonly number[]): number[][] {
+function zeroSumGroups(values: readonly number[]): number[][] {
   const n = values.length;
   if (n === 0) return [];
   if (n > EXACT_MEMBER_LIMIT) {

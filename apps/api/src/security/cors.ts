@@ -4,7 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import { errorBody } from '../http/errors';
 
 /** Error code of a refused cross-origin preflight. */
-export const CORS_FORBIDDEN_CODE = 'cors_forbidden';
+const CORS_FORBIDDEN_CODE = 'cors_forbidden';
 
 const ALLOWED_METHODS = 'GET, POST, OPTIONS';
 const ALLOWED_HEADERS = `Authorization, Content-Type, X-Device-Id, ${PIN_GRANT_HEADER}`;

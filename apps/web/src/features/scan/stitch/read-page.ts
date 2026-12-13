@@ -93,7 +93,7 @@ export interface PreparedPhoto {
 }
 
 /** The steps of a digital picture, as the viewer names them. */
-export const DIGITAL_STEPS: readonly string[] = ['digital', 'grey', 'scaled'];
+const DIGITAL_STEPS: readonly string[] = ['digital', 'grey', 'scaled'];
 
 /** A read, or the news that the member cancelled. */
 export type PageOutcome = PhotoRead | { kind: 'cancelled' };
@@ -149,7 +149,7 @@ async function encodeWithCanvas(grey: GreyImage): Promise<Blob> {
  * The failure of a reader error. A reader that does not load or runs out of memory cannot read on
  * this device: `reader_unavailable`, with no second reader.
  */
-export function failureOfOcr(error: unknown): ScanFailure | 'aborted' {
+function failureOfOcr(error: unknown): ScanFailure | 'aborted' {
   const code = error instanceof OcrError ? error.code : 'failed';
   if (code === 'aborted') return 'aborted';
   if (code === 'timeout') return { kind: 'reader_timeout' };

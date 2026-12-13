@@ -32,7 +32,7 @@ export interface ImportRefusal {
 }
 
 /** What the preview shows, from the dry run of the log. */
-export interface ImportPreview {
+interface ImportPreview {
   readonly groupName: string;
   readonly currency: string;
   readonly memberCount: number;

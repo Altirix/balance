@@ -24,8 +24,8 @@ export interface HeadListener {
 }
 
 /** First and longest wait before the listener connects again, in milliseconds. */
-export const LISTEN_RETRY_MIN_MS = 1_000;
-export const LISTEN_RETRY_MAX_MS = 30_000;
+const LISTEN_RETRY_MIN_MS = 1_000;
+const LISTEN_RETRY_MAX_MS = 30_000;
 
 /** Options of `createPgHeadListener`. */
 export interface PgHeadListenerOptions {

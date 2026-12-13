@@ -9,7 +9,7 @@ import { CameraError, type CameraErrorCode } from '../src/features/scan/camera/s
  */
 
 /** Size of the fake camera picture. */
-export const FRAME_WIDTH = 320;
+const FRAME_WIDTH = 320;
 export const FRAME_HEIGHT = 420;
 
 /** A small deterministic sequence, so the print is the same in every run. */
@@ -22,7 +22,7 @@ function sequence(seed: number): () => number {
 }
 
 /** A tall drawn receipt, 320 pixels wide. */
-export function receiptScene(height = 1600): RgbaFrame {
+function receiptScene(height = 1600): RgbaFrame {
   const width = FRAME_WIDTH;
   const next = sequence(11);
   const pitch = 12;

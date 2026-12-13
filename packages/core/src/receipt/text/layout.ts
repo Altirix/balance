@@ -124,7 +124,7 @@ function foldSet(list: readonly string[]): Set<string> {
 
 const PREPARED = new WeakMap<ReceiptLayoutWords, PreparedLayout>();
 
-export function prepareLayout(base: PreparedLocale): PreparedLayout {
+function prepareLayout(base: PreparedLocale): PreparedLayout {
   const words = base.table.layout;
   const cached = PREPARED.get(words);
   if (cached !== undefined) return cached;
@@ -535,7 +535,7 @@ function countIn(words: readonly string[]): number | null {
 }
 
 /** Reads one row on its own. The caller tells a tax table row from the rows around it. */
-export function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
+function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
   if (text.trim() === '') return { t: 'skip' };
   const marks = layout.base.table.decimalMarks;
   const words = joinSplitDecimals(splitWords(text), exponent);

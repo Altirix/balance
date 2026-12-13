@@ -2,7 +2,11 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     "apps/web": {
-      "entry": ["ocr-assets.ts", "src/features/scan/pdf/eval-entry.ts"],
+      "entry": [
+        "ocr-assets.ts",
+        "src/features/scan/pdf/eval-entry.ts",
+        "src/features/attachments/image/index.ts"
+      ],
       "ignoreDependencies": ["onnxruntime-web"]
     },
     "tests/e2e": {

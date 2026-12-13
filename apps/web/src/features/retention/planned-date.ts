@@ -10,7 +10,7 @@ import { forgetDeletedGroup } from '../../group/deleted';
  * warning period is weeks long, so that is often enough. Offline, or on any error, there is no
  * banner.
  */
-export async function readPlannedDeletion(
+async function readPlannedDeletion(
   groupId: string,
   db: BalanceDb = getDb(),
 ): Promise<string | null> {

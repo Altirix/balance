@@ -44,7 +44,7 @@ export type ScanJobView =
   | { status: 'failed'; reason: ScanFailureReason };
 
 /** Counts for tests and for the operator. They hold no data of any job. */
-export interface ScanStats {
+interface ScanStats {
   /** Jobs held in memory, all states. */
   jobs: number;
   queued: number;

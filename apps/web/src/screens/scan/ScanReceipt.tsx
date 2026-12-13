@@ -130,7 +130,7 @@ function linesPrint(state: ReviewState): string {
  * A new reading of the photos: the lines are new, what the member typed about the expense stays,
  * the whole "Paid by" setup included (several payers, their entry mode and amounts).
  */
-export function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
+function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
   if (old === null) return made;
   return {
     ...made,
@@ -175,7 +175,7 @@ function sentMaker(
 }
 
 /** The photos of a viewer before or after a reading, on one path. */
-export function viewerPhotos(
+function viewerPhotos(
   files: readonly File[],
   prepared: ReadonlyMap<Blob, PreparedPhoto>,
   kind: 'device' | 'server',

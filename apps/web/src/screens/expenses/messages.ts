@@ -32,12 +32,12 @@ export function titleMessage(error: TitleError): string {
   return error === 'titleChars' ? f.titleChars : f.titleLong(MAX_TITLE_LENGTH);
 }
 
-export function splitErrorMessage(code: SplitErrorCode): string {
+function splitErrorMessage(code: SplitErrorCode): string {
   return t.expenses.split.errors[code];
 }
 
 /** Text of the totals bar for a balance that is not 0. Null when balanced or pending. */
-export function gapMessage(balance: SplitBalance, currency: string): string | null {
+function gapMessage(balance: SplitBalance, currency: string): string | null {
   const s = t.expenses.split;
   if (balance.kind === 'short' || balance.kind === 'over') {
     const short = balance.kind === 'short';
@@ -92,7 +92,7 @@ export function splitProblem(evaluation: SplitEvaluation, currency: string): str
   return null;
 }
 
-export function payerErrorMessage(code: SplitErrorCode): string {
+function payerErrorMessage(code: SplitErrorCode): string {
   const known: Partial<Record<SplitErrorCode, string>> = t.expenses.form.payers.errors;
   return known[code] ?? t.expenses.form.payers.errors.PAYERS_SUM_MISMATCH;
 }

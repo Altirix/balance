@@ -9,7 +9,7 @@
  */
 
 /** The members of the demo group. The first one creates the group. */
-export const DEMO_MEMBERS = ['Zephyr', 'Marigold', 'Quill', 'Bramble'] as const;
+const DEMO_MEMBERS = ['Zephyr', 'Marigold', 'Quill', 'Bramble'] as const;
 
 /** A member name of the demo group. */
 export type DemoMember = (typeof DEMO_MEMBERS)[number];

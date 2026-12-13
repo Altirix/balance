@@ -135,7 +135,7 @@ export interface ReviewPictures {
 }
 
 /** What the member can do with a mark. The screen above keeps the compare state. */
-export interface ReviewCompareActions {
+interface ReviewCompareActions {
   onPick: (rowId: string, choice: RowChoice) => void;
   /** True when the line of the row was changed by hand: taking a side asks first. */
   isEdited?: (rowId: string) => boolean;

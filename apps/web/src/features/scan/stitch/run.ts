@@ -43,7 +43,7 @@ export type StitchOutcome =
   | { kind: 'cancelled' };
 
 /** Where the run is: the stage, a share from 0 to 1 when known, and which photo. */
-export type StitchProgress = (
+type StitchProgress = (
   stage: DeviceStage,
   share: number | null,
   photo: { index: number; count: number },

@@ -23,7 +23,7 @@ export const MIGRATION_LOCK_KEY = 7_340_013;
 const MIGRATIONS_TABLE = '"drizzle"."__drizzle_migrations"';
 
 /** One row of the migrations table. */
-export interface AppliedMigration {
+interface AppliedMigration {
   id: number;
   hash: string;
   createdAt: number;
@@ -56,7 +56,7 @@ export class MigrationStateError extends Error {
  * | More rows than files | The database was migrated by a newer release. Running older code on it could corrupt it. |
  * | Another hash at a position | A migration file was edited after a database applied it, or two branches made the same number. |
  */
-export function planMigrations(
+function planMigrations(
   files: readonly MigrationFile[],
   applied: readonly AppliedMigration[],
 ): MigrationFile[] {

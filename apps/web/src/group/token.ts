@@ -1,8 +1,8 @@
 /** Bytes of entropy in a group token (D01: 128 bits). */
-export const TOKEN_BYTES = 16;
+const TOKEN_BYTES = 16;
 
 /** Encode bytes as base64url without padding. */
-export function toBase64Url(bytes: Uint8Array): string {
+function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const b of bytes) binary += String.fromCharCode(b);
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');

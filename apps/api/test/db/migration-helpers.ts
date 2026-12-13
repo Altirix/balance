@@ -9,7 +9,7 @@ interface Journal {
 }
 
 /** Path of the journal in a migration folder. */
-export function journalPath(folder: string): string {
+function journalPath(folder: string): string {
   return join(folder, 'meta', '_journal.json');
 }
 
