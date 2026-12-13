@@ -16,9 +16,6 @@
   },
   "apps/api/src/routes/attachments.ts": {
     "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

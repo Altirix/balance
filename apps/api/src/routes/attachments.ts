@@ -37,6 +37,7 @@ import {
   mimeOf,
   sniffImage,
   type ImageFormat,
+  type ImageReport,
 } from '../attachments/image';
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
@@ -81,6 +82,43 @@ export interface AttachmentRoutesOptions {
 const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
 const hexToBytes = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 'hex'));
+
+const NOT_VALID_IMAGE = 'The file is not a valid image of the declared type.';
+
+/**
+ * Checks the bytes of an upload: its type, its SHA-256, no metadata, a well formed picture of an
+ * allowed size. The format and report of a good file, or the code and text of the refusal (422).
+ */
+function checkUpload(
+  bytes: Uint8Array,
+  declared: ImageFormat,
+  declaredSha: string,
+):
+  | { ok: true; format: ImageFormat; report: ImageReport }
+  | { ok: false; code: string; text: string } {
+  const format = sniffImage(bytes);
+  if (format === null || format !== declared) {
+    return { ok: false, code: ATTACHMENT_INVALID_CODE, text: NOT_VALID_IMAGE };
+  }
+  if (sha256Of(bytes) !== declaredSha) {
+    const text = 'The SHA-256 of the file is not the declared one.';
+    return { ok: false, code: ATTACHMENT_HASH_MISMATCH_CODE, text };
+  }
+  const report = inspectImage(bytes, format);
+  if (report.metadata.length > 0) {
+    const text =
+      'The file holds more than picture data (for example EXIF, XMP, or an ICC profile).';
+    return { ok: false, code: ATTACHMENT_METADATA_CODE, text };
+  }
+  if (report.malformed || report.width < 1 || report.height < 1) {
+    return { ok: false, code: ATTACHMENT_INVALID_CODE, text: NOT_VALID_IMAGE };
+  }
+  if (report.width > MAX_ATTACHMENT_SIDE || report.height > MAX_ATTACHMENT_SIDE) {
+    const text = `A side of the image is over ${MAX_ATTACHMENT_SIDE} pixels.`;
+    return { ok: false, code: ATTACHMENT_DIMENSIONS_CODE, text };
+  }
+  return { ok: true, format, report };
+}
 
 /**
  * Attachment routes under the API prefix, behind `groupAuth` (D19, F09):
@@ -165,6 +203,30 @@ export function attachmentRoutes(
     }
   });
 
+  /** The answer for an error of storing an upload that has one, else null. */
+  function storeErrorResponse(c: Context<GroupAuthEnv>, err: unknown): Response | null {
+    if (err instanceof QuotaExceededError) return quotaResponse(c, err);
+    if (err instanceof InstanceFullError) return instanceFullResponse(c);
+    if (err instanceof AttachmentConflictError) {
+      return reject(c, ATTACHMENT_CONFLICT_CODE, 'This attachment ID holds a different file.', 409);
+    }
+    // A group delete committed while the body arrived (D27, O3).
+    if (err instanceof GroupDeletedError) return groupDeleted(c);
+    if (err instanceof GroupNotFoundError || err instanceof CredentialsChangedError) {
+      return unauthorized(c);
+    }
+    if (err instanceof GrantRevokedError) return pinRequired(c);
+    if (err instanceof StorageError) {
+      return reject(
+        c,
+        STORAGE_UNAVAILABLE_CODE,
+        'File storage is not available. Try again later.',
+        503,
+      );
+    }
+    return null;
+  }
+
   /** The rest of an upload, while it holds a body slot: read, check, reserve, put. */
   async function store(
     c: Context<GroupAuthEnv>,
@@ -188,48 +250,9 @@ export function attachmentRoutes(
     }
     const bytes = read.bytes;
 
-    const format = sniffImage(bytes);
-    if (format === null || format !== declared) {
-      return reject(
-        c,
-        ATTACHMENT_INVALID_CODE,
-        'The file is not a valid image of the declared type.',
-        422,
-      );
-    }
-    if (sha256Of(bytes) !== declaredSha) {
-      return reject(
-        c,
-        ATTACHMENT_HASH_MISMATCH_CODE,
-        'The SHA-256 of the file is not the declared one.',
-        422,
-      );
-    }
-    const report = inspectImage(bytes, format);
-    if (report.metadata.length > 0) {
-      return reject(
-        c,
-        ATTACHMENT_METADATA_CODE,
-        'The file holds more than picture data (for example EXIF, XMP, or an ICC profile).',
-        422,
-      );
-    }
-    if (report.malformed || report.width < 1 || report.height < 1) {
-      return reject(
-        c,
-        ATTACHMENT_INVALID_CODE,
-        'The file is not a valid image of the declared type.',
-        422,
-      );
-    }
-    if (report.width > MAX_ATTACHMENT_SIDE || report.height > MAX_ATTACHMENT_SIDE) {
-      return reject(
-        c,
-        ATTACHMENT_DIMENSIONS_CODE,
-        `A side of the image is over ${MAX_ATTACHMENT_SIDE} pixels.`,
-        422,
-      );
-    }
+    const checked = checkUpload(bytes, declared, declaredSha);
+    if (!checked.ok) return reject(c, checked.code, checked.text, 422);
+    const { format, report } = checked;
 
     const key = objectKey(groupId, attachmentId);
     const mime = mimeOf(format);
@@ -278,30 +301,8 @@ export function attachmentRoutes(
     try {
       status = await work;
     } catch (err) {
-      if (err instanceof QuotaExceededError) return quotaResponse(c, err);
-      if (err instanceof InstanceFullError) return instanceFullResponse(c);
-      if (err instanceof AttachmentConflictError) {
-        return reject(
-          c,
-          ATTACHMENT_CONFLICT_CODE,
-          'This attachment ID holds a different file.',
-          409,
-        );
-      }
-      // A group delete committed while the body arrived (D27, O3).
-      if (err instanceof GroupDeletedError) return groupDeleted(c);
-      if (err instanceof GroupNotFoundError || err instanceof CredentialsChangedError) {
-        return unauthorized(c);
-      }
-      if (err instanceof GrantRevokedError) return pinRequired(c);
-      if (err instanceof StorageError) {
-        return reject(
-          c,
-          STORAGE_UNAVAILABLE_CODE,
-          'File storage is not available. Try again later.',
-          503,
-        );
-      }
+      const answer = storeErrorResponse(c, err);
+      if (answer !== null) return answer;
       throw err;
     } finally {
       if (inflight.get(key) === work) inflight.delete(key);
