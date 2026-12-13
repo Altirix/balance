@@ -260,11 +260,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/scan/pdf/read.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/scan/save.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
