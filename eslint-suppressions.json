@@ -188,10 +188,7 @@
   },
   "apps/web/src/features/scan/camera/useCameraScanner.ts": {
     "max-lines-per-function": {
-      "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/web/src/features/scan/failure.ts": {

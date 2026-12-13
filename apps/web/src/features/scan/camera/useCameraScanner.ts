@@ -538,61 +538,61 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       const sweeping = o.mode === 'sweep' && o.target.kind === 'pan';
       cancel = session.onFrame(tick, sweeping ? SWEEP_LOOK_MS : ANALYSIS_INTERVAL_MS);
     };
-    function tick() {
-      if (stopped) return;
-      const now = performance.now();
-      const o = latest.current;
-      const sweeping = o.mode === 'sweep' && o.target.kind === 'pan';
-      const gap = sweeping ? SWEEP_LOOK_MS : ANALYSIS_INTERVAL_MS;
-      if (now - last < gap * 0.8 || hidden() || working.current) {
-        schedule();
-        return;
-      }
-      const frame = session?.readFrame(ANALYSIS_WIDTH) ?? null;
-      if (frame === null || session === null) {
-        schedule();
-        return;
-      }
-      last = now;
-      const times = lookTimes.current.filter((x) => now - x <= FPS_WINDOW_MS);
-      times.push(now);
-      lookTimes.current = times;
-      const fps =
-        times.length >= 4 ? ((times.length - 1) * 1000) / (now - (times[0] as number)) : null;
-      const look = analyzer.current.analyze(frame, session.readDetail(DETAIL_SIDE));
-      lastLook.current = look;
-      setOutline(look.paper?.corners ?? null);
-      setSize((old) =>
-        old !== null && old.width === look.width && old.height === look.height
-          ? old
-          : { width: look.width, height: look.height },
+    const cam = session;
+    /** A look in a sweep: guidance only, and the look goes to the sweep while recording. */
+    const sweepTick = (look: FrameAnalysis, fps: number | null, now: number) => {
+      const framing = framingIssue(look, CAPTURE_CONFIG);
+      setGuidance(framing ?? 'hold');
+      setRing(null);
+      setProgress(null);
+      stats.current = addStats(stats.current, {
+        sharpness: look.sharpness,
+        motion: look.motion,
+        brightness: look.brightness,
+        fps,
+      });
+      setDetails((d) => ({
+        ...(d ?? blankDetails('sweep')),
+        mode: 'sweep',
+        fps,
+        stream: streamText(cam.settings()),
+        analysis: `${look.width}x${look.height}`,
+        sharpness: look.sharpness,
+        motion: look.motion,
+        reason: d?.reason ?? framing,
+      }));
+      if (phase.current === 'recording') sweepLook(cam, look, now);
+    };
+    /** This look is the sharpest recent one: hold its frame, in case the trigger takes it. */
+    const holdBest = (id: number, look: FrameAnalysis) => {
+      const profile = copyProfile(look.profile);
+      void cam.holdFrame().then(
+        (frame) => {
+          if (frame === null) return;
+          if (stopped || working.current) {
+            frame.close();
+            return;
+          }
+          best.current?.frame.close();
+          best.current = { id, frame, profile };
+        },
+        () => undefined,
       );
-      if (sweeping) {
-        const framing = framingIssue(look, CAPTURE_CONFIG);
-        const code: GuidanceCode = framing ?? 'hold';
-        setGuidance(code);
-        setRing(null);
-        setProgress(null);
-        stats.current = addStats(stats.current, {
-          sharpness: look.sharpness,
-          motion: look.motion,
-          brightness: look.brightness,
-          fps,
-        });
-        setDetails((d) => ({
-          ...(d ?? blankDetails('sweep')),
-          mode: 'sweep',
-          fps,
-          stream: streamText(session.settings()),
-          analysis: `${look.width}x${look.height}`,
-          sharpness: look.sharpness,
-          motion: look.motion,
-          reason: d?.reason ?? framing,
-        }));
-        if (phase.current === 'recording') sweepLook(session, look, now);
-        schedule();
-        return;
-      }
+    };
+    /** Shows guidance once the same code held for `GUIDANCE_STABLE_LOOKS` looks. */
+    const settleGuidance = (code: GuidanceCode) => {
+      const st = stable.current;
+      st.looks = st.code === code ? st.looks + 1 : 1;
+      st.code = code;
+      if (st.looks >= GUIDANCE_STABLE_LOOKS) setGuidance(code);
+    };
+    /** A look in photo mode: step the capture state, maybe take the photo. */
+    const photoTick = (
+      o: typeof latest.current,
+      look: FrameAnalysis,
+      fps: number | null,
+      now: number,
+    ) => {
       const step = stepCapture(state.current, look, now, {
         config: CAPTURE_CONFIG,
         auto: o.auto,
@@ -602,27 +602,8 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       state.current = step.state;
       lastTravel.current = step.travel;
       const trig = step.trigger;
-      if (trig.keep) {
-        // This look is the sharpest recent one: hold its frame, in case the trigger takes it.
-        const id = trig.id;
-        const profile = copyProfile(look.profile);
-        void session.holdFrame().then(
-          (frame) => {
-            if (frame === null) return;
-            if (stopped || working.current) {
-              frame.close();
-              return;
-            }
-            best.current?.frame.close();
-            best.current = { id, frame, profile };
-          },
-          () => undefined,
-        );
-      }
-      const st = stable.current;
-      st.looks = st.code === step.guidance ? st.looks + 1 : 1;
-      st.code = step.guidance;
-      if (st.looks >= GUIDANCE_STABLE_LOOKS) setGuidance(step.guidance);
+      if (trig.keep) holdBest(trig.id, look);
+      settleGuidance(step.guidance);
       setProgress(step.progress);
       setRing(o.auto ? trig.progress : null);
       const n = trig.numbers;
@@ -639,32 +620,42 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         },
         [trig.fire ? 'fire' : (trig.wait ?? 'none')],
       );
-      setDetails({
-        mode: 'photos',
-        fps,
-        stream: streamText(session.settings()),
-        analysis: `${look.width}x${look.height}`,
-        focus: session.settings().focus,
-        sharpness: look.sharpness,
-        sharpBase: n.sharpBase,
-        sharpMin: n.sharpMin,
-        motion: look.motion,
-        motionMax: n.motionMax,
-        level: n.level,
-        goodShare: n.goodShare,
-        reason: trig.fire ? null : (trig.wait ?? null),
-        kept: null,
-        dropped: null,
-        travel: step.travel === null ? null : step.travel.shift / look.height,
-        speed: null,
-        sharpRange: null,
-      });
+      setDetails(photoDetails(cam.settings(), look, fps, step));
       if (step.capture) {
         void capture(look, step.travel, {
           bestId: trig.frame === 'best' ? trig.bestId : null,
           placedByReading: trig.placedByReading,
         });
       }
+    };
+    function tick() {
+      if (stopped) return;
+      const now = performance.now();
+      const o = latest.current;
+      const sweeping = o.mode === 'sweep' && o.target.kind === 'pan';
+      const gap = sweeping ? SWEEP_LOOK_MS : ANALYSIS_INTERVAL_MS;
+      const frame =
+        now - last < gap * 0.8 || hidden() || working.current
+          ? null
+          : cam.readFrame(ANALYSIS_WIDTH);
+      if (frame === null) {
+        schedule();
+        return;
+      }
+      last = now;
+      const times = lookTimes.current.filter((x) => now - x <= FPS_WINDOW_MS);
+      times.push(now);
+      lookTimes.current = times;
+      const look = analyzer.current.analyze(frame, cam.readDetail(DETAIL_SIDE));
+      lastLook.current = look;
+      setOutline(look.paper?.corners ?? null);
+      setSize((old) =>
+        old !== null && old.width === look.width && old.height === look.height
+          ? old
+          : { width: look.width, height: look.height },
+      );
+      if (sweeping) sweepTick(look, fpsOf(times, now), now);
+      else photoTick(o, look, fpsOf(times, now), now);
       schedule();
     }
     schedule();
@@ -750,6 +741,42 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
 
 function streamText(s: StreamSettings): string {
   return `${s.width}x${s.height}`;
+}
+
+/** Looks per second over the window, once there are enough looks to say. */
+function fpsOf(times: readonly number[], now: number): number | null {
+  return times.length >= 4 ? ((times.length - 1) * 1000) / (now - (times[0] as number)) : null;
+}
+
+/** The debug details of a look in photo mode. */
+function photoDetails(
+  settings: StreamSettings,
+  look: FrameAnalysis,
+  fps: number | null,
+  step: ReturnType<typeof stepCapture>,
+): CameraDetails {
+  const trig = step.trigger;
+  const n = trig.numbers;
+  return {
+    mode: 'photos',
+    fps,
+    stream: streamText(settings),
+    analysis: `${look.width}x${look.height}`,
+    focus: settings.focus,
+    sharpness: look.sharpness,
+    sharpBase: n.sharpBase,
+    sharpMin: n.sharpMin,
+    motion: look.motion,
+    motionMax: n.motionMax,
+    level: n.level,
+    goodShare: n.goodShare,
+    reason: trig.fire ? null : (trig.wait ?? null),
+    kept: null,
+    dropped: null,
+    travel: step.travel === null ? null : step.travel.shift / look.height,
+    speed: null,
+    sharpRange: null,
+  };
 }
 
 function blankDetails(mode: CameraMode): CameraDetails {
