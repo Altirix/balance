@@ -456,8 +456,7 @@
         },
         {
           "role": "link",
-          "name": "/^Recurring expenses/",
-          "drift": "The board says 'Recurring expenses'; the app says 'Recurring bills'."
+          "name": "/^Recurring bills/"
         },
         {
           "role": "link",
