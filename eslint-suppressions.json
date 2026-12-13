@@ -317,14 +317,6 @@
       "count": 1
     }
   },
-  "packages/core/src/split/item.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/test/fx/confirm.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 2
