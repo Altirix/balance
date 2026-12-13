@@ -1,6 +1,7 @@
 import '../../styles/activity.css';
 import { useEffect, useMemo, useState } from 'react';
 import { t } from '../../i18n';
+import { DayGap } from '../../components/DayGap';
 import { PageHeader } from '../../components/PageHeader';
 import { getDeviceId } from '../../db/identity';
 import { useGroupSession } from '../../group/session';
@@ -117,7 +118,8 @@ export function Activity() {
           <ul className="activity-list" aria-label={a.listLabel}>
             {days.map((day, i) => (
               <li className="activity-day" key={`${day.day}-${i}`}>
-                <h2 className="activity-day__head" id={`activity-day-${i}`}>
+                {day.gapBefore && filter === 'all' ? <DayGap /> : null}
+                <h2 className="day-head activity-day__head" id={`activity-day-${i}`}>
                   {day.label}
                 </h2>
                 <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>

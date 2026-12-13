@@ -1,3 +1,4 @@
+import { daysBetween, formatDayHeading } from '../../group/format';
 import type { ExpenseRow } from '../../features/expenses/view';
 
 /** The filters need more rows than this before they show. */
@@ -52,7 +53,7 @@ export function rowsTotal(rows: readonly ExpenseRow[]): number {
 }
 
 /** One day inside a month group: a head with the day's total, then its rows. */
-export interface DayGroup {
+interface DayGroup {
   /** "2026-12-07". */
   date: string;
   rows: ExpenseRow[];
@@ -114,21 +115,9 @@ export function groupByMonth(
   return groups;
 }
 
-/** Whole days from `older` to `newer`, both "YYYY-MM-DD". */
-function daysBetween(older: string, newer: string): number {
-  return Math.round((Date.parse(newer) - Date.parse(older)) / 86_400_000);
-}
-
-/** "Tue 8 Dec" for "2026-12-08". The day has no zone, so it is formatted as UTC. */
+/** "Tue 8 Dec" for "2026-12-08". The month head above it shows the year. */
 export function dayLabel(date: string): string {
-  const at = Date.parse(date);
-  if (Number.isNaN(at)) return date;
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(at));
+  return formatDayHeading(date);
 }
 
 /** "December 2026" for "2026-12". The month has no zone, so it is formatted as UTC. */

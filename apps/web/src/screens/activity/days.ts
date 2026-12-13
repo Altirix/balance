@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
+import { daysBetween, formatDayHeading } from '../../group/format';
 import type { ActivityEntry } from '../../features/activity';
 
 function addDays(isoDate: string, days: number): string {
@@ -11,9 +11,11 @@ function addDays(isoDate: string, days: number): string {
 export interface DayGroup {
   /** The calendar day in the group time zone, or '' for an entry with an invalid time. */
   day: string;
-  /** "Today", "Yesterday", "30 Nov", or "30 Nov 2024" in another year. */
+  /** "Today", "Yesterday", "Sun 30 Nov", or "Sat 30 Nov 2024" in another year. */
   label: string;
   entries: ActivityEntry[];
+  /** True when one or more days with no entries lie between this day and the newer one above. */
+  gapBefore: boolean;
 }
 
 /** Day header text for a `YYYY-MM-DD` day, as seen on `now`. */
@@ -21,7 +23,7 @@ function dayLabel(day: string, timeZone: string, now: Date = new Date()): string
   const today = dateInZone(timeZone, now);
   if (day === today) return t.activity.todayHeading;
   if (day === addDays(today, -1)) return t.activity.yesterdayHeading;
-  return day === '' ? '' : formatShortDate(day, today);
+  return day === '' ? '' : formatDayHeading(day, today);
 }
 
 /** Clock time "10:42" of an event in the group time zone. Empty for an invalid timestamp. */
@@ -48,7 +50,9 @@ export function groupByDay(
     const day = Number.isNaN(at.getTime()) ? '' : dateInZone(timeZone, at);
     let g = groups[groups.length - 1];
     if (g === undefined || g.day !== day) {
-      g = { day, label: dayLabel(day, timeZone, now), entries: [] };
+      const gapBefore =
+        g !== undefined && g.day !== '' && day !== '' && daysBetween(day, g.day) > 1;
+      g = { day, label: dayLabel(day, timeZone, now), entries: [], gapBefore };
       groups.push(g);
     }
     g.entries.push(entry);

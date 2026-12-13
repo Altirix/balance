@@ -13,3 +13,21 @@ export function formatShortDate(isoDate: string, today: string): string {
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** Whole days from `older` to `newer`, both `YYYY-MM-DD`. */
+export function daysBetween(older: string, newer: string): number {
+  return Math.round((Date.parse(newer) - Date.parse(older)) / 86_400_000);
+}
+
+/**
+ * Day heading for a `YYYY-MM-DD` date: "Tue 8 Dec", or "Tue 8 Dec 2025" in another year than
+ * `today`. Without `today` the year never shows, as under a month heading. Formatted as UTC.
+ */
+export function formatDayHeading(isoDate: string, today?: string): string {
+  const at = Date.parse(isoDate);
+  if (Number.isNaN(at)) return isoDate;
+  const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(
+    new Date(at),
+  );
+  return `${weekday} ${formatShortDate(isoDate, today ?? isoDate)}`;
+}

@@ -222,7 +222,7 @@ describe('expenses list screen', () => {
     await screen.findByRole('link', { name: /^Dinner/ });
     const heads = [...document.querySelectorAll('.expense-day__head')].map((h) => h.textContent);
     expect(heads).toEqual(['Mon 8 Dec£10.00', 'Sun 7 Dec£10.00', 'Thu 4 Dec£10.00']);
-    const gaps = document.querySelectorAll('.expense-day__gap');
+    const gaps = document.querySelectorAll('.day-gap');
     expect(gaps).toHaveLength(1);
     expect(gaps[0]?.nextElementSibling?.textContent).toMatch(/^Thu 4 Dec/);
 
@@ -230,7 +230,7 @@ describe('expenses list screen', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), '10');
     await screen.findByText(l.resultLine(3, '£30.00'));
     expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
-    expect(document.querySelectorAll('.expense-day__gap')).toHaveLength(0);
+    expect(document.querySelectorAll('.day-gap')).toHaveLength(0);
   });
 
   it('shows one waiting banner and a mark on each waiting row instead of a text line', async () => {
@@ -317,8 +317,12 @@ describe('activity days', () => {
       'UTC',
       now,
     );
-    expect(groups.map((g) => g.label)).toEqual(['Today', 'Yesterday', '10 Nov']);
+    expect(groups.map((g) => g.label)).toEqual(['Today', 'Yesterday', 'Mon 10 Nov']);
     expect(groups.map((g) => g.entries.length)).toEqual([2, 1, 1]);
+    // 11 to 20 November had nothing, so a gap line sits above 10 November.
+    expect(groups.map((g) => g.gapBefore)).toEqual([false, false, true]);
+    const older = groupByDay([entry('e', '2024-11-10T08:00:00Z')], 'UTC', now);
+    expect(older[0]?.label).toBe('Sun 10 Nov 2024');
     // Same instants, one zone ahead: the 01:00 entry and the 23:00 one move to the next day.
     const shifted = groupByDay(
       [entry('b', '2025-11-22T01:00:00Z'), entry('c', '2025-11-21T23:00:00Z')],

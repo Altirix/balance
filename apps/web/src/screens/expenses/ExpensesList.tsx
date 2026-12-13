@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
 import { ChevronRightIcon, CloseIcon } from '../../components/icons';
+import { DayGap } from '../../components/DayGap';
 import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -187,9 +188,9 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
                     {g.days.map((d) => (
                       <div className="expense-day" key={d.date}>
                         {d.gapBefore && !filtering ? <DayGap /> : null}
-                        <h3 className="expense-day__head" id={`expense-day-${d.date}`}>
+                        <h3 className="day-head expense-day__head" id={`expense-day-${d.date}`}>
                           <span>{dayLabel(d.date)}</span>
-                          <span className="expense-day__total">
+                          <span className="day-head__total">
                             {formatAmount(d.total, ctx.currency)}
                           </span>
                         </h3>
@@ -337,16 +338,6 @@ function FilterBar(props: {
           ))}
         </select>
       </div>
-    </div>
-  );
-}
-
-/** The quiet line between two days with days of no expenses between them. Decorative: the
- * day heads already say which days they are. */
-function DayGap() {
-  return (
-    <div className="expense-day__gap" aria-hidden="true">
-      <span>···</span>
     </div>
   );
 }

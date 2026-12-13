@@ -42,16 +42,17 @@
   min-width: 0;
 }
 
+/* The look is .day-head in components.css; here it sticks under the header. */
 .activity-day__head {
   position: sticky;
   top: calc(var(--size-header-space) + env(safe-area-inset-top));
   z-index: 2;
-  margin: 0;
   padding: var(--space-2) 0;
   background: var(--color-bg);
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 700;
+}
+
+.activity-day .day-gap {
+  margin: 0 0 var(--space-1);
 }
 
 .activity-day__list {
