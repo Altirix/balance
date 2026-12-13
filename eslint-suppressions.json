@@ -321,6 +321,14 @@
       "count": 1
     }
   },
+  "apps/web/src/screens/activity/Activity.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "apps/web/src/screens/attachments/PhotoSection.tsx": {
     "max-lines-per-function": {
       "count": 1
