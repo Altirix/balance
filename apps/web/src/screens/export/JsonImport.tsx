@@ -168,104 +168,132 @@ export function JsonImport() {
       <PageHeader title={s.title} backTo={EXPORT_PATH} backLabel={s.back} />
 
       {phase.name === 'pick' || phase.name === 'checking' ? (
+        <PickStep checking={phase.name === 'checking'} error={error} onFile={onFile} />
+      ) : null}
+
+      {'prepared' in phase ? (
         <>
-          <p>{s.intro}</p>
-          <p className="notice notice--info">{s.photosNote}</p>
-          <div className="field">
-            <label className="field__label" htmlFor="import-file">
-              {s.fileLabel}
-            </label>
-            <input
-              id="import-file"
-              className="input"
-              type="file"
-              accept=".json,application/json"
-              disabled={phase.name === 'checking'}
-              onChange={(e) => void onFile(e)}
-            />
-          </div>
-          {phase.name === 'checking' ? (
-            <p role="status" className="field__hint">
-              {s.checking}
-            </p>
-          ) : null}
-          {error === null ? null : (
-            <p role="alert" className="field__error">
-              {error}
-            </p>
-          )}
+          <Preview prepared={phase.prepared} />
+          <PhaseStep
+            phase={phase}
+            onStart={() => void start(phase.prepared)}
+            onCancel={() => setPhase({ name: 'pick' })}
+            onOpen={() => void navigate('/who')}
+          />
         </>
       ) : null}
+    </section>
+  );
+}
 
-      {phase.name === 'preview' ||
-      phase.name === 'running' ||
-      phase.name === 'incomplete' ||
-      phase.name === 'create-failed' ? (
-        <Preview prepared={phase.prepared} />
+interface PickStepProps {
+  checking: boolean;
+  error: string | null;
+  onFile: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
+}
+
+/** Pick the file, with the check running and the refusal. */
+function PickStep({ checking, error, onFile }: PickStepProps) {
+  const s = t.exportData.import;
+  return (
+    <>
+      <p>{s.intro}</p>
+      <p className="notice notice--info">{s.photosNote}</p>
+      <div className="field">
+        <label className="field__label" htmlFor="import-file">
+          {s.fileLabel}
+        </label>
+        <input
+          id="import-file"
+          className="input"
+          type="file"
+          accept=".json,application/json"
+          disabled={checking}
+          onChange={(e) => void onFile(e)}
+        />
+      </div>
+      {checking ? (
+        <p role="status" className="field__hint">
+          {s.checking}
+        </p>
       ) : null}
+      {error === null ? null : (
+        <p role="alert" className="field__error">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
 
-      {phase.name === 'preview' ? (
+interface PhaseStepProps {
+  phase: Extract<Phase, { prepared: PreparedImport }>;
+  onStart: () => void;
+  onCancel: () => void;
+  onOpen: () => void;
+}
+
+/** Under the preview: confirm, progress, or what went wrong with the way on. */
+function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
+  const s = t.exportData.import;
+  switch (phase.name) {
+    case 'preview':
+      return (
         <div className="stack">
           <p className="field__hint">{s.confirmHint}</p>
           <div className="button-row">
-            <button type="button" className="button" onClick={() => void start(phase.prepared)}>
+            <button type="button" className="button" onClick={onStart}>
               {s.confirm}
             </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setPhase({ name: 'pick' })}
-            >
+            <button type="button" className="button button--secondary" onClick={onCancel}>
               {s.cancel}
             </button>
           </div>
         </div>
-      ) : null}
-
-      {phase.name === 'running' ? (
+      );
+    case 'running':
+      return (
         <p role="status" className="field__hint">
           {phase.creating ? s.creating : s.working(phase.sent, phase.total)}
         </p>
-      ) : null}
-
-      {phase.name === 'create-failed' ? (
+      );
+    case 'create-failed':
+      return (
         <div className="stack">
           <p role="alert" className="field__error">
             {s.failedCreate}
           </p>
-          <button type="button" className="button" onClick={() => void start(phase.prepared)}>
+          <button type="button" className="button" onClick={onStart}>
             {s.retry}
           </button>
         </div>
-      ) : null}
-
-      {phase.name === 'incomplete' ? (
+      );
+    case 'incomplete':
+      return (
         <div className="stack">
           <p role="alert" className="field__error">
-            {phase.stalled
-              ? s.stalled
-              : phase.code === RATE_UNAVAILABLE_CODE
-                ? s.refusedRates
-                : s.refused(phase.refused)}
+            {incompleteText(phase)}
           </p>
           <div className="button-row">
             {phase.stalled ? (
-              <button type="button" className="button" onClick={() => void start(phase.prepared)}>
+              <button type="button" className="button" onClick={onStart}>
                 {s.retry}
               </button>
             ) : null}
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => void navigate('/who')}
-            >
+            <button type="button" className="button button--secondary" onClick={onOpen}>
               {s.openAnyway}
             </button>
           </div>
         </div>
-      ) : null}
-    </section>
-  );
+      );
+  }
+}
+
+/** Why the import did not finish: no answer, no rates, or refused changes. */
+function incompleteText(phase: Extract<Phase, { name: 'incomplete' }>): string {
+  const s = t.exportData.import;
+  if (phase.stalled) return s.stalled;
+  return phase.code === RATE_UNAVAILABLE_CODE ? s.refusedRates : s.refused(phase.refused);
 }
 
 /** What the file holds, from the dry run. */

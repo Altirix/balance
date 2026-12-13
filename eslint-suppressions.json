@@ -390,14 +390,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/export/JsonImport.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/export/PrintView.tsx": {
     "max-lines-per-function": {
       "count": 1
