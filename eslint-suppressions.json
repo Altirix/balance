@@ -158,14 +158,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/attachments/image/metadata.ts": {
-    "max-depth": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
   "apps/web/src/features/expenses/money-input.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
