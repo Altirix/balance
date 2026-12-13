@@ -28,6 +28,11 @@ import { navigateUp } from '../../features/navigation/up';
  */
 export function ExpenseDetail() {
   const { expenseId = '' } = useParams();
+  // One screen state per expense: an open delete step must not carry over to another expense.
+  return <ExpenseDetailScreen key={expenseId} expenseId={expenseId} />;
+}
+
+function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
   const navigate = useNavigate();
   const ctx = useExpenseScreenContext();
   const [confirming, setConfirming] = useState(false);
