@@ -4,12 +4,28 @@
     {
       "id": "landing",
       "route": "/",
-      "boards": { "light": "Landing", "dark": "LandingDark", "desktop": "LandingDesktop" },
+      "boards": {
+        "light": "Landing",
+        "dark": "LandingDark",
+        "desktop": "LandingDesktop"
+      },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Split bills with friends" },
-        { "role": "link", "name": "Create group" },
-        { "role": "link", "name": "Restore from a file" },
-        { "text": "No account" },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Split bills with friends"
+        },
+        {
+          "role": "link",
+          "name": "Create group"
+        },
+        {
+          "role": "link",
+          "name": "Restore from a file"
+        },
+        {
+          "text": "No account"
+        },
         {
           "role": "button",
           "name": "/theme/i",
@@ -20,13 +36,32 @@
     {
       "id": "balances",
       "route": "/group",
-      "boards": { "light": "Main", "dark": "BalancesDark", "desktop": "Desktop" },
+      "boards": {
+        "light": "Main",
+        "dark": "BalancesDark",
+        "desktop": "Desktop"
+      },
       "elements": [
-        { "role": "link", "name": "Add expense" },
-        { "role": "link", "name": "Settle up" },
-        { "role": "button", "name": "Share link" },
-        { "role": "region", "name": "/^Balances in /" },
-        { "role": "navigation", "name": "Main" },
+        {
+          "role": "link",
+          "name": "Add expense"
+        },
+        {
+          "role": "link",
+          "name": "Settle up"
+        },
+        {
+          "role": "button",
+          "name": "Share link"
+        },
+        {
+          "role": "region",
+          "name": "/^Balances in /"
+        },
+        {
+          "role": "navigation",
+          "name": "Main"
+        },
         {
           "role": "heading",
           "name": "/^Hi, /",
@@ -42,33 +77,69 @@
       "id": "balances-empty",
       "route": "/group",
       "state": "a new group with no expenses",
-      "boards": { "light": "NewGroup", "dark": "NewGroupDark" }
+      "boards": {
+        "light": "NewGroup",
+        "dark": "NewGroupDark"
+      }
     },
     {
       "id": "balances-settled",
       "route": "/group",
       "state": "everyone is square",
-      "boards": { "light": "Settled", "dark": "SettledDark" }
+      "boards": {
+        "light": "Settled",
+        "dark": "SettledDark"
+      }
     },
     {
       "id": "balances-long-names",
       "route": "/group",
       "state": "long names and large amounts",
-      "boards": { "light": "Stress", "dark": "StressDark" }
+      "boards": {
+        "light": "Stress",
+        "dark": "StressDark"
+      }
     },
     {
       "id": "add-expense",
       "route": "/group/add",
-      "boards": { "light": "AddExpense", "dark": "AddExpenseDark" },
+      "boards": {
+        "light": "AddExpense",
+        "dark": "AddExpenseDark"
+      },
       "elements": [
-        { "role": "link", "name": "/^Back/" },
-        { "role": "link", "name": "Scan receipt" },
-        { "role": "textbox", "name": "Amount" },
-        { "role": "button", "name": "/^Currency:/" },
-        { "role": "textbox", "name": "Description" },
-        { "role": "combobox", "name": "Paid by" },
-        { "role": "textbox", "name": "Date" },
-        { "role": "button", "name": "Save expense" },
+        {
+          "role": "link",
+          "name": "/^Back/"
+        },
+        {
+          "role": "link",
+          "name": "Scan receipt"
+        },
+        {
+          "role": "textbox",
+          "name": "Amount"
+        },
+        {
+          "role": "button",
+          "name": "/^Currency:/"
+        },
+        {
+          "role": "textbox",
+          "name": "Description"
+        },
+        {
+          "role": "combobox",
+          "name": "Paid by"
+        },
+        {
+          "role": "textbox",
+          "name": "Date"
+        },
+        {
+          "role": "button",
+          "name": "Save expense"
+        },
         {
           "role": "heading",
           "level": 1,
@@ -90,18 +161,37 @@
     {
       "id": "edit-expense",
       "route": "/expenses/:expenseId/edit",
-      "boards": { "light": "AddExpense", "dark": "AddExpenseDark" },
+      "boards": {
+        "light": "AddExpense",
+        "dark": "AddExpenseDark"
+      },
       "note": "The same form as Add expense."
     },
     {
       "id": "settle-up",
       "route": "/group/settle",
-      "boards": { "light": "SettleUp", "dark": "SettleUpDark" },
+      "boards": {
+        "light": "SettleUp",
+        "dark": "SettleUpDark"
+      },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Settle up" },
-        { "role": "textbox", "name": "Amount to pay" },
-        { "role": "region", "name": "After this payment" },
-        { "role": "button", "name": "Mark as paid" },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Settle up"
+        },
+        {
+          "role": "textbox",
+          "name": "Amount to pay"
+        },
+        {
+          "role": "region",
+          "name": "After this payment"
+        },
+        {
+          "role": "button",
+          "name": "Mark as paid"
+        },
         {
           "role": "table",
           "name": "After this payment",
@@ -112,27 +202,63 @@
     {
       "id": "member",
       "route": "/group/member/:memberId",
-      "boards": { "light": "Person", "dark": "PersonDark" },
+      "boards": {
+        "light": "Person",
+        "dark": "PersonDark"
+      },
       "elements": [
-        { "role": "link", "name": "Back to balances" },
-        { "role": "region", "name": "In the fewest transfers" },
-        { "role": "region", "name": "/^Shared with /" }
+        {
+          "role": "link",
+          "name": "Back to balances"
+        },
+        {
+          "role": "region",
+          "name": "In the fewest transfers"
+        },
+        {
+          "role": "region",
+          "name": "/^Shared with /"
+        }
       ]
     },
     {
       "id": "assign-items",
       "route": "/group/expenses/:expenseId/assign",
-      "boards": { "light": "Scan", "dark": "ScanDark" },
-      "note": "The board has no design for uneven shares (the app's per-item shares panel)."
+      "boards": {
+        "light": "Scan",
+        "dark": "ScanDark"
+      }
+    },
+    {
+      "id": "assign-items-shares",
+      "route": "/group/expenses/:expenseId/assign",
+      "state": "uneven shares for one item",
+      "boards": {
+        "light": "ScanShares",
+        "dark": "ScanSharesDark"
+      }
     },
     {
       "id": "expenses",
       "route": "/expenses",
-      "boards": { "light": "Expenses", "dark": "ExpensesDark" },
+      "boards": {
+        "light": "Expenses",
+        "dark": "ExpensesDark"
+      },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Expenses" },
-        { "role": "link", "name": "Add expense" },
-        { "role": "searchbox", "name": "Search expenses" },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Expenses"
+        },
+        {
+          "role": "link",
+          "name": "Add expense"
+        },
+        {
+          "role": "searchbox",
+          "name": "Search expenses"
+        },
         {
           "role": "heading",
           "level": 3,
@@ -149,9 +275,14 @@
       "id": "expenses-search-open",
       "route": "/expenses",
       "state": "the search field has focus",
-      "boards": { "light": "ExpensesSearchOpen" },
+      "boards": {
+        "light": "ExpensesSearchOpen"
+      },
       "elements": [
-        { "role": "searchbox", "name": "Search expenses" },
+        {
+          "role": "searchbox",
+          "name": "Search expenses"
+        },
         {
           "role": "button",
           "name": "Mine",
@@ -162,12 +293,29 @@
     {
       "id": "activity",
       "route": "/activity",
-      "boards": { "light": "Activity", "dark": "ActivityDark" },
+      "boards": {
+        "light": "Activity",
+        "dark": "ActivityDark"
+      },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Activity" },
-        { "role": "button", "name": "All" },
-        { "role": "button", "name": "Expenses" },
-        { "role": "heading", "level": 2, "name": "Today" },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Activity"
+        },
+        {
+          "role": "button",
+          "name": "All"
+        },
+        {
+          "role": "button",
+          "name": "Expenses"
+        },
+        {
+          "role": "heading",
+          "level": 2,
+          "name": "Today"
+        },
         {
           "role": "button",
           "name": "Payments",
@@ -178,11 +326,24 @@
     {
       "id": "summaries",
       "route": "/summaries",
-      "boards": { "light": "Summaries", "dark": "SummariesDark" },
+      "boards": {
+        "light": "Summaries",
+        "dark": "SummariesDark"
+      },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Summaries" },
-        { "role": "region", "name": "By day" },
-        { "role": "region", "name": "By category" },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Summaries"
+        },
+        {
+          "role": "region",
+          "name": "By day"
+        },
+        {
+          "role": "region",
+          "name": "By category"
+        },
         {
           "text": "/^Spent together$/i",
           "drift": "The board leads with the total spent together and ranks categories as bars; the app shows a donut and a table."
@@ -192,15 +353,40 @@
     {
       "id": "more",
       "route": "/more",
-      "boards": { "light": "More", "dark": "MoreDark" },
+      "boards": {
+        "light": "More",
+        "dark": "MoreDark"
+      },
       "elements": [
-        { "role": "heading", "level": 1, "name": "More" },
-        { "role": "link", "name": "Members" },
-        { "role": "link", "name": "Categories" },
-        { "role": "link", "name": "Presets" },
-        { "role": "link", "name": "Export and import" },
-        { "role": "link", "name": "Import from another app" },
-        { "role": "link", "name": "Settings and privacy" },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "More"
+        },
+        {
+          "role": "link",
+          "name": "Members"
+        },
+        {
+          "role": "link",
+          "name": "Categories"
+        },
+        {
+          "role": "link",
+          "name": "Presets"
+        },
+        {
+          "role": "link",
+          "name": "Export and import"
+        },
+        {
+          "role": "link",
+          "name": "Import from another app"
+        },
+        {
+          "role": "link",
+          "name": "Settings and privacy"
+        },
         {
           "role": "link",
           "name": "Recurring expenses",
@@ -211,42 +397,194 @@
     {
       "id": "who-are-you",
       "route": "/who",
-      "boards": { "light": "Join", "dark": "JoinDark" },
+      "boards": {
+        "light": "Join",
+        "dark": "JoinDark"
+      },
       "elements": [
-        { "role": "heading", "name": "Who are you?" },
-        { "role": "button", "name": "/, member since/" },
+        {
+          "role": "heading",
+          "name": "Who are you?"
+        },
+        {
+          "role": "button",
+          "name": "/, member since/"
+        },
         {
           "role": "searchbox",
           "name": "Find your name",
           "drift": "The board has a name search above the members."
         }
       ]
+    },
+    {
+      "id": "create-group",
+      "route": "/new",
+      "boards": {
+        "light": "CreateGroup",
+        "dark": "CreateGroupDark"
+      }
+    },
+    {
+      "id": "open-link",
+      "route": "/g",
+      "boards": {
+        "light": "OpenLink",
+        "dark": "OpenLinkDark"
+      }
+    },
+    {
+      "id": "unlock",
+      "route": "/unlock",
+      "boards": {
+        "light": "Unlock",
+        "dark": "UnlockDark"
+      }
+    },
+    {
+      "id": "group-deleted",
+      "route": "/deleted",
+      "boards": {
+        "light": "GroupDeleted",
+        "dark": "GroupDeletedDark"
+      }
+    },
+    {
+      "id": "restore",
+      "route": "/import",
+      "boards": {
+        "light": "Restore",
+        "dark": "RestoreDark"
+      }
+    },
+    {
+      "id": "scan-receipt",
+      "route": "/group/scan",
+      "boards": {
+        "light": "ScanReceipt",
+        "dark": "ScanReceiptDark"
+      }
+    },
+    {
+      "id": "pay",
+      "route": "/group/pay",
+      "boards": {
+        "light": "Pay",
+        "dark": "PayDark"
+      }
+    },
+    {
+      "id": "expense-detail",
+      "route": "/expenses/:expenseId",
+      "boards": {
+        "light": "ExpenseDetail",
+        "dark": "ExpenseDetailDark"
+      }
+    },
+    {
+      "id": "refund",
+      "route": "/expenses/:expenseId/refund",
+      "boards": {
+        "light": "Refund",
+        "dark": "RefundDark"
+      }
+    },
+    {
+      "id": "deleted-item",
+      "route": "/activity/deleted/:entityId",
+      "boards": {
+        "light": "DeletedItem",
+        "dark": "DeletedItemDark"
+      }
+    },
+    {
+      "id": "members",
+      "route": "/more/members",
+      "boards": {
+        "light": "Members",
+        "dark": "MembersDark"
+      }
+    },
+    {
+      "id": "presets",
+      "route": "/more/presets",
+      "boards": {
+        "light": "Presets",
+        "dark": "PresetsDark"
+      }
+    },
+    {
+      "id": "preset-editor",
+      "route": "/more/presets/:presetId",
+      "boards": {
+        "light": "PresetEditor",
+        "dark": "PresetEditorDark"
+      }
+    },
+    {
+      "id": "categories",
+      "route": "/more/categories",
+      "boards": {
+        "light": "Categories",
+        "dark": "CategoriesDark"
+      }
+    },
+    {
+      "id": "recurring",
+      "route": "/more/recurring",
+      "boards": {
+        "light": "Recurring",
+        "dark": "RecurringDark"
+      }
+    },
+    {
+      "id": "recurring-editor",
+      "route": "/more/recurring/:billId",
+      "boards": {
+        "light": "RecurringEditor",
+        "dark": "RecurringEditorDark"
+      }
+    },
+    {
+      "id": "settings",
+      "route": "/more/settings",
+      "boards": {
+        "light": "Settings",
+        "dark": "SettingsDark"
+      }
+    },
+    {
+      "id": "export",
+      "route": "/more/export",
+      "boards": {
+        "light": "Export",
+        "dark": "ExportDark"
+      }
+    },
+    {
+      "id": "print-summary",
+      "route": "/more/export/print",
+      "boards": {
+        "light": "PrintSummary",
+        "dark": "PrintSummaryDark"
+      }
+    },
+    {
+      "id": "import-other",
+      "route": "/more/import",
+      "boards": {
+        "light": "ImportOther",
+        "dark": "ImportOtherDark"
+      }
+    },
+    {
+      "id": "not-found",
+      "route": "*",
+      "boards": {
+        "light": "NotFound",
+        "dark": "NotFoundDark"
+      }
     }
   ],
-  "gaps": [
-    { "route": "/new", "ask": "A Create group form board (group name, your name, members)." },
-    { "route": "/g", "ask": "A board for opening a group link (loading and failure)." },
-    { "route": "/unlock", "ask": "A board for the group PIN prompt." },
-    { "route": "/deleted", "ask": "A board for 'this group was deleted'." },
-    { "route": "/import", "ask": "A board for restoring a group from a file." },
-    { "route": "/group/scan", "ask": "A board for taking or choosing receipt photos." },
-    { "route": "/group/pay", "ask": "A board for the pay screen (payment links)." },
-    { "route": "/expenses/:expenseId", "ask": "A board for one expense's details." },
-    { "route": "/expenses/:expenseId/refund", "ask": "A board for recording a refund." },
-    {
-      "route": "/activity/deleted/:entityId",
-      "ask": "A board for a deleted item and its restore."
-    },
-    { "route": "/more/members", "ask": "A board for managing members." },
-    { "route": "/more/presets", "ask": "A board for the list of split presets." },
-    { "route": "/more/presets/:presetId", "ask": "A board for editing a split preset." },
-    { "route": "/more/categories", "ask": "A board for categories and budgets." },
-    { "route": "/more/recurring", "ask": "A board for the list of recurring expenses." },
-    { "route": "/more/recurring/:billId", "ask": "A board for editing a recurring expense." },
-    { "route": "/more/settings", "ask": "A board for settings and privacy." },
-    { "route": "/more/export", "ask": "A board for export and import." },
-    { "route": "/more/export/print", "ask": "A board for the print view." },
-    { "route": "/more/import", "ask": "A board for importing from Splitwise or Settle Up." },
-    { "route": "*", "ask": "A board for 'page not found'." }
-  ]
+  "gaps": []
 }
