@@ -7,6 +7,7 @@ import {
   type ExpenseRecord,
   type ProjectionState,
 } from '../../src/index';
+import { toBalances } from '../../src/balance/validate';
 import {
   body,
   expensePayload,
@@ -251,5 +252,33 @@ describe('computeBalances', () => {
     const state = { ...log.state, expenses: { ...log.state.expenses, [e]: broken } };
     expect(() => computeBalances(state)).toThrow(BalanceError);
     expect(() => computeBalances(state)).toThrow('BALANCE_INVARIANT: balances sum to -1, not 0');
+  });
+});
+
+describe('toBalances range check', () => {
+  it('refuses 2^53, a value that Number holds exactly but is not a safe integer', () => {
+    const big = 2n ** 53n;
+    expect(() =>
+      toBalances(
+        new Map([
+          ['A', big],
+          ['B', -big],
+        ]),
+      ),
+    ).toThrow(/BALANCE_OUT_OF_RANGE/);
+    const safe = 2n ** 53n - 1n;
+    expect(
+      toBalances(
+        new Map([
+          ['A', safe],
+          ['B', -safe],
+        ]),
+      ),
+    ).toEqual(
+      new Map([
+        ['A', Number(safe)],
+        ['B', -Number(safe)],
+      ]),
+    );
   });
 });

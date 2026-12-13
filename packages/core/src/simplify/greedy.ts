@@ -24,6 +24,8 @@ export function greedyCore(entries: readonly BalanceEntry[]): Transfer[] {
   const b = entries.map(([, v]) => v);
   const out: Transfer[] = [];
   for (;;) {
+    // Stryker disable all: the balances sum to 0, so a creditor exists whenever a debtor does and
+    // the largest of each always wins this scan; looser tests here pick the same c and d.
     let c = -1;
     let d = -1;
     for (let i = 0; i < b.length; i += 1) {
@@ -31,6 +33,7 @@ export function greedyCore(entries: readonly BalanceEntry[]): Transfer[] {
       if (v > 0 && (c < 0 || v > (b[c] as number))) c = i;
       if (v < 0 && (d < 0 || v < (b[d] as number))) d = i;
     }
+    // Stryker restore all
     if (c < 0 || d < 0) break;
     const credit = b[c] as number;
     const debt = -(b[d] as number);

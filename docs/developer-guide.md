@@ -339,6 +339,18 @@ STRYKER_SHARD=split-balance pnpm mutation
 
 The report is `reports/mutation/<shard>.html`. A shard fails under a score of 75%. Error message texts are not changed, because no test reads them word for word.
 
+Some mutants change nothing a caller can see, for example a fast path that gives the same answer as the slow one. Do not write a test for those. Mark the line and give the reason, so the next person does not chase it:
+
+```ts
+// Stryker disable next-line ConditionalExpression: the slow path gives the same result
+```
+
+To check a few files quickly, run Stryker on those files only, with a throwaway incremental file:
+
+```bash
+STRYKER_SHARD=split-balance pnpm mutation --mutate packages/core/src/money/money.ts --incrementalFile /tmp/stryker.json
+```
+
 ### 10.5 Flaky tests
 
 CI runs the unit tests with `--retry 2`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.

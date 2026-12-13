@@ -8,11 +8,7 @@ import { allocate, compareMemberIds } from '../../src/money/allocate';
 import { MONEY_MAX_ABS } from '../../src/money/limits';
 import { SplitError, type SplitErrorCode } from '../../src/split/errors';
 import { SPLIT_ITEM_WEIGHT_MAX } from '../../src/split/limits';
-import type {
-  ResolvedSplitContext,
-  SplitContext,
-  SplitInputsOf,
-} from '../../src/split/types';
+import type { ResolvedSplitContext, SplitContext, SplitInputsOf } from '../../src/split/types';
 import {
   assertMembers,
   assertMinorAmount,

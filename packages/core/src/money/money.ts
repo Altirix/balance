@@ -67,6 +67,7 @@ export function subtract(a: Money, b: Money): Money {
 
 /** Returns -a. Never returns negative zero. */
 export function negate(a: Money): Money {
+  // Stryker disable next-line all: money() below checks the same amount and currency again.
   assertMoney(a);
   return money(0 - a.amount, a.currency);
 }
@@ -95,6 +96,7 @@ export function isZero(a: Money): boolean {
  * Every item must have `currency`. Intermediate sums use bigint; only the result is range-checked.
  */
 export function sum(items: readonly Money[], currency: string): Money {
+  // Stryker disable next-line all: moneyFromBigInt() at the end checks the currency again.
   assertCurrencyCode(currency);
   let total = 0n;
   for (const item of items) {

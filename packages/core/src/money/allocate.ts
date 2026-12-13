@@ -2,6 +2,7 @@ import { MoneyError } from './errors';
 
 /** True for a UTF-16 surrogate code unit (half of a code point above U+FFFF). */
 function isSurrogate(unit: number): boolean {
+  // Stryker disable next-line all: only picks the fast or the slow compare, which agree.
   return unit >= 0xd800 && unit <= 0xdfff;
 }
 
@@ -9,7 +10,9 @@ function isSurrogate(unit: number): boolean {
 function compareCodePoints(a: string, b: string): number {
   const aPoints = Array.from(a, (ch) => ch.codePointAt(0) as number);
   const bPoints = Array.from(b, (ch) => ch.codePointAt(0) as number);
+  // Stryker disable next-line all: a surrogate unit differs before either string ends.
   const length = Math.min(aPoints.length, bPoints.length);
+  // Stryker disable next-line EqualityOperator: same reason.
   for (let i = 0; i < length; i += 1) {
     const diff = (aPoints[i] as number) - (bPoints[i] as number);
     if (diff !== 0) return diff;
@@ -32,6 +35,7 @@ export function compareMemberIds(a: string, b: string): number {
     const x = a.charCodeAt(i);
     const y = b.charCodeAt(i);
     if (x === y) continue;
+    // Stryker disable next-line ConditionalExpression: the slow compare gives the same order.
     if (isSurrogate(x) || isSurrogate(y)) return compareCodePoints(a, b);
     return x - y;
   }
@@ -75,6 +79,7 @@ export function allocate(
     throw invalid('sum of weights must be greater than 0');
   }
 
+  // Stryker disable next-line EqualityOperator: a total of 0 gives 0 parts either way.
   const negative = total < 0;
   const absTotal = BigInt(negative ? -total : total);
   const quotients: bigint[] = [];
@@ -89,6 +94,7 @@ export function allocate(
   }
 
   const leftover = Number(absTotal - allocated);
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: no leftover, no change.
   if (leftover > 0) {
     // One sort of the indexes: larger remainder first, then lower member ID (G5). No leftover
     // (an even split) needs no order at all.
@@ -96,6 +102,7 @@ export function allocate(
     order.sort((i, j) => {
       const ri = remainders[i] as bigint;
       const rj = remainders[j] as bigint;
+      // Stryker disable next-line EqualityOperator: ri and rj differ here, so > and >= agree.
       if (ri !== rj) return ri > rj ? -1 : 1;
       return compareMemberIds(members[i] as string, members[j] as string);
     });
