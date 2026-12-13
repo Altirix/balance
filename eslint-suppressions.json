@@ -217,11 +217,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/scan/save.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/scan/stitch/run.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 2
