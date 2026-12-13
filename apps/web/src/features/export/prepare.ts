@@ -95,10 +95,11 @@ export function prepareImport(
   return prepareFile(parsed.data, deviceId);
 }
 
-/** Checks a parsed file against the rules of the log and the balances it states. */
-export function prepareFile(file: ExportFile, deviceId: string): PreparedImport | ImportRefusal {
-  // An older file can hold the events of a batch that never committed. They are left out.
-  const log = keepCommittedBatches(file.events);
+type Refusal = { ok: false; code: ImportRefusal['code'] };
+const refuse = (code: ImportRefusal['code']): Refusal => ({ ok: false, code });
+
+/** The log starts with this group's `group.created`, and no event ID is used twice. */
+function logShapeOk(log: readonly ExportEvent[], file: ExportFile): boolean {
   const first = log[0];
   if (
     first === undefined ||
@@ -106,33 +107,93 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     String(first.entity_id) !== String(file.group.id) ||
     first.payload.base_currency !== file.group.base_currency
   ) {
-    return { ok: false, code: 'invalid' };
+    return false;
   }
-  const ids = new Set<string>();
-  for (const event of log) {
-    if (ids.has(event.id)) return { ok: false, code: 'invalid' };
-    ids.add(event.id);
+  return new Set(log.map((e) => e.id)).size === log.length;
+}
+
+/** `import.committed` counts the events of its batch. Photo events leave a batch smaller. */
+function batchSizesOf(kept: readonly ExportEvent[]): Map<string, number> {
+  const sizes = new Map<string, number>();
+  for (const e of kept) {
+    if (e.batch_id !== null && e.type !== 'import.committed' && e.type !== 'batch.rolled_back') {
+      sizes.set(e.batch_id, (sizes.get(e.batch_id) ?? 0) + 1);
+    }
   }
+  return sizes;
+}
+
+interface Sorted {
+  create: ClientEvent[];
+  replay: ClientEvent[];
+  systemCount: number;
+}
+
+/**
+ * The two events of the create request (the group and its creator), then the rest to replay in
+ * order. Refuses an author who is not a member yet, and an empty import batch.
+ */
+function sortEvents(
+  kept: readonly ExportEvent[],
+  createEvents: ReadonlySet<ExportEvent>,
+  creatorId: string,
+  toClient: (e: ExportEvent) => ClientEvent,
+): Sorted | Refusal {
+  const sorted: Sorted = { create: [], replay: [], systemCount: 0 };
+  const members = new Set<string>();
+  for (const e of kept) {
+    if (e.author_kind === 'system') sorted.systemCount += 1;
+    const client = toClient(e);
+    if (createEvents.has(e)) {
+      // The create request wants the creator as author of both events.
+      sorted.create.push({
+        ...client,
+        author_kind: 'member',
+        author_member_id: creatorId,
+      } as ClientEvent);
+      if (e.type === 'member.added') members.add(e.entity_id);
+      continue;
+    }
+    const problem = replayProblem(client, members);
+    if (problem !== null) return refuse(problem);
+    if (client.type === 'member.added') members.add(client.entity_id);
+    sorted.replay.push(client);
+  }
+  return sorted;
+}
+
+/** Why the server would refuse an event to replay, or null. */
+function replayProblem(
+  client: ClientEvent,
+  members: ReadonlySet<string>,
+): 'author' | 'replay' | null {
+  const author = client.author_member_id;
+  // The server refuses an author that is not yet a member (AUTHOR_NOT_MEMBER). A member may add
+  // themself.
+  const addsSelf = client.type === 'member.added' && String(author) === String(client.entity_id);
+  if (author !== null && !members.has(author) && !addsSelf) return 'author';
+  if (client.type === 'import.committed' && client.payload.event_count < 1) return 'replay';
+  return null;
+}
+
+/** Checks a parsed file against the rules of the log and the balances it states. */
+export function prepareFile(file: ExportFile, deviceId: string): PreparedImport | ImportRefusal {
+  // An older file can hold the events of a batch that never committed. They are left out.
+  const log = keepCommittedBatches(file.events);
+  const first = log[0];
+  if (first === undefined || !logShapeOk(log, file)) return refuse('invalid');
 
   const creatorId = first.author_member_id;
   const creatorAdded =
     creatorId === null
       ? undefined
       : log.find((e) => e.type === 'member.added' && String(e.entity_id) === String(creatorId));
-  if (creatorId === null || creatorAdded === undefined) return { ok: false, code: 'creator' };
+  if (creatorId === null || creatorAdded === undefined) return refuse('creator');
 
   // Photo files are not in the file, so the server would refuse the photo events.
   const kept = log.filter((e) => e.entity_type !== 'attachment');
   const photoCount = log.filter((e) => e.type === 'attachment.added').length;
-
-  // `import.committed` counts the events of its batch. Photo events leave a batch smaller.
-  const batchSize = new Map<string, number>();
-  for (const e of kept) {
-    if (e.batch_id !== null && e.type !== 'import.committed' && e.type !== 'batch.rolled_back') {
-      batchSize.set(e.batch_id, (batchSize.get(e.batch_id) ?? 0) + 1);
-    }
-  }
-
+  const batchSize = batchSizesOf(kept);
   const toClient = (e: ExportEvent): ClientEvent =>
     ({
       ...withoutReceiptPictures(e),
@@ -144,38 +205,12 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
         : {}),
     }) as ClientEvent;
 
-  let systemCount = 0;
-  const create: ClientEvent[] = [];
-  const replay: ClientEvent[] = [];
-  const members = new Set<string>();
-  for (const e of kept) {
-    if (e.author_kind === 'system') systemCount += 1;
-    const isCreate = e === first || e === creatorAdded;
-    const client = toClient(e);
-    if (isCreate) {
-      // The create request wants the creator as author of both events.
-      create.push({ ...client, author_kind: 'member', author_member_id: creatorId } as ClientEvent);
-      if (e === creatorAdded) members.add(e.entity_id);
-      continue;
-    }
-    if (client.author_member_id !== null && !members.has(client.author_member_id)) {
-      // The server refuses an author that is not yet a member (AUTHOR_NOT_MEMBER).
-      if (!(
-        client.type === 'member.added' &&
-        String(client.author_member_id) === String(client.entity_id)
-      )) {
-        return { ok: false, code: 'author' };
-      }
-    }
-    if (client.type === 'import.committed' && client.payload.event_count < 1) {
-      return { ok: false, code: 'replay' };
-    }
-    if (client.type === 'member.added') members.add(client.entity_id);
-    replay.push(client);
-  }
+  const sorted = sortEvents(kept, new Set([first, creatorAdded]), creatorId, toClient);
+  if ('ok' in sorted) return sorted;
+  const { create, replay, systemCount } = sorted;
   const [createFirst, createSecond] = create;
   if (createFirst === undefined || createSecond === undefined || create.length !== 2) {
-    return { ok: false, code: 'creator' };
+    return refuse('creator');
   }
   // `kept` is in log order, so group.created comes first; the creator member comes second.
   const ordered: [ClientEvent, ClientEvent] =
@@ -185,17 +220,17 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
 
   // Dry run: the same fold that the server and the app use. No write happens here.
   const view = applyPending(emptyState(file.group.id), [...ordered, ...replay]);
-  if (view.failed.length > 0) return { ok: false, code: 'replay' };
+  if (view.failed.length > 0) return refuse('replay');
   const state = view.state;
   // The group data at the top of the file is the data at the end of the log (`group.updated`).
   if (
     state.group?.data.name !== file.group.name ||
     state.group.data.time_zone !== file.group.time_zone
   ) {
-    return { ok: false, code: 'invalid' };
+    return refuse('invalid');
   }
   const balances = computeBalances(state);
-  if (!sameBalances(balances, file.balances)) return { ok: false, code: 'balances' };
+  if (!sameBalances(balances, file.balances)) return refuse('balances');
 
   return {
     ok: true,
