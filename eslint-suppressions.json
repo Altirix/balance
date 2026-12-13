@@ -491,10 +491,5 @@
     "vitest/no-disabled-tests": {
       "count": 1
     }
-  },
-  "tools/docs/src/cli.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
   }
 }

@@ -102,6 +102,60 @@ function describeIssue(file: string, issue: TextIssue): string {
   return `${tag} ${issue.kind} ${file}:${issue.line}: ${issue.message}`;
 }
 
+interface Doc {
+  file: string;
+  display: string;
+  text: string;
+}
+
+function mermaidJobs(docs: readonly Doc[]): MermaidJob[] {
+  const jobs: MermaidJob[] = [];
+  for (const doc of docs) {
+    for (const block of extractMermaidBlocks(doc.text)) {
+      const firstLine = block.source.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
+      jobs.push({
+        file: doc.display,
+        line: block.startLine,
+        index: block.index,
+        firstLine,
+        source: block.source,
+      });
+    }
+  }
+  return jobs;
+}
+
+/** Prints each block that failed to render; returns how many failed. */
+function reportMermaid(jobs: readonly MermaidJob[], renders: readonly RenderResult[]): number {
+  let failures = 0;
+  for (let i = 0; i < jobs.length; i++) {
+    const job = jobs[i];
+    const result = renders[i];
+    if (!job || !result || result.ok) continue;
+    failures++;
+    console.log(
+      `FAIL mermaid ${job.file}:${job.line} block ${job.index} (${job.firstLine}): ${result.error ?? 'render failed'}`,
+    );
+  }
+  return failures;
+}
+
+/** Prints the text and release wording issues of one document; returns their counts. */
+function reportText(
+  doc: Doc,
+  config: LintConfig,
+): { emDashes: number; warnings: number; wording: number } {
+  const { errors, warnings: warned } = checkText(doc.text, config.maxSentenceWords);
+  for (const issue of [...errors, ...warned]) {
+    console.log(describeIssue(doc.display, issue));
+  }
+  const wordingIssues = checkReleaseWording(doc.text, doc.display, config.releaseWording);
+  for (const issue of wordingIssues) {
+    console.log(`FAIL ${issue.kind} ${doc.display}:${issue.line}: ${issue.message}`);
+  }
+  return { emDashes: errors.length, warnings: warned.length, wording: wordingIssues.length };
+}
+
 async function main(argv: string[]): Promise<number> {
   const noMermaid = argv.includes('--no-mermaid');
   // pnpm forwards a literal "--" separator to the script; it is not a path.
@@ -116,21 +170,7 @@ async function main(argv: string[]): Promise<number> {
     files.map(async (file) => ({ file, display: displayPath(file), text: await readFile(file, 'utf8') })),
   );
 
-  const jobs: MermaidJob[] = [];
-  if (!noMermaid) {
-    for (const doc of docs) {
-      for (const block of extractMermaidBlocks(doc.text)) {
-        const firstLine = block.source.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
-        jobs.push({
-          file: doc.display,
-          line: block.startLine,
-          index: block.index,
-          firstLine,
-          source: block.source,
-        });
-      }
-    }
-  }
+  const jobs = noMermaid ? [] : mermaidJobs(docs);
 
   const renderOptions = {
     mmdcPath: config.mmdcPath,
@@ -141,34 +181,15 @@ async function main(argv: string[]): Promise<number> {
     renderMermaid(job.source, renderOptions),
   );
 
-  let mermaidFailures = 0;
+  const mermaidFailures = reportMermaid(jobs, renders);
   let emDashes = 0;
   let warnings = 0;
   let wording = 0;
-
-  for (let i = 0; i < jobs.length; i++) {
-    const job = jobs[i];
-    const result = renders[i];
-    if (!job || !result || result.ok) continue;
-    mermaidFailures++;
-    console.log(
-      `FAIL mermaid ${job.file}:${job.line} block ${job.index} (${job.firstLine}): ${result.error ?? 'render failed'}`,
-    );
-  }
-
   for (const doc of docs) {
-    const { errors, warnings: warned } = checkText(doc.text, config.maxSentenceWords);
-    for (const issue of [...errors, ...warned]) {
-      console.log(describeIssue(doc.display, issue));
-    }
-    emDashes += errors.length;
-    warnings += warned.length;
-
-    const wordingIssues = checkReleaseWording(doc.text, doc.display, config.releaseWording);
-    for (const issue of wordingIssues) {
-      console.log(`FAIL ${issue.kind} ${doc.display}:${issue.line}: ${issue.message}`);
-    }
-    wording += wordingIssues.length;
+    const counts = reportText(doc, config);
+    emDashes += counts.emDashes;
+    warnings += counts.warnings;
+    wording += counts.wording;
   }
 
   const failures = mermaidFailures + emDashes + wording;
