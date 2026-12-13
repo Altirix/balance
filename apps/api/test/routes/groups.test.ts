@@ -333,6 +333,8 @@ describe('GET /v1/groups/:id and group auth', () => {
       pin_set: false,
       deletion_planned_on: null,
       demo: null,
+      member_links: [],
+      acting_member_id: null,
     });
   });
 

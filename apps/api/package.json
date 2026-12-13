@@ -22,6 +22,7 @@
     "@balance/core": "workspace:*",
     "@balance/schema": "workspace:*",
     "@hono/node-server": "^2.1.11",
+    "@simplewebauthn/server": "14.2.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.0",
     "pg": "^8.23.1",

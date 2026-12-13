@@ -8,3 +8,4 @@ export * from './fx-rates';
 export * from './attachment-objects';
 export * from './deleted-groups';
 export * from './demo-group';
+export * from './accounts';

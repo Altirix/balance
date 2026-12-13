@@ -1,0 +1,412 @@
+import { randomInt } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import {
+  AccountResponse,
+  ClientEvent,
+  GroupResponse,
+  InstanceResponse,
+  newId,
+  PasskeyOptionsResponse,
+  RECOVERY_CODE_ALPHABET,
+  RECOVERY_CODE_LENGTH,
+} from '@balance/schema';
+import type { Hono } from 'hono';
+import { newGroupToken } from '../../src/auth/token';
+import { accountPasskeys, accountSessions, memberLinks } from '../../src/db/schema/index';
+import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';
+import { createGroup, makeApp, socket, type Group } from '../security/helpers';
+import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
+import { FakePasskey } from './fake-passkey';
+
+const IP = '198.51.100.7';
+const ORIGIN = 'https://balance.example.org';
+const RP_ID = 'balance.example.org';
+
+let t: TestDb;
+let app: Hono;
+let clock: number;
+
+beforeEach(async () => {
+  t = await openTestDb();
+  clock = Date.parse('2026-12-13T10:00:00Z');
+  app = makeApp(t, PERMISSIVE_TEST_LIMITS, {
+    passkey: { origin: ORIGIN, rpId: RP_ID },
+    now: () => clock,
+  });
+});
+
+afterEach(async () => {
+  if (!t.client.closed) await t.client.close();
+});
+
+function recoveryCode(): string {
+  return Array.from(
+    { length: RECOVERY_CODE_LENGTH },
+    () => RECOVERY_CODE_ALPHABET[randomInt(RECOVERY_CODE_ALPHABET.length)],
+  ).join('');
+}
+
+function post(path: string, body: unknown, headers: Record<string, string> = {}) {
+  return app.request(
+    `/v1${path}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    },
+    socket(IP),
+  );
+}
+
+function get(path: string, headers: Record<string, string> = {}) {
+  return app.request(`/v1${path}`, { headers }, socket(IP));
+}
+
+const sessionHeader = (session: string) => ({ 'x-account-session': session });
+
+async function options(path: string, headers: Record<string, string> = {}, body: unknown = {}) {
+  const res = await post(path, body, headers);
+  expect(res.status).toBe(200);
+  return PasskeyOptionsResponse.parse(await res.json());
+}
+
+/** A signed-in account: its passkey, session, and recovery code. */
+interface Signed {
+  passkey: FakePasskey;
+  session: string;
+  recovery: string;
+  accountId: string;
+}
+
+async function createAccount(): Promise<Signed> {
+  const passkey = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
+  const opts = await options('/accounts/options/create', {}, { name: 'Ana' });
+  const session = newGroupToken();
+  const recovery = recoveryCode();
+  const res = await post('/accounts', {
+    challenge_id: opts.challenge_id,
+    answer: passkey.register(opts.options),
+    label: 'Phone',
+    session,
+    recovery_code: recovery,
+  });
+  expect(res.status).toBe(200);
+  const body = AccountResponse.parse(await res.json());
+  return { passkey, session, recovery, accountId: body.account_id };
+}
+
+describe('accounts with passkeys (D51)', () => {
+  it('says so in the instance settings, and is off without a passkey origin', async () => {
+    const info = InstanceResponse.parse(await (await get('/instance')).json());
+    expect(info.accounts).toBe(true);
+    const off = makeApp(t, PERMISSIVE_TEST_LIMITS);
+    const res = await off.request('/v1/instance', {}, socket(IP));
+    expect(InstanceResponse.parse(await res.json()).accounts).toBe(false);
+    const create = await off.request(
+      '/v1/accounts/options/create',
+      { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } },
+      socket(IP),
+    );
+    expect(create.status).toBe(404);
+  });
+
+  it('creates an account with a passkey, and the session opens it', async () => {
+    const a = await createAccount();
+    const me = await get('/accounts/me', sessionHeader(a.session));
+    expect(me.status).toBe(200);
+    const body = AccountResponse.parse(await me.json());
+    expect(body.passkeys).toEqual([
+      {
+        id: expect.any(Number),
+        label: 'Phone',
+        created_on: '2026-12-13',
+        last_used_on: '2026-12-13',
+      },
+    ]);
+    expect(body.sessions).toBe(1);
+    // Nothing secret is stored in clear.
+    const [row] = await t.db.select().from(accountSessions);
+    expect(Buffer.from(row?.sessionHash ?? []).toString()).not.toContain(a.session);
+  });
+
+  it('refuses a registration from another origin, a used challenge, and no user verification', async () => {
+    const passkey = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
+    const opts = await options('/accounts/options/create');
+    const body = (answer: unknown) => ({
+      challenge_id: opts.challenge_id,
+      answer,
+      label: 'Phone',
+      session: newGroupToken(),
+      recovery_code: recoveryCode(),
+    });
+    const wrong = await post(
+      '/accounts',
+      body(passkey.register(opts.options, 'https://evil.example')),
+    );
+    expect(wrong.status).toBe(403);
+    // The challenge was used by the refused answer: a good answer to it is refused too.
+    const again = await post('/accounts', body(passkey.register(opts.options)));
+    expect(again.status).toBe(403);
+    const opts2 = await options('/accounts/options/create');
+    passkey.verified = false;
+    const noUv = await post('/accounts', {
+      ...body(passkey.register(opts2.options)),
+      challenge_id: opts2.challenge_id,
+    });
+    expect(noUv.status).toBe(403);
+  });
+
+  it('refuses a challenge that ran out', async () => {
+    const passkey = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
+    const opts = await options('/accounts/options/create');
+    clock += 301_000;
+    const res = await post('/accounts', {
+      challenge_id: opts.challenge_id,
+      answer: passkey.register(opts.options),
+      label: 'Phone',
+      session: newGroupToken(),
+      recovery_code: recoveryCode(),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('signs a new device in with the passkey and keeps the counter', async () => {
+    const a = await createAccount();
+    const opts = await options('/accounts/options/sign-in');
+    const session = newGroupToken();
+    const res = await post('/accounts/sign-in', {
+      challenge_id: opts.challenge_id,
+      answer: a.passkey.signIn(opts.options),
+      session,
+    });
+    expect(res.status).toBe(200);
+    expect(AccountResponse.parse(await res.json()).sessions).toBe(2);
+    const [stored] = await t.db.select().from(accountPasskeys);
+    expect(stored?.counter).toBe(1);
+    // A replayed answer: the challenge is gone.
+    const replay = await post('/accounts/sign-in', {
+      challenge_id: opts.challenge_id,
+      answer: a.passkey.signIn(opts.options),
+      session: newGroupToken(),
+    });
+    expect(replay.status).toBe(403);
+  });
+
+  it('refuses a passkey that the server does not know, and a bad signature', async () => {
+    await createAccount();
+    const stranger = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
+    const opts = await options('/accounts/options/sign-in');
+    const res = await post('/accounts/sign-in', {
+      challenge_id: opts.challenge_id,
+      answer: stranger.signIn(opts.options),
+      session: newGroupToken(),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('recovers with the code: other sessions end and the code is replaced', async () => {
+    const a = await createAccount();
+    const next = recoveryCode();
+    const session = newGroupToken();
+    const res = await post('/accounts/recover', {
+      recovery_code: a.recovery,
+      new_recovery_code: next,
+      session,
+    });
+    expect(res.status).toBe(200);
+    expect((await get('/accounts/me', sessionHeader(a.session))).status).toBe(401);
+    expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
+    const old = await post('/accounts/recover', {
+      recovery_code: a.recovery,
+      new_recovery_code: recoveryCode(),
+      session: newGroupToken(),
+    });
+    expect(old.status).toBe(403);
+  });
+
+  it('adds a device with a one-use pairing code that runs out', async () => {
+    const a = await createAccount();
+    const code = newGroupToken();
+    expect((await post('/accounts/me/pair', { code }, sessionHeader(a.session))).status).toBe(200);
+    const session = newGroupToken();
+    expect((await post('/accounts/pair', { code, session })).status).toBe(200);
+    expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
+    // One use only.
+    expect((await post('/accounts/pair', { code, session: newGroupToken() })).status).toBe(403);
+    const late = newGroupToken();
+    await post('/accounts/me/pair', { code: late }, sessionHeader(a.session));
+    clock += 301_000;
+    expect((await post('/accounts/pair', { code: late, session: newGroupToken() })).status).toBe(
+      403,
+    );
+  });
+
+  it('adds a second passkey, and never removes the last one', async () => {
+    const a = await createAccount();
+    const opts = await options('/accounts/me/options/passkey', sessionHeader(a.session));
+    const laptop = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
+    const added = await post(
+      '/accounts/me/passkeys',
+      { challenge_id: opts.challenge_id, answer: laptop.register(opts.options), label: 'Laptop' },
+      sessionHeader(a.session),
+    );
+    expect(added.status).toBe(200);
+    const { passkeys } = AccountResponse.parse(await added.json());
+    expect(passkeys.map((p) => p.label)).toEqual(['Phone', 'Laptop']);
+    const first = passkeys[0]?.id ?? 0;
+    const second = passkeys[1]?.id ?? 0;
+    const head = sessionHeader(a.session);
+    expect((await post(`/accounts/me/passkeys/${first}/remove`, {}, head)).status).toBe(200);
+    expect((await post(`/accounts/me/passkeys/${second}/remove`, {}, head)).status).toBe(409);
+  });
+
+  it('signs out one device', async () => {
+    const a = await createAccount();
+    expect((await post('/accounts/me/sign-out', {}, sessionHeader(a.session))).status).toBe(200);
+    expect((await get('/accounts/me', sessionHeader(a.session))).status).toBe(401);
+  });
+});
+
+/** Headers of a group call, with an account session when given. */
+function groupHeaders(g: Group, session?: string): Record<string, string> {
+  return {
+    'content-type': 'application/json',
+    authorization: `Bearer ${g.token}`,
+    ...(session === undefined ? {} : sessionHeader(session)),
+  };
+}
+
+function pushAs(g: Group, events: ClientEvent[], session?: string) {
+  return app.request(
+    `/v1/groups/${g.id}/events`,
+    { method: 'POST', headers: groupHeaders(g, session), body: JSON.stringify({ events }) },
+    socket(IP),
+  );
+}
+
+function link(g: Group, memberId: string, session?: string, action = 'link') {
+  return app.request(
+    `/v1/groups/${g.id}/members/${memberId}/${action}`,
+    { method: 'POST', headers: groupHeaders(g, session), body: '{}' },
+    socket(IP),
+  );
+}
+
+/** `member.updated` of `memberId`, written by `author`, with these payment handles. */
+function memberUpdated(
+  g: Group,
+  memberId: string,
+  author: string,
+  baseVersion: number,
+  handle: string,
+): ClientEvent {
+  return ClientEvent.parse({
+    id: newId(),
+    group_id: g.id,
+    entity_id: memberId,
+    base_version: baseVersion,
+    author_kind: 'member',
+    author_member_id: author,
+    device_id: DEVICE,
+    batch_id: null,
+    client_ts: '2026-12-13T10:00:00.000Z',
+    schema_version: 1,
+    type: 'member.updated',
+    entity_type: 'member',
+    payload: { name: 'Ana', payment_handles: [{ provider: 'revolut', value: handle }] },
+  });
+}
+
+describe('member links lock a member (D51)', () => {
+  let g: Group;
+  let ana: Signed;
+  const bob = newId();
+
+  beforeEach(async () => {
+    g = await createGroup(app);
+    expect((await pushAs(g, [memberAdded(g.id, 'Bob', bob)])).status).toBe(200);
+    ana = await createAccount();
+  });
+
+  it('links a member and shows the link to every link holder', async () => {
+    const res = await link(g, CREATOR, ana.session);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      member_links: [{ member_id: CREATOR, linked_on: '2026-12-13' }],
+      acting_member_id: CREATOR,
+    });
+    const info = await app.request(`/v1/groups/${g.id}`, { headers: groupHeaders(g) }, socket(IP));
+    const body = GroupResponse.parse(await info.json());
+    expect(body.member_links).toEqual([{ member_id: CREATOR, linked_on: '2026-12-13' }]);
+    expect(body.acting_member_id).toBeNull();
+  });
+
+  it('needs a session, a member of the group, and a free member', async () => {
+    expect((await link(g, CREATOR)).status).toBe(401);
+    expect((await link(g, newId(), ana.session)).status).toBe(404);
+    expect((await link(g, CREATOR, ana.session)).status).toBe(200);
+    const mallory = await createAccount();
+    expect((await link(g, CREATOR, mallory.session)).status).toBe(409);
+    // One member for each account in a group.
+    expect((await link(g, bob, ana.session)).status).toBe(409);
+  });
+
+  it('refuses a change of a linked member from anyone else', async () => {
+    await link(g, CREATOR, ana.session);
+    // Bob, with no account, sets Ana's handle to his own.
+    const res = await pushAs(g, [memberUpdated(g, CREATOR, bob, 1, 'bob')]);
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { results: { code: string }[] };
+    expect(body.results[0]?.code).toBe('MEMBER_LOCKED');
+    // Another account does not help.
+    const mallory = await createAccount();
+    const again = await pushAs(g, [memberUpdated(g, CREATOR, bob, 1, 'bob')], mallory.session);
+    expect(again.status).toBe(422);
+  });
+
+  it('asks for the account when a push writes as a linked member', async () => {
+    await link(g, CREATOR, ana.session);
+    const forged = await pushAs(g, [memberUpdated(g, CREATOR, CREATOR, 1, 'mallory')]);
+    expect(forged.status).toBe(403);
+    expect(await forged.json()).toMatchObject({ error: { code: 'account_required' } });
+    const mine = await pushAs(g, [memberUpdated(g, CREATOR, CREATOR, 1, 'ana')], ana.session);
+    expect(mine.status).toBe(200);
+  });
+
+  it('refuses a rollback of a linked member from anyone else', async () => {
+    const first = memberUpdated(g, CREATOR, bob, 1, 'bob');
+    expect((await pushAs(g, [first])).status).toBe(200);
+    await link(g, CREATOR, ana.session);
+    expect(
+      (await pushAs(g, [memberUpdated(g, CREATOR, CREATOR, 2, 'ana')], ana.session)).status,
+    ).toBe(200);
+    const rollback = ClientEvent.parse({
+      ...first,
+      id: newId(),
+      base_version: 3,
+      type: 'entity.rolled_back',
+      entity_type: 'member',
+      payload: { target_event_id: first.id },
+    });
+    const res = await pushAs(g, [rollback]);
+    expect(res.status).toBe(422);
+  });
+
+  it('lets other members write as themselves, and unlinks only from the owner', async () => {
+    await link(g, CREATOR, ana.session);
+    expect((await pushAs(g, [memberUpdated(g, bob, bob, 1, 'bob')])).status).toBe(200);
+    const mallory = await createAccount();
+    expect((await link(g, CREATOR, mallory.session, 'unlink')).status).toBe(404);
+    expect((await link(g, CREATOR, ana.session, 'unlink')).status).toBe(200);
+    expect(await t.db.select().from(memberLinks)).toEqual([]);
+  });
+
+  it('unlinks every member when the account is deleted', async () => {
+    await link(g, CREATOR, ana.session);
+    const res = await post('/accounts/me/delete', {}, sessionHeader(ana.session));
+    expect(res.status).toBe(200);
+    expect(await t.db.select().from(memberLinks).where(eq(memberLinks.groupId, g.id))).toEqual([]);
+    expect((await pushAs(g, [memberUpdated(g, CREATOR, bob, 1, 'bob')])).status).toBe(200);
+  });
+});

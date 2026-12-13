@@ -12,6 +12,7 @@
   "dependencies": {
     "@balance/core": "workspace:*",
     "@balance/schema": "workspace:*",
+    "@simplewebauthn/browser": "14.2.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "onnxruntime-web": "1.31.1",

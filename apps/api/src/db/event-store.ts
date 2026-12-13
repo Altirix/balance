@@ -34,6 +34,12 @@ import {
   missingAttachmentEvents,
   ownerPhotoLimitReached,
 } from '../attachments/presence';
+import {
+  AccountRequiredError,
+  MEMBER_LOCKED_REASON,
+  memberLockProblem,
+  readMemberLocks,
+} from '../accounts/member-lock';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import type { TakeResult } from '../security/rate-limit';
@@ -91,7 +97,14 @@ export interface AppendResult {
  * | `client` | a push or a group create | the token hash and, when the group has a PIN, the grant are checked again |
  * | `server` | the recurring worker, store tests | no client credential to check |
  */
-export type AppendCaller = { kind: 'client'; credentials: RequestCredentials } | { kind: 'server' };
+export type AppendCaller =
+  | {
+      kind: 'client';
+      credentials: RequestCredentials;
+      /** SHA-256 of the account session of the request (D51), for the member lock checks. */
+      accountSessionHash?: Uint8Array | null;
+    }
+  | { kind: 'server' };
 
 /** The caller of server work: the recurring worker (D18). */
 export const SERVER_CALLER = Object.freeze({ kind: 'server' } as const);
@@ -483,6 +496,12 @@ export async function appendInTransaction(
   if (options.caller.kind === 'client') {
     await assertCredentials(tx, groupId, group, options.caller.credentials);
   }
+  // Linked members are locked (D51). Read under the row lock, so a link or an unlink that
+  // commits meanwhile is seen. The worker writes as "system" and is not checked.
+  const memberLocks =
+    options.caller.kind === 'client'
+      ? await readMemberLocks(tx, groupId, options.caller.accountSessionHash ?? null)
+      : null;
 
   const ids = [...new Set(clientEvents.map((e) => e.id))];
   const known = new Map<string, EventRow>();
@@ -581,6 +600,15 @@ export async function appendInTransaction(
     if (problem !== null) {
       failed = true;
       results.push(problem);
+      continue;
+    }
+    const lock = memberLocks === null ? null : memberLockProblem(memberLocks, e);
+    // Writing as a locked member needs its account: the whole push waits for a sign-in, and
+    // nothing is rejected (D51).
+    if (lock === 'account') throw new AccountRequiredError();
+    if (lock === 'member') {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'MEMBER_LOCKED', MEMBER_LOCKED_REASON));
       continue;
     }
     if (missingFiles.has(e.id)) {

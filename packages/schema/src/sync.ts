@@ -68,6 +68,7 @@ export const PUSH_ERROR_CODES = [
   'RATE_MISMATCH',
   'RATE_UNAVAILABLE',
   'DEMO_REFUSED',
+  'MEMBER_LOCKED',
 ] as const;
 /** Push error code schema. */
 export const PushErrorCode = z.enum(PUSH_ERROR_CODES);

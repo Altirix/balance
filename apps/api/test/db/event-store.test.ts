@@ -74,6 +74,10 @@ describe('migrations', () => {
       `select table_name from information_schema.tables where table_schema = 'public' order by 1`,
     );
     expect(tables.rows.map((r) => r.table_name)).toEqual([
+      'account_challenges',
+      'account_passkeys',
+      'account_sessions',
+      'accounts',
       'attachment_objects',
       'deleted_groups',
       'demo_group',
@@ -81,6 +85,7 @@ describe('migrations', () => {
       'events',
       'fx_rates',
       'groups',
+      'member_links',
       'pin_grants',
       'recurring_bills',
       'recurring_occurrences',

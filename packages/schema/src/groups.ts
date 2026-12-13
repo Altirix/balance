@@ -2,14 +2,15 @@ import { z } from 'zod';
 import { ClientEnvelope, checkEnvelope } from './envelope';
 import { groupEventBodies } from './events/group';
 import { memberEventBodies } from './events/member';
-import { DeviceId, GroupId, SYSTEM_DEVICE_ID } from './ids';
+import { DeviceId, GroupId, MemberId, SYSTEM_DEVICE_ID } from './ids';
 import {
   MAX_GROUP_NAME_LENGTH,
   MAX_INITIAL_MEMBERS,
+  MAX_MEMBERS_PER_GROUP,
   MAX_PIN_LENGTH,
   MIN_PIN_LENGTH,
 } from './limits';
-import { CurrencyCode, TimeZone } from './primitives';
+import { CurrencyCode, IsoDate, TimeZone } from './primitives';
 import { DeletionPlannedOn } from './group-delete';
 import { DemoInfo } from './demo';
 import { PushResult } from './sync';
@@ -115,6 +116,15 @@ export const CreateGroupResponse = z.strictObject({
 /** Create group response type. */
 export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
 
+/** One linked member, as every link holder sees it. No account ID. */
+export const MemberLinkInfo = z.strictObject({
+  member_id: MemberId,
+  /** UTC date the member was linked to an account. */
+  linked_on: IsoDate,
+});
+/** Member link info type. */
+export type MemberLinkInfo = z.infer<typeof MemberLinkInfo>;
+
 /** Response body of `GET /v1/groups/{id}`: group metadata. */
 export const GroupResponse = z.strictObject({
   id: GroupId,
@@ -134,6 +144,13 @@ export const GroupResponse = z.strictObject({
    * older server still parses.
    */
   demo: DemoInfo.nullable().optional(),
+  /** Members linked to an account (D51). Optional, so an older server still parses. */
+  member_links: z.array(MemberLinkInfo).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
+  /**
+   * The member that the account of the request is linked to (D51), else null. Optional, so an
+   * older server still parses.
+   */
+  acting_member_id: MemberId.nullable().optional(),
 });
 /** Group metadata response type. */
 export type GroupResponse = z.infer<typeof GroupResponse>;
@@ -254,6 +271,11 @@ export const InstanceResponse = z.strictObject({
    * older server still parses; absent means no demo.
    */
   demo: z.boolean().optional(),
+  /**
+   * True when the server offers passkey accounts (D51, `PASSKEY_ORIGIN`). Optional, so an older
+   * server still parses; absent means no accounts.
+   */
+  accounts: z.boolean().optional(),
 });
 /** Instance response type. */
 export type InstanceResponse = z.infer<typeof InstanceResponse>;
