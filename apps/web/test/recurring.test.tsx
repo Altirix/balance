@@ -240,10 +240,10 @@ describe('recurring bill form', () => {
     await fillBasics();
     await userEvent.click(screen.getByRole('button', { name: f.splitEditLabel }));
     const tabs = await screen.findAllByRole('tab');
-    expect(tabs.map((x) => x.textContent)).toEqual(['Equal', 'Exact', 'Percent', 'Weight']);
+    expect(tabs.map((x) => x.textContent)).toEqual(['Equal', 'Shares', 'Exact']);
   });
 
-  it('saves a percent split and drops Exact when pro-rata is on', async () => {
+  it('saves a Shares split and drops Exact when pro-rata is on', async () => {
     await seedFlat();
     renderAt('/more/recurring/new');
     await fillBasics();
@@ -251,23 +251,22 @@ describe('recurring bill form', () => {
     await userEvent.click(screen.getByRole('button', { name: f.splitEditLabel }));
     expect((await screen.findAllByRole('tab')).map((x) => x.textContent)).toEqual([
       'Equal',
-      'Percent',
-      'Weight',
+      'Shares',
     ]);
-    await userEvent.click(screen.getByRole('tab', { name: 'Percent' }));
-    const ana = screen.getByLabelText(en.expenses.split.percentLabel('Ana'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Shares' }));
+    const ana = screen.getByLabelText(en.expenses.split.weightLabel('Ana'));
     await userEvent.clear(ana);
     await userEvent.type(ana, '50');
-    await userEvent.clear(screen.getByLabelText(en.expenses.split.percentLabel('Ben')));
-    await userEvent.type(screen.getByLabelText(en.expenses.split.percentLabel('Ben')), '30');
-    await userEvent.clear(screen.getByLabelText(en.expenses.split.percentLabel('Chloe')));
-    await userEvent.type(screen.getByLabelText(en.expenses.split.percentLabel('Chloe')), '20');
+    await userEvent.clear(screen.getByLabelText(en.expenses.split.weightLabel('Ben')));
+    await userEvent.type(screen.getByLabelText(en.expenses.split.weightLabel('Ben')), '30');
+    await userEvent.clear(screen.getByLabelText(en.expenses.split.weightLabel('Chloe')));
+    await userEvent.type(screen.getByLabelText(en.expenses.split.weightLabel('Chloe')), '20');
     await userEvent.click(screen.getByRole('button', { name: en.expenses.split.apply }));
     await userEvent.click(screen.getByRole('button', { name: f.save }));
     expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
     const [event] = await outboxEvents();
     expect(event).toMatchObject({
-      payload: { pro_rata: true, split: { method: 'percent' } },
+      payload: { pro_rata: true, split: { method: 'weight' } },
     });
   });
 

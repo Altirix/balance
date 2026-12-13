@@ -171,8 +171,8 @@ export interface ExpenseInput {
   amount: string;
   /** Member name in the "Paid by" list. Leave out to keep the default (this device's member). */
   paidBy?: string;
-  /** Percent split by member name. Leave out for the default equal split. */
-  percent?: Record<string, string>;
+  /** Shares split by member name (D50). Leave out for the default equal split. */
+  shares?: Record<string, string>;
 }
 
 /** Taps the add button of the current screen (empty states say "Add the first expense"). */
@@ -191,17 +191,62 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
   await page.getByLabel('Description').fill(input.title);
   if (input.paidBy !== undefined)
     await page.getByLabel('Paid by').selectOption({ label: input.paidBy });
-  if (input.percent !== undefined) {
+  if (input.shares !== undefined) {
     await page.getByRole('button', { name: 'Edit split' }).click();
-    await page.getByRole('tab', { name: 'Percent' }).click();
-    for (const [member, value] of Object.entries(input.percent)) {
-      await page.getByLabel(`${member}: percent`).fill(value);
+    await page.getByRole('tab', { name: 'Shares' }).click();
+    for (const [member, value] of Object.entries(input.shares)) {
+      await page.getByLabel(`${member}: shares`).fill(value);
     }
     await page.getByRole('button', { name: 'Apply split' }).click();
   }
   await page.getByRole('button', { name: 'Save expense' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(expenseRow(page, input.title)).toBeVisible();
+}
+
+/** One receipt line typed by hand: a name and a price such as "12.00". */
+export interface HandLine {
+  name: string;
+  price: string;
+}
+
+/**
+ * Saves an itemised receipt the way a person types one in (D50): Add expense, Scan receipt, Enter
+ * the items by hand. Ends on the Assign items screen, with no line assigned yet.
+ */
+export async function enterReceiptByHand(
+  page: Page,
+  title: string,
+  paidBy: string,
+  lines: readonly HandLine[],
+): Promise<void> {
+  await openTab(page, 'Expenses');
+  await clickAddExpense(page);
+  await page.getByRole('link', { name: 'Scan receipt' }).click();
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
+  for (const [i, line] of lines.entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Add line' }).click();
+    await page.getByLabel('Item name', { exact: true }).last().fill(line.name);
+    await page.getByLabel('Price', { exact: true }).last().fill(line.price);
+  }
+  await page.getByLabel('Description').fill(title);
+  await page.getByLabel('Paid by').selectOption({ label: paidBy });
+  await page.getByRole('button', { name: 'Save and choose who had what' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
+}
+
+/** Opens a saved expense in the editor and opens its split editor, from Assign items or a tab. */
+export async function openSplitOf(page: Page, title: string): Promise<void> {
+  const back = page.getByRole('link', { name: 'Back to expense' });
+  if (await back.isVisible()) {
+    await back.click();
+  } else {
+    await openTab(page, 'Expenses');
+    await expenseRow(page, title).click();
+  }
+  await page.getByRole('link', { name: 'Edit expense' }).click();
+  await page.getByRole('button', { name: 'Edit split' }).click();
 }
 
 /** The link of one expense in the Expenses list (name: "Title, amount, date"). */

@@ -1,10 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router-dom';
 import { newId, type ServiceSplit } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/expense-draft';
 import {
   chooseServiceMode,
@@ -20,6 +17,7 @@ import {
 } from '../src/features/expenses/split-draft';
 import { serviceRow } from '../src/features/receipt-assign/extras';
 import { en } from '../src/i18n/en';
+import { openEmptyItemEditor } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
@@ -160,13 +158,9 @@ describe('editing a saved receipt', () => {
 
 describe('the service split control in the item editor', () => {
   it('shows with a service charge, moves the amounts each member owes, and saves the choice', async () => {
-    const g = await seedWithDan();
-    const router = createMemoryRouter(routes, { initialEntries: ['/group/add'] });
-    render(<App router={router} />);
+    // Item is offered only for a saved receipt (D50): edit one, with its line removed.
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText(e.form.description), 'Takeaway');
-    await user.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    await user.click(screen.getByRole('tab', { name: e.methods.item }));
+    const g = await openEmptyItemEditor(user);
     for (const [name, price] of [
       ['Pizza', '30.00'],
       ['Salad', '10.00'],
@@ -215,9 +209,9 @@ describe('the service split control in the item editor', () => {
 
     await user.click(screen.getByRole('button', { name: e.split.apply }));
     await user.click(await screen.findByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
-    const [event] = await outboxEvents();
-    if (event?.type !== 'expense.created' || event.payload.split.method !== 'item') {
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const event = (await outboxEvents())[1];
+    if (event?.type !== 'expense.updated' || event.payload.split.method !== 'item') {
       throw new Error('item expense expected');
     }
     expect(event.payload.split.inputs.service_split).toEqual({

@@ -10,7 +10,7 @@ This document follows [00-decisions.md](00-decisions.md). Feature IDs, decision 
 |---|---|---|---|
 | Housemates | 4 people in a flat. Rent and bills repeat each month. People move in and out. | Bills post by themselves. Fair shares when the roster changes. Clear monthly view. | F05, F06, F07, F02, F15 |
 | Travel group | 6 friends on a trip. Many currencies. Weak signal. | Fast entry offline. Foreign currency. Split a restaurant receipt by item. | F10, F04, F03 (item), F14, F09 |
-| Couple | 2 people. Shared costs with uneven shares. | Zero setup. Percent or weight splits. Partial payments. Privacy. | F03, F07, F12, F16, F13 |
+| Couple | 2 people. Shared costs with uneven shares. | Zero setup. Uneven shares, such as 60/40. Partial payments. Privacy. | F03, F07, F12, F16, F13 |
 
 ## 2. Screen map
 
@@ -140,29 +140,28 @@ flowchart TD
   E -->|"Edit"| F["Split editor"]
   F --> G{"Method tab"}
   G --> G1["Equal"]
-  G --> G2["Exact"]
-  G --> G3["Percent"]
-  G --> G4["Weight"]
-  G --> G5["Item"]
+  G --> G2["Shares"]
+  G --> G3["Exact"]
+  G --> G5["Item, only for a saved receipt"]
   G1 --> H{"Total matches?"}
   G2 --> H
   G3 --> H
-  G4 --> H
   G5 --> I["Item assignment"]
   I --> H
   H -->|"Yes"| J["Apply split, Save expense"]
   H -->|"No"| F
 ```
 
-Each method has one input and one check. Rounding uses the largest remainder method (D10).
+The editor offers three methods: Equal, Shares, and Exact (D50). Each has one input and one check. Rounding uses the largest remainder method (D10).
 
 | Method | Member input | Check |
 |---|---|---|
 | Equal | Tick or untick members | At least one member ticked |
+| Shares | A number for each member (for example 2 nights, 3 nights, or 60 and 40) | At least one share above 0 |
 | Exact | Amount for each member | Amounts sum to the total |
-| Percent | Percent for each member | Percents sum to 100 |
-| Weight | Weight for each member (for example 2 nights, 3 nights) | At least one weight above 0 |
 | Item | Tap members on each item | Every item has a member |
+
+Shares is the weight method. A saved percent split, from an import or an older version, opens on Shares. Its percents become the numbers ("50", "33.33"). It saves as percent again, with the same shares, unless a number or a member changes. Item splits come from a receipt: Scan receipt, or "Enter the items by hand" on the scan screen. A saved item split opens on an Item tab that shows only for it. Presets save Shares only. Recurring bills offer Equal, Shares, and Exact.
 
 ![Add expense wireframe](img/wf-add-expense.svg)
 
@@ -197,10 +196,10 @@ Refund (D39, 04 Algorithms 2.7). Money came back for a saved expense: a return, 
 | # | Element | Purpose |
 |---|---|---|
 | 1 | Total and payer | Context for the split. |
-| 2 | Method tabs | Equal, Exact, Percent, Weight, Item. |
-| 3 | Percent field | Input for the active method. |
+| 2 | Method tabs | Equal, Shares, Exact (D50). A saved receipt adds Item. The wireframe still shows the older five tabs. |
+| 3 | Share field | Input for the active method. |
 | 4 | Computed share | Shows the share in GBP. |
-| 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over; the same with percents). Blocks Apply until the total is right. |
+| 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over). Blocks Apply until the total is right. |
 | 6 | Save as preset | Stores this split as a preset. |
 | 7 | Active members note | Only members active on the date show (D15). |
 | 8 | Apply split | Returns to the expense form. |

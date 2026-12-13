@@ -155,9 +155,9 @@ flowchart TD
 |---|---|
 | Goal | Make fair shares for any kind of cost. |
 | User story | As a member, I pick a split method. The app computes each share. |
-| In scope | Split methods: equal, exact, percent, weight, item. Manual item entry. Rounding. |
+| In scope | Split methods: equal, exact, percent, weight, item. The editor offers Equal, Shares (weight), and Exact; percent and item stay in the data model (D50). Manual item entry on the receipt screen. Rounding. |
 | Out of scope (v1) | Photo item extraction (see F14). Tax rules by country. |
-| Decisions | D09, D10, D17 |
+| Decisions | D09, D10, D17, D50 |
 | Depends on | Event log |
 
 ```mermaid
@@ -165,9 +165,9 @@ flowchart LR
     A["Expense total"] --> B{"Split method"}
     B -->|equal| C["Total divided by participants"]
     B -->|exact| D["Member enters each amount"]
-    B -->|percent| E["Member enters percent for each"]
-    B -->|weight| F["Member enters weight for each"]
-    B -->|item| G["Member assigns each item"]
+    B -->|percent| E["Saved percent, shown as shares"]
+    B -->|"weight (Shares)"| F["Member enters shares for each"]
+    B -->|item| G["Receipt: member assigns each item"]
     C --> H["Largest remainder rounding"]
     D --> I["Check: sum equals total"]
     E --> I
@@ -182,7 +182,7 @@ flowchart LR
 | F03-A1 | The shares of an expense always sum to the expense total. |
 | F03-A2 | An equal split of 10.00 among 3 members gives 3.34, 3.33, 3.33. |
 | F03-A3 | The app rejects an exact split when the amounts do not sum to the total. |
-| F03-A4 | The app rejects a percent split when the percents do not sum to 100. |
+| F03-A4 | The app rejects a percent split when the percents do not sum to 100. The editor shows a saved percent split as Shares with the same ratios and the same shares (D50). |
 | F03-A5 | An item split gives each member the sum of their items. |
 | F03-A6 | All amounts use integer minor units. No floating point appears. |
 | F03-A7 | A saved expense can be refunded in full or in part from its detail. The refund is a new entry linked to it; the expense itself does not change (D39). |
@@ -264,7 +264,7 @@ gantt
 |---|---|
 | Goal | Reuse a split in one tap. |
 | User story | As a flatmate, I save "Rent 40/60". I apply it to each rent expense. |
-| In scope | Create, edit, delete, and apply a preset. Percent and weight presets. |
+| In scope | Create, edit, delete, and apply a preset. The editor saves Shares presets; saved percent presets still apply and open as Shares (D50). |
 | Out of scope (v1) | Presets shared between groups. |
 | Decisions | D10, D17 |
 | Depends on | F03 |

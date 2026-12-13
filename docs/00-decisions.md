@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D49, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D50, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -20,7 +20,8 @@ Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D
 | Payer | A member who paid for an expense. |
 | Participant | A member who has a share of an expense. |
 | Share | The part of an expense that one member owes. |
-| Split method | The rule that makes shares: equal, exact, percent, weight, item. |
+| Split method | The rule that makes shares: equal, exact, percent, weight, item. The editors offer three: Equal, Shares, and Exact (D50). |
+| Shares | The editor's name for a weight split. Each member gets a number; 2 pays twice as much as 1. It also covers percents (D50). |
 | Item split | A split by receipt lines. Each line goes to one or more members. |
 | Open receipt | An item split with a line that has no member yet. It adds 0 to every balance until every line has one. |
 | Preset | A saved split for a group. |
@@ -151,6 +152,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D47 | A whole row is one tap target, with a chevron. A balance row opens the member screen, an expense row opens the expense, and a transfer card opens Settle up. Rows have no separate Pay or Edit buttons. | One big target is easier to hit than a small button inside a row. Every row behaves the same. | Pay moves to the payee's member screen (D46). Edit stays on the expense screen. |
 | D48 | Amounts and labels use Maple Mono Normal v7.9 in place of the Fontsource copy of Maple Mono (D42). | Normal has the usual letter forms built in, such as a plain @ and &. Its licence has no Reserved Font Name, so a subset may keep the name. | `subset.sh` fetches the pinned release zip and checks its SHA-256. The CSS family stays `Maple Mono`, so no token changes. The subsets keep no ligatures. |
 | D49 | The sync pill shows only when the group is not synced: offline, syncing, changes waiting, or an error. When it shows, it has a text label. This replaces the owner's choice of 2026-12-07 to keep the "Synced" label. | Synced is the normal state, so it needs no pill. The header stays quiet until something needs attention. | The status region stays in the header. When synced it holds "Synced" for screen readers only, so a return to synced is still announced. |
+| D50 | The split editors offer three methods: Equal, Shares, and Exact. This narrows the UI of F03. The data model keeps all five methods: the core, the event log, sync, the imports, and saved expenses still read percent, weight, and item. Shares is the weight method. | Shares covers both percent and weight: 60/40 is shares of 60 and 40, or 3 and 2. Fewer tabs make the choice quicker. | No stored event is migrated or rewritten. A saved percent split opens on Shares with the same numbers, and it saves as percent again unless a share or a member changes; then it saves as weight. Both use the largest remainder on the same ratios, so the shares in cents are the same. Item splits come only from a receipt: Scan receipt, or Enter the items by hand on the scan screen. A saved item split opens on its own Item tab, which shows only for that expense. Presets save Shares only; a saved percent preset opens as Shares in the same way. Recurring bills offer Equal, Shares, and Exact, and pro rata offers Equal and Shares. |
 
 ## 4. Stack
 

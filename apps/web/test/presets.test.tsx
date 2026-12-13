@@ -96,50 +96,14 @@ describe('preset screens', () => {
     expect(rows[0]).toHaveTextContent('Ana 50%, Ben 30%, Chloe 20%');
   });
 
-  it('creates a percent preset and refuses percents that do not add up to 100', async () => {
-    await seedFlat();
-    renderAt('/more/presets/new');
-    await userEvent.type(await screen.findByLabelText(p.form.name), 'Rent');
-    const ana = screen.getByLabelText(p.form.percentLabel('Ana'));
-    await userEvent.clear(ana);
-    await userEvent.type(ana, '60');
-    const status = screen.getByRole('status', { name: e.split.totalCheck });
-    expect(status).toHaveTextContent(/^!126\.66% of 100% split\. 26\.66% too much\.$/);
-
-    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
-    expect(await outboxEvents()).toHaveLength(0);
-
-    await userEvent.clear(ana);
-    await userEvent.type(ana, '50');
-    await userEvent.clear(screen.getByLabelText(p.form.percentLabel('Ben')));
-    await userEvent.type(screen.getByLabelText(p.form.percentLabel('Ben')), '30');
-    await userEvent.clear(screen.getByLabelText(p.form.percentLabel('Chloe')));
-    await userEvent.type(screen.getByLabelText(p.form.percentLabel('Chloe')), '20');
-    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
-
-    expect(await screen.findByText(p.saved('Rent'))).toBeVisible();
-    const events = await outboxEvents();
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      type: 'preset.created',
-      payload: {
-        name: 'Rent',
-        split: { method: 'percent' },
-      },
-    });
-    const split = (events[0] as unknown as { payload: { split: { inputs: unknown } } }).payload
-      .split;
-    expect(split.inputs).toMatchObject({
-      participants: [{ basis_points: 5000 }, { basis_points: 3000 }, { basis_points: 2000 }],
-    });
-  });
-
-  it('creates a weight preset', async () => {
+  it('creates a Shares preset, one share each by default (D50)', async () => {
     await seedFlat();
     renderAt('/more/presets/new');
     await userEvent.type(await screen.findByLabelText(p.form.name), 'Nights');
-    await userEvent.click(screen.getByRole('radio', { name: p.methodWeight }));
+    // Presets hold shares only: no choice of method.
+    expect(screen.queryByRole('radio', { name: p.methodPercent })).not.toBeInTheDocument();
     const ana = screen.getByLabelText(p.form.weightLabel('Ana'));
+    expect(ana).toHaveValue('1');
     await userEvent.clear(ana);
     await userEvent.type(ana, '3');
     await userEvent.click(screen.getByRole('button', { name: p.form.save }));
@@ -149,6 +113,29 @@ describe('preset screens', () => {
       type: 'preset.created',
       payload: { split: { method: 'weight' } },
     });
+  });
+
+  it('opens a percent preset as Shares and keeps it percent until the shares change', async () => {
+    const g = await seedFlat();
+    await savePercentPreset(g, 'Rent');
+    renderAt('/more/presets');
+    await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
+    const ana = await screen.findByLabelText(p.form.weightLabel('Ana'));
+    expect(ana).toHaveValue('50');
+    expect(screen.getByLabelText(p.form.weightLabel('Ben'))).toHaveValue('30');
+    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    expect(await screen.findByText(p.saved('Rent'))).toBeVisible();
+    let events = await outboxEvents();
+    expect(events[1]).toMatchObject({ payload: { split: { method: 'percent' } } });
+
+    await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
+    const again = await screen.findByLabelText(p.form.weightLabel('Ana'));
+    await userEvent.clear(again);
+    await userEvent.type(again, '60');
+    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    expect(await screen.findByText(p.saved('Rent'))).toBeVisible();
+    events = await outboxEvents();
+    expect(events[2]).toMatchObject({ payload: { split: { method: 'weight' } } });
   });
 
   it('refuses a name that another preset has', async () => {
@@ -255,16 +242,16 @@ describe('preset in the expense form', () => {
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
     await choosePreset('Rent 50/30/20');
     await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    // The editor opens on the percent split of the preset.
-    expect(screen.getByRole('tab', { name: e.methods.percent })).toHaveAttribute(
+    // The percent preset opens as Shares with the same numbers (D50).
+    expect(screen.getByRole('tab', { name: e.methods.weight })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    const ana = screen.getByLabelText(e.split.percentLabel('Ana'));
+    const ana = screen.getByLabelText(e.split.weightLabel('Ana'));
     expect(ana).toHaveValue('50');
     await userEvent.clear(ana);
     await userEvent.type(ana, '40');
-    const chloe = screen.getByLabelText(e.split.percentLabel('Chloe'));
+    const chloe = screen.getByLabelText(e.split.weightLabel('Chloe'));
     await userEvent.clear(chloe);
     await userEvent.type(chloe, '30');
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
@@ -289,24 +276,24 @@ describe('preset in the expense form', () => {
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
   });
 
-  it('saves a percent split as a preset from the split editor, and only for percent or weight', async () => {
+  it('saves a Shares split as a preset from the split editor, and only Shares', async () => {
     await seedFlat();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
     await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
     expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
 
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.percent }));
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
     await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
     expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.percent }));
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
 
     for (const [name, value] of [
       ['Ana', '50'],
       ['Ben', '30'],
       ['Chloe', '20'],
     ] as const) {
-      const field = screen.getByLabelText(e.split.percentLabel(name));
+      const field = screen.getByLabelText(e.split.weightLabel(name));
       await userEvent.clear(field);
       await userEvent.type(field, value);
     }
@@ -318,7 +305,7 @@ describe('preset in the expense form', () => {
     const [event] = await outboxEvents();
     expect(event).toMatchObject({
       type: 'preset.created',
-      payload: { name: 'Flat split', split: { method: 'percent' } },
+      payload: { name: 'Flat split', split: { method: 'weight' } },
     });
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
     await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));

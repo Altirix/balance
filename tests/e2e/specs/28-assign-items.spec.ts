@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
 import {
+  enterReceiptByHand,
   escapeRegExp,
   expectBalances,
   expenseRow,
+  openSplitOf,
   openTab,
   pill,
   serverLog,
@@ -30,29 +32,19 @@ function line(page: Page, name: string) {
   return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
 }
 
-/** Creates the dinner on the manual form with every line on Ana, so the form accepts it. */
+/** Creates the dinner by hand (D50), then puts every line on Ana in the split editor. */
 async function createDinner(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByLabel('Description').fill('Dinner');
-  await page.getByLabel('Paid by').selectOption({ label: 'Ana' });
-  await page.getByRole('button', { name: 'Edit split' }).click();
-  await page.getByRole('tab', { name: 'Item' }).click();
-  for (const { name, price } of LINES) {
-    await page.getByRole('button', { name: 'Add item' }).click();
-    await page.getByLabel('Item name', { exact: true }).last().fill(name);
-    await page.getByLabel('Price', { exact: true }).last().fill(price);
-    await page.getByRole('button', { name: `Done with ${name}` }).click();
-  }
+  await enterReceiptByHand(page, 'Dinner', 'Ana', LINES);
+  await openSplitOf(page, 'Dinner');
   await page.getByRole('group', { name: 'Assign to' }).getByRole('button', { name: 'Ana' }).click();
   for (const { name } of LINES) await line(page, name).click();
   await page.getByLabel('Tip or service').fill('2.00');
   await page.getByRole('button', { name: 'Apply split' }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('31.00');
   await page.getByRole('button', { name: 'Save expense' }).click();
+  // Saving an edit goes back to the expense.
+  await expect(page.getByRole('heading', { level: 1, name: 'Dinner' })).toBeVisible();
+  await openTab(page, 'Expenses');
   await expect(expenseRow(page, 'Dinner')).toBeVisible();
 }
 

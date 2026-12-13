@@ -13,6 +13,7 @@ import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { en } from '../src/i18n/en';
+import { openEmptyItemEditor } from './item-editor-support';
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
@@ -236,32 +237,21 @@ describe('split editor', () => {
     return screen.findByRole('heading', { name: e.split.title });
   }
 
-  it('Percent tab: live shares, remaining difference, Apply blocked until 100%', async () => {
+  it('Shares tab: live shares from the numbers, saved as a weight split (D50)', async () => {
     const g = await seedWithDan();
     await openEditor();
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.percent }));
-    const ana = screen.getByLabelText(e.split.percentLabel('Ana'));
-    const ben = screen.getByLabelText(e.split.percentLabel('Ben'));
-    const chloe = screen.getByLabelText(e.split.percentLabel('Chloe'));
-    const dan = screen.getByLabelText(e.split.percentLabel('Dan'));
-    for (const [field, value] of [
-      [ana, '40'],
-      [ben, '30'],
-      [chloe, '20'],
-      [dan, '5'],
-    ] as const) {
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
+    const fields = ['Ana', 'Ben', 'Chloe', 'Dan'].map((n) =>
+      screen.getByLabelText(e.split.weightLabel(n)),
+    );
+    for (const [i, value] of ['4', '3', '2', '1'].entries()) {
+      const field = fields[i] as HTMLElement;
       await userEvent.clear(field);
       await userEvent.type(field, value);
     }
-    const status = screen.getByRole('status', { name: e.split.totalCheck });
-    expect(status).toHaveTextContent(/^!95% of 100% split\. 5% to go\.$/);
-    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
-    // Core gives no shares while the percents do not add up.
-    expect(screen.queryByLabelText(e.split.shareOf('Ana', '£19.20'))).not.toBeInTheDocument();
-
-    await userEvent.clear(dan);
-    await userEvent.type(dan, '10');
-    expect(status).toHaveTextContent(/^✓100% of 100% split$/);
+    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
+      e.split.balancedWeight,
+    );
     expect(screen.getByLabelText(e.split.shareOf('Dan', '£4.80'))).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
@@ -269,7 +259,7 @@ describe('split editor', () => {
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
     if (event?.type !== 'expense.created') throw new Error('wrong type');
-    expect(event.payload.split.method).toBe('percent');
+    expect(event.payload.split.method).toBe('weight');
     expect(Object.fromEntries(event.payload.shares.map((s) => [s.member_id, s.amount]))).toEqual({
       [g.ana]: 1920,
       [g.ben]: 1440,
@@ -312,13 +302,19 @@ describe('split editor', () => {
     const equal = screen.getByRole('tab', { name: e.methods.equal });
     equal.focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(screen.getByRole('tab', { name: e.methods.exact })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: e.methods.weight })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('tab', { name: e.methods.exact })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: e.methods.weight })).toHaveFocus();
     await userEvent.keyboard('{End}');
-    expect(screen.getByRole('tab', { name: e.methods.item })).toHaveAttribute(
+    // Equal, Shares, Exact (D50): a new expense has no Item tab.
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      e.methods.equal,
+      e.methods.weight,
+      e.methods.exact,
+    ]);
+    expect(screen.getByRole('tab', { name: e.methods.exact })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -326,12 +322,9 @@ describe('split editor', () => {
     expect(equal).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('Item tab: wireframe receipt gives Ana 14.58, Ben 16.50, Chloe 5.22 and saves', async () => {
-    const g = await seedWithDan();
-    renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.description), 'Pizza Place');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.item }));
+  it('Item tab of a receipt: wireframe receipt gives Ana 14.58, Ben 16.50, Chloe 5.22 and saves', async () => {
+    // Item is offered only for a saved receipt (D50): edit one, with its line removed.
+    const g = await openEmptyItemEditor();
 
     const lines: [string, string][] = [
       ['Margherita', '11.00'],
@@ -376,9 +369,9 @@ describe('split editor', () => {
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
     expect(await screen.findByLabelText(e.form.amount)).toHaveValue('36.30');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
-    const [event] = await outboxEvents();
-    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const event = (await outboxEvents())[1];
+    if (event?.type !== 'expense.updated') throw new Error('wrong type');
     expect(event.payload.amount).toBe(3630);
     expect(event.payload.split.method).toBe('item');
     expect(Object.fromEntries(event.payload.shares.map((s) => [s.member_id, s.amount]))).toEqual({
@@ -547,11 +540,8 @@ describe('category picker', () => {
 
 describe('item names', () => {
   async function openItems() {
-    await seedWithDan();
-    renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.description), 'Pizza Place');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.item }));
+    // Item is offered only for a saved receipt (D50).
+    await openEmptyItemEditor();
     await userEvent.click(screen.getByRole('button', { name: e.items.add }));
     return screen.getByLabelText(e.items.name);
   }

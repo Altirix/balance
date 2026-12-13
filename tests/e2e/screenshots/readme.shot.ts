@@ -136,8 +136,8 @@ interface Expense {
   currency?: string;
   /** Members who do not share this cost. */
   skip?: string[];
-  /** Percent split by member. */
-  percent?: Record<string, string>;
+  /** Shares split by member (D50). */
+  shares?: Record<string, string>;
 }
 
 async function openAddExpense(page: Page): Promise<void> {
@@ -157,12 +157,12 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   await page.getByLabel('Paid by').selectOption({ label: e.paidBy });
   await page.getByLabel('Date').fill(e.day);
   await pickCategory(page, e.category);
-  if (e.skip !== undefined || e.percent !== undefined) {
+  if (e.skip !== undefined || e.shares !== undefined) {
     await page.getByRole('button', { name: 'Edit split' }).click();
-    if (e.percent !== undefined) {
-      await page.getByRole('tab', { name: 'Percent' }).click();
-      for (const [member, value] of Object.entries(e.percent)) {
-        await page.getByLabel(`${member}: percent`).fill(value);
+    if (e.shares !== undefined) {
+      await page.getByRole('tab', { name: 'Shares' }).click();
+      for (const [member, value] of Object.entries(e.shares)) {
+        await page.getByLabel(`${member}: shares`).fill(value);
       }
     }
     for (const name of e.skip ?? []) await page.getByLabel(`Include ${name}`).uncheck();
@@ -319,17 +319,14 @@ test('README screenshots', async ({ browser }) => {
   ];
   for (const e of expenses) await addExpense(marta, e);
 
-  // A receipt with items: each line goes to the people who shared it, and the tip is shared in
-  // proportion.
+  // A receipt with items, typed by hand (D50): each line goes to the people who shared it, and the
+  // tip is shared in proportion.
   await marta.setDay(day(4));
   await openAddExpense(page);
+  await page.getByRole('link', { name: 'Scan receipt' }).click();
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
   await pickCurrency(page, 'EUR');
-  await page.getByLabel('Description').fill('Dinner at Taberna do Mar');
-  await page.getByLabel('Paid by').selectOption({ label: 'Tiago' });
-  await page.getByLabel('Date').fill(day(4));
-  await pickCategory(page, 'Eating out');
-  await page.getByRole('button', { name: 'Edit split' }).click();
-  await page.getByRole('tab', { name: 'Item' }).click();
   const lines = [
     { name: 'Bacalhau a bras', price: '17.50' },
     { name: 'Polvo grelhado', price: '21.00' },
@@ -337,12 +334,19 @@ test('README screenshots', async ({ browser }) => {
     { name: 'Vinho verde', price: '18.00' },
     { name: 'Pudim', price: '7.50' },
   ];
-  for (const { name, price } of lines) {
-    await page.getByRole('button', { name: 'Add item' }).click();
+  for (const [i, { name, price }] of lines.entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Add line' }).click();
     await page.getByLabel('Item name', { exact: true }).last().fill(name);
     await page.getByLabel('Price', { exact: true }).last().fill(price);
-    await page.getByRole('button', { name: `Done with ${name}` }).click();
   }
+  await page.getByLabel('Description').fill('Dinner at Taberna do Mar');
+  await page.getByLabel('Paid by').selectOption({ label: 'Tiago' });
+  await page.getByLabel('Date').fill(day(4));
+  await page.getByRole('button', { name: 'Save and choose who had what' }).click();
+  await page.getByRole('link', { name: 'Back to expense' }).click();
+  await page.getByRole('link', { name: 'Edit expense' }).click();
+  await pickCategory(page, 'Eating out');
+  await page.getByRole('button', { name: 'Edit split' }).click();
   const who: Record<string, string[]> = {
     Marta: ['Bacalhau a bras', 'Vinho verde'],
     Tiago: ['Arroz de marisco', 'Vinho verde'],
@@ -359,7 +363,9 @@ test('README screenshots', async ({ browser }) => {
   await page.getByLabel('Tip or service').fill('6.00');
   await page.getByRole('button', { name: 'Apply split' }).click();
   await page.getByRole('button', { name: 'Save expense' }).click();
-  await expect(page.getByRole('link', { name: /^Dinner at Taberna do Mar, / })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Dinner at Taberna do Mar' }),
+  ).toBeVisible();
 
   // Ines on her own phone: she saves her payment details, so the others can pay her.
   const ines = await newPhone(browser, appUrl, day(4));
@@ -397,10 +403,10 @@ test('README screenshots', async ({ browser }) => {
   // The category field and the split card, with the fields above them.
   await shot(page, '02-add-expense', {});
   await page.getByRole('button', { name: 'Edit split' }).click();
-  await page.getByRole('tab', { name: 'Percent' }).click();
-  const percents = { Marta: '40', Tiago: '20', Ines: '20', Jonas: '20' };
-  for (const [member, value] of Object.entries(percents)) {
-    await page.getByLabel(`${member}: percent`).fill(value);
+  await page.getByRole('tab', { name: 'Shares' }).click();
+  const shares = { Marta: '2', Tiago: '1', Ines: '1', Jonas: '1' };
+  for (const [member, value] of Object.entries(shares)) {
+    await page.getByLabel(`${member}: shares`).fill(value);
   }
   await shot(page, '03-split-editor');
   await page.getByRole('button', { name: 'Cancel' }).click();
