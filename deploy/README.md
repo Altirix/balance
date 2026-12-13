@@ -444,7 +444,7 @@ Back up the database and the attachment files together. A database row without i
 
 | What | In the Compose stack | How |
 |---|---|---|
-| Database | Volume `balance_pgdata`, service `postgres` | `pg_dump` in the `postgres` container. Step 10 of the [checklist](#first-deploy-checklist) has the command. |
+| Database | Volume `balance_postgres`, service `postgres` | `pg_dump` in the `postgres` container. Step 10 of the [checklist](#first-deploy-checklist) has the command. |
 | Attachment files | Volume `balance_miniodata` | Archive the volume, as in step 10. With the `filesystem` driver, back up the folder `OBJECT_STORAGE_PATH`. |
 | Certificates | Volume `balance_caddydata` | Optional. Caddy gets new certificates on its own. |
 | Settings | `config/*.env`, `config/limits.json` | Keep a private copy. The env files hold passwords. |
@@ -467,7 +467,58 @@ docker compose -f deploy/compose.yaml build
 docker compose -f deploy/compose.yaml up -d
 ```
 
-The base images are pinned by digest. [Update the pinned images](#update-the-pinned-images) says how to move them. On NixOS, follow "Upgrades and rollbacks" in the module's README.
+The base images are pinned by digest. [Update the pinned images](#update-the-pinned-images) says how to move them. A new Postgres major version needs more than a new image: see [Postgres major upgrades](#postgres-major-upgrades). On NixOS, follow "Upgrades and rollbacks" in the module's README.
+
+### Postgres major upgrades
+
+A Postgres major version (17, 18, 19) cannot read the data folder of another major version. A new minor version (19.0 to 19.1) can, and needs only the new image. So when Dependabot or you move the `postgres` image to a new major version, the data must be copied across. Never merge such a change and run `up -d` on its own: the new server would start on an empty cluster, and the app would look empty.
+
+The volume `balance_postgres` is mounted at `/var/lib/postgresql`. Postgres 18 and later keep each major version in its own folder there (`19/docker`, later `20/docker`), so the old cluster stays next to the new one until you remove it.
+
+`deploy/postgres-upgrade/upgrade.sh` does the copy with `pg_dump` and `pg_restore`. It works for any pair of versions, because the dump is plain SQL objects and data, not the data folder. The steps:
+
+1. Stops the stack, so nothing writes during the copy.
+2. Starts the old image on the old cluster, without a network, and counts the rows of every table (`table-counts.sql`).
+3. Dumps the database to `$BACKUP_DIR` (default `$HOME`), readable by you only.
+4. Starts the new `postgres` service, and stops if its cluster already holds tables.
+5. Restores the dump in one transaction, so a failure leaves an empty database, never half of one. Then it updates the planner statistics.
+6. Counts the rows again, and stops with the stack down if any count differs.
+7. Starts the stack. `migrate` runs as usual and finds the migrations already applied.
+
+It never changes or deletes the old cluster.
+
+**The upgrade, step by step.** On the server, in the repository:
+
+```bash
+# 1. Take a normal backup first (Backups, above).
+# 2. Note the old image, digest included, before you pull:
+docker compose -f deploy/compose.yaml config --images | grep '^postgres:'
+# 3. Get the change that moves the image.
+git pull
+# 4. Copy the data. Arguments: old image, old volume, old mount point.
+deploy/postgres-upgrade/upgrade.sh 'postgres:19-alpine@sha256:<old digest>' balance_postgres /var/lib/postgresql
+```
+
+The move from 17 to 19 also moved the volume, because Postgres 17 kept its data in `balance_pgdata` at `/var/lib/postgresql/data`:
+
+```bash
+deploy/postgres-upgrade/upgrade.sh 'postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73' balance_pgdata /var/lib/postgresql/data
+```
+
+**Check, then clean up.** Open the app and check a group or two. When you are sure, remove the old cluster:
+
+```bash
+# After 17 to 19: the old volume.
+docker volume rm balance_pgdata
+# After a later upgrade, for example 19 to 20: the old folder in the volume.
+docker compose -f deploy/compose.yaml exec postgres rm -rf /var/lib/postgresql/19
+```
+
+Delete the dump file once you no longer need it. It holds every group's data.
+
+**Way back.** If the new version misbehaves, set the old `image:` lines back in `deploy/compose.yaml` and start again. For 17, also set the volume line back to `pgdata:/var/lib/postgresql/data` and add `pgdata:` under `volumes:`. The old cluster was never touched. Data written after the upgrade is not in it.
+
+The script was tried on 17 to 19 with the real migrations and 1,000 events: the row counts, constraints, triggers, and the drizzle migration journal came across. Read each new major version's release notes before the upgrade anyway, for changes in behaviour that a dump does not show.
 
 ## Passwords
 
@@ -721,14 +772,14 @@ The [M1 security review](../docs/reviews/m1-security-review.md) (finding F9) ask
 |---|---|---|---|
 | `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
 | `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
-| `postgres:17-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:f9cf3e1f...` read on 2026-12-05 |
+| `postgres:19-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:cac45fb4...` read on 2026-12-13 |
 | `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read. |
 | GitHub Actions | `.github/workflows/ci.yml` | tag only (`actions/checkout@v7` and others) | Open. Not yet pinned to commit SHAs. |
 
 Notes:
 
 - The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
-- The tags `22-alpine`, `2-alpine`, `17-alpine` move to new minor versions. The digest does not. Docker uses the digest.
+- The tags `22-alpine`, `2-alpine`, `19-alpine` move to new minor versions. The digest does not. Docker uses the digest.
 - The MinIO tag and the registry `quay.io` have not been checked against the registry. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
 - Dependabot is set up (`.github/dependabot.yml`): each week it proposes updates for GitHub Actions, npm, Docker, and the compose images. It keeps a digest or a SHA current once one is there.
 - To pin an action, read the commit of its tag, for example `gh api repos/actions/checkout/git/ref/tags/v7`, and write `uses: actions/checkout@<full commit SHA> # v7`. If the tag is an annotated tag, read the commit behind it.

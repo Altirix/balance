@@ -24,7 +24,7 @@ services:
   # Stops the stack when an env file still holds a placeholder password (F10). It exits at once.
   # For local work only, run with BALANCE_ENV=development to skip the check.
   preflight:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     env_file:
       - ../config/postgres.env
       - ../config/minio.env
@@ -41,15 +41,17 @@ services:
         esac
 
   postgres:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     env_file: ../config/postgres.env
     restart: unless-stopped
     networks: [backend]
     depends_on:
       preflight:
         condition: service_completed_successfully
+    # Postgres 18 and later keep each major version in its own folder, /var/lib/postgresql/<major>/docker,
+    # so mount the parent. A major upgrade goes through deploy/postgres-upgrade/upgrade.sh.
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - postgres:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
@@ -276,7 +278,9 @@ networks:
   backend:
 
 volumes:
-  pgdata:
+  # balance_pgdata held Postgres 17 at /var/lib/postgresql/data. It is no longer mounted. Remove it
+  # once the upgrade to 19 is checked (deploy/README.md, "Postgres major upgrades").
+  postgres:
   miniodata:
   caddydata:
   caddyconfig:
