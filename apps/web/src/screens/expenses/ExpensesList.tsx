@@ -20,6 +20,7 @@ import {
   SEARCH_DELAY_MS,
   filterRows,
   filtersActive,
+  dayLabel,
   groupByMonth,
   monthLabel,
   recalledList,
@@ -34,7 +35,7 @@ function paidText(names: readonly string[]): string {
   return names.length === 1 ? s.paidBy(names[0] ?? '') : s.severalPaid(names);
 }
 
-/** Expenses tab: newest first by month, with search, and filters once the list is long. */
+/** Expenses tab: newest first by month, then by day, with search, and filters once the list is long. */
 export function Expenses() {
   const ctx = useExpenseScreenContext();
 
@@ -121,12 +122,14 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   };
   const query = filters.query.trim();
   const none = filtered.length === 0;
+  // A filter or search skips days on purpose, so the gap marker would only add noise.
+  const filtering = filtersActive(filters);
   // One polite status line: the count and total, or that nothing matches.
   const status = none
     ? query !== ''
       ? s.noSearchMatches(query)
       : s.noMatches
-    : filtersActive(filters)
+    : filtering
       ? s.resultLine(filtered.length, formatAmount(rowsTotal(filtered), ctx.currency))
       : '';
 
@@ -181,13 +184,24 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
                       <span>{label}</span>
                       <span className="expense-month__total">{total}</span>
                     </h2>
-                    <ul className="expense-list" aria-labelledby={`expense-month-${g.key}`}>
-                      {g.rows.map((row) => (
-                        <li key={row.id}>
-                          <ExpenseListRow row={row} today={today} />
-                        </li>
-                      ))}
-                    </ul>
+                    {g.days.map((d) => (
+                      <div className="expense-day" key={d.date}>
+                        {d.gapBefore && !filtering ? <DayGap /> : null}
+                        <h3 className="expense-day__head" id={`expense-day-${d.date}`}>
+                          <span>{dayLabel(d.date)}</span>
+                          <span className="expense-day__total">
+                            {formatAmount(d.total, ctx.currency)}
+                          </span>
+                        </h3>
+                        <ul className="expense-list" aria-labelledby={`expense-day-${d.date}`}>
+                          {d.rows.map((row) => (
+                            <li key={row.id}>
+                              <ExpenseListRow row={row} today={today} />
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
                 );
               })}
@@ -327,6 +341,16 @@ function FilterBar(props: {
   );
 }
 
+/** The quiet line between two days with days of no expenses between them. Decorative: the
+ * day heads already say which days they are. */
+function DayGap() {
+  return (
+    <div className="expense-day__gap" aria-hidden="true">
+      <span>···</span>
+    </div>
+  );
+}
+
 /** Small up arrow: a change that waits to be sent. Decorative, the words sit beside it or in the link name. */
 function WaitIcon() {
   return (
@@ -383,7 +407,7 @@ function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
           {row.pending ? <WaitIcon /> : null}
         </span>
         <span className="expense-row__meta">
-          {row.category.icon} {row.category.label} · {date} · {paidText(row.payerNames)}
+          {row.category.icon} {row.category.label} · {paidText(row.payerNames)}
         </span>
       </span>
       <span className="expense-row__money" aria-hidden="true">
