@@ -317,16 +317,6 @@
       "count": 1
     }
   },
-  "packages/core/src/projection/invariants.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/projection/state-invariants.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/recurrence/expense.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
