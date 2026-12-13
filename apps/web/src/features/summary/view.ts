@@ -62,7 +62,7 @@ export function spanLine(result: Summary, key: RangeKey): { text: string; perDay
   };
 }
 
-/** Where a budgeted category stands: under, near (85% or more) or over its budget. */
+/** Where a budgeted category stands: under, near (90% or more) or over its budget (gap 85). */
 export type BudgetLevel = 'under' | 'near' | 'over';
 
 export interface CategoryRow {
@@ -71,8 +71,8 @@ export interface CategoryRow {
   visual: CategoryVisual;
   /** "€279.20" or, with a budget, "€279.20 of €300". */
   amount: string;
-  /** "43%". */
-  share: string;
+  /** "43%"; null on a budgeted row, which shows "of €300" instead (gap 85). */
+  share: string | null;
   /** Bar length in percent: of the largest category, or of the budget. */
   bar: number;
   budget: { level: BudgetLevel; note: string } | null;
@@ -97,6 +97,33 @@ function budgetOf(line: BudgetLine, currency: string, period: string) {
     ? b.over(formatAmount(-line.remaining, currency))
     : b.left(formatAmount(line.remaining, currency));
   return { level, note: b.note(amount, period, rest), of: amount };
+}
+
+/**
+ * The "Whole group" row at the top of By category (gap 83, board SummaryBudgets): the group budget
+ * of the month, or null when there is none or the period is not one month.
+ */
+export function groupBudgetRow(
+  state: Pick<ProjectionState, 'categories' | 'budgets'>,
+  result: Summary,
+  budgetPeriod: string | null,
+): Omit<CategoryRow, 'visual'> | null {
+  if (budgetPeriod === null) return null;
+  const line = budgetReport(state, result).group;
+  if (line === null) return null;
+  const budget = budgetOf(line, result.currency, budgetPeriod);
+  return {
+    id: 'group',
+    name: t.summary.wholeGroup,
+    amount: t.summary.budget.of(
+      formatAmount(Math.max(0, result.total), result.currency),
+      budget.of,
+    ),
+    share: null,
+    bar: line.amount > 0 ? Math.min(100, (Math.max(0, result.total) / line.amount) * 100) : 0,
+    budget: { level: budget.level, note: budget.note },
+    subcategories: [],
+  };
 }
 
 /**
@@ -132,7 +159,7 @@ export function categoryRows(
       name: c.name,
       visual: categoryVisual(state, c.categoryId),
       amount: budget === null ? total : t.summary.budget.of(total, budget.of),
-      share: formatWholePercent(c.percent),
+      share: budget === null ? formatWholePercent(c.percent) : null,
       bar: scale > 0 ? Math.min(100, (Math.max(0, c.total) / scale) * 100) : 0,
       budget: budget === null ? null : { level: budget.level, note: budget.note },
       subcategories: [],

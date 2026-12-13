@@ -21,6 +21,11 @@ function monthRange(year: number, month: number): SummaryRange {
   return { from: `${String(year).padStart(4, '0')}-${pad(month)}-01`, to: lastDayOf(year, month) };
 }
 
+/** The whole of one month, `YYYY-MM`: a month opened from By month (gap 86). */
+export function rangeOfMonth(month: string): SummaryRange {
+  return monthRange(Number(month.slice(0, 4)), Number(month.slice(5, 7)));
+}
+
 /**
  * Date range for a preset. `today` is a `YYYY-MM-DD` date in the group time zone, so "this month"
  * means the month of the group, not of the device.

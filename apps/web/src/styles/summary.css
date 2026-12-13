@@ -130,6 +130,56 @@
   min-width: 0;
 }
 
+/* A row with sub-categories is one button (gap 84). */
+.cat-bar__head--button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.cat-bar__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+}
+
+/* Sub-categories: indented, a 15px icon and a 4px bar in the parent's tone. */
+.cat-bars--subs {
+  margin: 4px 0 0 40px;
+}
+
+.cat-bar--sub {
+  padding: 5px 0;
+}
+
+.cat-bar__sub-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--cat-fg);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.cat-bar--sub .cat-bar__meter {
+  width: calc(100% - 25px);
+  height: 4px;
+  margin-left: 25px;
+}
+
+.cat-bar--sub .cat-bar__meter::-webkit-meter-bar {
+  height: 4px;
+}
+
+.cat-bar[data-budget='over'] > .cat-bar__note {
+  color: var(--color-budget-over);
+}
+
 .cat-bar__amount {
   font-family: var(--font-mono);
   font-weight: 500;
@@ -160,11 +210,11 @@
   margin: 5px 0 0 40px;
 }
 
-.cat-bar[data-budget='near'] .cat-bar__meter {
+.cat-bar[data-budget='near'] > .cat-bar__meter {
   --bar-fill: var(--color-budget-near);
 }
 
-.cat-bar[data-budget='over'] .cat-bar__meter {
+.cat-bar[data-budget='over'] > .cat-bar__meter {
   --bar-fill: var(--color-budget-over);
 }
 
@@ -205,10 +255,48 @@
 
 .month-bars__row {
   display: flex;
+  width: 100%;
+  margin: 0;
   align-items: center;
   gap: var(--space-3);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+
+.month-bars__row--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.summary-card__hint {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* "‹ Back to 2026" above an opened month (gap 86). */
+.summary__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--size-touch);
+  margin: 2px 0 -14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.summary__back .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .month-bars__label {

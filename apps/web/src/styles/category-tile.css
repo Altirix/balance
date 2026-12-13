@@ -57,6 +57,14 @@
   font-size: 28px;
 }
 
+/* The group budget's row (gap 83): accent tile and bar. */
+.cat-tile[data-tone='group'],
+.cat-bar[data-tone='group'] {
+  --cat-bg: var(--color-accent-soft);
+  --cat-fg: var(--color-accent-text);
+  --cat-bar: var(--color-primary);
+}
+
 .cat-tile[data-tone='red'],
 .cat-bar[data-tone='red'] {
   --cat-bg: var(--cat-red-bg);

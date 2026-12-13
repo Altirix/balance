@@ -160,6 +160,13 @@ describe('monthly budget', () => {
     expect(
       screen.getByRole('img', { name: b.barLabel(b.groupName, '£120.00', '£100.00') }),
     ).toBeInTheDocument();
+    // By category leads with the group budget, over it in red words (gaps 83, 85).
+    const byCategory = screen.getByRole('region', { name: en.summary.byCategory });
+    const groupRow = within(byCategory).getAllByRole('listitem')[0];
+    expect(groupRow).toHaveTextContent(
+      `${en.summary.wholeGroup}£120.00 of £100Budget £100 this month · £20.00 over`,
+    );
+    expect(groupRow).toHaveAttribute('data-budget', 'over');
 
     await userEvent.click(screen.getByRole('button', { name: b.set }));
     await userEvent.selectOptions(screen.getByLabelText(b.scope), PETS);

@@ -115,6 +115,11 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Summary');
     await page.getByRole('button', { name: 'This year' }).click();
   },
+  'summary-month-opened': async (page) => {
+    await tab(page, 'Summary');
+    await page.getByRole('button', { name: 'This year' }).click();
+    await page.getByRole('button', { name: /Show its days$/ }).last().click();
+  },
   more: async (page) => {
     await tab(page, 'More');
   },

@@ -4,12 +4,19 @@ import { wholeMonthOf } from '../../features/budget/month';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import { formatAmount } from '../../features/settlements/money';
-import { DEFAULT_RANGE_KEY, rangeFor, type RangeKey } from '../../features/summary';
-import { categoryRows, monthRows, periodLabel, spanLine } from '../../features/summary/view';
+import { DEFAULT_RANGE_KEY, rangeFor, rangeOfMonth, type RangeKey } from '../../features/summary';
+import {
+  categoryRows,
+  groupBudgetRow,
+  monthRows,
+  periodLabel,
+  spanLine,
+} from '../../features/summary/view';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { PeriodControl } from '../../components/PeriodControl';
+import { ChevronLeftIcon } from '../../components/icons';
 import { BudgetSection } from './BudgetSection';
 import { CategoryBars } from './CategoryBars';
 import { DayHeat } from './DayHeat';
@@ -36,9 +43,22 @@ export function Summary() {
   const state = useGroupState(groupId);
   const s = t.summary;
   const [key, setKey] = useState<RangeKey>(DEFAULT_RANGE_KEY);
+  // A month opened from By month (gap 86): no period is chosen while it shows.
+  const [opened, setOpened] = useState<string | null>(null);
+  const pick = (k: RangeKey) => {
+    setOpened(null);
+    setKey(k);
+  };
 
   const today = state ? todayOf(state) : '';
-  const range = useMemo(() => rangeFor(key, today, { from: '', to: '' }), [key, today]);
+  const range = useMemo(
+    () => (opened === null ? rangeFor(key, today, { from: '', to: '' }) : rangeOfMonth(opened)),
+    [key, today, opened],
+  );
+  // An opened month reads like a month; budgets show only on the current one.
+  const viewKey: RangeKey = opened === null ? key : 'thisMonth';
+  const current = viewKey === 'thisMonth' && range.from?.slice(0, 7) === today.slice(0, 7);
+  const budgetPeriod = current ? s.budget.thisMonth : null;
   const result = useMemo(() => (state ? summarize(state, range) : null), [state, range]);
   const memberId = session.status === 'ready' ? session.memberId : '';
   const month = wholeMonthOf(range) === null ? null : result;
@@ -59,12 +79,23 @@ export function Summary() {
           <span className="group-dot" aria-hidden="true" />
           <span className="app-brand__name">{state?.group?.data.name}</span>
         </p>
-        <p className="summary__period">{periodLabel(key, range)}</p>
+        <p className="summary__period">{periodLabel(viewKey, range)}</p>
       </ScreenBar>
       <h1 id="screen-title" className="sr-only">
         {t.screens.summaries.title}
       </h1>
-      <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} keys={SUMMARY_KEYS} />
+      <PeriodControl
+        value={opened === null ? key : null}
+        label={s.rangeLabel}
+        onChange={pick}
+        keys={SUMMARY_KEYS}
+      />
+      {opened === null ? null : (
+        <button type="button" className="summary__back" onClick={() => setOpened(null)}>
+          <ChevronLeftIcon className="icon" />
+          {s.backTo(periodLabel(key, rangeFor(key, today, { from: '', to: '' })))}
+        </button>
+      )}
 
       {!state ? (
         <p role="status" className="field__hint">
@@ -72,13 +103,21 @@ export function Summary() {
         </p>
       ) : null}
 
-      {result && result.count === 0 ? <EmptyRange rangeKey={key} onRange={setKey} /> : null}
+      {result && result.count === 0 ? <EmptyRange rangeKey={viewKey} onRange={pick} /> : null}
       {result && result.count === 0 ? budget : null}
 
       {state && result && result.count > 0 ? (
         <>
-          <TotalSection result={result} state={state} rangeKey={key} />
-          <Cards result={result} state={state} rangeKey={key} range={range} today={today} />
+          <TotalSection result={result} state={state} rangeKey={viewKey} />
+          <Cards
+            result={result}
+            state={state}
+            rangeKey={viewKey}
+            range={range}
+            today={today}
+            budgetPeriod={budgetPeriod}
+            onOpenMonth={setOpened}
+          />
           {budget}
         </>
       ) : null}
@@ -92,18 +131,23 @@ interface CardsProps {
   rangeKey: RangeKey;
   range: SummaryRange;
   today: string;
+  /** "this month" when the budgets of the shown month apply, else null. */
+  budgetPeriod: string | null;
+  onOpenMonth: (month: string) => void;
 }
 
 /** The white cards: By day or By month, By category, By member. */
-function Cards({ result, state, rangeKey, range, today }: CardsProps) {
+function Cards({ result, state, rangeKey, range, today, budgetPeriod, onOpenMonth }: CardsProps) {
   const s = t.summary;
   const wholeYear = rangeKey === 'thisYear' || rangeKey === 'all';
-  const budgetPeriod = rangeKey === 'thisMonth' ? s.budget.thisMonth : null;
   return (
     <>
       {wholeYear ? (
         <Card id="summary-month" title={s.byMonth}>
-          <MonthBars rows={monthRows(result.byMonth, range, today, result.currency)} />
+          <MonthBars
+            rows={monthRows(result.byMonth, range, today, result.currency)}
+            onOpen={onOpenMonth}
+          />
         </Card>
       ) : (
         <Card id="summary-day" title={s.byDay}>
@@ -111,7 +155,10 @@ function Cards({ result, state, rangeKey, range, today }: CardsProps) {
         </Card>
       )}
       <Card id="summary-category" title={s.byCategory}>
-        <CategoryBars rows={categoryRows(state, result, budgetPeriod, wholeYear)} />
+        <CategoryBars
+          rows={categoryRows(state, result, budgetPeriod, wholeYear)}
+          group={groupBudgetRow(state, result, budgetPeriod)}
+        />
       </Card>
       <Card id="summary-member" title={s.byMember}>
         <MemberRows rows={result.byMember} currency={result.currency} />

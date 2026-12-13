@@ -3,7 +3,8 @@ import { t } from '../i18n';
 import '../styles/period.css';
 
 interface PeriodControlProps {
-  value: RangeKey;
+  /** The chosen period; null when none is (a month opened from By month). */
+  value: RangeKey | null;
   label: string;
   onChange: (key: RangeKey) => void;
   /** The periods offered, in order. Default: all five, with Custom (Export). */

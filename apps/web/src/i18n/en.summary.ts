@@ -41,6 +41,15 @@ export const summary = {
   emptyThisYear: 'See this year',
   emptyAll: 'Show all time',
   byCategory: 'By category',
+  /** The group budget's row at the top of By category (gap 83). */
+  wholeGroup: 'Whole group',
+  /** Under By month (gap 86). */
+  monthHint: 'Tap a month to see its days.',
+  openMonth: (month: string, amount: string) => `${month}, ${amount}. Show its days`,
+  /** Above an opened month: "Back to 2026". */
+  backTo: (period: string) => `Back to ${period}`,
+  showBreakdown: (name: string) => `Show the sub-categories of ${name}`,
+  hideBreakdown: (name: string) => `Hide the sub-categories of ${name}`,
   remainder: (name: string) => `Other ${name}`,
   byMonth: 'By month',
   byDay: 'By day',

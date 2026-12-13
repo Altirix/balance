@@ -5,7 +5,7 @@ import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { rangeFor, formatPercent } from '../src/features/summary';
+import { formatMonth, formatPercent, rangeFor } from '../src/features/summary';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
@@ -170,7 +170,28 @@ describe('summary screen', () => {
     );
   });
 
-  it('offers four periods, with the period in the header pill', async () => {
+  it('opens a month from By month and goes back (gap 86, board SummaryMonthOpened)', async () => {
+    await seedBalancesGroup(GROUP);
+    renderSummary();
+    await screen.findByText('£120.00', { selector: 'p' });
+    await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
+    await screen.findByText('£170.00', { selector: 'p' });
+    const month = formatMonth(lastMonthDate().slice(0, 7));
+    await userEvent.click(screen.getByRole('button', { name: s.openMonth(month, '£50') }));
+    expect(await screen.findByText('£50.00', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText(month, { selector: '.summary__period' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: s.byDay })).toBeInTheDocument();
+    const periods = screen.getByRole('group', { name: s.rangeLabel });
+    expect(within(periods).queryByRole('button', { pressed: true })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: s.backTo(s.ranges.allTime) }));
+    expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+    expect(within(periods).getByRole('button', { name: s.ranges.all })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('offers three periods, with the period in the header pill', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
     const periods = await screen.findByRole('group', { name: s.rangeLabel });

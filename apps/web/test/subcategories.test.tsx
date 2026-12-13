@@ -372,12 +372,25 @@ describe('summary breakdown and filters', () => {
     });
     renderAt('/summaries');
     const card = await screen.findByRole('region', { name: s.byCategory });
-    // Sub-categories roll up into their parent; their own rows wait for board SummaryBudgets.
+    // Sub-categories roll up into their parent and open in place (gap 84, board SummaryBudgets).
     expect(
       within(card)
         .getAllByRole('listitem')
         .map((r) => r.textContent),
     ).toEqual(['Utilities£100.0083%', '🐶Pets£20.0017%']);
+    await userEvent.click(
+      within(card).getByRole('button', { name: /Show the sub-categories of Utilities$/ }),
+    );
+    const subs = within(card).getAllByRole('listitem').slice(1, 4);
+    expect(subs.map((r) => r.textContent)).toEqual([
+      'Electricity£60.00',
+      'Water£30.00',
+      'Other Utilities£10.00',
+    ]);
+    await userEvent.click(
+      within(card).getByRole('button', { name: /Hide the sub-categories of Utilities$/ }),
+    );
+    expect(within(card).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('finds the sub-categories of a parent in the expense list filter', () => {

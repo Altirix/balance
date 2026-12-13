@@ -652,6 +652,29 @@
       ]
     },
     {
+      "id": "summary-month-opened",
+      "route": "/summaries",
+      "state": "a month opened from By month",
+      "boards": {
+        "light": "SummaryMonthOpened",
+        "dark": "SummaryMonthOpenedDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Back to \\d{4}$/"
+        },
+        {
+          "role": "region",
+          "name": "By day"
+        },
+        {
+          "role": "region",
+          "name": "By category"
+        }
+      ]
+    },
+    {
       "id": "more",
       "route": "/more",
       "boards": {
