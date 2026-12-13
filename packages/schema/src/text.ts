@@ -69,6 +69,15 @@ function allowedFormatChar(cps: readonly number[], i: number): boolean {
   return false;
 }
 
+/** True when the code point at `i` is not allowed in display text (see `hasForbiddenChars`). */
+function forbiddenAt(cps: readonly number[], i: number, allowLf: boolean): boolean {
+  const cp = cps[i] ?? 0;
+  if (cp < 0x20) return !(allowLf && cp === 0x0a);
+  if (cp < 0x7f) return false;
+  if (cp <= 0x9f || INVISIBLE_LETTERS.has(cp)) return true;
+  return FORMAT_CHAR.test(String.fromCodePoint(cp)) && !allowedFormatChar(cps, i);
+}
+
 /**
  * True when the text has a character that is not allowed in display text (F6, F8):
  * a C0 or C1 control or DEL (line feed only when `allowLf`), NUL included; a format character
@@ -81,15 +90,7 @@ function allowedFormatChar(cps: readonly number[], i: number): boolean {
 export function hasForbiddenChars(text: string, allowLf: boolean): boolean {
   const cps = Array.from(text, (ch) => ch.codePointAt(0) ?? 0);
   for (let i = 0; i < cps.length; i++) {
-    const cp = cps[i] ?? 0;
-    if (cp < 0x20) {
-      if (!(allowLf && cp === 0x0a)) return true;
-      continue;
-    }
-    if (cp < 0x7f) continue;
-    if (cp <= 0x9f) return true;
-    if (INVISIBLE_LETTERS.has(cp)) return true;
-    if (FORMAT_CHAR.test(String.fromCodePoint(cp)) && !allowedFormatChar(cps, i)) return true;
+    if (forbiddenAt(cps, i, allowLf)) return true;
   }
   return false;
 }
