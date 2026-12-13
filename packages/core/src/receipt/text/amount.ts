@@ -162,6 +162,74 @@ function suffixOk(rest: string): { ok: boolean; negative: boolean } {
   return { ok: false, negative };
 }
 
+/** The digits of a number (confusable letters mapped) and where its separators are. */
+interface NumberParts {
+  readonly digits: string;
+  readonly real: number;
+  readonly confused: number;
+  readonly seps: readonly { at: number; ch: string }[];
+}
+
+/** Splits a number into digits and separators, or null for another character. */
+function numberParts(num: string): NumberParts | null {
+  let digits = '';
+  let real = 0;
+  let confused = 0;
+  const seps: { at: number; ch: string }[] = [];
+  for (let i = 0; i < num.length; i += 1) {
+    const ch = num[i] ?? '';
+    if (ch === '.' || ch === ',') {
+      // Not at an end, and not two separators in a row.
+      const bad = i === 0 || i === num.length - 1 || seps[seps.length - 1]?.at === digits.length;
+      if (bad) return null;
+      seps.push({ at: digits.length, ch });
+      continue;
+    }
+    const digit = isDigit(ch) ? ch : CONFUSABLE[ch];
+    if (digit === undefined) return null;
+    digits += digit;
+    if (isDigit(ch)) real += 1;
+    else confused += 1;
+  }
+  return { digits, real, confused, seps };
+}
+
+/**
+ * The decimal mark of a number: the last separator, followed by exactly `exponent` digits. With
+ * `exponent` 0, a mark followed by `00`. Undefined for none, null when the number is invalid.
+ */
+function decimalMark(
+  parts: NumberParts,
+  exponent: number,
+  marks: readonly string[],
+): { at: number; ch: string } | undefined | null {
+  const last = parts.seps[parts.seps.length - 1];
+  const after = last === undefined ? -1 : parts.digits.length - last.at;
+  if (exponent > 0) {
+    if (last === undefined || after !== exponent || !marks.includes(last.ch)) return null;
+    return last;
+  }
+  if (last === undefined || after !== 2 || !marks.includes(last.ch)) return undefined;
+  return parts.digits.slice(last.at) === '00' ? last : null;
+}
+
+/** The grouping separators are all one other character and group 3 digits. */
+function groupsOk(
+  grouping: readonly { at: number; ch: string }[],
+  decimal: { at: number; ch: string } | undefined,
+  intEnd: number,
+): boolean {
+  let prevAt = 0;
+  for (let g = 0; g < grouping.length; g += 1) {
+    const sep = grouping[g] as { at: number; ch: string };
+    if (sep.ch === decimal?.ch || grouping[0]?.ch !== sep.ch) return false;
+    const size = sep.at - prevAt;
+    if (g === 0 ? size < 1 || size > 3 : size !== 3) return false;
+    prevAt = sep.at;
+  }
+  return grouping.length === 0 || intEnd - prevAt === 3;
+}
+
 /**
  * Reads the digits and separators of a number. The last separator followed by exactly
  * `exponent` digits is the decimal mark (it must be one of `marks`). Other separators must all be
@@ -174,82 +242,35 @@ function readNumber(
   exponent: number,
   marks: readonly string[],
 ): { minor: number; corrected: boolean } | null {
-  let digits = '';
-  let real = 0;
-  let confused = 0;
-  const seps: { at: number; ch: string }[] = [];
-  for (let i = 0; i < num.length; i += 1) {
-    const ch = num[i] ?? '';
-    if (isDigit(ch)) {
-      digits += ch;
-      real += 1;
-    } else if (ch === '.' || ch === ',') {
-      if (i === 0 || i === num.length - 1) return null;
-      const prev = seps[seps.length - 1];
-      if (prev !== undefined && prev.at === digits.length) return null; // two separators in a row
-      seps.push({ at: digits.length, ch });
-    } else {
-      const mapped = CONFUSABLE[ch];
-      if (mapped === undefined) return null;
-      digits += mapped;
-      confused += 1;
-    }
-  }
-  if (real === 0 || confused > real) return null;
-  let decimal: { at: number; ch: string } | undefined;
-  let grouping = seps;
-  const last = seps[seps.length - 1];
-  if (exponent > 0) {
-    if (last === undefined || digits.length - last.at !== exponent) return null;
-    if (!marks.includes(last.ch)) return null;
-    decimal = last;
-    grouping = seps.slice(0, -1);
-  } else if (last !== undefined && digits.length - last.at === 2 && marks.includes(last.ch)) {
-    if (digits.slice(last.at) !== '00') return null;
-    decimal = last;
-    grouping = seps.slice(0, -1);
-  }
+  const parts = numberParts(num);
+  if (parts === null || parts.real === 0 || parts.confused > parts.real) return null;
+  const decimal = decimalMark(parts, exponent, marks);
+  if (decimal === null) return null;
+  const { digits, seps } = parts;
+  const grouping = decimal === undefined ? seps : seps.slice(0, -1);
   const intEnd = decimal === undefined ? digits.length : decimal.at;
-  let prevAt = 0;
-  for (let g = 0; g < grouping.length; g += 1) {
-    const sep = grouping[g];
-    if (sep === undefined) return null;
-    if (decimal !== undefined && sep.ch === decimal.ch) return null;
-    if (grouping[0]?.ch !== sep.ch) return null;
-    const size = sep.at - prevAt;
-    if (g === 0 ? size < 1 || size > 3 : size !== 3) return null;
-    prevAt = sep.at;
-  }
-  if (grouping.length > 0 && intEnd - prevAt !== 3) return null;
+  if (!groupsOk(grouping, decimal, intEnd)) return null;
   const whole = digits.slice(0, intEnd);
   const fraction = decimal === undefined ? '' : digits.slice(intEnd);
   const text = fraction === '' || exponent === 0 ? whole : `${whole}.${fraction}`;
   const read = parseDecimalMinor(text, exponent);
-  return read.ok ? { minor: read.value, corrected: confused > 0 } : null;
+  return read.ok ? { minor: read.value, corrected: parts.confused > 0 } : null;
 }
 
 function isNumberChar(ch: string): boolean {
   return isDigit(ch) || ch === '.' || ch === ',' || CONFUSABLE[ch] !== undefined;
 }
 
-/**
- * Reads one word as an amount: `12.50`, `$12.50`, `12,50EUR`, `(3.00)`, `-1.00`, `1.00-`,
- * `12.50A`, `1,234.50`, `l2.5O`. Returns null for anything else (a percent, a date, a code).
- */
-export function parseAmountWord(
-  word: string,
-  exponent: number,
-  marks: readonly string[],
-): TextAmount | null {
-  if (word.length === 0 || word.length > SCAN_MAX_AMOUNT_TEXT_LENGTH) return null;
-  let s = word;
-  let negative = false;
-  let code: string | null = null;
-  if (s.length > 2 && s.startsWith('(') && s.endsWith(')')) {
-    negative = true;
-    s = s.slice(1, -1);
-  }
-  // Up to two leading marks: a sign and a currency, in either order.
+/** A word with its sign and currency marks taken off. */
+interface Marked {
+  readonly s: string;
+  readonly negative: boolean;
+  readonly code: string | null;
+}
+
+/** Up to two leading marks: a sign and a currency, in either order. */
+function stripLeading(word: Marked): Marked {
+  let { s, negative, code } = word;
   for (let round = 0; round < 2; round += 1) {
     if (s.startsWith('-')) {
       negative = true;
@@ -266,22 +287,46 @@ export function parseAmountWord(
       s = s.slice(1);
     }
   }
-  const suffix = suffixLength(s);
-  if (suffix.length > 0) {
-    code = suffix.code ?? code;
-    s = s.slice(0, s.length - suffix.length);
-    if (s.endsWith('-')) {
-      negative = true;
-      s = s.slice(0, -1);
-    }
-  }
+  return { s, negative, code };
+}
+
+/** A currency mark at the end, and a minus before it. */
+function stripTrailing(word: Marked): Marked {
+  const suffix = suffixLength(word.s);
+  if (suffix.length === 0) return word;
+  const s = word.s.slice(0, word.s.length - suffix.length);
+  const code = suffix.code ?? word.code;
+  return s.endsWith('-')
+    ? { s: s.slice(0, -1), negative: true, code }
+    : { s, negative: word.negative, code };
+}
+
+/** The sign and currency marks of a word taken off. */
+function stripMarks(word: string): Marked {
+  const parens = word.length > 2 && word.startsWith('(') && word.endsWith(')');
+  const start: Marked = parens
+    ? { s: word.slice(1, -1), negative: true, code: null }
+    : { s: word, negative: false, code: null };
+  return stripTrailing(stripLeading(start));
+}
+
+/**
+ * Reads one word as an amount: `12.50`, `$12.50`, `12,50EUR`, `(3.00)`, `-1.00`, `1.00-`,
+ * `12.50A`, `1,234.50`, `l2.5O`. Returns null for anything else (a percent, a date, a code).
+ */
+export function parseAmountWord(
+  word: string,
+  exponent: number,
+  marks: readonly string[],
+): TextAmount | null {
+  if (word.length === 0 || word.length > SCAN_MAX_AMOUNT_TEXT_LENGTH) return null;
+  const { s, negative, code } = stripMarks(word);
   let run = 0;
   while (run < s.length && isNumberChar(s[run] ?? '')) run += 1;
   // The longest start of the run that reads as a number and leaves a valid suffix.
   for (let cut = run; cut >= 1; cut -= 1) {
     const rest = suffixOk(s.slice(cut));
-    if (!rest.ok) continue;
-    const read = readNumber(s.slice(0, cut), exponent, marks);
+    const read = rest.ok ? readNumber(s.slice(0, cut), exponent, marks) : null;
     if (read === null) continue;
     const isNegative = negative || rest.negative;
     return {
@@ -301,6 +346,60 @@ export interface TrailingAmount {
 }
 
 /**
+ * Skips up to 3 trailing flag, sign, rate, or currency words. Returns the index of the last word
+ * left, and the sign and currency that the skipped words give.
+ */
+function skipTrailing(words: readonly string[]): {
+  j: number;
+  negative: boolean;
+  code: string | null;
+} {
+  let j = words.length - 1;
+  let negative = false;
+  let code: string | null = null;
+  for (let skipped = 0; j >= 0 && skipped < 3; skipped += 1) {
+    const w = words[j] ?? '';
+    // A flag letter after a price, or a VAT rate column after it (D4: `1.00 20%`).
+    if (w === '-') negative = true;
+    else if (!isFlagWord(w) && !isRateWord(w)) {
+      const mark = currencyWord(w);
+      if (mark === undefined) break;
+      code = mark ?? code;
+    }
+    j -= 1;
+  }
+  return { j, negative, code };
+}
+
+/** The words `prev` and `word` are one number split by a stray space (`12 .50`, `12, 50`). */
+function splitNumber(prev: string, word: string): boolean {
+  // The left part must hold a real digit; its last character may be an OCR letter (`12B .50`).
+  const lastLeft = prev[prev.length - 1] ?? '';
+  const leftNumber = (isDigit(lastLeft) || CONFUSABLE[lastLeft] !== undefined) && hasDigit(prev);
+  return (
+    ((word.startsWith('.') || word.startsWith(',')) && leftNumber) ||
+    ((prev.endsWith('.') || prev.endsWith(',')) && isDigit(word[0]) && hasDigit(prev))
+  );
+}
+
+/** The amount of word `j`, joined with the word before it when a space split it. */
+function amountAt(
+  words: readonly string[],
+  j: number,
+  exponent: number,
+  marks: readonly string[],
+): { amount: TextAmount; start: number } | null {
+  const word = words[j] ?? '';
+  const amount = parseAmountWord(word, exponent, marks);
+  if (amount !== null) return { amount, start: j };
+  if (j < 1) return null;
+  const prev = words[j - 1] ?? '';
+  if (!splitNumber(prev, word)) return null;
+  const joined = parseAmountWord(prev + word, exponent, marks);
+  return joined === null ? null : { amount: joined, start: j - 1 };
+}
+
+/**
  * Finds the amount at the end of a row of words. Skips up to 3 trailing flag, sign, or currency
  * words (`12.50 A`, `12.50 -`, `12.50 EUR`). Joins a number split by a stray space (`12 .50`,
  * `12, 50`). Takes a currency or sign word before it (`$ 12.50`, `- 1.00`).
@@ -310,46 +409,17 @@ export function trailingAmount(
   exponent: number,
   marks: readonly string[],
 ): TrailingAmount | null {
-  let j = words.length - 1;
-  let negative = false;
-  let code: string | null = null;
-  for (let skipped = 0; j >= 0 && skipped < 3; skipped += 1) {
-    const w = words[j] ?? '';
-    if (w === '-') negative = true;
-    else if (isFlagWord(w) || isRateWord(w)) {
-      // A flag letter after a price, or a VAT rate column after it (D4: `1.00 20%`).
-    } else {
-      const mark = currencyWord(w);
-      if (mark === undefined) break;
-      code = mark ?? code;
-    }
-    j -= 1;
-  }
-  if (j < 0) return null;
-  const word = words[j] ?? '';
-  let amount = parseAmountWord(word, exponent, marks);
-  let start = j;
-  if (amount === null && j >= 1) {
-    const prev = words[j - 1] ?? '';
-    // The left part must hold a real digit; its last character may be an OCR letter (`12B .50`).
-    const lastLeft = prev[prev.length - 1] ?? '';
-    const leftNumber = (isDigit(lastLeft) || CONFUSABLE[lastLeft] !== undefined) && hasDigit(prev);
-    const joins =
-      ((word.startsWith('.') || word.startsWith(',')) && leftNumber) ||
-      ((prev.endsWith('.') || prev.endsWith(',')) && isDigit(word[0]) && hasDigit(prev));
-    if (joins) {
-      amount = parseAmountWord(prev + word, exponent, marks);
-      start = j - 1;
-    }
-  }
-  if (amount === null) return null;
-  const before = words[start - 1];
-  if (before !== undefined) {
-    const mark = currencyWord(before);
-    if (mark !== undefined) {
-      code = mark ?? code;
-      start -= 1;
-    }
+  const skipped = skipTrailing(words);
+  if (skipped.j < 0) return null;
+  const found = amountAt(words, skipped.j, exponent, marks);
+  if (found === null) return null;
+  const { amount } = found;
+  let { start } = found;
+  let { negative, code } = skipped;
+  const mark = start > 0 ? currencyWord(words[start - 1] ?? '') : undefined;
+  if (mark !== undefined) {
+    code = mark ?? code;
+    start -= 1;
   }
   if (words[start - 1] === '-') {
     negative = true;
@@ -384,21 +454,24 @@ export function joinSplitDecimals(words: readonly string[], exponent: number): s
   const out: string[] = [];
   for (let i = 0; i < words.length; i += 1) {
     const w = words[i] ?? '';
-    const next = words[i + 1] ?? '';
-    // Only the amount at the end of the row, or before one code letter.
-    const rest = words.length - (i + 2);
-    const last = rest === 0 || (rest === 1 && isFlagWord(words[i + 2] ?? ''));
-    let join = false;
-    if (SHORT_DECIMAL.test(w) && next.length === 1 && isDigit(next)) {
-      const minor = Number((w + next).replace(/\D/g, ''));
-      join = amounts.length === 0 ? last : amounts.includes(minor) || (last && minor === 0);
-    }
-    if (join) {
-      out.push(w + next);
+    if (joinsNext(words, i, amounts)) {
+      out.push(w + (words[i + 1] ?? ''));
       i += 1;
     } else out.push(w);
   }
   return out;
+}
+
+/** Word `i` is a split amount and the digit after it is its last digit. */
+function joinsNext(words: readonly string[], i: number, amounts: readonly number[]): boolean {
+  const w = words[i] ?? '';
+  const next = words[i + 1] ?? '';
+  if (!SHORT_DECIMAL.test(w) || next.length !== 1 || !isDigit(next)) return false;
+  // Only the amount at the end of the row, or before one code letter.
+  const rest = words.length - (i + 2);
+  const last = rest === 0 || (rest === 1 && isFlagWord(words[i + 2] ?? ''));
+  const minor = Number((w + next).replace(/\D/g, ''));
+  return amounts.length === 0 ? last : amounts.includes(minor) || (last && minor === 0);
 }
 
 /** A whole quantity from 1 to `SCAN_MAX_QUANTITY` written as 1 or 2 digits, or null. */
@@ -417,20 +490,16 @@ export function weightWord(
   word: string,
   units: readonly string[],
 ): { milli: number; unitGiven: boolean } | null {
-  let s = word.toLowerCase();
-  let unitGiven = false;
-  let grams = false;
-  for (const unit of units) {
-    if (s.length > unit.length && s.endsWith(unit) && isDigit(s[s.length - unit.length - 1])) {
-      s = s.slice(0, -unit.length);
-      unitGiven = true;
-      grams = unit === 'g';
-      break;
-    }
-  }
+  const lower = word.toLowerCase();
+  const unit = units.find(
+    (u) =>
+      lower.length > u.length && lower.endsWith(u) && isDigit(lower[lower.length - u.length - 1]),
+  );
+  const s = unit === undefined ? lower : lower.slice(0, -unit.length);
+  const unitGiven = unit !== undefined;
   if (s.length === 0 || s.length > 12) return null;
   for (const ch of s) if (!isDigit(ch) && ch !== '.' && ch !== ',') return null;
-  if (grams) {
+  if (unit === 'g') {
     const read = parseDecimalMinor(s, 0);
     return read.ok && read.value > 0 ? { milli: read.value, unitGiven } : null;
   }

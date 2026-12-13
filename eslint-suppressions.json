@@ -886,11 +886,6 @@
       "count": 1
     }
   },
-  "packages/core/src/receipt/text/amount.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 4
-    }
-  },
   "packages/core/src/receipt/text/checks.ts": {
     "max-lines-per-function": {
       "count": 1
