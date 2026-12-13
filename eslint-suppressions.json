@@ -300,14 +300,6 @@
       "count": 1
     }
   },
-  "apps/worker/src/tick.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "apps/worker/test/config.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 3
