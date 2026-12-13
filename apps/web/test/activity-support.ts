@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 
 /** The sentence of an Activity row, read whole although its names are set in bold. */
 function sentenceOf(li: HTMLElement): string {
-  return li.querySelector('.activity-row__toggle, .activity-row__sentence')?.textContent ?? '';
+  return li.querySelector('.activity-row__sentence')?.textContent ?? '';
 }
 
 /** The rows of the feed, newest first. */

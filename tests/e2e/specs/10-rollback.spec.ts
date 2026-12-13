@@ -17,7 +17,7 @@ async function expenseEntries(page: Page): Promise<string[]> {
   await openTab(page, 'Activity');
   await page.getByRole('button', { name: 'Expenses', exact: true }).click();
   const list = page.getByRole('list', { name: 'Activity, newest first' });
-  const sentences = list.locator('.activity-row__toggle, .activity-row__sentence');
+  const sentences = list.locator('.activity-row__sentence');
   return (await sentences.allTextContents()).reverse();
 }
 

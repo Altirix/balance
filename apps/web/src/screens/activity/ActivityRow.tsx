@@ -5,7 +5,7 @@ import { ChildLink } from '../../components/ChildLink';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { ChevronUpIcon, RepeatIcon, UndoIcon } from '../../components/icons';
 import { clockOf } from './days';
-import { sentenceParts } from './sentence';
+import { sentenceParts, type SentencePart } from './sentence';
 
 /** Who the avatar shows: a member with their tone, the app itself, or nobody known. */
 export type RowAvatar = { kind: 'member'; name: string; tone: number } | { kind: 'system' } | null;
@@ -47,8 +47,8 @@ function undoOf(entry: ActivityEntry, onUndo: Props['onUndo']) {
 /**
  * One entry of the feed (boards Activity, ActivityUndo, ActivityStates): the author's avatar, the
  * sentence with the names in bold, and one mono line of facts ending in the time. A tap opens the
- * change panel with every change, the undo and the link to the expense. A delete shows Undo on
- * the row.
+ * change panel with every change and the undo; the bold name opens the expense (gap 89). A delete
+ * shows a round undo button on the row.
  */
 export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Props) {
   const [open, setOpen] = useState(false);
@@ -61,27 +61,30 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
     entry.conflict !== null ||
     (undo !== null && !rowUndo);
   const panelId = `activity-panel-${entry.key}`;
-  const sentence = sentenceParts(entry.sentence, entry.author, entry.subject).map((part, i) =>
-    part.strong ? <strong key={i}>{part.text}</strong> : part.text,
-  );
+  const parts = sentenceParts(entry.sentence, entry.author, entry.subject);
+  // The bold name opens the expense (gap 89); without a name in the sentence the panel keeps it.
+  const subjectLinks = parts.some((p) => p.subject === true) && targetPath(entry) !== null;
 
   return (
     <li className="activity-row" data-open={open}>
+      {canOpen ? (
+        // Covers the row, under the name link and the buttons: a tap anywhere opens the panel.
+        <button
+          type="button"
+          className="activity-row__toggle"
+          aria-label={entry.sentence}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
+        />
+      ) : null}
       <Avatar avatar={avatar} />
       <div className="activity-row__body">
-        {canOpen ? (
-          <button
-            type="button"
-            className="activity-row__toggle"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => setOpen(!open)}
-          >
-            {sentence}
-          </button>
-        ) : (
-          <p className="activity-row__sentence">{sentence}</p>
-        )}
+        <p className="activity-row__sentence">
+          {parts.map((part, i) => (
+            <SentencePiece key={i} part={part} entry={entry} link={subjectLinks} />
+          ))}
+        </p>
         <MetaLine entry={entry} timeZone={timeZone} />
         {entry.conflict === null ? null : (
           <p className="activity-row__conflict">{t.activity.conflict.notice}</p>
@@ -94,12 +97,34 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
             ownDevice={ownDevice}
             undo={rowUndo ? null : undo}
             onUndo={onUndo}
+            showTarget={!subjectLinks}
           />
         ) : null}
       </div>
       <RowSide entry={entry} open={open} undo={rowUndo ? undo : null} onUndo={onUndo} />
     </li>
   );
+}
+
+/** One piece of the sentence: plain words, a bold name, or the subject linked to the expense. */
+function SentencePiece({
+  part,
+  entry,
+  link,
+}: {
+  part: SentencePart;
+  entry: ActivityEntry;
+  link: boolean;
+}) {
+  const path = targetPath(entry);
+  if (part.subject === true && link && path !== null && entry.target !== null) {
+    return (
+      <ChildLink className="activity-row__subject" to={path} aria-label={entry.target.label}>
+        {part.text}
+      </ChildLink>
+    );
+  }
+  return part.strong ? <strong>{part.text}</strong> : <>{part.text}</>;
 }
 
 function Avatar({ avatar }: { avatar: RowAvatar }) {
@@ -148,10 +173,12 @@ interface PanelProps {
   ownDevice: boolean;
   undo: ReturnType<typeof undoOf>;
   onUndo: Props['onUndo'];
+  /** Show the expense link: only when the sentence has no linked name. */
+  showTarget: boolean;
 }
 
-/** What a tap opens: every change, who changed it later, the undo and the link. */
-function ChangePanel({ id, open, entry, ownDevice, undo, onUndo }: PanelProps) {
+/** What a tap opens: every change, who changed it later, and the undo. */
+function ChangePanel({ id, open, entry, ownDevice, undo, onUndo, showTarget }: PanelProps) {
   const a = t.activity;
   const [versionsOpen, setVersionsOpen] = useState(false);
   const versionsId = `${id}-versions`;
@@ -169,6 +196,7 @@ function ChangePanel({ id, open, entry, ownDevice, undo, onUndo }: PanelProps) {
       )}
       <PanelLinks
         entry={entry}
+        showTarget={showTarget}
         undo={onUndo === undefined ? null : undo}
         onUndo={onUndo}
         versions={
@@ -186,6 +214,7 @@ function ChangePanel({ id, open, entry, ownDevice, undo, onUndo }: PanelProps) {
 
 interface LinksProps {
   entry: ActivityEntry;
+  showTarget: boolean;
   undo: ReturnType<typeof undoOf>;
   onUndo: Props['onUndo'];
   /** The "Show both versions" switch of a conflict, or null. */
@@ -193,9 +222,9 @@ interface LinksProps {
 }
 
 /** The panel's links: the undo, "Show both versions" and the expense. */
-function PanelLinks({ entry, undo, onUndo, versions }: LinksProps) {
+function PanelLinks({ entry, showTarget, undo, onUndo, versions }: LinksProps) {
   const a = t.activity;
-  const path = targetPath(entry);
+  const path = showTarget ? targetPath(entry) : null;
   const target = path === null ? null : entry.target;
   if (undo === null && versions === null && target === null) return null;
   return (
@@ -273,11 +302,11 @@ function RowSide({ entry, open, undo, onUndo }: SideProps) {
     return (
       <button
         type="button"
-        className="activity-row__side activity-link"
-        aria-label={undo.label}
+        className="activity-row__side activity-row__undo"
+        aria-label={a.undo.deleteLabel}
         onClick={() => onUndo(entry)}
       >
-        {a.undo.actionShort}
+        <UndoIcon className="icon" />
       </button>
     );
   }

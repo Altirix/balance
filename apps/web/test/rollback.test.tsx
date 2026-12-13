@@ -222,7 +222,7 @@ describe('undo in the activity log', () => {
     await log.save();
     renderActivity();
 
-    await userEvent.click(await findUndo('You deleted Dinner'));
+    await userEvent.click(await findUndo('You deleted Dinner', u.deleteLabel));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('rowheader', { name: u.status })).toBeVisible();
     expect(dialog).toHaveTextContent(u.statusDeleted);

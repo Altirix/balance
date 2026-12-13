@@ -94,7 +94,7 @@ describe('summary helpers', () => {
 });
 
 describe('summary screen', () => {
-  it('shows the empty state and moves to the previous month', async () => {
+  it('shows the empty state and moves to this year', async () => {
     await seedBalancesGroup({
       names: ['Ana', 'Ben'],
       expenses: [
@@ -104,12 +104,11 @@ describe('summary screen', () => {
     renderSummary();
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: s.emptyPreviousMonth }));
-    expect(screen.getByRole('button', { name: s.ranges.lastMonth })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: s.emptyThisYear }));
+    expect(screen.getByRole('button', { name: s.ranges.thisYear })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(await screen.findByText('£50.00', { selector: 'p' })).toBeInTheDocument();
   });
 
   it('shows the empty state for a group with no expenses', async () => {
@@ -179,7 +178,7 @@ describe('summary screen', () => {
       within(periods)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['This month', 'Last month', 'This year', 'All']);
+    ).toEqual(['This month', 'This year', 'All']);
     await userEvent.click(within(periods).getByRole('button', { name: 'All' }));
     expect(await screen.findByText(s.ranges.allTime)).toBeVisible();
   });

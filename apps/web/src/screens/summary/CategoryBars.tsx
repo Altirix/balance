@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CategoryTile } from '../../components/CategoryTile';
+import { ChevronRightIcon } from '../../components/icons';
 import { TOP_CATEGORIES, type CategoryRow } from '../../features/summary/view';
 import { t } from '../../i18n';
 
@@ -48,6 +49,7 @@ export function CategoryBars({ rows }: { rows: readonly CategoryRow[] }) {
           onClick={() => setAll(!all)}
         >
           {all ? s.topCategories : s.allCategories(rows.length)}
+          {all ? null : <ChevronRightIcon className="icon" />}
         </button>
       ) : null}
     </>

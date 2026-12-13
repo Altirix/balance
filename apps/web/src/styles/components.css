@@ -737,6 +737,13 @@ a.app-brand:hover {
   padding-inline-end: var(--space-2);
 }
 
+/* Synced: only words for screen readers. Out of the row, so the header's own button sits flush
+   at the pill's right end (gap 92). */
+.sync-pill-wrap[data-sync-state='synced'] {
+  position: absolute;
+  padding: 0;
+}
+
 /* Segmented control: a short choice as one pill track, the chosen segment an inner pill. Each
    segment is a 44px target. Single: native radios under the segments, so keys and readers work.
    Multiple: toggle buttons with aria-pressed. Concentric: the track is a pill with a 1px border

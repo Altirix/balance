@@ -65,10 +65,10 @@ describe('activity sentence', () => {
     expect(sentenceParts('Ines edited Pastéis de nata', 'Ines', 'Pastéis de nata')).toEqual([
       { text: 'Ines', strong: true },
       { text: ' edited ', strong: false },
-      { text: 'Pastéis de nata', strong: true },
+      { text: 'Pastéis de nata', strong: true, subject: true },
     ]);
     expect(sentenceParts('Jonas joined the group', 'You', 'Jonas')).toEqual([
-      { text: 'Jonas', strong: true },
+      { text: 'Jonas', strong: true, subject: true },
       { text: ' joined the group', strong: false },
     ]);
     expect(sentenceParts('Jonas recorded a payment', 'Jonas', null)).toEqual([
@@ -89,7 +89,8 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
     const list = await feedList();
     const groceries = entryOf(list, 'Ben added Groceries');
     expect(groceries).toHaveTextContent('£48.00 · split 2 ways · 10:00');
-    expect(within(groceries).getByText('Groceries').tagName).toBe('STRONG');
+    // The bold name is the link to the expense (gap 89).
+    expect(within(groceries).getByText('Groceries').tagName).toBe('A');
     // Everyone shares Lunch, so the row does not count them.
     expect(entryOf(list, 'You added Lunch')).toHaveTextContent('£30.00 · 10:30');
     expect(entryOf(list, 'Chloe recorded a payment')).toHaveTextContent('£20.00 to Ana · 10:00');
@@ -105,24 +106,26 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
     expect(row.querySelector('s')).toHaveTextContent('£60.00');
     expect(row).toHaveTextContent('£60.00 → £64.00 · 10:00');
     expect(within(row).getByText(a.meta.previewLabel('£60.00', '£64.00'))).toBeInTheDocument();
-    // The panel lists every change and offers the undo and the expense.
+    // The bold name opens the expense (gap 89); the panel lists every change and the undo.
+    expect(
+      within(row).getByRole('link', { name: a.links.openExpense('Dinner') }),
+    ).toHaveTextContent(/^Dinner$/);
     await userEvent.click(within(row).getByRole('button', { name: 'Ben edited Dinner' }));
     expect(within(row).getByText('Amount £60.00 → £64.00')).toBeVisible();
     expect(
       within(row).getByRole('button', { name: a.undo.actionLabel('Ben edited Dinner') }),
     ).toHaveTextContent(a.undo.action);
-    expect(
-      within(row).getByRole('link', { name: a.links.openExpense('Dinner') }),
-    ).toHaveTextContent(a.panel.openExpense);
+    expect(within(row).queryByText(a.panel.openExpense)).toBeNull();
   });
 
   it('offers Undo on the row of a delete, without opening it', async () => {
     await rowsLog();
     renderActivity();
     const row = entryOf(await feedList(), 'You deleted Taxi');
-    expect(
-      within(row).getByRole('button', { name: a.undo.actionLabel('You deleted Taxi') }),
-    ).toHaveTextContent(a.undo.actionShort);
+    // A round icon button (gap 90).
+    const undo = within(row).getByRole('button', { name: a.undo.deleteLabel });
+    expect(undo).toHaveClass('activity-row__undo');
+    expect(undo).toHaveTextContent('');
   });
 
   it('shows each author with their avatar tone', async () => {

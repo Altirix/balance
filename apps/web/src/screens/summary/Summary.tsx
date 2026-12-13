@@ -19,8 +19,11 @@ import '../../styles/summary.css';
 
 type GroupState = NonNullable<ReturnType<typeof useGroupState>>;
 
-/** The periods the Summary offers (board Summaries). Custom waits for the owner (gap 82). */
-const SUMMARY_KEYS: readonly RangeKey[] = ['thisMonth', 'lastMonth', 'thisYear', 'all'];
+/**
+ * The periods the Summary offers (gap 82): other months are reached from This year. Custom joins
+ * once its board (SummaryCustom) is approved.
+ */
+const SUMMARY_KEYS: readonly RangeKey[] = ['thisMonth', 'thisYear', 'all'];
 
 /**
  * Summary tab (F15, D23; boards Summaries, SummaryYear, SummaryScrolled): the group and the
@@ -95,12 +98,7 @@ interface CardsProps {
 function Cards({ result, state, rangeKey, range, today }: CardsProps) {
   const s = t.summary;
   const wholeYear = rangeKey === 'thisYear' || rangeKey === 'all';
-  const budgetPeriod =
-    rangeKey === 'thisMonth'
-      ? s.budget.thisMonth
-      : rangeKey === 'lastMonth'
-        ? s.budget.lastMonth
-        : null;
+  const budgetPeriod = rangeKey === 'thisMonth' ? s.budget.thisMonth : null;
   return (
     <>
       {wholeYear ? (
@@ -147,8 +145,8 @@ function EmptyRange({
     <div className="empty-state">
       <p className="empty-state__title">{s.emptyTitle}</p>
       {rangeKey === 'thisMonth' ? (
-        <button type="button" className="button" onClick={() => onRange('lastMonth')}>
-          {s.emptyPreviousMonth}
+        <button type="button" className="button" onClick={() => onRange('thisYear')}>
+          {s.emptyThisYear}
         </button>
       ) : rangeKey !== 'all' ? (
         <button type="button" className="button" onClick={() => onRange('all')}>

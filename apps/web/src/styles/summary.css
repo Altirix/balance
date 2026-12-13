@@ -75,16 +75,29 @@
   font-weight: 700;
 }
 
+/* "All 6 categories ›": a full-width button in panel colours (gap 93). */
 .summary-card__more {
-  margin: var(--space-1) 0 0 40px;
-  padding: 0;
-  border: 0;
-  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--size-touch);
+  margin-top: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
   color: var(--color-accent-text);
   font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.summary-card__more .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .summary-card__note {

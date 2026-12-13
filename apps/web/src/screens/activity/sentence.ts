@@ -2,6 +2,8 @@
 export interface SentencePart {
   text: string;
   strong: boolean;
+  /** True for the subject: the row links it to the expense (gap 89). */
+  subject?: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ export function sentenceParts(
   const at = subject === null || subject === '' ? -1 : rest.lastIndexOf(subject);
   if (subject !== null && at >= 0) {
     if (at > 0) parts.push({ text: rest.slice(0, at), strong: false });
-    parts.push({ text: subject, strong: true });
+    parts.push({ text: subject, strong: true, subject: true });
     rest = rest.slice(at + subject.length);
   }
   if (rest !== '') parts.push({ text: rest, strong: false });

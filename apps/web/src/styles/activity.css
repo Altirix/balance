@@ -62,6 +62,7 @@
 
 /* One entry: avatar, the sentence over a mono line of facts, and the end of the row. */
 .activity-row {
+  position: relative;
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3) 0;
@@ -99,27 +100,50 @@
   min-width: 0;
 }
 
-.activity-row__sentence,
+.activity-row__sentence {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.35;
+}
+
+/* Covers the whole row under its links and buttons: a tap anywhere opens the change panel. */
 .activity-row__toggle {
-  display: block;
-  width: 100%;
+  position: absolute;
+  inset: 0;
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
+}
+
+.activity-row__toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Above the toggle, so they take their own taps. */
+.activity-row__subject,
+.activity-row__side,
+.activity-panel {
+  position: relative;
+  z-index: 1;
+}
+
+.activity-row__subject {
   color: inherit;
-  font: inherit;
-  font-size: var(--text-body);
-  line-height: 1.35;
-  text-align: start;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.activity-row__subject:hover {
+  text-decoration: underline;
 }
 
 .activity-row__toggle {
   cursor: pointer;
 }
 
-.activity-row__sentence strong,
-.activity-row__toggle strong {
+.activity-row__sentence strong {
   font-weight: 600;
 }
 
@@ -150,6 +174,24 @@
 .activity-row__side {
   flex: none;
   align-self: center;
+}
+
+.activity-row__undo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  cursor: pointer;
+}
+
+.activity-row__undo .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .activity-row__undone {

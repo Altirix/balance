@@ -257,19 +257,19 @@ export async function openSplitOf(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'Edit split' }).click();
 }
 
-/** The link of one expense in the Expenses list (name: "Title, amount, date"). */
 /**
- * The sentence of an Activity row, read whole although its names are in bold. A string must be
- * the whole sentence; a RegExp is matched as given.
+ * The Activity row whose sentence reads `sentence`, whole although its names are in bold. A string
+ * must be the whole sentence; a RegExp is matched as given. A click on the row opens its panel.
  */
 export function activityEntry(page: Page, sentence: string | RegExp): Locator {
   const whole = typeof sentence === 'string' ? new RegExp(`^${escapeRegExp(sentence)}$`) : sentence;
   return page
     .getByRole('list', { name: 'Activity, newest first' })
-    .locator('.activity-row__toggle, .activity-row__sentence')
-    .filter({ hasText: whole });
+    .locator('li.activity-row')
+    .filter({ has: page.locator('.activity-row__sentence').filter({ hasText: whole }) });
 }
 
+/** The link of one expense in the Expenses list (name: "Title, amount, date"). */
 export function expenseRow(page: Page, title: string): Locator {
   return page.getByRole('link', { name: new RegExp(`^${escapeRegExp(title)}, `) });
 }

@@ -189,8 +189,8 @@ export const activity = {
   },
   undo: {
     action: 'Undo this change',
-    /** Visible text of the quiet button on an entry. The accessible name stays the long one. */
-    actionShort: 'Undo',
+    /** Name of the round undo button on a deleted row (gap 90). */
+    deleteLabel: 'Undo delete',
     actionLabel: (sentence: string) => `Undo this change: ${sentence}`,
     restoreBefore: 'Restore the version before this change',
     restoreBeforeLabel: (sentence: string) => `Restore the version before this change: ${sentence}`,
