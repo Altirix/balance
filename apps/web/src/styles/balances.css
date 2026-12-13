@@ -446,3 +446,103 @@
   margin: -1px;
   overflow: hidden;
 }
+
+/* Member screen (D46): one member's balance, transfers, and the expenses you share. */
+.member-balance__head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.member-balance__avatar {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.member-balance__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.member-balance__amount {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.member-balance__head[data-direction='owed'] .member-balance__amount {
+  color: var(--color-success);
+}
+
+.member-balance__head[data-direction='owes'] .member-balance__amount {
+  color: var(--color-error);
+}
+
+.shared-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A whole-row link with a chevron, like the expense rows. */
+.shared-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.shared-row__main {
+  display: grid;
+  min-width: 0;
+}
+
+.shared-row__title {
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+
+.shared-row__meta {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.shared-row__amount {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.shared-row[data-direction='owed'] .shared-row__amount {
+  color: var(--color-success);
+}
+
+.shared-row[data-direction='owes'] .shared-row__amount {
+  color: var(--color-error);
+}
+
+.row-chevron {
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-muted);
+}

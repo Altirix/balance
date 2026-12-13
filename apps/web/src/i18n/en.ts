@@ -15,6 +15,7 @@ import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { receipt } from './en.receipt';
 import { pictures } from './en.receipt-pictures';
+import { member } from './en.member';
 import { recurring } from './en.recurring';
 import { refunds } from './en.refunds';
 import { scan } from './en.scan';
@@ -45,6 +46,7 @@ export const en = {
   rates,
   receipt,
   recurring,
+  member,
   refunds,
   scan,
   security,
