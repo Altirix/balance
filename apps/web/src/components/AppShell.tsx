@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useGroupSession } from '../group/session';
 import { useRecordTrail } from '../features/navigation/up';
 import { t } from '../i18n';
@@ -13,6 +13,16 @@ import { UpdateBanner } from './UpdateBanner';
 
 /** Path of "Who are you", the one entry screen that belongs to a group. */
 const WHO_PATH = '/who';
+
+/**
+ * Screens that open as full-screen sheets: no tab bar, and the main action pinned in a footer
+ * with a one-line summary (`.form-actions`). Back or the action closes them.
+ */
+export const SHEET_PATHS = ['/group/add', '/expenses/:expenseId/edit', '/group/settle'] as const;
+
+export function isSheetPath(pathname: string): boolean {
+  return SHEET_PATHS.some((pattern) => matchPath(pattern, pathname) !== null);
+}
 
 interface AppShellProps {
   /** Show the five-tab bottom navigation (group screens). */
@@ -30,6 +40,7 @@ export function AppShell({ withNav }: AppShellProps) {
   const { pathname } = useLocation();
   const first = useRef(true);
   const session = useGroupSession();
+  const sheet = withNav && isSheetPath(pathname);
   // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
   useRecordTrail();
   // Group screens show the group name; entry screens show the app name and no sync pill.
@@ -48,7 +59,15 @@ export function AppShell({ withNav }: AppShellProps) {
   }, [pathname]);
 
   return (
-    <div className={withNav ? 'app-shell' : 'app-shell app-shell--entry'}>
+    <div
+      className={
+        withNav
+          ? sheet
+            ? 'app-shell app-shell--sheet'
+            : 'app-shell'
+          : 'app-shell app-shell--entry'
+      }
+    >
       <a className="skip-link" href="#main">
         {t.app.skipToContent}
       </a>
@@ -84,7 +103,7 @@ export function AppShell({ withNav }: AppShellProps) {
       >
         <Outlet />
       </main>
-      {withNav ? <BottomNav /> : null}
+      {withNav && !sheet ? <BottomNav /> : null}
     </div>
   );
 }

@@ -959,6 +959,26 @@ html:has(.form-actions) {
   scroll-padding-bottom: calc(var(--size-nav-space) + 5rem + env(safe-area-inset-bottom));
 }
 
+/* In a full-screen sheet the footer is pinned to the bottom edge: no tab bar under it. */
+.app-shell--sheet .form-actions {
+  bottom: 0;
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--color-surface);
+}
+
+html:has(.app-shell--sheet .form-actions) {
+  scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+/* One line above the main action: the total and the split, or what the action records. */
+.form-actions__summary {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
 /* Edit expense and Delete expense: their own area at the end of the detail, set apart by a rule. */
 .detail-actions {
   margin-top: var(--space-6);

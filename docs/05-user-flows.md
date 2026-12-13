@@ -45,6 +45,8 @@ flowchart TD
 
 The bottom navigation has five tabs: Balances, Expenses, Activity, Summaries, More. A device that already has a selected member skips "Who are you".
 
+Add expense, Edit expense and Settle up open as full-screen sheets (D44). They have no bottom navigation. The main action sits in a footer at the bottom edge, with one line above it. Add and Edit say the total and the split, for example "€38.00 · split 4 ways · €9.50 each". Settle up says "Records the payment for everyone in the group." The app bar's Back closes the sheet.
+
 ## 3. Flows
 
 ### a. Create group and share link (F01)
@@ -97,7 +99,7 @@ When the operator offers the public demo group (`DEMO_GROUP=on`, D36), `GET /v1/
 | 5 | Suggested transfers | Show the fewest payments (F02). Tap to open Settle up. |
 | 6 | Settle up | Opens the Settle up screen. |
 | 7 | Add expense button | Opens the Add expense form. |
-| 8 | Bottom navigation | Same five tabs on every screen. |
+| 8 | Bottom navigation | Same five tabs on every screen except the sheets. |
 
 ### b. Join by link, select member or add yourself (F01, D02)
 

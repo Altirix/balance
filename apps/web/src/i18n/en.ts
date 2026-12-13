@@ -19,6 +19,7 @@ import { recurring } from './en.recurring';
 import { refunds } from './en.refunds';
 import { scan } from './en.scan';
 import { security } from './en.security';
+import { sheets } from './en.sheets';
 import { summary } from './en.summary';
 import { syncNotices } from './en.sync';
 
@@ -47,6 +48,7 @@ export const en = {
   refunds,
   scan,
   security,
+  sheets,
   splitwise,
   summary,
   syncNotices,

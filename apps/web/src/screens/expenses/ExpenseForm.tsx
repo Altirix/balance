@@ -706,6 +706,9 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           </p>
         ) : null}
         <div className="form-actions">
+          <p className="form-actions__summary">
+            {footerSummary(evaluation.total, shares, currency)}
+          </p>
           <button
             type="submit"
             className="button button--block"
@@ -718,4 +721,21 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       </form>
     </section>
   );
+}
+
+/** The line above Save: the total, how many people share it, and each share when all are equal. */
+function footerSummary(
+  total: number | null,
+  shares: readonly { amount: number }[] | null,
+  currency: string,
+): string {
+  const s = t.sheets.expense;
+  if (total === null || shares === null) return s.noAmount;
+  const parts = shares.filter((x) => x.amount !== 0);
+  const amount = formatAmount(total, currency);
+  if (parts.length === 0) return s.noAmount;
+  const first = parts[0]?.amount ?? 0;
+  return parts.every((x) => x.amount === first)
+    ? s.even(amount, parts.length, formatAmount(first, currency))
+    : s.uneven(amount, parts.length);
 }
