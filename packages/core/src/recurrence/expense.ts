@@ -254,6 +254,80 @@ function invalid(message: string): RecurrenceError {
   return new RecurrenceError('EXPENSE_INVALID', message);
 }
 
+/** The bill's split for the run date: by active days when pro-rata, else by the roster. */
+function resolveRunSplit(
+  input: OccurrenceExpenseInput,
+  template: ReturnType<typeof templateOf>,
+): ResolvedSplit {
+  const { bill, occurrenceDate: date } = input;
+  if (!bill.pro_rata) {
+    return resolvePlain(
+      template,
+      bill.amount,
+      bill.currency,
+      new Set(input.roster.activeMemberIds),
+      date,
+    );
+  }
+  const days = input.roster.activeDays;
+  if (days === undefined) {
+    throw new RecurrenceError('ROSTER_INVALID', 'a pro-rata bill needs active days');
+  }
+  return resolveProRata(template, bill.amount, days, date);
+}
+
+/** The shares of a resolved split; a split the shares engine refuses is `EXPENSE_INVALID`. */
+function runShares(resolved: ResolvedSplit, amount: number): NonNullable<ResolvedSplit['shares']> {
+  if (resolved.shares !== undefined) return resolved.shares;
+  try {
+    return computeShares(amount, resolved.split, { memberIds: splitMemberIds(resolved.split) });
+  } catch (error) {
+    if (error instanceof SplitError) throw invalid(error.message);
+    throw error;
+  }
+}
+
+/** The rate of the run, and its rate date (null for a manual or same-currency rate). */
+function runRate(
+  input: OccurrenceExpenseInput,
+  foreign: boolean,
+): { rate: Pick<LockedRate, 'rate' | 'source' | 'rateDate'>; rateDate: string | null } {
+  const rate: Pick<LockedRate, 'rate' | 'source' | 'rateDate'> =
+    foreign && input.rate
+      ? input.rate
+      : { rate: SAME_CURRENCY_RATE, source: 'provider', rateDate: null };
+  // A manual rate has no rate date (section 4.1). A provider rate is from the run date or an
+  // earlier day within the look-back window (D12).
+  const rateDate = rate.source === 'manual' ? null : rate.rateDate;
+  const date = input.occurrenceDate;
+  if (rateDate !== null && rate.source === 'provider' && !rateDateInWindow(rateDate, date)) {
+    throw invalid(`rate date ${rateDate} is not in the look-back window of ${date}`);
+  }
+  return { rate, rateDate };
+}
+
+/** Converts the payer and share lines once; a conversion error is `EXPENSE_INVALID`. */
+function convertRun(
+  input: OccurrenceExpenseInput,
+  rate: string,
+  shares: NonNullable<ResolvedSplit['shares']>,
+): ReturnType<typeof convertExpenseLines> {
+  const { bill } = input;
+  try {
+    return convertExpenseLines({
+      amount: bill.amount,
+      currency: bill.currency,
+      baseCurrency: input.baseCurrency,
+      rate,
+      payers: [{ member_id: bill.payer_member_id, amount: bill.amount }],
+      shares: shares.map((s) => ({ member_id: s.member_id, amount: s.amount })),
+    });
+  } catch (error) {
+    if (error instanceof FxError || error instanceof MoneyError) throw invalid(error.message);
+    throw error;
+  }
+}
+
 /**
  * Builds the `expense.created` payload for one run of a recurring bill (D18, sections 6 and 8).
  * - Expense date and occurrence date are the run date; `recurring_bill_id` is the bill ID.
@@ -286,57 +360,10 @@ export function buildOccurrenceExpense(input: OccurrenceExpenseInput): Occurrenc
   if (template.method === 'item') {
     throw new RecurrenceError('SPLIT_UNSUPPORTED', 'a recurring bill cannot use an item split');
   }
-  let resolved: ResolvedSplit;
-  if (bill.pro_rata) {
-    const days = input.roster.activeDays;
-    if (days === undefined) {
-      throw new RecurrenceError('ROSTER_INVALID', 'a pro-rata bill needs active days');
-    }
-    resolved = resolveProRata(template, bill.amount, days, date);
-  } else {
-    resolved = resolvePlain(
-      template,
-      bill.amount,
-      bill.currency,
-      new Set(input.roster.activeMemberIds),
-      date,
-    );
-  }
-  let shares = resolved.shares;
-  if (shares === undefined) {
-    try {
-      shares = computeShares(bill.amount, resolved.split, {
-        memberIds: splitMemberIds(resolved.split),
-      });
-    } catch (error) {
-      if (error instanceof SplitError) throw invalid(error.message);
-      throw error;
-    }
-  }
-  const rate: Pick<LockedRate, 'rate' | 'source' | 'rateDate'> =
-    foreign && input.rate
-      ? input.rate
-      : { rate: SAME_CURRENCY_RATE, source: 'provider', rateDate: null };
-  // A manual rate has no rate date (section 4.1). A provider rate is from the run date or an
-  // earlier day within the look-back window (D12).
-  const rateDate = rate.source === 'manual' ? null : rate.rateDate;
-  if (rateDate !== null && rate.source === 'provider' && !rateDateInWindow(rateDate, date)) {
-    throw invalid(`rate date ${rateDate} is not in the look-back window of ${date}`);
-  }
-  let converted;
-  try {
-    converted = convertExpenseLines({
-      amount: bill.amount,
-      currency: bill.currency,
-      baseCurrency: input.baseCurrency,
-      rate: rate.rate,
-      payers: [{ member_id: bill.payer_member_id, amount: bill.amount }],
-      shares: shares.map((s) => ({ member_id: s.member_id, amount: s.amount })),
-    });
-  } catch (error) {
-    if (error instanceof FxError || error instanceof MoneyError) throw invalid(error.message);
-    throw error;
-  }
+  const resolved = resolveRunSplit(input, template);
+  const shares = runShares(resolved, bill.amount);
+  const { rate, rateDate } = runRate(input, foreign);
+  const converted = convertRun(input, rate.rate, shares);
   const candidate = {
     title: bill.title,
     expense_date: date,

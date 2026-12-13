@@ -307,11 +307,6 @@
       "count": 1
     }
   },
-  "packages/core/src/recurrence/expense.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/refund/rules.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
