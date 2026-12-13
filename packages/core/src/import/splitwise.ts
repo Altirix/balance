@@ -1,8 +1,9 @@
-import { IsoDate, MAX_IMPORT_ROW_ERRORS } from '@balance/schema';
+import { IsoDate } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../money/currency';
-import { CSV_LIMITS, decodeUtf8, parseCsv, type CsvLimits, type CsvRecord } from './csv';
+import { CSV_LIMITS, type CsvLimits, type CsvRecord } from './csv';
 import { parseDecimalMinor } from './decimal';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from './issues';
+import { readCsvFile, readRows, rowError } from './records';
 
 /** The five fixed columns of a Splitwise group export, in order. */
 export const SPLITWISE_FIXED_COLUMNS = ['Date', 'Description', 'Category', 'Cost', 'Currency'];
@@ -59,20 +60,6 @@ export interface SplitwiseFile {
 export type SplitwiseParseResult =
   | { readonly ok: true; readonly file: SplitwiseFile }
   | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };
-
-class RowStop extends Error {
-  constructor(readonly issue: ImportIssue<RowIssueCode>) {
-    super(issue.message);
-  }
-}
-
-function rowError(code: RowIssueCode, message: string, line: number, column: number | null): never {
-  throw new RowStop(issue(code, message, line, column));
-}
-
-function isBlank(record: CsvRecord): boolean {
-  return record.cells.every((c) => c.trim() === '');
-}
 
 function headerMatches(cells: readonly string[]): boolean {
   return SPLITWISE_FIXED_COLUMNS.every(
@@ -160,6 +147,26 @@ function isTotalRow(record: CsvRecord): boolean {
   return (record.cells[1] ?? '').trim().toLowerCase() === SPLITWISE_TOTAL_LABEL.toLowerCase();
 }
 
+/** The member columns of a valid header, or the file issue. */
+function readMembers(header: CsvRecord): SplitwiseMember[] | ImportIssue<FileIssueCode> {
+  if (header.cells.length < SPLITWISE_FIXED_COLUMNS.length + 1 || !headerMatches(header.cells)) {
+    return issue(
+      'HEADER_INVALID',
+      'The header is not Date, Description, Category, Cost, Currency, then member names',
+      header.line,
+    );
+  }
+  const members: SplitwiseMember[] = [];
+  for (let c = SPLITWISE_FIXED_COLUMNS.length; c < header.cells.length; c++) {
+    const name = (header.cells[c] ?? '').trim();
+    if (name === '') {
+      return issue('MEMBER_NAME_EMPTY', 'A member column has no name', header.line, c + 1);
+    }
+    members.push({ index: members.length, column: c + 1, name });
+  }
+  return members;
+}
+
 /**
  * Reads a Splitwise group export (F13). Shape: a header with Date, Description, Category,
  * Cost, Currency, then one column for each member; then one row for each expense or payment, with
@@ -176,82 +183,28 @@ export function parseSplitwiseCsv(
   input: string | Uint8Array,
   limits: CsvLimits = CSV_LIMITS,
 ): SplitwiseParseResult {
-  let text: string;
-  if (typeof input === 'string') {
-    text = input;
-  } else {
-    if (input.length > limits.maxBytes) {
-      return {
-        ok: false,
-        error: issue('FILE_TOO_LARGE', 'The file is larger than the import limit'),
-      };
-    }
-    const decoded = decodeUtf8(input, limits.maxBytes);
-    if (decoded === null) {
-      return { ok: false, error: issue('FILE_NOT_UTF8', 'The file is not valid UTF-8 text') };
-    }
-    text = decoded;
-  }
-  const csv = parseCsv(text, limits);
+  const csv = readCsvFile(input, limits);
   if (!csv.ok) return csv;
-
-  const records = csv.records.filter((r) => !isBlank(r));
-  const header = records[0];
-  if (header === undefined) {
-    return { ok: false, error: issue('FILE_EMPTY', 'The file has no header row') };
-  }
-  if (header.cells.length < SPLITWISE_FIXED_COLUMNS.length + 1 || !headerMatches(header.cells)) {
-    return {
-      ok: false,
-      error: issue(
-        'HEADER_INVALID',
-        'The header is not Date, Description, Category, Cost, Currency, then member names',
-        header.line,
-      ),
-    };
-  }
-  const members: SplitwiseMember[] = [];
-  for (let c = SPLITWISE_FIXED_COLUMNS.length; c < header.cells.length; c++) {
-    const name = (header.cells[c] ?? '').trim();
-    if (name === '') {
-      return {
-        ok: false,
-        error: issue('MEMBER_NAME_EMPTY', 'A member column has no name', header.line, c + 1),
-      };
-    }
-    members.push({ index: members.length, column: c + 1, name });
-  }
+  const { header } = csv;
+  const members = readMembers(header);
+  if (!Array.isArray(members)) return { ok: false, error: members };
 
   const rows: SplitwiseRow[] = [];
   const totals: SplitwiseTotal[] = [];
   const rowErrors: ImportIssue<RowIssueCode>[] = [];
   const seenTotals = new Set<string>();
-  for (const record of records.slice(1)) {
-    try {
-      if (record.cells.length !== header.cells.length) {
-        rowError(
-          'COLUMN_COUNT',
-          'The row has a different number of columns than the header',
-          record.line,
-          null,
-        );
-      }
-      if (isTotalRow(record)) totals.push(readTotal(record, members.length, seenTotals));
-      else rows.push(readRow(record, members.length));
-    } catch (error) {
-      if (!(error instanceof RowStop)) throw error;
-      rowErrors.push(error.issue);
-      if (rowErrors.length > MAX_IMPORT_ROW_ERRORS) {
-        return {
-          ok: false,
-          error: issue(
-            'TOO_MANY_ROW_ERRORS',
-            'The file has too many rows with problems',
-            record.line,
-          ),
-        };
-      }
+  const failure = readRows(csv.body, rowErrors, (record) => {
+    if (record.cells.length !== header.cells.length) {
+      rowError(
+        'COLUMN_COUNT',
+        'The row has a different number of columns than the header',
+        record.line,
+        null,
+      );
     }
-  }
-  return { ok: true, file: { members, rows, totals, rowErrors } };
+    if (isTotalRow(record)) totals.push(readTotal(record, members.length, seenTotals));
+    else rows.push(readRow(record, members.length));
+    return null;
+  });
+  return failure ?? { ok: true, file: { members, rows, totals, rowErrors } };
 }
