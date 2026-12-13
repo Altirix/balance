@@ -914,14 +914,6 @@
       "count": 1
     }
   },
-  "packages/core/src/receipt/text/merge.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 5
-    }
-  },
   "packages/core/src/receipt/text/paper.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 4
