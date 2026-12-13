@@ -27,7 +27,7 @@
       ]
     },
     "tools/ci": {
-      "entry": ["src/coverage-summary.ts", "src/make-icons.ts"],
+      "entry": ["src/coverage-summary.ts"],
       "ignore": ["test/fixtures/**"]
     },
     "tools/docs": {
