@@ -280,14 +280,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/scan/review.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/scan/run.ts": {
     "max-depth": {
       "count": 1
