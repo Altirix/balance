@@ -9,6 +9,33 @@
 export type RoundingMode = 'floor' | 'ceil' | 'trunc' | 'halfAwayFromZero' | 'halfEven';
 
 /**
+ * Whether a division with quotient `q` and remainder `r` above 0 (of divisor `d`, both by
+ * magnitude) rounds away from zero under `mode`.
+ */
+function awayFromZero(
+  mode: RoundingMode,
+  negative: boolean,
+  q: bigint,
+  r: bigint,
+  d: bigint,
+): boolean {
+  switch (mode) {
+    case 'trunc':
+      return false;
+    case 'floor':
+      return negative;
+    case 'ceil':
+      return !negative;
+    case 'halfAwayFromZero':
+      return 2n * r >= d;
+    case 'halfEven': {
+      const twice = 2n * r;
+      return twice > d || (twice === d && q % 2n === 1n);
+    }
+  }
+}
+
+/**
  * Divides `numerator` by `denominator` exactly and rounds with `mode`.
  * Throws RangeError if `denominator` is 0.
  */
@@ -29,25 +56,6 @@ export function divRound(numerator: bigint, denominator: bigint, mode: RoundingM
   if (r === 0n) {
     return negative ? -q : q;
   }
-  let magnitude: bigint;
-  switch (mode) {
-    case 'trunc':
-      magnitude = q;
-      break;
-    case 'floor':
-      magnitude = negative ? q + 1n : q;
-      break;
-    case 'ceil':
-      magnitude = negative ? q : q + 1n;
-      break;
-    case 'halfAwayFromZero':
-      magnitude = 2n * r >= d ? q + 1n : q;
-      break;
-    case 'halfEven': {
-      const twice = 2n * r;
-      magnitude = twice > d || (twice === d && q % 2n === 1n) ? q + 1n : q;
-      break;
-    }
-  }
+  const magnitude = awayFromZero(mode, negative, q, r, d) ? q + 1n : q;
   return negative ? -magnitude : magnitude;
 }
