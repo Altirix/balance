@@ -17,7 +17,6 @@ import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_RECEIPT_ITEMS,
   MAX_RECEIPT_TAX_GROUPS,
-  MAX_TITLE_LENGTH,
   categoryById,
   IsoDate,
   newId,
@@ -26,6 +25,7 @@ import {
   type ServiceSplit,
 } from '@balance/schema';
 import { nameProblem } from '../../group/name-check';
+import { titleErrorOf } from '../expenses/expense-draft';
 import { t } from '../../i18n';
 import { amountToInputText } from '../expenses/format';
 import { parseAmountText, type AmountError } from '../expenses/money-input';
@@ -817,13 +817,6 @@ function coreDraftOf(input: ReceiptScanInput | null, state: ReviewState) {
     if (!(error instanceof ReceiptError)) throw error;
     return { draft: null, check: null, structure: error.code };
   }
-}
-
-function titleErrorOf(text: string): ReviewEvaluation['titleError'] {
-  const title = text.trim();
-  if (title === '') return 'title';
-  if ([...title].length > MAX_TITLE_LENGTH) return 'titleLong';
-  return nameProblem(title, MAX_TITLE_LENGTH) === 'chars' ? 'titleChars' : null;
 }
 
 /** The expense fields: title, date, payer or payers, and who takes a service charge. */

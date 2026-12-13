@@ -112,23 +112,17 @@ function draftGroups(totals: LayoutTotals): ScanDraftTaxGroup[] {
     const code = normalizeTaxCode(g.code);
     if (code === null || out.some((o) => o.code === code)) continue;
     if (out.length >= MAX_RECEIPT_TAX_GROUPS) break;
-    const group = draftGroup(code, g);
-    if (group !== null) out.push(group);
+    const rate = rateText(g.rateBasisPoints);
+    const tax = inMoney(g.taxMinor) ? g.taxMinor : undefined;
+    if (rate === undefined && tax === undefined) continue;
+    out.push({
+      code,
+      ...(rate === undefined ? {} : { rate }),
+      ...(inMoney(g.netMinor) ? { net_minor: g.netMinor } : {}),
+      ...(tax === undefined ? {} : { tax_minor: tax }),
+    });
   }
   return out;
-}
-
-/** One printed tax group as a draft group, or null when it has no rate and no tax. */
-function draftGroup(code: string, g: LayoutTotals['taxGroups'][number]): ScanDraftTaxGroup | null {
-  const rate = rateText(g.rateBasisPoints);
-  const tax = inMoney(g.taxMinor) ? g.taxMinor : undefined;
-  if (rate === undefined && tax === undefined) return null;
-  return {
-    code,
-    ...(rate === undefined ? {} : { rate }),
-    ...(inMoney(g.netMinor) ? { net_minor: g.netMinor } : {}),
-    ...(tax === undefined ? {} : { tax_minor: tax }),
-  };
 }
 
 function capped(warnings: ScanWarning[], draft: ScanDraft): ScanWarning[] {

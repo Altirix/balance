@@ -250,15 +250,6 @@ export function fieldLabel(key: string): string {
   return FIELD_LABELS[key] ?? a.diff.labels.field(key);
 }
 
-/** A number field: money in the currency of the record (a base amount in the group's), or plain. */
-function numberValue(key: string, value: number, data: Data, ctx: LineContext): string {
-  const currency = typeof data.currency === 'string' ? data.currency : null;
-  if (currency === null) return `${value}`;
-  // A base amount is always in the group currency, never in the currency of the record.
-  if (key === 'base_amount') return formatAmount(value, baseCurrencyOf(ctx, currency));
-  return key.endsWith('amount') ? formatAmount(value, currency) : `${value}`;
-}
-
 /** Text of one plain field value, or null when it is a structure that a line cannot show. */
 export function showValue(
   key: string,
@@ -268,7 +259,14 @@ export function showValue(
 ): string | null {
   if (value === null || value === undefined || value === '') return a.facts.none;
   if (typeof value === 'boolean') return value ? t.activity.facts.open : a.facts.none;
-  if (typeof value === 'number') return numberValue(key, value, data, ctx);
+  if (typeof value === 'number') {
+    const currency = typeof data.currency === 'string' ? data.currency : null;
+    // A base amount is always in the group currency, never in the currency of the record.
+    if (key === 'base_amount' && currency !== null) {
+      return formatAmount(value, baseCurrencyOf(ctx, currency));
+    }
+    return key.endsWith('amount') && currency !== null ? formatAmount(value, currency) : `${value}`;
+  }
   if (typeof value !== 'string') return null;
   if (key.endsWith('member_id')) return who(ctx, value);
   if (key === 'category_id' || key === 'parent_id') return categoryName(ctx, value);

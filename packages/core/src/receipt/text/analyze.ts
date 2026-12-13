@@ -147,17 +147,19 @@ export function wordMatches(keyword: string, word: string): boolean {
   );
 }
 
-/** The phrase words match the folded words from word `p` on. */
-function phraseAt(phrase: readonly string[], folded: readonly string[], p: number): boolean {
-  return phrase.every((word, k) => wordMatches(word, folded[p + k] ?? ''));
-}
-
 /** R5: the first keyword rule with a phrase in the label, or null. */
 export function matchKeyword(folded: readonly string[], locale: PreparedLocale): RowKeyword | null {
   for (const phrase of locale.phrases) {
     const last = phrase.anchored ? 0 : KEYWORD_START_WORDS - 1;
     for (let p = 0; p <= last && p + phrase.words.length <= folded.length; p += 1) {
-      if (phraseAt(phrase.words, folded, p)) return phrase.kind;
+      let all = true;
+      for (let k = 0; k < phrase.words.length; k += 1) {
+        if (!wordMatches(phrase.words[k] ?? '', folded[p + k] ?? '')) {
+          all = false;
+          break;
+        }
+      }
+      if (all) return phrase.kind;
     }
   }
   return null;
@@ -184,15 +186,6 @@ function isVatHeader(words: readonly string[], locale: PreparedLocale): boolean 
   );
 }
 
-/** A time (12:30) or a date (05/12/26) separator at index `i`. */
-function dateOrTimeAt(text: string, i: number): boolean {
-  const ch = text[i] ?? '';
-  if ((ch !== ':' && ch !== '/') || i === 0) return false;
-  const a = text[i - 1] ?? '';
-  const b = text[i + 1] ?? '';
-  return a >= '0' && a <= '9' && b >= '0' && b <= '9';
-}
-
 /** R7: header and footer text (address, phone, date, time, card digits, web address). */
 function isNoise(text: string, words: readonly string[], locale: PreparedLocale): boolean {
   if (countIn(words, locale.noise) > 0) return true;
@@ -200,9 +193,16 @@ function isNoise(text: string, words: readonly string[], locale: PreparedLocale)
   let masked = 0;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i] ?? '';
-    masked = ch === 'X' || ch === 'x' || ch === '*' ? masked + 1 : 0;
-    if (masked >= 4 || dateOrTimeAt(text, i)) return true;
-    // An email or web handle.
+    if (ch === 'X' || ch === 'x' || ch === '*') {
+      masked += 1;
+      if (masked >= 4) return true;
+    } else masked = 0;
+    // A time (12:30) or a date (05/12/26).
+    if ((ch === ':' || ch === '/') && i > 0) {
+      const a = text[i - 1] ?? '';
+      const b = text[i + 1] ?? '';
+      if (a >= '0' && a <= '9' && b >= '0' && b <= '9') return true;
+    }
     if (ch === '@' && i > 0 && letterCount(text[i - 1] ?? '') > 0) return true;
   }
   return false;

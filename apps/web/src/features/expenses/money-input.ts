@@ -44,25 +44,6 @@ export function canonicalAmountText(text: string): string {
   return out;
 }
 
-/** Money errors a field explains; any other failure is `invalid`. */
-const MONEY_ERRORS: Partial<Record<string, AmountError>> = {
-  MONEY_TOO_PRECISE: 'precision',
-  MONEY_OUT_OF_RANGE: 'range',
-};
-
-/** Parses text without its sign. Throws what `parseMoney` throws. */
-function parseUnsigned(
-  text: string,
-  negative: boolean,
-  currency: string,
-  allowZero: boolean,
-  digits: number,
-): AmountResult {
-  const parsed = parseMoney(canonicalAmountText(text), currency);
-  if (parsed.amount === 0 && !allowZero) return { ok: false, error: 'zero', digits };
-  return { ok: true, amount: negative && parsed.amount !== 0 ? -parsed.amount : parsed.amount };
-}
-
 /**
  * Parse a money field with core `parseMoney` (never a float). Result is positive minor units, or negative with `allowNegative`.
  * `allowZero` is for split fields, where 0 is a valid share. `allowNegative` is for a receipt line,
@@ -81,12 +62,18 @@ export function parseAmountText(
   }
   const negative = text.startsWith('-');
   if (negative && options.allowNegative !== true) return { ok: false, error: 'negative', digits };
-  const unsigned = negative ? text.slice(1) : text;
   try {
-    return parseUnsigned(unsigned, negative, currency, options.allowZero === true, digits);
+    const parsed = parseMoney(canonicalAmountText(negative ? text.slice(1) : text), currency);
+    if (parsed.amount === 0 && options.allowZero !== true) {
+      return { ok: false, error: 'zero', digits };
+    }
+    return { ok: true, amount: negative && parsed.amount !== 0 ? -parsed.amount : parsed.amount };
   } catch (error) {
-    const known = error instanceof MoneyError ? MONEY_ERRORS[error.code] : undefined;
-    return { ok: false, error: known ?? 'invalid', digits };
+    if (error instanceof MoneyError) {
+      if (error.code === 'MONEY_TOO_PRECISE') return { ok: false, error: 'precision', digits };
+      if (error.code === 'MONEY_OUT_OF_RANGE') return { ok: false, error: 'range', digits };
+    }
+    return { ok: false, error: 'invalid', digits };
   }
 }
 

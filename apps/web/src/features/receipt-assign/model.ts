@@ -37,21 +37,6 @@ export function readReceipt(state: ProjectionState, expenseId: string): ReceiptS
   return { kind: 'ready', record, inputs: record.data.split.inputs };
 }
 
-type Assignees = ItemInputs['items'][number]['assignees'];
-
-/** Applies one row to the members of its line, in place. Weight 0 removes the member. */
-function applyRow(assignees: Assignees, row: ItemAssignmentChange): void {
-  const found = assignees.findIndex((a) => a.member_id === row.member_id);
-  const old = assignees[found];
-  if (row.weight === 0) {
-    if (found >= 0) assignees.splice(found, 1);
-  } else if (old !== undefined) {
-    assignees[found] = { ...old, weight: row.weight };
-  } else {
-    assignees.push({ member_id: row.member_id as MemberId, weight: row.weight });
-  }
-}
-
 /**
  * The lines after some taps, for the screen and for the next tap. Same rule as the fold
  * (`applyItemAssignments`): rows apply in order, weight 0 removes a member, a row for a line that
@@ -63,10 +48,21 @@ export function applyRowsToInputs(
 ): ItemInputs {
   if (rows.length === 0) return inputs;
   const items = inputs.items.map((line) => ({ ...line, assignees: [...line.assignees] }));
-  const byId = new Map(items.map((line) => [line.item_id as string, line]));
+  const index = new Map(items.map((line, i) => [line.item_id as string, i]));
   for (const row of rows) {
-    const line = byId.get(row.item_id);
-    if (line !== undefined) applyRow(line.assignees, row);
+    const at = index.get(row.item_id);
+    if (at === undefined) continue;
+    const line = items[at];
+    if (line === undefined) continue;
+    const found = line.assignees.findIndex((a) => a.member_id === row.member_id);
+    if (row.weight === 0) {
+      if (found >= 0) line.assignees.splice(found, 1);
+    } else if (found >= 0) {
+      const old = line.assignees[found];
+      if (old !== undefined) line.assignees[found] = { ...old, weight: row.weight };
+    } else {
+      line.assignees.push({ member_id: row.member_id as MemberId, weight: row.weight });
+    }
   }
   return { ...inputs, items };
 }

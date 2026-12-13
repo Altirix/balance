@@ -221,24 +221,23 @@ function taxMode(lines: readonly LayoutLine[], totals: LayoutTotals): boolean | 
   const insideOk = inside !== null && inside === s.lineSum;
   if (onTopOk !== insideOk) return insideOk;
   // The tax table rows: lines of a code add up to its net or to its gross.
-  const matching = (gross: boolean): number =>
-    [...groupTargets(totals, gross)].filter(
-      ([code, target]) => (s.byCode.get(code) ?? 0) === target,
-    ).length;
-  const net = matching(false);
-  const gross = matching(true);
+  let net = 0;
+  let gross = 0;
+  for (const [code, target] of groupTargets(totals, false)) {
+    if ((s.byCode.get(code) ?? 0) === target) net += 1;
+  }
+  for (const [code, target] of groupTargets(totals, true)) {
+    if ((s.byCode.get(code) ?? 0) === target) gross += 1;
+  }
   if (net !== gross) return gross > net;
-  return nearerTarget(s.lineSum, onTop, inside);
-}
-
-/** The nearer target, when the lines are only a little off (a misread amount); else null. */
-function nearerTarget(sum: number, onTop: number | null, inside: number | null): boolean | null {
-  if (onTop === null || inside === null || onTop === inside) return null;
-  const a = Math.abs(onTop - sum);
-  const b = Math.abs(inside - sum);
-  const gap = Math.abs(inside - onTop);
-  if (a * 4 < gap && a < b) return false;
-  if (b * 4 < gap && b < a) return true;
+  // Nearer target, when the lines are only a little off (a misread amount).
+  if (onTop !== null && inside !== null && onTop !== inside) {
+    const a = Math.abs(onTop - s.lineSum);
+    const b = Math.abs(inside - s.lineSum);
+    const gap = Math.abs(inside - onTop);
+    if (a * 4 < gap && a < b) return false;
+    if (b * 4 < gap && b < a) return true;
+  }
   return null;
 }
 

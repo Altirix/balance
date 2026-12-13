@@ -449,55 +449,6 @@ function buildCreateEvents(input: {
   ];
 }
 
-/** The origin of `--base-url`: an http or https address with no path. */
-function siteOrigin(baseUrl: string): string {
-  try {
-    const url = new URL(baseUrl);
-    if (['http:', 'https:'].includes(url.protocol) && url.pathname === '/' && url.search === '') {
-      return url.origin;
-    }
-  } catch {
-    // Not a URL: the same answer as a wrong shape.
-  }
-  throw new UsageError(
-    '--base-url (or PUBLIC_BASE_URL) must be an http or https address with no path',
-  );
-}
-
-/** The first events of a new group, checked like the public route checks them. */
-function checkedCreateEvents(input: Parameters<typeof buildCreateEvents>[0]): ClientEvent[] {
-  try {
-    const events = buildCreateEvents(input);
-    // The same request check as the public route.
-    const parsed = CreateGroupRequest.safeParse({ events });
-    if (!parsed.success) throw parsed.error;
-    return events;
-  } catch (err) {
-    if (err instanceof ZodError) {
-      const lines = err.issues.map((i) => `  ${i.path.join('.') || 'value'}: ${i.message}`);
-      throw new UsageError(`Invalid group:\n${lines.join('\n')}`);
-    }
-    throw err;
-  }
-}
-
-/** Prints why the server refused to store the new group and gives the exit code. */
-async function createRefusedExit(deps: CliDeps, err: unknown): Promise<number> {
-  if (err instanceof InstanceFullError || err instanceof QuotaExceededError) {
-    await deps.stderr('Refused: the server is at one of its caps. No group was made.\n');
-    return EXIT.refused;
-  }
-  if (err instanceof EventsRejectedError) {
-    await deps.stderr('Refused: the first events were not accepted. No group was made.\n');
-    return EXIT.usage;
-  }
-  if (err instanceof GroupExistsError) {
-    await deps.stderr('Refused: the group could not be stored. Try again.\n');
-    return EXIT.failed;
-  }
-  throw err;
-}
-
 async function create(deps: CliDeps, args: string[]): Promise<number> {
   const { values } = parseArgs({
     args,
@@ -521,17 +472,40 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
       '--base-url is required, the public address of the site (or set PUBLIC_BASE_URL)',
     );
   }
-  const origin = siteOrigin(baseUrl);
+  let origin: string;
+  try {
+    const url = new URL(baseUrl);
+    if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search !== '') {
+      throw new Error('shape');
+    }
+    origin = url.origin;
+  } catch {
+    throw new UsageError(
+      '--base-url (or PUBLIC_BASE_URL) must be an http or https address with no path',
+    );
+  }
   if (!isKnownTimeZone(values['time-zone'] ?? 'UTC')) {
     throw new UsageError('Invalid group:\n  time_zone: Unknown time zone');
   }
-  const events = checkedCreateEvents({
-    name: values.name.trim(),
-    currency: values.currency.trim().toUpperCase(),
-    timeZone: values['time-zone'] ?? 'UTC',
-    members: values.member.map((m) => m.trim()),
-    now: new Date(),
-  });
+  let events: ClientEvent[];
+  try {
+    events = buildCreateEvents({
+      name: values.name.trim(),
+      currency: values.currency.trim().toUpperCase(),
+      timeZone: values['time-zone'] ?? 'UTC',
+      members: values.member.map((m) => m.trim()),
+      now: new Date(),
+    });
+    // The same request check as the public route.
+    const parsed = CreateGroupRequest.safeParse({ events });
+    if (!parsed.success) throw parsed.error;
+  } catch (err) {
+    if (err instanceof ZodError) {
+      const lines = err.issues.map((i) => `  ${i.path.join('.') || 'value'}: ${i.message}`);
+      throw new UsageError(`Invalid group:\n${lines.join('\n')}`);
+    }
+    throw err;
+  }
   const [event, creator, ...others] = events;
   if (event === undefined || creator === undefined) throw new UsageError('Invalid group');
   const token = newGroupToken();
@@ -555,7 +529,19 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
       },
     );
   } catch (err) {
-    return createRefusedExit(deps, err);
+    if (err instanceof InstanceFullError || err instanceof QuotaExceededError) {
+      await deps.stderr('Refused: the server is at one of its caps. No group was made.\n');
+      return EXIT.refused;
+    }
+    if (err instanceof EventsRejectedError) {
+      await deps.stderr('Refused: the first events were not accepted. No group was made.\n');
+      return EXIT.usage;
+    }
+    if (err instanceof GroupExistsError) {
+      await deps.stderr('Refused: the group could not be stored. Try again.\n');
+      return EXIT.failed;
+    }
+    throw err;
   }
   const fragment = new URLSearchParams({ t: token, g: event.group_id }).toString();
   await deps.stdout(
