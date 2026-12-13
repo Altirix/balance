@@ -70,6 +70,82 @@ async function loadReferences(
   return map;
 }
 
+/** One base's band check: its references, the memory of refusals, and what it refused. */
+interface BandRun {
+  readonly base: string;
+  readonly references: Map<string, Known[]>;
+  readonly memory: BandMemory;
+  readonly maxFactor: number;
+  readonly log: Log;
+  readonly refused: RefusedRate[];
+}
+
+/**
+ * A quote outside the band. After `REANCHOR_AFTER_REFUSED_DAYS` refused days in a row that agree
+ * within the band it re-anchors: true, the quote is kept and is the new reference. Else false.
+ */
+function refuseOrReanchor(
+  run: BandRun,
+  s: RateSnapshot,
+  quote: string,
+  text: string,
+  next: number,
+  factor: number,
+): boolean {
+  const key = `${run.base}/${quote}`;
+  const pending = (run.memory.get(key) ?? []).filter((p) => p.date !== s.date);
+  pending.push({ date: s.date, rate: next });
+  while (pending.length > REANCHOR_AFTER_REFUSED_DAYS) pending.shift();
+  const rs = pending.map((p) => p.rate);
+  const spread = Math.max(...rs) / Math.min(...rs);
+  if (pending.length === REANCHOR_AFTER_REFUSED_DAYS && spread <= run.maxFactor) {
+    run.memory.delete(key);
+    run.log(
+      'warn',
+      `rate band re-anchored: quote ${quote} on ${s.date} accepted at ${text} after ` +
+        `${REANCHOR_AFTER_REFUSED_DAYS} refused days in a row that agree within the band`,
+    );
+    const list = run.references.get(quote) ?? [];
+    run.references.set(quote, [
+      ...list.filter((k) => k.date !== s.date),
+      { date: s.date, rate: next },
+    ]);
+    return true;
+  }
+  run.memory.set(key, pending);
+  run.refused.push({ quote, date: s.date, factor });
+  run.log(
+    'warn',
+    `rate refused: quote ${quote} on ${s.date} moved by ` +
+      `a factor of ${factor.toFixed(2)}, band ${run.maxFactor}`,
+  );
+  return false;
+}
+
+/** A quote that passed: it ends the refusals of its quote and becomes the reference of its day. */
+function acceptQuote(run: BandRun, s: RateSnapshot, quote: string, next: number | null): void {
+  run.memory.delete(`${run.base}/${quote}`);
+  if (next === null) return;
+  const list = run.references.get(quote) ?? [];
+  const known = [...list.filter((k) => k.date !== s.date), { date: s.date, rate: next }];
+  known.sort((a, b) => (a.date < b.date ? -1 : 1));
+  run.references.set(quote, known);
+}
+
+/** Whether a quote of a snapshot is kept. */
+function judgeQuote(run: BandRun, s: RateSnapshot, quote: string, text: string): boolean {
+  const next = asRatio(text);
+  const list = run.references.get(quote) ?? [];
+  const previous = [...list].reverse().find((k) => k.date < s.date);
+  if (next !== null && previous !== undefined) {
+    const ratio = next / previous.rate;
+    const factor = ratio >= 1 ? ratio : 1 / ratio;
+    if (factor > run.maxFactor) return refuseOrReanchor(run, s, quote, text, next, factor);
+  }
+  acceptQuote(run, s, quote, next);
+  return true;
+}
+
 /**
  * Plausibility band of the rate job (M3 security review, S12). A quote whose ratio to the last
  * stored day of the same currency (strictly before the snapshot day) is above `maxFactor`, or
@@ -101,54 +177,11 @@ export async function applyBand(
     const from = group[0]?.date ?? '';
     const to = group.at(-1)?.date ?? '';
     const references = await loadReferences(db, base, from, to);
+    const run: BandRun = { base, references, memory, maxFactor, log, refused };
     for (const s of group) {
       const rates: Record<string, string> = {};
       for (const [quote, text] of Object.entries(s.rates)) {
-        const next = asRatio(text);
-        const list = references.get(quote) ?? [];
-        const previous = [...list].reverse().find((k) => k.date < s.date);
-        if (next !== null && previous !== undefined) {
-          const ratio = next / previous.rate;
-          const factor = ratio >= 1 ? ratio : 1 / ratio;
-          if (factor > maxFactor) {
-            const key = `${base}/${quote}`;
-            const pending = (memory.get(key) ?? []).filter((p) => p.date !== s.date);
-            pending.push({ date: s.date, rate: next });
-            while (pending.length > REANCHOR_AFTER_REFUSED_DAYS) pending.shift();
-            const rs = pending.map((p) => p.rate);
-            const spread = Math.max(...rs) / Math.min(...rs);
-            if (pending.length === REANCHOR_AFTER_REFUSED_DAYS && spread <= maxFactor) {
-              memory.delete(key);
-              log(
-                'warn',
-                `rate band re-anchored: quote ${quote} on ${s.date} accepted at ${text} after ` +
-                  `${REANCHOR_AFTER_REFUSED_DAYS} refused days in a row that agree within the band`,
-              );
-              rates[quote] = text;
-              references.set(quote, [
-                ...list.filter((k) => k.date !== s.date),
-                { date: s.date, rate: next },
-              ]);
-              continue;
-            }
-            memory.set(key, pending);
-            const entry = { quote, date: s.date, factor };
-            refused.push(entry);
-            log(
-              'warn',
-              `rate refused: quote ${quote} on ${s.date} moved by ` +
-                `a factor of ${factor.toFixed(2)}, band ${maxFactor}`,
-            );
-            continue;
-          }
-        }
-        rates[quote] = text;
-        memory.delete(`${base}/${quote}`);
-        if (next !== null) {
-          const known = [...list.filter((k) => k.date !== s.date), { date: s.date, rate: next }];
-          known.sort((a, b) => (a.date < b.date ? -1 : 1));
-          references.set(quote, known);
-        }
+        if (judgeQuote(run, s, quote, text)) rates[quote] = text;
       }
       kept.push({ ...s, rates });
     }
