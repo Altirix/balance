@@ -5,6 +5,7 @@ import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import { failureFromImageError, type ScanFailure } from '../failure';
 import { draftFromLayout } from '../layout-draft';
 import { readPhoto, type PageDeps, type PreparedPhoto } from '../stitch/read-page';
+import type { PhotoRead } from '../stitch/photos';
 import { readerReady, type StitchDeps } from '../stitch/run';
 import { OCR_MAX_SIDE } from './constants';
 import type { ScanPlaces } from '../places';
@@ -95,6 +96,37 @@ function codedDraft(layout: ReceiptLayoutPage, currency: string): DeviceDraft | 
   };
 }
 
+const failedWith = (failure: ScanFailure): DeviceOutcome => ({ kind: 'failed', failure });
+
+/** Prepares the photo: the prepared image, or the outcome that ends the scan. */
+async function prepareStep(
+  input: DeviceScanInput,
+  deps: DeviceScanDeps,
+): Promise<PreparedImage | DeviceOutcome> {
+  input.onStage('preparing', null);
+  try {
+    return await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
+      maxSide: OCR_MAX_SIDE,
+    });
+  } catch (error) {
+    if (input.signal.aborted) return { kind: 'cancelled' };
+    return failedWith(
+      error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' },
+    );
+  }
+}
+
+/** The draft from a read: the coded layout when it has enough rows, else the plain parser. */
+function draftOutcome(out: Extract<PhotoRead, { kind: 'ok' }>, currency: string): DeviceOutcome {
+  if (out.layout.codedRows >= SCAN_STITCH_MIN_CODED_ROWS) {
+    const made = codedDraft(out.layout, currency);
+    if (made !== null) return { kind: 'done', ...made };
+  }
+  const plain = draftFromPage(out.ocr, currency);
+  if (plain === null) return failedWith({ kind: 'not_receipt' });
+  return { kind: 'done', ...plain };
+}
+
 /**
  * One scan on the device (D33): the existing image pipeline, then the reader of the device on the
  * straightened photo, then the layout of a coded receipt or the plain parser of core. The image
@@ -107,36 +139,19 @@ export async function runOnDevice(
   deps: DeviceScanDeps = {},
 ): Promise<DeviceOutcome> {
   const { signal } = input;
-  const failed = (failure: ScanFailure): DeviceOutcome => ({ kind: 'failed', failure });
   try {
-    input.onStage('preparing', null);
-    let prepared: PreparedImage;
-    try {
-      prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
-        maxSide: OCR_MAX_SIDE,
-      });
-    } catch (error) {
-      if (signal.aborted) return { kind: 'cancelled' };
-      return failed(
-        error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' },
-      );
-    }
+    const prepared = await prepareStep(input, deps);
+    if ('kind' in prepared) return prepared;
     if (signal.aborted) return { kind: 'cancelled' };
 
     const ready = await readerReady(signal, deps, (share) => input.onStage('download', share));
-    if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failed(ready);
+    if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failedWith(ready);
 
     const out = await readPrepared(input, prepared, deps);
     if (out.kind === 'cancelled') return { kind: 'cancelled' };
-    if (out.kind === 'bad') return failed(out.failure);
-    if (out.layout.codedRows >= SCAN_STITCH_MIN_CODED_ROWS) {
-      const made = codedDraft(out.layout, input.currency);
-      if (made !== null) return { kind: 'done', ...made };
-    }
-    const plain = draftFromPage(out.ocr, input.currency);
-    if (plain === null) return failed({ kind: 'not_receipt' });
-    return { kind: 'done', ...plain };
+    if (out.kind === 'bad') return failedWith(out.failure);
+    return draftOutcome(out, input.currency);
   } catch {
-    return signal.aborted ? { kind: 'cancelled' } : failed({ kind: 'unknown' });
+    return signal.aborted ? { kind: 'cancelled' } : failedWith({ kind: 'unknown' });
   }
 }
