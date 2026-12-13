@@ -12,10 +12,10 @@ import { groupAdmins, groupSecurityLog, memberClaims } from './schema/index';
  */
 
 /** Days a claim link stays good. */
-export const CLAIM_LINK_TTL_DAYS = 7;
+const CLAIM_LINK_TTL_DAYS = 7;
 
 /** Most security log entries a read returns, newest first. */
-export const SECURITY_LOG_READ_LIMIT = 100;
+const SECURITY_LOG_READ_LIMIT = 100;
 
 /** Kinds of security log entries. */
 export type SecurityLogKind =

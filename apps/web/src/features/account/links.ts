@@ -26,7 +26,7 @@ function keep(groupId: string, next: MemberLinksResponse): void {
 }
 
 /** Asks the server again. Quiet on any failure: what is known stays. */
-export async function refreshLinks(group: Pick<GroupRow, 'group_id' | 'token' | 'grant'>) {
+async function refreshLinks(group: Pick<GroupRow, 'group_id' | 'token' | 'grant'>) {
   try {
     const info = await getGroup(group.group_id, groupAuth(group));
     keep(group.group_id, info.links);

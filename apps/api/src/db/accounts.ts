@@ -16,10 +16,10 @@ import { tokenHashesEqual } from '../auth/token';
  */
 
 /** Most sessions (signed-in devices) of one account. The oldest goes first at the cap. */
-export const MAX_SESSIONS_PER_ACCOUNT = 20;
+const MAX_SESSIONS_PER_ACCOUNT = 20;
 
 /** Most passkeys of one account. */
-export const MAX_PASSKEYS_PER_ACCOUNT = 20;
+const MAX_PASSKEYS_PER_ACCOUNT = 20;
 
 /** Kinds of one-use secrets in `account_challenges`. */
 export type ChallengeKind = 'register' | 'sign_in' | 'add_passkey' | 'pair';

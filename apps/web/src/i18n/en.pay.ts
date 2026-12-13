@@ -65,6 +65,8 @@ const screen = {
   handlesChanged: (author: string, date: string, payee: string) =>
     `Payment details changed by ${author} on ${date}. Check them with ${payee} before you pay.`,
   handlesChangedUnknown: 'a member',
+  handlesLastChanged: (author: string, date: string) =>
+    `Payment details last changed by ${author} on ${date}.`,
   open: (provider: string) => `Pay with ${provider}`,
   openHint: (provider: string) => `Opens ${provider} in a new tab.`,
   copy: 'Copy',

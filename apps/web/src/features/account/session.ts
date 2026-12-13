@@ -8,7 +8,7 @@ import { createStore } from '../../state/create-store';
  */
 
 /** Meta key of the account session (secret). */
-export const ACCOUNT_SESSION_KEY = 'account_session';
+const ACCOUNT_SESSION_KEY = 'account_session';
 
 /** True while this device holds an account session, as far as this page knows. */
 export const signedIn = createStore<boolean>(false);

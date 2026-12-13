@@ -22,7 +22,7 @@ interface AccountSectionProps {
 }
 
 /** The text of a refused member action. */
-export function actionError(error: unknown): string {
+function actionError(error: unknown): string {
   const a = t.account;
   if (!(error instanceof ApiError)) return a.errors.failed;
   if (error.kind === 'network') return a.offline;

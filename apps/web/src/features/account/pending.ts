@@ -16,7 +16,7 @@ import { createStore } from '../../state/create-store';
 export const PENDING_PAIR_KEY = 'pending_pair_code';
 
 /** Meta key of a claim from a link (secret): `{ groupId, memberId, code }`. */
-export const PENDING_CLAIM_KEY = 'pending_member_claim';
+const PENDING_CLAIM_KEY = 'pending_member_claim';
 
 /** A claim link that this device opened and has not used yet. */
 export interface PendingClaim {

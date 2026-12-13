@@ -27,17 +27,27 @@ interface ChangeNoticeInput {
   today: string;
 }
 
-/** The warning that someone else (or the payee lately) changed the payee's payment details. */
-export function handleChangeNotice(input: ChangeNoticeInput): string | null {
+/** Who last changed the payee's payment details, and when. `check` asks the payer to check them. */
+export interface HandleChangeLine {
+  text: string;
+  check: boolean;
+}
+
+/**
+ * Who last changed the payee's payment details, always shown (D51 fix C). It is a warning when
+ * someone else (or the payee lately) changed them.
+ */
+export function handleChangeNotice(input: ChangeNoticeInput): HandleChangeLine | null {
   const s = t.pay.screen;
   if (!input.history || !input.hasHandles) return null;
   const change = lastHandleChange(input.history.events, input.history.outbox, input.payeeId);
-  if (!change || !handleChangeNeedsNotice(change, input.payeeId, new Date())) return null;
-  return s.handlesChanged(
-    authorOf(change, input.authorName),
-    formatShortDate(dateInZone(input.timeZone, new Date(change.at)), input.today),
-    input.view.nameOf(input.payeeId),
-  );
+  if (!change) return null;
+  const author = authorOf(change, input.authorName);
+  const date = formatShortDate(dateInZone(input.timeZone, new Date(change.at)), input.today);
+  if (handleChangeNeedsNotice(change, input.payeeId, new Date())) {
+    return { text: s.handlesChanged(author, date, input.view.nameOf(input.payeeId)), check: true };
+  }
+  return { text: s.handlesLastChanged(author, date), check: false };
 }
 
 function authorOf(change: HandleChange, authorName: (memberId: string) => string | undefined) {
@@ -49,7 +59,7 @@ function authorOf(change: HandleChange, authorName: (memberId: string) => string
 interface WaysSectionProps {
   payeeName: string;
   hasHandles: boolean;
-  changeNotice: string | null;
+  changeNotice: HandleChangeLine | null;
   /** The payment options, or null while the amount is not valid or the log is read. */
   options: PaymentResult[] | null;
   currency: string;
@@ -72,11 +82,12 @@ export function WaysSection({
     <section aria-labelledby="pay-ways-title" className="card stack">
       <h2 id="pay-ways-title">{s.waysTitle(payeeName)}</h2>
       {hasHandles ? null : <p className="notice">{s.noHandles(payeeName)}</p>}
-      {changeNotice !== null ? (
+      {changeNotice?.check === true ? (
         <div role="alert" className="notice notice--error pay__changed">
-          <strong>{s.handlesChangedLabel}</strong> <span>{changeNotice}</span>
+          <strong>{s.handlesChangedLabel}</strong> <span>{changeNotice.text}</span>
         </div>
       ) : null}
+      {changeNotice?.check === false ? <p className="field__hint">{changeNotice.text}</p> : null}
       {options ? (
         <ul className="pay__ways">
           {PROVIDER_ORDER.flatMap((provider) => {

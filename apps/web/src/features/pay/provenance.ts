@@ -12,6 +12,7 @@ export interface HandleChange {
 
 /** An event row as stored: confirmed rows from the log, or the event of an outbox row. */
 interface LogEvent {
+  id: string;
   type: string;
   entity_id: string;
   author_member_id: string | null;
@@ -34,10 +35,29 @@ function handlesOf(event: LogEvent): readonly PaymentHandle[] | null {
 }
 
 /**
- * Find the newest event of one member whose handle list differs from the list before it. Reads the
- * member's events newest first, so the list before an event is the next older one (empty before
- * the first). Events that do not carry a list are skipped. Returns null when the details never
- * changed (no handles ever saved).
+ * The handle list of a member after each of its events, oldest first. An event that carries a list
+ * sets it. A rollback (`entity.rolled_back`) sets the list that was in place after its target
+ * event, so rolling back to an old, hostile version counts as a change (D51 fix A). Events that
+ * carry no list keep the list before them.
+ */
+function handleTimeline(rows: readonly LogEvent[]): { event: LogEvent; key: string }[] {
+  const after = new Map<string, string>();
+  let current = handleKey([]);
+  return rows.map((event) => {
+    const list = handlesOf(event);
+    if (list !== null) current = handleKey(list);
+    else if (event.type === 'entity.rolled_back') {
+      const target = (event.payload as { target_event_id?: unknown } | null)?.target_event_id;
+      current = (typeof target === 'string' ? after.get(target) : undefined) ?? current;
+    }
+    after.set(event.id, current);
+    return { event, key: current };
+  });
+}
+
+/**
+ * Find the newest event of one member that changed its handle list: a save or a rollback. Returns
+ * null when the details never changed (no handles ever saved).
  */
 export function lastHandleChange(
   events: readonly LogEvent[],
@@ -49,14 +69,11 @@ export function lastHandleChange(
     if (row.state === 'rejected' || row.state === 'confirmed') continue;
     if (row.event.entity_id === memberId) rows.push(row.event as unknown as LogEvent);
   }
-  const lists = rows.flatMap((event) => {
-    const list = handlesOf(event);
-    return list === null ? [] : [{ event, key: handleKey(list) }];
-  });
-  for (let i = lists.length - 1; i >= 0; i -= 1) {
-    const item = lists[i];
+  const timeline = handleTimeline(rows);
+  for (let i = timeline.length - 1; i >= 0; i -= 1) {
+    const item = timeline[i];
     if (item === undefined) continue;
-    const before = i > 0 ? lists[i - 1]?.key : handleKey([]);
+    const before = i > 0 ? timeline[i - 1]?.key : handleKey([]);
     if (item.key !== before) {
       return {
         authorMemberId: item.event.author_member_id,

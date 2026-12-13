@@ -6,6 +6,10 @@ import { saveGroup, toStoredEvent } from '../src/group/local';
 import { resetGroupCreation } from '../src/features/instance';
 import { resetSyncStatus } from '../src/state/sync-status';
 import { resetTrail } from '../src/features/navigation/up';
+import { resetLinks } from '../src/features/account/links';
+import { pendingClaim, pendingPair } from '../src/features/account/pending';
+import { setAccountSession } from '../src/api/client';
+import { signedIn } from '../src/features/account/session';
 
 export const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
 
@@ -16,6 +20,11 @@ export async function resetAll(): Promise<void> {
   resetSyncStatus();
   resetGroupCreation();
   resetTrail();
+  resetLinks();
+  pendingClaim.set(null);
+  pendingPair.set(null);
+  setAccountSession(null);
+  signedIn.set(false);
   window.history.replaceState(null, '', '/');
 }
 

@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten server tables (migrations `0000` to `0010` in `apps/api/drizzle`). The rules for a schema change are in the [developer guide](developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and ten account tables (migration `0011`, D51). The rules for a schema change are in the [developer guide](developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram
@@ -161,6 +161,22 @@ Public demo group (D36). The column and the table below exist for `DEMO_GROUP=on
 |---|---|---|
 | `groups.demo` | Demo reset | True for a demo group. Such a group is outside the group cap and retention, has the smaller demo quota, and refuses uploads, the server scan, PIN and link changes, delete, imports, and payment handles. |
 | `demo_group` | Demo reset, operator tool | At most one row: the current demo group, its token in clear (the start page hands it out), when it was made, and when the worker replaces it. The only group token stored in clear (D01 holds for every other group). Removed by `balance-admin demo remove` and by the purge of the group it names. |
+
+Accounts (D51). These tables exist for optional accounts. They hold no email, no password, and no name. Each secret is stored only as a hash.
+
+| Table | Written by | Meaning |
+|---|---|---|
+| `accounts` | Create account, recovery | One person. A random ID, the SHA-256 of the recovery code, and the day it was made. |
+| `account_passkeys` | Create account, add passkey | The public key and credential ID of each passkey, its label, its signature counter, and two dates. At most 20. |
+| `account_sessions` | Sign in, pairing, recovery | The SHA-256 of each device session and its day. At most 20; the oldest goes first. |
+| `account_challenges` | Passkey options, pairing | One-use passkey challenges and pairing code hashes. Each lives 5 minutes. |
+| `member_links` | Link, claim, unlink, reset, account delete | Which account owns which member of a group. One member for each account in a group. |
+| `group_admins` | First link, add admin, leave | The admins of a group. Each is a linked member. |
+| `member_claims` | Claim link | The SHA-256 of a one-use claim code for one free member. It lives 7 days. |
+| `member_resets`, `member_reset_votes` | Reset, vote, cancel, worker | A reset in progress, the votes needed, and who voted. The worker finishes a due reset. |
+| `group_security_log` | Every action above | Day, kind, member, and acting member. No account ID. Every link holder can read the newest 100. |
+
+The group tables of this list cascade with the group, and the purge deletes them too. `member_links` cascades with the account. An account and its passkeys stay when a group is deleted.
 
 Every group table has a foreign key to `groups` with `on delete cascade`. The purge still deletes each table by `group_id` in one transaction first. The events trigger allows a delete only for the group named in `balance.purge_group_id`.
 

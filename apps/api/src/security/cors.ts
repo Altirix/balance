@@ -1,4 +1,4 @@
-import { PIN_GRANT_HEADER } from '@balance/schema';
+import { ACCOUNT_SESSION_HEADER, PIN_GRANT_HEADER } from '@balance/schema';
 import type { MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { errorBody } from '../http/errors';
@@ -7,7 +7,7 @@ import { errorBody } from '../http/errors';
 const CORS_FORBIDDEN_CODE = 'cors_forbidden';
 
 const ALLOWED_METHODS = 'GET, POST, OPTIONS';
-const ALLOWED_HEADERS = `Authorization, Content-Type, X-Device-Id, ${PIN_GRANT_HEADER}`;
+const ALLOWED_HEADERS = `Authorization, Content-Type, X-Device-Id, ${PIN_GRANT_HEADER}, ${ACCOUNT_SESSION_HEADER}`;
 const PREFLIGHT_MAX_AGE_SECONDS = '600';
 
 /**

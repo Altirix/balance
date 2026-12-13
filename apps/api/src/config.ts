@@ -150,7 +150,7 @@ export interface PasskeyConfig {
  * Reads `PASSKEY_ORIGIN` (D51): the public origin of the site, scheme and host with no path. An
  * `https` origin, or `http` for a loopback host in local work. Unset: accounts are off.
  */
-export function parsePasskeyConfig(
+function parsePasskeyConfig(
   get: (key: string) => string | undefined,
   issues: string[],
 ): PasskeyConfig | null {
