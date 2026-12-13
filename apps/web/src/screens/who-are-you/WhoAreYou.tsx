@@ -14,7 +14,7 @@ import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { filterByName, FILTER_FROM } from '../members/filter';
 import { lockedForMe, useMemberLinks } from '../../features/account/links';
-import { ClaimBanner } from '../account';
+import { ClaimBanner } from '../account/ClaimBanner';
 import { signedIn } from '../../features/account/session';
 import './who-are-you.css';
 

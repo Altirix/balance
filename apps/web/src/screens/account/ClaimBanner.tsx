@@ -1,3 +1,4 @@
+import '../../styles/roster.css';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';

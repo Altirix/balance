@@ -24,7 +24,7 @@ import { checkMemberName, statusText } from './messages';
 import { linkOf } from '../../features/account/links';
 import { useAccountsAvailable } from '../../features/instance';
 import { setSelectedMember } from '../../db/identity';
-import { ClaimBanner } from '../account';
+import { ClaimBanner } from '../account/ClaimBanner';
 import { SecurityLog } from './SecurityLog';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
