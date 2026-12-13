@@ -5,6 +5,8 @@ import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT } from '../harness/paths.ts';
 import {
   addDays,
   escapeRegExp,
+  leaveSheet,
+  openMember,
   openTab,
   parseLink,
   pickCategory,
@@ -402,6 +404,8 @@ test('README screenshots', async ({ browser }) => {
   }
   await shot(page, '03-split-editor');
   await page.getByRole('button', { name: 'Cancel' }).click();
+  // Add expense is a sheet with no tab bar (D44): leave it with Back.
+  await leaveSheet(page);
   await openTab(page, 'Balances');
 
   // Settle up: the fewest transfers, with what is left after this payment.
@@ -409,9 +413,11 @@ test('README screenshots', async ({ browser }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
   await shot(page, '04-settle-up', { scrollTo: 'Amount to pay', offset: 64 });
 
-  // Pay links with a part payment of 100.00, then Marta marks it as paid.
-  await openTab(page, 'Balances');
-  await page.getByRole('link', { name: 'Pay Ines' }).click();
+  // Pay links with a part payment of 100.00, then Marta marks it as paid. Pay is on the member
+  // screen of Ines (D46, D47).
+  await leaveSheet(page);
+  await openMember(page, 'Ines');
+  await page.getByRole('link', { name: /^Pay Ines / }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Pay' })).toBeVisible();
   await page.getByLabel('Amount to send').fill('100.00');
   await expect(page.getByRole('link', { name: 'Pay with PayPal' })).toBeVisible();
