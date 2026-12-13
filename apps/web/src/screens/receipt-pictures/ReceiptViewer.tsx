@@ -34,7 +34,7 @@ import '../../styles/receipt-pictures.css';
  * drawn in an SVG with attributes only, so the strict style policy holds.
  */
 
-export type { ViewerLine, ViewerMode, ViewerPhoto, ViewerProcessed };
+export type { ViewerLine, ViewerMode, ViewerPhoto };
 
 interface Props {
   photos: readonly ViewerPhoto[];
