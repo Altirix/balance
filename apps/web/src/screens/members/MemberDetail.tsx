@@ -134,13 +134,7 @@ interface WriteProps {
   onBusy: (busy: boolean) => void;
 }
 
-function RenameForm({
-  ctx,
-  member,
-  busy,
-  onBusy,
-  locked,
-}: WriteProps & { locked: boolean }) {
+function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked: boolean }) {
   const d = t.members.detail;
   const [name, setName] = useState(member.data.name);
   const [failed, setFailed] = useState<string | null>(null);

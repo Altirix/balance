@@ -118,14 +118,7 @@ export function MemberList({
         </p>
       ) : null}
 
-      <ClaimBanner
-        group={group}
-        names={names}
-        onClaimed={(id) => {
-          void setSelectedMember(group.group_id, id);
-          onNotice(t.account.claim.done(names[id] ?? ''));
-        }}
-      />
+      <ClaimForMember group={group} names={names} onNotice={onNotice} />
 
       {adding ? (
         <AddMemberForm
@@ -181,6 +174,28 @@ export function MemberList({
 
       {accounts ? <SecurityLog group={group} names={names} /> : null}
     </section>
+  );
+}
+
+/** A claim link this device opened for this group (D52): claim, then act as that member. */
+function ClaimForMember({
+  group,
+  names,
+  onNotice,
+}: {
+  group: GroupRow;
+  names: Record<string, string>;
+  onNotice: (message: string | null) => void;
+}) {
+  return (
+    <ClaimBanner
+      group={group}
+      names={names}
+      onClaimed={(id) => {
+        void setSelectedMember(group.group_id, id);
+        onNotice(t.account.claim.done(names[id] ?? ''));
+      }}
+    />
   );
 }
 
