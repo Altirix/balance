@@ -57,7 +57,7 @@ export interface RowWalk {
 type Shape = RowFacts['shape'];
 type ShapeOf<T extends Shape['t']> = Extract<Shape, { t: T }>;
 
-export function lowest(a: number | null, b: number | null): number | null {
+function lowest(a: number | null, b: number | null): number | null {
   if (a === null) return b;
   if (b === null) return a;
   return Math.min(a, b);

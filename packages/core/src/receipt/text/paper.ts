@@ -192,7 +192,7 @@ export function findPaperEdges(
 }
 
 /** A coarse map of square cells over a picture. */
-export interface CellGrid {
+interface CellGrid {
   readonly cols: number;
   readonly rows: number;
   readonly cell: number;
