@@ -64,7 +64,7 @@ The start page shows the Balance logo. If the server lets anyone make groups, it
 4. Check the **Time zone**. The default is the zone of your phone.
 5. Enter **Your name**. Add **Other members** now, or later.
 6. Tap **"Create group"**.
-7. Tap **"Copy link"** or **"Share link"**, and send the link to the others. Then tap **"Continue to group"**.
+7. Tap the link to copy it, or tap **"Share link"**. Send the link to the others. Then tap **"Continue to group"**.
 
 Some servers let only the person who runs the server create groups. Then the start page says: "New groups are created by the person who runs this server. Ask them for a link." Ask that person for a link, then join as above.
 

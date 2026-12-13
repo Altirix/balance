@@ -5,6 +5,7 @@ import {
   openExport,
   openTab,
   readBalances,
+  shownLink,
   startFlat,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
@@ -59,7 +60,7 @@ test('CSV download, then a JSON copy restores into a new group with the same bal
   await a.page.getByRole('button', { name: 'Make a new group' }).click();
   await expect(a.page.getByRole('heading', { name: 'Group created' })).toBeVisible();
 
-  const shown = await a.page.getByLabel('Group link').inputValue();
+  const shown = await shownLink(a.page);
   watch.secrets.add(new URLSearchParams(new URL(shown).hash.slice(1)).get('t') ?? shown);
   expect(shown).not.toBe(link.url);
   expect(shown).not.toContain(link.groupId);

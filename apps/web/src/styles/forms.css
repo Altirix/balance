@@ -189,3 +189,46 @@
   word-break: break-all;
   user-select: all;
 }
+
+/* A link that copies itself: a 48px pill with the link in Maple Mono and a copy icon at the end.
+   The icon sits in a 36px round area: 24 - 1 - 5 = 18, its own radius, so the curves share a
+   centre. */
+.link-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-field);
+  padding: 5px 5px 5px var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.link-pill:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-sunken);
+}
+
+.link-pill__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-pill__icon {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 10px;
+  border-radius: var(--radius-pill);
+  color: var(--color-accent-text);
+}

@@ -50,7 +50,11 @@ export const en = {
   splitwise,
   summary,
   syncNotices,
-  app: { name: 'Balance', skipToContent: 'Skip to content' },
+  app: {
+    name: 'Balance',
+    skipToContent: 'Skip to content',
+    linkTapToCopy: 'Tap the link to copy it.',
+  },
   nav: {
     label: 'Main',
     balances: 'Balances',
@@ -138,7 +142,7 @@ export const en = {
       shareIntro: 'Share this link with your group. Anyone with the link can open the group.',
       shareWarning: 'Keep the link private. It is the key to your group.',
       shareLinkLabel: 'Group link',
-      shareCopy: 'Copy link',
+      shareCopy: 'Copy group link',
       shareCopied: 'Link copied.',
       shareCopyFailed: 'Could not copy. Select the link and copy it by hand.',
       shareNative: 'Share link',

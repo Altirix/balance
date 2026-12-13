@@ -9,6 +9,7 @@ import {
   parseLink,
   pickCategory,
   pickSubcategory,
+  shownLink,
   type GroupLink,
 } from '../support/app.ts';
 
@@ -118,7 +119,7 @@ async function createGroup(
   }
   await page.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByRole('heading', { name: 'Group created' })).toBeVisible();
-  const link = parseLink(await page.getByLabel('Group link').inputValue());
+  const link = parseLink(await shownLink(page));
   await page.getByRole('button', { name: 'Continue to group' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
   return link;

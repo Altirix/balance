@@ -50,6 +50,15 @@ export async function pickSubcategory(page: Page, parent: string, sub: string): 
   ).toBeVisible();
 }
 
+/**
+ * The link shown in a link pill (the pill is a button that copies it): "Copy group link" after
+ * create or restore, "Copy new group link" after a new link.
+ */
+export async function shownLink(page: Page, copyName = 'Copy group link'): Promise<string> {
+  const text = await page.getByRole('button', { name: copyName, exact: true }).textContent();
+  return (text ?? '').trim();
+}
+
 /** The group link parts: the app URL, the token, and the group ID. */
 export interface GroupLink {
   url: string;
@@ -85,10 +94,10 @@ export async function createGroup(
   await page.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByRole('heading', { name: 'Group created' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Copy link' }).click();
+  await page.getByRole('button', { name: 'Copy group link' }).click();
   await expect(page.getByText('Link copied.')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  const shown = await page.getByLabel('Group link').inputValue();
+  const shown = await shownLink(page);
   expect(copied).toBe(shown);
   const link = parseLink(shown);
   watch.secrets.add(link.token);

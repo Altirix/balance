@@ -28,12 +28,12 @@ describe('group link section', () => {
     await user.click(screen.getByRole('button', { name: s.confirm }));
 
     // The rotation is done, but the live query still gives the old row.
-    expect(screen.queryByLabelText(s.newLinkLabel)).toBeNull();
+    expect(screen.queryByRole('button', { name: s.copy })).toBeNull();
 
     stored.row = { token: 'new-token', pin_set: false };
     view.rerender(<GroupLinkSection groupId={GROUP} />);
-    const box = await screen.findByLabelText<HTMLInputElement>(s.newLinkLabel);
-    expect(box.value).toContain('new-token');
-    expect(box.value).not.toContain('old-token');
+    const pill = await screen.findByRole('button', { name: s.copy });
+    expect(pill.textContent).toContain('new-token');
+    expect(pill.textContent).not.toContain('old-token');
   });
 });

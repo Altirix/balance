@@ -1,12 +1,13 @@
 import {
   addExpense,
   expenseRow,
+  goOffline,
   openTab,
   parseLink,
   pill,
+  shownLink,
   startFlat,
   syncByReload,
-  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -48,7 +49,7 @@ test('A sets a PIN and gets a new link; held B pastes it, enters the PIN, and it
   await a.page.getByRole('button', { name: 'Get a new link' }).click();
   await a.page.getByRole('button', { name: 'Yes, get a new link' }).click();
   await expect(a.page.getByText(/^New link ready\./)).toBeVisible();
-  const fresh = parseLink(await a.page.getByLabel('New group link').inputValue());
+  const fresh = parseLink(await shownLink(a.page, 'Copy new group link'));
   watch.secrets.add(fresh.token);
   expect(fresh.groupId).toBe(link.groupId);
   expect(fresh.token).not.toBe(link.token);

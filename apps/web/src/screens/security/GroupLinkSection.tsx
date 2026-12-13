@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '../../db/schema';
+import { LinkPill } from '../../components/LinkPill';
 import { buildGroupLink } from '../../group/link';
 import { rotateLink } from '../../group/security';
 import { t } from '../../i18n';
@@ -9,7 +10,6 @@ import { outcomeMessage } from './messages';
 const s = t.security.link;
 
 type Step = 'view' | 'confirm' | 'working' | 'done';
-type CopyState = 'idle' | 'copied' | 'failed';
 
 /**
  * Settings section "Group link": "Get a new link" (D26). The new token is made on this device.
@@ -20,8 +20,6 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
   const row = useLiveQuery(() => getDb().groups.get(groupId), [groupId]);
   const [step, setStep] = useState<Step>('view');
   const [error, setError] = useState<string | null>(null);
-  const [copy, setCopy] = useState<CopyState>('idle');
-  const inputRef = useRef<HTMLInputElement>(null);
   // The token that the rotation replaced. The new link shows only once the stored row has moved on.
   const replaced = useRef<string | null>(null);
 
@@ -32,7 +30,6 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
     try {
       const result = await rotateLink(groupId);
       if (result.kind === 'done') {
-        setCopy('idle');
         setStep('done');
         return;
       }
@@ -41,16 +38,6 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
       setError(t.security.pin.errorFailed);
     }
     setStep('view');
-  }
-
-  async function copyLink(link: string) {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopy('copied');
-    } catch {
-      inputRef.current?.select();
-      setCopy('failed');
-    }
   }
 
   // The link is built from IndexedDB at render time and never kept in component state.
@@ -107,28 +94,13 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
           <p role="status" className="notice notice--success">
             {s.done}
           </p>
-          <div className="field">
-            <label className="field__label" htmlFor="new-link">
-              {s.newLinkLabel}
-            </label>
-            <input
-              id="new-link"
-              ref={inputRef}
-              className="input link-box"
-              readOnly
-              value={link}
-              onFocus={(e) => e.currentTarget.select()}
-            />
-          </div>
-          <div className="button-row">
-            <button type="button" className="button" onClick={() => void copyLink(link)}>
-              {s.copy}
-            </button>
-          </div>
-          <p role="status" className="field__hint">
-            {copy === 'copied' ? s.copied : null}
-            {copy === 'failed' ? s.copyFailed : null}
-          </p>
+          <LinkPill
+            link={link}
+            label={s.newLinkLabel}
+            copyLabel={s.copy}
+            copied={s.copied}
+            copyFailed={s.copyFailed}
+          />
         </div>
       ) : null}
     </section>
