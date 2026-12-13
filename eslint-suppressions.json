@@ -1,9 +1,4 @@
 {
-  "apps/api/src/db/storable.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/api/src/http/capped-body.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

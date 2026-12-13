@@ -13,21 +13,29 @@ function textIsStorable(s: string): boolean {
   return !s.includes('\u0000') && !/\p{Cs}/u.test(s);
 }
 
+/**
+ * Checks one value of a JSON walk: false when it is text that cannot be stored, else pushes its
+ * children (and checks the keys of an object).
+ */
+function visitJson(v: unknown, stack: unknown[]): boolean {
+  if (typeof v === 'string') return textIsStorable(v);
+  if (Array.isArray(v)) {
+    for (const item of v as unknown[]) stack.push(item);
+    return true;
+  }
+  if (v === null || typeof v !== 'object') return true;
+  for (const [k, item] of Object.entries(v)) {
+    if (!textIsStorable(k)) return false;
+    stack.push(item);
+  }
+  return true;
+}
+
 /** Walks a JSON value with an explicit stack (no recursion limit) and checks keys and strings. */
 function jsonIsStorable(root: unknown): boolean {
   const stack: unknown[] = [root];
   while (stack.length > 0) {
-    const v = stack.pop();
-    if (typeof v === 'string') {
-      if (!textIsStorable(v)) return false;
-    } else if (Array.isArray(v)) {
-      for (const item of v) stack.push(item);
-    } else if (v !== null && typeof v === 'object') {
-      for (const [k, item] of Object.entries(v)) {
-        if (!textIsStorable(k)) return false;
-        stack.push(item);
-      }
-    }
+    if (!visitJson(stack.pop(), stack)) return false;
   }
   return true;
 }
