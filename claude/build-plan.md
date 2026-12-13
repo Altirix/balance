@@ -184,6 +184,8 @@ The owner approved a visual redesign from a design canvas mockup. Phase 1 change
 | UI-11 | Member screen: balance with that person, transfer card, shared expenses, group note            | apps/web            | UI-08        | Opus  | M    |
 | UI-12 | Summary heatmap: days as buttons with labels, a readout line, a less-to-more legend            | apps/web            | UI-04        | Opus  | M    |
 
+Status on 2026-12-13: UI-01 to UI-05, UI-08, and UI-10 to UI-12 are done on the branch `claude/navfolio-redesign`, not merged. UI-06 is not done: the owner asked on 2026-12-07 that the Synced label stays. UI-07 needed no change: Balances has no stats row, and Settle up already hides when nothing is owed. UI-09 is not done: F03 keeps five split methods (equal, exact, percent, weight, item), and a three-way switch would drop two. Both wait for the owner.
+
 ## 4. Parallel work and critical path in M0 and M1
 
 Dashed boxes show units that run in parallel. The red path is the critical path.
