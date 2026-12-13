@@ -100,6 +100,60 @@ export function providerSupportsCurrency(provider: PaymentProvider, currency: st
   return list === null ? isCurrencyCode(currency) : list.includes(currency);
 }
 
+/** Copy details: bank details as stored, or a formatted IBAN with an EPC payload for EUR. */
+function copyDetails(
+  request: PaymentRequest,
+  currency: string,
+  value: string,
+  decimal: string,
+  note: string,
+): PaymentResult {
+  const { provider } = request;
+  if (provider === 'bank') {
+    return { ok: true, kind: 'copy', provider, field: 'details', value, epc: null };
+  }
+  const name = request.payeeName?.trim() ?? '';
+  const epc =
+    currency === 'EUR' && name !== ''
+      ? epcPayload({ name, iban: value, amountDecimal: decimal, remittance: note })
+      : null;
+  return { ok: true, kind: 'copy', provider, field: 'iban', value: formatIban(value), epc };
+}
+
+/** The parts of a payment link, each already checked or made by core. */
+interface LinkParts {
+  readonly provider: PaymentProvider;
+  readonly host: string;
+  /** The handle, strictly encoded. */
+  readonly id: string;
+  readonly decimal: string;
+  readonly currency: string;
+  readonly amount: number;
+  readonly note: string;
+}
+
+/** The unchecked link URL of a link provider; null for a provider without a link. */
+function linkUrl(parts: LinkParts): string | null {
+  const { host, id, decimal, currency, note } = parts;
+  switch (parts.provider) {
+    case 'monzo': {
+      const url = `https://${host}/${id}/${encodeStrict(decimal)}`;
+      return note === '' ? url : `${url}?d=${encodeStrict(note)}`;
+    }
+    case 'revolut':
+      // The amount is in minor units, as the Revolut payment link takes it.
+      return `https://${host}/${id}?currency=${encodeStrict(currency)}&amount=${parts.amount}`;
+    case 'paypal':
+      return `https://${host}/${id}/${encodeStrict(decimal + currency)}`;
+    case 'venmo': {
+      const url = `https://${host}/${id}?txn=pay&amount=${encodeStrict(decimal)}`;
+      return note === '' ? url : `${url}&note=${encodeStrict(note)}`;
+    }
+    default:
+      return null;
+  }
+}
+
 /**
  * Build the payment link or the copy details for one handle (D22). Pure. Never throws for bad
  * input: it returns a reason. A URL is only made from a handle that passed the provider pattern,
@@ -122,50 +176,10 @@ export function buildPayment(request: PaymentRequest): PaymentResult {
   const note = cleanNote(request.note);
   const id = encodeStrict(handle.value);
 
-  if (config.kind === 'copy') {
-    if (provider === 'bank') {
-      return { ok: true, kind: 'copy', provider, field: 'details', value: handle.value, epc: null };
-    }
-    const name = request.payeeName?.trim() ?? '';
-    const epc =
-      currency === 'EUR' && name !== ''
-        ? epcPayload({ name, iban: handle.value, amountDecimal: decimal, remittance: note })
-        : null;
-    return {
-      ok: true,
-      kind: 'copy',
-      provider,
-      field: 'iban',
-      value: formatIban(handle.value),
-      epc,
-    };
-  }
-
+  if (config.kind === 'copy') return copyDetails(request, currency, handle.value, decimal, note);
   const host = config.host as string;
-  let url: string;
-  switch (provider) {
-    case 'monzo': {
-      url = `https://${host}/${id}/${encodeStrict(decimal)}`;
-      if (note !== '') url += `?d=${encodeStrict(note)}`;
-      break;
-    }
-    case 'revolut': {
-      // The amount is in minor units, as the Revolut payment link takes it.
-      url = `https://${host}/${id}?currency=${encodeStrict(currency)}&amount=${request.amount}`;
-      break;
-    }
-    case 'paypal': {
-      url = `https://${host}/${id}/${encodeStrict(decimal + currency)}`;
-      break;
-    }
-    case 'venmo': {
-      url = `https://${host}/${id}?txn=pay&amount=${encodeStrict(decimal)}`;
-      if (note !== '') url += `&note=${encodeStrict(note)}`;
-      break;
-    }
-    default:
-      return refuse(provider, 'handle_invalid');
-  }
+  const url = linkUrl({ provider, host, id, decimal, currency, amount: request.amount, note });
+  if (url === null) return refuse(provider, 'handle_invalid');
   const safe = safeUrl(url, host);
   return safe === null
     ? refuse(provider, 'handle_invalid')
