@@ -21,6 +21,20 @@ export async function openTab(
   await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible();
 }
 
+/**
+ * Leaves a full-screen sheet (Add expense, Edit expense, Settle up, D44) with its Back control.
+ * Sheets have no tab bar, so a test leaves one before it opens a tab.
+ */
+export async function leaveSheet(page: Page): Promise<void> {
+  const main = page.getByRole('main');
+  await main
+    .getByRole('link', { name: /^Back/ })
+    .or(main.getByRole('button', { name: /^Back/ }))
+    .first()
+    .click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+}
+
 /** Opens the sheet of the Category field and returns it. */
 export async function openCategorySheet(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: /^Category: .*, change$/ }).click();
