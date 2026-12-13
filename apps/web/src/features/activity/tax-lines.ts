@@ -36,79 +36,88 @@ export function taxDiffLines(before: Data, after: Data): string[] {
   const was = itemInputs(before);
   const now = itemInputs(after);
   if (was === null || now === null) return [];
-  const d = a.diff;
-  const out: string[] = [];
   const currency = after.currency;
+  return [
+    ...lineTaxLines(before, after, was, now),
+    ...groupLines(was, now, currency),
+    ...modeLines(was, now),
+  ];
+}
+
+type ItemLine = ItemInputs['items'][number];
+type Group = NonNullable<ItemInputs['tax_groups']>[number];
+
+const money = (minor: number | undefined, currency: string): string =>
+  minor === undefined ? a.diff.taxNone : formatAmount(minor, currency);
+
+const percent = (rate: string | undefined): string =>
+  rate === undefined ? a.diff.taxNone : `${rate}%`;
+
+/** A changed tax code or coupon of each line that is in both versions. */
+function lineTaxLines(before: Data, after: Data, was: ItemInputs, now: ItemInputs): string[] {
+  const d = a.diff;
   const labels = new Map<string, string>();
   for (const i of [...before.items, ...after.items]) {
     if (i.kind === 'item') labels.set(i.id, i.label);
   }
   const nameOf = (id: string): string => labels.get(id)?.trim() || d.taxItem;
-  const before_ = new Map(was.items.map((l) => [l.item_id as string, l]));
+  const old = new Map(was.items.map((l) => [l.item_id as string, l]));
+  return now.items.flatMap((line) => {
+    const prev = old.get(line.item_id);
+    return prev === undefined ? [] : oneLineTax(prev, line, nameOf(line.item_id), after.currency);
+  });
+}
 
-  for (const line of now.items) {
-    const old = before_.get(line.item_id);
-    if (old === undefined) continue;
-    if ((old.tax_code ?? null) !== (line.tax_code ?? null)) {
-      out.push(
-        d.change(
-          d.taxCodeOf(nameOf(line.item_id)),
-          old.tax_code ?? d.taxNone,
-          line.tax_code ?? d.taxNone,
-        ),
-      );
-    }
-    if ((old.coupon ?? 0) !== (line.coupon ?? 0)) {
-      out.push(
-        d.change(
-          d.couponOf(nameOf(line.item_id)),
-          old.coupon === undefined ? d.taxNone : formatAmount(old.coupon, currency),
-          line.coupon === undefined ? d.taxNone : formatAmount(line.coupon, currency),
-        ),
-      );
-    }
+function oneLineTax(old: ItemLine, line: ItemLine, name: string, currency: string): string[] {
+  const d = a.diff;
+  const out: string[] = [];
+  if ((old.tax_code ?? null) !== (line.tax_code ?? null)) {
+    out.push(d.change(d.taxCodeOf(name), old.tax_code ?? d.taxNone, line.tax_code ?? d.taxNone));
   }
+  if ((old.coupon ?? 0) !== (line.coupon ?? 0)) {
+    out.push(d.change(d.couponOf(name), money(old.coupon, currency), money(line.coupon, currency)));
+  }
+  return out;
+}
 
+/** Tax groups added, changed (rate, amount) and removed. */
+function groupLines(was: ItemInputs, now: ItemInputs, currency: string): string[] {
+  const d = a.diff;
   const oldGroups = new Map((was.tax_groups ?? []).map((g) => [g.code, g]));
   const newGroups = new Map((now.tax_groups ?? []).map((g) => [g.code, g]));
-  for (const [code, g] of newGroups) {
-    const old = oldGroups.get(code);
-    if (old === undefined) {
-      out.push(
-        d.added(d.taxGroup(code), d.taxGroupValue(formatAmount(g.amount, currency), g.rate)),
-      );
-      continue;
-    }
-    if ((old.rate ?? null) !== (g.rate ?? null)) {
-      out.push(
-        d.change(
-          d.taxRateOf(code),
-          old.rate === undefined ? d.taxNone : `${old.rate}%`,
-          g.rate === undefined ? d.taxNone : `${g.rate}%`,
-        ),
-      );
-    }
-    if (old.amount !== g.amount) {
-      out.push(
-        d.change(
-          d.taxAmountOf(code),
-          formatAmount(old.amount, currency),
-          formatAmount(g.amount, currency),
-        ),
-      );
-    }
-  }
+  const out: string[] = [];
+  for (const [code, g] of newGroups) out.push(...oneGroup(code, oldGroups.get(code), g, currency));
   for (const code of oldGroups.keys()) {
     if (!newGroups.has(code)) out.push(d.removed(d.taxGroup(code)));
   }
-  if (was.tax_included !== now.tax_included) {
+  return out;
+}
+
+function oneGroup(code: string, old: Group | undefined, g: Group, currency: string): string[] {
+  const d = a.diff;
+  if (old === undefined) {
+    return [d.added(d.taxGroup(code), d.taxGroupValue(formatAmount(g.amount, currency), g.rate))];
+  }
+  const out: string[] = [];
+  if ((old.rate ?? null) !== (g.rate ?? null)) {
+    out.push(d.change(d.taxRateOf(code), percent(old.rate), percent(g.rate)));
+  }
+  if (old.amount !== g.amount) {
     out.push(
       d.change(
-        d.taxLabel,
-        was.tax_included ? d.taxIncludedState : d.taxOnTopState,
-        now.tax_included ? d.taxIncludedState : d.taxOnTopState,
+        d.taxAmountOf(code),
+        formatAmount(old.amount, currency),
+        formatAmount(g.amount, currency),
       ),
     );
   }
   return out;
+}
+
+/** The switch between tax on top and tax in the prices. */
+function modeLines(was: ItemInputs, now: ItemInputs): string[] {
+  const d = a.diff;
+  if (was.tax_included === now.tax_included) return [];
+  const mode = (included: boolean | undefined) => (included ? d.taxIncludedState : d.taxOnTopState);
+  return [d.change(d.taxLabel, mode(was.tax_included), mode(now.tax_included))];
 }
