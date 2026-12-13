@@ -1,125 +1,55 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useGroupSession } from '../../group/session';
 import { IMPORT_PATH } from '../../features/export/constants';
-import { openDemo } from '../../features/demo';
 import { useDemoAvailable, useGroupCreationClosed } from '../../features/instance';
+import { useWide } from '../../features/layout/wide';
 import { BrandMark } from '../../components/BrandMark';
 import { ChildLink } from '../../components/ChildLink';
-import { InfoIcon } from '../../components/icons';
+import { ScreenBar } from '../../components/HeaderSlot';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { t } from '../../i18n';
+import { useDeviceGroups } from './device-groups';
+import { FirstVisit } from './FirstVisit';
+import { GroupList } from './GroupList';
 import '../../styles/landing.css';
 
 const s = t.screens.landing;
 
 /**
- * Landing: the brand mark, what the app does (the one h1), the privacy points, then the actions:
- * "Create group" and restore on an open server, the operator note on a closed one, and the note
- * that a group link opens a group. A device that already has a group also gets a link back to it.
- * The app bar already names the app, so the name is not repeated here. When the server offers
- * the public demo group (D36), "Try the demo" opens it through the normal join flow, open or
- * closed server alike.
+ * Start screen. A device without groups gets the first visit (boards Landing, LandingDesktop):
+ * what the app does, "Create group", "Try the demo" and restore. A device with groups gets them
+ * as a list (boards LandingReturning, LandingDesktopReturning). The header pill holds the brand
+ * and the theme toggle; on desktop "Restore from a file" moves into it.
+ *
+ * On a server where only the operator creates groups (D36), "Create group" and restore give way
+ * to the operator note, as before the redesign: no board draws that case yet.
  */
 export function Landing() {
-  const session = useGroupSession();
+  const groups = useDeviceGroups();
+  const wide = useWide();
   const closed = useGroupCreationClosed();
-  const hasGroup = session.status === 'ready';
   const demo = useDemoAvailable();
-
-  return (
-    <section aria-labelledby="screen-title" className="landing">
-      <div className="landing__hero">
-        <BrandMark tile className="landing__mark" />
-        <h1 id="screen-title" className="landing__title">
-          {s.title}
-        </h1>
-        <p className="landing__lead">{s.valueStatement}</p>
-        <ul className="landing__points">
-          {s.points.map((point) => (
-            <li key={point} className="landing__point">
-              <svg
-                className="landing__check"
-                viewBox="0 0 16 16"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path d="M3.5 8.5l3 3 6-7" />
-              </svg>
-              {point}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="landing__actions">
-        {hasGroup ? (
-          <Link className="button button--block" to="/group">
-            {s.openGroup(session.group.name)}
-          </Link>
-        ) : null}
-        {closed ? (
-          <div className="notice notice--info notice--icon landing__notice">
-            <InfoIcon className="notice__icon" />
-            <p role="status" className="notice__body">
-              {s.creationClosed}
-            </p>
-          </div>
-        ) : (
-          <>
-            <Link
-              className={`button button--block${hasGroup ? ' button--secondary' : ''}`}
-              to="/new"
-            >
-              {s.create}
-            </Link>
-            <ChildLink className="landing__restore" to={IMPORT_PATH}>
-              {t.splitwise.landing.restore}
-            </ChildLink>
-          </>
-        )}
-      </div>
-
-      {demo ? <TryDemo /> : null}
-
-      <p className="landing__hint">{s.openLinkHint}</p>
-    </section>
+  if (groups === undefined) return null;
+  const restore = closed ? null : (
+    <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
+      {t.splitwise.landing.restore}
+    </ChildLink>
   );
-}
-
-/** "Try the demo": stores the demo link as the pending link, then the join screen opens it. */
-function TryDemo() {
-  const d = t.demo.landing;
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function open() {
-    setBusy(true);
-    setFailed(false);
-    if (await openDemo()) {
-      void navigate('/g');
-      return;
-    }
-    setBusy(false);
-    setFailed(true);
-  }
-
   return (
-    <div className="landing__demo stack">
-      <button
-        type="button"
-        className="button button--block button--secondary"
-        disabled={busy}
-        onClick={() => void open()}
-      >
-        {busy ? d.opening : d.open}
-      </button>
-      <p className="field__hint">{d.hint}</p>
-      {failed ? (
-        <p role="alert" className="field__error">
-          {d.failed}
+    <div className={wide ? 'landing landing--wide' : 'landing'}>
+      <ScreenBar>
+        <p className="app-brand landing-bar__brand">
+          <BrandMark className="app-brand__mark" />
+          <span className="app-brand__name">{t.app.name}</span>
         </p>
-      ) : null}
+        {wide ? restore : null}
+        <ThemeToggle />
+      </ScreenBar>
+      {groups.length > 0 ? (
+        <GroupList groups={groups} closed={closed} wide={wide} />
+      ) : (
+        <FirstVisit closed={closed} demo={demo} wide={wide} />
+      )}
+      {wide ? null : restore}
+      <p className="landing__hint">{s.openLinkHint}</p>
     </div>
   );
 }

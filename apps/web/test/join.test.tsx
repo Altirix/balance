@@ -256,7 +256,7 @@ describe('route guards', () => {
   it('sends a group screen to Landing when no group is known', async () => {
     renderAt('/expenses');
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.landing.title }),
+      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
     ).toBeVisible();
   });
 
@@ -270,7 +270,7 @@ describe('route guards', () => {
   it('sends "Who are you" to Landing when no group is known', async () => {
     renderAt('/who');
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.landing.title }),
+      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
     ).toBeVisible();
   });
 
@@ -305,19 +305,40 @@ describe('settings: this device', () => {
 });
 
 describe('landing', () => {
-  it('shows the headline, value statement, privacy points and link note', () => {
+  it('first visit: headline, value statement, numbered points, actions and link note', async () => {
     renderAt('/');
     const t = en.screens.landing;
-    // The app bar names the app; the page heading says what it does, and is the only h1.
+    // The header pill names the app; the page heading says what it does, and is the only h1.
+    expect(await screen.findByRole('heading', { level: 1, name: t.titleText })).toBeVisible();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: en.app.name })).toBeNull();
-    expect(screen.getByRole('link', { name: en.app.name })).toHaveAttribute('href', '/');
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByText(en.app.name)).toBeVisible();
+    expect(within(banner).getByRole('button', { name: t.switchTheme })).toBeVisible();
     expect(screen.getByText(t.valueStatement)).toBeVisible();
-    const main = screen.getByRole('main');
-    const points = within(main).getAllByRole('listitem');
-    expect(points.map((p) => p.textContent)).toEqual([...t.points]);
+    const points = within(screen.getByRole('list', { name: t.pointsLabel })).getAllByRole(
+      'listitem',
+    );
+    expect(points.map((p) => p.textContent)).toEqual(
+      t.points.map((point, i) => `${String(i + 1).padStart(2, '0')}${point}`),
+    );
     expect(screen.getByText(t.openLinkHint)).toBeVisible();
     expect(screen.getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
+    expect(screen.getByRole('link', { name: en.splitwise.landing.restore })).toBeVisible();
+  });
+
+  it('returning: lists the groups on this device with the balance, and opens one', async () => {
+    await seedGroup({ log });
+    const t = en.screens.landing;
+    const user = userEvent.setup();
+    const { router } = renderAt('/');
+    expect(await screen.findByRole('heading', { level: 1, name: t.welcomeBack })).toBeVisible();
+    expect(screen.getByText(t.yourGroups(1))).toBeVisible();
+    const list = screen.getByRole('list', { name: t.groupsLabel });
+    const row = within(list).getByRole('link', { name: /^Flat 12/ });
+    expect(row).toHaveTextContent(/3 people/);
+    expect(row).toHaveTextContent(/Settled|You owe|You are owed/);
+    expect(within(list).getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
+    await user.click(row);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
   });
 });

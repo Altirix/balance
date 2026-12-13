@@ -2,7 +2,7 @@
    Every text colour passes WCAG AA (4.5:1) on the backgrounds it is used on, in both themes.
    test/tokens-contrast.test.ts checks the pairs; add a pair there when a new one is used. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* Inter for reading (body, buttons, tab labels); Maple Mono for amounts, numbers, labels,
      titles and navigation. Both are self-hosted (styles/fonts.css) and cover Latin only, so
@@ -72,11 +72,9 @@
   --color-skeleton: #f0eee9;
   --color-note-bg: #f5f4f1;
 
-  /* Brand tile of the landing hero, and the backdrop of the entry screens. */
+  /* Brand tile of the landing hero. */
   --color-brand: #7a68a6;
   --color-on-brand: #ffffff;
-  --color-backdrop-glow: #f0edf6;
-  --color-backdrop-dot: rgb(122 104 166 / 0.12);
 
   /* The floating tab bar: a translucent surface over the page. */
   --color-nav-bg: rgb(255 255 255 / 0.88);
@@ -130,7 +128,6 @@
   --size-nav-space: calc(var(--size-nav) + var(--size-nav-gap) + var(--space-2));
   --size-content-max: 640px;
   --size-mark: 24px;
-  --size-mark-hero: 88px;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -147,60 +144,58 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #141317;
-    --color-surface: #1d1c22;
-    --color-sunken: #25232a;
-    --color-border: #2e2c35;
-    --color-border-strong: #36343d;
-    --color-text: #ecebef;
-    --color-text-muted: #a9a6b3;
-    --color-primary: #b3a5d9;
-    --color-primary-hover: #c2b6e6;
-    --color-primary-pressed: #d3c9f1;
-    --color-on-primary: #17151c;
-    --color-accent-text: #c2b6e6;
-    --color-accent-strong: #d3c9f1;
-    --color-accent-soft: #221f2b;
-    --color-accent-soft-border: #332d42;
-    --color-accent-tint: #2d2838;
-    --color-focus: #b3a5d9;
-    --color-header-bg: #1d1c22;
-    --color-on-header: #ecebef;
-    --color-pill-bg: #25232a;
-    --color-pill-text: #ecebef;
-    --color-pill-dark-bg: #ecebef;
-    --color-pill-dark-text: #141317;
-    --color-dot: #8a8793;
-    --color-error: #f08a73;
-    --color-on-error: #17151c;
-    --color-error-bg: #2e1c19;
-    --color-success: #6fc795;
-    --color-success-bg: #1c2a22;
-    --color-warning: #e3b25f;
-    --color-warning-bg: #2c2417;
-    --color-info: #c2b6e6;
-    --color-info-bg: #221f2b;
-    --color-disabled-bg: #25232a;
-    --color-disabled-text: #a9a6b3;
-    --color-skeleton: #27252d;
-    --color-note-bg: #25232a;
-    --color-brand: #b3a5d9;
-    --color-on-brand: #17151c;
-    --color-backdrop-glow: #221f2b;
-    --color-backdrop-dot: rgb(179 165 217 / 0.08);
-    --color-nav-bg: rgb(29 28 34 / 0.86);
-    --shadow-nav: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 28px rgb(0 0 0 / 0.35);
-    --color-heat-0: #27252d;
-    --color-heat-1: #342d46;
-    --color-heat-2: #4f4470;
-    --color-heat-3: #7565a6;
-    --color-heat-4: #d3c9f1;
-    --color-heat-ink-0: #a9a6b3;
-    --color-heat-ink-1: #c2b6e6;
-    --color-heat-ink-2: #ece9f2;
-    --color-heat-ink-3: #ffffff;
-    --color-heat-ink-4: #141317;
-  }
+/* Dark: features/theme/theme.ts sets data-theme from the member's pick or the system. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #141317;
+  --color-surface: #1d1c22;
+  --color-sunken: #25232a;
+  --color-border: #2e2c35;
+  --color-border-strong: #36343d;
+  --color-text: #ecebef;
+  --color-text-muted: #a9a6b3;
+  --color-primary: #b3a5d9;
+  --color-primary-hover: #c2b6e6;
+  --color-primary-pressed: #d3c9f1;
+  --color-on-primary: #17151c;
+  --color-accent-text: #c2b6e6;
+  --color-accent-strong: #d3c9f1;
+  --color-accent-soft: #221f2b;
+  --color-accent-soft-border: #332d42;
+  --color-accent-tint: #2d2838;
+  --color-focus: #b3a5d9;
+  --color-header-bg: #1d1c22;
+  --color-on-header: #ecebef;
+  --color-pill-bg: #25232a;
+  --color-pill-text: #ecebef;
+  --color-pill-dark-bg: #ecebef;
+  --color-pill-dark-text: #141317;
+  --color-dot: #8a8793;
+  --color-error: #f08a73;
+  --color-on-error: #17151c;
+  --color-error-bg: #2e1c19;
+  --color-success: #6fc795;
+  --color-success-bg: #1c2a22;
+  --color-warning: #e3b25f;
+  --color-warning-bg: #2c2417;
+  --color-info: #c2b6e6;
+  --color-info-bg: #221f2b;
+  --color-disabled-bg: #25232a;
+  --color-disabled-text: #a9a6b3;
+  --color-skeleton: #27252d;
+  --color-note-bg: #25232a;
+  --color-brand: #b3a5d9;
+  --color-on-brand: #17151c;
+  --color-nav-bg: rgb(29 28 34 / 0.86);
+  --shadow-nav: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 28px rgb(0 0 0 / 0.35);
+  --color-heat-0: #27252d;
+  --color-heat-1: #342d46;
+  --color-heat-2: #4f4470;
+  --color-heat-3: #7565a6;
+  --color-heat-4: #d3c9f1;
+  --color-heat-ink-0: #a9a6b3;
+  --color-heat-ink-1: #c2b6e6;
+  --color-heat-ink-2: #ece9f2;
+  --color-heat-ink-3: #ffffff;
+  --color-heat-ink-4: #141317;
 }

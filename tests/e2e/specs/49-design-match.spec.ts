@@ -29,9 +29,6 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
 }
 
 const REACH: Record<string, Reach> = {
-  landing: async (page) => {
-    await page.goto('/');
-  },
   balances: async (page) => {
     await tab(page, 'Balances');
   },
@@ -65,8 +62,11 @@ const REACH: Record<string, Reach> = {
   },
 };
 
-/** Screens reached on a phone that has not joined yet. */
+/** Screens reached on a phone that has opened the group link but not picked a name. */
 const FRESH_PHONE = new Set(['who-are-you']);
+
+/** Screens of a device that has no group at all: the first visit. */
+const NO_GROUP = new Set(['landing']);
 
 function locate(page: Page, element: DesignElement): Locator {
   if (element.text !== undefined) return page.getByText(matcher(element.text));
@@ -113,7 +113,7 @@ const checked = loadDesignMap().screens.filter((s) => (s.elements ?? []).length 
 test('every board with elements has a way to reach its screen', () => {
   const unreachable = checked
     .map((s) => s.id)
-    .filter((id) => REACH[id] === undefined && !FRESH_PHONE.has(id));
+    .filter((id) => REACH[id] === undefined && !FRESH_PHONE.has(id) && !NO_GROUP.has(id));
   expect(unreachable, 'add a REACH entry in specs/49-design-match.spec.ts').toEqual([]);
 });
 
@@ -132,6 +132,15 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
+    });
+  }
+
+  const empty: Device = await newDevice('D');
+  await empty.page.goto('/');
+  for (const screen of checked.filter((s) => NO_GROUP.has(s.id))) {
+    await test.step(screen.id, async () => {
+      await checkScreen(empty.page, screen);
+      await sideBySide(browser, empty.page, screen);
     });
   }
 

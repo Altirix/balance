@@ -16,9 +16,11 @@ function renderAt(path: string) {
 }
 
 describe('app shell', () => {
-  it('renders the landing route with landmarks', () => {
+  it('renders the landing route with landmarks', async () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: en.screens.landing.title })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
+    ).toBeVisible();
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: en.screens.landing.create })).toHaveAttribute(
@@ -30,9 +32,9 @@ describe('app shell', () => {
 
   it('navigates from landing to create group', async () => {
     renderAt('/');
-    await userEvent.click(screen.getByRole('link', { name: en.screens.landing.create }));
+    await userEvent.click(await screen.findByRole('link', { name: en.screens.landing.create }));
     expect(
-      screen.getByRole('heading', { level: 1, name: en.screens.createGroup.title }),
+      await screen.findByRole('heading', { level: 1, name: en.screens.createGroup.title }),
     ).toBeVisible();
   });
 

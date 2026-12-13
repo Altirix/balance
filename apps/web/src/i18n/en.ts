@@ -16,6 +16,7 @@ import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { receipt } from './en.receipt';
 import { pictures } from './en.receipt-pictures';
+import { landing } from './en.landing';
 import { member } from './en.member';
 import { recurring } from './en.recurring';
 import { refunds } from './en.refunds';
@@ -105,16 +106,7 @@ export const en = {
     later: 'Later',
   },
   screens: {
-    landing: {
-      title: 'Split bills with friends',
-      valueStatement: 'Scan a receipt, split the bill, and settle the tab.',
-      points: ['No sign up', 'No email', 'No ads', 'No tracking', 'Works offline'],
-      create: 'Create group',
-      openGroup: (group: string) => `Open ${group}`,
-      openLinkHint: 'Have a group link? Open it in this browser.',
-      creationClosed:
-        'New groups are created by the person who runs this server. Ask them for a link.',
-    },
+    landing,
     createGroup: {
       title: 'Create group',
       groupName: 'Group name',

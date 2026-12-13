@@ -24,11 +24,17 @@
           "name": "Restore from a file"
         },
         {
+          "text": "Scan a receipt, split it by item"
+        },
+        {
+          "text": "Have a group link? Open it in this browser."
+        },
+        {
           "role": "button",
-          "name": "/theme/i",
-          "drift": "The board has a light/dark toggle in the header; the app has none."
+          "name": "Switch theme"
         }
-      ]
+      ],
+      "state": "first visit: no group on this device"
     },
     {
       "id": "balances",

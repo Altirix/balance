@@ -13,9 +13,9 @@ const css = readFileSync(resolve(__dirname, '../src/styles/tokens.css'), 'utf8')
 
 type Theme = Record<string, string>;
 
-/** The custom properties of the first `:root { ... }` block after `from` in the text. */
-function rootBlock(text: string, from: number): Theme {
-  const start = text.indexOf(':root {', from);
+/** The custom properties of the first block opened by `opener` (`:root {`) after `from`. */
+function rootBlock(text: string, from: number, opener = ':root {'): Theme {
+  const start = text.indexOf(opener, from);
   if (start < 0) throw new Error('no :root block');
   const end = text.indexOf('}', start);
   const body = text.slice(start, end).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -28,8 +28,7 @@ function rootBlock(text: string, from: number): Theme {
 }
 
 const light = rootBlock(css, 0);
-const darkAt = css.indexOf('@media (prefers-color-scheme: dark)');
-const dark: Theme = { ...light, ...rootBlock(css, darkAt) };
+const dark: Theme = { ...light, ...rootBlock(css, 0, ":root[data-theme='dark'] {") };
 
 /** The colour of a token, following `var(--other)` references. Hex only. */
 function hex(theme: Theme, name: string): string {
