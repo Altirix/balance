@@ -70,6 +70,9 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   await expect(pill(a.page)).toHaveText('Synced');
 
   await syncByReload(b.page);
-  await expectBalances(a.page, {});
-  await expectBalances(b.page, {});
+  // With no expenses left, Balances lists everyone at £0.00 (board NewGroup).
+  await openTab(a.page, 'Balances');
+  const zero = { Ana: 0, Ben: 0, Chloe: 0 };
+  await expectBalances(a.page, zero);
+  await expectBalances(b.page, zero);
 });

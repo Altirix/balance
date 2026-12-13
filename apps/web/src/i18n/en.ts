@@ -62,11 +62,11 @@ export const en = {
     linkTapToCopy: 'Tap the link to copy it.',
   },
   nav: {
-    label: 'Main',
+    label: 'Group',
     balances: 'Balances',
     expenses: 'Expenses',
     activity: 'Activity',
-    summaries: 'Summaries',
+    summaries: 'Summary',
     more: 'More',
   },
   crash: { message: 'Something went wrong.', reload: 'Reload' },

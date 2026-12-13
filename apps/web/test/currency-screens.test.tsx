@@ -434,7 +434,7 @@ describe('settle up in another currency', () => {
     // The preview works in the group currency.
     const preview = screen.getByTestId('preview');
     expect(
-      within(preview).getByText(en.balances.settle.previewLine('Ben', '-£5.72')),
+      within(preview).getByText(en.balances.settle.previewLine('Ben', '\u2212£5.72')),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: en.balances.settle.markPaid }));

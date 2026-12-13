@@ -68,6 +68,6 @@ test('CSV download, then a JSON copy restores into a new group with the same bal
   await a.page.getByRole('button', { name: 'Continue to group' }).click();
   await expect(a.page.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
   await a.page.getByRole('button', { name: /^Ana, member since/ }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expectBalances(a.page, before);
 });

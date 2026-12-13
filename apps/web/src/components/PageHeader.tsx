@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon } from './icons';
+import { ScreenBar } from './HeaderSlot';
 
 interface PageHeaderProps {
   /** The screen title. Drawn as the page's h1. */
@@ -29,8 +30,8 @@ interface PageHeaderProps {
 }
 
 /**
- * Header of a screen: a 44px icon back button, the title as h1, and an optional trailing action.
- * The row wraps under large text, and a long title breaks inside the word instead of overflowing.
+ * Header of a screen, drawn in the header pill (`ScreenBar`): a 44px back button, the title as
+ * h1 in Maple Mono 16, and an optional trailing action. A long title ends in an ellipsis.
  */
 export function PageHeader({
   title,
@@ -44,13 +45,13 @@ export function PageHeader({
   titleRef,
 }: PageHeaderProps) {
   return (
-    <div className="page-header">
+    <ScreenBar>
       {backTo !== undefined ? (
         <BackLink to={backTo} state={backState} label={backLabel} />
       ) : onBack !== undefined ? (
         <button
           type="button"
-          className="icon-button icon-button--framed"
+          className="icon-button icon-button--framed screen-bar__back"
           aria-label={backLabel}
           onClick={onBack}
         >
@@ -68,7 +69,7 @@ export function PageHeader({
       {action === undefined || action === null ? null : (
         <div className="page-header__action">{action}</div>
       )}
-    </div>
+    </ScreenBar>
   );
 }
 
@@ -86,7 +87,7 @@ function BackLink({ to, state, label }: { to: string; state: unknown; label: str
       to={up.to}
       state={up.state}
       replace
-      className="icon-button icon-button--framed"
+      className="icon-button icon-button--framed screen-bar__back"
       aria-label={label}
       onClick={(event) => {
         // Read again at the tap: the trail may have moved since this header was drawn.

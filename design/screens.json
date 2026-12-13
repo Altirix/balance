@@ -49,26 +49,43 @@
         },
         {
           "role": "button",
-          "name": "Share link"
-        },
-        {
-          "role": "region",
-          "name": "/^Balances in /"
-        },
-        {
-          "role": "navigation",
-          "name": "Main"
+          "name": "Share group link"
         },
         {
           "role": "heading",
-          "name": "/^Hi, /",
-          "drift": "The board greets you by name with your total in large type; the app opens on a 'Balances' title."
+          "level": 1,
+          "name": "/^Hi, /"
         },
         {
-          "text": "/^You pay · \\d+ transfers?$/",
-          "drift": "The board groups your transfers in one 'You pay' card with an 'Others' line; the app lists every suggested transfer."
+          "role": "region",
+          "name": "Your transfers"
+        },
+        {
+          "text": "/^You pay · \\d+ transfers?$/"
+        },
+        {
+          "role": "navigation",
+          "name": "Group"
         }
       ]
+    },
+    {
+      "id": "balances-owed",
+      "route": "/group",
+      "state": "the group owes you",
+      "boards": {
+        "light": "BalancesOwed",
+        "dark": "BalancesOwedDark"
+      }
+    },
+    {
+      "id": "balances-square",
+      "route": "/group",
+      "state": "you are square, others are not",
+      "boards": {
+        "light": "BalancesSquare",
+        "dark": "BalancesSquareDark"
+      }
     },
     {
       "id": "balances-empty",

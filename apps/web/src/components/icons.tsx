@@ -219,12 +219,39 @@ export function ShieldIcon({ className }: IconProps) {
   );
 }
 
-/** Account (D52): a key. */
-export function KeyIcon({ className }: IconProps) {
+/** Link: two chain links (Share group link, the invite card). */
+export function LinkIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <circle cx="8" cy="15" r="4" />
-      <path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2" />
+      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+    </Icon>
+  );
+}
+
+/** Check: a single tick (mark a transfer as received). */
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M5 12l5 5L20 7" />
+    </Icon>
+  );
+}
+
+/** Plus: Add expense. */
+export function PlusIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
+/** Tick: the mark of "Nothing to settle" (board Settled). */
+export function TickIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
     </Icon>
   );
 }

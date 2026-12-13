@@ -1,6 +1,39 @@
 /** Strings for the balances and settle up screens. Merged into `en` as `balances`. */
 
 const home = {
+  // Board Main: the hero greets the member and says where they stand.
+  meta: (people: number, currency: string, since: string) =>
+    `${people === 1 ? '1 person' : `${people} people`} · ${currency} · ${since}`,
+  metaSince: (date: string) => `since ${date}`,
+  metaToday: 'today',
+  greeting: 'Hi, ',
+  heroOwes: 'you owe the group',
+  heroOwed: 'the group owes you',
+  heroSquare: 'you are square',
+  heroAllSquare: 'you’re all square',
+  heroEmpty: 'no expenses yet',
+  shareGroupLink: 'Share group link',
+  // The card of your transfers (boards Main, BalancesOwed, BalancesSquare).
+  yourTransfers: 'Your transfers',
+  youPay: (n: number) => (n === 1 ? 'You pay · 1 transfer' : `You pay · ${n} transfers`),
+  youGet: (n: number) => (n === 1 ? 'You get · 1 transfer' : `You get · ${n} transfers`),
+  nothingForYou: 'Nothing for you to pay',
+  routeFromYou: (to: string) => `You → ${to}`,
+  routeToYou: (from: string) => `${from} → You`,
+  payLabel: (to: string, amount: string) => `Pay ${to} ${amount}`,
+  receiveLabel: (amount: string, from: string) => `Mark ${amount} from ${from} as received`,
+  others: (from: string, to: string, amount: string) => `Others: ${from} → ${to} ${amount}`,
+  othersMore: (n: number) => `and ${n} more · see all in Settle up`,
+  // Board Settled.
+  nothingToSettle: 'Nothing to settle',
+  everyoneEven: 'Everyone is even.',
+  lastPayment: (from: string, to: string, amount: string, date: string) =>
+    `Last payment: ${from} → ${to}, ${amount} on ${date}.`,
+  // Board NewGroup.
+  inviteTitle: 'Invite the others',
+  inviteBody: 'Anyone with the link can join from their browser. No account needed.',
+  copyLinkLabel: (link: string) => `Copy group link, ${link}`,
+  copyHint: 'Tap the link to copy it',
   yourBalance: 'Your balance',
   youAreOwed: 'You are owed',
   youOwe: 'You owe',
@@ -10,6 +43,7 @@ const home = {
   shareCopied: 'Link copied.',
   shareFailed: 'Could not share the link. Open More to copy it.',
   balancesIn: (currency: string) => `Balances in ${currency}`,
+  balancesTitle: 'Balances',
   you: 'you',
   isOwed: 'is owed',
   owes: 'owes',

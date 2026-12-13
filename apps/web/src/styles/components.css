@@ -42,13 +42,14 @@
 
 .app-header__inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   max-width: calc(var(--size-content-max) - 2 * var(--size-header-gap));
   min-height: var(--size-header);
   padding-block: 5px;
-  padding-inline: 18px 5px;
+  padding-inline: 5px;
   border: 1px solid var(--color-border);
   border-radius: calc(var(--size-header) / 2);
   background: var(--color-header-bg);
@@ -123,8 +124,8 @@ a.app-brand:hover {
 }
 
 /* Tab bar: a floating full pill, inset from the screen edges, a translucent surface with a
-   blur and a soft two-layer shadow. The active tab is an accent-tint pill with a heavier icon
-   stroke; the label keeps its weight (no dot, no bold). */
+   blur and a soft two-layer shadow. The active tab has the accent colour and a heavier icon
+   stroke, no fill behind it (board "Tab bar"); the label keeps its weight. */
 .bottom-nav {
   position: fixed;
   left: var(--size-nav-gap);
@@ -195,7 +196,6 @@ a.app-brand:hover {
 }
 
 .bottom-nav__link[aria-current='page'] {
-  background: var(--color-accent-tint);
   color: var(--color-accent-strong);
 }
 
@@ -346,34 +346,64 @@ a.app-brand:hover {
   height: 24px;
 }
 
-/* Page header: back button, title, optional trailing action. Wraps under large text. */
-.page-header {
+/* The screen's bar in the header pill (components/HeaderSlot.tsx): back button, title in Maple
+   Mono 500 16, optional action. A title that is the first thing in the pill sits 18px from its
+   edge (5 of pill padding + 13), as the boards draw it. */
+.screen-bar {
   display: flex;
-  flex-wrap: wrap;
+  /* Never squeezed to nothing: a wide sync pill (an error with its reason) wraps under it. */
+  flex: 1 1 12rem;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: 10px;
+  min-width: 0;
+}
+
+.screen-bar[hidden] {
+  display: none;
+}
+
+/* A bar outside the shell (a unit test, a view that is not a route) stands in the page. */
+.screen-bar--inline {
   margin-bottom: var(--space-4);
 }
 
 .page-header__title {
-  font-size: var(--text-xl);
-  font-weight: 400;
-  flex: 1 1 8rem;
+  flex: 1;
   min-width: 0;
   margin: 0;
-  overflow-wrap: break-word;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* In a grid that already spaces its children, the gap is the space under the header. */
-.stack > .page-header,
-.balances > .page-header,
-.settle > .page-header {
-  margin-bottom: 0;
+.screen-bar > .page-header__title:first-child,
+.app-brand {
+  padding-inline-start: 13px;
+}
+
+/* The group name in a screen's own bar (Balances) takes the room before its buttons. */
+.screen-bar > .app-brand {
+  flex: 1;
+}
+
+/* A dot in the accent colour before the group name. */
+.group-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary);
 }
 
 .page-header__action {
   flex: none;
-  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* A compact button in the header row (Scan receipt). */

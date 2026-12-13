@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { GroupRow } from '../../db/schema';
@@ -10,15 +10,17 @@ import { buildBalanceView, type BalanceView } from '../../features/settlements/v
 import { useGroupSession } from '../../group/session';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
-import { CheckCircleIcon } from '../../components/icons';
+import { LinkIcon, PlusIcon } from '../../components/icons';
+import { ScreenBar } from '../../components/HeaderSlot';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
 import { PageHeader } from '../../components/PageHeader';
 import { BalanceList } from './BalanceList';
-import { SMALL_GROUP } from './collapse';
 import { PaymentDetail } from './PaymentDetail';
 import { PaymentsAll, PaymentsSection } from './PaymentsSection';
-import { TransferList } from './TransferList';
+import { HomeHero } from './HomeHero';
+import { InviteCard, SettledCard } from './HomeCards';
+import { YourTransfers } from './YourTransfers';
 import '../../styles/balances.css';
 
 /** Group home (Balances tab): my balance, everyone's balance, suggested transfers, payments. */
@@ -88,29 +90,33 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
       />
     );
   }
+  const today = todayOf(state);
   return (
     <section aria-labelledby="screen-title" className="balances">
-      <PageHeader
-        title={t.screens.groupHome.title}
-        action={
-          <button
-            type="button"
-            className="button button--secondary page-header__button"
-            onClick={() => void share()}
-          >
-            {s.shareLink}
-          </button>
-        }
-      />
-      {view.hasExpenses ? <MyBalance view={view} /> : null}
-      <p role="status" className="field__hint balances__note">
+      <ScreenBar>
+        <p className="app-brand">
+          <span className="group-dot" aria-hidden="true" />
+          <span className="app-brand__name">{group.name}</span>
+        </p>
+        <button
+          type="button"
+          className="icon-button icon-button--framed share-button"
+          aria-label={s.shareGroupLink}
+          onClick={() => void share()}
+        >
+          <LinkIcon />
+        </button>
+      </ScreenBar>
+      <HomeHero view={view} since={groupSince(state, today)} today={today} />
+      <p role="status" className="sr-only">
         {shareNote}
       </p>
-      {view.hasExpenses ? (
-        <ChildLink className="button button--block" to="/group/add">
-          <span aria-hidden="true">+</span>&nbsp;{s.addExpense}
+      <div className="home-actions">
+        <ChildLink className="button home-actions__add" to="/group/add">
+          <PlusIcon className="home-actions__icon" />
+          {s.addExpense}
         </ChildLink>
-      ) : null}
+      </div>
       {openReceipts.length > 0 ? (
         <Link
           className="receipt-home-notice"
@@ -119,89 +125,48 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
           {t.receipt.homeNotice(openReceipts.length)}
         </Link>
       ) : null}
-
-      {view.hasExpenses ? (
-        <Populated view={view} scope={scope} />
-      ) : (
-        <div className="empty-state">
-          <p className="empty-state__title">{s.emptyTitle}</p>
-          <ChildLink className="button" to="/group/add">
-            {s.emptyAction}
-          </ChildLink>
-        </div>
-      )}
+      <Populated view={view} scope={scope} group={group} />
     </section>
   );
 }
 
-function MyBalance({ view }: { view: BalanceView }) {
-  const s = t.balances;
-  const me = view.me;
-  if (!me) return null;
-  const label =
-    me.direction === 'owed' ? s.youAreOwed : me.direction === 'owes' ? s.youOwe : s.youAreSettled;
-  return (
-    <div className="my-balance" data-direction={me.direction}>
-      <p className="eyebrow">{s.yourBalance}</p>
-      <p className="my-balance__line">
-        <span className="my-balance__status">{label}</span>{' '}
-        {me.direction === 'settled' ? null : (
-          <strong className="my-balance__amount">
-            {formatAmount(Math.abs(me.amount), view.currency)}
-          </strong>
-        )}
-      </p>
-    </div>
-  );
+/** First join date of anyone in the group: the day it started. */
+function groupSince(state: NonNullable<ReturnType<typeof useGroupState>>, today: string): string {
+  let first = today;
+  for (const m of Object.values(state.members)) {
+    const join = m.data.periods[0]?.join_date;
+    if (join !== undefined && join < first) first = join;
+  }
+  return first;
 }
 
-function Populated({ view, scope }: { view: BalanceView; scope: ActionScope }) {
+function Populated({
+  view,
+  scope,
+  group,
+}: {
+  view: BalanceView;
+  scope: ActionScope;
+  group: GroupRow;
+}) {
   const s = t.balances;
   const today = todayOf(scope.state);
-  // A big group puts the member's own transfers before the balances of everyone.
-  const big = view.rows.length > SMALL_GROUP;
-  const mine = view.transfers.filter((x) => x.from === scope.memberId || x.to === scope.memberId);
-  const settled = view.transfers.length === 0;
-
-  const balances = (
-    <section aria-labelledby="balances-title" className="balances__section">
-      <h2 id="balances-title">{s.balancesIn(view.currency)}</h2>
-      <BalanceList rows={view.rows} currency={view.currency} />
-    </section>
-  );
-
-  const transfers = settled ? (
-    <section aria-label={s.settledTitle} className="balances__section">
-      <div className="settled-state" role="status">
-        <CheckCircleIcon className="settled-state__icon" />
-        <div>
-          <p className="settled-state__title">{s.settledTitle}</p>
-          <p className="field__hint">{s.settledBody}</p>
-        </div>
-      </div>
-    </section>
-  ) : (
-    <section aria-labelledby="transfers-title" className="balances__section">
-      <h2 id="transfers-title">{s.transfersTitle(view.transfers.length)}</h2>
-      <TransferList
-        transfers={view.transfers}
-        currency={view.currency}
-        nameOf={view.nameOf}
-        {...(big ? { visible: mine.length > 0 ? mine.length : 3 } : {})}
-      />
-      {view.method === 'greedy' ? (
-        <p className="field__hint">{s.greedyNote(EXACT_MEMBER_LIMIT)}</p>
-      ) : null}
-      <Link className="button button--secondary button--block" to="/group/settle">
-        {s.settleUp}
-      </Link>
-    </section>
-  );
+  let card: ReactNode;
+  if (!view.hasExpenses) card = <InviteCard groupId={group.group_id} token={group.token} />;
+  else if (view.transfers.length === 0)
+    card = <SettledCard last={view.payments[0]} currency={view.currency} today={today} />;
+  else card = <YourTransfers view={view} memberId={scope.memberId} />;
 
   return (
     <>
-      {big ? transfers : balances}
-      {big ? balances : transfers}
+      <section aria-labelledby="balances-title" className="balances__section">
+        <h2 id="balances-title">{s.balancesTitle}</h2>
+        <BalanceList rows={view.rows} currency={view.currency} fresh={!view.hasExpenses} />
+      </section>
+      {card}
+      {view.method === 'greedy' && view.transfers.length > 0 ? (
+        <p className="field__hint">{s.greedyNote(EXACT_MEMBER_LIMIT)}</p>
+      ) : null}
 
       {view.latest ? (
         <p className="balances__latest">

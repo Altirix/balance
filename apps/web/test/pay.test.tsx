@@ -190,13 +190,17 @@ describe('payment details notice on the Pay screen (T2)', () => {
 });
 
 describe('Pay on the member screen (D47)', () => {
-  it('is not on Balances, and shows on the payee screen for the payer', async () => {
+  it('shows on the payee screen for the payer', async () => {
     const seeded = await seedBalancesGroup(flat());
     renderAt('/group');
-    const balances = await screen.findByRole('region', { name: en.balances.balancesIn('GBP') });
-    const row = within(balances).getByRole('link', { name: /Ana/ });
+    const heading = await screen.findByRole('heading', {
+      level: 2,
+      name: en.balances.balancesTitle,
+    });
+    const row = within(heading.closest('section') as HTMLElement).getByRole('link', {
+      name: /Ana/,
+    });
     expect(row).toHaveAttribute('href', `/group/member/${seeded.ids.Ana}`);
-    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
     await userEvent.click(row);
     const button = await screen.findByRole('link', { name: /^Pay Ana / });
     expect(button).toHaveAttribute('href', expect.stringMatching(/^\/group\/pay\?from=.+&to=.+/));

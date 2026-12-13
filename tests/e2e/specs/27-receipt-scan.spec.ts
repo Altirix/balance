@@ -164,10 +164,10 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   }
 
   // Ben settles with Ana, and both phones show everything settled.
-  await b.page.getByRole('link', { name: /^Ben pays Ana/ }).click();
+  await b.page.getByRole('link', { name: /^Pay Ana / }).click();
   await expect(b.page.getByLabel('Amount to pay')).toHaveValue('25.25');
   await b.page.getByRole('button', { name: 'Mark as paid' }).click();
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(b.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');
   await expectBalances(b.page, { Ana: 0, Ben: 0, Chloe: 0 });
   await syncByReload(a.page);

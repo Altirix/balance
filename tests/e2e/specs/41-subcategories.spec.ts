@@ -105,7 +105,7 @@ test('a custom sub-category rolls up into its parent and shows in the breakdown'
 
   // Ben sees the roll-up and opens the breakdown.
   await syncByReload(b.page);
-  await openTab(b.page, 'Summaries');
+  await openTab(b.page, 'Summary');
   const table = b.page.getByRole('table', { name: 'Spending by category' });
   const utilities = table.getByRole('row').filter({ hasText: 'Utilities' }).first();
   await expect(utilities).toContainText('£60.00');

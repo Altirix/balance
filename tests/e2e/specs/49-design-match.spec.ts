@@ -23,7 +23,7 @@ type Reach = (page: Page) => Promise<void>;
 
 /** Opens a tab, first coming back into the group from a page outside it (the start page). */
 async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<void> {
-  if ((await page.getByRole('navigation', { name: 'Main' }).count()) === 0)
+  if ((await page.getByRole('navigation', { name: 'Group' }).count()) === 0)
     await page.goto('/group');
   await openTab(page, name);
 }
@@ -58,7 +58,7 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Activity');
   },
   summaries: async (page) => {
-    await tab(page, 'Summaries');
+    await tab(page, 'Summary');
   },
   more: async (page) => {
     await tab(page, 'More');

@@ -53,7 +53,7 @@ test('device B undoes the amount edit of device A from the activity log', async 
   const amountRow = dialog.getByRole('row', { name: /^Amount / });
   await expect(amountRow).toContainText('£40.00');
   await expect(amountRow).toContainText('£30.00');
-  await expect(dialog).toContainText('Ana: -£6.66');
+  await expect(dialog).toContainText('Ana: −£6.66');
   await dialog.getByRole('button', { name: 'Undo this change' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(pill(b.page)).toHaveText('Synced');

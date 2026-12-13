@@ -56,11 +56,11 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   // Ben pays part of what he owes Ana.
   await syncByReload(b.page);
   await openTab(b.page, 'Balances');
-  await b.page.getByRole('link', { name: /^Ben pays Ana/ }).click();
+  await b.page.getByRole('link', { name: /^Pay Ana / }).click();
   await expect(b.page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
   await b.page.getByLabel('Amount to pay').fill('5.00');
   await b.page.getByRole('button', { name: 'Mark as paid' }).click();
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(b.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');
 
   await syncByReload(a.page);
@@ -134,7 +134,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   expect(restoredLink).not.toBe(link.url);
   await c.page.getByRole('button', { name: 'Continue to group' }).click();
   await c.page.getByRole('button', { name: /^Ana, member since/ }).click();
-  await expect(c.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(c.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   // The restored group has the balances of the source group.
   await expectBalances(c.page, source);
 

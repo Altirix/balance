@@ -26,8 +26,8 @@ describe('More screen', () => {
       await screen.findByRole('heading', { level: 1, name: en.screens.more.title }),
     ).toBeVisible();
     const m = en.screens.more;
-    // The group name is in the app bar and under the title.
-    await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(2));
+    // The header pill holds the title; the group name is under it.
+    await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(1));
     for (const heading of [m.groupHeading, m.dataHeading, m.settingsHeading]) {
       expect(screen.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }

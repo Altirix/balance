@@ -15,10 +15,13 @@ export function pill(page: Page): Locator {
 /** Opens one of the five bottom tabs. */
 export async function openTab(
   page: Page,
-  tab: 'Balances' | 'Expenses' | 'Activity' | 'Summaries' | 'More',
+  tab: 'Balances' | 'Expenses' | 'Activity' | 'Summary' | 'More',
 ): Promise<void> {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: tab }).click();
-  await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible();
+  const link = page.getByRole('navigation', { name: 'Group' }).getByRole('link', { name: tab });
+  await link.click();
+  // Not every tab titles itself with its name (Balances greets you; Summary shows the group).
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
 /**
@@ -26,13 +29,14 @@ export async function openTab(
  * Sheets have no tab bar, so a test leaves one before it opens a tab.
  */
 export async function leaveSheet(page: Page): Promise<void> {
-  const main = page.getByRole('main');
-  await main
+  // Back sits in the header pill (the banner landmark), beside the screen title.
+  const bar = page.getByRole('banner');
+  await bar
     .getByRole('link', { name: /^Back/ })
-    .or(main.getByRole('button', { name: /^Back/ }))
+    .or(bar.getByRole('button', { name: /^Back/ }))
     .first()
     .click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Group' })).toBeVisible();
 }
 
 /** Opens the sheet of the Category field and returns it. */
@@ -117,7 +121,7 @@ export async function createGroup(
   watch.secrets.add(link.token);
 
   await page.getByRole('button', { name: 'Continue to group' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   return link;
 }
 
@@ -129,7 +133,7 @@ export async function joinAs(device: Device, link: GroupLink, member: string): P
   await page
     .getByRole('button', { name: new RegExp(`^${escapeRegExp(member)}, member since`) })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 }
 
 /**
@@ -144,7 +148,7 @@ export async function becomeOfflineReady(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 }
 
 /** Name of the mark that the app sets when it has fetched its screens (`SCREENS_PRELOADED_MARK`). */
@@ -258,12 +262,12 @@ export function expenseRow(page: Page, title: string): Locator {
   return page.getByRole('link', { name: new RegExp(`^${escapeRegExp(title)}, `) });
 }
 
-/** Parses "+£32.00" or "-£16.00" to minor units. */
+/** Parses "+£32.00" or "−£16.00" (a minus sign or a hyphen) to minor units. */
 function toMinor(text: string): number {
-  const match = /([+-])?£(\d+)\.(\d{2})/.exec(text);
+  const match = /([+\u2212-])?£(\d+)\.(\d{2})/.exec(text);
   if (match === null) throw new Error(`Not an amount: ${text}`);
   const value = Number(match[2]) * 100 + Number(match[3]);
-  return match[1] === '-' ? -value : value;
+  return match[1] === '-' || match[1] === '\u2212' ? -value : value;
 }
 
 /** Members of the test group, in the order the rows may show them. */
@@ -271,12 +275,12 @@ const MEMBERS = ['Ana', 'Ben', 'Chloe'];
 
 /** Reads every member balance from the Balances tab, in minor units. */
 export async function readBalances(page: Page): Promise<Record<string, number>> {
-  const rows = page.getByRole('region', { name: 'Balances in GBP' }).getByRole('listitem');
+  const rows = page.getByRole('region', { name: 'Balances', exact: true }).getByRole('listitem');
   const texts = await rows.allTextContents();
   const result: Record<string, number> = {};
   for (const text of texts) {
-    // Text of a row: avatar letter, name, "(you)", state words, signed amount, with no spaces.
-    const name = MEMBERS.find((m) => text.slice(1).startsWith(m));
+    // Text of a row: name, "(you)", state words, signed amount, with no spaces.
+    const name = MEMBERS.find((m) => text.startsWith(m));
     if (name === undefined) throw new Error(`Unreadable balance row: ${text}`);
     result[name] = toMinor(text);
   }
@@ -286,7 +290,7 @@ export async function readBalances(page: Page): Promise<Record<string, number>> 
 /** Opens the member screen (D46) from the member's balance row on the Balances tab. */
 export async function openMember(page: Page, name: string): Promise<void> {
   await page
-    .getByRole('region', { name: /^Balances in / })
+    .getByRole('region', { name: 'Balances', exact: true })
     .getByRole('link', { name: new RegExp(`\\b${name}\\b`) })
     .click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -297,19 +301,33 @@ export async function expectBalances(page: Page, expected: Record<string, number
   await expect.poll(() => readBalances(page), { message: 'balances' }).toEqual(expected);
 }
 
-/** Suggested transfers as "Ben pays Ana £6.00" lines. */
+/**
+ * Suggested transfers as "Ben pays Ana £6.00" lines, read from the "Your transfers" card of the
+ * Balances tab: "You → Ben £6.00" rows (with the name from "Hi, <name>") and "Others: …" lines.
+ * The test groups have three members, so the card lists every transfer.
+ */
 export async function readTransfers(page: Page): Promise<string[]> {
-  const list = page.getByRole('region', { name: /^Suggested transfers/ }).getByRole('listitem');
-  return (await list.allTextContents()).map((t) =>
-    t.replace(/£/, ' £').replace(/\s+/g, ' ').trim(),
+  const card = page.getByRole('region', { name: 'Your transfers' });
+  if ((await card.count()) === 0) return [];
+  const me = ((await page.getByRole('heading', { level: 1 }).textContent()) ?? '').replace(
+    /^Hi, /,
+    '',
   );
+  const lines: string[] = [];
+  for (const row of await card.getByRole('link').all()) {
+    const text = ((await row.textContent()) ?? '').replace(/£/, ' £').replace(/\s+/g, ' ').trim();
+    const m = /^(?:Others: )?(.+?) → (.+?) (£[\d,.]+)$/.exec(text);
+    if (m === null) continue;
+    const from = m[1] === 'You' ? me : (m[1] ?? '');
+    const to = m[2] === 'You' ? me : (m[2] ?? '');
+    lines.push(`${from} pays ${to} ${m[3] ?? ''}`);
+  }
+  return lines;
 }
 
-/** The heading count in "Suggested transfers (n)". */
+/** How many transfers the Balances tab suggests. */
 export async function transferCount(page: Page): Promise<number> {
-  const heading = page.getByRole('heading', { name: /^Suggested transfers \(\d+\)$/ });
-  const text = (await heading.textContent()) ?? '';
-  return Number(/\((\d+)\)/.exec(text)?.[1] ?? Number.NaN);
+  return (await readTransfers(page)).length;
 }
 
 /** Names in the "Paid by" list of Add expense: the members this device sees. */

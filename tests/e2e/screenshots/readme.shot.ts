@@ -123,7 +123,7 @@ async function createGroup(
   await expect(page.getByRole('heading', { name: 'Group created' })).toBeVisible();
   const link = parseLink(await shownLink(page));
   await page.getByRole('button', { name: 'Continue to group' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   return link;
 }
 
@@ -197,7 +197,7 @@ async function joinAs(page: Page, link: GroupLink, member: string): Promise<void
   await page
     .getByRole('button', { name: new RegExp(`^${escapeRegExp(member)}, member since`) })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 }
 
 /** Closes the "works offline" hint, so it does not take room in the pictures. */
@@ -430,7 +430,7 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '08-pay');
   await page.getByRole('button', { name: 'Mark as paid' }).click();
   await page.getByRole('button', { name: 'Yes, mark as paid' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(page.getByText('Marta paid Ines')).toBeVisible();
 
   await shot(page, '01-group-home');
@@ -438,7 +438,7 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '09-expenses', { scrollToEnd: true });
   await openTab(page, 'Activity');
   await shot(page, '05-activity');
-  await openTab(page, 'Summaries');
+  await openTab(page, 'Summary');
   await page.getByRole('button', { name: 'This month' }).click();
   // The budgets sit in a disclosure. With none set it is open, and it stays open while they are set.
   const budget = page.locator('details.budget');
@@ -457,7 +457,7 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '06-summaries', { scrollTo: 'By category', offset: 70 });
   // Leave and come back, so the "budget saved" notice is gone from the picture.
   await openTab(page, 'Activity');
-  await openTab(page, 'Summaries');
+  await openTab(page, 'Summary');
   await page.getByRole('button', { name: 'This month' }).click();
   // With budgets set the disclosure starts closed: open it for the picture.
   await budget.getByText(/^Budgets \(2\)/).click();

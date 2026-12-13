@@ -21,13 +21,13 @@ test('a partial settlement lowers the balance on both devices', async ({ newDevi
   // Ben pays part of the 16.00 he owes Ana.
   await openTab(b.page, 'Balances');
   await expectBalances(b.page, { Ana: 3200, Ben: -1600, Chloe: -1600 });
-  await b.page.getByRole('link', { name: /^Ben pays Ana/ }).click();
+  await b.page.getByRole('link', { name: /^Pay Ana / }).click();
   await expect(b.page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
   await expect(b.page.getByLabel('Amount to pay')).toHaveValue('16.00');
   await b.page.getByLabel('Amount to pay').fill('10.00');
   await expect(b.page.getByText('Transfers left: 2')).toBeVisible();
   await b.page.getByRole('button', { name: 'Mark as paid' }).click();
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(b.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');
 
   const expected = { Ana: 2200, Ben: -600, Chloe: -1600 };

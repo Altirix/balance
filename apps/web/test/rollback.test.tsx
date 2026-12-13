@@ -129,7 +129,7 @@ describe('undo in the activity log', () => {
     expect(cells.map((c) => c.textContent)).toEqual(['£64.00', '£60.00']);
 
     // Balance effect of going back from 64.00 to 60.00: Ana -2.00, Ben +2.00.
-    expect(dialog).toHaveTextContent('Ana: -£2.00');
+    expect(dialog).toHaveTextContent('Ana: \u2212£2.00');
     expect(dialog).toHaveTextContent('Ben: +£2.00');
 
     await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
@@ -206,7 +206,7 @@ describe('undo in the activity log', () => {
     expect(dialog).toHaveTextContent(u.statusDeleted);
     expect(dialog).toHaveTextContent(u.statusActive);
     expect(dialog).toHaveTextContent('Ana: +£32.00');
-    expect(dialog).toHaveTextContent('Ben: -£32.00');
+    expect(dialog).toHaveTextContent('Ben: \u2212£32.00');
     await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

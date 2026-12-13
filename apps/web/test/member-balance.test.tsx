@@ -81,7 +81,7 @@ describe('member screen', () => {
     const shared = screen.getByRole('region', { name: m.sharedTitle('Ana', 1) });
     const row = within(shared).getByRole('link', { name: /^Groceries/ });
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
-    expect(row).toHaveTextContent('-£40.00');
+    expect(row).toHaveTextContent('\u2212£40.00');
     // The taxi did not involve Ana.
     expect(within(shared).queryByRole('link', { name: /^Taxi/ })).not.toBeInTheDocument();
     expect(screen.getByText(m.note)).toBeInTheDocument();

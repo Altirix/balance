@@ -139,10 +139,11 @@ describe('photos on a payment in the history', () => {
     await userEvent.click(await screen.findByRole('button', { name: g.markPaid }));
     // The payment is a compact row. Photos are on the payment itself.
     await userEvent.click(await screen.findByRole('link', { name: /^Open Ben paid Ana/ }));
-    const detail = async () =>
-      (await screen.findByRole('heading', { name: en.balances.paymentTitle })).closest(
-        'section',
-      ) as HTMLElement;
+    // The title sits in the header pill; the payment is in the main landmark.
+    const detail = async () => {
+      await screen.findByRole('heading', { name: en.balances.paymentTitle });
+      return screen.getByRole('main');
+    };
     await pick('receipt', await detail());
 
     await waitFor(async () =>

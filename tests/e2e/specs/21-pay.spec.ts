@@ -66,7 +66,7 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   await expect(b.page.getByLabel('Amount paid')).toHaveValue('10.00');
   await b.page.getByLabel('Amount paid').fill('10.00');
   await b.page.getByRole('button', { name: 'Yes, mark as paid' }).click();
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(b.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');
 
   const expected = { Ana: 2200, Ben: -600, Chloe: -1600 };
