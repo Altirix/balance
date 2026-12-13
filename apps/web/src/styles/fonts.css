@@ -1,6 +1,6 @@
 /* Self-hosted web fonts, served from the app's own origin (CSP font-src 'self'). The files and
    how they are made: src/assets/fonts (subset.sh, maple-features.txt, licences). Maple Mono v7.9
-   with plain @ and & and the italic l without a loop frozen in (D48): upright 400, 500, 700 and
+   with the plainer forms in maple-features.txt frozen in (D48): upright 400, 500, 700 and
    italic 400, 500, for emphasis. Inter is upright only. */
 @font-face {
   font-family: 'Maple Mono';

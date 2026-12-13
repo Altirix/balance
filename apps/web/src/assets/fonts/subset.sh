@@ -7,7 +7,7 @@
 #   Maple Mono v7.9: upright 400, 500, 700 and italic 400, 500. The release zip
 #   MapleMono-Woff2.zip of github.com/subframe7536/maple-font, pinned by SHA-256 below. Its
 #   licence has no Reserved Font Name, so the changed files keep the family name "Maple Mono".
-#   The features in maple-features.txt are frozen in first (each line says why), the same set as
+#   The features in maple-features.txt are frozen in first (each line says why), the same list as
 #   the Altirix site.
 #   Inter 400, 500, 600: npm inter-ui@4.1.1 (web/Inter-*.woff2).
 #
