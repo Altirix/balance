@@ -10,6 +10,7 @@ import {
   PasskeyOptionsResponse,
   RECOVERY_CODE_ALPHABET,
   RECOVERY_CODE_LENGTH,
+  SecurityLogResponse,
 } from '@balance/schema';
 import type { Hono } from 'hono';
 import { newGroupToken } from '../../src/auth/token';
@@ -287,12 +288,20 @@ function pushAs(g: Group, events: ClientEvent[], session?: string) {
   );
 }
 
-function link(g: Group, memberId: string, session?: string, action = 'link') {
+function link(g: Group, memberId: string, session?: string, action = 'link', body: unknown = {}) {
   return app.request(
     `/v1/groups/${g.id}/members/${memberId}/${action}`,
-    { method: 'POST', headers: groupHeaders(g, session), body: '{}' },
+    { method: 'POST', headers: groupHeaders(g, session), body: JSON.stringify(body) },
     socket(IP),
   );
+}
+
+/** An admin makes a claim link for `memberId`; returns its code. */
+async function claimLink(g: Group, memberId: string, adminSession: string): Promise<string> {
+  const code = newGroupToken();
+  const res = await link(g, memberId, adminSession, 'claim-link', { code });
+  expect(res.status).toBe(200);
+  return code;
 }
 
 /** `member.updated` of `memberId`, written by `author`, with these payment handles. */
@@ -337,6 +346,7 @@ describe('member links lock a member (D51)', () => {
     expect(await res.json()).toEqual({
       member_links: [{ member_id: CREATOR, linked_on: '2026-12-13', reset: null }],
       acting_member_id: CREATOR,
+      admins: [CREATOR],
     });
     const info = await app.request(`/v1/groups/${g.id}`, { headers: groupHeaders(g) }, socket(IP));
     const body = GroupResponse.parse(await info.json());
@@ -351,9 +361,12 @@ describe('member links lock a member (D51)', () => {
     expect((await link(g, newId(), ana.session)).status).toBe(404);
     expect((await link(g, CREATOR, ana.session)).status).toBe(200);
     const mallory = await createAccount();
-    expect((await link(g, CREATOR, mallory.session)).status).toBe(409);
+    // Ana is the first: she is the admin, and every other claim needs her claim link.
+    expect((await link(g, CREATOR, mallory.session)).status).toBe(403);
+    expect((await link(g, bob, mallory.session)).status).toBe(403);
     // One member for each account in a group.
-    expect((await link(g, bob, ana.session)).status).toBe(409);
+    const code = await claimLink(g, bob, ana.session);
+    expect((await link(g, bob, ana.session, 'link', { claim_code: code })).status).toBe(409);
   });
 
   it('refuses a change of a linked member from anyone else', async () => {
@@ -431,9 +444,17 @@ describe('member resets (D51)', () => {
     expect(added.status).toBe(200);
   });
 
+  let admin: string | null = null;
+  beforeEach(() => {
+    admin = null;
+  });
+
+  /** Links a member to a new account: the first one freely, the rest with a claim link. */
   async function linked(memberId: string): Promise<Signed> {
     const a = await createAccount();
-    expect((await link(g, memberId, a.session)).status).toBe(200);
+    const body = admin === null ? {} : { claim_code: await claimLink(g, memberId, admin) };
+    expect((await link(g, memberId, a.session, 'link', body)).status).toBe(200);
+    admin ??= a.session;
     return a;
   }
 
@@ -508,5 +529,102 @@ describe('member resets (D51)', () => {
     await linked(bob);
     expect((await link(g, bob, undefined, 'reset')).status).toBe(200);
     expect((await link(g, bob, undefined, 'reset')).status).toBe(409);
+  });
+});
+
+describe('group admins and claim links (D51)', () => {
+  let g: Group;
+  let ana: Signed;
+  const bob = newId();
+  const cy = newId();
+
+  beforeEach(async () => {
+    g = await createGroup(app);
+    expect(
+      (await pushAs(g, [memberAdded(g.id, 'Bob', bob), memberAdded(g.id, 'Cy', cy)])).status,
+    ).toBe(200);
+    ana = await createAccount();
+    expect((await link(g, CREATOR, ana.session)).status).toBe(200);
+  });
+
+  async function info() {
+    const res = await app.request(`/v1/groups/${g.id}`, { headers: groupHeaders(g) }, socket(IP));
+    return GroupResponse.parse(await res.json());
+  }
+
+  it('makes the first linked member the admin', async () => {
+    expect((await info()).admins).toEqual([CREATOR]);
+  });
+
+  it('claims a member with a one-use claim link, and a wrong code does not burn it', async () => {
+    const code = await claimLink(g, bob, ana.session);
+    const bobAccount = await createAccount();
+    const wrong = await link(g, bob, bobAccount.session, 'link', { claim_code: newGroupToken() });
+    expect(wrong.status).toBe(403);
+    expect((await link(g, bob, bobAccount.session, 'link', { claim_code: code })).status).toBe(200);
+    const other = await createAccount();
+    expect((await link(g, cy, other.session, 'link', { claim_code: code })).status).toBe(403);
+  });
+
+  it('runs a claim link out after 7 days', async () => {
+    const code = await claimLink(g, bob, ana.session);
+    clock += 7 * 86_400_000 + 1000;
+    const late = await createAccount();
+    expect((await link(g, bob, late.session, 'link', { claim_code: code })).status).toBe(403);
+  });
+
+  it('lets only an admin make claim links, and never for a linked member', async () => {
+    const bobAccount = await createAccount();
+    const code = await claimLink(g, bob, ana.session);
+    await link(g, bob, bobAccount.session, 'link', { claim_code: code });
+    const res = await link(g, cy, bobAccount.session, 'claim-link', { code: newGroupToken() });
+    expect(res.status).toBe(403);
+    const linked = await link(g, bob, ana.session, 'claim-link', { code: newGroupToken() });
+    expect(linked.status).toBe(409);
+  });
+
+  it('never lets an admin unlink or change another linked member', async () => {
+    const bobAccount = await createAccount();
+    const code = await claimLink(g, bob, ana.session);
+    await link(g, bob, bobAccount.session, 'link', { claim_code: code });
+    expect((await link(g, bob, ana.session, 'unlink')).status).toBe(404);
+    const res = await pushAs(g, [memberUpdated(g, bob, CREATOR, 1, 'ana')], ana.session);
+    expect(res.status).toBe(422);
+  });
+
+  it('adds an admin, and keeps at least one', async () => {
+    expect((await link(g, CREATOR, ana.session, 'admin/leave')).status).toBe(409);
+    const bobAccount = await createAccount();
+    const code = await claimLink(g, bob, ana.session);
+    await link(g, bob, bobAccount.session, 'link', { claim_code: code });
+    expect((await link(g, bob, bobAccount.session, 'admin')).status).toBe(403);
+    expect((await link(g, bob, ana.session, 'admin')).status).toBe(200);
+    expect((await link(g, CREATOR, ana.session, 'admin/leave')).status).toBe(200);
+    expect((await info()).admins).toEqual([bob]);
+  });
+
+  it('passes the admin role on when the admin is reset', async () => {
+    const bobAccount = await createAccount();
+    const code = await claimLink(g, bob, ana.session);
+    await link(g, bob, bobAccount.session, 'link', { claim_code: code });
+    expect((await link(g, CREATOR, bobAccount.session, 'reset')).status).toBe(200);
+    clock += 7 * 86_400_000;
+    await finishDueResets(t.db, createFoldingStateLoader(), new Date(clock), 10);
+    expect((await info()).admins).toEqual([bob]);
+  });
+
+  it('keeps a security log that every link holder reads', async () => {
+    await claimLink(g, bob, ana.session);
+    const res = await app.request(
+      `/v1/groups/${g.id}/security-log`,
+      { headers: groupHeaders(g) },
+      socket(IP),
+    );
+    const body = SecurityLogResponse.parse(await res.json());
+    expect(body.entries.map((e) => [e.kind, e.member_id, e.actor_member_id])).toEqual([
+      ['claim_link', bob, CREATOR],
+      ['admin_added', CREATOR, null],
+      ['linked', CREATOR, CREATOR],
+    ]);
   });
 });

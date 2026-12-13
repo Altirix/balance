@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { MEMBER_LINKED_CODE } from '@balance/schema';
+import { z } from 'zod';
+import { GroupToken, MEMBER_LINKED_CODE } from '@balance/schema';
 import { readSessionHash, sessionInvalid } from '../auth/account-auth';
 import {
   groupDeleted,
@@ -17,6 +18,20 @@ import {
   MemberLinkedError,
 } from '../db/accounts';
 import type { Database, Transaction } from '../db/client';
+import {
+  addAdmin,
+  AdminError,
+  adminsOf,
+  assertAdmin,
+  hashClaimCode,
+  leaveAdmin,
+  logSecurity,
+  putClaim,
+  readSecurityLog,
+  settleAdmins,
+  takeClaim,
+  type SecurityLogKind,
+} from '../db/group-admins';
 import {
   cancelReset,
   dropReset,
@@ -54,6 +69,7 @@ interface MemberLinksJson {
     } | null;
   }[];
   acting_member_id: string | null;
+  admins: string[];
 }
 
 /** The link fields of `GET /groups/:id` and of the link routes (D51). */
@@ -84,6 +100,7 @@ export async function linkFields(
       };
     }),
     acting_member_id: view.actingMemberId,
+    admins: view.links.length === 0 ? [] : await adminsOf(db, groupId),
   };
 }
 
@@ -139,15 +156,27 @@ function storeError(c: Context, err: unknown): Response {
   throw err;
 }
 
-/** Status and text of each refusal of a reset action. */
-const RESET_REFUSALS: Record<MemberResetError['reason'], [number, string, string]> = {
+/** Status, code and text of each refused reset or admin action. */
+const REFUSALS: Record<
+  MemberResetError['reason'] | AdminError['reason'],
+  [number, string, string]
+> = {
   not_linked: [404, 'not_found', 'This member is not linked to an account.'],
   exists: [409, 'reset_exists', 'A reset of this member is in progress.'],
   none: [404, 'not_found', 'No reset of this member is in progress.'],
   not_voter: [403, 'not_voter', 'Only another linked member, signed in, can vote.'],
-  not_owner: [403, 'not_owner', 'Only the owner of this member can cancel the reset.'],
+  not_owner: [403, 'not_owner', 'Only the owner of this member can do this.'],
   voted: [409, 'voted', 'You voted already.'],
+  not_admin: [403, 'not_admin', 'Only an admin of the group can do this.'],
+  linked: [409, MEMBER_LINKED_CODE, 'This member is linked already.'],
+  claim_needed: [403, 'claim_needed', 'This group needs a claim link from an admin.'],
+  last_admin: [409, 'last_admin', 'Make another member an admin first.'],
 };
+
+/** Body of the link route: the claim code of a claim link, when the group has an admin. */
+const LinkBody = z.strictObject({ claim_code: GroupToken.optional() });
+/** Body of the claim link route: the code the admin's device made. */
+const ClaimLinkBody = z.strictObject({ code: GroupToken });
 
 /** What a link route does under the group lock. `acting` is the member the account acts as. */
 type LinkWork = (input: {
@@ -158,33 +187,39 @@ type LinkWork = (input: {
   accountId: string | null;
   acting: string | null;
   now: Date;
+  date: string;
+  body: unknown;
 }) => Promise<void>;
 
 /**
- * Member link and reset routes (D51), behind `groupAuth`.
+ * Member link, claim, admin, and reset routes (D51), behind `groupAuth`. Every change goes in the
+ * security log of the group.
  *
  * | Route | Session | Effect |
  * |---|---|---|
- * | `POST /groups/:id/members/:memberId/link` | any account | links a free member to the account |
- * | `POST /groups/:id/members/:memberId/unlink` | the member's account | unlinks it |
- * | `POST /groups/:id/members/:memberId/reset` | none needed | starts a reset |
- * | `POST /groups/:id/members/:memberId/reset/vote` | another linked member's account | votes |
- * | `POST /groups/:id/members/:memberId/reset/cancel` | the member's account | cancels the reset |
+ * | `POST .../members/:memberId/link` | any account | links a free member; needs a claim code once the group has an admin |
+ * | `POST .../members/:memberId/unlink` | the member's account | unlinks it |
+ * | `POST .../members/:memberId/claim-link` | an admin | a one-use claim code for a free member, 7 days |
+ * | `POST .../members/:memberId/admin` | an admin | makes another linked member an admin |
+ * | `POST .../members/:memberId/admin/leave` | the member's account | steps down, when another admin stays |
+ * | `POST .../members/:memberId/reset` | none needed | starts a reset |
+ * | `POST .../members/:memberId/reset/vote` | another linked member's account | votes |
+ * | `POST .../members/:memberId/reset/cancel` | the member's account | cancels the reset |
+ * | `GET /groups/:id/security-log` | none needed | the newest entries of the security log |
  *
- * Any account may link a member that no account holds yet: the group sees the link on the member,
- * and a reset undoes a wrong one. The demo group refuses links and resets (D36).
+ * The first member linked in a group becomes its admin. The demo group refuses them all (D36).
  */
 export function memberLinkRoutes(
   db: Database,
   loader: GroupStateLoader,
-  limits: Pick<RateLimits, 'chargeAuthFailure' | 'push'>,
+  limits: Pick<RateLimits, 'chargeAuthFailure' | 'push' | 'pull'>,
   options: { now?: () => Date } = {},
 ): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
   const auth = groupAuth(db, limits);
 
   function action(path: string, needsAccount: boolean, work: LinkWork): void {
-    routes.post(path, auth, refuseInDemo(), limits.push, async (c) => {
+    routes.post(`${MEMBER_PATH}${path}`, auth, refuseInDemo(), limits.push, async (c) => {
       const group = c.get('group');
       const memberId = c.req.param('memberId') ?? '';
       if (c.req.param('id') !== group.id) return unauthorized(c);
@@ -192,6 +227,7 @@ export function memberLinkRoutes(
       const sessionHash = readSessionHash(c);
       const accountId = sessionHash === null ? null : await findSession(db, sessionHash);
       if (needsAccount && accountId === null) return sessionInvalid(c);
+      const body: unknown = await c.req.json().catch(() => ({}));
       const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
       const now = options.now?.() ?? new Date();
       try {
@@ -203,14 +239,15 @@ export function memberLinkRoutes(
           async (tx, members) => {
             const view = await groupLinkView(tx, group.id, accountId);
             const acting = view.actingMemberId;
-            await work({ tx, groupId: group.id, memberId, members, accountId, acting, now });
+            const input = { tx, groupId: group.id, memberId, members, accountId, acting };
+            await work({ ...input, now, date: utcDate(now), body });
             // Open streams ask their devices to look again.
             await notifyGroupChanged(tx, group.id);
           },
         );
       } catch (err) {
-        if (err instanceof MemberResetError) {
-          const [status, code, text] = RESET_REFUSALS[err.reason];
+        if (err instanceof MemberResetError || err instanceof AdminError) {
+          const [status, code, text] = REFUSALS[err.reason];
           return c.json(errorBody(code, text), status as 403 | 404 | 409);
         }
         return storeError(c, err);
@@ -219,31 +256,89 @@ export function memberLinkRoutes(
     });
   }
 
+  const log = (
+    tx: Transaction,
+    groupId: string,
+    date: string,
+    kind: SecurityLogKind,
+    memberId: string,
+    actor: string | null,
+  ) => logSecurity(tx, { groupId, date, kind, memberId, actor });
+
+  action('/link', true, async ({ tx, groupId, memberId, members, accountId, now, date, body }) => {
+    if (!members.has(memberId) || accountId === null) throw new UnknownMemberError();
+    const parsed = LinkBody.safeParse(body);
+    const code = parsed.success ? parsed.data.claim_code : undefined;
+    if ((await adminsOf(tx, groupId)).length > 0) {
+      const ok =
+        code !== undefined &&
+        (await takeClaim(tx, { groupId, memberId, codeHash: hashClaimCode(code), now }));
+      if (!ok) throw new AdminError('claim_needed');
+    }
+    await insertLink(tx, { groupId, memberId, accountId, date });
+    await log(tx, groupId, date, 'linked', memberId, memberId);
+    await settleAdmins(tx, groupId, date);
+  });
+
+  action('/unlink', true, async ({ tx, groupId, memberId, accountId, date }) => {
+    if (!(await deleteLink(tx, { groupId, memberId, accountId }))) throw new UnknownMemberError();
+    await dropReset(tx, groupId, memberId);
+    await log(tx, groupId, date, 'unlinked', memberId, memberId);
+    await settleAdmins(tx, groupId, date);
+  });
+
   action(
-    `${MEMBER_PATH}/link`,
+    '/claim-link',
     true,
-    async ({ tx, groupId, memberId, members, accountId, now }) => {
-      if (!members.has(memberId) || accountId === null) throw new UnknownMemberError();
-      await insertLink(tx, { groupId, memberId, accountId, date: utcDate(now) });
+    async ({ tx, groupId, memberId, members, acting, now, date, body }) => {
+      const admin = await assertAdmin(tx, groupId, acting);
+      const parsed = ClaimLinkBody.safeParse(body);
+      if (!parsed.success || !members.has(memberId)) throw new UnknownMemberError();
+      await putClaim(tx, { groupId, memberId, codeHash: hashClaimCode(parsed.data.code), now });
+      await log(tx, groupId, date, 'claim_link', memberId, admin);
     },
   );
 
-  action(`${MEMBER_PATH}/unlink`, true, async ({ tx, groupId, memberId, accountId }) => {
-    if (!(await deleteLink(tx, { groupId, memberId, accountId }))) throw new UnknownMemberError();
-    await dropReset(tx, groupId, memberId);
+  action('/admin', true, async ({ tx, groupId, memberId, acting, date }) => {
+    const admin = await assertAdmin(tx, groupId, acting);
+    await addAdmin(tx, { groupId, memberId, date });
+    await log(tx, groupId, date, 'admin_added', memberId, admin);
   });
 
-  action(`${MEMBER_PATH}/reset`, false, ({ tx, groupId, memberId, acting, now }) =>
-    startReset(tx, { groupId, memberId, starter: acting, now, date: utcDate(now) }),
-  );
+  action('/admin/leave', true, async ({ tx, groupId, memberId, acting, date }) => {
+    if (acting !== memberId) throw new MemberResetError('not_owner');
+    await leaveAdmin(tx, { groupId, memberId });
+    await log(tx, groupId, date, 'admin_left', memberId, memberId);
+  });
 
-  action(`${MEMBER_PATH}/reset/vote`, true, ({ tx, groupId, memberId, acting, now }) =>
-    voteReset(tx, { groupId, memberId, voter: acting, now }),
-  );
+  action('/reset', false, async ({ tx, groupId, memberId, acting, now, date }) => {
+    await startReset(tx, { groupId, memberId, starter: acting, now, date });
+    await log(tx, groupId, date, 'reset_started', memberId, acting);
+  });
 
-  action(`${MEMBER_PATH}/reset/cancel`, true, ({ tx, groupId, memberId, acting }) =>
-    cancelReset(tx, { groupId, memberId, actor: acting }),
-  );
+  action('/reset/vote', true, async ({ tx, groupId, memberId, acting, now, date }) => {
+    await voteReset(tx, { groupId, memberId, voter: acting, now });
+    await log(tx, groupId, date, 'reset_voted', memberId, acting);
+  });
+
+  action('/reset/cancel', true, async ({ tx, groupId, memberId, acting, date }) => {
+    await cancelReset(tx, { groupId, memberId, actor: acting });
+    await log(tx, groupId, date, 'reset_cancelled', memberId, acting);
+  });
+
+  routes.get('/groups/:id/security-log', auth, limits.pull, async (c) => {
+    const group = c.get('group');
+    if (c.req.param('id') !== group.id) return unauthorized(c);
+    const entries = await readSecurityLog(db, group.id);
+    return c.json({
+      entries: entries.map((e) => ({
+        on: e.on,
+        kind: e.kind,
+        member_id: e.memberId,
+        actor_member_id: e.actorMemberId,
+      })),
+    });
+  });
 
   return routes;
 }

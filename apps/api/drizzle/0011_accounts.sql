@@ -1,7 +1,7 @@
 -- Optional accounts with passkeys (D51). Accounts hold no email, name or password. Sessions,
--- pairing codes and the recovery code are stored as SHA-256 hashes. A member linked to an account
--- is locked: only a session of that account may change it or write as it. A member reset unlinks
--- it after votes of the other linked members, or after a wait.
+-- pairing codes, claim codes and the recovery code are stored as SHA-256 hashes. A member linked
+-- to an account is locked: only a session of that account may change it or write as it. Admins
+-- hand out claim links; a member reset unlinks a member after votes or a wait.
 CREATE TABLE "account_challenges" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"kind" text NOT NULL,
@@ -43,6 +43,32 @@ CREATE TABLE "accounts" (
 	CONSTRAINT "accounts_recovery_hash_len" CHECK (octet_length("accounts"."recovery_hash") = 32)
 );
 --> statement-breakpoint
+CREATE TABLE "group_admins" (
+	"group_id" uuid NOT NULL,
+	"member_id" uuid NOT NULL,
+	"since" date NOT NULL,
+	CONSTRAINT "group_admins_pkey" PRIMARY KEY("group_id","member_id")
+);
+--> statement-breakpoint
+CREATE TABLE "group_security_log" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "group_security_log_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"group_id" uuid NOT NULL,
+	"on" date NOT NULL,
+	"kind" text NOT NULL,
+	"member_id" uuid NOT NULL,
+	"actor_member_id" uuid,
+	CONSTRAINT "group_security_log_kind" CHECK ("group_security_log"."kind" in ('linked', 'unlinked', 'claim_link', 'admin_added', 'admin_left', 'reset_started', 'reset_voted', 'reset_cancelled', 'reset_done'))
+);
+--> statement-breakpoint
+CREATE TABLE "member_claims" (
+	"group_id" uuid NOT NULL,
+	"member_id" uuid NOT NULL,
+	"code_hash" "bytea" NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "member_claims_pkey" PRIMARY KEY("group_id","member_id"),
+	CONSTRAINT "member_claims_code_hash_len" CHECK (octet_length("member_claims"."code_hash") = 32)
+);
+--> statement-breakpoint
 CREATE TABLE "member_links" (
 	"group_id" uuid NOT NULL,
 	"member_id" uuid NOT NULL,
@@ -73,6 +99,9 @@ CREATE TABLE "member_resets" (
 ALTER TABLE "account_challenges" ADD CONSTRAINT "account_challenges_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account_passkeys" ADD CONSTRAINT "account_passkeys_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account_sessions" ADD CONSTRAINT "account_sessions_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "group_admins" ADD CONSTRAINT "group_admins_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "group_security_log" ADD CONSTRAINT "group_security_log_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "member_claims" ADD CONSTRAINT "member_claims_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "member_links" ADD CONSTRAINT "member_links_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "member_links" ADD CONSTRAINT "member_links_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "member_reset_votes" ADD CONSTRAINT "member_reset_votes_reset_fk" FOREIGN KEY ("group_id","member_id") REFERENCES "public"."member_resets"("group_id","member_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -83,6 +112,7 @@ CREATE UNIQUE INDEX "account_passkeys_credential_id_key" ON "account_passkeys" U
 CREATE INDEX "account_passkeys_account_id_idx" ON "account_passkeys" USING btree ("account_id");--> statement-breakpoint
 CREATE INDEX "account_sessions_account_id_id_idx" ON "account_sessions" USING btree ("account_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "accounts_recovery_hash_key" ON "accounts" USING btree ("recovery_hash");--> statement-breakpoint
+CREATE INDEX "group_security_log_group_id_id_idx" ON "group_security_log" USING btree ("group_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "member_links_group_account_key" ON "member_links" USING btree ("group_id","account_id");--> statement-breakpoint
 CREATE INDEX "member_links_account_id_idx" ON "member_links" USING btree ("account_id");--> statement-breakpoint
 CREATE INDEX "member_resets_due_at_idx" ON "member_resets" USING btree ("due_at") WHERE "member_resets"."due_at" is not null;

@@ -186,5 +186,70 @@ export const memberResetVotes = pgTable(
   ],
 );
 
+/**
+ * Admins of a group (D51): linked members who hand out claim links. The first member linked in a
+ * group becomes its admin; an admin can add another linked member. An admin cannot change or
+ * claim a linked member. When a member stops being linked, its admin role ends with it; a group
+ * with links and no admin gets its longest linked member as admin.
+ */
+export const groupAdmins = pgTable(
+  'group_admins',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    memberId: uuid('member_id').notNull(),
+    since: date('since', { mode: 'string' }).notNull(),
+  },
+  (t) => [primaryKey({ name: 'group_admins_pkey', columns: [t.groupId, t.memberId] })],
+);
+
+/**
+ * Claim links (D51): one open claim code for each member that no account holds yet. An admin makes
+ * it; the person it was sent to links the member with it, once, before `expires_at`. The code is
+ * stored as its SHA-256.
+ */
+export const memberClaims = pgTable(
+  'member_claims',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    memberId: uuid('member_id').notNull(),
+    codeHash: bytea('code_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'member_claims_pkey', columns: [t.groupId, t.memberId] }),
+    check('member_claims_code_hash_len', sql`octet_length(${t.codeHash}) = 32`),
+  ],
+);
+
+/**
+ * What happened to links, claim links, admins, and resets of a group (D51), for every link holder
+ * to see. Dates only. `actor_member_id` is the member the request acted as, or null (no account,
+ * or the worker).
+ */
+export const groupSecurityLog = pgTable(
+  'group_security_log',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    on: date('on', { mode: 'string' }).notNull(),
+    kind: text('kind').notNull(),
+    memberId: uuid('member_id').notNull(),
+    actorMemberId: uuid('actor_member_id'),
+  },
+  (t) => [
+    index('group_security_log_group_id_id_idx').on(t.groupId, t.id),
+    check(
+      'group_security_log_kind',
+      sql`${t.kind} in ('linked', 'unlinked', 'claim_link', 'admin_added', 'admin_left', 'reset_started', 'reset_voted', 'reset_cancelled', 'reset_done')`,
+    ),
+  ],
+);
+
 /** Row read from `member_links`. */
 export type MemberLinkRow = typeof memberLinks.$inferSelect;

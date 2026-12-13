@@ -419,16 +419,22 @@ export async function endSession(db: Database, sessionHash: Uint8Array): Promise
 }
 
 /**
- * Deletes an account with its passkeys, sessions, codes, and member links. The members it was
- * linked to stay in their groups, unlinked. Returns the groups that had a linked member.
+ * Deletes an account with its passkeys, sessions, codes, and member links, in one transaction. The
+ * members it was linked to stay in their groups, unlinked: `onUnlinked` runs for each, in the same
+ * transaction, to log it and keep the admin rule. Returns the groups that had a linked member.
  */
-export async function deleteAccount(db: Database, accountId: string): Promise<string[]> {
+export async function deleteAccount(
+  db: Database,
+  accountId: string,
+  onUnlinked: (tx: Transaction, link: { groupId: string; memberId: string }) => Promise<void>,
+): Promise<string[]> {
   return db.transaction(async (tx) => {
     const links = await tx
       .delete(memberLinks)
       .where(eq(memberLinks.accountId, accountId))
-      .returning({ groupId: memberLinks.groupId });
+      .returning({ groupId: memberLinks.groupId, memberId: memberLinks.memberId });
     await tx.delete(accounts).where(eq(accounts.id, accountId));
+    for (const link of links) await onUnlinked(tx, link);
     return [...new Set(links.map((l) => l.groupId))];
   });
 }

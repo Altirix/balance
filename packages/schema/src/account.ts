@@ -205,6 +205,36 @@ export type AccountResponse = z.infer<typeof AccountResponse>;
 export const MemberLinksResponse = z.strictObject({
   member_links: z.array(MemberLinkInfo).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
   acting_member_id: MemberId.nullable(),
+  admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
 });
+
+/** Kinds of entries in the security log of a group (D51). */
+export const SECURITY_LOG_KINDS = [
+  'linked',
+  'unlinked',
+  'claim_link',
+  'admin_added',
+  'admin_left',
+  'reset_started',
+  'reset_voted',
+  'reset_cancelled',
+  'reset_done',
+] as const;
+
+/** Response body of `GET /v1/groups/{id}/security-log`: newest first. */
+export const SecurityLogResponse = z.strictObject({
+  entries: z
+    .array(
+      z.strictObject({
+        on: IsoDate,
+        kind: z.enum(SECURITY_LOG_KINDS),
+        member_id: MemberId,
+        actor_member_id: MemberId.nullable(),
+      }),
+    )
+    .max(100, { abort: true }),
+});
+/** Security log response type. */
+export type SecurityLogResponse = z.infer<typeof SecurityLogResponse>;
 /** Member links response type. */
 export type MemberLinksResponse = z.infer<typeof MemberLinksResponse>;

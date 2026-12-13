@@ -175,6 +175,8 @@ export const GroupResponse = z.strictObject({
    * older server still parses.
    */
   acting_member_id: MemberId.nullable().optional(),
+  /** Admins of the group: linked members who hand out claim links (D51). Optional. */
+  admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
 });
 /** Group metadata response type. */
 export type GroupResponse = z.infer<typeof GroupResponse>;

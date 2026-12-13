@@ -10,6 +10,7 @@ import type { GroupStateLoader } from '../sync/state-loader';
 import { deleteLink, linksOfGroup } from './accounts';
 import type { Database, Transaction } from './client';
 import { appendInTransaction, SERVER_CALLER } from './event-store';
+import { logSecurity, settleAdmins } from './group-admins';
 import { notifyGroupChanged } from './head-notify';
 import { groups, memberResets, memberResetVotes } from './schema/index';
 
@@ -244,6 +245,9 @@ export async function finishDueResets(
       }
       await deleteLink(tx, { groupId, memberId, accountId: null });
       await dropReset(tx, groupId, memberId);
+      const date = now.toISOString().slice(0, 10);
+      await logSecurity(tx, { groupId, date, kind: 'reset_done', memberId, actor: null });
+      await settleAdmins(tx, groupId, date);
       await notifyGroupChanged(tx, groupId);
       return { loaded };
     });

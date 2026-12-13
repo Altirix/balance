@@ -19,6 +19,9 @@ import {
   devices,
   events,
   groups,
+  groupAdmins,
+  groupSecurityLog,
+  memberClaims,
   memberLinks,
   memberResets,
   pinGrants,
@@ -210,6 +213,9 @@ async function purgeGroupRows(tx: Transaction, groupId: string): Promise<void> {
   await tx.delete(attachmentObjects).where(eq(attachmentObjects.groupId, groupId));
   await tx.delete(pinGrants).where(eq(pinGrants.groupId, groupId));
   await tx.delete(memberResets).where(eq(memberResets.groupId, groupId));
+  await tx.delete(memberClaims).where(eq(memberClaims.groupId, groupId));
+  await tx.delete(groupAdmins).where(eq(groupAdmins.groupId, groupId));
+  await tx.delete(groupSecurityLog).where(eq(groupSecurityLog.groupId, groupId));
   await tx.delete(memberLinks).where(eq(memberLinks.groupId, groupId));
   await tx.delete(devices).where(eq(devices.groupId, groupId));
   await tx.delete(recurringOccurrences).where(eq(recurringOccurrences.groupId, groupId));

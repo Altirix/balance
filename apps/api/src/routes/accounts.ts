@@ -52,7 +52,9 @@ import {
   type StoredPasskey,
 } from '../db/accounts';
 import type { Database } from '../db/client';
+import { logSecurity, settleAdmins } from '../db/group-admins';
 import { utcDate } from '../db/group-security';
+import { dropReset } from '../db/member-resets';
 import { notifyGroupChanged } from '../db/head-notify';
 import { errorBody } from '../http/errors';
 import type { RateLimits } from '../security/rate-limit';
@@ -476,14 +478,16 @@ function signedInAccountRoutes(
   });
 
   routes.post('/accounts/me/delete', signedIn, async (c) => {
-    const groupIds = await deleteAccount(db, c.get('accountId'));
-    // Devices of those groups look at the links again.
-    if (groupIds.length > 0) {
-      await db.transaction(async (tx) => {
-        for (const groupId of groupIds) await notifyGroupChanged(tx, groupId);
-      });
-    }
-    return c.json({ deleted: true });
+    const date = today();
+    const groupIds = await deleteAccount(db, c.get('accountId'), async (tx, link) => {
+      await dropReset(tx, link.groupId, link.memberId);
+      const entry = { groupId: link.groupId, date, memberId: link.memberId };
+      await logSecurity(tx, { ...entry, kind: 'unlinked', actor: link.memberId });
+      await settleAdmins(tx, link.groupId, date);
+      // Devices of the group look at the links again.
+      await notifyGroupChanged(tx, link.groupId);
+    });
+    return c.json({ deleted: true, groups: groupIds.length });
   });
 
   return routes;

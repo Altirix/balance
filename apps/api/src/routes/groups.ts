@@ -53,11 +53,10 @@ type CreateGroupResponseJson = Omit<CreateGroupResponse, 'group_id' | 'results'>
 };
 
 /** Wire shape of `GroupResponse` without the ID brand. */
-type GroupResponseJson = Omit<GroupResponse, 'id' | 'member_links' | 'acting_member_id'> & {
-  id: string;
-  member_links: { member_id: string; linked_on: string }[];
-  acting_member_id: string | null;
-};
+type GroupResponseJson = Omit<
+  GroupResponse,
+  'id' | 'member_links' | 'acting_member_id' | 'admins'
+> & { id: string } & Awaited<ReturnType<typeof linkFields>>;
 
 /**
  * Error code (409) of a create that cannot be stored because the group ID or the token is
