@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { isOpenReceipt, planRefund, refundStatus, type RefundRequest } from '@balance/core';
-import { IsoDate, MAX_NOTE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
+import { isOpenReceipt, refundStatus } from '@balance/core';
+import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
@@ -9,17 +9,13 @@ import { refundExpense } from '../../features/expenses/actions';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import { memberName, selectableMembers } from '../../features/expenses/members';
 import { parseAmountText } from '../../features/expenses/money-input';
-import {
-  evaluatePayers,
-  leadPayer,
-  newPayersDraft,
-  type PaidBy,
-} from '../../features/expenses/payers-draft';
+import { evaluatePayers, type PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { navigateUp } from '../../features/navigation/up';
 import { MoneyField, Notice } from './fields';
 import { NotFound } from './NotFound';
 import { PaidByField } from './PaidByField';
+import { defaultReceivers, receiversFromPayers, refundErrors, refundRequest } from './refund-form';
 
 const FIELD_IDS = {
   amount: 'refund-amount',
@@ -78,6 +74,8 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
 
   const parsed = parseAmountText(amount, currency);
   const value = parsed.ok && parsed.amount <= remaining ? parsed.amount : null;
+  // Refunds count as money paid back: the payers' lines are negative.
+  const total = value === null ? null : -value;
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
   const members = useMemo(() => {
     const live = selectableMembers(state);
@@ -89,7 +87,7 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
   const evaluation =
     receivers !== null && receivers.payers.several
       ? evaluatePayers(receivers.payers, {
-          total: value === null ? null : -value,
+          total,
           currency,
           groupMemberIds,
         })
@@ -99,50 +97,19 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
   const money = (n: number) => formatAmount(n, currency);
   const back = `/expenses/${expenseId}`;
 
-  /** What the receivers give core, or null while the hand-picked list does not add up. */
-  const chosen = (): RefundRequest['receivers'] | null => {
-    if (receivers === null || value === null) return undefined;
-    if (!receivers.payers.several) return [{ member_id: receivers.payerId, amount: value }];
-    if (evaluation === null || !evaluation.valid || evaluation.lines === null) return null;
-    return evaluation.lines.map((l) => ({ member_id: l.member_id, amount: -l.amount }));
-  };
   const noteText = note.trim();
-  const noteError = [...noteText].length > MAX_NOTE_LENGTH ? s.errors.note(MAX_NOTE_LENGTH) : null;
-  const dateError = IsoDate.safeParse(date).success ? null : s.errors.date;
-  const amountError =
-    value === null && (attempted || amount.trim() !== '')
-      ? s.errors.amount(money(remaining))
-      : null;
-  const request = (): RefundRequest | null => {
-    const who = chosen();
-    if (value === null || who === null || noteError !== null || dateError !== null) return null;
-    return {
-      amount: value,
-      date,
-      note: noteText === '' ? null : noteText,
-      ...(who === undefined ? {} : { receivers: who }),
-    };
-  };
-  // The default receivers, as core will store them.
-  let preview: { member_id: string; amount: number }[] = [];
-  if (receivers === null && value !== null && dateError === null) {
-    try {
-      preview = planRefund(state, expenseId, { amount: value, date, note: null }).payers;
-    } catch {
-      preview = [];
-    }
-  }
-
-  const startChange = () => {
-    const lead = leadPayer(data.payers) ?? data.payers[0]?.member_id ?? '';
-    const several = data.payers.length > 1;
-    setReceivers({
-      payerId: lead,
-      payers: several
-        ? { several: true, included: data.payers.map((p) => p.member_id), amounts: {} }
-        : newPayersDraft(),
-    });
-  };
+  const { noteError, dateError, amountError } = refundErrors({
+    amount,
+    value,
+    attempted,
+    date,
+    noteText,
+    remainingText: money(remaining),
+  });
+  const request = () =>
+    refundRequest({ value, date, noteText, noteError, dateError, receivers, evaluation });
+  const preview =
+    receivers === null ? defaultReceivers(state, expenseId, value, date, dateError) : [];
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -188,75 +155,22 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
           error={amountError}
         />
 
-        <div className="field">
-          <label className="field__label" htmlFor={FIELD_IDS.date}>
-            {s.date}
-          </label>
-          <input
-            id={FIELD_IDS.date}
-            className="input"
-            type="date"
-            min={`${MIN_YEAR}-01-01`}
-            max={`${MAX_YEAR}-12-31`}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            aria-invalid={dateError && attempted ? true : undefined}
-            aria-describedby={dateError && attempted ? `${FIELD_IDS.date}-error` : undefined}
-          />
-          {dateError && attempted ? (
-            <p id={`${FIELD_IDS.date}-error`} className="field__error">
-              {dateError}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="field">
-          <label className="field__label" htmlFor={FIELD_IDS.note}>
-            {s.note}
-          </label>
-          <input
-            id={FIELD_IDS.note}
-            className="input"
-            value={note}
-            autoComplete="off"
-            placeholder={s.noteHint}
-            onChange={(e) => setNote(e.target.value)}
-            aria-invalid={noteError ? true : undefined}
-            aria-describedby={noteError ? `${FIELD_IDS.note}-error` : undefined}
-          />
-          {noteError ? (
-            <p id={`${FIELD_IDS.note}-error`} className="field__error">
-              {noteError}
-            </p>
-          ) : null}
-        </div>
+        <DateField value={date} onChange={setDate} error={attempted ? dateError : null} />
+        <NoteField value={note} onChange={setNote} error={noteError} />
 
         {receivers === null ? (
-          <section className="card" aria-labelledby="refund-back-to">
-            <div className="card__head">
-              <h2 id="refund-back-to" className="card__title">
-                {s.backTo}
-              </h2>
-              <button type="button" className="button button--secondary" onClick={startChange}>
-                {s.change}
-              </button>
-            </div>
-            {preview.length > 0 ? (
-              <ul className="card__rows" aria-labelledby="refund-back-to">
-                {preview.map((line) => (
-                  <li key={line.member_id} className="card__row">
-                    {s.receiver(memberName(state, line.member_id), money(-line.amount))}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
+          <DefaultReceivers
+            preview={preview}
+            state={state}
+            money={money}
+            onChange={() => setReceivers(receiversFromPayers(data.payers))}
+          />
         ) : (
           <>
             <PaidByField
               value={receivers}
               evaluation={evaluation}
-              total={value === null ? null : -value}
+              total={total}
               currency={currency}
               groupMemberIds={groupMemberIds}
               members={members}
@@ -287,6 +201,99 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+interface TextFieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  error: string | null;
+}
+
+function DateField({ value, onChange, error }: TextFieldProps) {
+  const errorId = `${FIELD_IDS.date}-error`;
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={FIELD_IDS.date}>
+        {t.refunds.step.date}
+      </label>
+      <input
+        id={FIELD_IDS.date}
+        className="input"
+        type="date"
+        min={`${MIN_YEAR}-01-01`}
+        max={`${MAX_YEAR}-12-31`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+      />
+      {error ? (
+        <p id={errorId} className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function NoteField({ value, onChange, error }: TextFieldProps) {
+  const s = t.refunds.step;
+  const errorId = `${FIELD_IDS.note}-error`;
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={FIELD_IDS.note}>
+        {s.note}
+      </label>
+      <input
+        id={FIELD_IDS.note}
+        className="input"
+        value={value}
+        autoComplete="off"
+        placeholder={s.noteHint}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+      />
+      {error ? (
+        <p id={errorId} className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface DefaultReceiversProps {
+  preview: readonly { member_id: string; amount: number }[];
+  state: RefundStepProps['ctx']['state'];
+  money: (n: number) => string;
+  onChange: () => void;
+}
+
+/** "Back to": the payers in proportion, with "Change who got it". */
+function DefaultReceivers({ preview, state, money, onChange }: DefaultReceiversProps) {
+  const s = t.refunds.step;
+  return (
+    <section className="card" aria-labelledby="refund-back-to">
+      <div className="card__head">
+        <h2 id="refund-back-to" className="card__title">
+          {s.backTo}
+        </h2>
+        <button type="button" className="button button--secondary" onClick={onChange}>
+          {s.change}
+        </button>
+      </div>
+      {preview.length > 0 ? (
+        <ul className="card__rows" aria-labelledby="refund-back-to">
+          {preview.map((line) => (
+            <li key={line.member_id} className="card__row">
+              {s.receiver(memberName(state, line.member_id), money(-line.amount))}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
