@@ -24,10 +24,6 @@
           "name": "Restore from a file"
         },
         {
-          "text": "No account",
-          "drift": "The app says \"No sign up\": accounts are optional since D52, so \"No account\" is no longer true. The board needs the new wording."
-        },
-        {
           "role": "button",
           "name": "/theme/i",
           "drift": "The board has a light/dark toggle in the header; the app has none."
