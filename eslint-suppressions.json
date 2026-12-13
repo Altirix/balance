@@ -22,9 +22,6 @@
   "apps/api/src/routes/scan.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "apps/api/src/scan/anthropic.ts": {

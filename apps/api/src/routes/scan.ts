@@ -187,6 +187,19 @@ async function photosOfForm(
   return photos;
 }
 
+/** The photos of a scan body: one raw photo of the declared type, or the photos of a form. */
+async function photosOfBody(
+  bytes: Uint8Array,
+  declared: ScanImageMime | null,
+  contentType: string,
+  maxPhotos: number,
+  limits: LimitsConfig['scan'],
+): Promise<ScanImage[] | PhotoProblem> {
+  if (declared === null) return photosOfForm(bytes, contentType, maxPhotos, limits);
+  const photo = checkPhoto(bytes, declared, limits);
+  return isProblem(photo) ? photo : [photo];
+}
+
 /**
  * Receipt scan routes under the API prefix (D20):
  * - `GET /scan/status`: no auth. Says whether this server scans, so the app can hide the button.
@@ -286,6 +299,37 @@ export function scanRoutes(
       : c.json(errorBody(SCAN_BUSY_CODE, 'The scan is busy. Try again later.'), 503);
   }
 
+  /**
+   * Reads the body while it holds a slot. A slot is taken before any body byte is read. With no
+   * slot the body stays unread, so a burst of stalled uploads cannot fill the memory of the process.
+   */
+  async function readScanBody(
+    c: Context,
+    ip: string,
+    cap: number,
+    announced: number | null,
+  ): Promise<Uint8Array | Response> {
+    const leave = slots.enter(ip);
+    if (leave === null) return tooManyRequests(c, limits.busyRetrySeconds);
+    try {
+      const read = await readCapped(
+        c.req.raw.body,
+        cap,
+        limits.bodyDeadlineSeconds * 1000,
+        announced,
+      );
+      if (read.kind === 'too_large') {
+        return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
+      }
+      if (read.kind === 'timeout') {
+        return reject(c, SCAN_IMAGE_TIMEOUT_CODE, 'The image did not arrive in time.', 408);
+      }
+      return read.bytes;
+    } finally {
+      leave();
+    }
+  }
+
   // The public demo group never reaches the provider (D36), whatever SCAN_PROVIDER is: refused
   // before any budget, body byte, or job.
   routes.post(SCAN_PATH, refuseInDemo(), async (c) => {
@@ -327,39 +371,10 @@ export function scanRoutes(
     const early = scan.admission(group.id, ip);
     if (early !== null) return refuse(c, early);
 
-    // A slot for the body, before any body byte is read. With no slot the body stays unread, so
-    // a burst of stalled uploads cannot fill the memory of the process.
-    const leave = slots.enter(ip);
-    if (leave === null) return tooManyRequests(c, limits.busyRetrySeconds);
-    let bytes: Uint8Array;
-    try {
-      const read = await readCapped(
-        c.req.raw.body,
-        cap,
-        limits.bodyDeadlineSeconds * 1000,
-        announced,
-      );
-      if (read.kind === 'too_large') {
-        return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
-      }
-      if (read.kind === 'timeout') {
-        return reject(c, SCAN_IMAGE_TIMEOUT_CODE, 'The image did not arrive in time.', 408);
-      }
-      bytes = read.bytes;
-    } finally {
-      leave();
-    }
-
-    let photos: ScanImage[];
-    if (declared !== null) {
-      const photo = checkPhoto(bytes, declared, limits);
-      if (isProblem(photo)) return reject(c, photo.code, photo.text, photo.status);
-      photos = [photo];
-    } else {
-      const form = await photosOfForm(bytes, contentType ?? '', maxPhotos, limits);
-      if (!Array.isArray(form)) return reject(c, form.code, form.text, form.status);
-      photos = form;
-    }
+    const bytes = await readScanBody(c, ip, cap, announced);
+    if (bytes instanceof Response) return bytes;
+    const photos = await photosOfBody(bytes, declared, contentType ?? '', maxPhotos, limits);
+    if (!Array.isArray(photos)) return reject(c, photos.code, photos.text, photos.status);
 
     // No mark means the guard did not run: treat the request as older than every drop.
     const since = marks.get(c.req.raw) ?? -1;
