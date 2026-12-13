@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGoUp } from '../../features/navigation/up';
-import { loadLastCurrency } from '../../features/currency/last';
-import { selectableMembers } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { dateInZone } from '../../group/events';
 import { useGroupSession } from '../../group/session';
 import {
   clearReviewDraft,
@@ -16,13 +13,11 @@ import {
   applyTotals,
   attachRows,
   lineEdited,
-  rowPosition,
   chooseRow,
   chooseTotals,
   filesKey,
   noReadings,
   reviewFromSession,
-  reviewMarks,
   settle,
   startSession,
   syncAfterEdit,
@@ -47,28 +42,11 @@ import {
 } from '../../features/scan/stitch/photos';
 import { runStitch, type StitchPieces } from '../../features/scan/stitch/run';
 import { isPdfFile, planPicked } from '../../features/scan/pdf/run';
-import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
-import type { ScanPlaces } from '../../features/scan/places';
+import type { PreparedPhoto } from '../../features/scan/stitch/read-page';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
-import {
-  viewerProcessed,
-  type ViewerPhoto,
-  type ViewerProcessed,
-} from '../../features/receipt-pictures/viewer';
 import { t } from '../../i18n';
-import {
-  runScan,
-  scanMaxPhotos,
-  sentImages,
-  type ScanLimits,
-  type ScanStage,
-} from '../../features/scan/run';
-import {
-  emptyReview,
-  reviewFromScan,
-  type ReviewDefaults,
-  type ReviewState,
-} from '../../features/scan/review';
+import { runScan, scanMaxPhotos, type ScanLimits, type ScanStage } from '../../features/scan/run';
+import { emptyReview, type ReviewState } from '../../features/scan/review';
 import { useScanLimits } from '../../features/scan/status';
 import { syncInputs } from '../../state/sync-status';
 import { browserCamera } from '../../features/scan/camera/browser';
@@ -82,7 +60,28 @@ import { useIsDemoGroup } from '../../features/demo';
 import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
 import { PhotosPanel } from './PhotosPanel';
-import { ReviewView, type ReviewPictures } from './ReviewView';
+import { ReviewView } from './ReviewView';
+import {
+  appliedOf,
+  cameraPathOf,
+  maxPhotosOn,
+  compareOffered,
+  currentSide,
+  marksOf,
+  isEdited,
+  photosGone,
+  photosOffered,
+  defaultsFor,
+  failureSentence,
+  linesPrint,
+  photosInMemory,
+  readingsOf,
+  reviewPicturesOf,
+  serverResult,
+  singleResult,
+  stitchResult,
+  viewerPhotos,
+} from './scan-flow';
 import { usePhotoThumbs } from './usePhotoThumbs';
 
 type Phase =
@@ -120,112 +119,119 @@ interface FlowProps {
   auth: { token: string; grant: string | null };
 }
 
-/** What the member edited in the lines and totals: the part that reading again would replace. */
-function linesPrint(state: ReviewState): string {
-  const { lines, tax, taxIncluded, taxGroups, service, tip, total } = state;
-  return JSON.stringify({ lines, tax, taxIncluded, taxGroups, service, tip, total });
-}
-
-/**
- * A new reading of the photos: the lines are new, what the member typed about the expense stays,
- * the whole "Paid by" setup included (several payers, their entry mode and amounts).
- */
-function keepExpenseFields(made: ReviewState, old: ReviewState | null): ReviewState {
-  if (old === null) return made;
+/** What the review can do with the marks of an applied compare. */
+function compareActions(
+  session: CompareSession,
+  review: ReviewState,
+  to: {
+    setSession: (next: CompareSession) => void;
+    programmatic: (next: ReviewState) => void;
+    onCompareAll: () => void;
+  },
+) {
   return {
-    ...made,
-    title: old.title,
-    date: old.date,
-    categoryId: old.categoryId,
-    payerId: old.payerId,
-    payers: old.payers,
-    serviceSplit: old.serviceSplit,
+    onPick: (rowId: string, choice: RowChoice) => {
+      const next = chooseRow(session, rowId, choice);
+      to.setSession(next);
+      to.programmatic(applyRow(review, next, rowId));
+    },
+    isEdited: (rowId: string) => lineEdited(session, review, rowId),
+    onSettle: (id: string) => to.setSession(settle(session, id)),
+    onTotals: (side: CompareSide) => {
+      const next = chooseTotals(session, side);
+      to.setSession(next);
+      to.programmatic(applyTotals(review, next));
+    },
+    onCompareAll: to.onCompareAll,
   };
 }
 
-/** A failure of a photo run as one sentence for the review, which stays where it is. */
-function failureSentence(failure: ScanFailure): string {
-  const kind = failure.kind === 'quota' || failure.kind === 'busy' ? 'unknown' : failure.kind;
-  const text = t.scan.failure[kind];
-  return `${text.title}. ${text.body}`;
-}
-
-/**
- * The photos as a server scan would send them, for the viewer: exactly the pictures of
- * `sentImages`, made once for the list.
- */
-function sentMaker(
-  files: readonly File[],
-  limits: ScanLimits,
-): (index: number) => Promise<ViewerProcessed | null> {
-  let job: ReturnType<typeof sentImages> | null = null;
-  return async (index) => {
-    job ??= sentImages(files, limits);
-    const upload = (await job).uploads[index];
-    if (upload === undefined) return null;
-    // The pipeline knows the size it made: no decode just to learn it.
-    return {
-      picture: { image: upload.blob, width: upload.width, height: upload.height },
-      outline: null,
-      photoWidth: upload.width,
-      photoHeight: upload.height,
-      steps: [],
-    };
-  };
-}
-
-/** The photos of a viewer before or after a reading, on one path. */
-function viewerPhotos(
-  files: readonly File[],
-  prepared: ReadonlyMap<Blob, PreparedPhoto>,
-  kind: 'device' | 'server',
+/** Why a reading of a compare cannot start now: no server reader, or no consent yet. */
+function blockOf(
+  path: ScanMode,
   limits: ScanLimits | null,
-): ViewerPhoto[] {
-  const sent = kind === 'server' && limits !== null ? sentMaker(files, limits) : null;
-  return files.map((file, i) => {
-    const known = kind === 'device' ? (prepared.get(file) ?? null) : null;
-    return {
-      key: `${i}:${file.name}:${file.size}:${file.lastModified}`,
-      original: file,
-      processed: known === null ? null : viewerProcessed(known),
-      make:
-        sent !== null
-          ? () => sent(i)
-          : () => previewPhoto(file).then((p) => (p === null ? null : viewerProcessed(p))),
-    };
+  consented: boolean,
+): 'unavailable' | 'consent' | null {
+  if (path === 'device') return null;
+  if (limits === null) return 'unavailable';
+  return consented ? null : 'consent';
+}
+
+interface SideInput {
+  files: File[];
+  /** Photos the server reads in one scan: the rest are left out. */
+  serverMax: number;
+  /** The photos of the review with their reads, when the list is the same photos. */
+  photos: PhotoList['photos'] | null;
+  currency: string;
+  groupId: string;
+  auth: FlowProps['auth'];
+  limits: ScanLimits | null;
+  signal: AbortSignal;
+  onProgress: (progress: Partial<Extract<Phase, { kind: 'working' }>>) => void;
+  onPrepared: (file: Blob, picture: PreparedPhoto) => void;
+}
+
+/** One reading of a compare: on this device, or on the server with the photos it takes. */
+function readSide(path: ScanMode, input: SideInput) {
+  const { files, signal } = input;
+  if (path === 'device') {
+    return readOnThisDevice({
+      files,
+      ...(input.photos === null ? {} : { photos: input.photos }),
+      currency: input.currency,
+      signal,
+      onStage: (stage, share, at) => input.onProgress({ stage, share, photo: at }),
+      onPrepared: input.onPrepared,
+    });
+  }
+  const sent = files.slice(0, input.serverMax);
+  return readOnTheServer({
+    files: sent,
+    groupId: input.groupId,
+    auth: input.auth,
+    limits: input.limits as ScanLimits,
+    signal,
+    onStage: (stage) => input.onProgress({ stage, photos: sent.length }),
   });
 }
 
-/** The photos of the receipt in memory: the list, or the one picked photo. Empty after a reload. */
-function photosInMemory(photos: PhotoList['photos'], photo: File | null): File[] {
-  if (photos.length > 0) return photos.map((p) => p.file);
-  return photo === null ? [] : [photo];
+/** Never silent: say when photos were left out of the server reading or made smaller. */
+function sideNotes(
+  path: ScanMode,
+  all: number,
+  out: { shrunk?: boolean },
+  serverMax: number,
+): string[] {
+  if (path === 'device') return [];
+  const sent = Math.min(all, serverMax);
+  return [
+    sent < all ? t.scan.stitch.limitDropped(sent, serverMax) : null,
+    out.shrunk === true ? t.scan.stitch.shrunk : null,
+  ].filter((n): n is string => n !== null);
 }
 
-function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults {
-  const selectable = selectableMembers(ctx.state);
-  const payerId = selectable.some((m) => m.id === ctx.memberId)
-    ? ctx.memberId
-    : (selectable[0]?.id ?? '');
+/**
+ * The server reader as this group may use it. The public demo group never sends a photo to the
+ * server reader (D36): reading on this device only, as on a server with the scan off. The server
+ * refuses it as well.
+ */
+function serverReaderOf(scanLimits: ScanLimits | null, demo: boolean) {
+  const limits = demo ? null : scanLimits;
   return {
-    date: dateInZone(ctx.timeZone),
-    payerId,
-    currency: byHand ? (loadLastCurrency(ctx.groupId) ?? ctx.currency) : ctx.currency,
+    limits,
+    // Photos of one receipt that the server reads in one scan. 1 keeps the one photo path.
+    serverMax: limits === null ? 1 : scanMaxPhotos(limits),
+    hosted: limits?.provider === 'anthropic',
+    note: demo && scanLimits !== null ? t.demo.refused.serverReader : null,
   };
 }
 
 function ScanFlow({ ctx, auth }: FlowProps) {
-  const scanLimits = useScanLimits();
-  // The public demo group never sends a photo to the server reader (D36): reading on this device
-  // only, as on a server with the scan off. The server refuses it as well.
-  const demo = useIsDemoGroup();
-  const limits = demo ? null : scanLimits;
+  const { limits, serverMax, hosted, note } = serverReaderOf(useScanLimits(), useIsDemoGroup());
   const online = syncInputs.use().online;
   const reader = useReaderState();
   const serverAvailable = limits !== null;
-  // Photos of one receipt that the server reads in one scan. 1 keeps the one photo path.
-  const serverMax = limits === null ? 1 : scanMaxPhotos(limits);
-  const hosted = limits?.provider === 'anthropic';
   const [mode, setMode] = useState<ScanMode>('device');
   // The last picked photo stays in memory, so "Try the server instead" needs no new pick.
   const [lastFile, setLastFile] = useState<File | null>(null);
@@ -336,27 +342,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         setPhase({ kind: 'failed', failure: outcome.failure, path });
         return;
       }
-      const defaults = defaultsFor(ctx, false);
-      const places: ScanPlaces | undefined = 'places' in outcome ? outcome.places : undefined;
-      const reading: Reading = {
-        draft: outcome.draft,
-        warnings: outcome.warnings,
-        key: filesKey([file]),
-        ...('info' in outcome ? { info: outcome.info } : {}),
-        ...(places === undefined ? {} : { places }),
-      };
+      const { state, reading } = singleResult(outcome, file, defaultsFor(ctx, false));
       setReadings((r) => withReading(r, path, reading));
-      if ('info' in outcome) {
-        startReview(
-          reviewFromScan(outcome.draft, outcome.warnings, defaults, {
-            ...outcome.info,
-            ...(places === undefined ? {} : { positions: places.items }),
-          }),
-          file,
-        );
-      } else {
-        startReview(reviewFromScan(outcome.draft, outcome.warnings, defaults), file);
-      }
+      startReview(state, file);
       if (path === 'device') askToSend([file], reading);
     };
   };
@@ -442,29 +430,19 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         failBack(previous, outcome.failure, 'device');
         return;
       }
-      const made = reviewFromScan(outcome.draft, outcome.warnings, defaultsFor(ctx, false), {
-        ...outcome.info,
-        merge: outcome.merge,
-        ...(outcome.places === undefined ? {} : { positions: outcome.places.items }),
-      });
-      const state = keepExpenseFields(made, previous.review);
-      const reading: Reading = {
-        draft: outcome.draft,
-        warnings: outcome.warnings,
-        info: outcome.info,
-        merge: outcome.merge,
-        key: filesKey(next.photos.map((p) => p.file)),
-        ...(outcome.places === undefined ? {} : { places: outcome.places }),
-      };
+      const files = next.photos.map((p) => p.file);
+      const { state, reading } = stitchResult(
+        outcome,
+        files,
+        previous.review,
+        defaultsFor(ctx, false),
+      );
       setReadings((r) => withReading(r, 'device', reading));
       startReview(state, null);
       setStitchNotice(
         dropped > 0 ? t.scan.stitch.limitDropped(next.photos.length, SCAN_MAX_PHOTOS) : null,
       );
-      askToSend(
-        next.photos.map((p) => p.file),
-        reading,
-      );
+      askToSend(files, reading);
     });
   };
 
@@ -507,27 +485,17 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         failBack(previous, outcome.failure, 'server');
         return;
       }
-      const made: ReviewState = {
-        ...reviewFromScan(outcome.draft, outcome.warnings, defaultsFor(ctx, false)),
-        serverPhotos: count,
-      };
-      const state = keepExpenseFields(made, previous.review);
-      const [only] = next.photos;
-      setReadings((r) =>
-        withReading(r, 'server', {
-          draft: outcome.draft,
-          warnings: outcome.warnings,
-          serverPhotos: count,
-          key: filesKey(next.photos.map((p) => p.file)),
-        }),
+      const result = serverResult(
+        outcome,
+        next.photos.map((p) => p.file),
+        previous.review,
+        defaultsFor(ctx, false),
+        { dropped, max: serverMax },
       );
-      startReview(state, count === 1 && only !== undefined ? only.file : null);
-      // Never silent: say when photos were left out or made smaller.
-      const notes = [
-        dropped > 0 ? t.scan.stitch.limitDropped(count, serverMax) : null,
-        outcome.shrunk === true ? t.scan.stitch.shrunk : null,
-      ].filter((n): n is string => n !== null);
-      setStitchNotice(notes.length > 0 ? notes.join(' ') : null);
+      const [only] = next.photos;
+      setReadings((r) => withReading(r, 'server', result.reading));
+      startReview(result.state, count === 1 && only !== undefined ? only.file : null);
+      setStitchNotice(result.notice);
     });
   };
 
@@ -583,7 +551,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     before.current = { list, review };
     setStitchNotice(null);
     const key = filesKey(files);
-    const current: CompareSide = review.source === 'server' ? 'b' : 'a';
+    const current = currentSide(review);
     const sameList =
       list.photos.length === files.length && list.photos.every((p, i) => p.file === files[i]);
     const notes: string[] = [];
@@ -594,71 +562,57 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       setStitchNotice(sentence);
       setPhase({ kind: 'review' });
     };
+    const working = (path: ScanMode, progress: Partial<Extract<Phase, { kind: 'working' }>>) => {
+      if (controller.signal.aborted) return;
+      setPhase({
+        kind: 'working',
+        path,
+        stage: 'preparing',
+        share: null,
+        photo: null,
+        ...progress,
+      });
+    };
+    const unavailable = failureSentence({ kind: online ? 'unavailable' : 'offline' });
+    const photos = sameList ? list.photos : null;
     void (async () => {
       let have = start;
       for (const path of ['device', 'server'] as const) {
         if (have[path] !== null) continue;
-        if (path === 'server') {
-          if (limits === null) {
-            stop(failureSentence({ kind: online ? 'unavailable' : 'offline' }));
-            return;
-          }
-          if (!consented) {
-            abort.current = null;
-            before.current = null;
-            pending.current = { files, have };
-            setPhase({ kind: 'consent' });
-            return;
-          }
+        const block = blockOf(path, limits, consented);
+        if (block === 'unavailable') {
+          stop(unavailable);
+          return;
         }
-        setPhase({ kind: 'working', path, stage: 'preparing', share: null, photo: null });
-        const sent = path === 'server' ? files.slice(0, serverMax) : files;
-        const out =
-          path === 'device'
-            ? await readOnThisDevice({
-                files,
-                ...(sameList ? { photos: list.photos } : {}),
-                currency: ctx.currency,
-                signal: controller.signal,
-                onStage: (stage, share, at) => {
-                  if (!controller.signal.aborted) {
-                    setPhase({ kind: 'working', path, stage, share, photo: at });
-                  }
-                },
-                onPrepared: (file, picture) => {
-                  if (!controller.signal.aborted) keepPrepared(file, picture);
-                },
-              })
-            : await readOnTheServer({
-                files: sent,
-                groupId,
-                auth,
-                limits: limits as NonNullable<typeof limits>,
-                signal: controller.signal,
-                onStage: (stage) => {
-                  if (!controller.signal.aborted) {
-                    setPhase({
-                      kind: 'working',
-                      path,
-                      stage,
-                      share: null,
-                      photo: null,
-                      photos: sent.length,
-                    });
-                  }
-                },
-              });
+        if (block === 'consent') {
+          abort.current = null;
+          before.current = null;
+          pending.current = { files, have };
+          setPhase({ kind: 'consent' });
+          return;
+        }
+        working(path, {});
+        const out = await readSide(path, {
+          files,
+          serverMax,
+          photos,
+          currency: ctx.currency,
+          groupId,
+          auth,
+          limits,
+          signal: controller.signal,
+          onProgress: (progress) => working(path, progress),
+          onPrepared: (file, picture) => {
+            if (!controller.signal.aborted) keepPrepared(file, picture);
+          },
+        });
         if (abort.current !== controller || out.kind === 'cancelled') return;
         if (out.kind === 'failed') {
           setReadings(have);
           stop(failureSentence(out.failure));
           return;
         }
-        if (path === 'server') {
-          if (sent.length < files.length)
-            notes.push(t.scan.stitch.limitDropped(sent.length, serverMax));
-          if (out.shrunk === true) notes.push(t.scan.stitch.shrunk);
-        }
+        notes.push(...sideNotes(path, files.length, out, serverMax));
         have = withReading(have, path, { ...out.reading, key });
       }
       abort.current = null;
@@ -672,13 +626,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   /** The compare button of the review. */
   const startCompare = () => {
     const files = filesNow();
-    const key = filesKey(files);
-    const have: Readings = {
-      device: readings.device?.key === key ? readings.device : null,
-      server: readings.server?.key === key ? readings.server : null,
-    };
+    const have = readingsOf(readings, files);
     if (have.device !== null && have.server !== null) {
-      openCompare(have, review?.source === 'server' ? 'b' : 'a');
+      openCompare(have, currentSide(review));
       return;
     }
     runCompare(files, have, false);
@@ -845,40 +795,18 @@ function ScanFlow({ ctx, auth }: FlowProps) {
 
   // The pictures of the receipt for the review: the peek of each line, the viewer, and what the
   // save can keep. Made again only when the photos, the pictures, or the readings change.
-  const reviewPictures = useMemo((): ReviewPictures | null => {
-    if (review === null || !review.scanned) return null;
-    const files = photosInMemory(list.photos, photo);
-    if (files.length === 0) return null;
-    const key = filesKey(files);
-    const device = readings.device?.key === key ? readings.device : null;
-    const places = device?.places ?? null;
-    const strips = files.map((f) => {
-      const p = prepared.get(f);
-      return p === undefined ? null : { image: p.image, width: p.width, height: p.height };
-    });
-    const kind = review.source === 'server' ? 'server' : 'device';
-    return {
-      strips,
-      viewer: {
-        photos: viewerPhotos(files, prepared, kind, limits),
-        placements: places?.placements ?? null,
-        kind,
-      },
-      save:
-        places !== null && strips.some((x) => x !== null)
-          ? { strips, placements: places.placements, totalsEnd: places.totalsEnd }
-          : null,
-      originals: files,
-      ...(session === null
-        ? {}
-        : {
-            rowPosition: (rowId: string) => {
-              const row = session.result.rows.find((r) => r.id === rowId);
-              return row === undefined ? null : rowPosition(session, row);
-            },
-          }),
-    };
-  }, [review?.scanned, review?.source, list.photos, photo, readings, prepared, limits, session]);
+  const reviewPictures = useMemo(
+    () =>
+      reviewPicturesOf({
+        review,
+        files: photosInMemory(list.photos, photo),
+        readings,
+        prepared,
+        limits,
+        session,
+      }),
+    [review?.scanned, review?.source, list.photos, photo, readings, prepared, limits, session],
+  );
 
   if (phase.kind === 'working') {
     return (
@@ -926,7 +854,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     return (
       <CompareView
         session={session}
-        edited={fresh.current !== null && linesPrint(review) !== fresh.current}
+        edited={isEdited(review, fresh.current)}
         notes={compareNotes}
         onUse={useResult}
         onBack={() => setPhase({ kind: 'review' })}
@@ -934,106 +862,77 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     );
   }
   if (phase.kind === 'review' && review !== null) {
-    // A change of the photos reads the receipt again, on the path that made the draft.
-    const change = review.source === 'server' ? sendToServer : stitch;
+    const applied = appliedOf(session);
     return (
       <ReviewView
         ctx={ctx}
         state={review}
         onChange={(update) => {
-          if (session === null || !session.applied) {
+          if (applied === null) {
             setReview((s) => (s === null ? s : update(s)));
             return;
           }
           // A hand edit settles the mark of the line it changes.
           const next = update(review);
           setReview(next);
-          setSession(syncAfterEdit(session, review, next));
+          setSession(syncAfterEdit(applied, review, next));
         }}
-        marks={session !== null && session.applied ? reviewMarks(session, review) : null}
+        marks={marksOf(applied, review)}
         compare={
-          session !== null && session.applied
-            ? {
-                onPick: (rowId: string, choice: RowChoice) => {
-                  const next = chooseRow(session, rowId, choice);
-                  setSession(next);
-                  programmatic(applyRow(review, next, rowId));
-                },
-                isEdited: (rowId: string) => lineEdited(session, review, rowId),
-                onSettle: (id: string) => setSession(settle(session, id)),
-                onTotals: (side: CompareSide) => {
-                  const next = chooseTotals(session, side);
-                  setSession(next);
-                  programmatic(applyTotals(review, next));
-                },
+          applied === null
+            ? undefined
+            : compareActions(applied, review, {
+                setSession,
+                programmatic,
                 onCompareAll: () => setPhase({ kind: 'compare' }),
-              }
-            : undefined
+              })
         }
         compareEntry={
-          review.scanned &&
-          (review.source === 'server' || (review.source === 'device' && serverAvailable)) ? (
-            <CompareEntry
-              toward={review.source === 'device' ? 'server' : 'device'}
-              hasPhotos={filesNow().length > 0}
-              ready={false}
-              onStart={startCompare}
-              onPick={compareWithPhotos}
-            />
-          ) : null
+          <ReviewCompareEntry
+            review={review}
+            serverAvailable={serverAvailable}
+            hasPhotos={filesNow().length > 0}
+            onStart={startCompare}
+            onPick={compareWithPhotos}
+          />
         }
         photo={photo}
         pictures={reviewPictures}
-        restored={restored !== null && photo === null && review.scanned && list.photos.length === 0}
+        restored={restored !== null && photo === null && photosGone(review, list)}
         onStartOver={startOver}
         onTryServer={tryServer}
         hosted={hosted}
         photos={
-          (review.source === 'device' || (review.source === 'server' && serverMax > 1)) &&
-          list.photos.length > 0 &&
-          pieces === null ? (
-            <PhotosPanel
-              photos={list.photos}
-              thumbs={thumbs}
-              max={review.source === 'server' ? serverMax : SCAN_MAX_PHOTOS}
-              edited={fresh.current !== null && linesPrint(review) !== fresh.current}
-              notice={stitchNotice}
-              {...(review.source === 'server' ? { server: { hosted } } : {})}
-              onAdd={(files) => {
-                const cap = review.source === 'server' ? serverMax : SCAN_MAX_PHOTOS;
-                const { list: next, dropped } = addPhotos(list, files, cap);
-                if (next.photos.length > list.photos.length) change(next, dropped);
-              }}
-              onRetake={(id, file) => change(retakePhoto(list, id, file))}
-              onRemove={(id) => {
-                const next = removePhoto(list, id);
-                if (next.photos.length === 0) startOver();
-                else change(next);
-              }}
-            />
-          ) : null
+          <ReviewPhotos
+            review={review}
+            list={list}
+            pieces={pieces}
+            thumbs={thumbs}
+            serverMax={serverMax}
+            hosted={hosted}
+            edited={isEdited(review, fresh.current)}
+            notice={stitchNotice}
+            onStitch={stitch}
+            onSend={sendToServer}
+            onEmpty={startOver}
+          />
         }
       />
     );
   }
   if (phase.kind === 'camera') {
+    const cameraPath = cameraPathOf(serverAvailable, mode, both);
     return (
       <CameraView
-        max={serverAvailable && mode === 'server' && !both ? serverMax : SCAN_MAX_PHOTOS}
+        max={maxPhotosOn(cameraPath, serverMax)}
         onDone={(files) => {
           setCameraProblem(null);
           onPick(files);
         }}
         onCancel={() => setPhase({ kind: 'capture' })}
         viewer={{
-          kind: serverAvailable && mode === 'server' && !both ? 'server' : 'device',
-          photos: (files) =>
-            viewerPhotos(
-              files,
-              new Map(),
-              serverAvailable && mode === 'server' && !both ? 'server' : 'device',
-              limits,
-            ),
+          kind: cameraPath,
+          photos: (files) => viewerPhotos(files, new Map(), cameraPath, limits),
         }}
         onUnavailable={(code) => {
           setCameraProblem(code);
@@ -1063,7 +962,78 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       onByHand={byHand}
       both={both}
       onBothChange={setBoth}
-      note={demo && scanLimits !== null ? t.demo.refused.serverReader : null}
+      note={note}
+    />
+  );
+}
+
+/** "Compare with ...": offered for a scanned receipt that the other reader can read too. */
+function ReviewCompareEntry({
+  review,
+  serverAvailable,
+  hasPhotos,
+  onStart,
+  onPick,
+}: {
+  review: ReviewState;
+  serverAvailable: boolean;
+  hasPhotos: boolean;
+  onStart: () => void;
+  onPick: (files: File[]) => void;
+}) {
+  if (!compareOffered(review, serverAvailable)) return null;
+  return (
+    <CompareEntry
+      toward={review.source === 'device' ? 'server' : 'device'}
+      hasPhotos={hasPhotos}
+      ready={false}
+      onStart={onStart}
+      onPick={onPick}
+    />
+  );
+}
+
+interface ReviewPhotosProps {
+  review: ReviewState;
+  list: PhotoList;
+  pieces: StitchPieces | null;
+  thumbs: ReturnType<typeof usePhotoThumbs>;
+  serverMax: number;
+  hosted: boolean;
+  edited: boolean;
+  notice: string | null;
+  /** A change of the photos reads the receipt again, on the path that made the draft. */
+  onStitch: (next: PhotoList, dropped?: number) => void;
+  onSend: (next: PhotoList, dropped?: number) => void;
+  /** The last photo was removed. */
+  onEmpty: () => void;
+}
+
+/** The photos of the review: add, retake, remove. */
+function ReviewPhotos(props: ReviewPhotosProps) {
+  const { review, list, serverMax, onEmpty } = props;
+  if (!photosOffered(review, serverMax, list, props.pieces)) return null;
+  const toServer = review.source === 'server';
+  const max = maxPhotosOn(review.source, serverMax);
+  const change = toServer ? props.onSend : props.onStitch;
+  return (
+    <PhotosPanel
+      photos={list.photos}
+      thumbs={props.thumbs}
+      max={max}
+      edited={props.edited}
+      notice={props.notice}
+      {...(toServer ? { server: { hosted: props.hosted } } : {})}
+      onAdd={(files) => {
+        const { list: next, dropped } = addPhotos(list, files, max);
+        if (next.photos.length > list.photos.length) change(next, dropped);
+      }}
+      onRetake={(id, file) => change(retakePhoto(list, id, file))}
+      onRemove={(id) => {
+        const next = removePhoto(list, id);
+        if (next.photos.length === 0) onEmpty();
+        else change(next);
+      }}
     />
   );
 }

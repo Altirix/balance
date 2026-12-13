@@ -556,9 +556,6 @@
   "apps/web/src/screens/scan/ScanReceipt.tsx": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "apps/web/src/screens/security/GroupPinSection.tsx": {
