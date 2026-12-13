@@ -4,7 +4,7 @@ export type { AppDeps } from './app';
 export { parseLimits } from './config';
 export type { LimitsConfig } from './config';
 export { dbSchema, type Database } from './db/client';
-export { MIGRATIONS_FOLDER } from './db/migrate';
+export { migrateConnection, MIGRATIONS_FOLDER } from './db/migrate';
 // Live update streams: the harness passes a hub with a PGlite LISTEN source.
 export { HEAD_NOTIFY_CHANNEL, parseHeadNotice } from './db/head-notify';
 export {

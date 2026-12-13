@@ -36,7 +36,13 @@ export {
   type AppendOutcome,
   type AppendResult,
 } from './db/event-store';
-export { MIGRATIONS_FOLDER, runMigrations } from './db/migrate';
+export {
+  logMigrationReport,
+  migrateConnection,
+  migrationErrorLabel,
+  MIGRATIONS_FOLDER,
+  runMigrations,
+} from './db/migrate';
 export {
   finishGroupPurge,
   hashGroupId,

@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
-  char,
   check,
   index,
   pgTable,
@@ -29,7 +28,7 @@ export const groups = pgTable(
     id: uuid('id').primaryKey(),
     tokenHash: bytea('token_hash').notNull(),
     name: text('name').notNull(),
-    baseCurrency: char('base_currency', { length: 3 }).notNull(),
+    baseCurrency: text('base_currency').notNull(),
     timeZone: text('time_zone').notNull(),
     pinHash: text('pin_hash'),
     headSeq: bigint('head_seq', { mode: 'number' }).notNull().default(0),

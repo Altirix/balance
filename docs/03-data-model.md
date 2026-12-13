@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten server tables (migrations `0000` to `0009` in `apps/api/drizzle`). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten server tables (migrations `0000` to `0010` in `apps/api/drizzle`). The rules for a schema change are in the [developer guide](developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram
@@ -33,7 +33,7 @@ erDiagram
     uuid id PK
     bytea token_hash UK "SHA-256 of token"
     text name "name at creation"
-    char3 base_currency
+    text base_currency "ISO code, 3 capitals"
     text time_zone "IANA name"
     text pin_hash "scrypt with salt, nullable"
     bigint head_seq

@@ -750,8 +750,34 @@ Use `--dir` and `--truth` for another folder and truth file. Each photo must be 
 |---|---|
 | Who runs them? | The one-shot `migrate` service: `node --import tsx src/db/migrate.ts` in the API image. |
 | When? | Before `api` and `worker` start. Both wait for `migrate` to finish without error. |
-| Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. A race is only possible on a start that has a pending migration, and `migrate` has applied it by then. |
+| Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. |
+| Several at once? | Safe. Each run takes a database lock. One process migrates; the others wait, then find nothing to do. |
+| A failed migration | All pending migrations run in one transaction. A failure leaves the database as it was. The log names the error. |
 | After an upgrade | `docker compose build`, then `up -d`. Compose runs `migrate` again before the new `api`. |
+| Going back | Migrations only go forward. To go back, restore the backup taken before the upgrade. |
+
+To see what an update would apply, without a change, run this. Exit code 3 means some migrations are pending:
+
+```bash
+docker compose -f deploy/compose.yaml run --rm migrate node --import tsx src/db/migrate.ts --status
+```
+
+The API, the worker, and `migrate` refuse to start in two cases. Both leave the database as it was:
+
+| Log message | Cause | Fix |
+|---|---|---|
+| `It was migrated by a newer release` | The code is older than the database. Old code could damage newer data. | Run the newer release again, or restore the backup taken before the upgrade. |
+| `A migration file was changed after it was applied` | A migration file differs from the released one. | Check out a released version. Never edit `apps/api/drizzle`. |
+
+### Postgres locale
+
+Postgres sorts text by a locale. The default of the official image is the C library locale `en_US.utf8`. An OS or image update can change that sort order. Text indexes then return wrong results until you rebuild them. The builtin `C.UTF-8` locale of Postgres 17 and later never changes.
+
+| Case | What to do |
+|---|---|
+| A new server | Keep `POSTGRES_INITDB_ARGS` from `config/postgres.env.example` in `config/postgres.env`. |
+| An existing database | Postgres reads the setting only when it makes a new data folder. Add it before the next major upgrade, which makes a new one. |
+| The log warns `sorts text with the OS C library` | The database uses a C library locale. After an image change, run `REINDEX DATABASE` once, then move to the builtin locale at the next major upgrade. |
 
 ## The attachment bucket and its user
 

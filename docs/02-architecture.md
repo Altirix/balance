@@ -313,13 +313,13 @@ sequenceDiagram
 
 ### 5.4 Database tables
 
-Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0009` are in `apps/api/drizzle`.
+Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0010` are in `apps/api/drizzle`. The [developer guide](developer-guide.md#9-changing-the-database-schema) says how they run and how to add one.
 
 | Table | Role | Migration |
 |---|---|---|
-| `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks, demo flag | 0000, 0007, 0009 |
-| `devices` | Device row of the creator, written when the group is created. Dates only. | 0000 |
-| `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`. | 0000, 0001, 0008 |
+| `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks, demo flag | 0000, 0007, 0009, 0010 |
+| `devices` | Device row of the creator, written when the group is created. Dates only. | 0000, 0010 |
+| `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`. | 0000, 0001, 0008, 0010 |
 | `pin_grants` | Grant hashes, keyed by group and grant hash | 0002, 0004 |
 | `recurring_bills` | Next due date per bill, for the worker query | 0003 |
 | `recurring_occurrences` | Run dates already posted (one expense per run) | 0003 |
@@ -1632,6 +1632,7 @@ flowchart LR
 | Property | `packages/core/test/**/properties.test.ts`, `apps/web/test/sync/property.test.ts` | fast-check | Shares sum to total. Fold and transfer laws. |
 | Reference fold | `packages/core/test/projection/reference` | Vitest | Second fold compared on random programs |
 | API and worker | `apps/api/test`, `apps/worker/test` | Vitest, PGlite | Real migrations on in-memory Postgres |
+| Migrations on Postgres | `apps/api/test/db/migrations-postgres.test.ts`, `tools/ci/pg-major-upgrade.sh` | Vitest, Docker | Upgrades and parallel starts on Postgres 17 and 19. A dump from 17 restored on 19. |
 | Web | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip, Dexie upgrades, CSP text |
 | End to end | `tests/e2e/specs` (36 specs) | Playwright | Real API on PGlite, memory object storage, built web app |
 | Deploy config | `tools/ci/test/deploy-config.test.ts`, `deploy-scan.test.ts` | Vitest | Reads env examples and compose files |
@@ -1672,7 +1673,7 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 | `apps/web` | `vite build` to `apps/web/dist` | Static files behind Caddy |
 | `apps/api` | No build step. Image target `api`. | `node --import tsx src/main.ts` |
 | `apps/worker` | No build step. Image target `worker`. | `node --import tsx src/main.ts` |
-| Migrations | `drizzle-kit generate` | One-shot `migrate` service before `api` and `worker`. Both also run migrations at start and find nothing. |
+| Migrations | `drizzle-kit generate` | One-shot `migrate` service before `api` and `worker`. Both also run migrations at start, under the same lock, and find nothing. |
 
 | Service | Image | Role |
 |---|---|---|

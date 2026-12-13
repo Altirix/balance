@@ -1,12 +1,11 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { ClientEvent, newId } from '@balance/schema';
 import type { Database } from '../../src/db/client';
 import { dbSchema } from '../../src/db/client';
 import { createGroupWithEvents } from '../../src/db/event-store';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
-import { MIGRATIONS_FOLDER } from '../../src/db/migrate';
+import { migrateConnection } from '../../src/db/migrate';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 
 /** Fresh in-memory PGlite database with all migrations applied. */
@@ -23,7 +22,7 @@ let migrated: Promise<File | Blob> | undefined;
 
 async function migratedDataDir(): Promise<File | Blob> {
   const client = new PGlite();
-  await migrate(drizzle(client, { schema: dbSchema }), { migrationsFolder: MIGRATIONS_FOLDER });
+  await migrateConnection(client);
   const dump = await client.dumpDataDir('none');
   await client.close();
   return dump;

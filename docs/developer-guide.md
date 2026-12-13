@@ -14,6 +14,7 @@ To use the app, read the [user guide](guide/README.md). To run a server, read th
 | 6 | The reference documents |
 | 7 | Tech stack |
 | 8 | Adding a receipt reader |
+| 9 | Changing the database schema |
 
 ## 1. The system on one screen
 
@@ -220,3 +221,59 @@ flowchart LR
 | 6. Settings | Add its keys, commented, to `config/api.env.example`, and a settings table to `deploy/README.md`. The photo budgets `apiImagesPerIp` and `apiImagesPerGroup` apply to every provider. |
 | 7. Tests | A test with a fake server, as `apps/api/test/scan/anthropic.test.ts` does with a fake `fetch`: the request, each failure, and that no key or provider text reaches a log or an answer. A config test, and the registry test of `apps/api/test/scan/provider-registry.test.ts`: register the provider in a registry passed to `parseScanConfig`, then scan through the real routes. |
 | 8. Privacy | Add the provider to [06 Privacy](06-privacy.md): where the photos go, what the provider keeps, and a row in the risk table. If the photos leave the server, the app must say so before the member sends: the web app names `anthropic` in `ScanReceipt.tsx`, `CaptureView.tsx`, and `ProgressView.tsx`; add the new id there with its own words in `i18n/en.scan.ts`. Any other id gets the generic words, which say only that the server reads the photo. |
+
+## 9. Changing the database schema
+
+The schema lives in `apps/api/src/db/schema`. The migrations live in `apps/api/drizzle`. A server upgrades from any earlier release by running every migration in order. So each one must work on a database with real rows.
+
+```mermaid
+flowchart LR
+    edit["Edit the schema"] --> gen["pnpm --filter @balance/api db:generate"]
+    gen --> review["Read the SQL. Add a comment at the top."]
+    review --> test["pnpm test"]
+    test --> ci["CI: drift check, Postgres 17 and 19, major upgrade"]
+```
+
+### 9.1 How migrations run
+
+| Fact | Detail |
+|---|---|
+| Runner | `apps/api/src/db/migrations/runner.ts`. It keeps the table `drizzle.__drizzle_migrations` of drizzle-orm. |
+| Lock | Each run takes the advisory lock `MIGRATION_LOCK_KEY`. The API, the worker, and the `migrate` job can start at once. One migrates; the others wait. |
+| One transaction | All pending migrations apply in one transaction. A failure leaves the database as it was. |
+| Prefix check | The applied rows must match the first files: same hash, same `when`, same order. |
+| Newer database | More applied rows than files means a newer release migrated it. The start stops. Old code never writes to a newer schema. |
+| Edited file | A changed hash stops the start. The message names the migration. |
+| Folder check | `readMigrationFolder` stops on a gap in the numbers, a `when` that does not grow, or a `.sql` file outside the journal. |
+| Status | `pnpm --filter @balance/api db:migrate --status` lists the pending migrations and changes nothing. Exit code 3 means some are pending. |
+
+### 9.2 Rules for a new migration
+
+| Rule | Why |
+|---|---|
+| Never edit or delete a migration that is on `main`. Add a new one. | Servers have applied it. A changed file stops every start. |
+| Generate with `db:generate`, then read the SQL. | drizzle-kit can drop and add a column where you meant a rename. That loses the data. |
+| After a merge, regenerate a migration that is not on `main` yet. | Two branches can make the same number. The folder check refuses it. |
+| Write each step so it works on a table with rows. A new `NOT NULL` column needs a default, or a fill step before the constraint. | Servers have data. A step that only works on an empty table fails there. |
+| Change in two releases: add the new shape, then drop the old one in a later release. | The worker and the API can run different releases for a short time during an update. |
+| No `CREATE INDEX CONCURRENTLY` and no other step that cannot run in a transaction. | All pending migrations run in one transaction. |
+| A new check on a big table: add it `NOT VALID`, then `VALIDATE CONSTRAINT` in the next statement. | The check then scans the table without blocking writes for the whole scan. |
+| Never update or delete rows of `events`. A trigger refuses it. | The log is immutable (D04, D05). A new event shape gets a new `schema_version`; old events must still fold. |
+| Use `text` with a check, not `char(n)` or `varchar(n)`. Use `timestamptz`, never `timestamp`. Use `bigint` for counters. | Changing a type later rewrites the table. These types never need a change. |
+| Name every constraint and index. | A later migration must drop it by name. |
+
+### 9.3 Tests that guard upgrades
+
+| Test | What it proves |
+|---|---|
+| `apps/api/test/db/migrations.test.ts` | Folder rules, the prefix check, rollback. Every earlier migration count upgrades to the same schema as a fresh database. Rows of the first live release survive. A database made by the drizzle-orm migrator is accepted. |
+| `apps/api/test/db/migrations-postgres.test.ts` | The same upgrade check on a real server, and six processes that start at once. Runs when `BALANCE_TEST_POSTGRES_URL` is set. CI runs it on Postgres 17 and 19. |
+| CI step "Migrations match the schema" | `drizzle-kit generate` finds no change. A schema edit with no migration fails. |
+| `tools/ci/pg-major-upgrade.sh` | A database migrated on 17, dumped and restored on 19, has the same schema and rows, and no pending migration. |
+
+To run the real server tests on your machine, start a Postgres and pass its URL:
+
+```bash
+docker run -d --name balance-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17-alpine
+BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm vitest run --project @balance/api apps/api/test/db/migrations
+```
