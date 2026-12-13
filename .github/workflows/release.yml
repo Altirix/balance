@@ -49,9 +49,12 @@ jobs:
   # Mutation testing of the money logic in packages/core (stryker.config.mjs). One job a shard,
   # in parallel. The incremental file is cached, so a release after a small change only tests the
   # mutants of the changed code and tests.
+  # Runs on GitHub's runners unless the repository variable RELEASE_RUNNER_LABELS names a
+  # self-hosted runner, as a JSON list such as ["self-hosted", "balance-release"]. Only people
+  # with write access can start this workflow, so no pull request code reaches that machine.
   mutation:
     needs: version
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RELEASE_RUNNER_LABELS && fromJSON(vars.RELEASE_RUNNER_LABELS) || 'ubuntu-latest' }}
     timeout-minutes: 240
     strategy:
       fail-fast: false
@@ -81,6 +84,8 @@ jobs:
         run: pnpm mutation
         env:
           STRYKER_SHARD: ${{ matrix.shard }}
+          # Test runners a shard starts. Empty: one per CPU core, less one.
+          STRYKER_CONCURRENCY: ${{ vars.RELEASE_STRYKER_CONCURRENCY }}
 
       - name: Upload the mutation report
         if: ${{ !cancelled() }}

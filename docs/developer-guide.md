@@ -362,5 +362,19 @@ Read the draft notes, then publish the draft. Publishing creates the tag on the 
 
 Tick "Run the checks only" to run every check with no draft release. The reports of the slow checks are artifacts of the run.
 
+### 11.1 A faster machine for mutation testing
+
+The mutation jobs can run on your own machine. Every other job stays on GitHub's runners. Only people with write access can start the Release workflow, so pull request code never runs there.
+
+| Step | What to do |
+|---|---|
+| 1 | In the repository settings, open Actions, then Runners, then New self-hosted runner. Follow its steps on a Linux machine with Node 22 and Git. |
+| 2 | Give the runner the extra label `balance-release`. |
+| 3 | For more shards at the same time, add more runners with the same label. One runner runs one shard at a time. |
+| 4 | Add the repository variable `RELEASE_RUNNER_LABELS` with the value `["self-hosted", "balance-release"]`. |
+| 5 | With several runners on one machine, add the variable `RELEASE_STRYKER_CONCURRENCY`: the cores divided by the runners. |
+
+Delete `RELEASE_RUNNER_LABELS` to go back to GitHub's runners. A release then waits for no machine of yours.
+
 After you publish, bump the pinned commit in [Altirix/nix-packages](https://github.com/Altirix/nix-packages), as its `balance/README.md` says.
 

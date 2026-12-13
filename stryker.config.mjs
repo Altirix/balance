@@ -14,6 +14,8 @@ export const SHARDS = {
 };
 
 const shard = process.env.STRYKER_SHARD ?? 'split-balance';
+/** Test runners at once. Unset or empty: Stryker's default, one per CPU core less one. */
+const concurrency = Number(process.env.STRYKER_CONCURRENCY) || undefined;
 const folders = SHARDS[shard];
 if (folders === undefined) {
   throw new Error(`STRYKER_SHARD ${shard} is not one of: ${Object.keys(SHARDS).join(', ')}`);
@@ -25,7 +27,12 @@ export default {
   plugins: ['@stryker-mutator/vitest-runner'],
   testRunner: 'vitest',
   vitest: { configFile: 'packages/core/vitest.config.ts', dir: 'packages/core' },
-  mutate: [`packages/core/src/{${folders.join(',')}}/**/*.ts`, '!**/index.ts', '!**/types.ts'],
+  mutate: [
+    // A brace list needs two names or more: `{projection}` would match that text, not the folder.
+    `packages/core/src/${folders.length > 1 ? `{${folders.join(',')}}` : folders[0]}/**/*.ts`,
+    '!**/index.ts',
+    '!**/types.ts',
+  ],
   mutator: { excludedMutations: ['StringLiteral'] },
   ignoreStatic: true,
   coverageAnalysis: 'perTest',
@@ -36,5 +43,6 @@ export default {
   jsonReporter: { fileName: `reports/mutation/${shard}.json` },
   thresholds: { high: 90, low: 80, break: 75 },
   timeoutMS: 10000,
+  ...(concurrency === undefined ? {} : { concurrency }),
   tempDirName: '.stryker-tmp',
 };
