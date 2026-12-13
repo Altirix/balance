@@ -449,7 +449,8 @@ test('README screenshots', async ({ browser }) => {
   // With budgets set the disclosure starts closed: open it for the picture.
   await budget.getByText(/^Budgets \(2\)/).click();
   await expect(budget.getByRole('img', { name: /^Whole group: / })).toBeVisible();
-  await shot(page, '13-budget', { scrollTo: 'Budgets (2)', offset: 70 });
+  // The line can end with ", n over", so match its start.
+  await shot(page, '13-budget', { scrollTo: /^Budgets \(2\)/, offset: 70 });
 
   await openTab(page, 'More');
   await page.getByRole('link', { name: 'Settings and privacy' }).click();

@@ -654,14 +654,14 @@ All wireframes use sample data. Amounts add up on each screen.
 
 | State | Pill text | Look | Member action |
 |---|---|---|---|
-| Synced | Synced | Grey dot | None |
-| Offline | Offline | Hollow dot | Keep working. All changes save on the device. |
+| Synced | Synced | Green dot | None |
+| Offline | Offline | Hollow ring on grey | Keep working. All changes save on the device. |
 | Pending | "n waiting" | Dot with count | None. Sync starts when the signal returns. |
-| Syncing | Syncing | Moving dot | None |
+| Syncing | Syncing | Moving ring on the accent tint | None |
 | Conflict | "Changed by Ben" | Dark pill | Tap to read the notice. |
 | Provisional rate | Provisional | Clock icon beside the amount | Wait for sync or enter a rate. |
 | Rate confirmed | "A final exchange rate replaced a provisional rate. Balances changed." For more entries: "Final exchange rates replaced n provisional rates. Balances changed." | Notice with OK | Tap OK. |
-| Sync error | "Cannot sync. Retry" | Dark pill | Tap to retry. Data stays safe. |
+| Sync error | "Cannot sync. Retry" | Red pill | Tap to retry. Data stays safe. |
 
 Every state has a text label. Colour is never the only signal.
 
@@ -669,7 +669,7 @@ Every state has a text label. Colour is never the only signal.
 
 | Part | Rule |
 |---|---|
-| App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
+| App bar | A floating pill. The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
 | Landing | The mark on its tile, then one heading: "Split bills with friends". Then one line on what the app does, "Scan a receipt, split the bill, and settle the tab.", and five checked points: No account, No email, No ads, No tracking, Works offline. |
 | Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. With the demo on, "Try the demo" follows (D36). "Have a group link?" closes the page. |
 | Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
@@ -714,7 +714,7 @@ Every state has a text label. Colour is never the only signal.
 | Screen reader | Every button and icon has a label. Example: "Rollback Ana added Groceries". |
 | Charts | Each chart has a text table with the same numbers. |
 | Colour | State never depends on colour alone. |
-| Focus | Visible focus ring. Logical tab order. |
+| Focus | A 2 px accent ring, 2 px away from every control. Logical tab order. |
 | Text size | Layout works at 200% text size. |
 | Motion | Respect the reduced motion setting. |
 | Live regions | Announce sync state changes and conflict notices. |

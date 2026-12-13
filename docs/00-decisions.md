@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D41, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D42, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -138,6 +138,12 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D25 | Rate limits and a storage quota for each group, and caps for the whole server. | There are no accounts to ban. | Every route class has a budget. See [02 Architecture](02-architecture.md) section 12. |
 | D27 | A member can delete the group and all its data, after typing its name. | People control their data. | Every device removes its copy when it learns of the delete. |
 | D32 | CSV, the print summary, and the JSON copy are made on the device. The PDF is a print page (`/more/export/print`) that the browser saves as PDF. A JSON restore always makes a new group. Photos are not in the file. | No new dependency, no server export route, and the server stays the judge of every event. | Restore sends the history through the normal push path. |
+
+### 3.7 Look and feel
+
+| # | Decision | Why | What follows |
+|---|---|---|---|
+| D42 | One visual theme in a light and a dark set: warm neutral surfaces, one violet accent, red for "owes" and green for "is owed". Maple Mono shows amounts, numbers, labels, titles, and the navigation. Inter shows body text, buttons, and tab labels. The header and the tab bar float as pills. A pill is half its height round, a card is 20 px round (24 px on a wide screen), and a shape inside another shares its centre. | One calm look with clear money colours. A monospaced face keeps amounts in columns. Few shape rules keep screens consistent. | Both fonts are woff2 subsets from the app's own origin (SIL OFL 1.1), so `font-src 'self'` stays. Maple Mono ships upright only: emphasis is upright text in the accent colour. Scripts outside Latin use the system fonts. Every text colour passes 4.5:1 in both themes, and a unit test checks the pairs. The values are in `apps/web/src/styles/tokens.css`. |
 
 ## 4. Stack
 
