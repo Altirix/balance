@@ -120,6 +120,11 @@ export function failureFromApiError(error: unknown, limit: number | null = null)
   if (error.kind === 'network') return { kind: 'offline' };
   if (error.kind === 'response') return { kind: 'unknown' };
   if (error.isGroupDeleted || error.isPinRequired) return { kind: 'access' };
+  return failureFromStatus(error, limit);
+}
+
+/** The failure for an HTTP refusal, by its status and code. */
+function failureFromStatus(error: ApiError, limit: number | null): ScanFailure {
   switch (error.status) {
     case 429:
       return error.code === SCAN_QUOTA_CODE
