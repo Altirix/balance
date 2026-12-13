@@ -216,7 +216,7 @@ function PromptNotes({
 type Refused = Extract<PaymentResult, { ok: false }>;
 
 /** Why a payment app cannot take this payment. */
-function refusalText(reason: Refused['reason'], name: string, currency: string): string {
+export function refusalText(reason: Refused['reason'], name: string, currency: string): string {
   const r = t.pay.screen.refusal;
   switch (reason) {
     case 'currency_not_supported':
