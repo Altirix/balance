@@ -926,14 +926,6 @@
       "count": 1
     }
   },
-  "packages/core/src/receipt/text/scan-draft.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
   "packages/core/src/receipt/text/similarity.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

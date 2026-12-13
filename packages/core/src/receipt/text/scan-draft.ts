@@ -112,21 +112,170 @@ function draftGroups(totals: LayoutTotals): ScanDraftTaxGroup[] {
     const code = normalizeTaxCode(g.code);
     if (code === null || out.some((o) => o.code === code)) continue;
     if (out.length >= MAX_RECEIPT_TAX_GROUPS) break;
-    const rate = rateText(g.rateBasisPoints);
-    const tax = inMoney(g.taxMinor) ? g.taxMinor : undefined;
-    if (rate === undefined && tax === undefined) continue;
-    out.push({
-      code,
-      ...(rate === undefined ? {} : { rate }),
-      ...(inMoney(g.netMinor) ? { net_minor: g.netMinor } : {}),
-      ...(tax === undefined ? {} : { tax_minor: tax }),
-    });
+    const group = draftGroup(code, g);
+    if (group !== null) out.push(group);
   }
   return out;
 }
 
+/** One printed tax group as a draft group, or null when it has no rate and no tax. */
+function draftGroup(code: string, g: LayoutTotals['taxGroups'][number]): ScanDraftTaxGroup | null {
+  const rate = rateText(g.rateBasisPoints);
+  const tax = inMoney(g.taxMinor) ? g.taxMinor : undefined;
+  if (rate === undefined && tax === undefined) return null;
+  return {
+    code,
+    ...(rate === undefined ? {} : { rate }),
+    ...(inMoney(g.netMinor) ? { net_minor: g.netMinor } : {}),
+    ...(tax === undefined ? {} : { tax_minor: tax }),
+  };
+}
+
 function capped(warnings: ScanWarning[], draft: ScanDraft): ScanWarning[] {
   return [...warnings, ...scanTaxWarnings(draft)].slice(0, SCAN_MAX_WARNINGS);
+}
+
+type ReadingLine = LayoutReading['lines'][number];
+
+/** Builds the draft items from the reading lines, with coupons attached to their items. */
+class DraftItems {
+  readonly warnings: ScanWarning[] = [];
+  readonly items: ScanDraftItem[] = [];
+  readonly itemLines: number[][] = [];
+  readonly inferredBefore = new Set<number>();
+  discount = 0;
+  /** Draft item index of each reading line that became an item. */
+  private readonly itemOf = new Map<number, number>();
+  private truncated = false;
+  private lastWasItem = false;
+
+  constructor(lines: readonly ReadingLine[]) {
+    lines.forEach((line, index) => this.add(line, index));
+    if (this.truncated) this.warnings.push({ code: 'items_truncated' });
+  }
+
+  private add(line: ReadingLine, index: number): void {
+    if (!Number.isSafeInteger(line.lineMinor) || Math.abs(line.lineMinor) > MONEY_MAX_ABS) {
+      this.warnings.push({ code: 'item_price_invalid' });
+      this.lastWasItem = false;
+      return;
+    }
+    const code = normalizeTaxCode(line.taxCode);
+    if (line.lineMinor < 0) this.coupon(line, index, code);
+    else if (this.items.length >= SCAN_MAX_ITEMS) {
+      this.truncated = true;
+      this.lastWasItem = false;
+    } else this.item(line, index, code);
+  }
+
+  /** The item the coupon names, else the line just above when it is an item. */
+  private couponTarget(line: ReadingLine): number | undefined {
+    if (line.discountOf !== null) return this.itemOf.get(line.discountOf);
+    return this.lastWasItem ? this.items.length - 1 : undefined;
+  }
+
+  private coupon(line: ReadingLine, index: number, code: string | null): void {
+    const amount = -line.lineMinor;
+    const target = this.couponTarget(line);
+    const item = target === undefined ? undefined : this.items[target];
+    const attached = item === undefined ? null : attachCoupon(item, amount, code);
+    if (attached === null || target === undefined) {
+      this.discount += amount;
+      this.warnings.push({ code: 'item_negative_as_discount' });
+      return;
+    }
+    const { tax_code: taxCode, ...rest } = attached;
+    this.items[target] =
+      taxCode === undefined || taxCode === null ? rest : { ...rest, tax_code: taxCode };
+    this.itemLines[target]?.push(index);
+  }
+
+  private item(line: ReadingLine, index: number, code: string | null): void {
+    const items = this.items;
+    const whole = Number.isInteger(line.quantity) && line.quantity >= 1;
+    if (!whole) this.warnings.push({ code: 'quantity_not_whole', index: items.length });
+    const quantity = Math.min(SCAN_MAX_QUANTITY, Math.max(1, Math.round(line.quantity) || 1));
+    const unit = inMoney(line.unitMinor) ? line.unitMinor : null;
+    if (line.taxCodeInferred === true) this.inferredBefore.add(items.length);
+    this.itemOf.set(index, items.length);
+    this.itemLines.push([index]);
+    items.push({
+      name: line.name,
+      quantity,
+      unit_minor: unit,
+      line_minor: line.lineMinor,
+      ...(code === null ? {} : { tax_code: code }),
+    });
+    if (line.name === '')
+      this.warnings.push({ code: 'item_name_missing', index: items.length - 1 });
+    this.lastWasItem = true;
+  }
+
+  /** Codes the checks already took from the table, then the ones the table settles here. */
+  inferCodes(groups: readonly ScanDraftTaxGroup[], included: boolean | undefined): void {
+    if (included !== undefined && groups.length > 0) {
+      const { codes, inferred } = inferTaxCodes(this.items, groups, included);
+      for (const i of inferred) {
+        const item = this.items[i] as ScanDraftItem;
+        const code = codes[i];
+        if (code !== null && code !== undefined) this.items[i] = { ...item, tax_code: code };
+        this.inferredBefore.add(i);
+      }
+    }
+    for (const i of [...this.inferredBefore].sort((a, b) => a - b)) {
+      this.warnings.push({ code: 'tax_code_inferred', index: i });
+    }
+  }
+}
+
+/**
+ * The tax and the printed amount to pay; when only the total before tax was read, that total plus
+ * the tax (`fromExcl`).
+ */
+function printedAmounts(
+  totals: LayoutTotals,
+  groups: readonly ScanDraftTaxGroup[],
+): { tax: number; printed: number | undefined; fromExcl: boolean } {
+  const groupTax = groups.reduce((n, g) => n + (g.tax_minor ?? 0), 0);
+  const tax = inMoney(totals.taxMinor) ? totals.taxMinor : groupTax;
+  const paid = [totals.totalMinor, totals.paymentMinor].find(inMoney);
+  const excl = inMoney(totals.totalExclMinor) ? totals.totalExclMinor : null;
+  const fromExcl = paid === undefined && excl !== null && tax > 0 && excl + tax <= MONEY_MAX_ABS;
+  const printed = paid ?? (fromExcl ? excl + tax : (excl ?? undefined));
+  return { tax, printed, fromExcl };
+}
+
+/** Warns when there are no items, no total, or a total the items do not add up to. */
+function totalWarnings(
+  itemCount: number,
+  total: number | null,
+  sum: number,
+  warnings: ScanWarning[],
+): void {
+  if (itemCount === 0) warnings.push({ code: 'no_items' });
+  if (total === null) {
+    warnings.push({ code: 'total_missing' });
+    return;
+  }
+  if (sum === total) return;
+  const difference = total - sum;
+  warnings.push(
+    Math.abs(difference) <= MONEY_MAX_ABS
+      ? { code: 'total_mismatch', difference_minor: difference }
+      : { code: 'total_mismatch' },
+  );
+}
+
+/** The item count and savings of the receipt, when they are in range. */
+function countAndSavings(totals: LayoutTotals): { item_count?: number; savings_minor?: number } {
+  const count = totals.itemsSold;
+  const savings = totals.savingsMinor;
+  return {
+    ...(count !== null && Number.isSafeInteger(count) && count >= 0 && count <= SCAN_MAX_ITEM_COUNT
+      ? { item_count: count }
+      : {}),
+    ...(inMoney(savings) ? { savings_minor: savings } : {}),
+  };
 }
 
 /**
@@ -141,78 +290,12 @@ export function layoutScanDraft(
   reading: LayoutReading,
   options: LayoutScanDraftOptions,
 ): LayoutScanDraft {
-  const warnings: ScanWarning[] = [];
-  const items: ScanDraftItem[] = [];
-  const itemLines: number[][] = [];
-  const inferredBefore = new Set<number>();
-  /** Draft item index of each reading line that became an item. */
-  const itemOf = new Map<number, number>();
-  let discount = 0;
-  let truncated = false;
-  let lastWasItem = false;
-  reading.lines.forEach((line, index) => {
-    if (!Number.isSafeInteger(line.lineMinor) || Math.abs(line.lineMinor) > MONEY_MAX_ABS) {
-      warnings.push({ code: 'item_price_invalid' });
-      lastWasItem = false;
-      return;
-    }
-    const code = normalizeTaxCode(line.taxCode);
-    if (line.lineMinor < 0) {
-      const amount = -line.lineMinor;
-      // The item the coupon names, else the line just above when it is an item.
-      const target =
-        line.discountOf !== null
-          ? itemOf.get(line.discountOf)
-          : lastWasItem
-            ? items.length - 1
-            : undefined;
-      const item = target === undefined ? undefined : items[target];
-      const attached = item === undefined ? null : attachCoupon(item, amount, code);
-      if (attached !== null && target !== undefined) {
-        const { tax_code: taxCode, ...rest } = attached;
-        items[target] =
-          taxCode === undefined || taxCode === null ? rest : { ...rest, tax_code: taxCode };
-        itemLines[target]?.push(index);
-      } else {
-        discount += amount;
-        warnings.push({ code: 'item_negative_as_discount' });
-      }
-      return;
-    }
-    if (items.length >= SCAN_MAX_ITEMS) {
-      truncated = true;
-      lastWasItem = false;
-      return;
-    }
-    const whole = Number.isInteger(line.quantity) && line.quantity >= 1;
-    if (!whole) warnings.push({ code: 'quantity_not_whole', index: items.length });
-    const quantity = Math.min(SCAN_MAX_QUANTITY, Math.max(1, Math.round(line.quantity) || 1));
-    const unit = inMoney(line.unitMinor) ? line.unitMinor : null;
-    if (line.taxCodeInferred === true) inferredBefore.add(items.length);
-    itemOf.set(index, items.length);
-    itemLines.push([index]);
-    items.push({
-      name: line.name,
-      quantity,
-      unit_minor: unit,
-      line_minor: line.lineMinor,
-      ...(code === null ? {} : { tax_code: code }),
-    });
-    if (line.name === '') warnings.push({ code: 'item_name_missing', index: items.length - 1 });
-    lastWasItem = true;
-  });
-  if (truncated) warnings.push({ code: 'items_truncated' });
-
+  const built = new DraftItems(reading.lines);
+  const { items, itemLines, warnings, discount } = built;
   const groups = draftGroups(reading.totals);
   const { totals } = reading;
   const lines = items.reduce((n, i) => n + i.line_minor - (i.coupon_minor ?? 0), 0);
-  const groupTax = groups.reduce((n, g) => n + (g.tax_minor ?? 0), 0);
-  const tax = inMoney(totals.taxMinor) ? totals.taxMinor : groupTax;
-  // The amount to pay; when only the total before tax was read, that total plus the tax.
-  const paid = [totals.totalMinor, totals.paymentMinor].find(inMoney);
-  const excl = inMoney(totals.totalExclMinor) ? totals.totalExclMinor : null;
-  const fromExcl = paid === undefined && excl !== null && tax > 0 && excl + tax <= MONEY_MAX_ABS;
-  const printed = paid ?? (fromExcl ? excl + tax : (excl ?? undefined));
+  const { tax, printed, fromExcl } = printedAmounts(totals, groups);
   const nets = groups.every((g) => g.net_minor !== undefined)
     ? groups.map((g) => g.net_minor as number)
     : null;
@@ -227,38 +310,12 @@ export function layoutScanDraft(
   const included = mode.taxIncluded;
   if (mode.totalExcludesTax || fromExcl) warnings.push({ code: 'total_excludes_tax' });
   if (included === undefined && tax > 0) warnings.push({ code: 'tax_included_unknown' });
-
-  // Codes the checks already took from the table, then the ones the table settles here.
-  if (included !== undefined && groups.length > 0) {
-    const { codes, inferred } = inferTaxCodes(items, groups, included);
-    for (const i of inferred) {
-      const item = items[i] as ScanDraftItem;
-      const code = codes[i];
-      if (code !== null && code !== undefined) items[i] = { ...item, tax_code: code };
-      inferredBefore.add(i);
-    }
-  }
-  for (const i of [...inferredBefore].sort((a, b) => a - b)) {
-    warnings.push({ code: 'tax_code_inferred', index: i });
-  }
+  built.inferCodes(groups, included);
 
   const total = mode.total !== null && inMoney(mode.total) ? mode.total : null;
-  if (items.length === 0) warnings.push({ code: 'no_items' });
-  if (total === null) warnings.push({ code: 'total_missing' });
-  else {
-    const sum = lines - discount + (included === true ? 0 : tax);
-    if (sum !== total) {
-      const difference = total - sum;
-      warnings.push(
-        Math.abs(difference) <= MONEY_MAX_ABS
-          ? { code: 'total_mismatch', difference_minor: difference }
-          : { code: 'total_mismatch' },
-      );
-    }
-  }
+  const sum = lines - discount + (included === true ? 0 : tax);
+  totalWarnings(items.length, total, sum, warnings);
 
-  const count = totals.itemsSold;
-  const savings = totals.savingsMinor;
   const parsed = ScanDraft.safeParse({
     currency: options.currency,
     items,
@@ -268,10 +325,7 @@ export function layoutScanDraft(
     discount_minor: Math.min(discount, MONEY_MAX_ABS),
     total_minor: total,
     ...(groups.length > 0 ? { tax_groups: groups } : {}),
-    ...(count !== null && Number.isSafeInteger(count) && count >= 0 && count <= SCAN_MAX_ITEM_COUNT
-      ? { item_count: count }
-      : {}),
-    ...(inMoney(savings) ? { savings_minor: savings } : {}),
+    ...countAndSavings(totals),
   });
   const mergeWarnings = (reading.warnings ?? []).filter((w) => MERGE_ONLY.has(w.code));
   if (!parsed.success) {
