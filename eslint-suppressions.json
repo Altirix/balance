@@ -176,11 +176,6 @@
       "count": 2
     }
   },
-  "apps/web/src/features/scan/failure.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/attachments/PhotoSection.tsx": {
     "max-lines-per-function": {
       "count": 1
