@@ -10,7 +10,8 @@
 }
 
 .field__label {
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .field__hint {
@@ -21,26 +22,35 @@
 
 .input {
   width: 100%;
-  min-height: var(--size-touch);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  min-height: var(--size-field);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
   color: var(--color-text);
   /* 16px stops iOS from zooming into the field. */
   font: inherit;
 }
 
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* Focus: the accent border and a soft tint ring, plus the shared outline for the keyboard. */
+.input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-accent-tint);
+}
+
 .input[aria-invalid='true'] {
   border-color: var(--color-error);
-  border-width: 2px;
 }
 
 .field__error {
   margin: 0;
   color: var(--color-error);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .fieldset {
@@ -54,7 +64,8 @@
 
 .fieldset__legend {
   padding: 0;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .button--block {
@@ -69,9 +80,9 @@
 
 .notice {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -149,8 +160,8 @@
 
 .privacy-note {
   margin-top: var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
   background: var(--color-note-bg);
   color: var(--color-text);
 }
@@ -164,10 +175,14 @@
   color: var(--color-text-muted);
 }
 
+/* Eyebrow: Maple Mono 12, caps, wide tracking. */
 .eyebrow {
   margin: 0 0 var(--space-1);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .link-box {

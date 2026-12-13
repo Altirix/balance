@@ -36,7 +36,7 @@
 }
 
 .cat-field__button:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -123,7 +123,7 @@
 .cat-item__tick {
   flex: none;
   width: 1.5rem;
-  color: var(--color-primary);
+  color: var(--color-accent-text);
   font-weight: 700;
   text-align: center;
 }

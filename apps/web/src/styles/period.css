@@ -2,37 +2,42 @@
 .period-control {
   display: flex;
   flex-wrap: nowrap;
+  gap: 2px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
+  padding: 3px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
 }
 
 .period-control__option {
   flex: 1 0 auto;
-  min-height: var(--size-touch);
+  min-height: calc(var(--size-touch) - 8px);
   padding: 0 var(--space-4);
   border: 0;
-  border-right: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text);
   font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.period-control__option:last-child {
-  border-right: 0;
+.period-control__option:hover {
+  background: var(--color-accent-tint);
 }
 
 .period-control__option[aria-pressed='true'] {
   background: var(--color-primary);
   color: var(--color-on-primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
+/* The track scrolls, so the ring sits inside the option. */
 .period-control__option:focus-visible {
-  outline-offset: -3px;
+  outline-offset: -2px;
 }

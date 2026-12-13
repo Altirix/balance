@@ -1,0 +1,7 @@
+/* Type rules that cut across screens. Amounts and other numbers are Maple Mono with figures of
+   one width; each screen sets the weight and size. Loaded after the shared component files. */
+[class*='__amount'],
+.detail-amount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

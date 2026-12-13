@@ -56,7 +56,7 @@
 }
 
 .chart__month:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 
@@ -251,14 +251,14 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-primary);
+  color: var(--color-accent-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .summary-table__toggle:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

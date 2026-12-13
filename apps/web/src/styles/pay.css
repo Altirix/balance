@@ -38,7 +38,8 @@
 }
 
 .pay__prompt {
-  border: 1.5px solid var(--color-dot);
+  border: 1px solid var(--color-accent-soft-border);
+  background: var(--color-accent-soft);
 }
 
 .pay__prompt h2:focus {
@@ -46,11 +47,12 @@
 }
 
 /* A transfer card: the link, then (when this member pays) the Pay button inside the same card. */
+/* A highlight card: the link, then (when this member pays) the Pay button inside it. */
 .transfer-item {
   display: grid;
-  border: 1.5px solid var(--color-dot);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
 }
 
 .transfer-item > .transfer-card {

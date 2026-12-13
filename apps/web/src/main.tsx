@@ -10,6 +10,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/forms.css';
+import './styles/theme.css';
 
 // Strip the group token from the address bar before anything renders.
 void consumeLinkToken();

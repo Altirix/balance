@@ -20,7 +20,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  color: var(--color-primary);
+  color: var(--color-accent-text);
   cursor: zoom-in;
   touch-action: none;
   user-select: none;

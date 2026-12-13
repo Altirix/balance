@@ -13,7 +13,7 @@
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   color: var(--color-text);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
 }
 
 .skip-link:focus {
@@ -26,17 +26,18 @@
   width: 100%;
   max-width: var(--size-content-max);
   margin-inline: auto;
-  padding-inline: var(--space-4);
+  padding-inline: var(--space-5);
 }
 
+/* The header is a floating pill: 12px from the screen edges, a surface with a line border.
+   The bar around it is see-through; only the pill takes taps. */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 10;
-  min-height: var(--size-header);
-  padding-top: env(safe-area-inset-top);
-  background: var(--color-header-bg);
-  color: var(--color-on-header);
+  padding: calc(env(safe-area-inset-top) + var(--size-header-gap)) var(--size-header-gap) 0;
+  color: var(--color-text);
+  pointer-events: none;
 }
 
 .app-header__inner {
@@ -44,10 +45,18 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  max-width: calc(var(--size-content-max) - 2 * var(--size-header-gap));
   min-height: var(--size-header);
+  padding-block: 5px;
+  padding-inline: 18px 5px;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--size-header) / 2);
+  background: var(--color-header-bg);
+  color: var(--color-on-header);
+  pointer-events: auto;
 }
 
-/* The brand: the mark and the word (or the group name on group screens). */
+/* The brand: the mark and the word (or the group name on group screens), in Maple Mono 500. */
 .app-brand {
   display: inline-flex;
   align-items: center;
@@ -56,19 +65,19 @@
   min-height: var(--size-touch);
   margin: 0;
   color: inherit;
-  font-size: var(--text-lg);
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
   line-height: 1.25;
   text-decoration: none;
 }
 
 a.app-brand {
-  /* The focus ring sits inside the bar and stays visible on its dark fill. */
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
 }
 
-a.app-brand:focus-visible {
-  outline-color: var(--color-on-header);
+a.app-brand:hover {
+  color: inherit;
 }
 
 .app-brand__name {
@@ -78,8 +87,9 @@ a.app-brand:focus-visible {
 
 .app-brand__mark {
   flex: none;
-  width: var(--size-mark);
-  height: var(--size-mark);
+  width: 20px;
+  height: 20px;
+  color: var(--color-accent-text);
 }
 
 /* The brand mark (components/BrandMark.tsx). Strokes use the text colour; the tile, the brand. */
@@ -94,9 +104,9 @@ a.app-brand:focus-visible {
 
 .app-main {
   flex: 1;
-  padding-block: var(--space-4);
-  /* Room for the bottom navigation, so the last card can scroll clear of it. */
-  padding-bottom: calc(var(--size-nav) + var(--space-4) + env(safe-area-inset-bottom));
+  padding-block: var(--space-5) var(--space-4);
+  /* Room for the floating tab bar, so the last card can scroll clear of it. */
+  padding-bottom: calc(var(--size-nav-space) + var(--space-4) + env(safe-area-inset-bottom));
 }
 
 .app-main:focus {
@@ -112,24 +122,32 @@ a.app-brand:focus-visible {
   color: var(--color-text-muted);
 }
 
-/* Bottom navigation */
+/* Tab bar: a floating full pill, inset from the screen edges, a translucent surface with a
+   blur and a soft two-layer shadow. The active tab is an accent-tint pill with a heavier icon
+   stroke; the label keeps its weight (no dot, no bold). */
 .bottom-nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: var(--size-nav-gap);
+  right: var(--size-nav-gap);
+  bottom: calc(var(--size-nav-gap) + env(safe-area-inset-bottom));
   z-index: 10;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  padding-bottom: env(safe-area-inset-bottom);
+  max-width: calc(var(--size-content-max) - 2 * var(--size-nav-gap));
+  margin-inline: auto;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--size-nav) / 2);
+  background: var(--color-nav-bg);
+  box-shadow: var(--shadow-nav);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 
 .bottom-nav__list {
   display: flex;
+  gap: 2px;
   list-style: none;
-  margin: 0 auto;
+  margin: 0;
   padding: 0;
-  max-width: var(--size-content-max);
 }
 
 .bottom-nav__item {
@@ -137,19 +155,27 @@ a.app-brand:focus-visible {
   min-width: 0;
 }
 
+/* Concentric with the bar: 32 - 1 (border) - 6 (padding) = 25. */
 .bottom-nav__link {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: var(--size-nav);
+  gap: 3px;
+  min-height: calc(var(--size-nav) - 14px);
   min-width: 0;
-  padding: var(--space-1);
+  padding: var(--space-1) 2px;
+  border-radius: calc(var(--size-nav) / 2 - 7px);
   color: var(--color-text-muted);
-  font-size: var(--text-xs);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
   line-height: 1.2;
   text-decoration: none;
+}
+
+.bottom-nav__link:hover {
+  color: var(--color-text);
 }
 
 /* A label never wraps into its neighbour, even at 200% text size: it is cut with an ellipsis. */
@@ -163,45 +189,80 @@ a.app-brand:focus-visible {
 
 .bottom-nav__icon {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.6;
 }
 
 .bottom-nav__link[aria-current='page'] {
-  color: var(--color-primary);
-  font-weight: 700;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
 }
 
 .bottom-nav__link[aria-current='page'] .bottom-nav__icon {
-  stroke-width: 2.5;
+  stroke-width: 2.1;
 }
 
-/* Buttons and links. Vertical padding keeps a label that wraps from touching the frame. */
+/* Buttons and links: pills. Primary is the accent fill; secondary is the surface with a line
+   border. Vertical padding keeps a label that wraps from touching the frame. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--size-touch);
+  gap: var(--space-2);
+  min-height: var(--size-button);
   min-width: var(--size-touch);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) 22px;
   border: 1px solid var(--color-primary);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.25;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    transform 0.12s;
+}
+
+.button:hover {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+
+.button:active {
+  border-color: var(--color-primary-pressed);
+  background: var(--color-primary-pressed);
+  transform: scale(0.98);
 }
 
 .button--secondary {
-  background: transparent;
-  color: var(--color-primary);
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.button--secondary:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-sunken);
+  color: var(--color-text);
+}
+
+.button--secondary:active {
+  border-color: var(--color-border-strong);
+  background: var(--color-skeleton);
 }
 
 /* Destructive action: the error colour, filled. */
-.button--danger {
+.button--danger,
+.button--danger:hover,
+.button--danger:active {
   border-color: var(--color-error);
   background: var(--color-error);
   color: var(--color-on-error);
@@ -211,19 +272,43 @@ a.app-brand:focus-visible {
 .button--ghost {
   border-color: transparent;
   background: transparent;
-  color: var(--color-primary);
+  color: var(--color-accent-text);
 }
 
-/* Disabled reads as disabled by colour, not only by opacity, so it also holds in dark mode. */
+.button--ghost:hover,
+.button--ghost:active {
+  border-color: transparent;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+}
+
+/* Disabled: the normal look at 45% opacity, and no press. */
 .button:disabled,
 .button[aria-disabled='true'] {
-  border-color: var(--color-border);
-  background: var(--color-disabled-bg);
-  color: var(--color-disabled-text);
+  opacity: 0.45;
   cursor: default;
+  transform: none;
 }
 
-/* Square 44px button that holds one icon. Its accessible name is an aria-label. */
+.button:disabled:hover,
+.button[aria-disabled='true']:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.button--secondary:disabled:hover,
+.button--secondary[aria-disabled='true']:hover {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.button--ghost:disabled:hover,
+.button--ghost[aria-disabled='true']:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* Round 44px button that holds one icon. Its accessible name is an aria-label. */
 .icon-button {
   display: inline-flex;
   flex: none;
@@ -233,16 +318,26 @@ a.app-brand:focus-visible {
   height: var(--size-touch);
   padding: 0;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
   cursor: pointer;
   text-decoration: none;
 }
 
+.icon-button:hover {
+  background: var(--color-sunken);
+  color: inherit;
+}
+
 .icon-button--framed {
   border-color: var(--color-border);
-  color: var(--color-primary);
+  background: var(--color-sunken);
+  color: var(--color-text);
+}
+
+.icon-button--framed:hover {
+  border-color: var(--color-border-strong);
 }
 
 .icon {
@@ -262,6 +357,7 @@ a.app-brand:focus-visible {
 
 .page-header__title {
   font-size: var(--text-xl);
+  font-weight: 400;
   flex: 1 1 8rem;
   min-width: 0;
   margin: 0;
@@ -283,7 +379,7 @@ a.app-brand:focus-visible {
 /* A compact button in the header row (Scan receipt). */
 .page-header__button {
   min-height: var(--size-touch);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-4);
   font-size: var(--text-sm);
 }
 
@@ -297,6 +393,7 @@ a.app-brand:focus-visible {
 .more__group-name {
   margin: 0 0 var(--space-4);
   color: var(--color-text-muted);
+  font-family: var(--font-mono);
   overflow-wrap: break-word;
 }
 
@@ -304,21 +401,22 @@ a.app-brand:focus-visible {
   margin: 0 0 var(--space-5);
 }
 
+/* Section labels are eyebrows: Maple Mono 12, caps, wide tracking. */
 .more__heading {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
+/* Rows with rules between them, no box. */
 .more__list {
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 .more__list li + li {
@@ -329,10 +427,18 @@ a.app-brand:focus-visible {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--size-touch);
-  padding: var(--space-2) var(--space-4);
+  min-height: 56px;
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-2);
+  border-radius: var(--radius-row);
   color: var(--color-text);
+  font-weight: 500;
   text-decoration: none;
+}
+
+.more__row:hover {
+  background: var(--color-accent-tint);
+  color: var(--color-text);
 }
 
 .more__row-label {
@@ -341,13 +447,21 @@ a.app-brand:focus-visible {
   overflow-wrap: break-word;
 }
 
+/* The icon sits in a round sunken tile. */
 .more__row-icon {
-  color: var(--color-primary);
+  box-sizing: content-box;
+  width: 19px;
+  height: 19px;
+  padding: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  color: var(--color-text);
+  stroke-width: 1.8;
 }
 
 .more__row-chevron {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   color: var(--color-text-muted);
 }
 
@@ -372,7 +486,7 @@ a.app-brand:focus-visible {
 
 .skeleton__row--card {
   height: 4.5rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
 }
 
 @keyframes skeleton-pulse {
@@ -392,58 +506,69 @@ a.app-brand:focus-visible {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-2);
+}
+
+.link-list li + li {
+  border-top: 1px solid var(--color-border);
 }
 
 .link-list a {
   display: flex;
   align-items: center;
-  min-height: var(--size-touch);
-  padding: 0 var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  min-height: 52px;
+  margin-inline: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-row);
+  color: var(--color-text);
+  font-weight: 500;
   text-decoration: none;
 }
 
-/* Sync pill: part of the header. Quiet when synced, louder when something needs a look. */
+.link-list a:hover {
+  background: var(--color-accent-tint);
+}
+
+/* Sync pill: part of the header. A 28px pill in Maple Mono 12. Synced is green with a dot,
+   syncing is accent with a hollow ring, offline is muted with a hollow ring, failed is the error
+   colour with a dot (a button that retries). */
 .sync-pill {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   min-height: 28px;
-  padding: 0 var(--space-2);
-  border: 1px solid transparent;
+  padding: 0 10px;
+  border: 0;
   border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-on-header);
-  font: inherit;
-  font-size: var(--text-sm);
+  background: var(--color-sunken);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
   line-height: 1;
+  white-space: nowrap;
 }
 
-/* Synced: a small check and the word, no frame. */
 .sync-pill--synced {
-  opacity: 0.85;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .sync-pill--syncing,
 .sync-pill--pending {
-  border-color: color-mix(in srgb, var(--color-on-header) 55%, transparent);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
 }
 
-/* Offline: a dashed frame and a hollow ring, on a lighter fill. */
 .sync-pill--offline {
-  border: 1px dashed var(--color-on-header);
-  background: color-mix(in srgb, var(--color-on-header) 16%, transparent);
-  font-weight: 700;
+  background: var(--color-skeleton);
+  color: var(--color-text-muted);
 }
 
-/* Error: a solid light button with a mark; the hit area is 44px high. */
+/* Error: a button whose hit area is 44px high, with the pill inside. */
 .sync-pill--dark {
   min-height: var(--size-touch);
-  padding: 8px 0;
+  padding: 0;
   border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -453,46 +578,30 @@ a.app-brand:focus-visible {
 .sync-pill__body {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   min-height: 28px;
-  padding: 0 var(--space-3);
+  padding: 0 10px;
   border-radius: var(--radius-pill);
-  background: var(--color-on-header);
-  color: var(--color-header-bg);
-  font-size: var(--text-sm);
-  font-weight: 700;
+  background: var(--color-error-bg);
+  color: var(--color-error);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
   line-height: 1;
-}
-
-.sync-pill--dark:focus-visible {
-  outline: 3px solid var(--color-on-header);
-  outline-offset: -2px;
+  white-space: nowrap;
 }
 
 .sync-pill__dot {
   flex: none;
   box-sizing: border-box;
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
 
-.sync-pill--synced .sync-pill__dot {
-  width: 5px;
-  height: 9px;
-  margin: 0 2px 2px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  border-radius: 0;
-  background: transparent;
-  transform: rotate(45deg);
-}
-
+.sync-pill--syncing .sync-pill__dot,
 .sync-pill--offline .sync-pill__dot {
-  width: 10px;
-  height: 10px;
-  border: 2px solid currentColor;
+  border: 1.5px solid currentColor;
   background: transparent;
 }
 
@@ -502,15 +611,8 @@ a.app-brand:focus-visible {
 
 .sync-pill--pending .sync-pill__dot {
   width: auto;
-  min-width: 8px;
+  min-width: 6px;
   border-radius: var(--radius-pill);
-}
-
-.sync-pill__body .sync-pill__dot {
-  /* Error mark: an exclamation block. */
-  width: 3px;
-  height: 10px;
-  border-radius: 1px;
 }
 
 .sync-pill__reason {
@@ -527,12 +629,13 @@ a.app-brand:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  padding-bottom: var(--space-1);
+  padding-inline-end: var(--space-2);
 }
 
-/* Segmented control: a short choice as one row of joined segments, a chosen one filled. Each
+/* Segmented control: a short choice as one pill track, the chosen segment an inner pill. Each
    segment is a 44px target. Single: native radios under the segments, so keys and readers work.
-   Multiple: toggle buttons with aria-pressed. */
+   Multiple: toggle buttons with aria-pressed. Concentric: the track is a pill with a 1px border
+   and 3px padding, so the inner pills share its centre. */
 .segmented {
   display: grid;
   gap: var(--space-2);
@@ -549,10 +652,11 @@ a.app-brand:focus-visible {
 
 .segmented__row {
   display: flex;
+  gap: 2px;
+  padding: 3px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
 }
 
 .segmented__option {
@@ -561,48 +665,43 @@ a.app-brand:focus-visible {
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  min-height: var(--size-touch);
+  min-height: calc(var(--size-touch) - 8px);
   padding: 0 var(--space-3);
-  border-right: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
   color: var(--color-text);
+  font-weight: 500;
   text-align: center;
   cursor: pointer;
 }
 
-.segmented__option:last-child {
-  border-right: 0;
+.segmented__option:hover {
+  background: var(--color-accent-tint);
 }
 
 .segmented__option:has(.segmented__input:checked) {
   background: var(--color-primary);
   color: var(--color-on-primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .segmented__option:has(.segmented__input:focus-visible) {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -3px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* Toggle segments: buttons with no frame of their own; pressed is filled. */
 .segmented__toggle {
   margin: 0;
-  border-top: 0;
-  border-bottom: 0;
-  border-left: 0;
+  border: 0;
   background: transparent;
   font: inherit;
+  font-weight: 500;
 }
 
 .segmented__toggle[aria-pressed='true'] {
   background: var(--color-primary);
   color: var(--color-on-primary);
-  font-weight: 700;
-}
-
-.segmented__toggle:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -3px;
+  font-weight: 600;
 }
 
 .segmented:disabled .segmented__option {
@@ -644,10 +743,10 @@ a.app-brand:focus-visible {
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: var(--radius-card);
 }
 
 .update-banner__text {
@@ -704,7 +803,8 @@ a.app-brand:focus-visible {
 }
 
 .empty-state__title {
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-weight: 500;
 }
 
 /* Screen shown when the app fails to draw. */
