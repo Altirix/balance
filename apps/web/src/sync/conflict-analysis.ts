@@ -105,6 +105,70 @@ function seenVersion(byVersion: ReadonlyMap<number, StoredEvent>, event: StoredE
 }
 
 /**
+ * The changes by other devices that this event replaced, oldest first, without rate
+ * confirmations. Changes before the author's own last change were reported with that change's
+ * conflict, so they are left out.
+ */
+function replacedEvents(entityEvents: readonly StoredEvent[], event: StoredEvent): StoredEvent[] {
+  const byVersion = new Map<number, StoredEvent>();
+  for (const e of entityEvents) {
+    if (e.entity_id === event.entity_id && e.seq < event.seq) byVersion.set(e.entity_version, e);
+  }
+  const seen = seenVersion(byVersion, event);
+  let from = seen;
+  for (let v = seen + 1; v < event.entity_version; v++) {
+    if (byVersion.get(v)?.device_id === event.device_id) from = v;
+  }
+  const others: StoredEvent[] = [];
+  for (let v = from + 1; v < event.entity_version; v++) {
+    const e = byVersion.get(v);
+    if (e !== undefined && e.device_id !== event.device_id && !RATE_CONFIRMATIONS.has(e.type)) {
+      others.push(e);
+    }
+  }
+  return others;
+}
+
+type Revisions = ReturnType<typeof revisionsOf>;
+
+/**
+ * The fields that the replaced changes made and that differ now. A delete, removal, or archive
+ * that won hides the whole other version, also fields it kept.
+ */
+function lostFields(
+  others: readonly StoredEvent[],
+  revisions: Revisions,
+  other: Flat,
+  now: Flat,
+): ConflictAnalysis['lost'] {
+  // Fields that the replaced changes made, without rate confirmations (D13).
+  const made = new Set<string>();
+  for (const e of others) {
+    const after = revisionAt(revisions, e.entity_version)?.record;
+    const before = revisionAt(revisions, e.entity_version - 1)?.record;
+    for (const field of changedFields(flatten(before), flatten(after))) made.add(field);
+  }
+  const fields = [...made].filter((field) => !same(other[field], now[field]));
+  for (const field of HIDING_FIELDS) {
+    if (made.size > 0 && now[field] === true && other[field] === false && !made.has(field)) {
+      fields.push(field);
+    }
+  }
+  return fields.map((field) => ({ field, before: now[field], after: other[field] }));
+}
+
+/** This device won (it made the event), lost (it made a replaced change), or neither (null). */
+function roleOf(
+  deviceId: string | null,
+  event: StoredEvent,
+  others: readonly StoredEvent[],
+): ConflictRole | null {
+  if (deviceId === null) return null;
+  if (deviceId === event.device_id) return 'won';
+  return others.some((e) => e.device_id === deviceId) ? 'lost' : null;
+}
+
+/**
  * Decides the notice for one stored event with the conflict flag (D07), on this device.
  * Returns null when no notice is needed:
  * - the replaced changes are this author's own changes or rate confirmations (D13: a
@@ -134,23 +198,7 @@ export function analyzeConflict(
   const current = revisions.at(-1);
   if (replaced === undefined || current === undefined) return null;
 
-  const byVersion = new Map<number, StoredEvent>();
-  for (const e of entityEvents) {
-    if (e.entity_id === event.entity_id && e.seq < event.seq) byVersion.set(e.entity_version, e);
-  }
-  const seen = seenVersion(byVersion, event);
-  // Changes before the author's own last change were reported with that change's conflict.
-  let from = seen;
-  for (let v = seen + 1; v < event.entity_version; v++) {
-    if (byVersion.get(v)?.device_id === event.device_id) from = v;
-  }
-  const others: StoredEvent[] = [];
-  for (let v = from + 1; v < event.entity_version; v++) {
-    const e = byVersion.get(v);
-    if (e !== undefined && e.device_id !== event.device_id && !RATE_CONFIRMATIONS.has(e.type)) {
-      others.push(e);
-    }
-  }
+  const others = replacedEvents(entityEvents, event);
   if (others.length === 0) return null;
   const loser = others[others.length - 1] as StoredEvent;
 
@@ -174,27 +222,10 @@ export function analyzeConflict(
     };
   }
 
-  // Fields that the replaced changes made, without rate confirmations (D13).
-  const made = new Set<string>();
-  for (const e of others) {
-    const after = revisionAt(revisions, e.entity_version)?.record;
-    const before = revisionAt(revisions, e.entity_version - 1)?.record;
-    for (const field of changedFields(flatten(before), flatten(after))) made.add(field);
-  }
-  const fields = [...made].filter((field) => !same(other[field], now[field]));
-  // A delete, removal, or archive that won hides the whole other version, also fields it kept.
-  for (const field of HIDING_FIELDS) {
-    if (made.size > 0 && now[field] === true && other[field] === false && !made.has(field)) {
-      fields.push(field);
-    }
-  }
-  const lost = fields.map((field) => ({ field, before: now[field], after: other[field] }));
+  const lost = lostFields(others, revisions, other, now);
   if (lost.length === 0) return null;
-
-  let role: ConflictRole;
-  if (deviceId !== null && deviceId === event.device_id) role = 'won';
-  else if (deviceId !== null && others.some((e) => e.device_id === deviceId)) role = 'lost';
-  else return null;
+  const role = roleOf(deviceId, event, others);
+  if (role === null) return null;
 
   const restoreTarget: RollbackTarget | null = replaced.direct
     ? {
