@@ -4,7 +4,13 @@ import { loadState } from '../group/local';
 import { prepareRollback, type PreparedRollback } from '../features/activity/rollback';
 import { RollbackDialog } from '../screens/activity/RollbackDialog';
 import { NewLinkForm } from '../screens/security/NewLinkForm';
-import { dismissConflicts, restoreDeletedExpense, type ConflictItem } from './notices';
+import {
+  dismissConflicts,
+  restoreDeletedExpense,
+  type ConflictItem,
+  type SyncNoticesData,
+} from './notices';
+import type { EngineStatus } from './engine';
 import { discardRejected } from './outbox';
 import { useRateNotice, useSyncEngineStatus, useSyncNotices } from './hooks';
 import { dismissRateNotice } from './rate-notice';
@@ -147,6 +153,188 @@ function rejectedText(code: string | null, title: string): string {
   return s.rejected(title);
 }
 
+/** Engine states the banner shows for the active group. */
+interface EngineFlags {
+  linkInvalid: boolean;
+  pinRequired: boolean;
+  quotaFull: boolean;
+  instanceFull: boolean;
+  clockAhead: boolean;
+}
+
+const NO_FLAGS: EngineFlags = {
+  linkInvalid: false,
+  pinRequired: false,
+  quotaFull: false,
+  instanceFull: false,
+  clockAhead: false,
+};
+
+function engineFlags(engine: EngineStatus | null, groupId: string | undefined): EngineFlags {
+  if (engine === null || engine.groupId !== groupId) return NO_FLAGS;
+  return {
+    linkInvalid: engine.linkInvalid,
+    pinRequired: engine.pinRequired,
+    quotaFull: engine.problem === 'quota',
+    instanceFull: engine.problem === 'instance_full',
+    clockAhead: engine.clockAhead,
+  };
+}
+
+/** Notices about the engine itself: link, PIN, full group or server, clock. */
+function EngineNotices({ flags, groupId }: { flags: EngineFlags; groupId: string | undefined }) {
+  const engineHandle = activeEngine.use();
+  return (
+    <>
+      {flags.linkInvalid ? (
+        <NoticeBox variant="error">
+          <div className="stack">
+            <p role="alert">{s.linkInvalid}</p>
+            {/* Held state recovery: paste the new link; the outbox stays and syncs after. */}
+            {groupId === undefined ? null : <NewLinkForm groupId={groupId} />}
+          </div>
+        </NoticeBox>
+      ) : null}
+      {flags.pinRequired ? (
+        <NoticeBox variant="warning">
+          <p role="alert">{t.security.unlock.banner}</p>
+          <div className="notice__actions">
+            <Link className="button button--secondary" to="/unlock">
+              {t.security.unlock.bannerAction}
+            </Link>
+          </div>
+        </NoticeBox>
+      ) : null}
+      {flags.quotaFull ? (
+        <NoticeBox variant="warning">
+          <p role="status">{s.quotaFull}</p>
+        </NoticeBox>
+      ) : null}
+      {flags.instanceFull ? (
+        <NoticeBox variant="warning">
+          <p role="status">{s.instanceFull}</p>
+        </NoticeBox>
+      ) : null}
+      {flags.clockAhead ? (
+        <NoticeBox variant="warning">
+          <div role="status">
+            <p>{s.clockAhead}</p>
+            <p>{s.clockAheadHint}</p>
+          </div>
+          <div className="notice__actions">
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => void engineHandle?.dismissClockNotice()}
+            >
+              {s.ok}
+            </button>
+          </div>
+        </NoticeBox>
+      ) : null}
+    </>
+  );
+}
+
+function RateNotice({ count, groupId }: { count: number; groupId: string }) {
+  return (
+    <NoticeBox variant="info">
+      <p role="status">{t.rates.confirmed(count)}</p>
+      <div className="notice__actions">
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={() => void dismissRateNotice(getDb(), groupId)}
+        >
+          {t.rates.ok}
+        </button>
+      </div>
+    </NoticeBox>
+  );
+}
+
+function ConflictsNotice({
+  conflicts,
+  memberId,
+  onRestore,
+}: {
+  conflicts: readonly ConflictItem[];
+  memberId: string | undefined;
+  onRestore: (c: ConflictItem) => void;
+}) {
+  const db = getDb();
+  const visible = conflicts.slice(0, CONFLICT_NOTICES_VISIBLE);
+  const more = conflicts.length - visible.length;
+  return (
+    <NoticeBox variant="info">
+      <div role="status">
+        <ul className="notice__list">
+          {visible.map((c) => (
+            <ConflictNotice
+              key={c.eventId}
+              c={c}
+              memberId={memberId}
+              onRestore={onRestore}
+              onDismiss={(item) => void dismissConflicts(db, [item.eventId])}
+            />
+          ))}
+        </ul>
+        {more > 0 ? (
+          <>
+            <p>{s.moreConflicts(more)}</p>
+            <div className="notice__actions">
+              <Link className="button button--secondary" to="/activity">
+                {s.openActivity}
+              </Link>
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() =>
+                  void dismissConflicts(
+                    db,
+                    conflicts.map((c) => c.eventId),
+                  )
+                }
+              >
+                {s.dismissAll}
+              </button>
+            </div>
+          </>
+        ) : null}
+        <p>{s.conflictHint}</p>
+      </div>
+    </NoticeBox>
+  );
+}
+
+function RejectedNotice({ rejected }: { rejected: SyncNoticesData['rejected'] }) {
+  const db = getDb();
+  return (
+    <NoticeBox variant="error">
+      <ul className="notice__list">
+        {rejected.map((r) => {
+          const title = r.title ?? (r.entityType === 'settlement' ? s.aPayment : s.anEntry);
+          return (
+            <li key={r.id} className="stack">
+              <p>{rejectedText(r.code, title)}</p>
+              <div className="notice__actions">
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-label={s.discardLabel(title)}
+                  onClick={() => void Promise.all(r.ids.map((id) => discardRejected(db, id)))}
+                >
+                  {s.discard}
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </NoticeBox>
+  );
+}
+
 /**
  * Banner for sync notices of the active group: "link no longer valid", conflict notices
  * (05 User flows 3l, dismissed with OK), and rejected changes (kept until discarded).
@@ -165,22 +353,8 @@ export function SyncNotices() {
     prepared: PreparedRollback;
     conflictId: string;
   } | null>(null);
-  const engine = useSyncEngineStatus();
-  const engineHandle = activeEngine.use();
-  const mine = engine !== null && engine.groupId === groupId;
-  const linkInvalid = mine && engine.linkInvalid;
-  const pinRequired = mine && engine.pinRequired;
-  const quotaFull = mine && engine.problem === 'quota';
-  const instanceFull = mine && engine.problem === 'instance_full';
-  const clockAhead = mine && engine.clockAhead;
-  const quiet =
-    !linkInvalid &&
-    !pinRequired &&
-    !quotaFull &&
-    !instanceFull &&
-    !clockAhead &&
-    rateChanges === 0 &&
-    conflicts.length === 0;
+  const flags = engineFlags(useSyncEngineStatus(), groupId);
+  const quiet = !Object.values(flags).some(Boolean) && rateChanges === 0 && conflicts.length === 0;
   if (quiet && rejected.length === 0) return null;
   const db = getDb();
 
@@ -198,135 +372,20 @@ export function SyncNotices() {
     if (prepared !== null) setRestoring({ prepared, conflictId: c.eventId });
   }
 
-  const visible = conflicts.slice(0, CONFLICT_NOTICES_VISIBLE);
-  const more = conflicts.length - visible.length;
-
   return (
     <section className="sync-notices" aria-label={s.label}>
-      {linkInvalid ? (
-        <NoticeBox variant="error">
-          <div className="stack">
-            <p role="alert">{s.linkInvalid}</p>
-            {/* Held state recovery: paste the new link; the outbox stays and syncs after. */}
-            {groupId === undefined ? null : <NewLinkForm groupId={groupId} />}
-          </div>
-        </NoticeBox>
-      ) : null}
-      {pinRequired ? (
-        <NoticeBox variant="warning">
-          <p role="alert">{t.security.unlock.banner}</p>
-          <div className="notice__actions">
-            <Link className="button button--secondary" to="/unlock">
-              {t.security.unlock.bannerAction}
-            </Link>
-          </div>
-        </NoticeBox>
-      ) : null}
-      {quotaFull ? (
-        <NoticeBox variant="warning">
-          <p role="status">{s.quotaFull}</p>
-        </NoticeBox>
-      ) : null}
-      {instanceFull ? (
-        <NoticeBox variant="warning">
-          <p role="status">{s.instanceFull}</p>
-        </NoticeBox>
-      ) : null}
-      {clockAhead ? (
-        <NoticeBox variant="warning">
-          <div role="status">
-            <p>{s.clockAhead}</p>
-            <p>{s.clockAheadHint}</p>
-          </div>
-          <div className="notice__actions">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => void engineHandle?.dismissClockNotice()}
-            >
-              {s.ok}
-            </button>
-          </div>
-        </NoticeBox>
-      ) : null}
+      <EngineNotices flags={flags} groupId={groupId} />
       {rateChanges > 0 && groupId !== undefined ? (
-        <NoticeBox variant="info">
-          <p role="status">{t.rates.confirmed(rateChanges)}</p>
-          <div className="notice__actions">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => void dismissRateNotice(db, groupId)}
-            >
-              {t.rates.ok}
-            </button>
-          </div>
-        </NoticeBox>
+        <RateNotice count={rateChanges} groupId={groupId} />
       ) : null}
       {conflicts.length > 0 ? (
-        <NoticeBox variant="info">
-          <div role="status">
-            <ul className="notice__list">
-              {visible.map((c) => (
-                <ConflictNotice
-                  key={c.eventId}
-                  c={c}
-                  memberId={memberId}
-                  onRestore={(item) => void startRestore(item)}
-                  onDismiss={(item) => void dismissConflicts(db, [item.eventId])}
-                />
-              ))}
-            </ul>
-            {more > 0 ? (
-              <>
-                <p>{s.moreConflicts(more)}</p>
-                <div className="notice__actions">
-                  <Link className="button button--secondary" to="/activity">
-                    {s.openActivity}
-                  </Link>
-                  <button
-                    type="button"
-                    className="button button--secondary"
-                    onClick={() =>
-                      void dismissConflicts(
-                        db,
-                        conflicts.map((c) => c.eventId),
-                      )
-                    }
-                  >
-                    {s.dismissAll}
-                  </button>
-                </div>
-              </>
-            ) : null}
-            <p>{s.conflictHint}</p>
-          </div>
-        </NoticeBox>
+        <ConflictsNotice
+          conflicts={conflicts}
+          memberId={memberId}
+          onRestore={(item) => void startRestore(item)}
+        />
       ) : null}
-      {rejected.length > 0 ? (
-        <NoticeBox variant="error">
-          <ul className="notice__list">
-            {rejected.map((r) => {
-              const title = r.title ?? (r.entityType === 'settlement' ? s.aPayment : s.anEntry);
-              return (
-                <li key={r.id} className="stack">
-                  <p>{rejectedText(r.code, title)}</p>
-                  <div className="notice__actions">
-                    <button
-                      type="button"
-                      className="button button--secondary"
-                      aria-label={s.discardLabel(title)}
-                      onClick={() => void Promise.all(r.ids.map((id) => discardRejected(db, id)))}
-                    >
-                      {s.discard}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </NoticeBox>
-      ) : null}
+      {rejected.length > 0 ? <RejectedNotice rejected={rejected} /> : null}
       {restoring !== null && groupId !== undefined && memberId !== undefined ? (
         <RollbackDialog
           prepared={restoring.prepared}
