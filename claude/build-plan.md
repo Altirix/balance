@@ -184,7 +184,7 @@ The owner approved a visual redesign from a design canvas mockup. Phase 1 change
 | UI-11 | Member screen: balance with that person, transfer card, shared expenses, group note            | apps/web            | UI-08        | Opus  | M    |
 | UI-12 | Summary heatmap: days as buttons with labels, a readout line, a less-to-more legend            | apps/web            | UI-04        | Opus  | M    |
 
-Status on 2026-12-13: UI-01 to UI-06 and UI-08 to UI-12 are done on the branch `claude/navfolio-redesign`, not merged. UI-06 follows the owner's later choice (D49): no pill when synced. UI-07 needed no change: Balances has no stats row, and Settle up already hides when nothing is owed. UI-09 follows D50: the editors offer Equal, Shares, and Exact, and the data model keeps five methods. The fonts are Maple Mono Normal v7.9 (D48).
+Status on 2026-12-13: UI-01 to UI-06 and UI-08 to UI-12 are done on the branch `claude/navfolio-redesign`, not merged. UI-06 follows the owner's later choice (D49): no pill when synced. UI-07 needed no change: Balances has no stats row, and Settle up already hides when nothing is owed. UI-09 follows D50: the editors offer Equal, Shares, and Exact, and the data model keeps five methods. The fonts are Maple Mono v7.9 with frozen features and an italic for emphasis (D48).
 
 ## 4. Parallel work and critical path in M0 and M1
 

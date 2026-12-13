@@ -16,16 +16,17 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-md);
   line-height: 1.5;
-  /* Only the shipped faces: no faux bold, and never a slanted face (Maple Mono italic is not
-     used; emphasis is upright text in the accent colour). */
+  /* Only the shipped faces: no faux bold or faux italic. Maple Mono has an italic face; Inter
+     does not. */
   font-synthesis: none;
 }
 
-/* Emphasis is upright, in the accent colour. */
+/* Emphasis is the accent word in the accent colour, italic in Maple Mono text (D48). Inter has no
+   italic face, so with font-synthesis off its emphasis stays upright. */
 em,
 i,
 cite {
-  font-style: normal;
+  font-style: italic;
   color: var(--color-accent-text);
 }
 

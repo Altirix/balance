@@ -1,0 +1,6 @@
+# Maple Mono features that subset.sh freezes into the font files (pyftfeatfreeze), so they are on
+# in every browser without font-feature-settings. One tag per line; text after # is a comment.
+cv01 # plain @, &, $, % and Q in place of the stylised default forms
+cv35 # italic l without the looped tail, which the owner did not like
+ss06 # italic: no connected strokes between letters. These come from ligatures, which the subsets
+     # drop anyway; kept so the set matches the Altirix site and holds if ligatures come back
