@@ -66,6 +66,18 @@ function BudgetBar({ line, currency }: { line: BudgetLine; currency: string }) {
   );
 }
 
+/** The amount error; an empty amount shows none until a save attempt. */
+function budgetAmountError(
+  parsed: ReturnType<typeof parseAmountField>,
+  attempted: boolean,
+  text: string,
+): string | null {
+  const b = t.budget;
+  if (parsed.ok || (!attempted && text === '')) return null;
+  if (parsed.reason === 'precision') return b.errorPrecision;
+  return parsed.reason === 'too-large' ? b.errorTooLarge : b.errorAmount;
+}
+
 /**
  * Monthly budget of the Summaries screen (F15-A4): spend of the chosen month against the group
  * budget and the category budgets, and a form to set, change, or remove one. Budgets are events,
@@ -86,14 +98,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
   const [failed, setFailed] = useState(false);
 
   const parsed = parseAmountField(amountText, currency);
-  const amountError =
-    parsed.ok || (!attempted && amountText === '')
-      ? null
-      : parsed.reason === 'precision'
-        ? b.errorPrecision
-        : parsed.reason === 'too-large'
-          ? b.errorTooLarge
-          : b.errorAmount;
+  const amountError = budgetAmountError(parsed, attempted, amountText);
   const options = allCategoryOptions(state, editing?.scope ?? null);
 
   function open(scope: string, fixed: boolean) {
