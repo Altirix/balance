@@ -90,6 +90,18 @@ function allScanKeys(registry: ScanProviderRegistry): string[] {
   return [...SHARED_KEYS, ...[...registry.values()].flatMap((p) => p.envKeys)];
 }
 
+/** Keys of the other providers that are set and that the chosen provider does not use. */
+function foreignKeysSet(
+  get: (key: string) => string | undefined,
+  provider: ScanProvider,
+  registry: ScanProviderRegistry,
+): string[] {
+  return [...registry.values()]
+    .filter((other) => other !== provider)
+    .flatMap((other) => other.envKeys)
+    .filter((key) => get(key) !== undefined && !provider.envKeys.includes(key));
+}
+
 /**
  * Reads the scan settings. Returns null when the scan is off. Pushes every problem into
  * `issues`. A scan key that the chosen provider does not use is a problem too: it would be ignored
@@ -102,10 +114,8 @@ export function parseScanConfig(
 ): ScanConfig | null {
   const providerRaw = get('SCAN_PROVIDER')?.toLowerCase();
   if (providerRaw === undefined) {
-    for (const key of allScanKeys(registry)) {
-      if (get(key) !== undefined) {
-        issues.push(`${key} is set but SCAN_PROVIDER is not. Set it, or remove the key`);
-      }
+    for (const key of allScanKeys(registry).filter((k) => get(k) !== undefined)) {
+      issues.push(`${key} is set but SCAN_PROVIDER is not. Set it, or remove the key`);
     }
     return null;
   }
@@ -114,13 +124,8 @@ export function parseScanConfig(
     issues.push(`SCAN_PROVIDER must be one of: ${[...registry.keys()].join(', ')}`);
     return null;
   }
-  for (const other of registry.values()) {
-    if (other === provider) continue;
-    for (const key of other.envKeys) {
-      if (get(key) !== undefined && !provider.envKeys.includes(key)) {
-        issues.push(`${key} is set but SCAN_PROVIDER is ${provider.id}. Remove the key`);
-      }
-    }
+  for (const key of foreignKeysSet(get, provider, registry)) {
+    issues.push(`${key} is set but SCAN_PROVIDER is ${provider.id}. Remove the key`);
   }
   const shared = sharedSettings(get, issues);
   if (shared === null) return null;

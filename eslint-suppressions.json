@@ -24,11 +24,6 @@
       "count": 1
     }
   },
-  "apps/api/src/scan/config.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/api/src/scan/image.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
