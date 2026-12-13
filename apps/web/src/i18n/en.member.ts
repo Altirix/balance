@@ -12,6 +12,8 @@ export const member = {
   /** Button text: "Pay Ines €188.01". The words "Pay Ines" start its name. */
   pay: (name: string, amount: string) => `Pay ${name} ${amount}`,
   transfersTitle: 'In the fewest transfers',
+  /** The transfer card (board Person): "You pay Ines €188.01", the amount in bold. */
+  youPay: (name: string) => `You pay ${name}`,
   noTransfers: 'No transfers to make.',
   sharedTitle: (name: string, n: number) => `Shared with ${name} · ${n}`,
   noShared: (name: string) => `No expenses moved money between you and ${name}.`,

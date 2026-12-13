@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ChevronRightIcon } from '../../components/icons';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { memberTones } from '../../group/local';
 import { PageHeader } from '../../components/PageHeader';
 import { useGroupState } from '../../features/expenses/state';
 import { originState } from '../../features/navigation/up';
@@ -54,6 +56,7 @@ export function MemberBalance() {
       currency={currency}
       today={todayOf(state)}
       canPay={canPay}
+      tone={memberTones(state).get(member.memberId) ?? 0}
       nameOf={(id) => state.members[id]?.data.name ?? id}
     />
   );
@@ -72,10 +75,12 @@ interface MemberBodyProps {
   currency: string;
   today: string;
   canPay: boolean;
+  /** Avatar tone: the member's place in join order. */
+  tone: number;
   nameOf: (id: string) => string;
 }
 
-function MemberBody({ member, currency, today, canPay, nameOf }: MemberBodyProps) {
+function MemberBody({ member, currency, today, canPay, tone, nameOf }: MemberBodyProps) {
   const m = t.member;
   const location = useLocation();
   const state = stateText(member);
@@ -84,9 +89,7 @@ function MemberBody({ member, currency, today, canPay, nameOf }: MemberBodyProps
     <section aria-labelledby="screen-title" className="balances member-balance">
       <PageHeader title={member.name} backTo="/group" backLabel={m.back} />
       <div className="member-balance__head" data-direction={member.direction}>
-        <span className="member-balance__avatar" aria-hidden="true">
-          {member.name.slice(0, 1).toUpperCase()}
-        </span>
+        <MemberAvatar name={member.name} index={tone} className="member-balance__avatar" />
         <p className="member-balance__meta">
           {member.since === null ? null : `${m.since(formatShortDate(member.since, today))} · `}
           {state}
@@ -108,17 +111,55 @@ function MemberBody({ member, currency, today, canPay, nameOf }: MemberBodyProps
         </Link>
       ) : null}
 
-      <section aria-labelledby="member-transfers" className="balances__section">
-        <h2 id="member-transfers">{m.transfersTitle}</h2>
-        {member.transfers.length === 0 ? (
-          <p className="field__hint">{m.noTransfers}</p>
-        ) : (
-          <TransferList transfers={member.transfers} currency={currency} nameOf={nameOf} />
-        )}
-      </section>
+      {onlyMine(member) && pay !== null ? (
+        <MyTransferCard member={member} amount={formatAmount(pay.amount, currency)} />
+      ) : (
+        <section aria-labelledby="member-transfers" className="balances__section">
+          <h2 id="member-transfers">{m.transfersTitle}</h2>
+          {member.transfers.length === 0 ? (
+            <p className="field__hint">{m.noTransfers}</p>
+          ) : (
+            <TransferList transfers={member.transfers} currency={currency} nameOf={nameOf} />
+          )}
+        </section>
+      )}
 
       {member.isMe ? null : <SharedSection member={member} currency={currency} today={today} />}
     </section>
+  );
+}
+
+/** True when the only transfer with the member is yours to them (board Person). */
+function onlyMine(member: MemberView): boolean {
+  return member.transfers.length === 1 && member.myTransfer !== null;
+}
+
+/**
+ * Board Person: the one transfer, yours to them, as a card that opens Settle up with it filled
+ * in. Several transfers, or ones that are not yours, keep the list until board PersonSeveral is
+ * approved.
+ */
+function MyTransferCard({ member, amount }: { member: MemberView; amount: string }) {
+  const m = t.member;
+  const pay = member.myTransfer;
+  if (pay === null) return null;
+  const query = new URLSearchParams({ from: pay.from, to: pay.to });
+  return (
+    <Link
+      className="member-transfer"
+      to={`/group/settle?${query.toString()}`}
+      aria-label={m.pay(member.name, amount)}
+    >
+      <span className="member-transfer__text" aria-hidden="true">
+        <span className="member-transfer__title">{m.transfersTitle}</span>
+        <span className="member-transfer__line">
+          {m.youPay(member.name)} <b>{amount}</b>
+        </span>
+      </span>
+      <span className="member-transfer__go" aria-hidden="true">
+        <ChevronRightIcon />
+      </span>
+    </Link>
   );
 }
 
@@ -160,13 +201,12 @@ function SharedSection({ member, currency, today }: SharedSectionProps) {
                   </span>
                 </span>
                 <span className="shared-row__amount">{formatSigned(x.between, currency)}</span>
-                <ChevronRightIcon className="icon row-chevron" />
               </Link>
             </li>
           ))}
         </ul>
       )}
-      <p className="field__hint">{m.note}</p>
+      <p className="member-balance__note">{m.note}</p>
     </section>
   );
 }
