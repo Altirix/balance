@@ -7,7 +7,7 @@ import { resetGroupCreation } from '../src/features/instance';
 import { resetSyncStatus } from '../src/state/sync-status';
 import { resetTrail } from '../src/features/navigation/up';
 import { resetLinks } from '../src/features/account/links';
-import { pendingClaim, pendingPair } from '../src/features/account/pending';
+import { pendingClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
 import { setAccountSession } from '../src/api/client';
 import { signedIn } from '../src/features/account/session';
 
@@ -23,6 +23,7 @@ export async function resetAll(): Promise<void> {
   resetLinks();
   pendingClaim.set(null);
   pendingPair.set(null);
+  pendingApprove.set(null);
   setAccountSession(null);
   signedIn.set(false);
   window.history.replaceState(null, '', '/');

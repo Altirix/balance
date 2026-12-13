@@ -245,6 +245,69 @@ describe('accounts with passkeys (D52)', () => {
     );
   });
 
+  it('adds a device that shows a code, once a signed-in device approves it', async () => {
+    const a = await createAccount();
+    const code = newGroupToken();
+    const secret = newGroupToken();
+    const session = newGroupToken();
+    const label = 'Firefox on Linux';
+    expect((await post('/accounts/device-code', { code, secret, label })).status).toBe(200);
+    // The same code again: the new device makes another one.
+    expect(
+      (await post('/accounts/device-code', { code, secret: newGroupToken(), label })).status,
+    ).toBe(409);
+    // Waits until approved.
+    const waiting = await post('/accounts/device-code/claim', { code, secret, session });
+    expect(waiting.status).toBe(202);
+    // Only a signed-in device approves, and only a code that waits.
+    expect((await post('/accounts/me/device-code/approve', { code })).status).toBe(401);
+    expect(
+      (
+        await post(
+          '/accounts/me/device-code/approve',
+          { code: newGroupToken() },
+          sessionHeader(a.session),
+        )
+      ).status,
+    ).toBe(403);
+    // The approving device sees what the new device calls itself.
+    const peek = await post('/accounts/me/device-code/peek', { code }, sessionHeader(a.session));
+    expect(await peek.json()).toEqual({ label });
+    expect(
+      (await post('/accounts/me/device-code/approve', { code }, sessionHeader(a.session))).status,
+    ).toBe(200);
+    // A wrong secret gets nothing, and does not use the code up.
+    expect(
+      (await post('/accounts/device-code/claim', { code, secret: newGroupToken(), session }))
+        .status,
+    ).toBe(403);
+    const done = await post('/accounts/device-code/claim', { code, secret, session });
+    expect(done.status).toBe(200);
+    expect(AccountResponse.parse(await done.json()).account_id).toBe(a.accountId);
+    expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
+    // One use only.
+    expect((await post('/accounts/device-code/claim', { code, secret, session })).status).toBe(403);
+  });
+
+  it('runs a device code out after 5 minutes', async () => {
+    const a = await createAccount();
+    const code = newGroupToken();
+    const secret = newGroupToken();
+    await post('/accounts/device-code', { code, secret, label: 'Phone' });
+    clock += 301_000;
+    expect(
+      (await post('/accounts/me/device-code/approve', { code }, sessionHeader(a.session))).status,
+    ).toBe(403);
+    expect(
+      (await post('/accounts/device-code/claim', { code, secret, session: newGroupToken() }))
+        .status,
+    ).toBe(403);
+    // An expired code is dropped on the next insert, so the code is free again.
+    expect((await post('/accounts/device-code', { code, secret, label: 'Phone' })).status).toBe(
+      200,
+    );
+  });
+
   it('adds a second passkey, and never removes the last one', async () => {
     const a = await createAccount();
     const opts = await options('/accounts/me/options/passkey', sessionHeader(a.session));

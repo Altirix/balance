@@ -6,7 +6,13 @@ import { formatRecoveryCode } from '@balance/schema';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/schema';
-import { keepClaim, pendingPair } from '../src/features/account/pending';
+import { buildApproveLink } from '../src/features/account/device-code';
+import {
+  buildPairLink,
+  keepClaim,
+  pendingApprove,
+  pendingPair,
+} from '../src/features/account/pending';
 import { keepSession, loadAccountSession, signedIn } from '../src/features/account/session';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
@@ -74,15 +80,16 @@ describe('account screen (D52)', () => {
   it('signs in with a passkey and says so when the prompt is closed', async () => {
     usePasskey.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
     renderAt('/account');
-    await userEvent.click(await screen.findByRole('button', { name: a.signIn.submit }));
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }));
     expect(await screen.findByRole('alert')).toHaveTextContent(a.errors.cancelled);
-    await userEvent.click(screen.getByRole('button', { name: a.signIn.submit }));
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(a.signIn.submit) }));
     expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
   });
 
   it('refuses a wrong recovery code, then signs in with the right one', async () => {
     server.recovery = '0123456789ABCDEFGHJKMNPQR';
     renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.recover.open) }));
     const field = await screen.findByLabelText(a.recover.label);
     await userEvent.type(field, 'not a code');
     await userEvent.click(screen.getByRole('button', { name: a.recover.submit }));
@@ -111,17 +118,81 @@ describe('account screen (D52)', () => {
     await userEvent.click(remove[0] as HTMLElement);
     await waitFor(() => expect(server.passkeys).toHaveLength(1));
 
-    await userEvent.click(screen.getByRole('button', { name: a.device.start }));
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(a.device.show) }));
     expect(await screen.findByRole('img', { name: a.device.qrLabel })).toBeInTheDocument();
     expect(server.pairCode).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: a.back }));
 
     await userEvent.click(screen.getByRole('button', { name: a.recovery.renew }));
     expect(await screen.findByText(formatRecoveryCode(server.recovery ?? ''))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: a.recovery.saved }));
 
     await userEvent.click(await screen.findByRole('button', { name: a.signOut }));
-    expect(await screen.findByRole('button', { name: a.signIn.submit })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }),
+    ).toBeInTheDocument();
     expect(await getDb().meta.get('account_session')).toBeUndefined();
+  });
+
+  it('shows a code on a new device, and signs in once it is approved', async () => {
+    server.approveOnOffer = true;
+    renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.show) }));
+    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(server.deviceCode).toBeNull();
+  });
+
+  it('shows the code and match code while it waits', async () => {
+    renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.show) }));
+    expect(await screen.findByRole('img', { name: a.device.qrLabel })).toBeInTheDocument();
+    expect(await screen.findByText(a.device.matchCode)).toBeInTheDocument();
+    expect(screen.getByText(a.device.waiting)).toBeInTheDocument();
+    expect(server.deviceCode?.approved).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: a.device.scanInstead }));
+    expect(await screen.findByLabelText(a.scan.paste)).toBeInTheDocument();
+  });
+
+  it('signs in on a new device by pasting a pairing link', async () => {
+    server.pairCode = SESSION;
+    renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.scan) }));
+    expect(await screen.findByText(a.scan.noCamera)).toBeInTheDocument();
+    const field = screen.getByLabelText(a.scan.paste);
+    await userEvent.type(field, 'not a link');
+    await userEvent.click(screen.getByRole('button', { name: a.scan.use }));
+    expect(await screen.findByText(a.scan.wrongLink)).toBeInTheDocument();
+    await userEvent.clear(field);
+    await userEvent.type(field, buildPairLink(SESSION, 'https://balance.test'));
+    await userEvent.click(screen.getByRole('button', { name: a.scan.use }));
+    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+  });
+
+  it('approves a new device from its pasted link, after the match code', async () => {
+    await signInHere();
+    server.deviceCode = { code: SESSION, secret: 'x', label: 'Firefox on Linux', approved: false };
+    renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.scan) }));
+    await userEvent.type(
+      await screen.findByLabelText(a.scan.paste),
+      buildApproveLink(SESSION, 'https://balance.test'),
+    );
+    await userEvent.click(screen.getByRole('button', { name: a.scan.use }));
+    expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: a.approve.yes }));
+    expect(await screen.findByRole('status')).toHaveTextContent(a.approve.done('Firefox on Linux'));
+    expect(server.deviceCode.approved).toBe(true);
+  });
+
+  it('opens a scanned approve link, and says so when the code is gone', async () => {
+    await signInHere();
+    pendingApprove.set(SESSION);
+    renderAt('/account');
+    expect(await screen.findByRole('heading', { name: a.approve.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(a.approve.gone);
+    await userEvent.click(screen.getByRole('button', { name: a.approve.no }));
+    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(pendingApprove.get()).toBeNull();
   });
 
   it('deletes the account after a confirm', async () => {
@@ -129,13 +200,17 @@ describe('account screen (D52)', () => {
     renderAt('/account');
     await userEvent.click(await screen.findByRole('button', { name: a.remove.button }));
     await userEvent.click(screen.getByRole('button', { name: a.remove.yes }));
-    expect(await screen.findByRole('button', { name: a.signIn.submit })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }),
+    ).toBeInTheDocument();
   });
 
   it('forgets a session the server no longer knows', async () => {
     await keepSession(SESSION);
     renderAt('/account');
-    expect(await screen.findByRole('button', { name: a.signIn.submit })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }),
+    ).toBeInTheDocument();
     expect(signedIn.get()).toBe(false);
   });
 

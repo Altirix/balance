@@ -28,6 +28,10 @@ export class AccountServer {
   ];
   recovery: string | null = null;
   pairCode: string | null = null;
+  /** The device code a new device offers, and whether a signed-in device approved it. */
+  deviceCode: { code: string; secret: string; label: string; approved: boolean } | null = null;
+  /** Approve a device code as soon as it is offered, as if a signed-in device scanned it. */
+  approveOnOffer = false;
   accounts = true;
   readonly calls: string[] = [];
 
@@ -124,6 +128,16 @@ export class AccountServer {
         if (body.code !== this.pairCode) return this.error('code_incorrect', 403);
         this.pairCode = null;
         return this.signIn(body.session);
+      case '/accounts/device-code':
+        this.deviceCode = {
+          code: String(body.code),
+          secret: String(body.secret),
+          label: String(body.label),
+          approved: this.approveOnOffer,
+        };
+        return this.reply({ expires_in: 300 });
+      case '/accounts/device-code/claim':
+        return this.claimDevice(body);
     }
     if (session === null || !this.sessions.has(session)) {
       return this.error('session_invalid', 401);
@@ -150,6 +164,9 @@ export class AccountServer {
       case '/accounts/me/pair':
         this.pairCode = String(body.code);
         return this.reply({});
+      case '/accounts/me/device-code/peek':
+      case '/accounts/me/device-code/approve':
+        return this.approveDevice(path, body);
       case '/accounts/me/sign-out':
         this.sessions.delete(session);
         return this.reply({});
@@ -164,6 +181,26 @@ export class AccountServer {
       return this.reply(this.account());
     }
     return this.error('not_found', 404);
+  }
+
+  private approveDevice(path: string, body: Record<string, unknown>): Response {
+    const device = this.deviceCode;
+    if (device === null || device.code !== body.code || device.approved) {
+      return this.error('code_incorrect', 403);
+    }
+    if (path.endsWith('/peek')) return this.reply({ label: device.label });
+    device.approved = true;
+    return this.reply({});
+  }
+
+  private claimDevice(body: Record<string, unknown>): Response {
+    const device = this.deviceCode;
+    if (device === null || device.code !== body.code || device.secret !== body.secret) {
+      return this.error('code_incorrect', 403);
+    }
+    if (!device.approved) return this.reply({ status: 'waiting' }, 202);
+    this.deviceCode = null;
+    return this.signIn(body.session);
   }
 
   private memberRoute(

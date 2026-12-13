@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and ten account tables (migration `0011`, D52). The rules for a schema change are in the [developer guide](developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and eleven account tables (migration `0011`, D52). The rules for a schema change are in the [developer guide](developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram
@@ -170,6 +170,7 @@ Accounts (D52). These tables exist for optional accounts. They hold no email, no
 | `account_passkeys` | Create account, add passkey | The public key and credential ID of each passkey, its label, its signature counter, and two dates. At most 20. |
 | `account_sessions` | Sign in, pairing, recovery | The SHA-256 of each device session and its day. At most 20; the oldest goes first. |
 | `account_challenges` | Passkey options, pairing | One-use passkey challenges and pairing code hashes. Each lives 5 minutes. |
+| `account_device_codes` | New device, approve, claim | The SHA-256 of a device code and of its secret, the label of the new device, and the approving account. It lives 5 minutes, and the claim deletes it. |
 | `member_links` | Link, claim, unlink, reset, account delete | Which account owns which member of a group. One member for each account in a group. |
 | `group_admins` | First link, add admin, leave | The admins of a group. Each is a linked member. |
 | `member_claims` | Claim link | The SHA-256 of a one-use claim code for one free member. It lives 7 days. |

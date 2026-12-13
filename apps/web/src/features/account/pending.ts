@@ -9,6 +9,7 @@ import { createStore } from '../../state/create-store';
  * log or Referer sees them, and both leave the address bar before anything renders.
  *
  * - Pairing link `/account#pair=<code>`: a signed-in device offers it for 5 minutes.
+ * - Approve link `/account#approve=<code>`: a new device shows it; a signed-in device opens it.
  * - Claim link: the group link plus `c=<code>&m=<member id>`. An admin makes it for one free member.
  */
 
@@ -30,6 +31,12 @@ export const pendingClaim = createStore<PendingClaim | null>(null);
 
 /** The pending pairing code, for the account screen. */
 export const pendingPair = createStore<string | null>(null);
+
+/**
+ * A device code from a scanned link `/account#approve=<code>`, for a signed-in device to approve.
+ * Kept in memory only: it is good for 5 minutes, and approving needs a tap on this page.
+ */
+export const pendingApprove = createStore<string | null>(null);
 
 type Env = Pick<Window, 'location' | 'history'>;
 
@@ -54,8 +61,14 @@ export function parseClaim(hash: string): PendingClaim | null {
  */
 export async function consumePairCode(env: Env = window, db: BalanceDb = getDb()): Promise<void> {
   const { hash, pathname, search } = env.location;
-  if (!/(^#|&)pair=/.test(hash)) return;
+  const approve = /(^#|&)approve=/.test(hash);
+  if (!approve && !/(^#|&)pair=/.test(hash)) return;
   env.history.replaceState(env.history.state, '', pathname + search);
+  if (approve) {
+    const device = GroupToken.safeParse(params(hash).get('approve'));
+    if (device.success) pendingApprove.set(device.data);
+    return;
+  }
   const code = GroupToken.safeParse(params(hash).get('pair'));
   if (!code.success) return;
   await db.meta.put({ key: PENDING_PAIR_KEY, value: code.data });
@@ -112,4 +125,15 @@ export function buildClaimLink(
 ): string {
   const link = buildGroupLink(input.groupId, input.token, origin);
   return `${link}&${new URLSearchParams({ c: input.code, m: input.memberId }).toString()}`;
+}
+
+/** The pairing code in a pasted or scanned link, or a bare code. Null when there is none. */
+export function parsePairLink(text: string): string | null {
+  const trimmed = text.trim();
+  const bare = GroupToken.safeParse(trimmed);
+  if (bare.success) return bare.data;
+  const at = trimmed.indexOf('#');
+  if (at < 0) return null;
+  const code = GroupToken.safeParse(params(trimmed.slice(at)).get('pair'));
+  return code.success ? code.data : null;
 }

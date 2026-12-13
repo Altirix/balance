@@ -1,7 +1,8 @@
 -- Optional accounts with passkeys (D52). Accounts hold no email, name or password. Sessions,
 -- pairing codes, claim codes and the recovery code are stored as SHA-256 hashes. A member linked
 -- to an account is locked: only a session of that account may change it or write as it. Admins
--- hand out claim links; a member reset unlinks a member after votes or a wait.
+-- hand out claim links; a member reset unlinks a member after votes or a wait. A device code lets a
+-- signed-in device approve a new one.
 CREATE TABLE "account_challenges" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"kind" text NOT NULL,
@@ -10,6 +11,17 @@ CREATE TABLE "account_challenges" (
 	"expires_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "account_challenges_kind" CHECK ("account_challenges"."kind" in ('register', 'sign_in', 'add_passkey', 'pair')),
 	CONSTRAINT "account_challenges_secret_len" CHECK (length("account_challenges"."secret") between 1 and 128)
+);
+--> statement-breakpoint
+CREATE TABLE "account_device_codes" (
+	"code_hash" "bytea" PRIMARY KEY NOT NULL,
+	"secret_hash" "bytea" NOT NULL,
+	"label" text NOT NULL,
+	"account_id" uuid,
+	"expires_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "account_device_codes_code_hash_len" CHECK (octet_length("account_device_codes"."code_hash") = 32),
+	CONSTRAINT "account_device_codes_secret_hash_len" CHECK (octet_length("account_device_codes"."secret_hash") = 32),
+	CONSTRAINT "account_device_codes_label_len" CHECK (length("account_device_codes"."label") between 1 and 40)
 );
 --> statement-breakpoint
 CREATE TABLE "account_passkeys" (
@@ -97,6 +109,7 @@ CREATE TABLE "member_resets" (
 );
 --> statement-breakpoint
 ALTER TABLE "account_challenges" ADD CONSTRAINT "account_challenges_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "account_device_codes" ADD CONSTRAINT "account_device_codes_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account_passkeys" ADD CONSTRAINT "account_passkeys_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account_sessions" ADD CONSTRAINT "account_sessions_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "group_admins" ADD CONSTRAINT "group_admins_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -108,6 +121,7 @@ ALTER TABLE "member_reset_votes" ADD CONSTRAINT "member_reset_votes_reset_fk" FO
 ALTER TABLE "member_resets" ADD CONSTRAINT "member_resets_group_id_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "account_challenges_expires_at_idx" ON "account_challenges" USING btree ("expires_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "account_challenges_pair_secret_key" ON "account_challenges" USING btree ("secret") WHERE "account_challenges"."kind" = 'pair';--> statement-breakpoint
+CREATE INDEX "account_device_codes_expires_at_idx" ON "account_device_codes" USING btree ("expires_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "account_passkeys_credential_id_key" ON "account_passkeys" USING btree ("credential_id");--> statement-breakpoint
 CREATE INDEX "account_passkeys_account_id_idx" ON "account_passkeys" USING btree ("account_id");--> statement-breakpoint
 CREATE INDEX "account_sessions_account_id_id_idx" ON "account_sessions" USING btree ("account_id","id");--> statement-breakpoint

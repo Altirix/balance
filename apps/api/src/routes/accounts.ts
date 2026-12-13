@@ -11,9 +11,13 @@ import {
 } from '@simplewebauthn/server';
 import {
   AddPasskeyRequest,
+  ApproveDeviceCodeRequest,
+  ClaimDeviceCodeRequest,
   ClaimPairRequest,
   CODE_INCORRECT_CODE,
   CreateAccountRequest,
+  DEVICE_CODE_WAITING,
+  type DeviceCodeInfo,
   LAST_PASSKEY_CODE,
   NewRecoveryCodeRequest,
   PAIR_CODE_TTL_SECONDS,
@@ -22,6 +26,7 @@ import {
   PasskeyLabel,
   RecoverAccountRequest,
   SignInRequest,
+  StartDeviceCodeRequest,
   StartPairRequest,
   TOKEN_IN_USE_CODE,
   type AccountResponse,
@@ -52,6 +57,13 @@ import {
   type StoredPasskey,
 } from '../db/accounts';
 import type { Database } from '../db/client';
+import {
+  approveDeviceCode,
+  claimDeviceCode,
+  DeviceCodeInUseError,
+  peekDeviceCode,
+  putDeviceCode,
+} from '../db/device-codes';
 import { logSecurity, settleAdmins } from '../db/group-admins';
 import { utcDate } from '../db/group-security';
 import { dropReset } from '../db/member-resets';
@@ -494,6 +506,87 @@ function signedInAccountRoutes(
 }
 
 /**
+ * Device code routes (D52): the other way to add a device. The new device offers a code and its
+ * secret's hash, a signed-in device approves the code, and the new device collects a session with
+ * the secret. The code is only a name; the secret never leaves the new device before the claim.
+ */
+function deviceCodeRoutes(
+  db: Database,
+  limits: Pick<RateLimits, 'account' | 'devicePoll' | 'chargeAuthFailure'>,
+  kit: Kit,
+): Hono<AccountAuthEnv> {
+  const routes = new Hono<AccountAuthEnv>();
+  const { now, today, expiry, account } = kit;
+
+  routes.post('/accounts/device-code', limits.account, async (c) => {
+    const body = await readBody(c, StartDeviceCodeRequest);
+    if (!body.ok) return body.response;
+    try {
+      await putDeviceCode(db, {
+        codeHash: hashGroupToken(body.data.code),
+        secretHash: hashGroupToken(body.data.secret),
+        label: body.data.label,
+        expiresAt: expiry(PAIR_CODE_TTL_SECONDS),
+        now: now(),
+      });
+    } catch (err) {
+      if (err instanceof DeviceCodeInUseError) return secretInUse(c);
+      throw err;
+    }
+    return c.json({ expires_in: PAIR_CODE_TTL_SECONDS });
+  });
+
+  routes.post('/accounts/device-code/claim', limits.devicePoll, async (c) => {
+    const body = await readBody(c, ClaimDeviceCodeRequest);
+    if (!body.ok) return body.response;
+    const found = await claimDeviceCode(db, {
+      codeHash: hashGroupToken(body.data.code),
+      secretHash: hashGroupToken(body.data.secret),
+      sessionHash: hashGroupToken(body.data.session),
+      date: today(),
+      now: now(),
+    });
+    if (found.kind === 'waiting') return c.json({ status: DEVICE_CODE_WAITING }, 202);
+    if (found.kind === 'signed_in') return account(c, found.accountId);
+    if (found.kind === 'wrong') limits.chargeAuthFailure(c);
+    return codeIncorrect(c);
+  });
+
+  const signedIn = accountAuth(db, limits);
+
+  routes.post('/accounts/me/device-code/peek', signedIn, async (c) => {
+    const body = await readBody(c, ApproveDeviceCodeRequest);
+    if (!body.ok) return body.response;
+    const label = await peekDeviceCode(db, {
+      codeHash: hashGroupToken(body.data.code),
+      now: now(),
+    });
+    if (label === null) {
+      limits.chargeAuthFailure(c);
+      return codeIncorrect(c);
+    }
+    return c.json({ label } satisfies DeviceCodeInfo);
+  });
+
+  routes.post('/accounts/me/device-code/approve', signedIn, async (c) => {
+    const body = await readBody(c, ApproveDeviceCodeRequest);
+    if (!body.ok) return body.response;
+    const approved = await approveDeviceCode(db, {
+      codeHash: hashGroupToken(body.data.code),
+      accountId: c.get('accountId'),
+      now: now(),
+    });
+    if (!approved) {
+      limits.chargeAuthFailure(c);
+      return codeIncorrect(c);
+    }
+    return c.json({});
+  });
+
+  return routes;
+}
+
+/**
  * Account routes (D52) under the API prefix. Mounted only when `PASSKEY_ORIGIN` is set. No route
  * puts a session, code, or key in a response, an error, or a log.
  *
@@ -511,12 +604,16 @@ function signedInAccountRoutes(
  * | `POST /accounts/me/passkeys/:passkeyId/remove` | session | removes a passkey, never the last |
  * | `POST /accounts/me/recovery` | session | replaces the recovery code |
  * | `POST /accounts/me/pair` | session | offers a pairing code for 5 minutes |
+ * | `POST /accounts/device-code` | IP budget | a new device offers a device code for 5 minutes |
+ * | `POST /accounts/device-code/claim` | poll budget | the new device collects its session once approved (202 while it waits) |
+ * | `POST /accounts/me/device-code/peek` | session | the label of a waiting device code |
+ * | `POST /accounts/me/device-code/approve` | session | approves a device code for this account |
  * | `POST /accounts/me/sign-out` | session | ends this session |
  * | `POST /accounts/me/delete` | session | deletes the account; its members are unlinked |
  */
 export function accountRoutes(
   db: Database,
-  limits: Pick<RateLimits, 'account' | 'chargeAuthFailure'>,
+  limits: Pick<RateLimits, 'account' | 'devicePoll' | 'chargeAuthFailure'>,
   options: AccountRoutesOptions,
 ): Hono {
   const kit = accountKit(db, options);
@@ -524,5 +621,6 @@ export function accountRoutes(
   routes.route('/', publicAccountRoutes(db, limits, kit));
   routes.route('/', codeAccountRoutes(db, limits, kit));
   routes.route('/', signedInAccountRoutes(db, limits, kit));
+  routes.route('/', deviceCodeRoutes(db, limits, kit));
   return routes;
 }

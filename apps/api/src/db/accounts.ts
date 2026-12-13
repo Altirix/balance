@@ -135,7 +135,7 @@ async function insertPasskey(
  * Stores a session for an account. Sessions are keyed by their hash, so a request only adds its
  * own. At the cap the oldest sessions of the account go.
  */
-async function putSession(
+export async function putSession(
   tx: Transaction,
   accountId: string,
   sessionHash: Uint8Array,

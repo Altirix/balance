@@ -336,6 +336,8 @@ export interface RateLimits {
   rates: MiddlewareHandler;
   /** Account requests with no session yet (D52): `accountPerIp`. */
   account: MiddlewareHandler;
+  /** A new device that asks whether its code was approved (D52): `devicePollPerIp`. */
+  devicePoll: MiddlewareHandler;
   /**
    * Group delete budgets: buckets of their own (`groupDeletePerIp`,
    * `groupDeletePerGroup`), never the push buckets. Mount after `groupAuth`.
@@ -368,6 +370,7 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const checkIp = make(limits.pinCheckPerIp, true);
   const ratesIp = make(limits.ratesPerIp);
   const accountIp = make(limits.accountPerIp);
+  const devicePollIp = make(limits.devicePollPerIp);
   const uploadGroup = make(limits.uploadPerGroup);
   const uploadIp = make(limits.uploadPerIp);
   const deleteGroup = make(limits.groupDeletePerGroup);
@@ -495,5 +498,6 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     groupDelete: both(deleteGroup, deleteIp),
     rates: perIp(ratesIp),
     account: perIp(accountIp),
+    devicePoll: perIp(devicePollIp),
   };
 }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
-import { LinkPill } from '../../components/LinkPill';
 import {
   accountProblem,
   addPasskey,
@@ -9,23 +8,23 @@ import {
   removePasskey,
   renewRecovery,
   signOut,
-  startPair,
   type AccountProblem,
 } from '../../features/account/flows';
-import { buildPairLink } from '../../features/account/pending';
 import { t } from '../../i18n';
+import { AccountRow } from './AccountRow';
 import { problemText } from './problem';
-import { QrCode } from './QrCode';
+import type { AccountView } from './views';
 
 interface SignedInProps {
   /** A new recovery code was made: show it once. */
   onCode: (code: string) => void;
+  onView: (view: AccountView) => void;
 }
 
 type Run = (step: () => Promise<void>) => Promise<void>;
 
 /** The account screen of a signed-in device: passkeys, devices, recovery code, sign out. */
-export function SignedIn({ onCode }: SignedInProps) {
+export function SignedIn({ onCode, onView }: SignedInProps) {
   const a = t.account;
   const [account, setAccount] = useState<AccountResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,7 +56,7 @@ export function SignedIn({ onCode }: SignedInProps) {
       {account === null ? null : (
         <Passkeys account={account} busy={busy} run={run} onAccount={setAccount} />
       )}
-      <AddDevice busy={busy} run={run} />
+      <AddDevice busy={busy} onView={onView} />
       <section className="member-card" aria-labelledby="renew-title">
         <h2 id="renew-title">{a.recovery.renewHeading}</h2>
         <p className="field__hint">{a.recovery.renewHint}</p>
@@ -136,35 +135,28 @@ function Passkeys({
   );
 }
 
-/** "Add a device": a one-use pairing link for 5 minutes, as a QR code and as a link. */
-function AddDevice({ busy, run }: { busy: boolean; run: Run }) {
+/** "Add a device" (D52): show a code for the new device, or scan the code it shows. */
+function AddDevice({ busy, onView }: { busy: boolean; onView: (view: AccountView) => void }) {
   const d = t.account.device;
-  const [link, setLink] = useState<string | null>(null);
   return (
-    <section className="member-card" aria-labelledby="device-title">
-      <h2 id="device-title">{d.heading}</h2>
-      <p className="field__hint">{d.hint}</p>
-      {link === null ? null : (
-        <div className="stack account-pair">
-          <QrCode value={link} label={d.qrLabel} />
-          <LinkPill
-            link={link}
-            label={d.heading}
-            copyLabel={d.copy}
-            copied={t.account.copied}
-            copyFailed={t.account.copyFailed}
-          />
-          <p className="field__hint">{d.afterHint}</p>
-        </div>
-      )}
-      <button
-        type="button"
-        className="button button--secondary"
-        disabled={busy}
-        onClick={() => void run(async () => setLink(buildPairLink(await startPair())))}
-      >
-        {d.start}
-      </button>
+    <section aria-labelledby="device-title" className="stack">
+      <h2 id="device-title" className="more__heading">
+        {d.heading}
+      </h2>
+      <ul className="account-rows">
+        <AccountRow
+          label={d.show}
+          hint={d.showHintSignedIn}
+          disabled={busy}
+          onClick={() => onView({ kind: 'show' })}
+        />
+        <AccountRow
+          label={d.scan}
+          hint={d.scanHintSignedIn}
+          disabled={busy}
+          onClick={() => onView({ kind: 'scan' })}
+        />
+      </ul>
     </section>
   );
 }

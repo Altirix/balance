@@ -1,5 +1,5 @@
 {
-  "id": "1d92246a-c03c-4d2c-905b-cabb7f2ec12f",
+  "id": "9e3c2e57-513f-4329-8f2b-b2b3ce2cdc73",
   "prevId": "caed374a-d8d6-4e94-b1c2-99fa04b4a3ce",
   "version": "7",
   "dialect": "postgresql",
@@ -1092,6 +1092,88 @@
         "account_challenges_secret_len": {
           "name": "account_challenges_secret_len",
           "value": "length(\"account_challenges\".\"secret\") between 1 and 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.account_device_codes": {
+      "name": "account_device_codes",
+      "schema": "",
+      "columns": {
+        "code_hash": {
+          "name": "code_hash",
+          "type": "bytea",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "secret_hash": {
+          "name": "secret_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "account_device_codes_expires_at_idx": {
+          "name": "account_device_codes_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_device_codes_account_id_accounts_id_fk": {
+          "name": "account_device_codes_account_id_accounts_id_fk",
+          "tableFrom": "account_device_codes",
+          "tableTo": "accounts",
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "account_device_codes_code_hash_len": {
+          "name": "account_device_codes_code_hash_len",
+          "value": "octet_length(\"account_device_codes\".\"code_hash\") = 32"
+        },
+        "account_device_codes_secret_hash_len": {
+          "name": "account_device_codes_secret_hash_len",
+          "value": "octet_length(\"account_device_codes\".\"secret_hash\") = 32"
+        },
+        "account_device_codes_label_len": {
+          "name": "account_device_codes_label_len",
+          "value": "length(\"account_device_codes\".\"label\") between 1 and 40"
         }
       },
       "isRLSEnabled": false

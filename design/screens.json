@@ -586,5 +586,10 @@
       }
     }
   ],
-  "gaps": []
+  "gaps": [
+    {
+      "route": "/account",
+      "ask": "Export AccountSignedOut (and AccountSignedIn, AccountShowCode, AccountScan, AccountApprove) from the page \"Your account and devices\" once the owner has reviewed them, then pair /account here."
+    }
+  ]
 }

@@ -113,6 +113,29 @@ export const accountChallenges = pgTable(
 );
 
 /**
+ * Device codes (D52): a new device shows one and waits; a signed-in device approves it. Both the
+ * code and the secret the new device keeps are stored as SHA-256. `label` names the new device on
+ * the approving screen. `account_id` is set by the approval. A row is deleted when it is
+ * collected; expired rows go on the next insert.
+ */
+export const accountDeviceCodes = pgTable(
+  'account_device_codes',
+  {
+    codeHash: bytea('code_hash').primaryKey(),
+    secretHash: bytea('secret_hash').notNull(),
+    label: text('label').notNull(),
+    accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('account_device_codes_expires_at_idx').on(t.expiresAt),
+    check('account_device_codes_code_hash_len', sql`octet_length(${t.codeHash}) = 32`),
+    check('account_device_codes_secret_hash_len', sql`octet_length(${t.secretHash}) = 32`),
+    check('account_device_codes_label_len', sql`length(${t.label}) between 1 and 40`),
+  ],
+);
+
+/**
  * Members linked to an account (D52). At most one account for each member, and at most one member
  * for each account in a group. A linked member is locked: only a session of its account may
  * change it or write as it. The row goes with the group, or when the owner unlinks.

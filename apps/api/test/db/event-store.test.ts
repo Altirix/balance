@@ -75,6 +75,7 @@ describe('migrations', () => {
     );
     expect(tables.rows.map((r) => r.table_name)).toEqual([
       'account_challenges',
+      'account_device_codes',
       'account_passkeys',
       'account_sessions',
       'accounts',

@@ -28,6 +28,9 @@ export function RecoveryCodeView({ code, onDone }: { code: string; onDone: () =>
         >
           {copied ? r.copied : r.copy}
         </button>
+        <button type="button" className="button button--secondary" onClick={() => window.print()}>
+          {r.print}
+        </button>
         <button type="button" className="button" onClick={onDone}>
           {r.saved}
         </button>

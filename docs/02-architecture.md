@@ -384,6 +384,9 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 | POST | `/accounts/options/create`, `/accounts/options/sign-in` | Passkey options with a one-use challenge, 5 minutes (D52). Absent (404) when `PASSKEY_ORIGIN` is unset. | None, `accountPerIp` |
 | POST | `/accounts`, `/accounts/sign-in` | Make an account with its first passkey, or sign in. Body: the passkey answer and a new session made on the device. | None, `accountPerIp` |
 | POST | `/accounts/recover`, `/accounts/pair` | Sign in with the recovery code (it is replaced), or with a pairing code from a signed-in device | None, `accountPerIp` |
+| POST | `/accounts/device-code` | A new device offers a device code and the hash of a secret it keeps, with a label such as "Firefox on Linux". One use, 5 minutes. 409 when the code is in use. | None, `accountPerIp` |
+| POST | `/accounts/device-code/claim` | The new device asks with its code and secret. 202 `waiting` until a signed-in device approves, then the account and its new session. A wrong secret costs an auth failure. | None, `devicePollPerIp` |
+| POST | `/accounts/me/device-code/peek`, `/accounts/me/device-code/approve` | A signed-in device reads the label of a scanned code, then approves it. 403 when the code is unknown, used, or out of date. | Session |
 | GET, POST | `/accounts/me`, `/accounts/me/...` | The account, passkeys, a new recovery code, a pairing code, sign out, delete | Session. A wrong session costs an auth failure. |
 | POST | `/groups/{id}/members/{memberId}/{action}` | `link`, `unlink`, `claim-link`, `admin`, `admin/leave`, `reset`, `reset/vote`, `reset/cancel` (D52). Answers the links of the group. | Token, grant, session for most, push budget |
 | GET | `/groups/{id}/security-log` | The newest 100 entries of the account activity of the group (D52) | Token, grant, pull budget |
@@ -1078,6 +1081,8 @@ The token sits in the URL fragment: `https://host/g#t=<token>&g=<groupId>`.
 | Account session (D52) | Device, 128 bits | `meta.account_session` | SHA-256 in `account_sessions` | `X-Account-Session` |
 | Recovery code (D52) | Device, 125 bits | Shown once, never stored | SHA-256 in `accounts.recovery_hash` | JSON body of create and recover |
 | Pairing code, claim code (D52) | Device, 128 bits | In a link fragment until used | SHA-256, 5 minutes or 7 days, one use | JSON body |
+| Device code (D52) | New device, 128 bits | Shown as a QR code and a link fragment | SHA-256 in `account_device_codes`, 5 minutes, one use | JSON body |
+| Device secret (D52) | New device, 128 bits | Memory of the new device only | SHA-256 in `account_device_codes` | JSON body of claim only |
 
 | Event | Effect |
 |---|---|

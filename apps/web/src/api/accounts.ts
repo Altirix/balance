@@ -1,5 +1,7 @@
 import {
   AccountResponse,
+  DEVICE_CODE_WAITING,
+  DeviceCodeInfo,
   MemberLinksResponse,
   PasskeyOptionsResponse,
   SecurityLogResponse,
@@ -74,6 +76,29 @@ export const recoverCall = (input: { code: string; next: string; session: string
 /** Signs this device in with a pairing code from a signed-in device. */
 export const claimPairCall = (input: { code: string; session: string }) =>
   call('/accounts/pair', account, { body: input });
+
+/** A new device offers its device code for 5 minutes. `secret` stays on this device. */
+export const startDeviceCodeCall = (input: { code: string; secret: string; label: string }) =>
+  call('/accounts/device-code', anyObject, { body: input });
+
+/** Asks whether the code was approved: the account once it was, else `waiting`. */
+export const claimDeviceCodeCall = (input: { code: string; secret: string; session: string }) =>
+  call<AccountResponse | typeof DEVICE_CODE_WAITING>(
+    '/accounts/device-code/claim',
+    (json) =>
+      anyObject(json)?.status === DEVICE_CODE_WAITING ? DEVICE_CODE_WAITING : account(json),
+    { body: input },
+  );
+
+/** What a waiting device code's device calls itself. */
+export const peekDeviceCodeCall = (code: string) =>
+  call('/accounts/me/device-code/peek', (json) => DeviceCodeInfo.safeParse(json).data ?? null, {
+    body: { code },
+  });
+
+/** Signs the device of a device code in to this account. */
+export const approveDeviceCodeCall = (code: string) =>
+  call('/accounts/me/device-code/approve', anyObject, { body: { code } });
 
 /** The account of this device's session. */
 export const meCall = () => call('/accounts/me', account, { method: 'GET' });

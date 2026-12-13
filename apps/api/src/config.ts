@@ -471,6 +471,11 @@ const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
  * daily use.
  */
 const DEFAULT_ACCOUNT_PER_IP = { max: 30, windowSeconds: 900 } as const;
+/**
+ * Default of `rate.devicePollPerIp`: a new device that shows a code asks every few seconds whether
+ * a signed-in device approved it (D52). A code lives 5 minutes, so one code needs about 100.
+ */
+const DEFAULT_DEVICE_POLL_PER_IP = { max: 240, windowSeconds: 600 } as const;
 /** Default of `quota.maxPinGrantsPerGroup`: devices that hold a PIN grant in one group. */
 const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
@@ -745,6 +750,7 @@ const LimitsSchema = z.strictObject({
     uploadPerIp: Budget.default({ ...DEFAULT_UPLOAD_PER_IP }),
     ratesPerIp: Budget.default({ ...DEFAULT_RATES_PER_IP }),
     accountPerIp: Budget.default({ ...DEFAULT_ACCOUNT_PER_IP }),
+    devicePollPerIp: Budget.default({ ...DEFAULT_DEVICE_POLL_PER_IP }),
     groupDeletePerGroup: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_GROUP }),
     groupDeletePerIp: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_IP }),
     batchCommitEventsPerGroup: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP }),
@@ -817,6 +823,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     uploadPerIp: { ...DEFAULT_UPLOAD_PER_IP },
     ratesPerIp: { ...DEFAULT_RATES_PER_IP },
     accountPerIp: { ...DEFAULT_ACCOUNT_PER_IP },
+    devicePollPerIp: { ...DEFAULT_DEVICE_POLL_PER_IP },
     groupDeletePerGroup: { ...DEFAULT_GROUP_DELETE_PER_GROUP },
     groupDeletePerIp: { ...DEFAULT_GROUP_DELETE_PER_IP },
     batchCommitEventsPerGroup: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP },

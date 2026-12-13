@@ -57,13 +57,18 @@ export const RecoveryCode = z
 /** Recovery code type. */
 export type RecoveryCode = z.infer<typeof RecoveryCode>;
 
+/** Typed symbols in canonical form: no spaces or dashes, upper case, O as 0, I and L as 1. */
+function canonicalSymbols(typed: string): string {
+  return typed.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
 /**
  * Turns a recovery code as a person typed it into its canonical form: spaces and dashes go,
  * letters go upper case, and the look-alikes O, I and L read as 0, 1 and 1. Returns null when the
  * result is not a recovery code.
  */
 export function normalizeRecoveryCode(typed: string): string | null {
-  const code = typed.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  const code = canonicalSymbols(typed);
   return RecoveryCode.safeParse(code).success ? code : null;
 }
 
@@ -168,6 +173,54 @@ export const StartPairRequest = z.strictObject({
 });
 /** Start pair request type. */
 export type StartPairRequest = z.infer<typeof StartPairRequest>;
+
+/**
+ * Device code (D52), the other way to add a device: the new device shows it in a QR code and a
+ * link, and a signed-in device scans the code or pastes the link, then approves. Same format as a
+ * group token: 128 random bits, one use, `PAIR_CODE_TTL_SECONDS`. The new device also keeps a
+ * `DeviceSecret` that never leaves it until it collects its session, so a code seen over a
+ * shoulder signs nobody in.
+ */
+export const DeviceCode = GroupToken;
+/** The secret of a device code, made on the new device. Stored as its SHA-256. */
+export const DeviceSecret = GroupToken;
+/**
+ * Symbols of the match code: both screens show it, made from the device code, so a person can
+ * check by eye that they approve the device in their hand. Never a credential.
+ */
+export const DEVICE_MATCH_CODE_LENGTH = 4;
+
+/** Body of `POST /v1/accounts/device-code`: a new device offers its code for 5 minutes. */
+export const StartDeviceCodeRequest = z.strictObject({
+  code: DeviceCode,
+  secret: DeviceSecret,
+  /** What the approving device shows, such as "Firefox on Linux". Made from the user agent. */
+  label: PasskeyLabel,
+});
+/** Start device code request type. */
+export type StartDeviceCodeRequest = z.infer<typeof StartDeviceCodeRequest>;
+
+/** Body of `POST /v1/accounts/device-code/claim`: the new device asks for its session. */
+export const ClaimDeviceCodeRequest = z.strictObject({
+  code: DeviceCode,
+  secret: DeviceSecret,
+  session: AccountSession,
+});
+/** Claim device code request type. */
+export type ClaimDeviceCodeRequest = z.infer<typeof ClaimDeviceCodeRequest>;
+
+/** Body of `.../device-code/peek` and `.../device-code/approve`: the code from the QR or link. */
+export const ApproveDeviceCodeRequest = z.strictObject({ code: DeviceCode });
+/** Approve device code request type. */
+export type ApproveDeviceCodeRequest = z.infer<typeof ApproveDeviceCodeRequest>;
+
+/** Answer of `POST /v1/accounts/me/device-code/peek`: what the code's device calls itself. */
+export const DeviceCodeInfo = z.strictObject({ label: PasskeyLabel });
+/** Device code info type. */
+export type DeviceCodeInfo = z.infer<typeof DeviceCodeInfo>;
+
+/** Answer of a claim while no device has approved the code yet (202). */
+export const DEVICE_CODE_WAITING = 'waiting';
 
 /** Body of `POST /v1/accounts/pair`: a new device uses a pairing code to sign in. */
 export const ClaimPairRequest = z.strictObject({

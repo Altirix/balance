@@ -1029,13 +1029,14 @@ A person can make an account to lock their member (D52). It has no email and no 
 | Setting | Where | Default | Meaning |
 |---|---|---|---|
 | `PASSKEY_ORIGIN` | `config/api.env` | unset (off) | The address people open Balance on, for example `https://balance.example.org`. It must use `https`, except `http://localhost` for tests. No path. Read at start. |
-| `accountPerIp` | `config/limits.json` | 30 in 15 minutes | Account requests with no session yet, for each client IP: passkey options, create, sign in, recovery, and pairing. |
+| `accountPerIp` | `config/limits.json` | 30 in 15 minutes | Account requests with no session yet, for each client IP: passkey options, create, sign in, recovery, pairing, and a new device code. |
+| `devicePollPerIp` | `config/limits.json` | 240 in 10 minutes | Checks of a new device that waits for approval, for each client IP. It asks every 3 seconds for at most 5 minutes. |
 
 Choose the address with care. A passkey works only on the address it was made on. If you move Balance to a new address, every person must sign in again with their recovery code.
 
 | Topic | Detail |
 |---|---|
-| What is stored | Passkey public keys, labels, and dates. The SHA-256 of each session, pairing code, claim code, and recovery code. No secret in clear. |
+| What is stored | Passkey public keys, labels, and dates. The SHA-256 of each session, pairing code, device code and its secret, claim code, and recovery code. No secret in clear. |
 | Worker | The worker finishes due resets. It clears the payment details of the member and unlinks it. Run the worker when accounts are on. |
 | Group delete | The purge removes the links, admins, claims, resets, and log of the group. Accounts stay. |
 | A person lost every passkey and the recovery code | Another linked member starts a reset in the app. With too few linked members, it ends after 7 days by itself. |
