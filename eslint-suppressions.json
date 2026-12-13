@@ -545,17 +545,11 @@
   "apps/web/src/screens/recurring/BillActions.tsx": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "apps/web/src/screens/recurring/RecurringEditor.tsx": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "apps/web/src/screens/scan/CameraView.tsx": {

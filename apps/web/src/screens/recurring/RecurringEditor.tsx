@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { RecurringRecord } from '@balance/core';
+import type { PresetRecord, RecurringRecord } from '@balance/core';
 import {
-  MAX_RECURRING_CATCH_UP,
   MAX_TITLE_LENGTH,
   MAX_YEAR,
   MIN_YEAR,
@@ -13,16 +12,15 @@ import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';
-import { formatAmount } from '../../features/currency/format';
 import {
   defaultParticipantIds,
-  initialOf,
   memberName,
   selectableMembers,
+  type MemberOption,
 } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import type { SplitDraft } from '../../features/expenses/split-draft';
-import { livePresets, presetRows } from '../../features/presets';
+import { livePresets } from '../../features/presets';
 import {
   RecurringInvalidError,
   createRecurring,
@@ -33,16 +31,18 @@ import {
   pastRuns,
   previewDates,
   updateRecurring,
+  type PastRuns,
   type RecurringDraft,
+  type RecurringEvaluation,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { amountMessage, splitProblem, titleMessage } from '../expenses/messages';
-import { Avatar, MoneyField, Notice, Switch } from '../expenses/fields';
+import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { SplitEditor } from '../expenses/SplitEditor';
 import { BillActions } from './BillActions';
 import { recurrenceIssueMessage } from './messages';
+import { HintedField, recurringErrors, RunPreview, SplitCard } from './RecurringParts';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
@@ -138,47 +138,12 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
   // Past runs and the next dates come from core, from the draft as it is now.
   const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
-  const notice = useMemo(() => {
-    const payload = evaluation.payload;
-    if (payload === null) return { past: null, dates: [] as string[] };
-    const status = bill
-      ? { paused: bill.paused, resumeFrom: bill.resumeFrom }
-      : { paused: false, resumeFrom: null };
-    return {
-      past: pastRuns(payload, status, lastPosted, today),
-      dates: previewDates(payload, lastPosted, today),
-    };
-  }, [evaluation.payload, bill, lastPosted, today]);
+  const notice = useMemo(
+    () => runNotice(evaluation.payload, bill, lastPosted, today),
+    [evaluation.payload, bill, lastPosted, today],
+  );
 
-  const amountError =
-    evaluation.amountError &&
-    (attempted || draft.amount.trim() !== '') &&
-    (attempted || evaluation.amountError.error !== 'empty')
-      ? amountMessage(evaluation.amountError.error, evaluation.amountError.digits, currency)
-      : null;
-  const titleError =
-    attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null;
-  const anchorError = evaluation.anchorError ? f.errors.date : null;
-  const dayError = evaluation.dayError !== null ? f.errors.day : null;
-  const endError =
-    evaluation.endError === 'before'
-      ? f.errors.endBefore
-      : evaluation.endError === 'invalid'
-        ? f.errors.endInvalid
-        : null;
-  const payerError = attempted && evaluation.payerError ? f.errors.payer : null;
-  const splitError =
-    draft.presetId !== null
-      ? evaluation.presetError
-        ? f.errors.preset
-        : null
-      : evaluation.total === null
-        ? attempted
-          ? f.errors.needAmount
-          : null
-        : splitProblem(evaluation.split, currency);
-  const ruleError =
-    evaluation.ruleError !== null ? recurrenceIssueMessage(evaluation.ruleError) : null;
+  const errors = recurringErrors(draft, evaluation, attempted);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -186,37 +151,20 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
     setFailed(null);
     const payload = evaluation.payload;
     if (!evaluation.valid || payload === null) {
-      const first = evaluation.amountError
-        ? IDS.amount
-        : evaluation.titleError
-          ? IDS.title
-          : evaluation.anchorError
-            ? IDS.anchor
-            : evaluation.dayError
-              ? IDS.day
-              : evaluation.endError
-                ? IDS.end
-                : evaluation.payerError
-                  ? IDS.payer
-                  : IDS.split;
+      const first = firstProblemId(evaluation);
       document.getElementById(first)?.focus();
       return;
     }
     setBusy(true);
     const who = { groupId: ctx.groupId, memberId: ctx.memberId };
     try {
-      if (bill) await updateRecurring(who, bill.id, baseVersion.current, payload);
-      else await createRecurring(who, payload);
+      await storeBill(who, bill, baseVersion.current, payload);
       void navigate('/more/recurring', {
         replace: true,
         state: { notice: t.recurring.saved(payload.title) },
       });
     } catch (error) {
-      setFailed(
-        error instanceof RecurringInvalidError
-          ? recurrenceIssueMessage(error.code)
-          : t.recurring.errorFailed,
-      );
+      setFailed(failureMessage(error));
       setBusy(false);
     }
   }
@@ -224,29 +172,15 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   const methods = draft.proRata ? PRO_RATA_METHODS : ALL_METHODS;
 
   if (view === 'split') {
-    // Pro-rata has no Exact tab, so a draft on Exact opens on Equal.
-    const initial: SplitDraft = methods.includes(draft.split.method)
-      ? draft.split
-      : { ...draft.split, method: 'equal' };
-    const wanted = new Set([...payers.map((m) => m.id)]);
-    const members = [
-      ...payers,
-      ...draft.split.included
-        .filter((id) => !wanted.has(id) && state.members[id] !== undefined)
-        .map((id) => ({ id, name: memberName(state, id) })),
-    ];
     return (
-      <SplitEditor
-        initial={initial}
+      <SplitView
+        state={state}
+        draft={draft}
         total={evaluation.total}
-        refund={false}
-        currency={currency}
-        groupMemberIds={groupMemberIds}
-        members={members}
-        dateLabel={formatShortDate(draft.anchor, today)}
-        payerName={memberName(state, draft.payerId)}
         methods={methods}
-        membersHeading={f.splitMembersHeading}
+        payers={payers}
+        groupMemberIds={groupMemberIds}
+        today={today}
         onApply={(split) => {
           patch({ split });
           setView('form');
@@ -255,10 +189,6 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
       />
     );
   }
-
-  const methodLabel = t.expenses.methods[draft.split.method];
-  const shares = draft.presetId === null ? evaluation.split.shares : null;
-  const includedNames = draft.split.included.map((id) => memberName(state, id)).join(', ');
 
   return (
     <section aria-labelledby="screen-title" className="stack recurring-form">
@@ -280,7 +210,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
               hintWhen="focus"
               value={draft.amount}
               onChange={(amount) => patch({ amount })}
-              error={amountError}
+              error={errors.amount}
             />
           </div>
           <div className="amount-row__currency">
@@ -298,52 +228,18 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           </p>
         ) : null}
 
-        <div className="field">
-          <label className="field__label" htmlFor={IDS.title}>
-            {f.description}
-          </label>
-          <input
-            id={IDS.title}
-            className="input"
-            value={draft.title}
-            maxLength={MAX_TITLE_LENGTH}
-            autoComplete="off"
-            onChange={(e) => patch({ title: e.target.value })}
-            aria-invalid={titleError ? true : undefined}
-            placeholder={f.descriptionHint}
-            aria-describedby={titleError ? `${IDS.title}-error` : undefined}
-          />
-          {titleError ? (
-            <p id={`${IDS.title}-error`} className="field__error">
-              {titleError}
-            </p>
-          ) : null}
-        </div>
+        <TitleField
+          value={draft.title}
+          error={errors.title}
+          onChange={(title) => patch({ title })}
+        />
 
-        <div className="field">
-          <label className="field__label" htmlFor={IDS.payer}>
-            {f.paidBy}
-          </label>
-          <select
-            id={IDS.payer}
-            className="input"
-            value={draft.payerId}
-            onChange={(e) => patch({ payerId: e.target.value })}
-            aria-invalid={payerError ? true : undefined}
-            aria-describedby={payerError ? `${IDS.payer}-error` : undefined}
-          >
-            {payers.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-          {payerError ? (
-            <p id={`${IDS.payer}-error`} className="field__error">
-              {payerError}
-            </p>
-          ) : null}
-        </div>
+        <PayerField
+          payers={payers}
+          value={draft.payerId}
+          error={errors.payer}
+          onChange={(payerId) => patch({ payerId })}
+        />
 
         <CategoryPicker
           legend={f.category}
@@ -361,169 +257,70 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={(frequency) => patch({ frequency })}
         />
 
-        <div className="field">
-          <label className="field__label" htmlFor={IDS.anchor}>
-            {f.anchor}
-          </label>
-          <input
-            id={IDS.anchor}
-            className="input"
-            type="date"
-            min={MIN_DATE}
-            max={MAX_DATE}
-            value={draft.anchor}
-            onChange={(e) => patch({ anchor: e.target.value })}
-            aria-invalid={anchorError ? true : undefined}
-            aria-describedby={`${IDS.anchor}-hint${anchorError ? ` ${IDS.anchor}-error` : ''}`}
-          />
-          <p id={`${IDS.anchor}-hint`} className="field__hint">
-            {f.anchorHint}
-          </p>
-          {anchorError ? (
-            <p id={`${IDS.anchor}-error`} className="field__error">
-              {anchorError}
-            </p>
-          ) : null}
-        </div>
+        <HintedField id={IDS.anchor} label={f.anchor} hint={f.anchorHint} error={errors.anchor}>
+          {(aria) => (
+            <input
+              id={IDS.anchor}
+              className="input"
+              type="date"
+              min={MIN_DATE}
+              max={MAX_DATE}
+              value={draft.anchor}
+              onChange={(e) => patch({ anchor: e.target.value })}
+              {...aria}
+            />
+          )}
+        </HintedField>
 
         {draft.frequency !== 'weekly' ? (
-          <div className="field">
-            <label className="field__label" htmlFor={IDS.day}>
-              {f.dayOfMonth}
-            </label>
+          <HintedField id={IDS.day} label={f.dayOfMonth} hint={f.dayOfMonthHint} error={errors.day}>
+            {(aria) => (
+              <input
+                id={IDS.day}
+                className="input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={draft.dayOfMonth}
+                onChange={(e) =>
+                  patch({ dayOfMonth: e.target.value.replace(/\D/g, '').slice(0, 2) })
+                }
+                {...aria}
+              />
+            )}
+          </HintedField>
+        ) : null}
+
+        <HintedField id={IDS.end} label={f.endDate} hint={f.endDateHint} error={errors.end}>
+          {(aria) => (
             <input
-              id={IDS.day}
+              id={IDS.end}
               className="input"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              value={draft.dayOfMonth}
-              onChange={(e) => patch({ dayOfMonth: e.target.value.replace(/\D/g, '').slice(0, 2) })}
-              aria-invalid={dayError ? true : undefined}
-              aria-describedby={`${IDS.day}-hint${dayError ? ` ${IDS.day}-error` : ''}`}
+              type="date"
+              min={MIN_DATE}
+              max={MAX_DATE}
+              value={draft.endDate}
+              onChange={(e) => patch({ endDate: e.target.value })}
+              {...aria}
             />
-            <p id={`${IDS.day}-hint`} className="field__hint">
-              {f.dayOfMonthHint}
-            </p>
-            {dayError ? (
-              <p id={`${IDS.day}-error`} className="field__error">
-                {dayError}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="field">
-          <label className="field__label" htmlFor={IDS.end}>
-            {f.endDate}
-          </label>
-          <input
-            id={IDS.end}
-            className="input"
-            type="date"
-            min={MIN_DATE}
-            max={MAX_DATE}
-            value={draft.endDate}
-            onChange={(e) => patch({ endDate: e.target.value })}
-            aria-invalid={endError ? true : undefined}
-            aria-describedby={`${IDS.end}-hint${endError ? ` ${IDS.end}-error` : ''}`}
-          />
-          <p id={`${IDS.end}-hint`} className="field__hint">
-            {f.endDateHint}
-          </p>
-          {endError ? (
-            <p id={`${IDS.end}-error`} className="field__error">
-              {endError}
-            </p>
-          ) : null}
-        </div>
-
-        {presets.length > 0 ? (
-          <div className="field">
-            <label className="field__label" htmlFor={IDS.preset}>
-              {f.presetLabel}
-            </label>
-            <select
-              id={IDS.preset}
-              className="input"
-              value={draft.presetId ?? ''}
-              onChange={(e) => patch({ presetId: e.target.value === '' ? null : e.target.value })}
-            >
-              <option value="">{f.presetNone}</option>
-              {presets.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.data.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-
-        <section className="card" aria-labelledby="recurring-split-title">
-          <div className="card__head">
-            <h2 id="recurring-split-title" className="card__title">
-              {draft.presetId !== null
-                ? f.splitSummary(preset?.data.name ?? '')
-                : f.splitSummary(methodLabel)}
-            </h2>
-            {draft.presetId === null ? (
-              <button
-                id={IDS.split}
-                type="button"
-                className="button button--secondary"
-                aria-label={f.splitEditLabel}
-                aria-describedby={splitError ? 'recurring-split-error' : undefined}
-                onClick={() => setView('split')}
-              >
-                {f.splitEdit}
-              </button>
-            ) : null}
-          </div>
-          {draft.presetId !== null && preset !== undefined ? (
-            <>
-              <p className="field__hint">{f.presetNote(preset.data.name)}</p>
-              <ul className="card__rows" aria-label={f.sharesLabel}>
-                {presetRows(preset).map((row) => (
-                  <li key={row.memberId} className="card__row">
-                    <span className="card__who">
-                      <Avatar letter={initialOf(memberName(state, row.memberId))} />
-                      {memberName(state, row.memberId)}
-                    </span>
-                    <span>
-                      {preset.data.split.method === 'percent' ? `${row.value}%` : row.value}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <>
-              <p className="field__hint">
-                {f.splitMembers(includedNames)} {f.splitNote}
-              </p>
-              {shares !== null && evaluation.total !== null ? (
-                <ul className="card__rows" aria-label={f.sharesLabel}>
-                  {shares
-                    .filter((s) => s.amount !== 0)
-                    .map((s) => (
-                      <li key={s.member_id} className="card__row">
-                        <span className="card__who">
-                          <Avatar letter={initialOf(memberName(state, s.member_id))} />
-                          {memberName(state, s.member_id)}
-                        </span>
-                        <span>{formatAmount(s.amount, currency)}</span>
-                      </li>
-                    ))}
-                </ul>
-              ) : null}
-            </>
           )}
-          {splitError ? (
-            <p id="recurring-split-error" className="field__error">
-              {splitError}
-            </p>
-          ) : null}
-        </section>
+        </HintedField>
+
+        <PresetField
+          presets={presets}
+          value={draft.presetId}
+          onChange={(presetId) => patch({ presetId })}
+        />
+
+        <SplitCard
+          state={state}
+          draft={draft}
+          evaluation={evaluation}
+          preset={preset}
+          buttonId={IDS.split}
+          error={errors.split}
+          onEdit={() => setView('split')}
+        />
 
         <Switch
           label={f.proRata}
@@ -532,37 +329,17 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           checked={draft.proRata}
           onChange={(proRata) => patch({ proRata })}
         />
-        {ruleError !== null ? (
+        {errors.rule !== null ? (
           <p role="alert" className="field__error" id="recurring-rule-error">
-            {ruleError}
+            {errors.rule}
           </p>
         ) : null}
 
-        {notice.past !== null && notice.past.count > 0 ? (
-          <Notice role="status" id="recurring-past">
-            {f.past(notice.past.count)}
-            {notice.past.capped ? ` ${f.pastCapped(MAX_RECURRING_CATCH_UP)}` : ''}
-          </Notice>
-        ) : null}
-
-        {evaluation.payload !== null ? (
-          <section className="card" aria-labelledby="recurring-preview-title">
-            <h2 id="recurring-preview-title" className="card__title">
-              {f.previewHeading}
-            </h2>
-            {notice.dates.length === 0 ? (
-              <p className="field__hint">{f.previewNone}</p>
-            ) : (
-              <ul className="card__rows" aria-label={f.previewLabel}>
-                {notice.dates.map((d) => (
-                  <li key={d} className="card__row">
-                    {formatShortDate(d, today)}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ) : null}
+        <RunPreview
+          past={notice.past}
+          dates={evaluation.payload === null ? null : notice.dates}
+          today={today}
+        />
 
         {attempted && !evaluation.valid ? (
           <Notice tone="error" role="alert">
@@ -586,5 +363,213 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
       </form>
       {bill ? <BillActions ctx={ctx} bill={bill} /> : null}
     </section>
+  );
+}
+
+/** The first field with a problem, in the order of the form. */
+function firstProblemId(evaluation: RecurringEvaluation): string {
+  const order: readonly [boolean, string][] = [
+    [evaluation.amountError !== null, IDS.amount],
+    [evaluation.titleError !== null, IDS.title],
+    [evaluation.anchorError, IDS.anchor],
+    [evaluation.dayError !== null, IDS.day],
+    [evaluation.endError !== null, IDS.end],
+    [evaluation.payerError, IDS.payer],
+  ];
+  return order.find(([problem]) => problem)?.[1] ?? IDS.split;
+}
+
+/** Past runs and the next dates come from core, from the draft as it is now. */
+function runNotice(
+  payload: RecurringEvaluation['payload'],
+  bill: RecurringRecord | undefined,
+  lastPosted: string | null,
+  today: string,
+): { past: PastRuns | null; dates: string[] } {
+  if (payload === null) return { past: null, dates: [] };
+  const status = bill
+    ? { paused: bill.paused, resumeFrom: bill.resumeFrom }
+    : { paused: false, resumeFrom: null };
+  return {
+    past: pastRuns(payload, status, lastPosted, today),
+    dates: previewDates(payload, lastPosted, today),
+  };
+}
+
+interface SplitViewProps {
+  state: ExpenseScreenContext['state'];
+  draft: RecurringDraft;
+  total: number | null;
+  methods: readonly SplitMethod[];
+  payers: MemberOption[];
+  groupMemberIds: string[];
+  today: string;
+  onApply: (split: SplitDraft) => void;
+  onCancel: () => void;
+}
+
+/** The split editor of the bill, a second view like in Add expense. */
+function SplitView({
+  state,
+  draft,
+  total,
+  methods,
+  payers,
+  groupMemberIds,
+  today,
+  onApply,
+  onCancel,
+}: SplitViewProps) {
+  // Pro-rata has no Exact tab, so a draft on Exact opens on Equal.
+  const initial: SplitDraft = methods.includes(draft.split.method)
+    ? draft.split
+    : { ...draft.split, method: 'equal' };
+  const wanted = new Set([...payers.map((m) => m.id)]);
+  const members = [
+    ...payers,
+    ...draft.split.included
+      .filter((id) => !wanted.has(id) && state.members[id] !== undefined)
+      .map((id) => ({ id, name: memberName(state, id) })),
+  ];
+  return (
+    <SplitEditor
+      initial={initial}
+      total={total}
+      refund={false}
+      currency={draft.currency}
+      groupMemberIds={groupMemberIds}
+      members={members}
+      dateLabel={formatShortDate(draft.anchor, today)}
+      payerName={memberName(state, draft.payerId)}
+      methods={methods}
+      membersHeading={t.recurring.form.splitMembersHeading}
+      onApply={onApply}
+      onCancel={onCancel}
+    />
+  );
+}
+
+type Who = Parameters<typeof createRecurring>[0];
+type Payload = NonNullable<RecurringEvaluation['payload']>;
+
+/** Creates the bill, or updates it from the version the form opened with. */
+async function storeBill(
+  who: Who,
+  bill: RecurringRecord | undefined,
+  baseVersion: number,
+  payload: Payload,
+): Promise<void> {
+  if (bill) await updateRecurring(who, bill.id, baseVersion, payload);
+  else await createRecurring(who, payload);
+}
+
+function failureMessage(error: unknown): string {
+  return error instanceof RecurringInvalidError
+    ? recurrenceIssueMessage(error.code)
+    : t.recurring.errorFailed;
+}
+
+interface PayerFieldProps {
+  payers: MemberOption[];
+  value: string;
+  error: string | null;
+  onChange: (payerId: string) => void;
+}
+
+function PayerField({ payers, value, error, onChange }: PayerFieldProps) {
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={IDS.payer}>
+        {t.recurring.form.paidBy}
+      </label>
+      <select
+        id={IDS.payer}
+        className="input"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${IDS.payer}-error` : undefined}
+      >
+        {payers.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+      {error ? (
+        <p id={`${IDS.payer}-error`} className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function TitleField({
+  value,
+  error,
+  onChange,
+}: {
+  value: string;
+  error: string | null;
+  onChange: (title: string) => void;
+}) {
+  const f = t.recurring.form;
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={IDS.title}>
+        {f.description}
+      </label>
+      <input
+        id={IDS.title}
+        className="input"
+        value={value}
+        maxLength={MAX_TITLE_LENGTH}
+        autoComplete="off"
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        placeholder={f.descriptionHint}
+        aria-describedby={error ? `${IDS.title}-error` : undefined}
+      />
+      {error ? (
+        <p id={`${IDS.title}-error`} className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** "Split like a preset": shown only when the group has presets. */
+function PresetField({
+  presets,
+  value,
+  onChange,
+}: {
+  presets: readonly PresetRecord[];
+  value: string | null;
+  onChange: (presetId: string | null) => void;
+}) {
+  const f = t.recurring.form;
+  if (presets.length === 0) return null;
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={IDS.preset}>
+        {f.presetLabel}
+      </label>
+      <select
+        id={IDS.preset}
+        className="input"
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+      >
+        <option value="">{f.presetNone}</option>
+        {presets.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.data.name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
