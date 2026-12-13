@@ -119,6 +119,22 @@ export type DeleteOutcome =
   | 'busy'
   | 'failed';
 
+/** Outcomes for refused deletes, by HTTP status. */
+const DELETE_REFUSALS: Partial<Record<number, DeleteOutcome>> = {
+  401: 'access',
+  403: 'access',
+  422: 'mismatch',
+  429: 'busy',
+};
+
+/** What a failed server delete means here; null when the group is gone anyway (410). */
+function deleteFailure(err: unknown): DeleteOutcome | null {
+  if (!(err instanceof ApiError)) return 'failed';
+  if (err.isGroupDeleted) return null;
+  if (err.kind === 'network') return 'offline';
+  return DELETE_REFUSALS[err.status] ?? 'failed';
+}
+
 /**
  * Deletes the group on the server, then on this device (D27). A 410 means another device was
  * first: the result is the same. Local data is removed only after the server confirmed, so a
@@ -138,14 +154,8 @@ export async function deleteGroup(
       confirmName,
     );
   } catch (err) {
-    if (!(err instanceof ApiError)) return 'failed';
-    if (!err.isGroupDeleted) {
-      if (err.kind === 'network') return 'offline';
-      if (err.status === 422) return 'mismatch';
-      if (err.status === 429) return 'busy';
-      if (err.status === 401 || err.status === 403) return 'access';
-      return 'failed';
-    }
+    const failure = deleteFailure(err);
+    if (failure !== null) return failure;
   }
   // The member saw the unsent-changes warning before the delete, so there is no hold here.
   await wipeDeletedGroup(groupId, db);
