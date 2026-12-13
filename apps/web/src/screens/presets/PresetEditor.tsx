@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { validatePreset, type PresetRecord } from '@balance/core';
-import { MAX_PRESET_NAME_LENGTH, normalizeLabel, type PresetCreatedPayload } from '@balance/schema';
-import { initialOf, selectableMembers, type MemberOption } from '../../features/expenses/members';
+import { normalizeLabel, type PresetCreatedPayload } from '@balance/schema';
+import { selectableMembers, type MemberOption } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import {
   draftFromSplit,
@@ -22,14 +22,19 @@ import { defaultParticipantIds } from '../../features/expenses/members';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
-import { Avatar, MoneyField } from '../expenses/fields';
-import { MemberTools, filterMembers, needsMemberTools } from '../expenses/MemberTools';
-import { splitProblem, splitProgress } from '../expenses/messages';
+import { MemberTools, needsMemberTools } from '../expenses/MemberTools';
+import { splitProblem } from '../expenses/messages';
 import '../../styles/split.css';
 import { presetIssueMessage } from './messages';
 import { PresetActions } from './PresetActions';
-
-type PresetMethod = 'percent' | 'weight';
+import {
+  NameField,
+  presetNameError,
+  presetStatusText,
+  ShareRows,
+  SplitStatus,
+  type PresetMethod,
+} from './PresetEditorParts';
 
 /** Routes "/more/presets/new" and "/more/presets/:presetId". */
 export function PresetEditor() {
@@ -104,14 +109,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
 
   const method: PresetMethod = split.method === 'weight' ? 'weight' : 'percent';
   const nameProblem = presetNameProblem(name, state, preset?.id ?? null);
-  const nameError =
-    nameProblem === null || (!attempted && name === '')
-      ? null
-      : nameProblem === 'duplicate'
-        ? f.errorDuplicate
-        : nameProblem === 'chars'
-          ? f.errorChars
-          : f.errorName(MAX_PRESET_NAME_LENGTH);
+  const nameError = presetNameError(nameProblem, attempted, name);
   const splitMessage = splitProblem(evaluation, currency);
   // Without an amount, core checks the split with a probe amount and gives no shares.
   const splitOk =
@@ -154,9 +152,6 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
     }
   }
 
-  const setText = (kind: PresetMethod, id: string, value: string) =>
-    setSplit({ ...split, [kind]: { ...split[kind], [id]: value } });
-
   return (
     <section aria-labelledby="screen-title" className="stack presets">
       <PageHeader
@@ -166,28 +161,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
       />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
-        <div className="field">
-          <label className="field__label" htmlFor="preset-name">
-            {f.name}
-          </label>
-          <input
-            id="preset-name"
-            className="input"
-            value={name}
-            autoComplete="off"
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={`preset-name-hint${nameError ? ' preset-name-error' : ''}`}
-          />
-          <p id="preset-name-hint" className="field__hint">
-            {f.nameHint}
-          </p>
-          {nameError ? (
-            <p id="preset-name-error" className="field__error">
-              {nameError}
-            </p>
-          ) : null}
-        </div>
+        <NameField value={name} onChange={setName} error={nameError} />
 
         <h2>{f.membersHeading}</h2>
         {needsMemberTools(members.length) ? (
@@ -207,69 +181,20 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
             total={members.length}
           />
         ) : null}
-        <ul className="split-rows" aria-label={f.membersList}>
-          {(needsMemberTools(members.length) ? filterMembers(members, query) : members).map((m) => {
-            const included = split.included.includes(m.id);
-            const fieldError = evaluation.fieldErrors[m.id];
-            return (
-              <li key={m.id} className="split-row">
-                <label className="split-row__who">
-                  <input
-                    type="checkbox"
-                    className="split-row__check"
-                    checked={included}
-                    aria-label={f.include(m.name)}
-                    onChange={() => setSplit(toggleIncluded(split, m.id, order))}
-                  />
-                  <Avatar letter={initialOf(m.name)} />
-                  <span className="split-row__name">{m.name}</span>
-                </label>
-                {included ? (
-                  <div className="split-row__input">
-                    <MoneyField
-                      label={method === 'percent' ? f.percentLabel(m.name) : f.weightLabel(m.name)}
-                      hideLabel
-                      unit={method === 'percent' ? f.unitPercent : ''}
-                      value={split[method][m.id] ?? ''}
-                      onChange={(value) => setText(method, m.id, value)}
-                      error={
-                        fieldError === undefined
-                          ? null
-                          : method === 'percent'
-                            ? f.fieldInvalidPercent
-                            : f.fieldInvalidWeight
-                      }
-                    />
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+        <ShareRows
+          members={members}
+          query={query}
+          order={order}
+          split={split}
+          onSplit={setSplit}
+          method={method}
+          evaluation={evaluation}
+        />
 
-        <div
-          id="preset-status"
-          tabIndex={-1}
-          role="status"
-          aria-label={t.expenses.split.totalCheck}
-          className={`notice totals-bar ${splitMessage === null && splitOk ? 'notice--success totals-bar--ok' : 'notice--error totals-bar--bad'}`}
-        >
-          <span className="totals-bar__icon" aria-hidden="true">
-            {splitMessage === null && splitOk ? '✓' : '!'}
-          </span>
-          <span>
-            {(evaluation.balance.kind === 'short' || evaluation.balance.kind === 'over'
-              ? splitProgress(evaluation.balance, null, currency)
-              : null) ??
-              splitMessage ??
-              (splitOk
-                ? method === 'percent'
-                  ? (splitProgress(evaluation.balance, null, currency) ??
-                    t.expenses.split.balancedPercent)
-                  : t.expenses.split.balancedWeight
-                : f.errorSplit)}
-          </span>
-        </div>
+        <SplitStatus
+          ok={splitMessage === null && splitOk}
+          text={presetStatusText(evaluation, splitMessage, splitOk, method, currency)}
+        />
 
         {attempted && !valid ? (
           <p role="alert" className="notice notice--error">
