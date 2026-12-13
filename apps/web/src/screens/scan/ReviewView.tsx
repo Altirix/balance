@@ -166,7 +166,7 @@ export function ReviewView({
   const today = dateInZone(ctx.timeZone);
   const rate = useDraftRate({ date: state.date, currency, baseCurrency, manual });
   const rateReady = rate.status === 'ready' ? rate : null;
-  const rateBlocked = isRateBlocked(currency, baseCurrency, rateReady, computed);
+  const rateBlocked = rateBlocks(currency, baseCurrency, rateReady, computed);
   const controls = useReviewMarks({
     marks,
     compare,
@@ -362,18 +362,6 @@ export function ReviewView({
       </form>
     </section>
   );
-}
-
-/** True when a foreign receipt has no rate yet, or the rate cannot convert its total. */
-function isRateBlocked(
-  currency: string,
-  baseCurrency: string,
-  rateReady: { rate: string } | null,
-  computed: number | null,
-): boolean {
-  if (currency === baseCurrency) return false;
-  if (rateReady === null) return true;
-  return computed !== null && !baseTotalOf(computed, rateReady.rate, currency, baseCurrency).ok;
 }
 
 /** Why a save stops before it starts: a field, the rate, or marks still open. Null: it goes. */
