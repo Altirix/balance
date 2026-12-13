@@ -602,10 +602,7 @@
   },
   "apps/web/src/screens/scan/ReviewView.tsx": {
     "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/web/src/screens/scan/ScanReceipt.tsx": {
