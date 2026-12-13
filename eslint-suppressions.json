@@ -158,16 +158,6 @@
       "count": 1
     }
   },
-  "apps/web/src/features/expenses/money-input.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/web/src/features/expenses/search/doc.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/features/import/run.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
