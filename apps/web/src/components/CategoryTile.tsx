@@ -1,0 +1,47 @@
+import { createElement } from 'react';
+import { LINE_ICONS, type LineIconKey } from '../features/categories/line-icons';
+import type { CategoryVisual } from '../features/categories/visual';
+import '../styles/category-tile.css';
+
+/** Sizes of the tile (category icon spec): list rows, chips and legends, picker head, detail. */
+export type TileSize = 'row' | 'chip' | 'head' | 'detail';
+
+/** A Lucide line icon on a 24 grid: 1.8 stroke, round caps and joins, the text colour. */
+export function LineIcon({ name, className }: { name: LineIconKey; className?: string }) {
+  return (
+    <svg
+      className={className ?? 'icon'}
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {LINE_ICONS[name].map(([tag, attrs], i) => createElement(tag, { key: i, ...attrs }))}
+    </svg>
+  );
+}
+
+/** The round category tile in the category's tone. Decorative: the name sits beside it. */
+export function CategoryTile({
+  visual,
+  size = 'row',
+}: {
+  visual: CategoryVisual;
+  size?: TileSize;
+}) {
+  return (
+    <span className="cat-tile" data-tone={visual.tone} data-size={size} aria-hidden="true">
+      {visual.icon.kind === 'line' ? (
+        <LineIcon name={visual.icon.key} className="cat-tile__icon" />
+      ) : (
+        <span className="cat-tile__emoji">{visual.icon.text}</span>
+      )}
+    </span>
+  );
+}

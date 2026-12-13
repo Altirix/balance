@@ -27,11 +27,15 @@ export interface CategoryInfo {
 
 const COLOR_TOKENS = Object.keys(CATEGORY_PALETTE) as CategoryColor[];
 
-/** Stable colour for a custom category, from its id. Integer hash, so every device agrees. */
-function customColor(id: string): CategoryColor {
-  let hash = 0;
+/**
+ * Stable colour for a custom category, from its id: FNV-1a (32 bit) mod 16, in palette order
+ * (category icon spec, gap 53). Integer maths, so every device agrees.
+ */
+export function customColor(id: string): CategoryColor {
+  let hash = 0x811c9dc5;
   for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) % 1_000_003;
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return COLOR_TOKENS[hash % COLOR_TOKENS.length] as CategoryColor;
 }

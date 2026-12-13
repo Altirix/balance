@@ -1,0 +1,129 @@
+/* Category tiles (board CategoryIcons): a circle in the category's tone, icon half its size. */
+.cat-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+}
+
+.cat-tile[data-size='chip'] {
+  width: 28px;
+  height: 28px;
+}
+
+.cat-tile[data-size='head'] {
+  width: 44px;
+  height: 44px;
+}
+
+.cat-tile[data-size='detail'] {
+  width: 56px;
+  height: 56px;
+}
+
+.cat-tile .cat-tile__icon {
+  width: 50%;
+  height: 50%;
+}
+
+.cat-tile__emoji {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.cat-tile[data-size='chip'] .cat-tile__emoji {
+  font-size: 14px;
+}
+
+.cat-tile[data-size='head'] .cat-tile__emoji {
+  font-size: 22px;
+}
+
+.cat-tile[data-size='detail'] .cat-tile__emoji {
+  font-size: 28px;
+}
+
+.cat-tile[data-tone='red'] {
+  --cat-bg: var(--cat-red-bg);
+  --cat-fg: var(--cat-red-fg);
+}
+
+.cat-tile[data-tone='orange'] {
+  --cat-bg: var(--cat-orange-bg);
+  --cat-fg: var(--cat-orange-fg);
+}
+
+.cat-tile[data-tone='amber'] {
+  --cat-bg: var(--cat-amber-bg);
+  --cat-fg: var(--cat-amber-fg);
+}
+
+.cat-tile[data-tone='lime'] {
+  --cat-bg: var(--cat-lime-bg);
+  --cat-fg: var(--cat-lime-fg);
+}
+
+.cat-tile[data-tone='green'] {
+  --cat-bg: var(--cat-green-bg);
+  --cat-fg: var(--cat-green-fg);
+}
+
+.cat-tile[data-tone='teal'] {
+  --cat-bg: var(--cat-teal-bg);
+  --cat-fg: var(--cat-teal-fg);
+}
+
+.cat-tile[data-tone='cyan'] {
+  --cat-bg: var(--cat-cyan-bg);
+  --cat-fg: var(--cat-cyan-fg);
+}
+
+.cat-tile[data-tone='sky'] {
+  --cat-bg: var(--cat-sky-bg);
+  --cat-fg: var(--cat-sky-fg);
+}
+
+.cat-tile[data-tone='blue'] {
+  --cat-bg: var(--cat-blue-bg);
+  --cat-fg: var(--cat-blue-fg);
+}
+
+.cat-tile[data-tone='indigo'] {
+  --cat-bg: var(--cat-indigo-bg);
+  --cat-fg: var(--cat-indigo-fg);
+}
+
+.cat-tile[data-tone='violet'] {
+  --cat-bg: var(--cat-violet-bg);
+  --cat-fg: var(--cat-violet-fg);
+}
+
+.cat-tile[data-tone='purple'] {
+  --cat-bg: var(--cat-purple-bg);
+  --cat-fg: var(--cat-purple-fg);
+}
+
+.cat-tile[data-tone='fuchsia'] {
+  --cat-bg: var(--cat-fuchsia-bg);
+  --cat-fg: var(--cat-fuchsia-fg);
+}
+
+.cat-tile[data-tone='pink'] {
+  --cat-bg: var(--cat-pink-bg);
+  --cat-fg: var(--cat-pink-fg);
+}
+
+.cat-tile[data-tone='brown'] {
+  --cat-bg: var(--cat-brown-bg);
+  --cat-fg: var(--cat-brown-fg);
+}
+
+.cat-tile[data-tone='slate'] {
+  --cat-bg: var(--cat-slate-bg);
+  --cat-fg: var(--cat-slate-fg);
+}
