@@ -403,11 +403,6 @@
       "count": 3
     }
   },
-  "apps/web/src/sync/outbox.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/sync/pull.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
