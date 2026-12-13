@@ -28,7 +28,11 @@ function reasonFor(engine: ReturnType<typeof useSyncEngineStatus>): string | nul
   return engine.problem === null ? null : t.sync.reason[engine.problem];
 }
 
-/** Connection state pill (docs/05 section 5). Always has text. Live region announces changes. */
+/**
+ * Connection state pill (docs/05 section 5, D49). The pill shows only when the group is not
+ * synced: offline, syncing, changes waiting, or an error, always with its text. When synced the
+ * live region stays, with "Synced" for screen readers only, so the change is still announced.
+ */
 export function SyncPill() {
   const status = useSyncStatus();
   const reason = reasonFor(useSyncEngineStatus());
@@ -55,6 +59,8 @@ export function SyncPill() {
           </span>
           <span className="sr-only">{hint}</span>
         </button>
+      ) : status.kind === 'synced' ? (
+        <span className="sr-only">{label}</span>
       ) : (
         <span className={`sync-pill sync-pill--${status.kind}`}>
           <span className="sync-pill__dot" aria-hidden="true" />

@@ -528,8 +528,8 @@ a.app-brand:hover {
   background: var(--color-accent-tint);
 }
 
-/* Sync pill: part of the header. A 28px pill in Maple Mono 12. Synced is green with a dot,
-   syncing is accent with a hollow ring, offline is muted with a hollow ring, failed is the error
+/* Sync pill: part of the header. A 28px pill in Maple Mono 12, shown only when not synced
+   (D49). Syncing and waiting are accent with a hollow ring, offline is muted with a hollow ring, failed is the error
    colour with a dot (a button that retries). */
 .sync-pill {
   display: inline-flex;
@@ -545,11 +545,6 @@ a.app-brand:hover {
   font-size: var(--text-xs);
   line-height: 1;
   white-space: nowrap;
-}
-
-.sync-pill--synced {
-  background: var(--color-success-bg);
-  color: var(--color-success);
 }
 
 .sync-pill--syncing,

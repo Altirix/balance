@@ -662,7 +662,7 @@ All wireframes use sample data. Amounts add up on each screen.
 
 | State | Pill text | Look | Member action |
 |---|---|---|---|
-| Synced | Synced | Green dot | None |
+| Synced | No pill. Screen readers hear "Synced". | Nothing shows (D49) | None |
 | Offline | Offline | Hollow ring on grey | Keep working. All changes save on the device. |
 | Pending | "n waiting" | Dot with count | None. Sync starts when the signal returns. |
 | Syncing | Syncing | Moving ring on the accent tint | None |
@@ -671,7 +671,7 @@ All wireframes use sample data. Amounts add up on each screen.
 | Rate confirmed | "A final exchange rate replaced a provisional rate. Balances changed." For more entries: "Final exchange rates replaced n provisional rates. Balances changed." | Notice with OK | Tap OK. |
 | Sync error | "Cannot sync. Retry" | Red pill | Tap to retry. Data stays safe. |
 
-Every state has a text label. Colour is never the only signal.
+The pill shows only when the group is not synced (D49). When it shows, it always has a text label. Colour is never the only signal.
 
 ### Landing and entry screens
 

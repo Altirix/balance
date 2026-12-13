@@ -19,14 +19,20 @@ afterEach(() => {
 });
 
 describe('SyncPill', () => {
-  it('shows synced by default', () => {
-    render(<SyncPill />);
+  it('shows no pill when synced, and keeps the word for screen readers (D49)', () => {
+    const { container } = render(<SyncPill />);
     const region = screen.getByRole('status', { name: en.sync.label });
     expect(region).toHaveTextContent(en.sync.synced);
     expect(region).toHaveAttribute('data-sync-state', 'synced');
-    // The normal state is a visible label, not only words for screen readers.
-    const label = screen.getByText(en.sync.synced);
-    expect(label).toHaveClass('sync-pill', 'sync-pill--synced');
+    expect(screen.getByText(en.sync.synced)).toHaveClass('sr-only');
+    expect(container.querySelector('.sync-pill')).toBeNull();
+  });
+
+  it('shows a visible pill with its text when not synced', () => {
+    render(<SyncPill />);
+    act(() => setOnline(false));
+    const label = screen.getByText(en.sync.offline);
+    expect(label).toHaveClass('sync-pill', 'sync-pill--offline');
     expect(label).not.toHaveClass('sr-only');
   });
 
