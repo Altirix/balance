@@ -211,62 +211,79 @@ export function exposure(
   paper: PaperView | null,
   config: CaptureConfig,
 ): Exposure {
-  const { width, height } = frame;
   const hist = new Uint32Array(256);
   for (let i = 0; i < grey.data.length; i += 1) {
     const v = grey.data[i] ?? 0;
     hist[v] = (hist[v] ?? 0) + 1;
   }
   const brightness = histogramLevel(hist, grey.data.length, 0.9);
-  if (paper === null) return { brightness, paperLevel: null, glare: 0, cover: 0 };
-  const cell = config.exposureCell;
-  const cols = Math.floor(width / cell);
-  const rows = Math.floor(height / cell);
+  const cells = paper === null ? [] : innerCells(frame, grey, paper, config.exposureCell);
+  if (cells.length === 0) return { brightness, paperLevel: null, glare: 0, cover: 0 };
+  const sorted = cells.map((c) => c.level).sort((a, b) => a - b);
+  const paperLevel = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  const glare = cells.filter(
+    (c) => c.mean >= config.glareLevel && c.mean - paperLevel >= config.glareMargin,
+  ).length;
+  const cover = cells.filter((c) => c.level < paperLevel * config.coverRatio).length;
+  return {
+    brightness,
+    paperLevel,
+    glare: glare / cells.length,
+    cover: cover / cells.length,
+  };
+}
+
+/** The mean grey and the paper level (bright part of the darkest channel) of one cell. */
+interface CellLight {
+  readonly mean: number;
+  readonly level: number;
+}
+
+/** The cells well inside the paper: one cell in from each end and each edge. */
+function innerCells(
+  frame: RgbaFrame,
+  grey: GreyImage,
+  paper: PaperView,
+  cell: number,
+): CellLight[] {
+  const cols = Math.floor(frame.width / cell);
+  const rows = Math.floor(frame.height / cell);
   const { left, right, y0, y1 } = paper.edges;
-  const means: number[] = [];
-  const levels: number[] = [];
-  const sample: number[] = [];
+  const out: CellLight[] = [];
   for (let cy = 0; cy < rows; cy += 1) {
     const top = cy * cell;
     // Rows of cells wholly inside the rows of paper, one cell in from each end.
     if (top < y0 + cell || top + cell > y1 - cell) continue;
+    const mid = top + cell / 2;
     for (let cx = 0; cx < cols; cx += 1) {
       const x0 = cx * cell;
-      const x1 = x0 + cell;
-      const mid = top + cell / 2;
-      if (x0 < edgeAt(left, mid) + cell || x1 > edgeAt(right, mid) - cell) continue;
-      let s = 0;
-      sample.length = 0;
-      for (let y = top; y < top + cell; y += 1) {
-        for (let x = x0; x < x1; x += 1) {
-          const p = y * width + x;
-          s += grey.data[p] ?? 0;
-          if ((x & 1) === 0 && (y & 1) === 0) {
-            const i = p * 4;
-            const d = frame.data;
-            sample.push(Math.min(d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0));
-          }
-        }
-      }
-      sample.sort((a, b) => a - b);
-      means.push(s / (cell * cell));
-      levels.push(sample[Math.floor(sample.length * 0.8)] ?? 0);
+      if (x0 < edgeAt(left, mid) + cell || x0 + cell > edgeAt(right, mid) - cell) continue;
+      out.push(cellLight(frame, grey, x0, top, cell));
     }
   }
-  if (levels.length === 0) return { brightness, paperLevel: null, glare: 0, cover: 0 };
-  const sorted = [...levels].sort((a, b) => a - b);
-  const paperLevel = sorted[Math.floor(sorted.length / 2)] ?? 0;
-  let glare = 0;
-  let cover = 0;
-  for (let k = 0; k < levels.length; k += 1) {
-    const m = means[k] ?? 0;
-    if (m >= config.glareLevel && m - paperLevel >= config.glareMargin) glare += 1;
-    if ((levels[k] ?? 0) < paperLevel * config.coverRatio) cover += 1;
+  return out;
+}
+
+/** The light of the cell at (x0, top): every pixel for the mean, every second for the level. */
+function cellLight(
+  frame: RgbaFrame,
+  grey: GreyImage,
+  x0: number,
+  top: number,
+  cell: number,
+): CellLight {
+  const { width, data } = frame;
+  let s = 0;
+  const sample: number[] = [];
+  for (let y = top; y < top + cell; y += 1) {
+    for (let x = x0; x < x0 + cell; x += 1) {
+      const p = y * width + x;
+      s += grey.data[p] ?? 0;
+      if ((x & 1) !== 0 || (y & 1) !== 0) continue;
+      const i = p * 4;
+      sample.push(Math.min(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0));
+    }
   }
-  return {
-    brightness,
-    paperLevel,
-    glare: glare / levels.length,
-    cover: cover / levels.length,
-  };
+  sample.sort((a, b) => a - b);
+  return { mean: s / (cell * cell), level: sample[Math.floor(sample.length * 0.8)] ?? 0 };
 }

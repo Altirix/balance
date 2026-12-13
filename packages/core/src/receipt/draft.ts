@@ -191,40 +191,7 @@ export function receiptDraftFromScan(
   if (!isCurrencyCode(scan.currency)) {
     throw new ReceiptError('RECEIPT_CURRENCY_UNKNOWN', `unknown currency ${scan.currency}`);
   }
-  const mode = options.negativeLines ?? 'discount';
-  let discount = amountOf(scan.discount_minor, 'discount');
-  const raw: DraftLine[] = [];
-  let lastWasLine = false;
-  scan.items.forEach((item, i) => {
-    const listed = amountOf(item.line_minor, `price of line ${i + 1}`, true);
-    const coupon = amountOf(item.coupon_minor, `coupon of line ${i + 1}`);
-    if (coupon > 0 && coupon > listed) {
-      throw new ReceiptError('RECEIPT_AMOUNT_INVALID', `coupon of line ${i + 1} exceeds its price`);
-    }
-    const code = normalizeTaxCode(item.tax_code);
-    if (listed < 0 && mode !== 'lines') {
-      const last = raw[raw.length - 1];
-      const attached =
-        mode === 'coupons' && lastWasLine && last !== undefined && last.line_minor > 0
-          ? attachCoupon(last, -listed, code)
-          : null;
-      if (attached !== null) raw[raw.length - 1] = attached;
-      else {
-        discount = amountOf(discount - listed, 'discount');
-        lastWasLine = false;
-      }
-      return;
-    }
-    raw.push({
-      item_id: options.newItemId() as ItemId,
-      name: nameOf(item.name),
-      quantity: quantityOf(item.quantity),
-      line_minor: listed,
-      ...(coupon > 0 ? { coupon_minor: coupon } : {}),
-      tax_code: code,
-    });
-    lastWasLine = true;
-  });
+  const { raw, discount } = draftLines(scan, options);
   if (raw.length === 0) throw new ReceiptError('RECEIPT_NO_ITEMS', 'the receipt has no lines');
   if (raw.length > MAX_RECEIPT_ITEMS) {
     throw new ReceiptError(
@@ -239,41 +206,24 @@ export function receiptDraftFromScan(
     scan.total_minor === null || scan.total_minor === undefined
       ? null
       : amountOf(scan.total_minor, 'total');
-
-  // Printed groups: clean codes and rates, each code once.
-  const printed: { code: string; rate: string | null; net: number | null; tax: number | null }[] =
-    [];
-  for (const g of scan.tax_groups ?? []) {
-    const code = normalizeTaxCode(g.code);
-    if (code === null || printed.some((p) => p.code === code)) continue;
-    if (printed.length >= MAX_RECEIPT_TAX_GROUPS) break;
-    const net = g.net_minor === null || g.net_minor === undefined ? null : g.net_minor;
-    const tax = g.tax_minor === null || g.tax_minor === undefined ? null : g.tax_minor;
-    printed.push({
-      code,
-      rate: normalizeTaxRate(g.rate ?? null),
-      net: net === null ? null : amountOf(net, `net of tax group ${code}`),
-      tax: tax === null ? null : amountOf(tax, `tax of tax group ${code}`),
-    });
-  }
-  const netOf = (l: DraftLine) => l.line_minor - (l.coupon_minor ?? 0);
-  const linesSum = raw.reduce((n, l) => n + netOf(l), 0);
+  const printed = printedGroupsOf(scan);
+  const linesSum = raw.reduce((n, l) => n + lineNet(l), 0);
   const nets = printed.every((p) => p.net !== null) ? printed.map((p) => p.net as number) : null;
   // A flag the reader set (true or false) wins; the sums decide only when it is unknown.
-  const flagged = typeof scan.tax_included === 'boolean';
-  const taxMode = flagged
-    ? { taxIncluded: scan.tax_included === true, total: stated, totalExcludesTax: false }
-    : inferTaxMode({
-        lines: linesSum,
-        base: linesSum - discount + service + tip,
-        tax: Math.max(
-          printedTax,
-          printed.reduce((n, p) => n + (p.tax ?? 0), 0),
-        ),
-        total: stated,
-        groupNets: nets,
-        stated: scan.tax_included,
-      });
+  const taxMode =
+    typeof scan.tax_included === 'boolean'
+      ? { taxIncluded: scan.tax_included, total: stated, totalExcludesTax: false }
+      : inferTaxMode({
+          lines: linesSum,
+          base: linesSum - discount + service + tip,
+          tax: Math.max(
+            printedTax,
+            printed.reduce((n, p) => n + (p.tax ?? 0), 0),
+          ),
+          total: stated,
+          groupNets: nets,
+          stated: scan.tax_included,
+        });
   const taxIncluded = taxMode.taxIncluded === true;
   const printedGroups = printed.map((p) => ({
     code: p.code,
@@ -282,23 +232,7 @@ export function receiptDraftFromScan(
     tax_minor: p.tax,
   }));
   const { codes } = inferTaxCodes(raw, printedGroups, taxIncluded);
-
-  // Group amounts; groups with no value in their lines are dropped (their tax becomes untyped).
-  let groups: ReceiptTaxGroup[] = [];
-  for (const g of printedGroups) {
-    const lineSum = raw.reduce((n, l, i) => n + (codes[i] === g.code ? netOf(l) : 0), 0);
-    const amount = groupTaxAmount(g, lineSum, taxIncluded);
-    if (amount === null) continue;
-    groups.push({ code: g.code, rate: g.rate, amount: amountOf(amount, `tax of ${g.code}`) });
-  }
-  const groupSum = groups.reduce((n, g) => n + g.amount, 0);
-  const allCoded = codes.every((c) => c !== null && groups.some((g) => g.code === c));
-  const tax = groups.length > 0 && (groupSum > printedTax || allCoded) ? groupSum : printedTax;
-  groups = groups.filter((g) => {
-    const lineSum = raw.reduce((n, l, i) => n + (codes[i] === g.code ? netOf(l) : 0), 0);
-    const hasLine = codes.some((c) => c === g.code);
-    return hasLine && (g.amount === 0 || lineSum > 0);
-  });
+  const { groups, tax } = taxGroupsOf(printedGroups, raw, codes, taxIncluded, printedTax);
   const kept = new Set(groups.map((g) => g.code));
   const lines: ReceiptLine[] = raw.map((l, i) => {
     const code = codes[i] ?? null;
@@ -306,7 +240,7 @@ export function receiptDraftFromScan(
       item_id: l.item_id,
       name: l.name,
       quantity: l.quantity,
-      price: netOf(l),
+      price: lineNet(l),
       assignees: [],
       tax_code: code !== null && kept.has(code) ? code : null,
       ...(l.coupon_minor === undefined ? {} : { coupon: l.coupon_minor }),
@@ -326,6 +260,128 @@ export function receiptDraftFromScan(
     tip,
     statedTotal: total,
     ...(groups.length > 0 ? { tax_groups: groups } : {}),
+    ...printedCounts(scan),
+  };
+}
+
+/** The amount of a line after its coupon. */
+function lineNet(l: DraftLine): number {
+  return l.line_minor - (l.coupon_minor ?? 0);
+}
+
+/**
+ * The lines of a scan with a new item ID each, and the receipt discount. Negative lines go to the
+ * discount, stay lines, or become coupons of the line above (`negativeLines`).
+ */
+function draftLines(
+  scan: ReceiptScanInput,
+  options: ReceiptDraftOptions,
+): { raw: DraftLine[]; discount: number } {
+  const mode = options.negativeLines ?? 'discount';
+  let discount = amountOf(scan.discount_minor, 'discount');
+  const raw: DraftLine[] = [];
+  let lastWasLine = false;
+  scan.items.forEach((item, i) => {
+    const listed = amountOf(item.line_minor, `price of line ${i + 1}`, true);
+    const coupon = amountOf(item.coupon_minor, `coupon of line ${i + 1}`);
+    if (coupon > 0 && coupon > listed) {
+      throw new ReceiptError('RECEIPT_AMOUNT_INVALID', `coupon of line ${i + 1} exceeds its price`);
+    }
+    const code = normalizeTaxCode(item.tax_code);
+    if (listed < 0 && mode !== 'lines') {
+      const last = raw[raw.length - 1];
+      const canAttach = mode === 'coupons' && lastWasLine && last !== undefined;
+      const attached = canAttach && last.line_minor > 0 ? attachCoupon(last, -listed, code) : null;
+      if (attached !== null) raw[raw.length - 1] = attached;
+      else {
+        discount = amountOf(discount - listed, 'discount');
+        lastWasLine = false;
+      }
+      return;
+    }
+    raw.push({
+      item_id: options.newItemId() as ItemId,
+      name: nameOf(item.name),
+      quantity: quantityOf(item.quantity),
+      line_minor: listed,
+      ...(coupon > 0 ? { coupon_minor: coupon } : {}),
+      tax_code: code,
+    });
+    lastWasLine = true;
+  });
+  return { raw, discount };
+}
+
+/** A printed tax group with its code and rate cleaned. */
+interface PrintedGroup {
+  readonly code: string;
+  readonly rate: string | null;
+  readonly net: number | null;
+  readonly tax: number | null;
+}
+
+/** Printed groups: clean codes and rates, each code once, at most `MAX_RECEIPT_TAX_GROUPS`. */
+function printedGroupsOf(scan: ReceiptScanInput): PrintedGroup[] {
+  const printed: PrintedGroup[] = [];
+  for (const g of scan.tax_groups ?? []) {
+    const code = normalizeTaxCode(g.code);
+    if (code === null || printed.some((p) => p.code === code)) continue;
+    if (printed.length >= MAX_RECEIPT_TAX_GROUPS) break;
+    const net = g.net_minor ?? null;
+    const tax = g.tax_minor ?? null;
+    printed.push({
+      code,
+      rate: normalizeTaxRate(g.rate ?? null),
+      net: net === null ? null : amountOf(net, `net of tax group ${code}`),
+      tax: tax === null ? null : amountOf(tax, `tax of tax group ${code}`),
+    });
+  }
+  return printed;
+}
+
+/** A printed tax group as `groupTaxAmount` and `inferTaxCodes` read it. */
+interface GroupInput {
+  readonly code: string;
+  readonly rate: string | null;
+  readonly net_minor: number | null;
+  readonly tax_minor: number | null;
+}
+
+/**
+ * Group amounts and the tax. Groups with no value in their lines are dropped (their tax becomes
+ * untyped). The tax is the sum of the groups when that is larger or when every line has a code.
+ */
+function taxGroupsOf(
+  printedGroups: readonly GroupInput[],
+  raw: readonly DraftLine[],
+  codes: readonly (string | null)[],
+  taxIncluded: boolean,
+  printedTax: number,
+): { groups: ReceiptTaxGroup[]; tax: number } {
+  const codeSum = (code: string): number =>
+    raw.reduce((n, l, i) => n + (codes[i] === code ? lineNet(l) : 0), 0);
+  const groups: ReceiptTaxGroup[] = [];
+  for (const g of printedGroups) {
+    const amount = groupTaxAmount(g, codeSum(g.code), taxIncluded);
+    if (amount === null) continue;
+    groups.push({ code: g.code, rate: g.rate, amount: amountOf(amount, `tax of ${g.code}`) });
+  }
+  const groupSum = groups.reduce((n, g) => n + g.amount, 0);
+  const allCoded = codes.every((c) => c !== null && groups.some((g) => g.code === c));
+  const tax = groups.length > 0 && (groupSum > printedTax || allCoded) ? groupSum : printedTax;
+  const used = groups.filter((g) => {
+    const hasLine = codes.some((c) => c === g.code);
+    return hasLine && (g.amount === 0 || codeSum(g.code) > 0);
+  });
+  return { groups: used, tax };
+}
+
+/** The printed item count and savings, for the review. */
+function printedCounts(scan: ReceiptScanInput): {
+  printedItemCount?: number;
+  printedSavings?: number;
+} {
+  return {
     ...(scan.item_count === null || scan.item_count === undefined
       ? {}
       : { printedItemCount: scan.item_count }),
@@ -484,65 +540,16 @@ export function buildReceiptExpense(
     );
   }
   const amount = check.computed;
-  const payerLines =
-    typeof options.payers === 'string'
-      ? [{ member_id: options.payers, amount }]
-      : options.payers.map((p) => ({ member_id: p.member_id, amount: p.amount }));
-  const paid = payerLines.reduce((acc, p) => acc + BigInt(p.amount), 0n);
-  if (payerLines.length === 0 || paid !== BigInt(amount)) {
-    throw new ReceiptError('RECEIPT_PAYERS_INVALID', `payers sum to ${paid}, not ${amount}`);
-  }
+  const payerLines = payerLinesOf(options.payers, amount);
   const foreign = draft.currency !== options.baseCurrency;
   if (foreign && options.rate === undefined) {
     throw new ReceiptError('RECEIPT_RATE_MISSING', `${draft.currency} needs a rate`);
   }
   const rate = foreign && options.rate !== undefined ? options.rate.rate : '1';
-  let base_amount: number;
-  let payers: ExpenseCreatedPayload['payers'];
-  try {
-    const converted = convertExpenseLines({
-      amount,
-      currency: draft.currency,
-      baseCurrency: options.baseCurrency,
-      rate,
-      payers: payerLines,
-      shares: payerLines,
-    });
-    base_amount = converted.base_amount;
-    payers = converted.payers.map((l) => ({ ...l, member_id: l.member_id as MemberId }));
-  } catch (error) {
-    if (error instanceof FxError) throw new ReceiptError('RECEIPT_INVALID', error.message);
-    throw error;
-  }
+  const { base_amount, payers } = convertReceipt(amount, draft.currency, options, rate, payerLines);
   const split = { method: 'item' as const, inputs: receiptSplitInputs(draft) };
-  let shares: ExpenseCreatedPayload['shares'];
-  try {
-    shares = deriveReceiptShares({ amount, base_amount, payers }, split);
-  } catch (error) {
-    if (error instanceof SplitError) throw new ReceiptError('RECEIPT_INVALID', error.message);
-    throw error;
-  }
-  const { labels } = options;
-  const row = (kind: Item['kind'], label: string, value: number): Item => ({
-    id: options.newItemId() as ItemId,
-    kind,
-    label,
-    amount: value,
-    assignee_ids: [],
-  });
-  const items: Item[] = [
-    ...draft.lines.map((l) => ({
-      id: l.item_id,
-      kind: 'item' as const,
-      label: l.name === '' ? labels.unnamedItem : l.name,
-      amount: l.price,
-      assignee_ids: l.assignees.map((a) => a.member_id),
-    })),
-    ...(draft.discount > 0 ? [row('discount', labels.discount, -draft.discount)] : []),
-    ...(draft.tax > 0 ? [row('tax', labels.tax, draft.tax)] : []),
-    ...(draft.service > 0 ? [row('service', labels.service, draft.service)] : []),
-    ...(draft.tip > 0 ? [row('tip', labels.tip, draft.tip)] : []),
-  ];
+  const shares = receiptShares(amount, base_amount, payers, split);
+  const items = expenseItems(draft, options);
   const candidate = {
     title: options.title,
     expense_date: options.expenseDate,
@@ -562,6 +569,98 @@ export function buildReceiptExpense(
     occurrence_date: null,
     note: options.note ?? null,
   };
+  return validExpense(candidate, options.baseCurrency);
+}
+
+/** The payer lines of a receipt: one payer of the whole amount, or the given lines. */
+function payerLinesOf(
+  payersOption: ReceiptExpenseOptions['payers'],
+  amount: number,
+): { member_id: string; amount: number }[] {
+  const payerLines =
+    typeof payersOption === 'string'
+      ? [{ member_id: payersOption, amount }]
+      : payersOption.map((p) => ({ member_id: p.member_id, amount: p.amount }));
+  const paid = payerLines.reduce((acc, p) => acc + BigInt(p.amount), 0n);
+  if (payerLines.length === 0 || paid !== BigInt(amount)) {
+    throw new ReceiptError('RECEIPT_PAYERS_INVALID', `payers sum to ${paid}, not ${amount}`);
+  }
+  return payerLines;
+}
+
+/** The base amount and the payers in the base currency (04 section 4.3). */
+function convertReceipt(
+  amount: number,
+  currency: string,
+  options: ReceiptExpenseOptions,
+  rate: string,
+  payerLines: readonly { member_id: string; amount: number }[],
+): { base_amount: number; payers: ExpenseCreatedPayload['payers'] } {
+  try {
+    const converted = convertExpenseLines({
+      amount,
+      currency,
+      baseCurrency: options.baseCurrency,
+      rate,
+      payers: payerLines,
+      shares: payerLines,
+    });
+    return {
+      base_amount: converted.base_amount,
+      payers: converted.payers.map((l) => ({ ...l, member_id: l.member_id as MemberId })),
+    };
+  } catch (error) {
+    if (error instanceof FxError) throw new ReceiptError('RECEIPT_INVALID', error.message);
+    throw error;
+  }
+}
+
+/** The shares of the item split. */
+function receiptShares(
+  amount: number,
+  base_amount: number,
+  payers: ExpenseCreatedPayload['payers'],
+  split: Parameters<typeof deriveReceiptShares>[1],
+): ExpenseCreatedPayload['shares'] {
+  try {
+    return deriveReceiptShares({ amount, base_amount, payers }, split);
+  } catch (error) {
+    if (error instanceof SplitError) throw new ReceiptError('RECEIPT_INVALID', error.message);
+    throw error;
+  }
+}
+
+/** The items of the expense: the lines, then discount, tax, service and tip rows. */
+function expenseItems(draft: ReceiptDraft, options: ReceiptExpenseOptions): Item[] {
+  const { labels } = options;
+  const row = (kind: Item['kind'], label: string, value: number): Item => ({
+    id: options.newItemId() as ItemId,
+    kind,
+    label,
+    amount: value,
+    assignee_ids: [],
+  });
+  // Each row with its amount, when the draft has one above 0.
+  const extras: [Item['kind'], string, number, number][] = [
+    ['discount', labels.discount, -draft.discount, draft.discount],
+    ['tax', labels.tax, draft.tax, draft.tax],
+    ['service', labels.service, draft.service, draft.service],
+    ['tip', labels.tip, draft.tip, draft.tip],
+  ];
+  return [
+    ...draft.lines.map((l) => ({
+      id: l.item_id,
+      kind: 'item' as const,
+      label: l.name === '' ? labels.unnamedItem : l.name,
+      amount: l.price,
+      assignee_ids: l.assignees.map((a) => a.member_id),
+    })),
+    ...extras.flatMap(([kind, label, value, size]) => (size > 0 ? [row(kind, label, value)] : [])),
+  ];
+}
+
+/** The payload checked against its schema and the expense rules; throws the first problem. */
+function validExpense(candidate: unknown, baseCurrency: string): ExpenseCreatedPayload {
   const parsed = ExpenseCreatedPayload.safeParse(candidate);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -570,9 +669,7 @@ export function buildReceiptExpense(
       `${issue?.path.join('.') ?? ''}: ${issue?.message ?? 'invalid'}`,
     );
   }
-  const violations = validateExpenseInvariants(parsed.data, {
-    baseCurrency: options.baseCurrency,
-  });
+  const violations = validateExpenseInvariants(parsed.data, { baseCurrency });
   if (violations.length > 0) {
     const v = violations[0];
     throw new ReceiptError('RECEIPT_INVALID', `${v?.invariant ?? ''} ${v?.message ?? ''}`);
