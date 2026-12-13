@@ -77,6 +77,18 @@ export function matchesDeniedName(name: string, denied: string): boolean {
   return name === denied;
 }
 
+/** The deny-list groups that name a dependency, by its key or its pnpm alias target. */
+function deniedGroups(name: string, value: unknown, deny: Record<string, string[]>): string[] {
+  // pnpm aliases such as "npm:@sentry/browser@8" hide the real name in the value.
+  const real = typeof value === 'string' && value.startsWith('npm:') ? aliasName(value) : name;
+  return Object.entries(deny)
+    .filter(([group, names]) => !group.startsWith('_') && Array.isArray(names))
+    .filter(([, names]) =>
+      names.some((d) => matchesDeniedName(name, d) || matchesDeniedName(real, d)),
+    )
+    .map(([group]) => group);
+}
+
 /** Dependencies of one manifest that the deny-list names. */
 export function deniedDependencies(
   manifest: unknown,
@@ -89,16 +101,8 @@ export function deniedDependencies(
   for (const field of DEPENDENCY_FIELDS) {
     const deps = record[field];
     if (typeof deps !== 'object' || deps === null) continue;
-    for (const name of Object.keys(deps)) {
-      // pnpm aliases such as "npm:@sentry/browser@8" hide the real name in the value.
-      const value = (deps as Record<string, unknown>)[name];
-      const real = typeof value === 'string' && value.startsWith('npm:') ? aliasName(value) : name;
-      for (const [group, names] of Object.entries(deny)) {
-        if (group.startsWith('_') || !Array.isArray(names)) continue;
-        if (names.some((d) => matchesDeniedName(name, d) || matchesDeniedName(real, d))) {
-          found.push({ file, name, group });
-        }
-      }
+    for (const [name, value] of Object.entries(deps)) {
+      for (const group of deniedGroups(name, value, deny)) found.push({ file, name, group });
     }
   }
   return found;

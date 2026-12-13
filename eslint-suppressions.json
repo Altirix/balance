@@ -482,11 +482,6 @@
       "count": 1
     }
   },
-  "tools/ci/src/privacy-guards.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "tools/ci/test/layering.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 1
