@@ -513,11 +513,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/summary/Summary.tsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/who-are-you/WhoAreYou.tsx": {
     "max-lines-per-function": {
       "count": 1

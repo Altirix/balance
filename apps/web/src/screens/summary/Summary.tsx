@@ -16,6 +16,8 @@ import { MemberTable } from './MemberTable';
 import { MonthChart } from './MonthChart';
 import '../../styles/summary.css';
 
+type GroupState = NonNullable<ReturnType<typeof useGroupState>>;
+
 /** Summaries tab (F15, D23): spending by category, month, and member. Computed on the device. */
 export function Summary() {
   const session = useGroupSession();
@@ -49,28 +51,7 @@ export function Summary() {
       <PageHeader title={t.screens.summaries.title} />
       <PeriodControl value={key} label={s.rangeLabel} onChange={setKey} />
       {key === 'custom' ? (
-        <div className="summary__custom">
-          <label className="field">
-            <span className="field__label">{s.customFrom}</span>
-            <input
-              className="input"
-              type="date"
-              value={custom.from}
-              aria-invalid={backwards}
-              onChange={(e) => setCustom({ ...custom, from: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span className="field__label">{s.customTo}</span>
-            <input
-              className="input"
-              type="date"
-              value={custom.to}
-              aria-invalid={backwards}
-              onChange={(e) => setCustom({ ...custom, to: e.target.value })}
-            />
-          </label>
-        </div>
+        <CustomRange value={custom} backwards={backwards} onChange={setCustom} />
       ) : null}
       {backwards ? (
         <p role="alert" className="field__error">
@@ -84,36 +65,12 @@ export function Summary() {
         </p>
       ) : null}
 
-      {result && result.count === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state__title">{s.emptyTitle}</p>
-          {key === 'thisMonth' ? (
-            <button type="button" className="button" onClick={() => setKey('lastMonth')}>
-              {s.emptyPreviousMonth}
-            </button>
-          ) : key !== 'all' ? (
-            <button type="button" className="button" onClick={() => setKey('all')}>
-              {s.emptyAll}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {result && result.count === 0 ? <EmptyRange rangeKey={key} onRange={setKey} /> : null}
       {result && result.count === 0 ? budget : null}
 
       {result && result.count > 0 ? (
         <>
-          <div className="summary__section">
-            <p className="summary__total">{formatAmount(result.total, result.currency)}</p>
-            <p className="summary__meta">
-              {s.totalLine}, {s.expenseCount(result.count)}
-            </p>
-            {state &&
-            Object.values(state.expenses).some(
-              (x) => !x.deleted && x.data.currency !== result.currency,
-            ) ? (
-              <p className="summary__meta">{t.currency.summaryNote(result.currency)}</p>
-            ) : null}
-          </div>
+          <TotalSection result={result} state={state} />
           <section aria-labelledby="summary-day" className="summary__section">
             <h2 id="summary-day">{s.byDay}</h2>
             <DayHeat byDay={result.byDay} range={range} currency={result.currency} />
@@ -138,5 +95,84 @@ export function Summary() {
         </>
       ) : null}
     </section>
+  );
+}
+
+interface CustomRangeProps {
+  value: { from: string; to: string };
+  backwards: boolean;
+  onChange: (value: { from: string; to: string }) => void;
+}
+
+/** From and To of a custom range. */
+function CustomRange({ value, backwards, onChange }: CustomRangeProps) {
+  const s = t.summary;
+  return (
+    <div className="summary__custom">
+      <label className="field">
+        <span className="field__label">{s.customFrom}</span>
+        <input
+          className="input"
+          type="date"
+          value={value.from}
+          aria-invalid={backwards}
+          onChange={(e) => onChange({ ...value, from: e.target.value })}
+        />
+      </label>
+      <label className="field">
+        <span className="field__label">{s.customTo}</span>
+        <input
+          className="input"
+          type="date"
+          value={value.to}
+          aria-invalid={backwards}
+          onChange={(e) => onChange({ ...value, to: e.target.value })}
+        />
+      </label>
+    </div>
+  );
+}
+
+/** Nothing in the range: offer last month (from this month) or everything. */
+function EmptyRange({
+  rangeKey,
+  onRange,
+}: {
+  rangeKey: RangeKey;
+  onRange: (key: RangeKey) => void;
+}) {
+  const s = t.summary;
+  return (
+    <div className="empty-state">
+      <p className="empty-state__title">{s.emptyTitle}</p>
+      {rangeKey === 'thisMonth' ? (
+        <button type="button" className="button" onClick={() => onRange('lastMonth')}>
+          {s.emptyPreviousMonth}
+        </button>
+      ) : rangeKey !== 'all' ? (
+        <button type="button" className="button" onClick={() => onRange('all')}>
+          {s.emptyAll}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+type Result = ReturnType<typeof summarize>;
+
+/** The total, the count, and a note when some expenses were in another currency. */
+function TotalSection({ result, state }: { result: Result; state: GroupState | undefined }) {
+  const s = t.summary;
+  const mixed =
+    state !== undefined &&
+    Object.values(state.expenses).some((x) => !x.deleted && x.data.currency !== result.currency);
+  return (
+    <div className="summary__section">
+      <p className="summary__total">{formatAmount(result.total, result.currency)}</p>
+      <p className="summary__meta">
+        {s.totalLine}, {s.expenseCount(result.count)}
+      </p>
+      {mixed ? <p className="summary__meta">{t.currency.summaryNote(result.currency)}</p> : null}
+    </div>
   );
 }
