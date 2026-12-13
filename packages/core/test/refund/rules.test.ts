@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   liveRefunds,
   refundLinkViolations,
+  refundOriginal,
+  refundStatus,
   stateRefundViolations,
   type ExpenseRecord,
   type ProjectionState,
@@ -22,6 +24,7 @@ interface ExpenseOptions {
   shares?: [string, number][];
   refundOf?: string;
   deleted?: boolean;
+  date?: string;
 }
 
 /** An expense record: Ana pays, the shares are given (default Ana and Ben, half each). */
@@ -41,6 +44,7 @@ function expense(id: string, options: ExpenseOptions = {}): ExpenseRecord {
     deleted: options.deleted ?? false,
     data: {
       amount,
+      expense_date: options.date ?? '2026-01-10',
       currency: options.currency ?? 'GBP',
       shares: shares.map(([member_id, a]) => ({ member_id, amount: a })),
       payers: [{ member_id: ANA, amount, base_amount: amount }],
@@ -60,6 +64,7 @@ function refund(id: string, of: string, amount: number, options: ExpenseOptions 
     refundOf: of,
     ...(options.currency === undefined ? {} : { currency: options.currency }),
     ...(options.deleted === undefined ? {} : { deleted: options.deleted }),
+    ...(options.date === undefined ? {} : { date: options.date }),
   });
 }
 
@@ -300,5 +305,39 @@ describe('stateRefundViolations', () => {
       'I29: refunds of dinner give ana back 6000, more than the share',
       'I29: refunds of dinner give ben back 6000, more than the share',
     ]);
+  });
+});
+
+describe('refundStatus and refundOriginal', () => {
+  it('has no status for a refund, an expense of 0 or less, a deleted or a missing expense', () => {
+    const state = stateOf(
+      expense('dinner'),
+      refund('r1', 'dinner', 1_000),
+      // A linked expense above 0 cannot be stored; the status still names the link.
+      expense('odd', { refundOf: 'dinner' }),
+      expense('free', { amount: 0, shares: [[ANA, 0]] }),
+      expense('gone', { deleted: true }),
+    );
+    for (const id of ['r1', 'odd', 'free', 'gone', 'nope'])
+      expect(refundStatus(state, id)).toBeNull();
+  });
+
+  it('sums the live refunds by date, then in log order', () => {
+    const state = stateOf(
+      expense('dinner'),
+      refund('late', 'dinner', 1_000, { date: '2026-02-01' }),
+      refund('early', 'dinner', 2_000, { date: '2026-01-15' }),
+      refund('same', 'dinner', 3_000, { date: '2026-01-15' }),
+    );
+    const status = refundStatus(state, 'dinner');
+    expect(status?.refunds.map((r) => r.id)).toEqual(['early', 'same', 'late']);
+    expect([status?.refunded, status?.remaining, status?.kind]).toEqual([6_000, 4_000, 'partial']);
+  });
+
+  it('finds the original of a linked refund, also a deleted one, and nothing for others', () => {
+    const state = stateOf(expense('dinner', { deleted: true }), refund('r1', 'dinner', 100));
+    const r1 = state.expenses.r1 as ExpenseRecord;
+    expect(refundOriginal(state, r1)?.id).toBe('dinner');
+    expect(refundOriginal(state, state.expenses.dinner as ExpenseRecord)).toBeUndefined();
   });
 });
