@@ -8,14 +8,6 @@ import {
   syncByReload,
   openScan,
 } from '../support/app.ts';
-import {
-  expectScanned,
-  receiptCard,
-  saveScanned,
-  scannedFooter,
-  scannedLines,
-  scannedRows,
-} from '../support/scanned.ts';
 import { PHONE, expect, test } from '../support/fixtures.ts';
 
 /*

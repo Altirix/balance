@@ -237,7 +237,7 @@ export async function openScan(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
 }
 
-/** A tap target: one receipt line. Its name is "Pizza, £ 12.00, Ana and Ben". */
+/** A tap target: one receipt line. Its name is "Pizza, £12.00, Ana and Ben". */
 export function receiptLine(page: Page, name: string): Locator {
   return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
 }
