@@ -3,7 +3,7 @@ import { ClientEvent } from '@balance/schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/schema';
@@ -546,5 +546,34 @@ describe('settle up with no amount (board SettleUpNoAmount)', () => {
     expect(screen.getByText(g.amountErrorEmpty)).toBeInTheDocument();
     expect(screen.getByText(g.previewNeedsAmount)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: g.markPaid })).toBeDisabled();
+    // The zero greys like the empty field; a real amount turns it back.
+    expect(field.closest('.amount-hero')).toHaveClass('amount-hero--zero');
+    await user.clear(field);
+    await user.type(field, '5');
+    expect(field.closest('.amount-hero')).not.toHaveClass('amount-hero--zero');
+  });
+});
+
+describe('settle up when the save fails (board SettleUpFailed)', () => {
+  it('keeps the amount, says why and turns the button into Try again', async () => {
+    await seedBalancesGroup(FLAT);
+    const user = userEvent.setup();
+    renderAt('/group/settle');
+    const field = await screen.findByLabelText(g.amountLabel);
+    await user.clear(field);
+    await user.type(field, '12.50');
+    const failing = vi
+      .spyOn(getDb(), 'transaction')
+      .mockRejectedValueOnce(new Error('disk full') as never);
+    await user.click(screen.getByRole('button', { name: g.markPaid }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(g.saveFailed);
+    expect(field).toHaveValue('12.50');
+    failing.mockRestore();
+    // Try again saves the same payment.
+    await user.click(screen.getByRole('button', { name: g.tryAgain }));
+    await waitFor(async () => {
+      const kinds = (await outboxEvents()).map((e) => e.type);
+      expect(kinds).toContain('settlement.created');
+    });
   });
 });

@@ -93,21 +93,23 @@ export function SettlePick(props: SettlePickProps) {
             <label className="field__label" htmlFor={`settle-${side}`}>
               {s[side]}
             </label>
-            <select
-              id={`settle-${side}`}
-              className="input"
-              value={picked[side]}
-              onChange={(e) => {
-                setOther({ ...picked, [side]: e.target.value });
-                setChosen('other');
-              }}
-            >
-              {view.rows.map((row) => (
-                <option key={row.memberId} value={row.memberId}>
-                  {row.name}
-                </option>
-              ))}
-            </select>
+            <span className="settle-pick__select">
+              <select
+                id={`settle-${side}`}
+                className="input"
+                value={picked[side]}
+                onChange={(e) => {
+                  setOther({ ...picked, [side]: e.target.value });
+                  setChosen('other');
+                }}
+              >
+                {view.rows.map((row) => (
+                  <option key={row.memberId} value={row.memberId}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </span>
           </div>
         ))}
       </div>
