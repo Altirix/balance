@@ -105,7 +105,7 @@ test('the description picks the category until one is chosen by hand', async ({
   await page.getByLabel('Description').fill('Petrol');
   await expect(chosenCategory(page, 'Utilities › Water')).toBeVisible();
   await expect(mark(page)).toBeHidden();
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Petrol' })).toBeVisible();
   await expect(page.getByRole('definition').filter({ hasText: 'Utilities › Water' })).toBeVisible();
 });

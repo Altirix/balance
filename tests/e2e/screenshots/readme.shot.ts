@@ -183,7 +183,7 @@ async function addExpense(phone: Phone, e: Expense): Promise<void> {
   await phone.setDay(e.day);
   await openAddExpense(phone.page);
   await fillExpense(phone.page, e);
-  await phone.page.getByRole('button', { name: 'Save expense' }).click();
+  await phone.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(phone.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(
     phone.page.getByRole('link', { name: new RegExp(`^${escapeRegExp(e.title)}, `) }),
@@ -363,7 +363,7 @@ test('README screenshots', async ({ browser }) => {
   }
   await addReceiptExtra(page, 'Tip', '6.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Dinner at Taberna do Mar' }),
   ).toBeVisible();

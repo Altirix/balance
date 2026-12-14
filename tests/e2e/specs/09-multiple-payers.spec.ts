@@ -33,12 +33,12 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   await expect(a.page.getByLabel('Ben: amount paid')).toHaveValue('20.00');
   // Both pinned and short: Save stays off and the line says what is to go.
   await a.page.getByLabel('Ben: amount paid').fill('10.00');
-  await expect(a.page.getByRole('button', { name: 'Save expense' })).toBeDisabled();
+  await expect(a.page.getByRole('button', { name: /^Save (expense|changes)$/ })).toBeDisabled();
   await expect(a.page.getByRole('status').filter({ hasText: '£50.00 of £60.00' })).toBeVisible();
   await expect(a.page.getByText('£10.00 to go.', { exact: true })).toBeVisible();
   await a.page.getByLabel('Ben: amount paid').fill('20.00');
   await expect(a.page.getByRole('status').filter({ hasText: '£60.00 of £60.00' })).toBeVisible();
-  await a.page.getByRole('button', { name: 'Save expense' }).click();
+  await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(a.page.getByText('Ana +1 paid')).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');

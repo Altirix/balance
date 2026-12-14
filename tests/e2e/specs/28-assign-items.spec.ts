@@ -44,7 +44,7 @@ async function createDinner(page: Page): Promise<void> {
   await addReceiptExtra(page, 'Tip', '2.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('31.00');
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   // Saving an edit goes back to the expense.
   await expect(page.getByRole('heading', { level: 1, name: 'Dinner' })).toBeVisible();
   await openTab(page, 'Expenses');

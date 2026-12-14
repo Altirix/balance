@@ -61,7 +61,7 @@ async function addTakeaway(
     await expect(list.getByRole('listitem').filter({ hasText: member })).toContainText(amount);
   }
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('44.00');
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   // Saving an edit goes back to the expense.
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }

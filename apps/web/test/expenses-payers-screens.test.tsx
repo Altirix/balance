@@ -308,7 +308,7 @@ describe('add expense with several payers', () => {
     await userEvent.type(ana, '40.00');
     // Ben takes the rest by himself.
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('20.00');
-    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.saveChanges }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const [, event] = await outboxEvents();
     if (event?.type !== 'expense.updated') throw new Error('wrong type');
@@ -352,7 +352,7 @@ describe('edit, list, detail and activity with several payers', () => {
 
     await userEvent.click(screen.getByRole('button', { name: p.remove('Ana') }));
     expect(screen.getByLabelText(e.form.paidBy)).toHaveValue(g.ben);
-    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.saveChanges }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const events = await outboxEvents();
     const last = events[1];

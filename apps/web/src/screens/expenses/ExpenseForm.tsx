@@ -14,7 +14,7 @@ import {
   useCategoryHistory,
 } from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { ScanIcon } from '../../components/icons';
+import { ScanIcon, TrashIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last';
 import { rateBlocks } from '../../features/currency/rate-text';
@@ -51,6 +51,7 @@ import {
   savedManualRate,
 } from './expense-form-model';
 import { DateField, SaveFooter, TitleField } from './ExpenseFormParts';
+import { DeleteExpenseConfirm } from './DeleteExpenseConfirm';
 import { PaidByField } from './PaidByField';
 import { PaidAndDate } from './PayersCard';
 import { SplitSection } from './SplitSection';
@@ -162,6 +163,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   // The name "Create …" opened the New category page with; null while the form shows.
   const [creating, setCreating] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // The version the form opened with. A later change from another device makes a conflict (D07).
@@ -413,8 +415,31 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         title={expense ? f.titleEdit : f.titleAdd}
         backLabel={t.expenses.common.back}
         backTo={expense ? `/expenses/${expense.id}` : '/expenses'}
-        action={expense ? undefined : <ScanEntry location={location} onPark={park} />}
+        action={
+          expense ? (
+            <button
+              type="button"
+              className="icon-button icon-button--framed header-delete"
+              aria-label={t.expenses.detail.delete}
+              aria-expanded={deleting}
+              onClick={() => setDeleting(true)}
+            >
+              <TrashIcon className="icon" />
+            </button>
+          ) : (
+            <ScanEntry location={location} onPark={park} />
+          )
+        }
       />
+      {expense && deleting ? (
+        <DeleteExpenseConfirm
+          groupId={ctx.groupId}
+          memberId={ctx.memberId}
+          record={expense}
+          refundCount={refundStatus(state, expense.id)?.refunds.length ?? 0}
+          onKeep={() => setDeleting(false)}
+        />
+      ) : null}
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         {/* The amount leads, big and centred, with the currency as a pill under it (board AddExpense). */}
@@ -552,6 +577,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           busy={busy}
           errors={errors}
           footer={footer}
+          editing={expense !== undefined}
         />
       </form>
     </section>

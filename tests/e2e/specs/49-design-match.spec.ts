@@ -258,7 +258,7 @@ const REACH: Record<string, Reach> = {
     await expenseRow(page, 'Groceries').click();
     await page.getByRole('link', { name: 'Edit expense' }).click();
     await page.getByLabel('Amount', { exact: true }).fill('52.00');
-    await page.getByRole('button', { name: 'Save expense' }).click();
+    await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
     await tab(page, 'Activity');
     await page.getByRole('button', { name: 'You edited Groceries' }).click();
@@ -338,6 +338,12 @@ const REACH: Record<string, Reach> = {
   'category-new': async (page) => {
     await openCategories(page);
     await page.getByRole('link', { name: 'New category' }).click();
+  },
+  'edit-expense': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).waitFor();
   },
   'category-edit': async (page) => {
     // Surf, inside Entertainment (picked from More…), with the waves icon: board CategoryEdit.

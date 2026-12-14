@@ -59,7 +59,7 @@ test('an item split saves the right shares and the other device sees them', asyn
   }
   // The amount of a saved receipt follows its items.
   await expect(a.page.getByLabel('Amount', { exact: true })).toHaveValue('36.30');
-  await a.page.getByRole('button', { name: 'Save expense' }).click();
+  await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   // Saving an edit goes back to the expense.
   await expect(a.page.getByRole('heading', { level: 1, name: 'Pizza night' })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');

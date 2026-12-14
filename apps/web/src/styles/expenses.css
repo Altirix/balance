@@ -1376,3 +1376,14 @@ html:has(.app-shell--sheet .form-actions) {
   opacity: 0;
   cursor: pointer;
 }
+
+/* Delete on Edit expense: a framed round button with a red trash (board EditExpense). */
+.icon-button.header-delete {
+  background: var(--color-chip-error-bg);
+  color: var(--color-error);
+}
+
+.header-delete .icon {
+  width: 18px;
+  height: 18px;
+}

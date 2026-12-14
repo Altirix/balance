@@ -217,7 +217,7 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
       await page.getByLabel(`${member}: shares`).fill(value);
     }
   }
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(expenseRow(page, input.title)).toBeVisible();
 }
@@ -480,7 +480,7 @@ export async function fillForeignExpense(
 
 /** Saves the open expense form and waits for the Expenses list to show `title`. */
 export async function saveExpense(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(expenseRow(page, title)).toBeVisible();
 }

@@ -33,7 +33,7 @@ async function startExpense(page: Page, title: string, amount: string): Promise<
 
 /** Saves the open expense form and waits for the row. */
 async function saveExpense(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(expenseRow(page, title)).toBeVisible();
 }
 

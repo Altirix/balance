@@ -103,6 +103,8 @@ interface SaveFooterProps {
   errors: ExpenseErrors;
   /** The line above Save; `blocked` holds Save back (Exact amounts that do not add up). */
   footer: SplitFooter;
+  /** Editing a saved expense: "Save changes" (board EditExpense). */
+  editing?: boolean;
 }
 
 /** Why the save stopped, the summary line and Save. */
@@ -114,6 +116,7 @@ export function SaveFooter({
   busy,
   errors,
   footer,
+  editing = false,
 }: SaveFooterProps) {
   const payersReason = errors.payers;
   return (
@@ -149,7 +152,7 @@ export function SaveFooter({
           disabled={busy || payersReason !== null || footer.blocked}
           aria-describedby={payersReason ? 'save-blocked' : 'save-summary'}
         >
-          {busy ? f.saving : f.save}
+          {busy ? f.saving : editing ? f.saveChanges : f.save}
         </button>
       </div>
     </>

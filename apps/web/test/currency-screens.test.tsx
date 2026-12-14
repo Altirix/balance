@@ -338,7 +338,7 @@ describe('expense form in another currency', () => {
     expect(await screen.findByLabelText(c.rate.ownRateLabel('EUR', 'GBP'))).toHaveValue('0.9');
     expect(screen.getByLabelText(e.form.amount)).toHaveValue('40.00');
     await user.type(screen.getByLabelText(e.form.description), ' pool');
-    await user.click(screen.getByRole('button', { name: e.form.save }));
+    await user.click(screen.getByRole('button', { name: e.form.saveChanges }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/expenses/${saved.entity_id}`),
     );

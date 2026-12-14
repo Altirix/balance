@@ -88,7 +88,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await expect(notes).toContainText('Chloe is not active on');
   await expect(split).toContainText('£25.00');
   await expect(split).toContainText('£15.00');
-  await a.page.getByRole('button', { name: 'Save expense' }).click();
+  await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 

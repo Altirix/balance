@@ -535,10 +535,25 @@
       "id": "edit-expense",
       "route": "/expenses/:expenseId/edit",
       "boards": {
-        "light": "AddExpense",
-        "dark": "AddExpenseDark"
+        "light": "EditExpense",
+        "dark": "EditExpenseDark"
       },
-      "note": "The same form as Add expense."
+      "note": "The Add expense form with a trash button in the header and Save changes.",
+      "elements": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Edit expense"
+        },
+        {
+          "role": "button",
+          "name": "Delete expense"
+        },
+        {
+          "role": "button",
+          "name": "Save changes"
+        }
+      ]
     },
     {
       "id": "settle-up",

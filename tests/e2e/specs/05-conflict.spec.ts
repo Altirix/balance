@@ -23,7 +23,7 @@ async function editLunch(page: Page, change: { amount?: string; title?: string }
     await page.getByLabel('Amount', { exact: true }).fill(change.amount);
   }
   if (change.title !== undefined) await page.getByLabel('Description').fill(change.title);
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: change.title ?? 'Lunch' }),
   ).toBeVisible();

@@ -1,18 +1,17 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { isOpenReceipt, refundOriginal, refundStatus } from '@balance/core';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
-import { deleteExpense } from '../../features/expenses/actions';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import type { useExpenseScreenContext } from '../../features/expenses/state';
 import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
-import { navigateUp } from '../../features/navigation/up';
 import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { Avatar, Notice } from './fields';
+import { DeleteExpenseConfirm } from './DeleteExpenseConfirm';
+import { Avatar } from './fields';
 import { CategoryGlyph } from '../../components/CategoryTile';
 import { categoryVisual } from '../../features/categories/visual';
 
@@ -249,65 +248,20 @@ export function DetailActions({
 }: DetailActionsProps) {
   const d = t.expenses.detail;
   const r = t.refunds;
-  const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const keepRef = useRef<HTMLButtonElement>(null);
   const canRefund = refunds !== null && refunds.remaining > 0 && !isOpenReceipt(record.data.split);
   const refundCount = refunds?.refunds.length ?? 0;
-
-  async function remove() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await deleteExpense({ groupId, memberId }, record.id, record.version);
-      navigateUp(navigate, '/expenses');
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="detail-actions" role="group" aria-label={d.actions}>
       {confirming ? (
-        <div
-          role="alertdialog"
-          aria-labelledby="confirm-title"
-          aria-describedby="confirm-body"
-          className="confirm"
-        >
-          <h2 id="confirm-title">{d.confirmTitle}</h2>
-          <p id="confirm-body">
-            {d.confirmBody}
-            {refundCount > 0 ? ` ${r.confirmAlso(refundCount)}` : ''}
-          </p>
-          {failed ? (
-            <Notice tone="error" role="alert">
-              {d.deleteFailed}
-            </Notice>
-          ) : null}
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--danger"
-              disabled={busy}
-              onClick={() => void remove()}
-            >
-              {d.confirmYes}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              ref={keepRef}
-              autoFocus
-              onClick={() => setConfirming(false)}
-            >
-              {d.confirmNo}
-            </button>
-          </div>
-        </div>
+        <DeleteExpenseConfirm
+          groupId={groupId}
+          memberId={memberId}
+          record={record}
+          refundCount={refundCount}
+          onKeep={() => setConfirming(false)}
+        />
       ) : (
         <div className="button-row">
           {original === undefined ? (

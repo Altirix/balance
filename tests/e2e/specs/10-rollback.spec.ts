@@ -34,7 +34,7 @@ test('device B undoes the amount edit of device A from the activity log', async 
   await expenseRow(a.page, 'Lunch').click();
   await a.page.getByRole('link', { name: 'Edit expense' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('40.00');
-  await a.page.getByRole('button', { name: 'Save expense' }).click();
+  await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Lunch' })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 

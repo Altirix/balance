@@ -173,6 +173,7 @@ export const expenses = {
     sharesLabel: 'Shares',
     shareRow: (name: string, amount: string) => `${name} ${amount}`,
     save: 'Save expense',
+    saveChanges: 'Save changes',
     saving: 'Saving',
     saveFailed: 'The expense was not saved. Try again. Your entries are still here.',
     fixErrors: 'Fix the marked fields, then save again.',

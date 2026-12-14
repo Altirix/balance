@@ -74,7 +74,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await b.page.getByLabel('Amount', { exact: true }).fill('30.00');
   await b.page.getByLabel('Description').fill('Vet');
   await pickCategory(b.page, 'Pets');
-  await b.page.getByRole('button', { name: 'Save expense' }).click();
+  await b.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(expenseRow(b.page, 'Vet')).toBeVisible();
 
   await openTab(b.page, 'Summary');

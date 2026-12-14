@@ -197,7 +197,7 @@ describe('add expense form', () => {
     expect(await amountField()).toHaveValue('10.00');
     await userEvent.clear(await amountField());
     await userEvent.type(await amountField(), '12');
-    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.saveChanges }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const [, event] = await outboxEvents();
     if (event?.type !== 'expense.updated') throw new Error('wrong type');
@@ -717,7 +717,7 @@ describe('expense detail', () => {
     expect(title).toHaveValue('Groceries');
     await userEvent.clear(title);
     await userEvent.type(title, 'Weekly shop');
-    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.saveChanges }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const events = await outboxEvents();
     const updated = events[1];
@@ -730,8 +730,9 @@ describe('expense detail', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/expenses/${created.entity_id}`),
     );
-
-    await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
+    // The detail, not the form: its actions hold Delete.
+    const actions = await screen.findByRole('group', { name: e.detail.actions });
+    await userEvent.click(within(actions).getByRole('button', { name: e.detail.delete }));
     const dialog = screen.getByRole('alertdialog', { name: e.detail.confirmTitle });
     expect(within(dialog).getByRole('button', { name: e.detail.confirmNo })).toHaveFocus();
     expect(await outboxEvents()).toHaveLength(2);
@@ -758,5 +759,33 @@ describe('expense detail', () => {
     await seedWithDan();
     renderAt('/expenses/00000000-0000-7000-8000-0000000000ff');
     expect(await screen.findByRole('heading', { name: e.common.notFoundTitle })).toBeVisible();
+  });
+});
+
+describe('edit expense (board EditExpense)', () => {
+  it('says Save changes and deletes from the trash in the header after confirmation', async () => {
+    const g = await seedWithDan();
+    const ids = [g.ana, g.ben, g.chloe];
+    const draft = {
+      ...newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids }),
+      title: 'Lunch',
+      amount: '30.00',
+    };
+    const payload = buildExpensePayload(draft, {
+      currency: 'GBP',
+      groupMemberIds: [...ids, g.dan],
+    });
+    const created = await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
+    const router = renderAt(`/expenses/${created.entity_id}/edit`);
+    expect(await screen.findByRole('button', { name: e.form.saveChanges })).toBeVisible();
+    expect(screen.queryByRole('button', { name: e.form.save })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: e.detail.delete }));
+    const confirm = screen.getByRole('alertdialog', { name: e.detail.confirmTitle });
+    await userEvent.click(within(confirm).getByRole('button', { name: e.detail.confirmNo }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: e.detail.delete }));
+    await userEvent.click(screen.getByRole('button', { name: e.detail.confirmYes }));
+    await waitFor(async () => expect((await outboxEvents()).at(-1)?.type).toBe('expense.deleted'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
   });
 });
