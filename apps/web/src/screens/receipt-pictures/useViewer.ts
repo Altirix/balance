@@ -165,21 +165,3 @@ export function usePanZoom(
   };
   return { view, zoom, pan, fit, fitted, pointers };
 }
-
-const FOCUSABLE =
-  'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"]), rect[tabindex="0"]';
-
-/** Keeps Tab inside the dialog: from the last item to the first, and back with Shift. */
-export function trapTab(
-  event: { shiftKey: boolean; preventDefault: () => void },
-  root: HTMLElement | null,
-) {
-  const items = [...(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-  const first = items[0];
-  const last = items[items.length - 1];
-  if (first === undefined || last === undefined) return;
-  const edge = event.shiftKey ? first : last;
-  if (document.activeElement !== edge) return;
-  event.preventDefault();
-  (event.shiftKey ? last : first).focus();
-}

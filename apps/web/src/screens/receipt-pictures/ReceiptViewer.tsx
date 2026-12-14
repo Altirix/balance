@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useModal } from '../../components/useModal';
 import type { StripPlacement } from '@balance/core';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
@@ -10,7 +11,7 @@ import {
   type ViewerLine,
   type ViewerPhoto,
 } from '../../features/receipt-pictures/viewer';
-import { trapTab, useMadePictures, usePanZoom, useSize, type PanZoom } from './useViewer';
+import { useMadePictures, usePanZoom, useSize, type PanZoom } from './useViewer';
 import {
   ModeButtons,
   PhotoNav,
@@ -86,22 +87,13 @@ export function ReceiptViewer({
 }: Props) {
   const v = t.pictures.viewer;
   const titleId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const modal = useModal(onClose, false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const current = photos[index];
   const processedOf = useMadePictures(photos, current?.key);
   const hasJoined = kind !== 'server' && photos.some((p) => processedOf(p) !== null);
   const [mode, setMode] = useState<ViewerMode>(initialMode ?? initialModeOf(current));
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    return () => {
-      if (opener !== null && opener.isConnected) opener.focus();
-    };
-  }, []);
 
   const processed = processedOf(current);
   const ready = processed !== null && processed !== 'loading' ? processed : null;
@@ -136,13 +128,8 @@ export function ReceiptViewer({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key === 'Tab') {
-      trapTab(event, rootRef.current);
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      modal.onKeyDown(event);
       return;
     }
     const target = event.target as Element;
@@ -169,7 +156,7 @@ export function ReceiptViewer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        ref={rootRef}
+        ref={modal.rootRef}
         data-testid="receipt-viewer"
         data-mode={mode}
       >
@@ -177,7 +164,12 @@ export function ReceiptViewer({
           <h2 id={titleId} className="receipt-viewer__title">
             {sent ? v.titleSent : v.title}
           </h2>
-          <button type="button" className="receipt-viewer__button" ref={closeRef} onClick={onClose}>
+          <button
+            type="button"
+            className="receipt-viewer__button"
+            ref={modal.keepRef}
+            onClick={onClose}
+          >
             {t.common.close}
           </button>
         </div>
