@@ -338,38 +338,6 @@
   font-size: var(--text-sm);
 }
 
-.my-balance__line {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.my-balance__status {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-/* The member's own balance: Maple Mono 700, 40px, red when owing and green when owed. */
-.my-balance__amount {
-  flex-basis: 100%;
-  font-family: var(--font-mono);
-  font-size: 2.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-}
-
-.my-balance[data-direction='owes'] .my-balance__amount {
-  color: var(--color-error);
-}
-
-.my-balance[data-direction='owed'] .my-balance__amount {
-  color: var(--color-success);
-}
-
 .card {
   padding: var(--space-4);
   border: 1px solid var(--color-border);
@@ -379,8 +347,7 @@
 
 .balance-list,
 .transfer-list,
-.payment-list,
-.preview-list {
+.payment-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -526,11 +493,6 @@
   overflow-wrap: break-word;
 }
 
-.transfer-card--quiet {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-}
-
 /* Empty state */
 /* Payments: compact rows that open the payment. */
 .payment-list {
@@ -594,12 +556,6 @@
 .settle__form {
   display: grid;
   gap: var(--space-4);
-}
-
-.settle__empty {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
 }
 
 .settle h2.settle__pair {
@@ -673,15 +629,6 @@
 .confirm__title {
   font-family: var(--font-mono);
   font-weight: 500;
-}
-
-/* The share note is a live region: when empty it stays in the page but takes no room. */
-.balances__note:empty {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
 }
 
 /* Member screen (D46): one member's balance, transfers, and the expenses you share. */

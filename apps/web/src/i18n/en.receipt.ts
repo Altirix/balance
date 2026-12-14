@@ -13,13 +13,11 @@ export const receipt = {
     taxCode: (code: string, rate: string | null) =>
       rate === null ? `Tax code ${code}` : `Tax code ${code}, ${rate}%`,
     coupon: (amount: string) => `Coupon ${amount}`,
-    extrasHeading: 'Extras',
     discount: 'Discount',
     tax: 'Tax',
     taxIncluded: 'Tax (in the prices)',
     service: 'Service charge',
     tip: 'Tip',
-    totalsHeading: 'Each member total',
     totalsOpenHeading: 'Each member total so far',
     notAssigned: 'Not assigned yet',
     receiptTotal: 'Receipt total',

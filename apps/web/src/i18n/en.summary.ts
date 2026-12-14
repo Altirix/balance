@@ -42,7 +42,6 @@ export const summary = {
   customFrom: 'From',
   customTo: 'To',
   customBackwards: 'The start date must be before the end date.',
-  total: (amount: string, currency: string) => `${amount} spent in ${currency}`,
   expenseCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
   emptyTitle: 'No spending in this range.',
   emptyThisYear: 'See this year',

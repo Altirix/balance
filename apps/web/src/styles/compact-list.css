@@ -70,28 +70,6 @@ button.bill-link {
   margin-left: 0;
 }
 
-/* Rows with a few small actions: the buttons sit beside the name, not under it. */
-.compact-list .preset-row {
-  align-items: center;
-  padding-block: var(--space-2);
-}
-
-.compact-list .preset-row__actions {
-  flex: none;
-  flex-wrap: nowrap;
-}
-
-.compact-list .preset-row__actions.stack {
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-}
-
-.compact-list .preset-row__rows {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Actions inside the bill editor: pause, resume, delete. */
 .bill-actions {
   display: grid;

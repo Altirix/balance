@@ -45,14 +45,12 @@ const handles = {
   saved: 'Payment details saved.',
   noneLocked: 'No payment details yet.',
   saveFailed: 'The details were not saved. Try again.',
-  none: 'No payment details yet.',
 } as const;
 
 /** The Pay screen. */
 const screen = {
   title: 'Pay',
   back: 'Back to balances',
-  loading: 'Loading',
   noTransfer: 'There is nothing to pay between these members.',
   pays: (from: string, to: string) => `${from} pays ${to}`,
   suggested: (amount: string) => `Suggested transfer: ${amount}`,
@@ -69,7 +67,6 @@ const screen = {
     `Payment details last changed by ${author} on ${date}.`,
   open: (provider: string) => `Pay with ${provider}`,
   openHint: (provider: string) => `Opens ${provider} in a new tab.`,
-  copy: 'Copy',
   copyIban: 'Copy IBAN',
   copyDetails: 'Copy bank details',
   copyEpc: 'Copy SEPA QR text',

@@ -11,9 +11,7 @@ export const members = {
   shareLink: 'Share link',
   shareCopied: 'Link copied.',
   shareFailed: 'Could not share the link. Try again.',
-  memberSince: (date: string) => `Member since ${date}`,
   manage: (name: string) => `Manage ${name}`,
-  manageShort: 'Manage',
   status: {
     active: 'Active',
     activeUntil: (date: string) => `Active. Last day ${date}`,
@@ -71,7 +69,6 @@ export const members = {
     rejoinSubmit: 'Review change',
     archivedNote:
       'This member is archived. They keep their balance and history, and they are hidden from new expenses.',
-    upcomingNote: 'This member has not moved in yet.',
   },
   impact: {
     title: 'Check the change',

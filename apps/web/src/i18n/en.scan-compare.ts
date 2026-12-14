@@ -43,7 +43,6 @@ export const compare = {
     toDevice: 'Compare with on-device OCR',
     hintServer: 'Uploads the same photos to the server as one more scan. You confirm first.',
     hintDevice: 'Reads the same photos again, on this device.',
-    open: 'Open the comparison',
     gone: 'The photos are not in memory any more, for example after a reload. Choose the photos again to compare. The receipt is read again both ways.',
     choose: 'Choose the photos again',
     inputLabel: 'Photos of the receipt',

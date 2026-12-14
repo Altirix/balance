@@ -115,10 +115,6 @@ a.app-brand:hover {
   padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
 }
 
-.screen__placeholder {
-  color: var(--color-text-muted);
-}
-
 /* Tab bar: a floating full pill, inset from the screen edges, a translucent surface with a
    blur and a soft two-layer shadow. The active tab has the accent colour and a heavier icon
    stroke, no fill behind it (board "Tab bar"); the label keeps its weight. */
@@ -608,33 +604,6 @@ a.app-brand:hover {
   .skeleton__row {
     animation: none;
   }
-}
-
-.link-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-}
-
-.link-list li + li {
-  border-top: 1px solid var(--color-border);
-}
-
-.link-list a {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  margin-inline: calc(-1 * var(--space-2));
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-row);
-  color: var(--color-text);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.link-list a:hover {
-  background: var(--color-accent-tint);
 }
 
 /* Sync pill: part of the header. A 28px pill in Maple Mono 12, shown only when not synced

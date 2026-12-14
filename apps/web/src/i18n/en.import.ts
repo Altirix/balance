@@ -9,12 +9,7 @@ export const splitwise = {
     'Bring the history of a Splitwise or Settle Up group into this group. Everything is read on this device. Nothing is sent until you confirm.',
   back: 'Back to settings',
   steps: {
-    label: 'Steps',
     progress: (n: number, total: number) => `Step ${n} of ${total}`,
-    file: 'Choose file',
-    members: 'Match members',
-    rates: 'Exchange rates',
-    preview: 'Check',
   },
   entry: {
     title: 'Import from another app',
@@ -49,16 +44,8 @@ export const splitwise = {
     tooLarge: (megabytes: number) =>
       `This file is larger than ${megabytes} MB. Export a smaller one.`,
     readFailed: 'Cannot read this file. Choose it again.',
-    notOk: 'This file cannot be imported.',
     where: (line: number | null, column: number | null) =>
       line === null ? '' : column === null ? `Line ${line}.` : `Line ${line}, column ${column}.`,
-    loaded: (name: string) => `File: ${name}`,
-    summary: (rows: number, members: number) =>
-      `${rows} ${rows === 1 ? 'row' : 'rows'} and ${members} ${members === 1 ? 'member' : 'members'} found.`,
-    rowErrors: (n: number) =>
-      n === 1
-        ? '1 row has a problem. You can see it in the check step.'
-        : `${n} rows have a problem. You can see them in the check step.`,
     another: 'Choose another file',
   },
   members: {
@@ -69,9 +56,6 @@ export const splitwise = {
     colName: 'In the file',
     colChoice: 'In this group',
     choiceLabel: (name: string) => `Match for ${name}`,
-    kindNew: 'Add as a new member',
-    kindExisting: 'Use a member of this group',
-    kindSkip: 'Leave out',
     optionNew: (name: string) => `New member: ${name}`,
     optionSkip: 'Leave out (all amounts are zero)',
     optionTaken: (name: string) => `${name} (already matched)`,
@@ -182,7 +166,6 @@ export const splitwise = {
     keepOpen: 'Keep this page open. If you leave, you can continue from Settings.',
     sending: (sent: number, total: number) => `Sent ${sent} of ${total}`,
     progressLabel: 'Import progress',
-    finishing: 'Finishing the import',
     stalled:
       'The import stopped before it finished. Nothing is shown in the group until the last step is accepted. Check the connection and try again.',
     refused: (n: number) =>
@@ -199,7 +182,6 @@ export const splitwise = {
       `This import does not fit. The group already holds about ${used} entries, the import adds ${adding}, and a group holds at most ${limit}. Nothing was sent. Import a smaller file, or use a new group.`,
     retry: 'Try again',
     discard: 'Cancel this import',
-    discarded: 'The import was cancelled. Nothing was added to the group.',
     resuming: 'An earlier import was not finished. Continuing it.',
   },
   done: {
@@ -223,16 +205,13 @@ export const splitwise = {
     confirm: 'Close import',
     keep: 'Keep it',
     closing: 'Closing',
-    closed: 'The import was closed.',
     failed: 'Could not close the import. Try again.',
   },
   controls: {
     next: 'Next',
     back: 'Back',
-    cancel: 'Cancel',
   },
   undo: {
-    action: 'Undo import',
     actionLabel: (sentence: string) => `Undo import: ${sentence}`,
     dialogTitle: 'Undo this import?',
     dialogBody:
@@ -252,7 +231,5 @@ export const splitwise = {
     cancel: 'Keep the import',
     saving: 'Saving',
     failed: 'Could not undo this import. Reload and try again.',
-    unavailable: 'This import cannot be undone now. Reload and try again.',
-    alreadyUndone: 'Import undone',
   },
 } as const;

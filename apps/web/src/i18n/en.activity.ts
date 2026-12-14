@@ -17,7 +17,6 @@ export const activity = {
   emptyFiltered: 'No activity for this filter.',
   loadMore: 'Load more',
   loadMoreLabel: (shown: number, total: number) => `Load more (${shown} of ${total} shown)`,
-  pending: 'Not synced yet',
   todayHeading: 'Today',
   yesterdayHeading: 'Yesterday',
   /** Author of entries the app made itself, such as a posted recurring bill. */
@@ -46,8 +45,7 @@ export const activity = {
   today: (time: string) => `Today ${time}`,
   yesterday: (time: string) => `Yesterday ${time}`,
   dateTime: (date: string, time: string) => `${date} ${time}`,
-  whenAndDevice: (when: string, device: string) => `${when} · ${device}`,
-  devices: { thisDevice: 'This device', system: 'Recurring bill' },
+  devices: { thisDevice: 'This device' },
   sentences: {
     groupCreated: (who: string, name: string) => `${who} created the group ${name}`,
     groupUpdated: (who: string) => `${who} changed the group settings`,
@@ -108,7 +106,6 @@ export const activity = {
     paidBy: (names: string) => `Paid by ${names}`,
     split: (method: string) => `Split ${method}`,
     date: (date: string) => `Date ${date}`,
-    shareOf: (name: string, amount: string) => `${name}'s share ${amount}`,
     removed: (title: string, amount: string) => `Removed ${title} ${amount}`,
     pair: (from: string, to: string) => `${from} to ${to}`,
     transfer: (from: string, to: string, amount: string) => `${from} to ${to} ${amount}`,
@@ -116,7 +113,6 @@ export const activity = {
     members: (names: string) => `Members ${names}`,
     /** What kind of file, in words: never the raw file type. */
     file: (mime: string) => (mime.startsWith('image/') ? 'Photo' : 'File'),
-    importCount: (n: number, noun: string) => `${n} ${noun}`,
     expenseCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
     paymentCount: (n: number) => (n === 1 ? '1 payment' : `${n} payments`),
     memberCount: (n: number) => (n === 1 ? '1 member' : `${n} members`),
@@ -196,8 +192,6 @@ export const activity = {
     restoreBeforeLabel: (sentence: string) => `Restore the version before this change: ${sentence}`,
     dropsLater: 'This also removes later changes to this item.',
     alreadyUndone: 'Already undone',
-    restoreOther: 'Restore other version',
-    restoreOtherLabel: (title: string) => `Restore other version of ${title}`,
     dialogTitle: 'Restore the earlier version?',
     dialogBody: (name: string, date: string) =>
       `${name} goes back to the version from ${date}. Check the changes below.`,
@@ -232,17 +226,10 @@ export const activity = {
     handles: 'Payment handles',
     itemCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
     handleCount: (n: number) => (n === 1 ? '1 handle' : `${n} handles`),
-    detailsChanged: 'Details changed',
     detailsNow: 'Current details',
     detailsAfter: 'Restored details',
     sameMethodNow: (method: string) => `${method}, current details`,
     sameMethodAfter: (method: string) => `${method}, restored details`,
-  },
-  details: {
-    show: (n: number) => `Show ${n} more`,
-    hide: 'Show less',
-    /** Name of the row button that opens one entry. */
-    open: 'Details',
   },
   links: {
     openExpense: (title: string) => `Open expense: ${title}`,

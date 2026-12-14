@@ -80,7 +80,6 @@ export const scan = {
     modeHint: {
       sweep:
         'Best for a long receipt. Tap Start with the top in view and move the phone down steadily. Tap Done at the end, or move off the receipt.',
-      photos: 'One photo at a time. The camera takes each one by itself, or tap the button.',
     },
     sweep: {
       start: 'Start',
@@ -100,7 +99,6 @@ export const scan = {
     placedByReading: 'Placed by reading',
     lowResolution:
       'The camera gives a small picture. Hold the phone closer so the print is large enough to read.',
-    ringLabel: 'Way to the automatic photo',
     details: {
       toggle: 'Details',
       intro: 'Copy these numbers to share how the camera saw the receipt. No picture is copied.',
@@ -363,14 +361,11 @@ export const scan = {
     itemCoupon: 'Coupon',
     couponInvalid: 'Coupon: enter a number, or leave the field empty.',
     couponTooBig: 'Coupon: it is more than the price of the line.',
-    /** The chip of a line: the tax code, or the word for no code. */
-    taxChipNone: 'no tax code',
     taxChipLabel: (name: string, code: string | null) =>
       code === null
         ? `Tax code of ${name}: none. Tap to change.`
         : `Tax code of ${name}: ${code}. Tap to change.`,
     taxChipTitle: 'Tap to change the tax code',
-    moreOptions: 'Quantity and details',
     lineDetails: (name: string) => `Quantity and coupon of ${name}`,
     linesCurrency: (currency: string) => `Prices in ${currency}`,
     barIncomplete: 'Fix the marked lines to see the total.',
@@ -400,7 +395,6 @@ export const scan = {
     taxGroupTax: 'Tax',
     taxGroupNet: (net: string, lines: number) =>
       `${lines} ${lines === 1 ? 'line' : 'lines'}, ${net}`,
-    taxGroupName: (code: string) => (code === '' ? 'new tax code' : `tax code ${code}`),
     taxGroupCodeFor: (n: number) => `Code of tax row ${n}`,
     taxGroupRateFor: (n: number) => `Rate of tax row ${n}`,
     taxGroupTaxFor: (n: number) => `Tax of tax row ${n}`,

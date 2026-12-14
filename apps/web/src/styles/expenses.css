@@ -37,12 +37,6 @@
   margin-top: calc(var(--space-2) * -1);
 }
 
-.two-col {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
 select.input {
   appearance: auto;
 }
@@ -293,6 +287,7 @@ select.input {
 }
 
 .split-row__who {
+  grid-column: 1;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -315,21 +310,14 @@ select.input {
 }
 
 .split-row__share {
+  grid-column: 3;
+  align-self: center;
   text-align: right;
   font-weight: 700;
 }
 
 .split-row__input {
   grid-column: 2;
-}
-
-.split-row__who {
-  grid-column: 1;
-}
-
-.split-row__share {
-  grid-column: 3;
-  align-self: center;
 }
 
 /* Totals bar: a notice (info, success or error) with a mark at the start. */
@@ -1156,6 +1144,7 @@ a.expense-row:hover {
 }
 
 .payer-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: start;
@@ -1198,127 +1187,6 @@ a.expense-row:hover {
 .split-actions__main .button {
   width: 100%;
   text-align: center;
-}
-
-/* Preset picker: one row, then an inline chooser */
-.cat-picker {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.cat-row {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow: hidden;
-}
-
-.cat-row__label {
-  flex: none;
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
-.cat-trigger,
-.cat-option,
-.cat-panel__close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--size-touch);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.cat-trigger {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 0 var(--space-2);
-  font-size: var(--text-sm);
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 600;
-}
-
-.cat-trigger__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cat-panel {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.cat-panel__bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.cat-panel__spacer {
-  flex: 1;
-}
-
-.cat-panel__close {
-  flex: none;
-  padding: 0 var(--space-4);
-}
-
-.cat-panel__list {
-  max-height: 40vh;
-  max-height: min(40dvh, 16rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding: var(--space-2);
-}
-
-.cat-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-@media (min-width: 420px) {
-  .cat-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.cat-option {
-  justify-content: flex-start;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  text-align: start;
-}
-
-.cat-option__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cat-trigger:focus-visible,
-.cat-option:focus-visible,
-.cat-panel__close:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 /* Save bar: stays above the bottom navigation while the form scrolls. It never covers a field
@@ -1436,10 +1304,6 @@ html:has(.app-shell--sheet .form-actions) {
 }
 
 /* The one payer's avatar sits inside the select, before the name. */
-.payer-row {
-  position: relative;
-}
-
 .payer-row .payer-row__avatar {
   position: absolute;
   top: 50%;

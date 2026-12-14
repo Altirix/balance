@@ -1,7 +1,6 @@
 /** Strings for currencies and exchange rates in screens. Merged into `en` as `currency`. */
 export const currency = {
   picker: {
-    label: 'Currency',
     /** Name of the button that opens the list: "Currency: EUR Euro. Change". */
     openLabel: (current: string) => `Currency: ${current}. Change`,
     searchLabel: 'Search currencies',
@@ -12,7 +11,6 @@ export const currency = {
     all: 'All currencies',
     results: 'Matching currencies',
     none: 'No currency matches. Try a code such as EUR.',
-    close: 'Close',
     count: (n: number) => (n === 1 ? '1 currency found' : `${n} currencies found`),
     optionLabel: (symbol: string, code: string, name: string) =>
       symbol === code ? `${code}, ${name}` : `${symbol} ${code}, ${name}`,
@@ -56,7 +54,6 @@ export const currency = {
     provisionalBadge: 'Provisional',
     /** Label for a screen reader: the clock icon is not read. */
     provisionalLabel: 'Provisional rate',
-    baseShare: (amount: string) => `Group currency ${amount}`,
   },
   diff: {
     rateSource: 'Rate source',
@@ -66,8 +63,6 @@ export const currency = {
   },
   settle: {
     currency: 'Currency of the payment',
-    hint: 'Paid in another currency? Choose it and check the rate.',
-    inBase: (amount: string) => `Counts as ${amount} in the balances`,
     needsRate: 'Enter a valid exchange rate to record this payment.',
   },
   group: {

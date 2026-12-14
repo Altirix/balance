@@ -76,9 +76,7 @@ export const expenses = {
   },
   common: {
     back: 'Back',
-    loading: 'Loading',
     namesPhrase,
-    you: 'you',
     notFoundTitle: 'Expense not found',
     notFoundBody: 'This expense does not exist or was deleted.',
     toList: 'Back to expenses',
@@ -89,7 +87,6 @@ export const expenses = {
     tooMuch: (diff: string) => `${diff} too much.`,
   },
   list: {
-    listLabel: 'Expenses, newest first',
     empty: 'No expenses yet.',
     emptyAction: 'Add the first expense',
     add: 'Add expense',
@@ -123,8 +120,6 @@ export const expenses = {
     resultLine: (n: number, total: string) =>
       `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}`,
     showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
-    /** Heading of one month group, with its total in the group currency. */
-    monthTotal: (month: string, total: string) => `${month}, total ${total}`,
     /** The one banner above the list while changes wait in the outbox. */
     waiting: (n: number) =>
       n === 1
@@ -177,14 +172,6 @@ export const expenses = {
       use: (day: string) => `Use ${day}`,
     },
     category: 'Category',
-    split: 'Split',
-    splitSummary: (method: string) => `Split: ${method}`,
-    splitEdit: 'Edit',
-    splitEditLabel: 'Edit split',
-    splitDefaultNote: (date: string) => `Members active on ${date} share equally.`,
-    splitCustomNote: 'Custom split.',
-    sharesLabel: 'Shares',
-    shareRow: (name: string, amount: string) => `${name} ${amount}`,
     save: 'Save expense',
     saveChanges: 'Save changes',
     saving: 'Saving',
@@ -240,7 +227,6 @@ export const expenses = {
     shortPercent: (diff: string) => `${diff}% to go. Add it to a member.`,
     overPercent: (diff: string) => `${diff}% too much. Take it off a member.`,
     needAmount: 'Enter the amount first.',
-    amountNote: 'Enter the amount to see the shares.',
     fieldInvalidMoney: 'Enter an amount, for example 12.50.',
     fieldInvalidPercent: 'Enter a percent from 0 to 100 with up to 2 decimals.',
     fieldInvalidWeight: 'Enter a number of shares with up to 3 decimals, for example 2 or 1.5.',
@@ -251,7 +237,6 @@ export const expenses = {
     errors: splitErrors,
   },
   items: {
-    receipt: 'Receipt',
     hint: 'Tap a name, then tap items. A price with a minus sign is a discount line.',
     memberPicker: 'Assign to',
     lines: 'Items',
@@ -268,8 +253,6 @@ export const expenses = {
       `${name}, ${price}, ${assigned}. Tap to change who shares it.`,
     assignedTo: (names: string) => `Shared by ${names}`,
     notAssigned: 'Not assigned',
-    lineAssigned: (member: string, item: string) => `${member} shares ${item}`,
-    lineUnassigned: (member: string, item: string) => `${member} no longer shares ${item}`,
     discount: 'Discount',
     discountHint: 'Optional. Money off the whole receipt.',
     tax: 'Tax',
@@ -282,9 +265,7 @@ export const expenses = {
     amountNote: (amount: string) =>
       `The expense amount is ${amount}. Applying sets it to the receipt total.`,
     owes: 'Each member owes',
-    owesRow: (name: string, amount: string) => `${name} ${amount}`,
     unassignedRow: 'Not assigned yet',
-    total: 'Total',
     receiptTotal: 'Receipt total',
     itemsLeft: (n: number) =>
       n === 1
@@ -295,9 +276,6 @@ export const expenses = {
     errorNameChars:
       'Item name: remove hidden or special characters. Use plain letters, numbers, and emoji.',
     errorPrice: 'Price: enter a number. A minus sign makes it a discount line.',
-    errorOptional: 'Enter a number, or leave it empty.',
-    autoAmountNote: 'Applying sets the expense amount to the receipt total.',
-    noItems: 'Add at least one item to continue.',
     receiptBalanced: 'Every item has a member',
     refundNotice: 'A refund cannot use the Item method. Choose another method.',
   },
@@ -324,7 +302,6 @@ export const expenses = {
     payers: 'Who paid',
     date: 'Date',
     category: 'Category',
-    method: 'Split method',
     shares: 'Shares',
     /** The Split row (board ExpenseDetail): "Equal · 4 people". */
     split: 'Split',
@@ -333,18 +310,13 @@ export const expenses = {
     /** Me in the shares: "Marta (you)". */
     you: (name: string) => `${name} (you)`,
     deleteShort: 'Delete',
-    receiptItems: 'Receipt items',
     taxLine: 'Tax',
     tipLine: 'Tip or service',
-    discountLine: 'Discount',
-    taxIncludedNote: 'Tax is included in the prices.',
     edit: 'Edit expense',
     delete: 'Delete expense',
     actions: 'Expense actions',
     confirmTitle: 'Delete this expense?',
-    confirmBody: 'Balances change. The activity log keeps the history.',
     confirmYes: 'Yes, delete it',
-    confirmNo: 'Keep expense',
     // The delete sheet of Edit expense (board EditExpenseDelete)
     sheetClose: 'Close, keep the expense',
     sheetMeta: (date: string, paid: string, ways: number) =>
@@ -353,6 +325,5 @@ export const expenses = {
     sheetRefunds: (n: number) => (n === 1 ? 'Its 1 refund goes too.' : `Its ${n} refunds go too.`),
     sheetUndo: 'You can undo this from Activity.',
     deleteFailed: 'The expense was not deleted. Try again.',
-    sharedBy: (names: string) => `Shared by ${names}`,
   },
 } as const;

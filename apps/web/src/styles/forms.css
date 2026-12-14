@@ -158,19 +158,6 @@
   flex: 1 1 10rem;
 }
 
-.privacy-note {
-  margin-top: var(--space-5);
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--color-note-bg);
-  color: var(--color-text);
-}
-
-.privacy-note p {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
 .screen__lead {
   color: var(--color-text-muted);
 }
