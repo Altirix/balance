@@ -8,8 +8,11 @@ function author(who: Who, deviceId: string) {
 }
 
 /** Add a custom category: `category.created`. Returns the new category ID. Works offline. */
-export async function createCategory(who: Who, payload: CategoryCreatedPayload): Promise<string> {
-  const categoryId = newId();
+export async function createCategory(
+  who: Who,
+  payload: CategoryCreatedPayload,
+  categoryId: string = newId(),
+): Promise<string> {
   await queueEvent(who, (deviceId) =>
     buildCategoryCreated(author(who, deviceId), categoryId, payload),
   );

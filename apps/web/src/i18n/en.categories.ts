@@ -3,52 +3,15 @@ export const categories = {
   title: 'Categories',
   moreLink: 'Categories',
   loading: 'Loading categories.',
-  intro:
-    'Add your own categories and sub-categories. They show in the expense form and in the summaries.',
-  defaultsHeading: 'Default categories',
-  defaultsHint:
-    'Every group has these. They cannot be changed, but you can add your own sub-categories to them.',
-  defaultsList: 'Default categories',
-  customHeading: 'Your categories',
-  customList: 'Custom categories of this group',
-  customEmpty: 'No custom categories yet.',
-  archivedHeading: 'Archived categories',
-  archivedList: 'Archived categories of this group',
-  archivedHint: 'Old expenses keep an archived category. New expenses cannot use it.',
-  add: 'Add category',
-  addHeading: 'New category',
   addSub: 'Add a sub-category',
   addSubTo: (parent: string) => `Add a sub-category to ${parent}`,
-  addSubHeading: (parent: string) => `New sub-category of ${parent}`,
-  subList: (parent: string) => `Sub-categories of ${parent}`,
-  parent: 'Parent category',
-  parentNone: 'None: a top-level category',
-  parentHint: 'A sub-category counts in its parent in the summaries and budgets. One level only.',
   parentLocked: 'This category has sub-categories, so it stays a top-level category.',
   /** A sub-category with its parent, for lists, the activity log, and budgets (D37). */
   path: (parent: string, name: string) => `${parent} › ${name}`,
-  editHeading: (name: string) => `Edit ${name}`,
   name: 'Name',
-  nameHint: 'For example: Pets',
   icon: 'Icon',
-  iconHint:
-    'Pick one. Without one, a sub-category shows its parent’s icon and a top-level category a tag.',
-  save: 'Save category',
-  cancel: 'Cancel',
-  edit: (name: string) => `Edit ${name}`,
-  manage: 'Manage this category',
-  archive: (name: string) => `Archive ${name}`,
-  archiveShort: 'Archive',
-  confirmArchive: (name: string) =>
-    `Archive ${name}? Old expenses keep it, but it leaves the category list.`,
-  confirmArchiveParent: (name: string) =>
-    `Archive ${name}? Old expenses keep it, but it and its sub-categories leave the category list.`,
-  confirmYes: 'Archive category',
-  confirmNo: 'Keep it',
   added: (name: string) => `The category ${name} was added.`,
   saved: (name: string) => `The category ${name} was saved.`,
-  archived: (name: string) => `The category ${name} was archived.`,
-  limit: (max: number) => `A group can have ${max} categories of its own. Archive one first.`,
   errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,
   errorChars: 'The text has a hidden or special character. Remove it and try again.',
   errorDuplicate: 'A category already has this name. Use another name.',
@@ -87,6 +50,49 @@ export const categories = {
     subsHint: (parent: string) =>
       `Sub-categories use ${parent}’s colour and count towards its budget.`,
     notFound: 'This category is not in the group.',
+    /** Detail head of your own category: "yours · €86.50 this month". */
+    yoursLine: (spent: string) => `yours · ${spent} this month`,
+    edit: 'Edit',
+    editLabel: (name: string) => `Edit ${name}`,
+    /** Deleted section (gap 103, board CategoriesDeleted). */
+    deletedHeading: (n: number) => `Deleted · ${n}`,
+    deletedHint:
+      'Deleting a category keeps it on past expenses. It goes here, and you can restore it.',
+    deleted: 'deleted',
+    deletedOn: (day: string) => `deleted ${day}`,
+    onExpenses: (n: number) => (n === 1 ? 'on 1 expense' : `on ${n} expenses`),
+    restore: 'Restore',
+    restoreLabel: (name: string) => `Restore ${name}`,
+    restored: (name: string) => `The category ${name} was restored.`,
+    restoreFailed: 'The category could not be restored. Try again.',
+    /** The limit (gap 104, board CategoriesLimit). */
+    limitHeading: (n: number, max: number) => `Your categories · ${n} of ${max}`,
+    limitNote: (max: number) =>
+      `You’ve reached ${max} categories. Delete one you don’t use to add another.`,
+  },
+  /** The category editor (gaps 99–102, boards CategoryEdit, CategoryNew). */
+  editor: {
+    newTitle: 'New category',
+    namePlaceholder: 'e.g. Day trips',
+    inside: 'Inside',
+    topLevel: 'Top level',
+    more: 'More…',
+    moreLabel: 'More parents',
+    headNewTop: 'top level · colour picked for you',
+    headNewIn: (parent: string) => `in ${parent} · ${parent}’s colour`,
+    headTop: 'top level · yours',
+    headIn: (path: string) => `${path} · yours`,
+    create: 'Create category',
+    save: 'Save',
+    delete: 'Delete',
+    deleteLabel: (name: string) => `Delete ${name}`,
+    confirmDelete: (name: string) =>
+      `Delete ${name}? Past expenses keep it, and you can restore it from Deleted.`,
+    confirmDeleteParent: (name: string) =>
+      `Delete ${name} and its sub-categories? Past expenses keep them, and you can restore it from Deleted.`,
+    confirmYes: 'Delete category',
+    confirmNo: 'Keep it',
+    deletedNotice: (name: string) => `The category ${name} was deleted.`,
   },
   /** The budget sheets (boards CategoryBudget, CategoriesGroupBudget). Monthly only. */
   budgetSheet: {

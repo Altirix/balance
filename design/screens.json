@@ -1067,6 +1067,131 @@
       ]
     },
     {
+      "id": "category-new",
+      "route": "/more/categories/:categoryId",
+      "state": "New category (gap 99)",
+      "boards": {
+        "light": "CategoryNew",
+        "dark": "CategoryNewDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Name"
+        },
+        {
+          "role": "radio",
+          "name": "Top level"
+        },
+        {
+          "role": "button",
+          "name": "More parents"
+        },
+        {
+          "role": "radiogroup",
+          "name": "Icon"
+        },
+        {
+          "role": "button",
+          "name": "/^Monthly budget/"
+        },
+        {
+          "role": "button",
+          "name": "Create category"
+        }
+      ]
+    },
+    {
+      "id": "category-edit",
+      "route": "/more/categories/:categoryId/edit",
+      "state": "one of yours, a sub-category (gaps 100, 101)",
+      "boards": {
+        "light": "CategoryEdit",
+        "dark": "CategoryEditDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Name"
+        },
+        {
+          "role": "radio",
+          "name": "Entertainment"
+        },
+        {
+          "role": "radio",
+          "name": "waves"
+        },
+        {
+          "role": "button",
+          "name": "Delete Surf"
+        },
+        {
+          "role": "button",
+          "name": "Save"
+        }
+      ]
+    },
+    {
+      "id": "category-detail-yours",
+      "route": "/more/categories/:categoryId",
+      "state": "one of yours, top level (gap 102)",
+      "boards": {
+        "light": "CategoryDetailYours",
+        "dark": "CategoryDetailYoursDark"
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "Edit Day trips"
+        },
+        {
+          "role": "heading",
+          "name": "Budget"
+        },
+        {
+          "role": "heading",
+          "name": "Sub-categories"
+        },
+        {
+          "role": "link",
+          "name": "/^Museums/"
+        },
+        {
+          "role": "link",
+          "name": "Add a sub-category to Day trips"
+        }
+      ]
+    },
+    {
+      "id": "categories-deleted",
+      "route": "/more/categories",
+      "state": "a deleted category (gap 103)",
+      "boards": {
+        "light": "CategoriesDeleted",
+        "dark": "CategoriesDeletedDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Deleted · 1"
+        },
+        {
+          "role": "button",
+          "name": "Restore Surf"
+        }
+      ]
+    },
+    {
+      "id": "categories-limit",
+      "route": "/more/categories",
+      "state": "50 of your own (gap 104); checked by unit tests, too many to make here",
+      "boards": {
+        "light": "CategoriesLimit",
+        "dark": "CategoriesLimitDark"
+      }
+    },
+    {
       "id": "recurring",
       "route": "/more/recurring",
       "boards": {

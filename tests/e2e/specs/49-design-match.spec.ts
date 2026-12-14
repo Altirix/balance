@@ -170,6 +170,41 @@ const REACH: Record<string, Reach> = {
     await openCategories(page);
     await page.getByRole('button', { name: /^Whole group/ }).click();
   },
+  'category-new': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: 'New category' }).click();
+  },
+  'category-edit': async (page) => {
+    // Surf, inside Entertainment (picked from More…), with the waves icon: board CategoryEdit.
+    await openCategories(page);
+    await page.getByRole('link', { name: 'New category' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Surf');
+    await page.getByRole('button', { name: 'More parents' }).click();
+    await page.getByRole('dialog').getByRole('option', { name: 'Entertainment' }).click();
+    await page.getByRole('radio', { name: 'waves' }).click();
+    await page.getByRole('button', { name: 'Create category' }).click();
+    await page.getByRole('link', { name: /^Surf/ }).click();
+    await expect(page.getByRole('button', { name: 'Delete Surf' })).toBeVisible();
+  },
+  'category-detail-yours': async (page) => {
+    // Day trips, with a sub-category Museums: board CategoryDetailYours.
+    await openCategories(page);
+    await page.getByRole('link', { name: 'New category' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Day trips');
+    await page.getByRole('button', { name: 'Create category' }).click();
+    await page.getByRole('link', { name: /^Day trips/ }).click();
+    await page.getByRole('link', { name: 'Add a sub-category to Day trips' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Museums');
+    await page.getByRole('button', { name: 'Create category' }).click();
+    await expect(page.getByRole('link', { name: /^Museums/ })).toBeVisible();
+  },
+  'categories-deleted': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: /^Surf/ }).click();
+    await page.getByRole('button', { name: 'Delete Surf' }).click();
+    await page.getByRole('button', { name: 'Delete category' }).click();
+    await page.getByRole('heading', { name: 'Deleted · 1' }).scrollIntoViewIfNeeded();
+  },
 };
 
 /** Screens reached on a phone that has opened the group link but not picked a name. */

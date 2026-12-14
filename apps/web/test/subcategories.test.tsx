@@ -246,11 +246,13 @@ describe('category picker with sub-categories', () => {
 });
 
 describe('categories screen with sub-categories', () => {
-  it('lists the defaults with theirs, adds a sub-category, locks a parent, and archives', async () => {
+  it('lists the defaults with theirs, adds a sub-category, locks a parent, and deletes', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
-    renderAt('/more/categories');
+    const router = renderAt('/more/categories');
     const p = c.pages;
+    const ed = c.editor;
     const row = (name: string) => screen.getByRole('link', { name: new RegExp(`^${name}`) });
+    const parents = () => screen.getByRole('listbox', { name: pk.chooser(ed.inside) });
     const builtIn = await screen.findByRole('list', { name: p.builtIn });
     expect(within(builtIn).getByText(p.subCount(6))).toBeInTheDocument();
 
@@ -259,18 +261,21 @@ describe('categories screen with sub-categories', () => {
     const subs = await screen.findByRole('list', { name: p.subsHeading });
     expect(within(subs).getByText('Council tax')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: c.addSubTo('Utilities') }));
-    expect(
-      await screen.findByRole('heading', { name: c.addSubHeading('Utilities') }),
-    ).toBeVisible();
-    expect(screen.getByLabelText(c.parent)).toHaveValue(UTILITIES);
-    await userEvent.type(await screen.findByLabelText(c.name), 'Bins');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    expect(await screen.findByRole('radio', { name: 'Utilities' })).toBeChecked();
+    // In a parent, the tile takes the parent's colour (gap 106).
+    expect(screen.getByText(ed.headNewIn('Utilities'))).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(c.name), 'Bins');
+    await userEvent.click(screen.getByRole('button', { name: ed.create }));
     expect(await screen.findByText(c.added('Bins'))).toBeInTheDocument();
     const [created] = await outboxEvents();
     expect(created?.type === 'category.created' && created.payload).toMatchObject({
       name: 'Bins',
       parent_id: UTILITIES,
     });
+    // Back on the Utilities page, with Bins among its sub-categories.
+    const after = await screen.findByRole('list', { name: p.subsHeading });
+    expect(await within(after).findByText('Bins')).toBeInTheDocument();
+    await router.navigate('/more/categories');
     expect(await screen.findByText(p.subCount(7))).toBeInTheDocument();
     expect(screen.getByText(p.inParent('Utilities'))).toBeInTheDocument();
 
@@ -279,54 +284,61 @@ describe('categories screen with sub-categories', () => {
     await userEvent.type(await screen.findByLabelText(c.name), 'water');
     expect(screen.getByText(c.errorDuplicate)).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText(c.name));
-    await userEvent.type(await screen.findByLabelText(c.name), 'Pets');
-    expect(screen.getByLabelText(c.parent)).toHaveValue('');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    await userEvent.type(screen.getByLabelText(c.name), 'Pets');
+    expect(screen.getByRole('radio', { name: ed.topLevel })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: ed.create }));
     await screen.findByText(c.added('Pets'));
 
+    // More… opens the picker with parents only (gap 101).
     await userEvent.click(screen.getByRole('link', { name: p.newLabel }));
     await userEvent.type(await screen.findByLabelText(c.name), 'Vet');
-    await userEvent.selectOptions(
-      screen.getByLabelText(c.parent),
-      screen.getByRole('option', { name: 'Pets' }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    await userEvent.click(screen.getByRole('button', { name: ed.moreLabel }));
+    expect(within(parents()).queryByRole('option', { name: 'Water' })).toBeNull();
+    await userEvent.click(within(parents()).getByRole('option', { name: 'Pets' }));
+    expect(screen.getByRole('radio', { name: 'Pets' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: ed.create }));
     await screen.findByText(c.added('Vet'));
     expect(await screen.findByText(p.inParent('Pets'))).toBeInTheDocument();
 
-    // Pets has a sub-category: it stays top-level. Its parent list never offers Vet or itself.
+    // Pets has a sub-category: it stays top-level.
     await userEvent.click(row('Pets'));
-    expect(await screen.findByLabelText(c.parent)).toBeDisabled();
+    await userEvent.click(await screen.findByRole('link', { name: p.editLabel('Pets') }));
+    expect(await screen.findByRole('radio', { name: ed.topLevel })).toBeDisabled();
+    expect(screen.getByRole('button', { name: ed.moreLabel })).toBeDisabled();
     expect(screen.getByText(c.parentLocked)).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: c.cancel }));
 
-    // Vet can move to another top-level parent.
+    // Vet opens its editor directly, and can move to another top-level parent, never under itself.
+    await router.navigate('/more/categories');
     await userEvent.click(await screen.findByRole('link', { name: /^Vet/ }));
-    const options = within(await screen.findByLabelText(c.parent)).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).not.toContain('Vet');
-    expect(options.some((o) => o.textContent?.includes('Water'))).toBe(false);
-    await userEvent.selectOptions(screen.getByLabelText(c.parent), UTILITIES);
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    await userEvent.click(await screen.findByRole('button', { name: ed.moreLabel }));
+    const names = within(parents())
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(names).not.toContain('Vet');
+    await userEvent.click(within(parents()).getByRole('option', { name: 'Utilities' }));
+    await userEvent.click(screen.getByRole('button', { name: ed.save }));
     await screen.findByText(c.saved('Vet'));
     const events = await outboxEvents();
     const moved = events.at(-1);
     expect(moved?.type === 'category.updated' && moved.payload.parent_id).toBe(UTILITIES);
 
-    // Back under Pets, then archive Pets: Vet leaves the lists and shows as archived.
-    await userEvent.click(row('Vet'));
-    await userEvent.selectOptions(
-      await screen.findByLabelText(c.parent),
-      screen.getByRole('option', { name: /Pets/ }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    // Back under Pets, then delete Pets: Vet leaves the lists with it.
+    await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('link', { name: /^Vet/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ed.moreLabel }));
+    await userEvent.click(within(parents()).getByRole('option', { name: 'Pets' }));
+    await userEvent.click(screen.getByRole('button', { name: ed.save }));
     await screen.findByText(c.saved('Vet'));
-    await userEvent.click(row('Pets'));
-    await userEvent.click(await screen.findByRole('button', { name: c.archive('Pets') }));
-    expect(screen.getByText(c.confirmArchiveParent('Pets'))).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
-    await screen.findByText(c.archived('Pets'));
-    const archived = await screen.findByRole('list', { name: c.archivedList });
-    expect(await within(archived).findByText(/Pets › Vet/)).toBeInTheDocument();
+    await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('link', { name: /^Pets/ }));
+    await userEvent.click(await screen.findByRole('link', { name: p.editLabel('Pets') }));
+    await userEvent.click(await screen.findByRole('button', { name: ed.deleteLabel('Pets') }));
+    expect(screen.getByText(ed.confirmDeleteParent('Pets'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: ed.confirmYes }));
+    await screen.findByText(ed.deletedNotice('Pets'));
+    const deleted = await screen.findByRole('list', { name: p.deletedHeading(1) });
+    expect(await within(deleted).findByText('Pets')).toBeInTheDocument();
+    expect(within(deleted).queryByText(/Vet/)).toBeNull();
     expect(screen.queryByRole('link', { name: /^Vet/ })).toBeNull();
   });
 });

@@ -8,17 +8,19 @@ interface IconGridProps {
   /** The stored icon: a line icon key; anything else (none, an older emoji) picks nothing. */
   value: string;
   onChange: (icon: string) => void;
+  /** The category's tone: the picked tile takes it. */
+  tone: string;
 }
 
 /** "shopping-cart" read as words, for the radio's name. */
 const spoken = (key: LineIconKey) => key.replace(/-\d+$/, '').replaceAll('-', ' ');
 
 /**
- * The icon of a new or edited category (board CategoryIcons, "New category icon grid", gap 53):
- * 32 line icons as one radio group. A category with an older emoji shows none picked (gap 96).
+ * The icon of a new or edited category (boards CategoryEdit, CategoryNew, gaps 53 and 100): 32
+ * line icons as one radio group, 8 to a row. A category with an older emoji shows none picked (gap 96).
  * Arrow keys move and pick, as in any radio group.
  */
-export function IconGrid({ value, onChange }: IconGridProps) {
+export function IconGrid({ value, onChange, tone }: IconGridProps) {
   const grid = useRef<HTMLDivElement>(null);
   const choices: readonly string[] = PICKER_ICONS;
   // Tab lands on the picked tile, or the first when none is picked.
@@ -61,6 +63,7 @@ export function IconGrid({ value, onChange }: IconGridProps) {
             aria-label={spoken(choice)}
             tabIndex={choice === tabStop ? 0 : -1}
             data-icon={choice}
+            data-tone={checked ? tone : undefined}
             className="icon-grid__tile"
             onClick={() => onChange(choice)}
           >

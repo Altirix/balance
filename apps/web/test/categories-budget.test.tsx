@@ -80,17 +80,24 @@ describe('category helpers', () => {
 });
 
 describe('categories screen', () => {
-  it('adds, renames, and archives a custom category; the expense form follows', async () => {
+  it('adds, renames, deletes and restores a custom category; the expense form follows', async () => {
+    const e = c.editor;
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     const router = renderAt('/more/categories');
     expect(await screen.findByText(c.pages.noOwn)).toBeInTheDocument();
 
+    // New opens the editor page (gap 99): empty name, Top level, no Delete, Create category.
     await userEvent.click(screen.getByRole('link', { name: c.pages.newLabel }));
-    await userEvent.type(await screen.findByLabelText(c.name), 'Food');
+    const name = await screen.findByLabelText(c.name);
+    expect(name).toHaveValue('');
+    expect(screen.getByRole('radio', { name: e.topLevel })).toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+    expect(screen.getByText(e.headNewTop)).toBeInTheDocument();
+    await userEvent.type(name, 'Food');
     expect(screen.getByText(c.errorDuplicate)).toBeInTheDocument();
-    await userEvent.clear(screen.getByLabelText(c.name));
-    await userEvent.type(await screen.findByLabelText(c.name), 'Pets');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Pets');
+    await userEvent.click(screen.getByRole('button', { name: e.create }));
     expect(await screen.findByText(c.added('Pets'))).toBeInTheDocument();
     // The notice comes when the event is stored; the list follows the group state, which is read
     // again from IndexedDB a moment later (useLiveQuery). So the list is waited for, not read at once.
@@ -98,34 +105,53 @@ describe('categories screen', () => {
     // Line art only (gap 96): no icon picked shows the tag.
     expect(await within(list).findByText('Pets')).toBeInTheDocument();
     expect(within(list).queryByText(DEFAULT_CUSTOM_ICON)).toBeNull();
-
     expect(within(list).getByText('yours · no budget')).toBeInTheDocument();
+
+    // Yours open their page, with Edit in the header (gap 102).
     await userEvent.click(within(list).getByRole('link', { name: /^Pets/ }));
+    await userEvent.click(await screen.findByRole('link', { name: c.pages.editLabel('Pets') }));
     await userEvent.clear(await screen.findByLabelText(c.name));
     await userEvent.type(screen.getByLabelText(c.name), 'Animals');
-    // The icon grid (board CategoryIcons): one radio per line icon.
+    // The icon grid (board CategoryIcons): one radio per line icon, 32 in all (gap 100).
     const icons = screen.getByRole('radiogroup', { name: c.icon });
+    expect(within(icons).getAllByRole('radio')).toHaveLength(32);
+    expect(within(icons).getByRole('radio', { name: 'waves' })).toBeInTheDocument();
     await userEvent.click(within(icons).getByRole('radio', { name: 'paw print' }));
     expect(within(icons).getByRole('radio', { name: 'paw print' })).toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    await userEvent.click(screen.getByRole('button', { name: e.save }));
     expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 
     await router.navigate('/group/add');
     await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
     expect(await screen.findByRole('option', { name: 'Animals' })).toBeInTheDocument();
 
+    // Delete, asked once (gap 103): it moves to Deleted, and Restore brings it back.
     await router.navigate('/more/categories');
     await userEvent.click(await screen.findByRole('link', { name: /^Animals/ }));
-    await userEvent.click(await screen.findByRole('button', { name: c.archive('Animals') }));
-    await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
-    expect(await screen.findByText(c.archived('Animals'))).toBeInTheDocument();
-    const archived = await screen.findByRole('list', { name: c.archivedList });
-    expect(await within(archived).findByText(/Animals/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('link', { name: c.pages.editLabel('Animals') }));
+    await userEvent.click(await screen.findByRole('button', { name: e.deleteLabel('Animals') }));
+    expect(screen.getByText(e.confirmDelete('Animals'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: e.confirmYes }));
+    expect(await screen.findByText(e.deletedNotice('Animals'))).toBeInTheDocument();
+    const deleted = await screen.findByRole('list', { name: c.pages.deletedHeading(1) });
+    expect(await within(deleted).findByText('Animals')).toBeInTheDocument();
+    expect(within(deleted).getByText(/^deleted/)).toBeInTheDocument();
 
     await router.navigate('/group/add');
     await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
     await screen.findByRole('option', { name: 'Food' });
     expect(screen.queryByRole('option', { name: 'Animals' })).not.toBeInTheDocument();
+
+    await router.navigate('/more/categories');
+    await userEvent.click(
+      await screen.findByRole('button', { name: c.pages.restoreLabel('Animals') }),
+    );
+    expect(await screen.findByText(c.pages.restored('Animals'))).toBeInTheDocument();
+    const mine = await screen.findByRole('list', { name: c.pages.yourCategories });
+    expect(await within(mine).findByText('Animals')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('list', { name: /^Deleted/ })).not.toBeInTheDocument(),
+    );
   });
 });
 

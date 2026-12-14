@@ -292,3 +292,149 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
+
+.cat-page__new[data-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* The limit note under Your categories (gap 104, board CategoriesLimit). */
+.cat-page__limit {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-chip-error-border);
+  border-radius: 14px;
+  background: var(--color-chip-error-bg);
+  color: var(--color-conflict-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Deleted rows (gap 103, board CategoriesDeleted): faded text, the tile keeps its colour. */
+.cat-page__row[data-faded='true'] > .cat-page__text {
+  opacity: 0.6;
+}
+
+.cat-page__restore {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: 17px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The category editor (boards CategoryEdit, CategoryNew). */
+.cat-editor {
+  display: grid;
+}
+
+.cat-editor__head {
+  padding: 14px 16px;
+}
+
+.cat-editor__label {
+  margin: 16px var(--space-2) 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cat-editor__head + .cat-editor__label {
+  margin-top: 18px;
+}
+
+.cat-editor__input {
+  box-sizing: border-box;
+  height: 50px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 25px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.cat-editor__input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.cat-editor__error {
+  margin: 6px var(--space-2) 0;
+  color: var(--color-error);
+  font-size: 13px;
+}
+
+.cat-editor__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-editor__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cat-editor__chip[aria-checked='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.cat-editor__chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cat-editor__hint {
+  margin-top: 6px;
+}
+
+.cat-editor .cat-page__eyebrow {
+  padding-top: 18px;
+}
+
+.cat-editor__failed {
+  margin: 12px 0 0;
+}
+
+.cat-editor__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.cat-editor__confirm {
+  margin-top: 16px;
+}
+
+.cat-editor__confirm > p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.cat-editor__delete {
+  flex: 1;
+  height: 50px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--color-error);
+  color: var(--color-on-error);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

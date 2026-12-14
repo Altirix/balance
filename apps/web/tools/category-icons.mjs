@@ -42,11 +42,12 @@ const KEYS = [
   'gift',
   'sparkles',
   'wrench',
-  'scissors',
+  'waves',
   'smartphone',
   'wifi',
   'zap',
-  // Built-ins that the picker does not offer.
+  // Built-ins that the picker does not offer, and scissors, which it offered before waves (gap 100).
+  'scissors',
   'lightbulb',
   'spray-can',
   'repeat',
@@ -64,7 +65,7 @@ if (dir === undefined) {
 }
 
 const ELEMENT = /<(path|circle|rect|line|polyline|polygon|ellipse)\s([^>]*?)\s*\/>/g;
-const ATTR = /([a-z-]+)="([^"]*)"/g;
+const ATTR = /([a-z][a-z0-9-]*)="([^"]*)"/g;
 
 const lines = [];
 for (const key of KEYS) {

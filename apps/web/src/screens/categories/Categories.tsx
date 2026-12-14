@@ -10,8 +10,8 @@ import { categoryVisual } from '../../features/categories/visual';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import { t } from '../../i18n';
-import { ArchivedList } from './ArchivedList';
-import { BudgetSheet } from './BudgetSheet';
+import { DeletedList } from './DeletedList';
+import { BudgetSheet, storedBudget } from './BudgetSheet';
 import { ButtonRow, Eyebrow, LinkRow, RowCard } from './CategoryRows';
 import { categoryPath, NEW_CATEGORY_PATH } from './paths';
 import '../../styles/categories.css';
@@ -44,7 +44,9 @@ export function Categories() {
     );
   }
 
-  const full = liveCategories(state).length >= MAX_CUSTOM_CATEGORIES;
+  const count = liveCategories(state).length;
+  const full = count >= MAX_CUSTOM_CATEGORIES;
+  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const own = ownRows(state, budgets);
   const tile = (id: string) => <CategoryTile visual={categoryVisual(state, id)} size="sheet" />;
   const groupRecord =
@@ -56,7 +58,12 @@ export function Categories() {
         title={c.title}
         backTo="/more"
         action={
-          full ? null : (
+          full ? (
+            <span className="cat-page__new" aria-disabled="true" data-disabled="true">
+              <PlusIcon className="icon" />
+              {p.newCategory}
+            </span>
+          ) : (
             <Link to={NEW_CATEGORY_PATH} className="cat-page__new" aria-label={p.newLabel}>
               <PlusIcon className="icon" />
               {p.newCategory}
@@ -84,7 +91,9 @@ export function Categories() {
         />
       </RowCard>
 
-      <Eyebrow id="categories-custom">{p.yourCategories}</Eyebrow>
+      <Eyebrow id="categories-custom">
+        {full ? p.limitHeading(count, MAX_CUSTOM_CATEGORIES) : p.yourCategories}
+      </Eyebrow>
       {own.length === 0 ? (
         <p className="cat-page__empty">{p.noOwn}</p>
       ) : (
@@ -94,7 +103,11 @@ export function Categories() {
           ))}
         </RowCard>
       )}
-      {full ? <p className="cat-page__hint">{c.limit(MAX_CUSTOM_CATEGORIES)}</p> : null}
+      {full ? (
+        <p className="cat-page__limit" role="note">
+          {p.limitNote(MAX_CUSTOM_CATEGORIES)}
+        </p>
+      ) : null}
 
       <Eyebrow id="categories-default">{p.builtIn}</Eyebrow>
       <RowCard labelledBy="categories-default">
@@ -104,15 +117,14 @@ export function Categories() {
       </RowCard>
       <p className="cat-page__hint">{p.builtInHint}</p>
 
-      <ArchivedList state={state} live={liveCategories(state)} />
+      <DeletedList state={state} who={who} onNotice={setNotice} />
 
       {groupSheet ? (
         <BudgetSheet
-          who={{ groupId: ctx.groupId, memberId: ctx.memberId }}
-          categoryId={null}
+          group
           name={p.wholeGroup}
           currency={budgets.currency}
-          budget={groupRecord}
+          target={storedBudget(who, null, groupRecord)}
           spent={budgets.month.total}
           onDone={(message) => {
             setNotice(message);

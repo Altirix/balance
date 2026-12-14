@@ -14,15 +14,35 @@ import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import '../../styles/filter-sheet.css';
 
+/** What the sheet changes: a stored budget, or the one a new category will get. */
+export interface BudgetTarget {
+  /** The monthly amount now, or null for none. */
+  amount: number | null;
+  save: (amount: number) => Promise<void>;
+  /** Null when there is nothing to remove. */
+  remove: (() => Promise<void>) | null;
+}
+
+/** The stored budget of a category, or of the group when `categoryId` is null. */
+export function storedBudget(
+  who: Who,
+  categoryId: string | null,
+  record: BudgetRecord | null,
+): BudgetTarget {
+  return {
+    amount: record === null ? null : record.data.amount,
+    save: (amount) => setBudget(who, categoryId, amount),
+    remove: record === null ? null : () => clearBudget(who, record),
+  };
+}
+
 interface BudgetSheetProps {
-  who: Who;
-  /** Stored category ID, or null for the group budget. */
-  categoryId: string | null;
+  /** True for the group budget. */
+  group: boolean;
   /** The category's name; unused for the group budget. */
   name: string;
   currency: string;
-  /** The budget now, if one is set. */
-  budget: BudgetRecord | null;
+  target: BudgetTarget;
   /** This month's spending that counts towards it. */
   spent: number;
   /** Saved or removed: the sheet closes with this notice. */
@@ -104,11 +124,11 @@ export function BudgetSheet(props: BudgetSheetProps) {
   const [busy, setBusy] = useState(false);
   const { rootRef, keepRef, onKeyDown } = useModal<HTMLInputElement>(props.onClose, busy);
   const [text, setText] = useState(
-    props.budget === null ? '' : amountFieldText(props.budget.data.amount, props.currency),
+    props.target.amount === null ? '' : amountFieldText(props.target.amount, props.currency),
   );
   const [attempted, setAttempted] = useState(false);
   const [failed, setFailed] = useState(false);
-  const group = props.categoryId === null;
+  const group = props.group;
   const label = group ? b.groupName : props.name;
 
   const parsed = parseAmountField(text, props.currency);
@@ -128,15 +148,18 @@ export function BudgetSheet(props: BudgetSheetProps) {
 
   function save(event: FormEvent) {
     event.preventDefault();
+    // The sheet is a portal: its submit must not reach a form of the page behind it.
+    event.stopPropagation();
     setAttempted(true);
     if (!parsed.ok) {
       keepRef.current?.focus();
       return;
     }
-    void run(() => setBudget(props.who, props.categoryId, parsed.minor), b.saved(label));
+    const amount = parsed.minor;
+    void run(() => props.target.save(amount), b.saved(label));
   }
 
-  const budget = props.budget;
+  const remove = props.target.remove;
   return createPortal(
     <div
       className="filter-sheet-backdrop"
@@ -183,12 +206,12 @@ export function BudgetSheet(props: BudgetSheetProps) {
             </p>
           ) : null}
           <div className="budget-sheet__actions">
-            {budget === null ? null : (
+            {remove === null ? null : (
               <button
                 type="button"
                 className="budget-sheet__remove"
                 disabled={busy}
-                onClick={() => void run(() => clearBudget(props.who, budget), b.cleared(label))}
+                onClick={() => void run(remove, b.cleared(label))}
               >
                 {s.remove}
               </button>

@@ -38,7 +38,7 @@ interface CategoryPickerProps {
 }
 
 /** A top-level category and the sub-categories shown under it. */
-interface CategoryGroup {
+export interface CategoryGroup {
   top: CategoryOption;
   subs: readonly CategoryOption[];
 }
@@ -147,7 +147,7 @@ export function CategoryPicker({
   );
 }
 
-interface CategorySheetProps {
+export interface CategorySheetProps {
   legend: string;
   groups: readonly CategoryGroup[];
   value: string;
@@ -163,7 +163,7 @@ interface CategorySheetProps {
  * Escape closes. A search that matches a parent shows all its sub-categories; one that matches a
  * sub-category shows its parent too.
  */
-function CategorySheet({
+export function CategorySheet({
   legend,
   groups,
   value,

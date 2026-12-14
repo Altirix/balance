@@ -239,11 +239,11 @@ test('README screenshots', async ({ browser }) => {
 
   // One custom category of the group, used by one expense below.
   await openTab(page, 'More');
-  await page.getByRole('link', { name: 'Categories' }).click();
-  await page.getByRole('button', { name: 'Add category' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
+  await page.getByRole('link', { name: 'New category' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Surf lessons');
-  await page.getByLabel('Icon', { exact: true }).fill('🏄');
-  await page.getByRole('button', { name: 'Save category' }).click();
+  await page.getByRole('radio', { name: 'waves' }).click();
+  await page.getByRole('button', { name: 'Create category' }).click();
   await expect(page.getByText('The category Surf lessons was added.')).toBeVisible();
 
   const expenses: Expense[] = [

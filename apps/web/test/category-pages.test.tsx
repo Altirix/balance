@@ -1,10 +1,11 @@
-import { categoryById, newId } from '@balance/schema';
+import { categoryById, MAX_CUSTOM_CATEGORIES, newId } from '@balance/schema';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
+import { deletedMeta } from '../src/features/categories/pages';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
@@ -97,5 +98,32 @@ describe('category pages', () => {
     expect(
       await screen.findByRole('button', { name: /^Whole group£800\.00 a month · £15\.60 used$/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('category limit and deleted lines (gaps 103, 104, 107)', () => {
+  it('greys New at the limit and says why', async () => {
+    await seedBalancesGroup({
+      names: ['Ana', 'Ben'],
+      categories: Array.from({ length: MAX_CUSTOM_CATEGORIES }, (_, i) => ({
+        id: newId(),
+        name: `Cat ${i + 1}`,
+        icon: 'tag',
+      })),
+    });
+    renderAt('/more/categories');
+    const heading = p.limitHeading(MAX_CUSTOM_CATEGORIES, MAX_CUSTOM_CATEGORIES);
+    const own = await screen.findByRole('list', { name: heading });
+    expect(within(own).getAllByRole('link')).toHaveLength(MAX_CUSTOM_CATEGORIES);
+    expect(screen.queryByRole('link', { name: p.newLabel })).toBeNull();
+    expect(screen.getByRole('note')).toHaveTextContent(p.limitNote(MAX_CUSTOM_CATEGORIES));
+  });
+
+  it('writes the deleted meta: parent, day, and expenses only when there are some', () => {
+    const row = { id: 'x', name: 'Vet', parent: 'Pets', eventId: 'e', expenses: 0 };
+    expect(deletedMeta(row, '3 Jun')).toBe('Pets · deleted 3 Jun');
+    expect(deletedMeta({ ...row, parent: null, expenses: 4 }, null)).toBe(
+      'deleted · on 4 expenses',
+    );
   });
 });

@@ -12,7 +12,7 @@ function Harness({ start }: { start: string }) {
   return (
     <>
       <p id="category-icon-label">{en.categories.icon}</p>
-      <IconGrid value={value} onChange={setValue} />
+      <IconGrid value={value} onChange={setValue} tone="teal" />
       <output>{value}</output>
     </>
   );

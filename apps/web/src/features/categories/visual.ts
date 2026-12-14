@@ -1,4 +1,4 @@
-import { resolveCategory, type ProjectionState } from '@balance/core';
+import { customColor, resolveCategory, type ProjectionState } from '@balance/core';
 import type { CategoryColor } from '@balance/schema';
 import { LINE_ICONS, type LineIconKey } from './line-icons';
 
@@ -70,14 +70,14 @@ export const PICKER_ICONS: readonly LineIconKey[] = [
   'gift',
   'sparkles',
   'wrench',
-  'scissors',
+  'waves',
   'smartphone',
   'wifi',
   'zap',
 ];
 
 /** The icon for a category when none is stored. */
-export const FALLBACK_ICON: LineIconKey = 'tag';
+const FALLBACK_ICON: LineIconKey = 'tag';
 
 function isLineIcon(value: string): value is LineIconKey {
   return Object.hasOwn(LINE_ICONS, value);
@@ -105,4 +105,23 @@ export function categoryVisual(
   const icon =
     ownIcon(info) ?? (info.parent === null ? null : ownIcon(info.parent)) ?? FALLBACK_ICON;
   return { tone: top.color, icon };
+}
+
+/**
+ * The tile of a category being made or edited (boards CategoryNew, CategoryEdit): inside a parent
+ * it takes the parent's tone, else the tone its ID picks; the icon picked, else the parent's, else
+ * the tag.
+ */
+export function draftVisual(
+  state: Pick<ProjectionState, 'categories'>,
+  id: string,
+  parentId: string,
+  icon: string,
+): CategoryVisual {
+  const parent = parentId === '' ? null : categoryVisual(state, parentId);
+  const own = icon.trim();
+  return {
+    tone: parent?.tone ?? customColor(id),
+    icon: isLineIcon(own) ? own : (parent?.icon ?? FALLBACK_ICON),
+  };
 }

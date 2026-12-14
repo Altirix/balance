@@ -140,6 +140,7 @@ export const routes: RouteObject[] = [
           { path: '/more/presets', element: <Presets /> },
           { path: '/more/categories', element: <Categories /> },
           { path: '/more/categories/:categoryId', element: <CategoryPage /> },
+          { path: '/more/categories/:categoryId/edit', element: <CategoryPage /> },
           { path: '/more/presets/:presetId', element: <PresetEditor /> },
           { path: '/more/recurring', element: <Recurring /> },
           { path: '/more/recurring/:billId', element: <RecurringEditor /> },

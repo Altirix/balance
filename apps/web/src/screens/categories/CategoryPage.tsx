@@ -4,7 +4,7 @@ import type { ProjectionState } from '@balance/core';
 import { categoryById, isSeedCategory, seedSubcategories } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';
-import { PlusIcon } from '../../components/icons';
+import { PencilIcon, PlusIcon } from '../../components/icons';
 import { liveSubcategories } from '../../features/categories';
 import {
   budgetRowMeta,
@@ -18,22 +18,62 @@ import { useExpenseScreenContext } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
-import { BudgetSheet } from './BudgetSheet';
-import { CATEGORIES_PATH as LIST, categoryPath, NEW_CATEGORY_PATH } from './paths';
-import { CategoryForm, type Editing } from './CategoryForm';
+import { BudgetSheet, storedBudget } from './BudgetSheet';
+import { CategoryEditor, type Editing } from './CategoryEditor';
 import { ButtonRow, Eyebrow, LinkRow, PlainRow, RowCard } from './CategoryRows';
+import {
+  CATEGORIES_PATH as LIST,
+  categoryEditPath,
+  categoryPath,
+  NEW_CATEGORY_PATH,
+} from './paths';
 import '../../styles/categories.css';
 
+/** What a category route shows. */
+type Route =
+  | { kind: 'editor'; editing: Editing }
+  | { kind: 'detail'; id: string; name: string; own: boolean }
+  | { kind: 'missing' };
+
 /**
- * The page of one category (gap 97). A built-in top-level category shows CategoryDetail; the
- * group's own categories and New still use the older form until CategoryEdit is settled (gaps
- * 99–103).
+ * Routes of the category pages (gaps 97, 99, 102): New opens the editor; every top-level category
+ * opens its page, and yours add Edit; your sub-categories open the editor directly.
  */
+function routeOf(
+  state: ProjectionState,
+  categoryId: string,
+  edit: boolean,
+  parentId: string | null,
+): Route {
+  if (categoryId === 'new') return { kind: 'editor', editing: { kind: 'new', parentId } };
+  const own = state.categories[categoryId];
+  if (own !== undefined) {
+    if (own.archived) return { kind: 'missing' };
+    if (edit || own.data.parent_id !== undefined) {
+      return { kind: 'editor', editing: { kind: 'edit', category: own } };
+    }
+    return { kind: 'detail', id: own.id, name: own.data.name, own: true };
+  }
+  const seed = categoryById(categoryId);
+  if (edit || !isSeedCategory(categoryId) || seed.parent !== undefined) return { kind: 'missing' };
+  return { kind: 'detail', id: seed.entityId, name: seed.label, own: false };
+}
+
+/** Where the editor returns: the parent's page for a sub-category or a new one inside a parent. */
+function returnOf(editing: Editing): string {
+  if (editing.kind === 'new') {
+    return editing.parentId === null ? LIST : categoryPath(editing.parentId);
+  }
+  const parent = editing.category.data.parent_id;
+  return parent === undefined ? categoryPath(editing.category.id) : categoryPath(parent);
+}
+
 export function CategoryPage() {
   const ctx = useExpenseScreenContext();
   const { categoryId = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const edit = location.pathname.endsWith('/edit');
   const c = t.categories;
   const state = ctx?.state;
   const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
@@ -49,20 +89,10 @@ export function CategoryPage() {
     );
   }
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
-  const done = (notice: string) => void navigate(LIST, { state: { notice } });
+  const parentId = (location.state as { parentId?: string } | null)?.parentId ?? null;
+  const route = routeOf(state, categoryId, edit, parentId);
 
-  if (categoryId === 'new') {
-    const parentId = (location.state as { parentId?: string } | null)?.parentId ?? null;
-    return <FormPage state={state} who={who} editing={{ kind: 'new', parentId }} onDone={done} />;
-  }
-  const own = state.categories[categoryId];
-  if (own !== undefined && !own.archived) {
-    return (
-      <FormPage state={state} who={who} editing={{ kind: 'edit', category: own }} onDone={done} />
-    );
-  }
-  const seed = categoryById(categoryId);
-  if (!isSeedCategory(categoryId) || seed.parent !== undefined) {
+  if (route.kind === 'missing') {
     return (
       <section aria-labelledby="screen-title">
         <PageHeader title={c.title} backTo={LIST} />
@@ -70,80 +100,82 @@ export function CategoryPage() {
       </section>
     );
   }
-  return <CategoryDetail state={state} who={who} id={seed.entityId} budgets={budgets} />;
-}
-
-/** The older category form on a page of its own, until CategoryEdit is drawn in full. */
-function FormPage({
-  state,
-  who,
-  editing,
-  onDone,
-}: {
-  state: ProjectionState;
-  who: Who;
-  editing: NonNullable<Editing>;
-  onDone: (notice: string) => void;
-}) {
-  const c = t.categories;
-  const navigate = useNavigate();
-  const [failed, setFailed] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const title = editing.kind === 'edit' ? editing.category.data.name : c.addHeading;
+  if (route.kind === 'detail') {
+    return <CategoryDetail state={state} who={who} budgets={budgets} {...route} />;
+  }
+  const editing = route.editing;
+  const back = returnOf(editing);
   return (
-    <section aria-labelledby="screen-title" className="stack cat-page">
-      <PageHeader title={title} backTo={LIST} />
-      {notice !== null ? (
-        <p role="status" className="notice">
-          {notice}
-        </p>
-      ) : null}
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {c.errorFailed}
-        </p>
-      ) : null}
-      <CategoryForm
+    <section aria-labelledby="screen-title" className="cat-page">
+      <PageHeader
+        title={editing.kind === 'edit' ? editing.category.data.name : c.editor.newTitle}
+        backTo={back}
+      />
+      <CategoryEditor
+        key={categoryId}
         state={state}
         who={who}
+        budgets={budgets}
         editing={editing}
-        onDone={onDone}
-        onFailed={setFailed}
-        onNotice={setNotice}
-        onCancel={() => void navigate(LIST)}
+        onDone={(notice, deleted) => void navigate(deleted ? LIST : back, { state: { notice } })}
       />
     </section>
   );
 }
 
 /**
- * A built-in category (board CategoryDetail): its tile, "built in · €15.60 this month", the
- * Monthly budget row that opens the budget sheet, then its sub-categories (the built-in ones
- * fixed, the group's own opening their page) and Add a sub-category.
+ * A top-level category (boards CategoryDetail, CategoryDetailYours): its tile and this month's
+ * spending, the Monthly budget row that opens the budget sheet, then its sub-categories (the
+ * built-in ones fixed, yours opening the editor) and Add a sub-category. Yours have Edit in the
+ * header.
  */
 function CategoryDetail({
   state,
   who,
   id,
+  name,
+  own,
   budgets,
 }: {
   state: ProjectionState;
   who: Who;
   id: string;
+  name: string;
+  own: boolean;
   budgets: MonthBudgets;
 }) {
   const p = t.categories.pages;
-  const seed = categoryById(id);
+  const location = useLocation();
   const [sheet, setSheet] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    () => (location.state as { notice?: string } | null)?.notice ?? null,
+  );
   const spent = spentThisMonth(state, budgets, id);
   const line = budgets.byCategory.get(id);
   const record = line === undefined ? null : (state.budgets[line.budgetId] ?? null);
   const tile = (sub: string) => <CategoryTile visual={categoryVisual(state, sub)} size="sheet" />;
+  const seeds = own ? [] : seedSubcategories(categoryById(id).id);
+  const yours = liveSubcategories(state, id);
+  const shown = formatAmount(Math.max(0, spent), budgets.currency);
 
   return (
     <section aria-labelledby="screen-title" className="cat-page">
-      <PageHeader title={seed.label} backTo={LIST} />
+      <PageHeader
+        title={name}
+        backTo={LIST}
+        action={
+          own ? (
+            <Link
+              to={categoryEditPath(id)}
+              className="cat-page__new"
+              aria-label={p.editLabel(name)}
+            >
+              <PencilIcon className="icon" />
+              {p.edit}
+            </Link>
+          ) : null
+        }
+      />
       {notice !== null ? (
         <p role="status" className="notice notice--success cat-page__notice">
           {notice}
@@ -152,10 +184,8 @@ function CategoryDetail({
       <div className="cat-page__head">
         <CategoryTile visual={categoryVisual(state, id)} size="hero" />
         <span className="cat-page__text">
-          <span className="cat-page__title">{seed.label}</span>
-          <span className="cat-page__meta">
-            {p.builtInLine(formatAmount(Math.max(0, spent), budgets.currency))}
-          </span>
+          <span className="cat-page__title">{name}</span>
+          <span className="cat-page__meta">{own ? p.yoursLine(shown) : p.builtInLine(shown)}</span>
         </span>
       </div>
 
@@ -170,39 +200,45 @@ function CategoryDetail({
 
       <Eyebrow id="category-subs">{p.subsHeading}</Eyebrow>
       <div className="cat-page__card cat-page__card--subs">
-        <ul className="cat-page__rows" aria-labelledby="category-subs">
-          {seedSubcategories(seed.id).map((sub) => (
-            <PlainRow key={sub.id} lead={tile(sub.entityId)} name={sub.label} meta={p.subBuiltIn} />
-          ))}
-          {liveSubcategories(state, id).map((sub) => (
-            <LinkRow
-              key={sub.id}
-              to={categoryPath(sub.id)}
-              lead={tile(sub.id)}
-              name={sub.data.name}
-              meta={p.yours}
-            />
-          ))}
-        </ul>
+        {seeds.length + yours.length === 0 ? null : (
+          <ul className="cat-page__rows" aria-labelledby="category-subs">
+            {seeds.map((sub) => (
+              <PlainRow
+                key={sub.id}
+                lead={tile(sub.entityId)}
+                name={sub.label}
+                meta={p.subBuiltIn}
+              />
+            ))}
+            {yours.map((sub) => (
+              <LinkRow
+                key={sub.id}
+                to={categoryPath(sub.id)}
+                lead={tile(sub.id)}
+                name={sub.data.name}
+                meta={p.yours}
+              />
+            ))}
+          </ul>
+        )}
         <Link
           to={NEW_CATEGORY_PATH}
           state={{ parentId: id }}
           className="cat-page__add"
-          aria-label={t.categories.addSubTo(seed.label)}
+          aria-label={t.categories.addSubTo(name)}
         >
           <PlusIcon className="icon" />
           {t.categories.addSub}
         </Link>
       </div>
-      <p className="cat-page__hint">{p.subsHint(seed.label)}</p>
+      <p className="cat-page__hint">{p.subsHint(name)}</p>
 
       {sheet ? (
         <BudgetSheet
-          who={who}
-          categoryId={id}
-          name={seed.label}
+          group={false}
+          name={name}
           currency={budgets.currency}
-          budget={record}
+          target={storedBudget(who, id, record)}
           spent={spent}
           onDone={(message) => {
             setNotice(message);
