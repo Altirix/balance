@@ -37,7 +37,6 @@ export const activity = {
   today: (time: string) => `Today ${time}`,
   yesterday: (time: string) => `Yesterday ${time}`,
   dateTime: (date: string, time: string) => `${date} ${time}`,
-  devices: {},
   sentences: {
     groupCreated: (who: string, name: string) => `${who} created the group ${name}`,
     groupUpdated: (who: string) => `${who} changed the group settings`,

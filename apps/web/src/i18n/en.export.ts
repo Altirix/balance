@@ -9,7 +9,6 @@ export const exportData = {
     },
     /** Value of the "Refund of" column: the date and description of the original expense. */
     refundOf: (date: string, title: string) => `${date} ${title}`,
-    types: {},
     paymentDescription: (from: string, to: string) => `${from} paid ${to}`,
     totalBalance: 'Total balance',
     balances: {

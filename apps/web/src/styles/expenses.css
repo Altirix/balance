@@ -221,51 +221,6 @@ select.input {
 }
 
 /* Tabs */
-/* A pill track; the tabs are inner pills on the same centre. */
-.tabs {
-  display: flex;
-  gap: 2px;
-  margin: var(--space-3) 0;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-sunken);
-}
-
-.tabs__tab {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: var(--size-touch);
-  padding: 0 var(--space-1);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.tabs__tab:hover {
-  background: var(--color-accent-tint);
-}
-
-.tabs__tab[aria-selected='true'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 600;
-}
-
-.tabs__panel {
-  margin-bottom: var(--space-3);
-}
-
-.split-editor__subheading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-md);
-  color: var(--color-text-muted);
-}
 
 /* Split rows */
 .split-rows {
@@ -309,13 +264,6 @@ select.input {
   white-space: nowrap;
 }
 
-.split-row__share {
-  grid-column: 3;
-  align-self: center;
-  text-align: right;
-  font-weight: 700;
-}
-
 .split-row__input {
   grid-column: 2;
 }
@@ -340,144 +288,11 @@ select.input {
   justify-content: flex-end;
 }
 
-/* Item editor */
-.item-editor {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.item-lines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.item-line {
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.item-line--unassigned {
-  border-style: dashed;
-  border-color: var(--color-error);
-}
-
-.item-line__row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: stretch;
-}
-
-.item-line__assign {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: var(--size-touch);
-  padding: var(--space-2) var(--space-3);
-  border: 2px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.item-line__assign[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-note-bg);
-}
-
-.item-line__text {
-  display: grid;
-  min-width: 0;
-}
-
-.item-line__name {
-  font-weight: 700;
-  overflow-wrap: break-word;
-}
-
-.item-line__price {
-  font-variant-numeric: tabular-nums;
-}
-
-.item-line__who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  justify-content: flex-end;
-}
-
-.item-line__none {
-  color: var(--color-error);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
-.item-line__edit {
-  flex: none;
-  padding: 0;
-}
-
-.item-line__fields {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.item-line__error {
-  margin-top: var(--space-1);
-}
-
-.item-extras {
-  gap: var(--space-3);
-}
-
 .owes {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-}
-
-.owes__heading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-md);
-}
-
-.owes__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.owes__row {
-  display: flex;
-  justify-content: space-between;
-  padding: var(--space-1) 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.owes__row--warn {
-  color: var(--color-error);
-}
-
-.owes__row--total {
-  margin-top: var(--space-1);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-  font-weight: 700;
-}
-
-.owes__amount {
-  font-weight: 700;
 }
 
 /* List */
@@ -1122,7 +937,6 @@ a.expense-row:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tabs__tab,
   .chip,
   .switch__track {
     transition: background-color 0.1s;
@@ -1169,24 +983,6 @@ a.expense-row:hover {
   border-color: var(--color-border);
   background-color: var(--color-bg);
   color: var(--color-text-muted);
-}
-
-/* Split editor actions: one group. Save as preset is a secondary line, then Cancel and Apply. */
-.split-actions {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.split-actions__main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--space-2);
-}
-
-.split-actions__main .button {
-  width: 100%;
-  text-align: center;
 }
 
 /* Save bar: stays above the bottom navigation while the form scrolls. It never covers a field

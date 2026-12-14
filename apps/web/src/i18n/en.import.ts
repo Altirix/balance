@@ -18,7 +18,6 @@ export const splitwise = {
   link: {
     fromExportAbout: 'Have a Splitwise or Settle Up export? Add it to this group.',
   },
-  landing: {},
   file: {
     title: 'Choose the file',
     how: 'In Splitwise, open the group on the web, choose "Export as spreadsheet", and save the CSV file. Only the English export is read. For Settle Up, use its CSV export.',
@@ -185,7 +184,6 @@ export const splitwise = {
     closing: 'Closing',
     failed: 'Could not close the import. Try again.',
   },
-  controls: {},
   undo: {
     actionLabel: (sentence: string) => `Undo import: ${sentence}`,
     dialogTitle: 'Undo this import?',

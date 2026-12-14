@@ -11,12 +11,6 @@ export const recurring = {
   markDeleted: 'The bill was deleted.',
   detailLabel: 'Made by',
   detailLink: (title: string) => `Recurring bill ${title}`,
-  schedule: {
-    weekly: (weekday: string) => `Every week on ${weekday}`,
-    monthly: (day: string) => `Every month on the ${day}`,
-    monthlyLate: (day: string) => `Every month on the ${day} (last day of shorter months)`,
-    yearly: (day: string, month: string) => `Every year on the ${day} of ${month}`,
-  },
   status: { active: 'Active', paused: 'Paused', ended: 'Ended' },
   row: {
     next: (date: string) => `Next run: ${date}`,
@@ -61,11 +55,6 @@ export const recurring = {
     endDate: 'End date (optional)',
     endDateHint: 'No run after this date. Leave empty for no end.',
     splitSummary: (method: string) => `Split: ${method}`,
-    splitEditLabel: 'Edit split',
-    splitMembers: (names: string) => `Members: ${names}.`,
-    splitMembersHeading: 'Members in the split',
-    splitNote:
-      'Each run uses the members who are active on its date. Members who left are left out.',
     sharesLabel: 'Shares of one run',
     presetLabel: 'Saved split',
     presetNone: 'Custom split',
