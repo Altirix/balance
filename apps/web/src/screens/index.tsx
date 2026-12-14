@@ -10,8 +10,6 @@ import { PageHeader } from '../components/PageHeader';
  */
 
 export { Landing } from './landing';
-export { CreateGroup } from './create-group';
-export { WhoAreYou } from './who-are-you';
 
 export { GroupHome, MemberBalance, SettleUp } from './balances';
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';

@@ -47,7 +47,7 @@ afterEach(() => {
 
 async function fillAndSubmit() {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText(create.groupName), 'Flat 12');
+  await user.type(await screen.findByLabelText(create.groupName), 'Flat 12');
   await user.type(screen.getByLabelText(create.yourName), 'Ana');
   await user.click(screen.getByRole('button', { name: create.submit }));
 }

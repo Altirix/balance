@@ -4,7 +4,6 @@ import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';
 import {
   AddExpense,
-  CreateGroup,
   EditExpense,
   ExpenseDetail,
   Expenses,
@@ -15,7 +14,6 @@ import {
   More,
   NotFound,
   SettleUp,
-  WhoAreYou,
 } from '../screens';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
 import { lazyScreen } from './lazy';
@@ -36,6 +34,9 @@ const Categories = lazyScreen(() =>
 );
 const CategoryPage = lazyScreen(() =>
   import('../screens/categories').then((m) => ({ default: m.CategoryPage })),
+);
+const CreateGroup = lazyScreen(() =>
+  import('../screens/create-group').then((m) => ({ default: m.CreateGroup })),
 );
 const DeletedView = lazyScreen(() =>
   import('../screens/activity/DeletedView').then((m) => ({ default: m.DeletedView })),
@@ -85,6 +86,9 @@ const ReceiptAssign = lazyScreen(() =>
 );
 const SplitwiseImport = lazyScreen(() =>
   import('../screens/import').then((m) => ({ default: m.SplitwiseImport })),
+);
+const WhoAreYou = lazyScreen(() =>
+  import('../screens/who-are-you').then((m) => ({ default: m.WhoAreYou })),
 );
 const ScanReceipt = lazyScreen(() =>
   import('../screens/scan').then((m) => ({ default: m.ScanReceipt })),

@@ -154,7 +154,7 @@ describe('filter sheets (gaps 54, 60)', () => {
     render(<Harness start="taxi" />);
     await userEvent.click(field());
     await userEvent.click(screen.getByRole('button', { name: p.category }));
-    const sheet = screen.getByRole('dialog', { name: p.category });
+    const sheet = await screen.findByRole('dialog', { name: p.category });
     expect(
       within(sheet).getByRole('searchbox', { name: en.search.sheet.searchCategories }),
     ).toBeVisible();
@@ -173,7 +173,7 @@ describe('filter sheets (gaps 54, 60)', () => {
     await userEvent.click(field());
     const chip = screen.getByRole('button', { name: p.editFilter('Paid by me or Ines') });
     await userEvent.click(chip);
-    const sheet = screen.getByRole('dialog', { name: p.paidBy });
+    const sheet = await screen.findByRole('dialog', { name: p.paidBy });
     expect(within(sheet).getByRole('checkbox', { name: /^Me \(Marta\)/ })).toBeChecked();
     expect(within(sheet).getByRole('checkbox', { name: /^Ines/ })).toBeChecked();
     expect(within(sheet).getByRole('checkbox', { name: /^Tiago/ })).not.toBeChecked();

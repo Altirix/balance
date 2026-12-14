@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import {
@@ -31,7 +31,9 @@ import {
   valueSuggestions,
 } from '../../features/expenses/query/typing';
 import { pickedOf, type PickKey } from '../../features/expenses/query/pick';
-import { PickSheet } from './PickSheet';
+
+// The Category and Paid by sheets load when first opened: they stay out of the start bundle.
+const PickSheet = lazy(() => import('./PickSheet').then((m) => ({ default: m.PickSheet })));
 
 interface SearchPanelProps {
   state: ProjectionState;
@@ -150,19 +152,21 @@ export function SearchPanel(props: SearchPanelProps) {
         />
       ) : null}
       {sheet === null ? null : (
-        <PickSheet
-          pick={sheet}
-          state={props.state}
-          ctx={ctx}
-          query={value}
-          parsed={parsed}
-          countOf={props.countOf}
-          onSet={(query) => {
-            onSet(query);
-            setAdding(false);
-          }}
-          onClose={() => setSheet(null)}
-        />
+        <Suspense fallback={null}>
+          <PickSheet
+            pick={sheet}
+            state={props.state}
+            ctx={ctx}
+            query={value}
+            parsed={parsed}
+            countOf={props.countOf}
+            onSet={(query) => {
+              onSet(query);
+              setAdding(false);
+            }}
+            onClose={() => setSheet(null)}
+          />
+        </Suspense>
       )}
       {suggestion !== null ? (
         <OfferCard
