@@ -253,9 +253,7 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
   });
 
   it('lets the request audit allow no other origin', async () => {
-    expect(
-      toolConfig<{ allowedOrigins: string[] }>('request-audit.config.json').allowedOrigins,
-    ).toEqual([]);
+    expect((await loadConfig()).allowedOrigins).toEqual([]);
   });
 });
 

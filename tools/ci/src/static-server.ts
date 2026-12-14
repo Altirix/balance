@@ -56,15 +56,6 @@ export async function fileFor(root: string, urlPath: string): Promise<string | n
   return null;
 }
 
-/** Starts `server` on 127.0.0.1 at a free port and returns the port. */
-export async function listenLocal(server: Server): Promise<number> {
-  await new Promise<void>((ok, fail) => {
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', ok);
-  });
-  return (server.address() as AddressInfo).port;
-}
-
 /** Serve a directory on 127.0.0.1 with a random free port. Rejects path traversal. */
 export async function startStaticServer(dir: string): Promise<StaticServer> {
   const root = resolve(dir);
