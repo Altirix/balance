@@ -56,7 +56,13 @@ export function amountError(problem: AmountProblem | null, currency: string): st
  * One transfer of mine on a transfers card (boards Main, PersonSeveral): "You → Ines" with the
  * amount and a round button, a chevron to pay or a tick to mark it received.
  */
-export function MyTransfer(props: { x: Transfer; view: BalanceView; meId: string; to: string; state?: unknown }) {
+export function MyTransfer(props: {
+  x: Transfer;
+  view: BalanceView;
+  meId: string;
+  to: string;
+  state?: unknown;
+}) {
   const b = t.balances;
   const { x, view } = props;
   const pays = x.from === props.meId;
@@ -162,7 +168,15 @@ interface PaymentFormInput {
  * (F04, docs/04 section 5.1), the preview, and the steps of "Mark as paid": focus the amount or
  * the rate, ask once about an overpayment, then save.
  */
-export function usePaymentForm({ g, from, to, id, followed, paymentId, onSaved }: PaymentFormInput) {
+export function usePaymentForm({
+  g,
+  from,
+  to,
+  id,
+  followed,
+  paymentId,
+  onSaved,
+}: PaymentFormInput) {
   const base = g.view.currency;
   const [currency, setCurrencyState] = useState(base);
   const [typed, setTyped] = useState<string | null>(null);
@@ -192,7 +206,8 @@ export function usePaymentForm({ g, from, to, id, followed, paymentId, onSaved }
     setBusy(true);
     setFailed(false);
     try {
-      const foreignPart = foreign && ready ? { currency, rate: ready, baseAmount: baseMinor } : null;
+      const foreignPart =
+        foreign && ready ? { currency, rate: ready, baseAmount: baseMinor } : null;
       await saveSettlement(g.who, {
         kind: 'created',
         ...(paymentId === undefined ? {} : { id: paymentId }),

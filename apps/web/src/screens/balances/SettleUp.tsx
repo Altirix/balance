@@ -151,20 +151,7 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
               {t.currency.settle.needsRate}
             </p>
           ) : null}
-          <section aria-labelledby="preview-title" className="settle-after">
-            <div aria-live="polite" aria-atomic="true" data-testid="preview">
-              <h2 id="preview-title" className="settle-after__title">
-                {s.previewTitle}
-              </h2>
-              {preview !== null && amount.minor !== null ? (
-                <After view={view} preview={preview} pair={pair} />
-              ) : amount.minor === null || form.rateBlocked ? (
-                <p className="settle-after__empty">
-                  {amount.minor === null ? s.previewNeedsAmount : s.previewNeedsRate}
-                </p>
-              ) : null}
-            </div>
-          </section>
+          <Preview form={form} view={view} pair={pair} />
           <PickedPhotos g={g} ownerId={paymentId} />
           {form.confirming && preview?.over && form.baseMinor !== null && amount.minor !== null ? (
             <OverSheet
@@ -175,19 +162,7 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
               form={form}
             />
           ) : null}
-          <div className="form-actions">
-            {form.failed ? (
-              <p role="alert" className="form-actions__problem">
-                {s.saveFailed}
-              </p>
-            ) : (
-              <p className="form-actions__summary">{t.sheets.settle.summary}</p>
-            )}
-            <button type="submit" className="button button--block" disabled={form.busy || amount.minor === null}>
-              <CheckIcon className="icon" />
-              {form.failed ? t.common.tryAgain : t.common.markAsPaid}
-            </button>
-          </div>
+          <SettleFoot form={form} />
         </form>
       </section>
       {/* Kept mounted while Settle up shows, so photos picked there stay with the payment. */}
@@ -218,6 +193,52 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
   );
 }
 
+/** "After this payment", or what it waits for (board SettleUpNoAmount). */
+function Preview({ form, view, pair }: { form: PaymentForm; view: BalanceView; pair: Pair }) {
+  const s = t.balances.settle;
+  const { preview, amount } = form;
+  return (
+    <section aria-labelledby="preview-title" className="settle-after">
+      <div aria-live="polite" aria-atomic="true" data-testid="preview">
+        <h2 id="preview-title" className="settle-after__title">
+          {s.previewTitle}
+        </h2>
+        {preview !== null && amount.minor !== null ? (
+          <After view={view} preview={preview} pair={pair} />
+        ) : amount.minor === null || form.rateBlocked ? (
+          <p className="settle-after__empty">
+            {amount.minor === null ? s.previewNeedsAmount : s.previewNeedsRate}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/** What Mark as paid records, or why the save failed (board SettleUpFailed), and the button. */
+function SettleFoot({ form }: { form: PaymentForm }) {
+  const s = t.balances.settle;
+  return (
+    <div className="form-actions">
+      {form.failed ? (
+        <p role="alert" className="form-actions__problem">
+          {s.saveFailed}
+        </p>
+      ) : (
+        <p className="form-actions__summary">{t.sheets.settle.summary}</p>
+      )}
+      <button
+        type="submit"
+        className="button button--block"
+        disabled={form.busy || form.amount.minor === null}
+      >
+        <CheckIcon className="icon" />
+        {form.failed ? t.common.tryAgain : t.common.markAsPaid}
+      </button>
+    </div>
+  );
+}
+
 /** Both avatars with a dashed arrow, and "Marta pays Ines" (board SettleUp). */
 function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
   const s = t.balances.settle;
@@ -242,14 +263,23 @@ function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
  * suggested transfer "Part payment of €188.01 · pay it all" (board SettleUpPartial), or for more
  * than owed the amber line (board SettleUpOver); then the currency pill.
  */
-function AmountBlock(props: { form: PaymentForm; view: BalanceView; suggested: Transfer | undefined }) {
+function AmountBlock(props: {
+  form: PaymentForm;
+  view: BalanceView;
+  suggested: Transfer | undefined;
+}) {
   const s = t.balances.settle;
   const { form, view, suggested } = props;
   const { minor } = form.amount;
   const over = form.preview?.over;
-  const partial = suggested && form.currency === view.currency && minor !== null && minor < suggested.amount;
+  const partial =
+    suggested && form.currency === view.currency && minor !== null && minor < suggested.amount;
   return (
-    <div className={form.amount.problem === 'not-positive' ? 'amount-hero amount-hero--zero' : 'amount-hero'}>
+    <div
+      className={
+        form.amount.problem === 'not-positive' ? 'amount-hero amount-hero--zero' : 'amount-hero'
+      }
+    >
       <MoneyField
         id="settle-amount"
         hero
@@ -286,16 +316,8 @@ function AmountBlock(props: { form: PaymentForm; view: BalanceView; suggested: T
 function OverLine({ over, view }: { over: Over; view: BalanceView }) {
   const s = t.balances.settle;
   const money = (n: number) => formatAmount(n, view.currency);
-  const name = view.nameOf(over.id);
-  const zero = over.owed <= 0;
-  const text =
-    over.who === 'to'
-      ? zero
-        ? s.overToZeroPill(name, money(over.more))
-        : s.overToPill(name, money(over.owed), money(over.more))
-      : zero
-        ? s.overFromZeroPill(name, money(over.more))
-        : s.overFromPill(name, money(over.owed), money(over.more));
+  const owed = over.owed > 0 ? money(over.owed) : null;
+  const text = s.overPill(view.nameOf(over.id), over.who === 'to', owed, money(over.more));
   return (
     <p className="settle__over" role="status">
       {text}
@@ -308,7 +330,15 @@ function OverLine({ over, view }: { over: Over; view: BalanceView }) {
  * balance before, struck through, and after; then the transfers left, the rest of this one first
  * in the accent colour.
  */
-function After({ view, preview, pair }: { view: BalanceView; preview: PaymentPreview; pair: Pair }) {
+function After({
+  view,
+  preview,
+  pair,
+}: {
+  view: BalanceView;
+  preview: PaymentPreview;
+  pair: Pair;
+}) {
   const s = t.balances.settle;
   const money = (n: number) => formatSigned(n, view.currency);
   const rest = (x: Transfer) => x.from === pair.from && x.to === pair.to;
@@ -323,7 +353,10 @@ function After({ view, preview, pair }: { view: BalanceView; preview: PaymentPre
         ).map(([id, after]) => (
           <li key={id} className="settle-after__person">
             <span className="settle-after__name">{view.nameOf(id)}</span>
-            <del className="settle-after__before" aria-label={s.before(money(view.balances.get(id) ?? 0))}>
+            <del
+              className="settle-after__before"
+              aria-label={s.before(money(view.balances.get(id) ?? 0))}
+            >
               {money(view.balances.get(id) ?? 0)}
             </del>
             <span className="settle-after__after" data-sign={Math.sign(after)}>
@@ -338,7 +371,11 @@ function After({ view, preview, pair }: { view: BalanceView; preview: PaymentPre
           {preview.remaining.map((x) => (
             <li
               key={`${x.from}:${x.to}`}
-              className={rest(x) ? 'settle-after__transfer settle-after__transfer--rest' : 'settle-after__transfer'}
+              className={
+                rest(x)
+                  ? 'settle-after__transfer settle-after__transfer--rest'
+                  : 'settle-after__transfer'
+              }
             >
               <span>
                 {s.arrow(view.nameOf(x.from), view.nameOf(x.to))}
@@ -354,7 +391,13 @@ function After({ view, preview, pair }: { view: BalanceView; preview: PaymentPre
 }
 
 /** "Pay more than owed?", asked once before an overpayment is saved (board SettleUpOverConfirm). */
-function OverSheet(props: { over: Over; view: BalanceView; pair: Pair; amount: string; form: PaymentForm }) {
+function OverSheet(props: {
+  over: Over;
+  view: BalanceView;
+  pair: Pair;
+  amount: string;
+  form: PaymentForm;
+}) {
   const s = t.balances.settle;
   const { over, view, form } = props;
   const uid = useId();
@@ -382,7 +425,11 @@ function OverSheet(props: { over: Over; view: BalanceView; pair: Pair; amount: s
         <span className="delete-sheet__amount">{props.amount}</span>
       </div>
       <p id={`${uid}-body`} className="delete-sheet__body">
-        {(over.who === 'to' ? s.overSheetTo : s.overSheetFrom)(name, money(over.owed), money(over.after))}
+        {(over.who === 'to' ? s.overSheetTo : s.overSheetFrom)(
+          name,
+          money(over.owed),
+          money(over.after),
+        )}
       </p>
       <button
         type="button"
@@ -416,7 +463,13 @@ function SettledState({ g }: { g: GroupView }) {
             {s.lastPayment}
           </h2>
           <p className="settled-last__row">
-            <span>{s.lastPaymentLine(last.fromName, last.toName, formatShortDate(last.record.data.settled_date, g.today))}</span>
+            <span>
+              {s.lastPaymentLine(
+                last.fromName,
+                last.toName,
+                formatShortDate(last.record.data.settled_date, g.today),
+              )}
+            </span>
             <span className="settled-last__amount">
               {formatAmount(last.record.data.base_amount, g.view.currency)}
             </span>
@@ -455,14 +508,27 @@ function PickedPhotos({ g, ownerId }: { g: GroupView; ownerId: string }) {
   );
 }
 
-function PhotoRow({ item, number, onRemove }: { item: Item; number: number; onRemove: () => void }) {
+function PhotoRow({
+  item,
+  number,
+  onRemove,
+}: {
+  item: Item;
+  number: number;
+  onRemove: () => void;
+}) {
   // A draft is on this device, so its file is always here.
   const { file } = usePhotoFile(item.photo, false);
   return (
     <li className="settle-photos__row">
       <span className="settle-photos__thumb">
         {file.status === 'ready' ? (
-          <img src={file.url} width={item.photo.data.width} height={item.photo.data.height} alt="" />
+          <img
+            src={file.url}
+            width={item.photo.data.width}
+            height={item.photo.data.height}
+            alt=""
+          />
         ) : null}
       </span>
       <span className="settle-photos__text">{t.attachments.added}</span>
@@ -475,6 +541,46 @@ function PhotoRow({ item, number, onRemove }: { item: Item; number: number; onRe
         <CloseIcon className="icon" />
       </button>
     </li>
+  );
+}
+
+/** "With the payment": a photo, and the currency it was paid in (board SettleUpPick). */
+function WithPayment({ form, photos }: { form: PaymentForm; photos: ReactNode }) {
+  const s = t.balances.settle;
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const row = (text: ReactNode, sub: string) => (
+    <span className="settle-pick__text">
+      <span>{text}</span>
+      <span className="settle-pick__sub">{sub}</span>
+    </span>
+  );
+  return (
+    <>
+      <h2 className="settle-pick__head">{s.pickWith}</h2>
+      <div className="settle-pick__card">
+        <button
+          type="button"
+          className="settle-pick__row settle-pick__row--button"
+          aria-expanded={photosOpen}
+          onClick={() => setPhotosOpen(!photosOpen)}
+        >
+          {row(s.addPhoto, s.addPhotoHint)}
+          <CameraIcon className="icon" />
+        </button>
+        <div hidden={!photosOpen} className="settle-pick__photos">
+          {photos}
+        </div>
+        <div className="settle-pick__row">
+          {row(<span id="settle-pick-currency">{s.otherCurrency}</span>, s.otherCurrencyHint)}
+          <CurrencyPicker
+            id="settle-pick-currency-button"
+            pill
+            value={form.currency}
+            onChange={form.setCurrency}
+          />
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -501,10 +607,12 @@ function SettlePick(props: SettlePickProps) {
   const meId = props.g.who.memberId;
   const start = () => {
     const i = view.transfers.findIndex((x) => x.from === props.pair.from && x.to === props.pair.to);
-    return { chosen: i >= 0 ? i : ('other' as const), other: i >= 0 ? firstOther(props.ids, meId) : props.pair };
+    return {
+      chosen: i >= 0 ? i : ('other' as const),
+      other: i >= 0 ? firstOther(props.ids, meId) : props.pair,
+    };
   };
   const [pick, setPick] = useState<{ chosen: number | 'other'; other: Pair }>(start);
-  const [photosOpen, setPhotosOpen] = useState(false);
   // Each time it opens, it starts from the payment Settle up shows.
   const [wasOpen, setWasOpen] = useState(props.open);
   if (props.open !== wasOpen) {
@@ -521,7 +629,9 @@ function SettlePick(props: SettlePickProps) {
   );
   return (
     <section aria-labelledby="screen-title" className="settle settle-pick" hidden={!props.open}>
-      {props.open ? <PageHeader title={s.pickTitle} backLabel={t.common.backToBalances} onBack={props.onBack} /> : null}
+      {props.open ? (
+        <PageHeader title={s.pickTitle} backLabel={t.common.backToBalances} onBack={props.onBack} />
+      ) : null}
       {view.transfers.length > 0 ? (
         <>
           <h2 id="pick-suggested" className="settle-pick__head">
@@ -555,7 +665,9 @@ function SettlePick(props: SettlePickProps) {
                 id={`settle-${side}`}
                 className="input"
                 value={picked[side]}
-                onChange={(e) => setPick({ chosen: 'other', other: { ...picked, [side]: e.target.value } })}
+                onChange={(e) =>
+                  setPick({ chosen: 'other', other: { ...picked, [side]: e.target.value } })
+                }
               >
                 {view.rows.map((r) => (
                   <option key={r.memberId} value={r.memberId}>
@@ -573,30 +685,7 @@ function SettlePick(props: SettlePickProps) {
           {s.sameMember}
         </p>
       ) : null}
-      <h2 className="settle-pick__head">{s.pickWith}</h2>
-      <div className="settle-pick__card">
-        <button
-          type="button"
-          className="settle-pick__row settle-pick__row--button"
-          aria-expanded={photosOpen}
-          onClick={() => setPhotosOpen(!photosOpen)}
-        >
-          {row(s.addPhoto, s.addPhotoHint)}
-          <CameraIcon className="icon" />
-        </button>
-        <div hidden={!photosOpen} className="settle-pick__photos">
-          {props.photos}
-        </div>
-        <div className="settle-pick__row">
-          {row(<span id="settle-pick-currency">{s.otherCurrency}</span>, s.otherCurrencyHint)}
-          <CurrencyPicker
-            id="settle-pick-currency-button"
-            pill
-            value={props.form.currency}
-            onChange={props.form.setCurrency}
-          />
-        </div>
-      </div>
+      <WithPayment form={props.form} photos={props.photos} />
       <div className="form-actions">
         <button
           type="button"

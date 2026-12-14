@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { PROVIDER_ORDER, normalizeHandle, type MemberRecord } from '@balance/core';
-import { MAX_PAYMENT_HANDLE_LENGTH, type PaymentHandle, type PaymentProvider } from '@balance/schema';
+import {
+  MAX_PAYMENT_HANDLE_LENGTH,
+  type PaymentHandle,
+  type PaymentProvider,
+} from '@balance/schema';
 import { WarningIcon } from '../../components/icons';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { saveHandles } from '../../features/settlements/actions';
@@ -65,7 +69,8 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
     setConfirming(false);
     setBusy(true);
     const handles = PROVIDER_ORDER.flatMap((provider) => {
-      const result = values[provider].trim() === '' ? null : normalizeHandle(provider, values[provider]);
+      const result =
+        values[provider].trim() === '' ? null : normalizeHandle(provider, values[provider]);
       return result?.ok ? [{ provider, value: result.value }] : [];
     });
     try {
@@ -175,10 +180,19 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
         <div role="alert" className="stack">
           <p>{h.otherQuestion(member.data.name)}</p>
           <div className="button-row">
-            <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => setConfirming(false)}
+            >
               {t.common.cancel}
             </button>
-            <button type="button" className="button" disabled={busy} onClick={() => void submit(true)}>
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => void submit(true)}
+            >
               {h.otherConfirm}
             </button>
           </div>

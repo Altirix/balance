@@ -101,7 +101,7 @@
       },
       {
         "prefix": "https://${host}",
-        "onlyIn": ["packages/core/src/payment/links.ts"],
+        "onlyIn": ["packages/core/src/payment.ts"],
         "reason": "Payment link builder: the host comes from the provider table (paymentHosts below), never from user input."
       },
       {
@@ -110,7 +110,7 @@
         "reason": "Caddy site address of the plain HTTP port (health check and redirect)."
       }
     ],
-    "paymentConfigFile": "packages/core/src/payment/config.ts",
+    "paymentConfigFile": "packages/core/src/payment.ts",
     "paymentHosts": ["monzo.me", "revolut.me", "www.paypal.me", "venmo.com"],
     "_paymentHosts": "Hosts that the payment link builders may open on the device (D22). Never contacted by the server. A host in the payment config that is not here fails the test."
   },

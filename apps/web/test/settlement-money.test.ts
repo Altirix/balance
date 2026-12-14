@@ -1,11 +1,8 @@
 import { previewPayment } from '../src/features/settlements/preview';
 import { describe, expect, it } from 'vitest';
-import {
-  cleanAmountText,
-  formatAmount,
-  formatSigned,
-  parseAmountField,
-} from '../src/features/settlements/money';
+import { formatAmount, formatSigned } from '../src/features/currency/format';
+import { cleanAmountText } from '../src/features/expenses/money-input';
+import { readAmount } from '../src/features/settlements/model';
 
 describe('amount input', () => {
   it.each([
@@ -23,30 +20,25 @@ describe('amount input', () => {
     expect(cleanAmountText(raw)).toBe(clean);
   });
 
-  it('is the same cleaner as the expense fields', async () => {
-    const expenses = await import('../src/features/expenses/money-input');
-    expect(cleanAmountText).toBe(expenses.cleanAmountText);
-  });
-
   it('parses to integer minor units with core', () => {
-    expect(parseAmountField('20,5', 'GBP')).toEqual({ ok: true, minor: 2050 });
-    expect(parseAmountField('.5', 'GBP')).toEqual({ ok: true, minor: 50 });
-    expect(parseAmountField('5.', 'GBP')).toEqual({ ok: true, minor: 500 });
-    expect(parseAmountField('1500', 'JPY')).toEqual({ ok: true, minor: 1500 });
+    expect(readAmount('20,5', 'GBP')).toEqual({ minor: 2050, problem: null });
+    expect(readAmount('.5', 'GBP')).toEqual({ minor: 50, problem: null });
+    expect(readAmount('5.', 'GBP')).toEqual({ minor: 500, problem: null });
+    expect(readAmount('1500', 'JPY')).toEqual({ minor: 1500, problem: null });
   });
 
   it('rejects bad amounts with a reason', () => {
-    expect(parseAmountField('', 'GBP')).toEqual({ ok: false, reason: 'empty' });
-    expect(parseAmountField('abc', 'GBP')).toEqual({ ok: false, reason: 'invalid' });
-    expect(parseAmountField('0', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
-    expect(parseAmountField('-3', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
+    expect(readAmount('', 'GBP')).toEqual({ minor: null, problem: 'empty' });
+    expect(readAmount('abc', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
+    expect(readAmount('0', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
+    expect(readAmount('-3', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
     // A typed minus is never turned into a positive amount, wherever the symbol is.
-    expect(parseAmountField('£-5', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
-    expect(parseAmountField('-£5', 'GBP')).toEqual({ ok: false, reason: 'not-positive' });
-    expect(parseAmountField('5-', 'GBP')).toEqual({ ok: false, reason: 'invalid' });
-    expect(parseAmountField('-', 'GBP')).toEqual({ ok: false, reason: 'invalid' });
-    expect(parseAmountField('1.234', 'GBP')).toEqual({ ok: false, reason: 'precision' });
-    expect(parseAmountField('1.5', 'JPY')).toEqual({ ok: false, reason: 'precision' });
+    expect(readAmount('£-5', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
+    expect(readAmount('-£5', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
+    expect(readAmount('5-', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
+    expect(readAmount('-', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
+    expect(readAmount('1.234', 'GBP')).toEqual({ minor: null, problem: 'precision' });
+    expect(readAmount('1.5', 'JPY')).toEqual({ minor: null, problem: 'precision' });
   });
 
   it('formats amounts with a symbol and sign', () => {

@@ -211,7 +211,9 @@ describe('settle up', () => {
     const user = userEvent.setup();
     renderAt('/group');
     await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£40.00') }));
-    expect(await screen.findByRole('heading', { name: g.pays('Ben', 'Ana') })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: s.transferText('Ben', 'Ana') }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText(g.amountLabel)).toHaveValue('40.00');
     // Ben owes Ana 40.00 and Chloe owes Ana 40.00: this is the first of two transfers.
     expect(screen.getByRole('button', { name: g.positionLabel(g.position(1, 2)) })).toBeVisible();
@@ -277,7 +279,7 @@ describe('settle up', () => {
     await user.type(field, '55,00');
 
     // The amber line under the amount (board SettleUpOver).
-    expect(screen.getByText(g.overFromPill('Ben', '£40.00', '£15.00'))).toBeInTheDocument();
+    expect(screen.getByText(g.overPill('Ben', false, '£40.00', '£15.00'))).toBeInTheDocument();
 
     // The sheet (board SettleUpOverConfirm).
     await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
@@ -304,11 +306,11 @@ describe('settle up', () => {
     await screen.findByLabelText(g.amountLabel);
     // Choose a payment (board SettleUpPick): another pair than the suggested ones.
     await user.click(screen.getByRole('button', { name: /^Choose a payment/ }));
-    await user.selectOptions(screen.getByLabelText(g.from), 'Chloe');
-    await user.selectOptions(screen.getByLabelText(g.to), 'Ben');
+    await user.selectOptions(screen.getByLabelText(en.common.from), 'Chloe');
+    await user.selectOptions(screen.getByLabelText(en.common.to), 'Ben');
     expect(screen.getByRole('radio', { name: /^Chloe → Ana/ })).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: g.usePayment }));
-    expect(screen.getByRole('heading', { name: g.pays('Chloe', 'Ben') })).toBeVisible();
+    expect(screen.getByRole('heading', { name: s.transferText('Chloe', 'Ben') })).toBeVisible();
     expect(screen.getByRole('button', { name: g.positionLabel(en.common.change) })).toBeVisible();
     expect(screen.getByLabelText(g.amountLabel)).toHaveValue('');
     await user.type(screen.getByLabelText(g.amountLabel), '5');

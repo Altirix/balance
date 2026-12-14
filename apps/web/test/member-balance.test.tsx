@@ -4,7 +4,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { movedBetween } from '../src/features/settlements/member';
+import { sharedExpenses, type BalanceView } from '../src/features/settlements/model';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { resetAll } from './helpers';
@@ -27,6 +27,12 @@ function record(
       shares: Object.entries(shares).map(([member_id, a]) => ({ member_id, amount: a })),
     },
   } as unknown as ExpenseRecord;
+}
+
+/** What one expense moved between two members, through the shared-expenses list. */
+function movedBetween(expense: ExpenseRecord, me: string, other: string): number {
+  const view = { expenses: [expense] } as unknown as BalanceView;
+  return sharedExpenses(view, me, other)[0]?.between ?? 0;
 }
 
 describe('what an expense moved between two members', () => {
@@ -75,7 +81,7 @@ describe('member screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
     expect(screen.getByText(m.isOwed, { exact: false })).toBeInTheDocument();
     expect(screen.getByText('+£80.00')).toBeInTheDocument();
-    const pay = screen.getByRole('link', { name: m.pay('Ana', '£25.00') });
+    const pay = screen.getByRole('link', { name: en.balances.payLabel('Ana', '£25.00') });
     expect(pay).toHaveAttribute('href', `/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
 
     const shared = screen.getByRole('region', { name: m.sharedTitle('Ana', 1) });
@@ -93,6 +99,19 @@ describe('member screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Ana' });
     for (const link of screen.queryAllByRole('link', { name: /^Pay / })) {
       expect(link.getAttribute('href')).toMatch(/^\/group\/settle\?/);
+    }
+  });
+
+  it('shows my own transfers as cards, each one link to Settle up (D47)', async () => {
+    const seeded = await seedBalancesGroup(GROUP);
+    renderAt(`/group/member/${seeded.ids.Ben}`);
+    const section = await screen.findByRole('region', { name: m.transfersTitle });
+    const items = within(section).getAllByRole('listitem');
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      const links = within(item).getAllByRole('link');
+      expect(links).toHaveLength(1);
+      expect(links[0]?.getAttribute('href')).toMatch(/^\/group\/settle\?from=/);
     }
   });
 

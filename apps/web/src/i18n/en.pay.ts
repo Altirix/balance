@@ -50,7 +50,6 @@ const handles = {
 const screen = {
   title: 'Pay',
   noTransfer: 'There is nothing to pay between these members.',
-  pays: (from: string, to: string) => `${from} pays ${to}`,
   suggested: (amount: string) => `Suggested transfer: ${amount}`,
   amountLabel: 'Amount to send',
   amountHint: 'Edit the amount to pay part of it.',
@@ -89,7 +88,6 @@ const screen = {
   notYet: 'Not yet',
   overTitle: 'This payment is more than the balance. Record it anyway?',
   overYes: 'Yes, record it',
-  saveFailed: 'The payment was not saved. Your amount stays here. Try again.',
 } as const;
 
 export const pay = {

@@ -24,7 +24,7 @@ export function MemberBalance() {
   if (g === null || member === undefined) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.screens.groupHome.title} backTo="/group" backLabel={t.common.backToBalances} />
+        <PageHeader title={t.common.balances} backTo="/group" backLabel={t.common.backToBalances} />
         {g === null ? null : <p>{t.member.notFound}</p>}
       </section>
     );
@@ -81,12 +81,14 @@ function TransferCards({ g, transfers }: { g: GroupView; transfers: Transfer[] }
   return (
     <ul className="transfer-list">
       {transfers.map((x) => (
-        <li key={`${x.from}:${x.to}`} className="transfer-item">
+        <li key={`${x.from}:${x.to}`}>
           <Link className="transfer-card" to={settlePath(x)}>
             <span className="transfer-card__text">
               {t.balances.transferText(view.nameOf(x.from), view.nameOf(x.to))}
             </span>
-            <strong className="transfer-card__amount">{formatAmount(x.amount, view.currency)}</strong>
+            <strong className="transfer-card__amount">
+              {formatAmount(x.amount, view.currency)}
+            </strong>
           </Link>
         </li>
       ))}
@@ -121,7 +123,7 @@ function MemberTransfers(props: { g: GroupView; otherId: string; transfers: Tran
         className="member-transfer"
         to={pathOf(only)}
         state={origin}
-        aria-label={pays ? m.pay(name, amount) : m.paysYouLabel(name, amount)}
+        aria-label={pays ? t.balances.payLabel(name, amount) : m.paysYouLabel(name, amount)}
       >
         <span className="member-transfer__text" aria-hidden="true">
           <span className="member-transfer__title">{m.transfersTitle}</span>
@@ -130,7 +132,11 @@ function MemberTransfers(props: { g: GroupView; otherId: string; transfers: Tran
           </span>
           {pays ? null : <span className="member-transfer__hint">{m.recordHint}</span>}
         </span>
-        <span className="round-go round-go--big" data-kind={pays ? 'pay' : 'receive'} aria-hidden="true">
+        <span
+          className="round-go round-go--big"
+          data-kind={pays ? 'pay' : 'receive'}
+          aria-hidden="true"
+        >
           {pays ? <ChevronRightIcon /> : <CheckIcon />}
         </span>
       </Link>
@@ -140,13 +146,22 @@ function MemberTransfers(props: { g: GroupView; otherId: string; transfers: Tran
   return (
     <section aria-label={m.transfersWith(name)} className="your-transfers member-transfers">
       <p className="your-transfers__head">
-        <span className="your-transfers__title">{m.transfersWithCount(name, transfers.length)}</span>
+        <span className="your-transfers__title">
+          {m.transfersWithCount(name, transfers.length)}
+        </span>
         <span className="your-transfers__total">
           {money(transfers.reduce((sum, x) => sum + x.amount, 0))}
         </span>
       </p>
       {transfers.filter(mine).map((x) => (
-        <MyTransfer key={`${x.from}:${x.to}`} x={x} view={view} meId={meId} to={pathOf(x)} state={origin} />
+        <MyTransfer
+          key={`${x.from}:${x.to}`}
+          x={x}
+          view={view}
+          meId={meId}
+          to={pathOf(x)}
+          state={origin}
+        />
       ))}
       {transfers
         .filter((x) => !mine(x))

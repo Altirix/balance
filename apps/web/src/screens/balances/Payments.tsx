@@ -17,7 +17,11 @@ const RECENT_PAYMENTS = 3;
 /** "Ben paid Ana £25.00", in the payment's currency with the group amount. */
 function lineOf(p: PaymentItem, baseCurrency: string): string {
   const { amount, currency, base_amount: base } = p.record.data;
-  return t.balances.paymentLine(p.fromName, p.toName, formatWithBase(amount, currency, base, baseCurrency));
+  return t.balances.paymentLine(
+    p.fromName,
+    p.toName,
+    formatWithBase(amount, currency, base, baseCurrency),
+  );
 }
 
 function dateOf(p: PaymentItem, today: string) {
@@ -30,7 +34,15 @@ function dateOf(p: PaymentItem, today: string) {
 }
 
 /** Compact rows that open the payment; `fromAll` brings Back to the full list. */
-function PaymentRows({ g, payments, fromAll }: { g: GroupView; payments: PaymentItem[]; fromAll?: boolean }) {
+function PaymentRows({
+  g,
+  payments,
+  fromAll,
+}: {
+  g: GroupView;
+  payments: PaymentItem[];
+  fromAll?: boolean;
+}) {
   return (
     <ul className="payment-list">
       {payments.map((p) => {
@@ -112,15 +124,10 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
   const c = t.common;
   const navigate = useNavigate();
   const { record } = payment;
-  const { currency } = record.data;
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
-  const [text, setText] = useState('');
-  const [showError, setShowError] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const line = lineOf(payment, g.view.currency);
-  const amount = readAmount(text, currency);
-  const fieldId = `payment-amount-${record.id}`;
 
   async function run(change: Parameters<typeof saveSettlement>[1], done: () => void) {
     setBusy(true);
@@ -132,15 +139,6 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
       setFailed(true);
     }
     setBusy(false);
-  }
-
-  function save() {
-    if (amount.minor === null) {
-      setShowError(true);
-      document.getElementById(fieldId)?.focus();
-      return;
-    }
-    void run({ kind: 'updated', record, amount: amount.minor }, () => setMode('view'));
   }
 
   return (
@@ -163,8 +161,6 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
             className="button button--secondary"
             aria-label={s.editLabel(line)}
             onClick={() => {
-              setText(amountToInputText(record.data.amount, currency));
-              setShowError(false);
               setFailed(false);
               setMode('edit');
             }}
@@ -185,48 +181,32 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
         </div>
       ) : null}
       {mode === 'edit' ? (
-        <form
-          className="stack"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-        >
-          <AmountField
-            id={fieldId}
-            label={c.amount}
-            value={text}
-            currency={currency}
-            onChange={(value) => {
-              setText(value);
-              setShowError(true);
-            }}
-            error={showError ? amountError(amount.problem, currency) : null}
-          />
-          <div className="button-row">
-            <button type="submit" className="button" disabled={busy}>
-              {c.save}
-            </button>
-            <button type="button" className="button button--secondary" onClick={() => setMode('view')}>
-              {c.cancel}
-            </button>
-          </div>
-        </form>
+        <EditAmount
+          payment={payment}
+          busy={busy}
+          onSave={(amount) => void run({ kind: 'updated', record, amount }, () => setMode('view'))}
+          onCancel={() => setMode('view')}
+        />
       ) : null}
       {mode === 'delete' ? (
         <div className="confirm" role="group" aria-label={s.deleteTitle}>
           <p className="confirm__title">{s.deleteTitle}</p>
           <p className="field__hint">{s.deleteBody}</p>
           <div className="button-row">
-            <button type="button" className="button button--secondary" onClick={() => setMode('view')}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => setMode('view')}
+            >
               {c.keepIt}
             </button>
             <button
               type="button"
               className="button button--danger"
               disabled={busy}
-              onClick={() => void run({ kind: 'deleted', record }, () => void navigate(back, { replace: true }))}
+              onClick={() =>
+                void run({ kind: 'deleted', record }, () => void navigate(back, { replace: true }))
+              }
             >
               {s.deleteConfirm}
             </button>
@@ -239,5 +219,51 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** The amount of a payment, in its own currency (F04), with Save and Cancel. */
+function EditAmount(props: {
+  payment: PaymentItem;
+  busy: boolean;
+  onSave: (amount: number) => void;
+  onCancel: () => void;
+}) {
+  const { id, data } = props.payment.record;
+  const [text, setText] = useState(() => amountToInputText(data.amount, data.currency));
+  const [showError, setShowError] = useState(false);
+  const amount = readAmount(text, data.currency);
+  const fieldId = `payment-amount-${id}`;
+  return (
+    <form
+      className="stack"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (amount.minor !== null) return props.onSave(amount.minor);
+        setShowError(true);
+        document.getElementById(fieldId)?.focus();
+      }}
+    >
+      <AmountField
+        id={fieldId}
+        label={t.common.amount}
+        value={text}
+        currency={data.currency}
+        onChange={(value) => {
+          setText(value);
+          setShowError(true);
+        }}
+        error={showError ? amountError(amount.problem, data.currency) : null}
+      />
+      <div className="button-row">
+        <button type="submit" className="button" disabled={props.busy}>
+          {t.common.save}
+        </button>
+        <button type="button" className="button button--secondary" onClick={props.onCancel}>
+          {t.common.cancel}
+        </button>
+      </div>
+    </form>
   );
 }

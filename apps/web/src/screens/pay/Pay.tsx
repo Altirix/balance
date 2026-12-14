@@ -6,7 +6,11 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
 import { navigateUp } from '../../features/navigation/up';
-import { handleChangeNeedsNotice, lastHandleChange, readAmount } from '../../features/settlements/model';
+import {
+  handleChangeNeedsNotice,
+  lastHandleChange,
+  readAmount,
+} from '../../features/settlements/model';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { loadEvents, loadOutbox } from '../../group/local';
@@ -21,7 +25,6 @@ import {
   type PaymentForm,
 } from '../balances/shared';
 import '../../styles/balances.css';
-import '../../styles/pay.css';
 
 /** Pay: a payment app for a suggested transfer, then "Mark as paid?" (F11, F12, D22). */
 export function Pay() {
@@ -33,7 +36,7 @@ export function Pay() {
   const ids = g?.view.rows.map((r) => r.memberId) ?? [];
   const known = from !== to && ids.includes(from) && ids.includes(to);
   return (
-    <section aria-labelledby="screen-title" className="settle pay">
+    <section aria-labelledby="screen-title" className="settle">
       <PageHeader title={s.title} backTo="/group" backLabel={t.common.backToBalances} />
       {g === null ? null : known ? (
         <PayForm g={g} from={from} to={to} />
@@ -71,7 +74,10 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
   const handles = g.state.members[to]?.data.payment_handles ?? [];
   // The log, to tell who last changed the payee's details. The options wait for it (T2).
   const history = useLiveQuery(
-    async () => ({ events: await loadEvents(g.who.groupId), outbox: await loadOutbox(g.who.groupId) }),
+    async () => ({
+      events: await loadEvents(g.who.groupId),
+      outbox: await loadOutbox(g.who.groupId),
+    }),
     [g.who.groupId],
   );
   const options =
@@ -105,7 +111,9 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
     <>
       <div className="card stack">
         <div>
-          <h2 className="settle__pair">{s.pays(view.nameOf(from), view.nameOf(to))}</h2>
+          <h2 className="settle__pair">
+            {t.balances.transferText(view.nameOf(from), view.nameOf(to))}
+          </h2>
           <p className="field__hint">
             {suggested ? s.suggested(formatAmount(suggested.amount, view.currency)) : null}
           </p>
@@ -143,9 +151,16 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
         )}
         {options ? (
           <ul className="pay__ways">
-            {PROVIDER_ORDER.flatMap((p) => options.filter((o) => o.provider === p)).map((option) => (
-              <Way key={option.provider} option={option} currency={form.currency} onOpen={() => setOpened(true)} />
-            ))}
+            {PROVIDER_ORDER.flatMap((p) => options.filter((o) => o.provider === p)).map(
+              (option) => (
+                <Way
+                  key={option.provider}
+                  option={option}
+                  currency={form.currency}
+                  onOpen={() => setOpened(true)}
+                />
+              ),
+            )}
           </ul>
         ) : null}
         {opened ? <p className="field__hint">{s.afterOpen}</p> : null}
@@ -233,7 +248,10 @@ function PromptNotes({ form }: { form: PaymentForm }) {
   );
 }
 
-type History = { events: Parameters<typeof lastHandleChange>[0]; outbox: Parameters<typeof lastHandleChange>[1] };
+type History = {
+  events: Parameters<typeof lastHandleChange>[0];
+  outbox: Parameters<typeof lastHandleChange>[1];
+};
 
 /**
  * Who last changed the payee's payment details and when, always shown (D52 fix C). A warning
@@ -245,8 +263,9 @@ function ChangeNotice(props: { g: GroupView; payeeId: string; history: History |
   const change = history && lastHandleChange(history.events, history.outbox, props.payeeId);
   if (!change) return null;
   const author =
-    (change.authorMemberId === null ? undefined : g.state.members[change.authorMemberId]?.data.name) ??
-    s.handlesChangedUnknown;
+    (change.authorMemberId === null
+      ? undefined
+      : g.state.members[change.authorMemberId]?.data.name) ?? s.handlesChangedUnknown;
   const zone = g.state.group?.data.time_zone ?? 'UTC';
   const date = formatShortDate(dateInZone(zone, new Date(change.at)), g.today);
   if (!handleChangeNeedsNotice(change, props.payeeId, new Date())) {
@@ -261,7 +280,15 @@ function ChangeNotice(props: { g: GroupView; payeeId: string; history: History |
 }
 
 /** One way to pay: a link that opens the app, details to copy, or why it cannot take this. */
-function Way({ option, currency, onOpen }: { option: PaymentResult; currency: string; onOpen: () => void }) {
+function Way({
+  option,
+  currency,
+  onOpen,
+}: {
+  option: PaymentResult;
+  currency: string;
+  onOpen: () => void;
+}) {
   const s = t.pay.screen;
   const name = t.pay.providers[option.provider];
   const [copied, setCopied] = useState<string>('');
@@ -289,7 +316,13 @@ function Way({ option, currency, onOpen }: { option: PaymentResult; currency: st
   } else if (option.kind === 'link') {
     body = (
       <>
-        <a className="button button--block" href={option.url} target="_blank" rel="noopener noreferrer" onClick={onOpen}>
+        <a
+          className="button button--block"
+          href={option.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onOpen}
+        >
           {s.open(name)}
         </a>
         <p className="field__hint">{s.openHint(name)}</p>
@@ -303,11 +336,19 @@ function Way({ option, currency, onOpen }: { option: PaymentResult; currency: st
           <span className="field__label">{name}</span> <code>{option.value}</code>
         </p>
         <div className="button-row">
-          <button type="button" className="button button--secondary" onClick={() => void copy(option.value)}>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => void copy(option.value)}
+          >
             {option.field === 'iban' ? s.copyIban : s.copyDetails}
           </button>
           {epc === null ? null : (
-            <button type="button" className="button button--secondary" onClick={() => void copy(epc)}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => void copy(epc)}
+            >
               {s.copyEpc}
             </button>
           )}

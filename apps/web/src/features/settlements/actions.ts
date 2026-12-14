@@ -7,7 +7,7 @@ import type { ReadyRate } from '../expenses/rate-draft';
 import { buildMemberUpdated } from '../roster/events';
 
 /** A payment in another currency than the group currency (F04): its rate and base amount. */
-export interface ForeignPayment {
+interface ForeignPayment {
   currency: string;
   rate: ReadyRate;
   /** `convertMinor(amount, rate)` in base minor units (BASE_MATCHES_RATE). */

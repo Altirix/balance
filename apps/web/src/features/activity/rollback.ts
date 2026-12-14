@@ -22,7 +22,7 @@ import { t } from '../../i18n';
 import { formatAmount } from '../expenses/format';
 import { memberName } from '../expenses/members';
 import { saveEvent } from '../expenses/save';
-import { formatSigned } from '../settlements/money';
+import { formatSigned } from '../currency/format';
 import {
   STATUS_FLAGS,
   categoryName,

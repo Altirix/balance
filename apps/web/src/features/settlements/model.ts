@@ -200,7 +200,13 @@ export function readAmount(
   const parsed = parseAmountText(cleanAmountText(text), currency);
   if (parsed.ok) return { minor: parsed.amount, problem: null };
   const { error } = parsed;
-  const problem = error === 'zero' || error === 'negative' ? 'not-positive' : error;
+  // Text with no digits left after cleaning ("abc") is not empty: it is not an amount.
+  const problem =
+    error === 'zero' || error === 'negative'
+      ? 'not-positive'
+      : error === 'empty' && text.trim() !== ''
+        ? 'invalid'
+        : error;
   return { minor: null, problem };
 }
 
@@ -246,9 +252,15 @@ export function lastHandleChange(
   for (const event of [...events, ...pending].filter((e) => e.entity_id === memberId)) {
     const payload = event.payload as { payment_handles?: unknown; target_event_id?: unknown };
     const before = current;
-    if ((event.type === 'member.added' || event.type === 'member.updated') && Array.isArray(payload?.payment_handles)) {
+    if (
+      (event.type === 'member.added' || event.type === 'member.updated') &&
+      Array.isArray(payload?.payment_handles)
+    ) {
       current = handleKey(payload.payment_handles as PaymentHandle[]);
-    } else if (event.type === 'entity.rolled_back' && typeof payload?.target_event_id === 'string') {
+    } else if (
+      event.type === 'entity.rolled_back' &&
+      typeof payload?.target_event_id === 'string'
+    ) {
       current = after.get(payload.target_event_id) ?? current;
     }
     after.set(event.id, current);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChildLink } from '../../components/ChildLink';
@@ -32,7 +32,7 @@ export function GroupHome() {
   const g = useGroupView();
   const [params] = useSearchParams();
   if (g === null) {
-    return <LoadingScreen title={t.screens.groupHome.title} text={t.balances.loading} />;
+    return <LoadingScreen title={t.common.balances} text={t.balances.loading} />;
   }
   const paymentId = params.get('payment');
   if (paymentId !== null) return <PaymentDetail g={g} id={paymentId} />;
@@ -51,7 +51,9 @@ function HomeBody({ g }: { g: GroupView }) {
   async function share() {
     const { group_id: id, token, name } = group;
     const result = await shareGroupLink(id, token, name, s.shareMessage(name));
-    setShareNote(result === 'copied' ? t.common.linkCopied : result === 'failed' ? s.shareFailed : null);
+    setShareNote(
+      result === 'copied' ? t.common.linkCopied : result === 'failed' ? s.shareFailed : null,
+    );
   }
 
   return (
@@ -108,7 +110,10 @@ function HomeBody({ g }: { g: GroupView }) {
             latest.title,
             formatAmount(latest.base_amount, view.currency),
             latest.payers.length > 1
-              ? s.latestPayer(view.nameOf(latest.payers[0]?.member_id ?? ''), latest.payers.length - 1)
+              ? s.latestPayer(
+                  view.nameOf(latest.payers[0]?.member_id ?? ''),
+                  latest.payers.length - 1,
+                )
               : view.nameOf(latest.payers[0]?.member_id ?? ''),
           )}
         </p>
@@ -127,7 +132,11 @@ function Hero({ g, fresh }: { g: GroupView; fresh: boolean }) {
   const sinceText =
     since === today
       ? t.common.todayText
-      : s.metaSince(since.slice(0, 4) === today.slice(0, 4) ? formatShortDate(since, today) : since.slice(0, 4));
+      : s.metaSince(
+          since.slice(0, 4) === today.slice(0, 4)
+            ? formatShortDate(since, today)
+            : since.slice(0, 4),
+        );
   const line = fresh
     ? s.heroEmpty
     : me?.direction === 'owes'
@@ -181,7 +190,9 @@ function BalanceList(props: { rows: readonly BalanceRow[]; currency: string; fre
               {props.fresh ? null : (
                 <span className="balance-row__state">{state[row.direction]}</span>
               )}
-              <span className="balance-row__amount">{formatSigned(row.amount, props.currency)}</span>
+              <span className="balance-row__amount">
+                {formatSigned(row.amount, props.currency)}
+              </span>
               <ChevronRightIcon className="icon row-chevron" />
             </ChildLink>
           </li>
@@ -238,7 +249,11 @@ function YourTransfers({ view, meId }: { view: BalanceView; meId: string }) {
         <OtherLine
           key={`${x.from}:${x.to}`}
           to={settlePath(x)}
-          text={s.others(view.nameOf(x.from), view.nameOf(x.to), formatAmount(x.amount, view.currency))}
+          text={s.others(
+            view.nameOf(x.from),
+            view.nameOf(x.to),
+            formatAmount(x.amount, view.currency),
+          )}
         />
       ))}
       {others.length > OTHERS_SHOWN ? (
@@ -249,9 +264,19 @@ function YourTransfers({ view, meId }: { view: BalanceView; meId: string }) {
 }
 
 /** A card with a round icon (boards Settled, NewGroup). */
-function HomeCard(props: { id: string; icon: React.ReactNode; title: string; children: React.ReactNode; status?: boolean }) {
+function HomeCard(props: {
+  id: string;
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+  status?: boolean;
+}) {
   return (
-    <section className="home-card" aria-labelledby={props.id} role={props.status ? 'status' : undefined}>
+    <section
+      className="home-card"
+      aria-labelledby={props.id}
+      role={props.status ? 'status' : undefined}
+    >
       <span className="home-card__icon" aria-hidden="true">
         {props.icon}
       </span>

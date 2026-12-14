@@ -3,11 +3,7 @@ import type { BudgetRecord } from '@balance/core';
 import { useModal } from '../../components/useModal';
 import { BottomSheet } from '../../components/BottomSheet';
 import { clearBudget, setBudget } from '../../features/budget';
-import {
-  amountToInputText,
-  currencyPrefix,
-  formatAmount,
-} from '../../features/currency/format';
+import { amountToInputText, currencyPrefix, formatAmount } from '../../features/currency/format';
 import { readAmount } from '../../features/settlements/model';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
@@ -178,7 +174,11 @@ export function BudgetSheet(props: BudgetSheetProps) {
           currency={props.currency}
           value={text}
           error={error}
-          note={parsed.minor === null ? null : showsNote(group, props.spent, parsed.minor, props.currency)}
+          note={
+            parsed.minor === null
+              ? null
+              : showsNote(group, props.spent, parsed.minor, props.currency)
+          }
           onChange={setText}
         />
         {failed ? (
