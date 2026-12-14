@@ -7,7 +7,7 @@ import {
   type ExpenseRecord,
   type ProjectionState,
 } from '../../src/index';
-import { toBalances } from '../../src/balance/validate';
+import { toBalances } from '../../src/balance';
 import {
   body,
   expensePayload,

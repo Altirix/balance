@@ -1,5 +1,5 @@
 import type { MemberPeriod } from '@balance/schema';
-import { computeBalances, type BalanceSource } from '../balance/compute';
+import { computeBalances, type BalanceSource } from '../balance';
 import { compareMemberIds } from '../money/allocate';
 import { RosterError } from './errors';
 import { isActiveIn, checkPeriods } from './periods';
