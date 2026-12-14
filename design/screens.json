@@ -627,6 +627,47 @@
       ]
     },
     {
+      "id": "expense-detail-delete",
+      "route": "/expenses/:expenseId",
+      "state": "Delete at the foot: the delete sheet over the detail",
+      "boards": {
+        "light": "ExpenseDetailDelete",
+        "dark": "ExpenseDetailDeleteDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Delete this expense?"
+        },
+        {
+          "role": "button",
+          "name": "Yes, delete it"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-payer-invalid",
+      "route": "/group/add",
+      "state": "two payers, one amount that is not a number",
+      "boards": {
+        "light": "AddExpensePayerInvalid",
+        "dark": "AddExpensePayerInvalidDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Ana: amount paid"
+        },
+        {
+          "text": "Enter an amount, for example 12.50."
+        },
+        {
+          "role": "button",
+          "name": "Remove Ben as payer"
+        }
+      ]
+    },
+    {
       "id": "edit-expense-delete",
       "route": "/expenses/:expenseId/edit",
       "state": "the trash in the header: the delete sheet over the form",

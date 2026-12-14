@@ -465,6 +465,23 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByRole('heading', { name: 'Edit expense' }).click();
   },
+  'expense-detail-delete': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('button', { name: 'Delete expense' }).click();
+    await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
+  },
+  'add-expense-payer-invalid': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
+    // A typing slip the field cannot read (the board shows "30.0.0", which the field tidies).
+    await page.getByLabel('Ana: amount paid').fill('30-0');
+    await page.getByLabel('Ben: amount paid').fill('8.00');
+    await page.getByLabel('Ana: amount paid').blur();
+  },
   'edit-expense-delete': async (page) => {
     await tab(page, 'Expenses');
     await expenseRow(page, 'Groceries').click();
