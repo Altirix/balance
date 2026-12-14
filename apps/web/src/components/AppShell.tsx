@@ -19,7 +19,12 @@ const WHO_PATH = '/who';
  * Screens that open as full-screen sheets: no tab bar, and the main action pinned in a footer
  * with a one-line summary (`.form-actions`). Back or the action closes them.
  */
-const SHEET_PATHS = ['/group/add', '/expenses/:expenseId/edit', '/group/settle'] as const;
+const SHEET_PATHS = [
+  '/group/add',
+  '/expenses/:expenseId',
+  '/expenses/:expenseId/edit',
+  '/group/settle',
+] as const;
 
 export function isSheetPath(pathname: string): boolean {
   return SHEET_PATHS.some((pattern) => matchPath(pattern, pathname) !== null);

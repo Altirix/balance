@@ -480,6 +480,8 @@ describe('settle up in another currency', () => {
     await pickCurrency(user, 'EUR');
     await user.type(await screen.findByLabelText(en.balances.settle.amountLabel), '40');
     expect(await screen.findByText(c.rate.needsManual)).toBeVisible();
+    // No balances after it without a rate: the B7 line asks for the rate.
+    expect(screen.getByText(en.balances.settle.previewNeedsRate)).toBeVisible();
     await user.click(screen.getByRole('button', { name: en.balances.settle.markPaid }));
     expect(await screen.findByText(c.settle.needsRate)).toBeVisible();
     expect(await outboxEvents()).toHaveLength(0);

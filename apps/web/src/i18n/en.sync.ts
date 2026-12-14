@@ -8,6 +8,8 @@ export const syncNotices = {
   editedDeleted: (deleter: string, title: string) =>
     `${deleter} deleted ${title} before your change arrived. Your change is saved, but ${title} stays deleted.`,
   // Boards ExpenseDetailConflict, ExpenseDetailConflictBoth (B15, B16).
+  /** The entry named on its own page, in place of its title. */
+  thisEntry: 'this',
   lostTitle: (author: string, title: string) => `${author} changed ${title} after you`,
   wonTitle: (other: string, title: string) => `${other} also changed ${title}`,
   lostBody: 'Their version is now shown. No data is lost: both versions stay in Activity.',

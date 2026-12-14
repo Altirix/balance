@@ -79,6 +79,18 @@ async function usePayment() {
 }
 
 describe('photos in the settle up form', () => {
+  it('drops a picked photo at once with the x on Settle up', async () => {
+    renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
+    await screen.findByLabelText(g.amountLabel);
+    await openPhotos();
+    await pick();
+    await screen.findByRole('button', { name: a.section.open(1, 1) });
+    await usePayment();
+    await userEvent.click(await screen.findByRole('button', { name: a.removeN(1) }));
+    await waitFor(() => expect(screen.queryByText(a.added)).toBeNull());
+    expect(await getDb().attachments.count()).toBe(0);
+  });
+
   it('keeps a picked photo as a draft, then uploads it after the payment is saved', async () => {
     upload.mockResolvedValue(undefined);
     const router = renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
@@ -92,8 +104,12 @@ describe('photos in the settle up form', () => {
     expect(screen.getByText(a.section.draftNoteSettlement)).toBeVisible();
     expect(await getDb().blobs.count()).toBe(1);
     expect(upload).not.toHaveBeenCalled();
-    // Back on Settle up the photo stays with the payment.
+    // Back on Settle up the photo stays with the payment, as a "Photo added" row (board
+    // SettleUpPhoto).
     await usePayment();
+    const rows = screen.getByRole('list', { name: a.section.title });
+    expect(within(rows).getByText(a.added)).toBeVisible();
+    expect(within(rows).getByRole('button', { name: a.removeN(1) })).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: g.markPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));

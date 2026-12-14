@@ -326,6 +326,13 @@ export const expenses = {
     category: 'Category',
     method: 'Split method',
     shares: 'Shares',
+    /** The Split row (board ExpenseDetail): "Equal · 4 people". */
+    split: 'Split',
+    splitLine: (method: string, people: number) =>
+      people === 1 ? `${method} · 1 person` : `${method} · ${people} people`,
+    /** Me in the shares: "Marta (you)". */
+    you: (name: string) => `${name} (you)`,
+    deleteShort: 'Delete',
     receiptItems: 'Receipt items',
     taxLine: 'Tax',
     tipLine: 'Tip or service',

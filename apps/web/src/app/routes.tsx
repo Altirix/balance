@@ -5,7 +5,6 @@ import { RequireMember } from './guards';
 import {
   AddExpense,
   EditExpense,
-  ExpenseDetail,
   Expenses,
   GroupHome,
   JoinLink,
@@ -42,6 +41,9 @@ const DeletedView = lazyScreen(() =>
 );
 const GroupDeleted = lazyScreen(() =>
   import('../screens/settings/GroupDeleted').then((m) => ({ default: m.GroupDeleted })),
+);
+const ExpenseDetail = lazyScreen(() =>
+  import('../screens/expenses/ExpenseDetail').then((m) => ({ default: m.ExpenseDetail })),
 );
 const ExpenseRefund = lazyScreen(() =>
   import('../screens/expenses/ExpenseRefund').then((m) => ({ default: m.ExpenseRefund })),

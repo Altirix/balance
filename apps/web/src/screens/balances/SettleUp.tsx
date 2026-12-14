@@ -23,6 +23,7 @@ import { followedText, markPaidStep, overpays, paidAmountText, previewOf } from 
 import { MoneyField } from '../expenses/fields';
 import { RateSection } from '../expenses/RateSection';
 import { PhotoSection } from '../attachments/PhotoSection';
+import { SettlePhotos } from './SettlePhotos';
 import { SettleAfter } from './SettleAfter';
 import { OverPill, OverSheet, overOf, SettledState } from './SettleParts';
 import { SettlePick } from './SettlePick';
@@ -166,7 +167,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
   // Nothing left to pay and no pair chosen from a transfer: there is no form to fill in.
   if (view.transfers.length === 0 && !fixed) {
     return (
-      <section aria-labelledby="screen-title" className="settle">
+      <section aria-labelledby="screen-title" className="settle settle--screen">
         <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
         <SettledState state={state} view={view} today={today} />
       </section>
@@ -179,7 +180,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
 
   return (
     <>
-      <section aria-labelledby="screen-title" className="settle" hidden={picking}>
+      <section aria-labelledby="screen-title" className="settle settle--screen" hidden={picking}>
         {picking ? null : (
           <PageHeader
             title={s.title}
@@ -245,12 +246,18 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
           <section aria-labelledby="preview-title" className="settle-after">
             <div aria-live="polite" aria-atomic="true" data-testid="preview">
               {shown === null ? (
-                <PreviewEmpty needsAmount={!result.ok} />
+                <PreviewEmpty amountOk={result.ok} rateBlocked={rateBlocked} />
               ) : (
                 <SettleAfter view={view} preview={shown} payer={payer} receiver={receiver} />
               )}
             </div>
           </section>
+          <SettlePhotos
+            groupId={group.group_id}
+            memberId={memberId}
+            state={state}
+            ownerId={photoOwnerId}
+          />
           {confirming && result.ok && baseMinor !== null && overBy !== null ? (
             <OverSheet
               over={overBy}
@@ -429,15 +436,23 @@ function NoForm() {
   );
 }
 
-/** "After this payment" before there is an amount to show it for (board SettleUpNoAmount). */
-function PreviewEmpty({ needsAmount }: { needsAmount: boolean }) {
+/**
+ * "After this payment" before there is an amount, or a rate for a foreign amount, to show it for
+ * (board SettleUpNoAmount).
+ */
+function PreviewEmpty({ amountOk, rateBlocked }: { amountOk: boolean; rateBlocked: boolean }) {
   const s = t.balances.settle;
+  const needs = !amountOk ? 'amount' : rateBlocked ? 'rate' : null;
   return (
     <>
       <h2 id="preview-title" className="settle-after__title">
         {s.previewTitle}
       </h2>
-      {needsAmount ? <p className="settle-after__empty">{s.previewNeedsAmount}</p> : null}
+      {needs === null ? null : (
+        <p className="settle-after__empty">
+          {needs === 'amount' ? s.previewNeedsAmount : s.previewNeedsRate}
+        </p>
+      )}
     </>
   );
 }

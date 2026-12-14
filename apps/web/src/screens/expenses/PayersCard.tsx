@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDownIcon, CloseIcon } from '../../components/icons';
+import { CloseIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { formatAmount } from '../../features/expenses/format';
 import type { MemberOption } from '../../features/expenses/members';
@@ -312,7 +312,9 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
       >
         {formatAmount(Math.abs(props.total ?? 0), currency)}
       </span>
-      <ChevronDownIcon className="icon payer-one__chevron" />
+      <span className="payer-one__caret" aria-hidden="true">
+        ▾
+      </span>
       <select
         id={props.pickerId}
         className="payer-one__select"

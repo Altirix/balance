@@ -93,7 +93,11 @@
       "print__main",
       "scan-agree",
       "scan-camera",
-      "scan-totals-bar__text"
+      "scan-totals-bar__text",
+      "screen-bar__back",
+      "settle-pick__row--button",
+      "split-line__money--read",
+      "theme-toggle"
     ]
   }
 }

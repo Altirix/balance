@@ -12,7 +12,7 @@ import { PageHeader } from '../components/PageHeader';
 export { Landing } from './landing';
 
 export { GroupHome, MemberBalance } from './balances';
-export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
+export { AddExpense, EditExpense, Expenses } from './expenses';
 
 export { More } from './More';
 

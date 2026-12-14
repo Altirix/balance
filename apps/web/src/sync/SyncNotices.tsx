@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { preloaded } from '../app/lazy';
-import { Link } from 'react-router-dom';
+import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import { loadState } from '../group/local';
 import { prepareRollback, type PreparedRollback } from '../features/activity/rollback';
 import { RollbackDialog } from '../screens/activity/RollbackDialog';
@@ -70,17 +70,30 @@ interface ConflictNoticeProps {
  * shown and, on the device whose change was replaced, Use mine (board ExpenseDetailConflictBoth).
  * An edit of a deleted expense keeps its own text and "Restore with my change".
  */
+/** "Tiago changed Lunch after you", or "Ana also changed Lunch". */
+function conflictTitle(c: ConflictItem, named: string): string {
+  return c.kind === 'won'
+    ? s.wonTitle(c.otherAuthor ?? s.someone, named)
+    : s.lostTitle(c.author ?? s.someone, named);
+}
+
+/** On the expense's own page it is "this" (board ExpenseDetailConflict); elsewhere its name. */
+function ConflictTitle({ c, title }: { c: ConflictItem; title: string }) {
+  const { pathname } = useLocation();
+  const here = c.entityType === 'expense' && pathname === `/expenses/${c.entityId}`;
+  return conflictTitle(c, here ? s.thisEntry : title);
+}
+
 function ConflictNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticeProps) {
   const [open, setOpen] = useState(false);
+  const inRouter = useInRouterContext();
   const title = titleText(c);
   if (c.kind === 'hidden') return <HiddenNotice {...{ c, memberId, onRestore, onDismiss }} />;
   const canRestore = memberId !== undefined && c.kind === 'lost' && c.restoreTarget !== null;
   return (
     <li className="conflict-notice">
       <p className="conflict-notice__title">
-        {c.kind === 'won'
-          ? s.wonTitle(c.otherAuthor ?? s.someone, title)
-          : s.lostTitle(c.author ?? s.someone, title)}
+        {inRouter ? <ConflictTitle c={c} title={title} /> : conflictTitle(c, title)}
       </p>
       <p className="conflict-notice__body">{c.kind === 'won' ? s.wonBody : s.lostBody}</p>
       <div className="conflict-notice__actions">

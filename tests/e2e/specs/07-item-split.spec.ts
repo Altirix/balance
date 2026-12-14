@@ -69,7 +69,8 @@ test('an item split saves the right shares and the other device sees them', asyn
   for (const device of [a, b]) {
     await openTab(device.page, 'Expenses');
     await device.page.getByRole('link', { name: /^Pizza night, £36\.30, / }).click();
-    await expect(device.page.getByText('Item', { exact: true })).toBeVisible();
+    // The Split row names the method and the people (board ExpenseDetail).
+    await expect(device.page.getByText(/^Item · \d+ people$/)).toBeVisible();
     const shares = device.page.getByRole('heading', { name: 'Shares' }).locator('+ ul');
     for (const [member, amount] of Object.entries(SHARES)) {
       await expect(shares.getByRole('listitem').filter({ hasText: member })).toContainText(amount);

@@ -112,7 +112,8 @@ test('same field: the later change wins; the replaced phone sees both versions a
 
   // B's change won: a short notice, both versions on request.
   const onB = notices(b.page);
-  await expect(onB).toContainText('Ana also changed Lunch');
+  // On the expense's own page the notice says "this" (board ExpenseDetailConflict).
+  await expect(onB).toContainText('Ana also changed this');
   await expect(onB).toContainText('Your version is now shown.');
   const both = await bothVersions(b.page);
   await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£40.00');
@@ -123,7 +124,7 @@ test('same field: the later change wins; the replaced phone sees both versions a
   // A's change was replaced: the notice shows exactly what was lost, with both versions.
   await syncByReload(a.page);
   const onA = notices(a.page);
-  await expect(onA).toContainText('Ben changed Lunch after you');
+  await expect(onA).toContainText('Ben changed this after you');
   await expect(onA).toContainText('Their version is now shown.');
   await expectBothPhones(flat, '£50.00');
   const bothOnA = await bothVersions(a.page);
@@ -177,10 +178,10 @@ test('different fields, other order: the whole entry wins; the lost field is sho
   await reconnect(a);
 
   const onA = notices(a.page);
-  await expect(onA).toContainText('Ben also changed Brunch');
+  await expect(onA).toContainText('Ben also changed this');
   await syncByReload(b.page);
   const onB = notices(b.page);
-  await expect(onB).toContainText('Ana changed Brunch after you');
+  await expect(onB).toContainText('Ana changed this after you');
   // Only what B changed is lost: the amount and its lines, not the title. Both versions show.
   const both = await bothVersions(b.page);
   await expect(both.getByRole('row', { name: /^Title / })).toHaveCount(0);
@@ -246,7 +247,7 @@ test('an edit, then a delete arrives: the editor lost and restores its version',
   await expect(notices(a.page)).toContainText('Ben also changed Lunch');
   await syncByReload(b.page);
   const onB = notices(b.page);
-  await expect(onB).toContainText('Ana changed Lunch after you');
+  await expect(onB).toContainText('Ana changed this after you');
   const both = await bothVersions(b.page);
   await expect(both.getByRole('row', { name: /^Status / })).toContainText('Deleted');
   await expect(both.getByRole('row', { name: /^Status / })).toContainText('Active');

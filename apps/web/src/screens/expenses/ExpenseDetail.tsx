@@ -1,6 +1,7 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { isOpenReceipt, refundOriginal, refundStatus } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
+import { PencilIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -22,8 +23,9 @@ import {
 } from './ExpenseDetailParts';
 
 /**
- * Expense detail: every field, the shares, the linked refunds (D39), and the actions Edit, Refund,
- * and Delete with a confirmation. A delete takes the live refunds with it, in the same step.
+ * Expense detail (board ExpenseDetail): header "Expense" with the edit pencil, the title and the
+ * big amount, a card of fields, the shares, the linked refunds (D39), and Refund and Delete at
+ * the foot. A delete takes the live refunds with it, in the same step.
  */
 export function ExpenseDetail() {
   const { expenseId = '' } = useParams();
@@ -50,13 +52,28 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
   const original = refundOriginal(state, record);
 
   return (
-    <section aria-labelledby="screen-title">
+    <section aria-labelledby="screen-title" className="expense-detail">
       <PageHeader
-        title={data.title}
+        title={d.title}
+        plainTitle
         backTo="/expenses"
         backState={RESTORE_LIST}
         backLabel={t.expenses.common.back}
+        action={
+          original === undefined ? (
+            <Link
+              className="icon-button icon-button--framed"
+              to={`/expenses/${record.id}/edit`}
+              aria-label={d.edit}
+            >
+              <PencilIcon className="icon" />
+            </Link>
+          ) : null
+        }
       />
+      <h1 id="screen-title" className="detail-title">
+        {data.title}
+      </h1>
 
       <AmountLine record={record} refunds={refunds} baseCurrency={baseCurrency} both={both} />
       <InactiveNotice state={state} date={data.expense_date} today={today} lines={data} />
@@ -70,11 +87,23 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
       />
 
       {data.payers.length > 1 ? (
-        <MoneyRows title={d.payers} lines={data.payers} state={state} both={both} />
+        <MoneyRows
+          title={d.payers}
+          lines={data.payers}
+          state={state}
+          both={both}
+          memberId={ctx.memberId}
+        />
       ) : null}
 
       {itemInputs !== null && isOpenReceipt(data.split) ? null : (
-        <MoneyRows title={d.shares} lines={data.shares} state={state} both={both} />
+        <MoneyRows
+          title={d.shares}
+          lines={data.shares}
+          state={state}
+          both={both}
+          memberId={ctx.memberId}
+        />
       )}
 
       <RefundList refunds={refunds} today={today} />

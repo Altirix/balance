@@ -27,6 +27,11 @@ interface PageHeaderProps {
   /** Makes the h1 focusable by script (tabIndex -1) so a screen can move focus to it. */
   titleFocusable?: boolean;
   titleRef?: Ref<HTMLHeadingElement>;
+  /**
+   * The pill shows a kind ("Expense") and the screen draws its own h1 below (board
+   * ExpenseDetail): the pill title is then plain text, not a heading.
+   */
+  plainTitle?: boolean;
 }
 
 /**
@@ -43,6 +48,7 @@ export function PageHeader({
   action,
   titleFocusable = false,
   titleRef,
+  plainTitle = false,
 }: PageHeaderProps) {
   return (
     <ScreenBar>
@@ -58,14 +64,18 @@ export function PageHeader({
           <ChevronLeftIcon />
         </button>
       ) : null}
-      <h1
-        id={titleId}
-        className="page-header__title"
-        ref={titleRef}
-        tabIndex={titleFocusable || titleRef !== undefined ? -1 : undefined}
-      >
-        {title}
-      </h1>
+      {plainTitle ? (
+        <p className="page-header__title">{title}</p>
+      ) : (
+        <h1
+          id={titleId}
+          className="page-header__title"
+          ref={titleRef}
+          tabIndex={titleFocusable || titleRef !== undefined ? -1 : undefined}
+        >
+          {title}
+        </h1>
+      )}
       {action === undefined || action === null ? null : (
         <div className="page-header__action">{action}</div>
       )}

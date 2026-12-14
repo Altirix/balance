@@ -16,11 +16,19 @@ function renderAt(path: string) {
 }
 
 describe('full-screen sheets', () => {
-  it('are Add expense, Edit expense and Settle up, and no other group screen', () => {
+  it('are Add expense, the expense detail, Edit expense and Settle up, and no other group screen', () => {
     expect(isSheetPath('/group/add')).toBe(true);
+    // Board ExpenseDetail: Refund and Delete sit at the bottom edge, no tab bar.
+    expect(isSheetPath('/expenses/e-1')).toBe(true);
     expect(isSheetPath('/expenses/e-1/edit')).toBe(true);
     expect(isSheetPath('/group/settle')).toBe(true);
-    for (const path of ['/group', '/expenses', '/expenses/e-1', '/group/pay', '/summaries']) {
+    for (const path of [
+      '/group',
+      '/expenses',
+      '/expenses/e-1/refund',
+      '/group/pay',
+      '/summaries',
+    ]) {
       expect(isSheetPath(path)).toBe(false);
     }
   });

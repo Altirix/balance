@@ -365,7 +365,10 @@ describe('edit, list, detail and activity with several payers', () => {
     renderAt(`/expenses/${created.entity_id}`);
     const heading = await screen.findByRole('heading', { name: e.detail.payers });
     const items = within(heading.nextElementSibling as HTMLElement).getAllByRole('listitem');
-    expect(items.map((li) => (li.textContent ?? '').slice(1))).toEqual(['Ana£40.00', 'Ben£20.00']);
+    expect(items.map((li) => (li.textContent ?? '').slice(1))).toEqual([
+      'Ana (you)£40.00',
+      'Ben£20.00',
+    ]);
     expect(screen.getAllByText('Ana and Ben paid').length).toBeGreaterThan(0);
   });
 

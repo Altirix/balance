@@ -12,9 +12,8 @@ import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { DeleteAction } from './DeleteAction';
+import { UndoIcon } from '../../components/icons';
 import { Avatar } from './fields';
-import { CategoryGlyph } from '../../components/CategoryTile';
-import { categoryVisual } from '../../features/categories/visual';
 
 type State = NonNullable<ReturnType<typeof useExpenseScreenContext>>['state'];
 type ExpenseRecord = NonNullable<State['expenses'][string]>;
@@ -94,17 +93,12 @@ export function DetailFields({ state, record, original, baseCurrency, today }: D
       ) : null}
       <div>
         <dt>{d.category}</dt>
-        <dd>
-          <span aria-hidden="true">
-            <CategoryGlyph visual={categoryVisual(state, data.category_id)} />
-          </span>{' '}
-          {category.label}
-        </dd>
+        <dd>{category.label}</dd>
       </div>
       <BillRow bill={billOfExpense(state, record)} />
       <div>
-        <dt>{d.method}</dt>
-        <dd>{t.expenses.methods[data.split.method]}</dd>
+        <dt>{d.split}</dt>
+        <dd>{d.splitLine(t.expenses.methods[data.split.method], data.shares.length)}</dd>
       </div>
     </dl>
   );
@@ -189,23 +183,28 @@ interface MoneyRowsProps {
   lines: readonly { member_id: string; amount: number; base_amount: number }[];
   state: State;
   both: Both;
+  /** Me: my row reads "Marta (you)". */
+  memberId: string;
 }
 
-/** A titled list of members with an amount each: the payers or the shares. */
-export function MoneyRows({ title, lines, state, both }: MoneyRowsProps) {
+/** A titled list of members with an amount each: the payers or the shares (board ExpenseDetail). */
+export function MoneyRows({ title, lines, state, both, memberId }: MoneyRowsProps) {
   return (
     <>
-      <h2>{title}</h2>
+      <h2 className="detail-head">{title}</h2>
       <ul className="card__rows card detail-shares">
-        {lines.map((line) => (
-          <li key={line.member_id} className="card__row">
-            <span className="card__who">
-              <Avatar letter={initialOf(memberName(state, line.member_id))} />
-              {memberName(state, line.member_id)}
-            </span>
-            <span>{both(line.amount, line.base_amount)}</span>
-          </li>
-        ))}
+        {lines.map((line) => {
+          const name = memberName(state, line.member_id);
+          return (
+            <li key={line.member_id} className="card__row">
+              <span className="card__who">
+                <Avatar letter={initialOf(name)} />
+                {line.member_id === memberId ? t.expenses.detail.you(name) : name}
+              </span>
+              <span className="detail-shares__amount">{both(line.amount, line.base_amount)}</span>
+            </li>
+          );
+        })}
       </ul>
     </>
   );
@@ -217,7 +216,7 @@ export function RefundList({ refunds, today }: { refunds: Refunds; today: string
   if (refunds === null || refunds.refunds.length === 0) return null;
   return (
     <>
-      <h2>{r.listTitle}</h2>
+      <h2 className="detail-head">{r.listTitle}</h2>
       <ul className="card__rows card detail-shares">
         {refunds.refunds.map((refund) => (
           <li key={refund.id} className="card__row">
@@ -245,8 +244,10 @@ interface DetailActionsProps {
   today: string;
 }
 
-/** Actions on the whole expense: their own area at the end, apart from the photos. Delete opens
- * the same sheet as the trash on Edit expense (board EditExpenseDelete, item 10). */
+/**
+ * Refund and Delete, side by side in the foot (board ExpenseDetail); Edit is the header pencil.
+ * Delete opens the same sheet as the trash on Edit expense (board EditExpenseDelete, item 10).
+ */
 export function DetailActions({
   groupId,
   memberId,
@@ -261,17 +262,12 @@ export function DetailActions({
   const canRefund = refunds !== null && refunds.remaining > 0 && !isOpenReceipt(record.data.split);
 
   return (
-    <div className="detail-actions" role="group" aria-label={d.actions}>
-      <div className="button-row">
-        {original === undefined ? (
-          <Link className="button" to={`/expenses/${record.id}/edit`}>
-            {d.edit}
-          </Link>
-        ) : (
-          <p className="field__hint">{r.noEdit}</p>
-        )}
+    <div className="form-actions detail-actions" role="group" aria-label={d.actions}>
+      {original === undefined ? null : <p className="form-actions__summary">{r.noEdit}</p>}
+      <div className="detail-actions__row">
         {canRefund ? (
           <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
+            <UndoIcon className="icon" />
             {r.action}
           </Link>
         ) : null}

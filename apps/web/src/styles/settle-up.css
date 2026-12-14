@@ -39,21 +39,26 @@
 
 /* A dashed line ending in an arrow head, from payer to receiver. */
 .settle__arrow {
-  position: relative;
-  width: 88px;
-  border-top: 1.5px dashed var(--color-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  color: var(--color-primary);
+}
+
+/* Short dashes, then a separate → glyph (board SettleUp). */
+.settle__arrow::before {
+  flex: 1;
+  height: 1.5px;
+  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px);
+  content: '';
 }
 
 .settle__arrow::after {
-  position: absolute;
-  top: -5.5px;
-  right: -1px;
-  width: 8px;
-  height: 8px;
-  border-top: 1.5px solid var(--color-primary);
-  border-right: 1.5px solid var(--color-primary);
-  transform: rotate(45deg);
-  content: '';
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1;
+  content: '→';
 }
 
 .settle h2.settle__pays {
@@ -350,4 +355,29 @@
 
 .settled-last__amount {
   font-weight: 600;
+}
+
+/* Settle up fills the screen, so its foot sits at the bottom edge as drawn (boards SettleUp,
+   SettleUpSettled), however short the content. */
+.app-main:has(> .settle--screen:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.app-main > .settle--screen:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.settle__form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.settle__form > .form-actions,
+.settle--screen > .form-actions {
+  margin-top: auto;
 }

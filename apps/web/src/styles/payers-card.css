@@ -29,10 +29,10 @@
   font-weight: 400;
 }
 
-.payer-one__chevron {
-  width: 14px;
-  height: 14px;
+.payer-one__caret {
+  margin-left: -4px;
   color: var(--color-text-muted);
+  font-size: 10px;
 }
 
 .payer-one__select {

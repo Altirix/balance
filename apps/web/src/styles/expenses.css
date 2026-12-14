@@ -1024,37 +1024,75 @@ a.expense-row:hover {
   margin-top: 14px;
 }
 
-.detail-shares {
-  padding: var(--space-2) var(--space-4);
+/* Expense detail (board ExpenseDetail): title, big amount, a card of fields, SHARES. */
+.detail-title {
+  margin: 8px 0 4px;
+  font-size: 20px;
+  font-weight: 600;
 }
 
-/* Detail */
 .detail-amount {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-xl);
+  margin: 0 0 var(--space-5);
+  font-size: 40px;
   font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .detail-list {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
 .detail-list > div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
+  padding: 12px 0;
+}
+
+.detail-list > div + div {
+  border-top: 1px solid var(--color-border);
 }
 
 .detail-list dt {
   color: var(--color-text-muted);
+  font-size: 14px;
 }
 
 .detail-list dd {
   margin: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
   text-align: right;
+}
+
+.detail-head {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.detail-shares {
+  margin-bottom: var(--space-5);
+  padding: 0 16px;
+}
+
+.detail-shares > .card__row {
+  padding-block: 12px;
+}
+
+.detail-shares__amount {
+  font-family: var(--font-mono);
+  font-weight: 700;
 }
 
 .confirm {
@@ -1328,11 +1366,40 @@ html:has(.app-shell--sheet .form-actions) {
   font-size: 14px;
 }
 
-/* Edit expense and Delete expense: their own area at the end of the detail, set apart by a rule. */
+/* Refund and Delete side by side in the detail's foot (board ExpenseDetail). */
 .detail-actions {
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
+  margin-top: auto;
+}
+
+.detail-actions__row {
+  display: flex;
+  gap: 10px;
+}
+
+.detail-actions__row > * {
+  flex: 1;
+}
+
+.detail-actions .button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.button.detail-delete {
+  color: var(--color-error);
+}
+
+/* The detail fills the screen, so its foot sits at the bottom edge however short it is. */
+.app-main:has(> .expense-detail) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.app-main > .expense-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 /* Refund state of an expense with linked refunds: "Partly refunded: £20.00 of £60.00". */

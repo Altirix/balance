@@ -17,7 +17,12 @@ export async function openTab(
   page: Page,
   tab: 'Balances' | 'Expenses' | 'Activity' | 'Summary' | 'More',
 ): Promise<void> {
-  const link = page.getByRole('navigation', { name: 'Group' }).getByRole('link', { name: tab });
+  const nav = page.getByRole('navigation', { name: 'Group' });
+  // The expense detail is a full-screen sheet too (board ExpenseDetail): Back first.
+  if ((await nav.count()) === 0 && page.url().match(/\/expenses\/[^/]+$/) !== null) {
+    await leaveSheet(page);
+  }
+  const link = nav.getByRole('link', { name: tab });
   await link.click();
   // Not every tab titles itself with its name (Balances greets you; Summary shows the group).
   await expect(link).toHaveAttribute('aria-current', 'page');
@@ -31,12 +36,15 @@ export async function openTab(
 export async function leaveSheet(page: Page): Promise<void> {
   // Back sits in the header pill (the banner landmark), beside the screen title.
   const bar = page.getByRole('banner');
-  await bar
+  const back = bar
     .getByRole('link', { name: /^Back/ })
-    .or(bar.getByRole('button', { name: /^Back/ }))
-    .first()
-    .click();
-  await expect(page.getByRole('navigation', { name: 'Group' })).toBeVisible();
+    .or(bar.getByRole('button', { name: /^Back/ }));
+  const nav = page.getByRole('navigation', { name: 'Group' });
+  await back.first().click();
+  // Edit expense goes back to the expense detail, itself a sheet (board ExpenseDetail): once more.
+  await page.waitForURL((url) => !/\/expenses\/[^/]+\/edit$/.test(url.pathname));
+  if (/^\/expenses\/[^/]+$/.test(new URL(page.url()).pathname)) await back.first().click();
+  await expect(nav).toBeVisible();
 }
 
 /**

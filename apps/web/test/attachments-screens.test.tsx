@@ -198,9 +198,9 @@ describe('photos on the expense detail', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: a.confirm.no }));
     expect(screen.getByRole('button', { name: a.section.open(2, 2) })).toBeVisible();
 
-    // Edit expense and Delete expense sit in their own area after the photos.
+    // Edit is the header pencil; Delete sits in the foot after the photos (board ExpenseDetail).
     const actions = screen.getByRole('group', { name: e.detail.actions });
-    expect(within(actions).getByRole('link', { name: e.detail.edit })).toBeVisible();
+    expect(screen.getByRole('link', { name: e.detail.edit })).toBeVisible();
     expect(within(actions).getByRole('button', { name: e.detail.delete })).toBeVisible();
     expect(
       section.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,

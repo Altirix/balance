@@ -43,11 +43,13 @@ export function DeleteAction(props: {
         <button
           ref={ref}
           type="button"
-          className="button button--danger"
+          className="button button--secondary detail-delete"
+          aria-label={t.expenses.detail.delete}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
         >
-          {t.expenses.detail.delete}
+          <TrashIcon className="icon" />
+          {t.expenses.detail.deleteShort}
         </button>
       )}
       {open

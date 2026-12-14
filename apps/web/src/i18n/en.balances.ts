@@ -146,6 +146,7 @@ const settle = {
   overSheetYes: (amount: string) => `Yes, record ${amount}`,
   tryAgain: 'Try again',
   previewNeedsAmount: 'Enter an amount to see the balances after it.',
+  previewNeedsRate: 'Enter the rate to see the balances after it.',
   before: (amount: string) => `before ${amount}`,
   pickTitle: 'Choose a payment',
   pickSuggested: 'Suggested · fewest transfers',
