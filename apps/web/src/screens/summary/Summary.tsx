@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { summarize } from '@balance/core';
-import { wholeMonthOf } from '../../features/budget/month';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import {
@@ -18,7 +17,6 @@ import { t } from '../../i18n';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { PeriodControl } from '../../components/PeriodControl';
 import { ChevronLeftIcon } from '../../components/icons';
-import { BudgetSection } from './BudgetSection';
 import { CustomRange } from './CustomRange';
 import { EmptyRange, TotalSection } from './SummaryParts';
 import { SummaryCards } from './SummaryCards';
@@ -52,16 +50,6 @@ export function Summary() {
     setTrail([key === 'custom' ? defaultCustom(today) : { kind: 'preset', key: key as PresetKey }]);
   const open = (next: SummaryView) => setTrail([...trail, next]);
   const back = trail[trail.length - 2];
-
-  const budget =
-    state && state.group && groupId !== undefined ? (
-      <BudgetSection
-        state={state}
-        who={{ groupId, memberId }}
-        currency={state.group.data.base_currency}
-        month={wholeMonthOf(range) === null ? null : result}
-      />
-    ) : null;
 
   return (
     <section aria-labelledby="screen-title" className="summary">
@@ -102,7 +90,6 @@ export function Summary() {
       ) : null}
 
       {result && result.count === 0 ? <EmptyRange view={view} onRange={pick} /> : null}
-      {result && result.count === 0 ? budget : null}
 
       {state && result && result.count > 0 ? (
         <>
@@ -123,7 +110,6 @@ export function Summary() {
             budgetScope={budgetScopeOf(view, today)}
             onOpen={open}
           />
-          {budget}
         </>
       ) : null}
     </section>
