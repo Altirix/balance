@@ -4,11 +4,14 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../../components/i
 import { useModal } from '../../components/useModal';
 import {
   DATE_MODES,
-  DATE_PRESETS,
   dateOperatorOf,
   datePickedOf,
+  isHalf,
+  isInside,
   monthWeeks,
-  presetSpan,
+  pickOfPreset,
+  presetsOf,
+  rangeOutside,
   tapDay,
   withMode,
   type DatePick,
@@ -38,17 +41,18 @@ const LONG = new Intl.DateTimeFormat('en-GB', {
 });
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const at = (day: string) => new Date(`${day}T00:00:00Z`);
+const long = (day: string) => LONG.format(at(day)).replace(',', '');
 
 /** "Wed 3 Jun – Sun 7 Jun", "After Wed 3 Jun": what a pick reads as. */
 function readbackOf(pick: DatePick): string | null {
   const d = t.search.dateSheet;
   if (pick.from === null) return null;
-  const from = LONG.format(at(pick.from)).replace(',', '');
+  const from = long(pick.from);
   if (pick.mode === 'after') return d.after(from);
   if (pick.mode === 'before') return d.before(from);
   if (pick.mode === 'day' || pick.to === pick.from) return from;
   if (pick.to === null) return d.pickEnd(from);
-  return d.range(from, LONG.format(at(pick.to)).replace(',', ''));
+  return d.range(from, long(pick.to));
 }
 
 /**
@@ -66,10 +70,11 @@ export default function DateSheet(props: DateSheetProps) {
   const shownDay = pick.from ?? props.today;
   const [month, setMonth] = useState(() => shownDay.slice(0, 7));
   const rest = withoutPicked(props.query, picked);
-  const operator = dateOperatorOf(pick, props.today);
+  const half = isHalf(pick);
+  // A half range reads back as its first day, but Show waits for the last one.
+  const operator = dateOperatorOf(half ? { ...pick, mode: 'day' } : pick, props.today);
   const next = [rest, operator].filter((x) => x !== '').join(' ');
   const total = props.countOf(next);
-  const readback = readbackOf(pick);
   const [y, m] = month.split('-').map(Number) as [number, number];
   const move = (by: number) => {
     const shifted = new Date(Date.UTC(y, m - 1 + by, 1)).toISOString();
@@ -119,15 +124,15 @@ export default function DateSheet(props: DateSheetProps) {
           ))}
         </div>
         <div role="group" aria-label={d.presetsLabel} className="date-sheet__presets">
-          {DATE_PRESETS.map((preset) => (
+          {presetsOf(pick.mode).map((preset) => (
             <button
               key={preset}
               type="button"
               className="cat-chip"
               onClick={() => {
-                const span = presetSpan(preset, props.today);
-                setPick({ mode: 'range', ...span });
-                setMonth(span.from.slice(0, 7));
+                const picked = pickOfPreset(preset, pick.mode, props.today);
+                setPick(picked);
+                setMonth((picked.from ?? props.today).slice(0, 7));
               }}
             >
               {d.presets[preset]}
@@ -142,17 +147,7 @@ export default function DateSheet(props: DateSheetProps) {
           onMove={move}
           onTap={(day) => setPick(tapDay(pick, day))}
         />
-        {readback === null ? null : (
-          <div className="filter-sheet__readback" role="status">
-            <span className="filter-sheet__readback-text">
-              <span className="filter-sheet__readback-label">{readback}</span>
-              {operator === '' ? null : (
-                <code className="filter-sheet__readback-op">{operator}</code>
-              )}
-            </span>
-            {operator === '' ? null : <span className="filter-sheet__count">{s.count(total)}</span>}
-          </div>
-        )}
+        <Readback pick={pick} operator={operator} total={total} />
         <div className="filter-sheet__actions">
           <button
             type="button"
@@ -164,17 +159,39 @@ export default function DateSheet(props: DateSheetProps) {
           <button
             type="button"
             className="filter-sheet__show"
+            disabled={half || (operator !== '' && total === 0)}
             onClick={() => {
-              props.onSet(operator === '' && pick.from !== null ? props.query : next);
+              props.onSet(next);
               props.onClose();
             }}
           >
-            {s.show(operator === '' && pick.from !== null ? props.countOf(props.query) : total)}
+            {operator !== '' && total === 0 && !half ? d.showNone : s.show(total)}
           </button>
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** What the pick reads as, the operator it writes, and how many expenses that shows. */
+function Readback(props: { pick: DatePick; operator: string; total: number }) {
+  const d = t.search.dateSheet;
+  const readback = readbackOf(props.pick);
+  if (readback === null) return null;
+  const none = props.total === 0 && !isHalf(props.pick);
+  return (
+    <div className="filter-sheet__readback" role="status">
+      <span className="filter-sheet__readback-text">
+        <span className="filter-sheet__readback-label">{readback}</span>
+        {props.operator === '' ? null : (
+          <code className="filter-sheet__readback-op">{props.operator}</code>
+        )}
+      </span>
+      <span className={`filter-sheet__count${none ? ' filter-sheet__count--none' : ''}`}>
+        {none ? d.noExpenses : t.search.sheet.count(props.total)}
+      </span>
+    </div>
   );
 }
 
@@ -190,9 +207,8 @@ function Calendar(props: {
   const d = t.search.dateSheet;
   const uid = useId();
   const { pick } = props;
-  const end = pick.to ?? pick.from;
-  const inside = (day: string) =>
-    pick.mode === 'range' && pick.from !== null && end !== null && day > pick.from && day < end;
+  const inside = (day: string) => isInside(pick, day);
+  const outside = rangeOutside(pick, props.year, props.month);
   const isEnd = (day: string) => day === pick.from || (pick.mode === 'range' && day === pick.to);
   const title = MONTH.format(new Date(Date.UTC(props.year, props.month - 1, 1)));
   return (
@@ -255,6 +271,12 @@ function Calendar(props: {
           ))}
         </tbody>
       </table>
+      {outside.startsBefore === null && outside.endsAfter === null ? null : (
+        <p className="date-sheet__outside">
+          <span>{outside.startsBefore === null ? '' : d.startsOn(long(outside.startsBefore))}</span>
+          <span>{outside.endsAfter === null ? '' : d.endsOn(long(outside.endsAfter))}</span>
+        </p>
+      )}
     </div>
   );
 }

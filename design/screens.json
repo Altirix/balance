@@ -856,6 +856,112 @@
       ]
     },
     {
+      "id": "expenses-date-picker-day",
+      "route": "/expenses",
+      "state": "the Date sheet in Day mode, today picked",
+      "boards": {
+        "light": "ExpensesDatePickerDay",
+        "dark": "ExpensesDatePickerDayDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "role": "button",
+          "name": "Yesterday"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-after",
+      "route": "/expenses",
+      "state": "the Date sheet in After mode, the days after shaded",
+      "boards": {
+        "light": "ExpensesDatePickerAfter",
+        "dark": "ExpensesDatePickerAfterDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "/^After /"
+        },
+        {
+          "text": "/^after:/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-half",
+      "route": "/expenses",
+      "state": "the Date sheet, only the first day of a range tapped",
+      "boards": {
+        "light": "ExpensesDatePickerHalf",
+        "dark": "ExpensesDatePickerHalfDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "/ – tap the last day$/"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-months",
+      "route": "/expenses",
+      "state": "the Date sheet, a range that starts in the month before",
+      "boards": {
+        "light": "ExpensesDatePickerMonths",
+        "dark": "ExpensesDatePickerMonthsDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "/^← starts /"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-none",
+      "route": "/expenses",
+      "state": "the Date sheet, a range with no expenses",
+      "boards": {
+        "light": "ExpensesDatePickerNone",
+        "dark": "ExpensesDatePickerNoneDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "No expenses"
+        },
+        {
+          "role": "button",
+          "name": "No expenses on these days"
+        }
+      ]
+    },
+    {
       "id": "expenses-filter-paid-by",
       "route": "/expenses",
       "state": "the Paid by sheet, me and one other ticked",

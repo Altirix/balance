@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   dateOperatorOf,
   dateWord,
+  isHalf,
+  isInside,
   monthWeeks,
+  pickOfPreset,
+  presetsOf,
+  rangeOutside,
   presetSpan,
   tapDay,
   withMode,
@@ -47,5 +52,31 @@ describe('the Date sheet model', () => {
     expect(weeks[0]?.[0]).toBe('2026-06-01');
     expect(weeks).toHaveLength(5);
     expect(weeks[4]?.slice(0, 2)).toEqual(['2026-06-29', '2026-06-30']);
+  });
+
+  it('offers Today and Yesterday in Day mode, and keeps Day on a quick pick', () => {
+    expect(presetsOf('day')).toEqual(['today', 'yesterday']);
+    expect(presetsOf('range')).toContain('month');
+    expect(pickOfPreset('yesterday', 'day', TODAY)).toEqual({
+      mode: 'day',
+      from: '2026-06-09',
+      to: '2026-06-09',
+    });
+    expect(pickOfPreset('month', 'after', TODAY).mode).toBe('range');
+  });
+
+  it('shades the days after an After day and before a Before day', () => {
+    const after: DatePick = { mode: 'after', from: '2026-06-03', to: '2026-06-03' };
+    expect(isInside(after, '2026-06-04')).toBe(true);
+    expect(isInside(after, '2026-06-03')).toBe(false);
+    expect(isInside({ ...after, mode: 'before' }, '2026-06-02')).toBe(true);
+    expect(isHalf({ mode: 'range', from: '2026-06-03', to: null })).toBe(true);
+  });
+
+  it('says where a range starts or ends outside the month shown', () => {
+    const pick: DatePick = { mode: 'range', from: '2026-05-28', to: '2026-06-03' };
+    expect(rangeOutside(pick, 2026, 6)).toEqual({ startsBefore: '2026-05-28', endsAfter: null });
+    expect(rangeOutside(pick, 2026, 5)).toEqual({ startsBefore: null, endsAfter: '2026-06-03' });
+    expect(rangeOutside(pick, 2026, 7)).toEqual({ startsBefore: null, endsAfter: null });
   });
 });

@@ -132,3 +132,13 @@
 .date-sheet__day[aria-pressed='true'] .date-sheet__dot {
   background: var(--color-on-primary);
 }
+
+/* A range that runs past the month shown (board ExpensesDatePickerMonths). */
+.date-sheet__outside {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}

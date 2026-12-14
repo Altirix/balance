@@ -183,6 +183,7 @@ export const search = {
     presetsLabel: 'Quick picks',
     presets: {
       today: 'Today',
+      yesterday: 'Yesterday',
       week: 'This week',
       month: 'This month',
       lastMonth: 'Last month',
@@ -195,6 +196,10 @@ export const search = {
     range: (from: string, to: string) => `${from} – ${to}`,
     after: (day: string) => `After ${day}`,
     before: (day: string) => `Before ${day}`,
-    pickEnd: (day: string) => `${day} – pick the last day`,
+    pickEnd: (day: string) => `${day} – tap the last day`,
+    startsOn: (day: string) => `← starts ${day}`,
+    endsOn: (day: string) => `ends ${day} →`,
+    noExpenses: 'No expenses',
+    showNone: 'No expenses on these days',
   },
 };

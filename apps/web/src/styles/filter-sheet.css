@@ -260,6 +260,15 @@
   color: var(--color-on-primary);
 }
 
+.filter-sheet__show:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.filter-sheet__count--none {
+  color: var(--color-error);
+}
+
 @media (min-width: 640px) {
   .filter-sheet-backdrop {
     align-items: center;

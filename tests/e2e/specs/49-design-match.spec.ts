@@ -83,6 +83,14 @@ async function threeItems(page: Page, extras = true): Promise<void> {
   await addReceiptExtra(page, 'Tip', '6.00');
 }
 
+/** Expenses with an empty search and the Date sheet open. */
+async function openDateSheet(page: Page) {
+  await tab(page, 'Expenses');
+  await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Date' });
+}
+
 const REACH: Record<string, Reach> = {
   'landing-returning': async (page) => {
     await page.goto('/');
@@ -230,11 +238,36 @@ const REACH: Record<string, Reach> = {
     await sheet.getByRole('checkbox', { name: /^Food/ }).click();
   },
   'expenses-date-picker': async (page) => {
-    await tab(page, 'Expenses');
-    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
-    await page.getByRole('button', { name: 'Date', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: 'Date' });
+    const sheet = await openDateSheet(page);
     await sheet.getByRole('button', { name: 'This week' }).click();
+  },
+  'expenses-date-picker-day': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'Day', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Today', exact: true }).click();
+  },
+  'expenses-date-picker-after': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'After', exact: true }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 3 / }).click();
+  },
+  'expenses-date-picker-half': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: /^\w{3} 3 / }).click();
+  },
+  'expenses-date-picker-months': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 28 / }).click();
+    await sheet.getByRole('button', { name: 'Next month' }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 3 / }).click();
+  },
+  'expenses-date-picker-none': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 22 / }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 26 / }).click();
   },
   'expenses-filter-paid-by': async (page) => {
     await tab(page, 'Expenses');
