@@ -1,0 +1,94 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { composeSheets, type Sheet } from './compose.js';
+import { fromRoot, loadReviewConfig } from './config.js';
+import { designReview, type Notes } from './run.js';
+
+const USAGE = `usage:
+  pnpm design:review [--screens a,b] [--themes light,dark] [--base <ref>] [--notes <file>]
+                     [--out <dir>] [--no-before] [--reuse-after]
+      Before (base) | After (this checkout) | Board sheets for the design screens.
+  pnpm design:review compose <sheet.json> [...]
+      Any sheet: rows of labelled pictures, outlines by pixel comparison or by hand.
+Settings: design/review.config.json. More: design/README.md.`;
+
+const OPTIONS = {
+  screens: { type: 'string' },
+  themes: { type: 'string' },
+  base: { type: 'string' },
+  notes: { type: 'string' },
+  out: { type: 'string' },
+  'no-before': { type: 'boolean', default: false },
+  'reuse-after': { type: 'boolean', default: false },
+  help: { type: 'boolean', default: false },
+} as const;
+
+/** A path typed on the command line: pnpm runs this in tools/ci, so read it from where pnpm started. */
+const typed = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
+
+/** A sheet file's own paths are relative to the file. */
+function readSheets(file: string): Sheet[] {
+  const read = JSON.parse(readFileSync(typed(file), 'utf8')) as Sheet | Sheet[];
+  const near = (path: string) => resolve(dirname(typed(file)), path);
+  return (Array.isArray(read) ? read : [read]).map((sheet) => ({
+    ...sheet,
+    out: near(sheet.out),
+    rows: sheet.rows.map((row) => ({
+      ...row,
+      panels: row.panels.map((panel) => ({
+        ...panel,
+        image: panel.image === undefined ? undefined : near(panel.image),
+      })),
+    })),
+  }));
+}
+
+const list = (value: string | undefined) =>
+  (value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter((v) => v !== '');
+
+async function main(): Promise<void> {
+  const { values, positionals } = parseArgs({
+    options: OPTIONS,
+    allowPositionals: true,
+    strict: true,
+  });
+  if (values.help) {
+    console.log(USAGE);
+    return;
+  }
+  const config = loadReviewConfig();
+  if (positionals[0] === 'compose') {
+    const sheets = positionals.slice(1).flatMap(readSheets);
+    if (sheets.length === 0) throw new Error(USAGE);
+    await composeSheets(sheets, config);
+    for (const sheet of sheets) console.log(sheet.out);
+    return;
+  }
+  if (positionals.length > 0) throw new Error(USAGE);
+  const themes = list(values.themes);
+  if (themes.some((t) => t !== 'light' && t !== 'dark')) throw new Error('--themes: light, dark');
+  await designReview(
+    {
+      base: values.base ?? config.base,
+      themes: themes.length > 0 ? (themes as ('light' | 'dark')[]) : config.themes,
+      screens: list(values.screens),
+      out: values.out === undefined ? fromRoot(config.outDir) : typed(values.out),
+      before: !values['no-before'],
+      after: !values['reuse-after'],
+      notes:
+        values.notes === undefined
+          ? {}
+          : (JSON.parse(readFileSync(typed(values.notes), 'utf8')) as Notes),
+    },
+    config,
+  );
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { chromiumLaunchOptions } from '@balance/tools-ci/chromium';
 
 /**
  * End-to-end suite. The harness (harness/global-setup.ts) builds the web app and starts the
@@ -29,5 +30,5 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   outputDir: 'test-results',
-  use: { trace: 'off' },
+  use: { trace: 'off', launchOptions: chromiumLaunchOptions() },
 });

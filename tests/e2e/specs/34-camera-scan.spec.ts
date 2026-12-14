@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { chromiumLaunchOptions } from '@balance/tools-ci/chromium';
 import { openTab, startFlat } from '../support/app.ts';
 import { expect, PHONE, test, type Device } from '../support/fixtures.ts';
 
@@ -190,6 +191,7 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
   await writeFile(feed, Buffer.concat(frames.map((top) => pictures.get(top) as Buffer)));
 
   const browser = await playwright.chromium.launch({
+    ...chromiumLaunchOptions(),
     args: [
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
@@ -297,6 +299,7 @@ test('a sweep down a long receipt, never still, gives covering pieces that read 
   await writeFile(feed, Buffer.concat(frames.map((top) => pictures.get(top) as Buffer)));
 
   const browser = await playwright.chromium.launch({
+    ...chromiumLaunchOptions(),
     args: [
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
