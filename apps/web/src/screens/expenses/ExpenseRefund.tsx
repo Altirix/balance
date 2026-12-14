@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Field } from '../../components/Field';
 import { useNavigate, useParams } from 'react-router-dom';
 import { isOpenReceipt, refundStatus } from '@balance/core';
 import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
@@ -212,56 +213,40 @@ interface TextFieldProps {
 }
 
 function DateField({ value, onChange, error }: TextFieldProps) {
-  const errorId = `${FIELD_IDS.date}-error`;
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={FIELD_IDS.date}>
-        {t.refunds.step.date}
-      </label>
-      <input
-        id={FIELD_IDS.date}
-        className="input"
-        type="date"
-        min={`${MIN_YEAR}-01-01`}
-        max={`${MAX_YEAR}-12-31`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-      />
-      {error ? (
-        <p id={errorId} className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Field id={FIELD_IDS.date} label={t.refunds.step.date} error={error}>
+      {(aria) => (
+        <input
+          id={FIELD_IDS.date}
+          className="input"
+          type="date"
+          min={`${MIN_YEAR}-01-01`}
+          max={`${MAX_YEAR}-12-31`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          {...aria}
+        />
+      )}
+    </Field>
   );
 }
 
 function NoteField({ value, onChange, error }: TextFieldProps) {
   const s = t.refunds.step;
-  const errorId = `${FIELD_IDS.note}-error`;
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={FIELD_IDS.note}>
-        {s.note}
-      </label>
-      <input
-        id={FIELD_IDS.note}
-        className="input"
-        value={value}
-        autoComplete="off"
-        placeholder={s.noteHint}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-      />
-      {error ? (
-        <p id={errorId} className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Field id={FIELD_IDS.note} label={s.note} error={error}>
+      {(aria) => (
+        <input
+          id={FIELD_IDS.note}
+          className="input"
+          value={value}
+          autoComplete="off"
+          placeholder={s.noteHint}
+          onChange={(e) => onChange(e.target.value)}
+          {...aria}
+        />
+      )}
+    </Field>
   );
 }
 

@@ -14,7 +14,7 @@ import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { addMember, memberStatus, restoreMember } from '../../features/roster';
 import { dateInZone } from '../../group/events';
 import { shareGroupLink } from '../../group/share';
-import { HintedField } from '../../components/HintedField';
+import { Field } from '../../components/Field';
 import { ChevronRightIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
@@ -207,20 +207,20 @@ function shareNotice(result: Awaited<ReturnType<typeof shareGroupLink>>): string
 function MemberFilter({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   const m = t.members;
   return (
-    <div className="field">
-      <label className="field__label" htmlFor="member-filter">
-        {m.filterLabel}
-      </label>
-      <input
-        id="member-filter"
-        className="input"
-        type="search"
-        value={query}
-        autoComplete="off"
-        placeholder={m.filterPlaceholder}
-        onChange={(e) => onQuery(e.target.value)}
-      />
-    </div>
+    <Field id="member-filter" label={m.filterLabel}>
+      {(aria) => (
+        <input
+          id="member-filter"
+          className="input"
+          type="search"
+          value={query}
+          autoComplete="off"
+          placeholder={m.filterPlaceholder}
+          onChange={(e) => onQuery(e.target.value)}
+          {...aria}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -334,12 +334,7 @@ function AddMemberForm({
     >
       <h2 id="add-member-title">{m.add.heading}</h2>
       <NewNameField name={name} error={nameError} lookAlike={check.lookAlike} onChange={setName} />
-      <HintedField
-        id="member-move-in"
-        label={m.add.moveIn}
-        hint={m.add.moveInHint}
-        error={dateError}
-      >
+      <Field id="member-move-in" label={m.add.moveIn} hint={m.add.moveInHint} error={dateError}>
         {(aria) => (
           <input
             id="member-move-in"
@@ -352,7 +347,7 @@ function AddMemberForm({
             {...aria}
           />
         )}
-      </HintedField>
+      </Field>
       {atLimit ? (
         <p role="alert" className="field__error">
           {m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}

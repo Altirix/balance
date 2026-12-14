@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { Field } from '../../components/Field';
 import { refundStatus, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
@@ -24,27 +25,20 @@ interface TextFieldProps {
 export function TitleField({ value, error, onChange }: TextFieldProps) {
   const id = FIELD_IDS.title;
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {f.description}
-      </label>
-      <input
-        id={id}
-        className="input"
-        value={value}
-        maxLength={MAX_TITLE_LENGTH}
-        autoComplete="off"
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        placeholder={f.descriptionHint}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      {error ? (
-        <p id={`${id}-error`} className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Field id={id} label={f.description} error={error}>
+      {(aria) => (
+        <input
+          id={id}
+          className="input"
+          value={value}
+          maxLength={MAX_TITLE_LENGTH}
+          autoComplete="off"
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={f.descriptionHint}
+          {...aria}
+        />
+      )}
+    </Field>
   );
 }
 

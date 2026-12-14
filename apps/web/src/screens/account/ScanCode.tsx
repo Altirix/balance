@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react';
+import { Field } from '../../components/Field';
 import { t } from '../../i18n';
 import { CameraScanner } from './CameraScanner';
 
@@ -25,27 +26,20 @@ export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
       <p className="field__hint">{s.hint}</p>
       <CameraScanner onFound={found} />
       <form className="stack" onSubmit={submit} noValidate>
-        <div className="field">
-          <label className="field__label" htmlFor="scan-link">
-            {s.paste}
-          </label>
-          <input
-            id="scan-link"
-            className="input"
-            value={text}
-            placeholder={s.pastePlaceholder}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => setText(e.target.value)}
-            aria-invalid={wrong ? true : undefined}
-            aria-describedby={wrong ? 'scan-link-error' : undefined}
-          />
-          {wrong ? (
-            <p id="scan-link-error" className="field__error">
-              {s.wrongLink}
-            </p>
-          ) : null}
-        </div>
+        <Field id="scan-link" label={s.paste} error={wrong ? s.wrongLink : null}>
+          {(aria) => (
+            <input
+              id="scan-link"
+              className="input"
+              value={text}
+              placeholder={s.pastePlaceholder}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setText(e.target.value)}
+              {...aria}
+            />
+          )}
+        </Field>
         <button type="submit" className="button">
           {s.use}
         </button>

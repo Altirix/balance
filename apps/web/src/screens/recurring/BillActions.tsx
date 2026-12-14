@@ -7,7 +7,7 @@ import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { HintedField } from '../../components/HintedField';
+import { Field } from '../../components/Field';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
@@ -100,7 +100,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           onSubmit={submitResume}
           noValidate
         >
-          <HintedField
+          <Field
             id={`resume-${bill.id}`}
             label={r.resume.date}
             hint={r.resume.hint}
@@ -118,7 +118,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
                 {...aria}
               />
             )}
-          </HintedField>
+          </Field>
           <div className="button-row">
             <button type="submit" className="button">
               {r.resume.confirm}

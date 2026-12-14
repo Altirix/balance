@@ -1,4 +1,5 @@
 import { MAX_PRESET_NAME_LENGTH } from '@balance/schema';
+import { Field } from '../../components/Field';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
 import {
   toggleIncluded,
@@ -53,28 +54,18 @@ interface NameFieldProps {
 export function NameField({ value, onChange, error }: NameFieldProps) {
   const f = t.presets.form;
   return (
-    <div className="field">
-      <label className="field__label" htmlFor="preset-name">
-        {f.name}
-      </label>
-      <input
-        id="preset-name"
-        className="input"
-        value={value}
-        autoComplete="off"
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={`preset-name-hint${error ? ' preset-name-error' : ''}`}
-      />
-      <p id="preset-name-hint" className="field__hint">
-        {f.nameHint}
-      </p>
-      {error ? (
-        <p id="preset-name-error" className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Field id="preset-name" label={f.name} hint={f.nameHint} error={error}>
+      {(aria) => (
+        <input
+          id="preset-name"
+          className="input"
+          value={value}
+          autoComplete="off"
+          onChange={(e) => onChange(e.target.value)}
+          {...aria}
+        />
+      )}
+    </Field>
   );
 }
 

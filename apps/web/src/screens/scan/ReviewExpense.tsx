@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Field } from '../../components/Field';
 import { MAX_TITLE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import type { CategoryHistory } from '@balance/core';
@@ -57,33 +58,23 @@ export function ExpenseSection({
       <h2 id="scan-expense-title" className="card__title">
         {r.sectionExpense}
       </h2>
-      <div className="field">
-        <label className="field__label" htmlFor={ids.title}>
-          {r.description}
-        </label>
-        <input
-          id={ids.title}
-          className="input"
-          value={state.title}
-          maxLength={MAX_TITLE_LENGTH}
-          autoComplete="off"
-          onChange={(e) => {
-            const title = e.target.value;
-            // A new description picks the category, until one is chosen by hand (D41).
-            onChange((s) => followDescription({ ...s, title }, categoryHistory));
-          }}
-          aria-invalid={titleError ? true : undefined}
-          aria-describedby={`${ids.title}-hint${titleError ? ` ${ids.title}-error` : ''}`}
-        />
-        <p id={`${ids.title}-hint`} className="field__hint">
-          {r.titleHint}
-        </p>
-        {titleError ? (
-          <p id={`${ids.title}-error`} className="field__error">
-            {titleError}
-          </p>
-        ) : null}
-      </div>
+      <Field id={ids.title} label={r.description} hint={r.titleHint} error={titleError}>
+        {(aria) => (
+          <input
+            id={ids.title}
+            className="input"
+            value={state.title}
+            maxLength={MAX_TITLE_LENGTH}
+            autoComplete="off"
+            onChange={(e) => {
+              const title = e.target.value;
+              // A new description picks the category, until one is chosen by hand (D41).
+              onChange((s) => followDescription({ ...s, title }, categoryHistory));
+            }}
+            {...aria}
+          />
+        )}
+      </Field>
       <div className="field">
         <label className="field__label" htmlFor={ids.date}>
           {r.date}
