@@ -1,3 +1,4 @@
+import { CodedError } from '../money/errors';
 /**
  * Error codes for roster functions (04 Algorithms section 6, D14, D15).
  * The spec gives no codes for the roster, so this unit names them. `LEAVE_BEFORE_JOIN` and
@@ -15,15 +16,15 @@ export type RosterErrorCode =
   | 'ALREADY_ACTIVE';
 
 /** Error thrown by roster functions. Read `code` for a stable machine-readable reason. */
-export class RosterError extends Error {
-  readonly code: RosterErrorCode;
-  /** The member the error is about, when there is one. */
-  readonly memberId: string | null;
+export class RosterError extends CodedError<RosterErrorCode> {
+  override name = 'RosterError';
 
-  constructor(code: RosterErrorCode, message: string, memberId: string | null = null) {
-    super(`${code}: ${message}`);
-    this.name = 'RosterError';
-    this.code = code;
-    this.memberId = memberId;
+  constructor(
+    code: RosterErrorCode,
+    message: string,
+    /** The member the error is about, when there is one. */
+    readonly memberId: string | null = null,
+  ) {
+    super(code, message);
   }
 }
