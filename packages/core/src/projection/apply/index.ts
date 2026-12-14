@@ -3,7 +3,6 @@ import { ProjectionError } from '../errors';
 import { findEntityType, getRecord } from '../records';
 import type { Draft } from '../draft';
 import type { AppliedEvent, ProjectionState } from '../state';
-import { applyAttachmentEvent } from './attachment';
 import {
   checkBatchCommit,
   CREATE_EVENT_TYPES,
@@ -13,15 +12,8 @@ import {
   rollbackBatch,
   stageBatchEvent,
 } from './batch';
-import { applyBudgetEvent } from './budget';
-import { applyCategoryEvent } from './category';
-import { applyExpenseEvent } from './expense';
-import { applyGroupEvent } from './group';
-import { applyMemberEvent } from './member';
-import { applyPresetEvent } from './preset';
-import { applyRecurringEvent } from './recurring';
+import { applyEntityEvent } from './entities';
 import { applyEntityRollback } from './rollback';
-import { applySettlementEvent } from './settlement';
 
 function checkGroup(state: ProjectionState, event: AppliedEvent): void {
   if (state.groupId !== null && event.group_id !== state.groupId) {
@@ -76,54 +68,14 @@ function checkEntity(state: ProjectionState, event: AppliedEvent): void {
 
 function dispatch(state: Draft, event: AppliedEvent): void {
   switch (event.type) {
-    case 'group.created':
-    case 'group.updated':
-      return applyGroupEvent(state, event);
-    case 'member.added':
-    case 'member.updated':
-    case 'member.period_changed':
-    case 'member.archived':
-    case 'member.restored':
-      return applyMemberEvent(state, event);
-    case 'expense.created':
-    case 'expense.updated':
-    case 'expense.rate_confirmed':
-    case 'expense.deleted':
-    case 'expense.restored':
-    case 'expense.items_assigned':
-      return applyExpenseEvent(state, event);
-    case 'settlement.created':
-    case 'settlement.updated':
-    case 'settlement.rate_confirmed':
-    case 'settlement.deleted':
-    case 'settlement.restored':
-      return applySettlementEvent(state, event);
-    case 'preset.created':
-    case 'preset.updated':
-    case 'preset.deleted':
-      return applyPresetEvent(state, event);
-    case 'recurring.created':
-    case 'recurring.updated':
-    case 'recurring.paused':
-    case 'recurring.resumed':
-    case 'recurring.deleted':
-      return applyRecurringEvent(state, event);
-    case 'category.created':
-    case 'category.updated':
-    case 'category.archived':
-      return applyCategoryEvent(state, event);
-    case 'attachment.added':
-    case 'attachment.removed':
-      return applyAttachmentEvent(state, event);
-    case 'budget.set':
-    case 'budget.cleared':
-      return applyBudgetEvent(state, event);
     case 'import.committed':
       return commitBatch(state, event, applyDirect);
     case 'entity.rolled_back':
       return applyEntityRollback(state, event);
     case 'batch.rolled_back':
       return rollbackBatch(state, event);
+    default:
+      return applyEntityEvent(state, event);
   }
 }
 
