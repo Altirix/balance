@@ -1,5 +1,5 @@
 import { ExpenseCreatedPayload, type ExpenseId } from '@balance/schema';
-import { convertExpenseLines } from '../fx/lines';
+import { convertExpenseLines } from '../fx';
 import { allocate } from '../money/allocate';
 import { CodedError } from '../money/errors';
 import type { ProjectionState } from '../projection/state';

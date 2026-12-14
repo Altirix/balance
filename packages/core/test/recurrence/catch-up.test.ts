@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
-import { dueOccurrences, dueOccurrencesOn, RecurrenceError } from '../../src/recurrence/index';
-import { localDate } from '../../src/recurrence/calendar';
+import { dueOccurrences, dueOccurrencesOn, RecurrenceError } from '../../src/recurrence';
+import { localDate } from '../../src/recurrence';
 import { rule, runs } from './helpers';
 
 function at(iso: string): Date {

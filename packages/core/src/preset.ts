@@ -1,14 +1,109 @@
-import { BASIS_POINTS_TOTAL } from '@balance/schema';
-import type { MemberId, PresetCreatedPayload, PresetSplit, Split } from '@balance/schema';
-import { allocate, compareMemberIds } from '../money/allocate';
-import { assertCurrencyCode } from '../money/currency';
-import { MoneyError } from '../money/errors';
-import { computeShares } from '../split/compute';
-import { SplitError } from '../split/errors';
-import type { ShareLine } from '../split/types';
-import { exactSum } from '../split/validate';
-import type { PresetIssue, PresetWarning } from './errors';
-import { validatePresetSplit } from './validate';
+import { MoneyError, type MoneyErrorCode } from './money/errors';
+import { SplitError, type SplitErrorCode } from './split/errors';
+import {
+  BASIS_POINTS_TOTAL,
+  type MemberId,
+  type PresetCreatedPayload,
+  type PresetSplit,
+  PresetStatePayload,
+  type Split,
+} from '@balance/schema';
+import { computeShares } from './split/compute';
+import { allocate, compareMemberIds } from './money/allocate';
+import { assertCurrencyCode } from './money/currency';
+import type { ShareLine } from './split/types';
+import { exactSum } from './split/validate';
+
+/**
+ * Amount in minor units that `validatePreset()` runs through `computeShares()`.
+ * Percent and weight rules do not depend on the amount, so any non-zero value proves the preset.
+ */
+export const PRESET_PROBE_TOTAL = 100;
+
+/**
+ * Error codes for presets. Split and money codes pass through from the shared validators.
+ * `PRESET_NAME_INVALID`, `PRESET_METHOD_UNSUPPORTED` and `NO_ACTIVE_MEMBERS` are new here
+ * (04 Algorithms section 6.3 allows percent and weight presets only; section 6.2 fallback).
+ */
+export type PresetErrorCode =
+  | SplitErrorCode
+  | Extract<MoneyErrorCode, 'CURRENCY_UNKNOWN'>
+  | 'PRESET_NAME_INVALID'
+  | 'PRESET_METHOD_UNSUPPORTED'
+  | 'NO_ACTIVE_MEMBERS';
+
+/** One reason a preset or an application of it is invalid. Returned as a value, never thrown. */
+export interface PresetIssue {
+  readonly code: PresetErrorCode;
+  readonly message: string;
+  /** The member the issue is about, when there is one. */
+  readonly memberId: string | null;
+}
+
+/** Codes of warnings the UI shows after a preset is applied. */
+export type PresetWarningCode = 'MEMBER_DROPPED' | 'PERCENT_RESCALED' | 'FALLBACK_EQUAL';
+
+/** A non-blocking note about an applied preset. The preset itself never changes (section 6.3). */
+export interface PresetWarning {
+  readonly code: PresetWarningCode;
+  readonly message: string;
+  /** Set for `MEMBER_DROPPED`. */
+  readonly memberId: string | null;
+}
+
+/** Group facts for preset validation. Without `memberIds`, only the preset's own rows are checked. */
+export interface PresetValidationContext {
+  /** IDs of the members of the group. A preset may name inactive members, never unknown ones. */
+  readonly memberIds?: ReadonlySet<string> | readonly string[];
+}
+
+/**
+ * Checks a preset at create or edit time and returns every problem found (empty when valid).
+ * The name uses the schema rule. The split goes through `computeShares()` with a probe amount,
+ * so duplicates, ranges, sums and unknown members use the same validators as an expense.
+ * Exact, equal and item splits are rejected: only percent and weight fit other totals.
+ */
+export function validatePreset(
+  preset: PresetCreatedPayload,
+  context: PresetValidationContext = {},
+): PresetIssue[] {
+  const issues: PresetIssue[] = [];
+  if (!PresetStatePayload.shape.name.safeParse(preset.name).success) {
+    issues.push({
+      code: 'PRESET_NAME_INVALID',
+      message: 'preset name is not valid',
+      memberId: null,
+    });
+  }
+  issues.push(...validatePresetSplit(preset.split, context));
+  return issues;
+}
+
+/** Split part of `validatePreset()`, also run by `applyPreset()` before it changes anything. */
+function validatePresetSplit(
+  split: PresetCreatedPayload['split'],
+  context: PresetValidationContext = {},
+): PresetIssue[] {
+  const issues: PresetIssue[] = [];
+  const method: unknown = (split as { method?: unknown }).method;
+  if (method !== 'percent' && method !== 'weight') {
+    issues.push({
+      code: 'PRESET_METHOD_UNSUPPORTED',
+      message: `a preset cannot use the ${String(method)} method`,
+      memberId: null,
+    });
+    return issues;
+  }
+  const rows = split.inputs.participants;
+  const known = new Set<string>(context.memberIds ?? rows.map((r) => r.member_id));
+  try {
+    computeShares(PRESET_PROBE_TOTAL, split, { memberIds: known });
+  } catch (error) {
+    if (!(error instanceof SplitError)) throw error;
+    issues.push({ code: error.code, message: error.message, memberId: error.memberId });
+  }
+  return issues;
+}
 
 /** Result of `applyPreset()`: the form input and shares, or one issue. Expected failures never throw. */
 export type ApplyPresetResult =

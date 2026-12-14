@@ -1,4 +1,4 @@
-import { rateDateInWindow } from '../../fx/lock';
+import { rateDateInWindow } from '../../fx';
 import { REPLACEABLE_RATE_SOURCE } from '../constants';
 import { throwIfViolations } from '../errors';
 import type { AppliedEvent, RecordMeta } from '../state';

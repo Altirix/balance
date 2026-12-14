@@ -1,6 +1,6 @@
 import type { ClientEvent } from '@balance/schema';
-import { SAME_CURRENCY_RATE } from '../fx/limits';
-import { normalizeRate } from '../fx/rate';
+import { SAME_CURRENCY_RATE } from '../fx';
+import { normalizeRate } from '../fx';
 import { splitwiseCategoryEntityId } from './categories';
 import {
   belowOneMinorUnit,

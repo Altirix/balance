@@ -9,7 +9,7 @@ import {
   occurrencePeriod,
   RecurrenceError,
   type RecurrenceRule,
-} from '../../src/recurrence/index';
+} from '../../src/recurrence';
 import { rule, runs } from './helpers';
 
 function expectCode(fn: () => unknown, code: string): void {

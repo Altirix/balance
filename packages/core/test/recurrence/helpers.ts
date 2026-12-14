@@ -1,5 +1,5 @@
 import type { Frequency } from '@balance/schema';
-import { nextOccurrences, type RecurrenceRule } from '../../src/recurrence/index';
+import { nextOccurrences, type RecurrenceRule } from '../../src/recurrence';
 
 /** Builds a rule with no end. `patch` overrides any field. */
 export function rule(

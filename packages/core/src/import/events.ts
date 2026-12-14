@@ -1,7 +1,7 @@
 import { ClientEvent, type ExpenseCreatedPayload } from '@balance/schema';
-import { convertMinor } from '../fx/convert';
-import { convertExpenseLines } from '../fx/lines';
-import { SAME_CURRENCY_RATE } from '../fx/limits';
+import { convertMinor } from '../fx';
+import { convertExpenseLines } from '../fx';
+import { SAME_CURRENCY_RATE } from '../fx';
 import { compareMemberIds } from '../money/allocate';
 import { validateExpenseInvariants, validateSettlementRate } from '../projection/invariants';
 import { chooseSplit, type MemberLine } from './common';

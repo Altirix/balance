@@ -3,11 +3,11 @@ import type {
   MemberId,
   SettlementRateConfirmedPayload,
 } from '@balance/schema';
-import { convertMinor } from '../fx/convert';
-import { FxError } from '../fx/errors';
-import { convertExpenseLines } from '../fx/lines';
-import { lockRate, rateIsFinal, type RateTable } from '../fx/lock';
-import { ratesEqual } from '../fx/rate';
+import { convertMinor } from '../fx';
+import { FxError } from '../fx';
+import { convertExpenseLines } from '../fx';
+import { lockRate, rateIsFinal, type RateTable } from '../fx';
+import { ratesEqual } from '../fx';
 import { MoneyError } from '../money/errors';
 import { REPLACEABLE_RATE_SOURCE } from './constants';
 import type { ExpenseRecord, ProjectionState, RecordMap, SettlementRecord } from './state';
