@@ -433,24 +433,3 @@ function nextFrame(
   // one, so the bottom rows are not lost.
   return beyond.length > 0 ? beyond[0]! : pickSharp(ahead.slice(-1), true, config);
 }
-
-/** What the diagnostics show of a sweep. */
-export interface SweepNumbers {
-  readonly looks: number;
-  readonly kept: number;
-  readonly dropped: number;
-  readonly travel: number;
-  readonly sharpMin: number | null;
-  readonly sharpMax: number | null;
-}
-
-export function sweepNumbers(state: SweepState): SweepNumbers {
-  return {
-    looks: state.looks,
-    kept: state.kept.length,
-    dropped: state.dropped,
-    travel: state.reach,
-    sharpMin: state.sharpMin,
-    sharpMax: state.sharpMax,
-  };
-}

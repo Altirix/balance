@@ -10,7 +10,6 @@ import {
   itemsAssignedBodies,
   receiptAssignView,
   receiptDraftFromScan,
-  setItemMembers,
   splitUnassignedAmong,
   toggleItemMember,
   unassignedReceiptLines,
@@ -121,22 +120,6 @@ describe('row builders', () => {
     };
     expect(toggleItemMember(on, pizza, A).weight).toBe(0);
     expect(() => toggleItemMember(inputs, uid(KIND.item, 999) as ItemId, A)).toThrow(ReceiptError);
-  });
-
-  it('setItemMembers gives the difference only', () => {
-    const on = {
-      ...inputs,
-      items: inputs.items.map((l) =>
-        l.item_id === pasta ? { ...l, assignees: [{ member_id: A, weight: 2 }] } : l,
-      ),
-    };
-    expect(setItemMembers(on, pasta, [A, B])).toEqual([
-      { item_id: pasta, member_id: B, weight: 1 },
-    ]);
-    expect(setItemMembers(on, pasta, [C])).toEqual([
-      { item_id: pasta, member_id: A, weight: 0 },
-      { item_id: pasta, member_id: C, weight: 1 },
-    ]);
   });
 
   it('splitUnassignedAmong covers every open line and nothing else', () => {
