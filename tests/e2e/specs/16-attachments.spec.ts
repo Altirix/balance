@@ -40,7 +40,7 @@ async function startExpense(page: Page, title: string, amount: string): Promise<
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
   await page.getByLabel('Amount', { exact: true }).fill(amount);
   await page.getByLabel('Description').fill(title);
 }

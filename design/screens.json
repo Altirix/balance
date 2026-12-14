@@ -222,8 +222,7 @@
         {
           "role": "heading",
           "level": 1,
-          "name": "New expense",
-          "drift": "The board titles the sheet 'New expense'; the app says 'Add expense'."
+          "name": "New expense"
         },
         {
           "role": "radio",

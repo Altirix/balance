@@ -28,7 +28,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await openTab(page, 'Expenses');
     await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
     await expectAccessible(page, 'Add expense');
     await leaveSheet(page);
 

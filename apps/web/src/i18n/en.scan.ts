@@ -8,6 +8,8 @@ export const scan = {
   pdf,
   entry: {
     button: 'Scan receipt',
+    /** The pill in the New expense header (board AddExpense). */
+    pill: 'Scan',
     hint: 'Take a photo and we read the items for you.',
   },
   capture: {

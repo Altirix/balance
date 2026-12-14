@@ -45,6 +45,11 @@ interface MoneyFieldProps {
   id?: string;
   /** Large number style for the main amount. */
   large?: boolean;
+  /** The big centred amount of New expense (board AddExpense): label as an eyebrow, no box. */
+  hero?: boolean;
+  /** Text before the number, such as the currency symbol. */
+  prefix?: string;
+  placeholder?: string;
   /** Hide the visible label. The label stays for screen readers. */
   hideLabel?: boolean;
   disabled?: boolean;
@@ -66,14 +71,20 @@ export function MoneyField(props: MoneyFieldProps) {
     [props.hint ? hintId : null, props.error ? errorId : null].filter(Boolean).join(' ') ||
     undefined;
   return (
-    <div className="field">
+    <div className={props.hero ? 'field money-hero' : 'field'}>
       <label className={props.hideLabel ? 'sr-only' : 'field__label'} htmlFor={id}>
         {props.label}
       </label>
       <div className="money-field">
+        {props.prefix ? (
+          <span className="money-field__prefix" aria-hidden="true">
+            {props.prefix}
+          </span>
+        ) : null}
         <input
           id={id}
           className={`input money-field__input${props.large ? ' money-field__input--large' : ''}`}
+          placeholder={props.placeholder}
           type="text"
           inputMode="decimal"
           autoComplete="off"

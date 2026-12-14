@@ -13,6 +13,8 @@ import {
   useCategoryHistory,
 } from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { ScanIcon } from '../../components/icons';
+import { currencySymbol } from '../../features/currency/format';
 import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last';
 import { rateBlocks } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
@@ -385,28 +387,22 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
-        <div className="amount-row">
-          <div className="amount-row__amount">
-            <MoneyField
-              id={FIELD_IDS.amount}
-              large
-              label={f.amount}
-              unit=""
-              hint={f.amountHint}
-              hintWhen="focus"
-              value={draft.amount}
-              onChange={(amount) => patch({ amount })}
-              error={errors.amount}
-            />
-          </div>
-          <div className="amount-row__currency">
-            <CurrencyPicker
-              id={FIELD_IDS.currency}
-              label={f.currency}
-              value={currency}
-              onChange={changeCurrency}
-            />
-          </div>
+        {/* The amount leads, big and centred, with the currency as a pill under it (board AddExpense). */}
+        <div className="amount-hero">
+          <MoneyField
+            id={FIELD_IDS.amount}
+            hero
+            label={f.amount}
+            unit=""
+            prefix={currencySymbol(currency)}
+            placeholder="0.00"
+            hint={f.amountHint}
+            hintWhen="focus"
+            value={draft.amount}
+            onChange={(amount) => patch({ amount })}
+            error={errors.amount}
+          />
+          <CurrencyPicker id={FIELD_IDS.currency} pill value={currency} onChange={changeCurrency} />
         </div>
 
         <RateSection
@@ -554,13 +550,15 @@ function ScanEntry({
   return (
     <>
       <Link
-        className="button button--secondary page-header__button"
+        className="page-header__pill"
         to={SCAN_ROUTE}
         state={originState(location)}
+        aria-label={t.scan.entry.button}
         aria-describedby="scan-entry-hint"
         onClick={onPark}
       >
-        {t.scan.entry.button}
+        <ScanIcon className="icon" />
+        {t.scan.entry.pill}
       </Link>
       <span id="scan-entry-hint" className="sr-only">
         {t.scan.entry.hint}

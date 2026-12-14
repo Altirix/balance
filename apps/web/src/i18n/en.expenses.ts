@@ -132,7 +132,7 @@ export const expenses = {
         : `${n} changes waiting, they send when you are online`,
   },
   form: {
-    titleAdd: 'Add expense',
+    titleAdd: 'New expense',
     titleEdit: 'Edit expense',
     amount: 'Amount',
     amountHint: 'Numbers only. Use a dot or a comma for decimals.',

@@ -167,7 +167,7 @@ function CategoryDetail({
           own ? (
             <Link
               to={categoryEditPath(id)}
-              className="cat-page__new"
+              className="page-header__pill"
               aria-label={p.editLabel(name)}
             >
               <PencilIcon className="icon" />

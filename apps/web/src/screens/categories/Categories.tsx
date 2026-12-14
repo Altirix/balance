@@ -59,12 +59,12 @@ export function Categories() {
         backTo="/more"
         action={
           full ? (
-            <span className="cat-page__new" aria-disabled="true" data-disabled="true">
+            <span className="page-header__pill" aria-disabled="true" data-disabled="true">
               <PlusIcon className="icon" />
               {p.newCategory}
             </span>
           ) : (
-            <Link to={NEW_CATEGORY_PATH} className="cat-page__new" aria-label={p.newLabel}>
+            <Link to={NEW_CATEGORY_PATH} className="page-header__pill" aria-label={p.newLabel}>
               <PlusIcon className="icon" />
               {p.newCategory}
             </Link>

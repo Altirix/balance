@@ -1027,3 +1027,31 @@ details[open] > summary::after {
   background: var(--color-avatar-3-bg);
   color: var(--color-avatar-3-text);
 }
+
+/* A pill at the end of the header (boards AddExpense "Scan", Categories "+ New",
+   CategoryDetailYours "Edit"): panel colours, an icon and a short word. */
+.page-header__pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--size-touch);
+  padding: 0 14px;
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: 22px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page-header__pill .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.page-header__pill[data-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

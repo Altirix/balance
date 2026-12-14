@@ -43,7 +43,7 @@ async function openAddExpense(page: Page): Promise<void> {
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 }
 
 test('with the server scan off the scan button still shows, with no error and no choice', async ({
@@ -73,14 +73,14 @@ test('Back from Scan receipt and then from Add expense lands on the expenses lis
   await a.page.getByRole('link', { name: 'Scan receipt' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
   await a.page.getByRole('link', { name: 'Back to add expense' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
   // Back popped to the same form: what was typed is still there.
   await expect(a.page.getByLabel('Description')).toHaveValue('Taxi');
   await a.page.getByRole('link', { name: 'Back', exact: true }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   // The browser Back from the list leaves the expenses (no Add, Scan, Add, Scan in between).
   await a.page.goBack();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeHidden();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'New expense' })).toBeHidden();
 });
 
 test('a scan, a fixed total, and two phones that assign items at the same time', async ({

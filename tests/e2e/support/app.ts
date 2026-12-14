@@ -185,7 +185,7 @@ async function clickAddExpense(page: Page): Promise<void> {
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 }
 
 /** Opens Add expense, fills the form, saves, and waits for the Expenses list. */
