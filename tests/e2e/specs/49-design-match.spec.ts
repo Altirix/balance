@@ -16,7 +16,6 @@ import {
   openTab,
   startFlat,
   pickCurrency,
-  categorySheetOpener,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -103,60 +102,11 @@ async function newExpense(page: Page, amount?: string, description?: string): Pr
   if (description !== undefined) await page.getByLabel('Description').fill(description);
 }
 
-/**
- * Types one item on the Items tab in its sheet (board ScanItemsSheet). An empty price leaves the
- * sheet open with only the name typed.
- */
+/** Types one item on the Items tab; an empty price leaves the price field alone. */
 async function typeItem(page: Page, name: string, price: string): Promise<void> {
   await page.getByRole('button', { name: 'Add item' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Item' });
-  await sheet.getByLabel('Item name').fill(name);
-  if (price === '') return;
-  await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
-  await sheet.getByRole('button', { name: 'Done' }).click();
-}
-
-/**
- * The Scanned receipt of the boards (ScanItemsList), typed by hand: Latte, Croissant ×3, Club
- * Sandwich and a tax of 2.07.
- */
-async function scannedByHand(page: Page): Promise<void> {
-  await newExpense(page);
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Item' });
-  for (const [i, [name, price, quantity]] of (
-    [
-      ['Latte', '3.50', 1],
-      ['Croissant', '8.25', 3],
-      ['Club Sandwich', '8.95', 1],
-    ] as const
-  ).entries()) {
-    if (i > 0) await page.getByRole('button', { name: 'Add item' }).click();
-    await sheet.getByLabel('Item name').fill(name);
-    for (let n = 1; n < quantity; n += 1) {
-      await sheet.getByRole('button', { name: 'One more' }).click();
-    }
-    await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
-    await sheet.getByRole('button', { name: 'Done' }).click();
-  }
-  await addReceiptExtra(page, 'Tax', '2.07');
-}
-
-/** "Use these items" from the boards' Scanned receipt, with its description (ScanItemsForm). */
-async function scannedForm(page: Page): Promise<void> {
-  await reopenScan(page);
-  await page.getByRole('button', { name: 'Use these items' }).click();
-  await page.getByLabel('Description').fill('Corner Cafe');
-}
-
-/** Back into the scan: its draft is kept, so it opens where it was left. */
-async function reopenScan(page: Page): Promise<void> {
-  await newExpense(page);
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: /^(Scanned receipt|New expense)$/ }),
-  ).toBeVisible();
+  await page.getByLabel('Item name').fill(name);
+  if (price !== '') await page.getByRole('textbox', { name: 'Price' }).fill(price);
 }
 
 /** Expenses with this text in the search box. */
@@ -252,19 +202,6 @@ const REACH: Record<string, Reach> = {
     }
     await typeItem(page, 'Sardinhas', '');
   },
-  'scan-scanned': scannedByHand,
-  'scan-scanned-clear': async (page) => {
-    await reopenScan(page);
-    await page.getByRole('button', { name: 'Clear all' }).click();
-  },
-  'scan-form': scannedForm,
-  'scan-form-kept': async (page) => {
-    await reopenScan(page);
-    const use = page.getByRole('button', { name: 'Use these items' });
-    if (await use.isVisible()) await use.click();
-    await page.reload();
-    await expect(page.getByLabel('Description')).toHaveValue('Corner Cafe');
-  },
   'add-expense-items-edit': async (page) => {
     await threeItems(page);
     await page.getByRole('button', { name: 'Change Vinho verde' }).click();
@@ -300,7 +237,7 @@ const REACH: Record<string, Reach> = {
   },
   'add-expense-category': async (page) => {
     await newExpense(page);
-    await categorySheetOpener(page).click();
+    await page.getByRole('button', { name: 'More categories' }).click();
   },
   'settle-up': async (page) => {
     await openSettleUp(page);
@@ -855,7 +792,6 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
       if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
-      if (undo !== undefined) await undo();
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
     });
   }
@@ -873,16 +809,5 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
         await sideBySide(browser, device.page, screen);
       });
     }
-  }
-
-  const accountDevice: Device = await newDevice('E');
-  for (const [id, reach] of Object.entries(ACCOUNT_FLOW)) {
-    const screen = checked.find((s) => s.id === id);
-    if (screen === undefined) continue;
-    await test.step(id, async () => {
-      await reach(accountDevice.page);
-      await checkScreen(accountDevice.page, screen);
-      await sideBySide(browser, accountDevice.page, screen);
-    });
   }
 });
