@@ -26,6 +26,11 @@
   height: 44px;
 }
 
+.cat-tile[data-size='hero'] {
+  width: 48px;
+  height: 48px;
+}
+
 .cat-tile[data-size='detail'] {
   width: 56px;
   height: 56px;

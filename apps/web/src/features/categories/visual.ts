@@ -79,7 +79,7 @@ export const PICKER_ICONS: readonly LineIconKey[] = [
 /** The icon for a category when none is stored. */
 export const FALLBACK_ICON: LineIconKey = 'tag';
 
-export function isLineIcon(value: string): value is LineIconKey {
+function isLineIcon(value: string): value is LineIconKey {
   return Object.hasOwn(LINE_ICONS, value);
 }
 

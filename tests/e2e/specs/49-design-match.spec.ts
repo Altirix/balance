@@ -28,7 +28,15 @@ import { expect, test, type Device } from '../support/fixtures.ts';
 type Reach = (page: Page) => Promise<void>;
 
 /** Opens a tab, first coming back into the group from a page outside it (the start page). */
+/** More, then Categories, from wherever the last state left the page. */
+async function openCategories(page: Page): Promise<void> {
+  await tab(page, 'More');
+  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
+}
+
 async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<void> {
+  // A sheet that an earlier state opened closes first.
+  if ((await page.getByRole('dialog').count()) > 0) await page.keyboard.press('Escape');
   if ((await page.getByRole('navigation', { name: 'Group' }).count()) === 0)
     await page.goto('/group');
   await openTab(page, name);
@@ -145,6 +153,22 @@ const REACH: Record<string, Reach> = {
   },
   more: async (page) => {
     await tab(page, 'More');
+  },
+  categories: async (page) => {
+    await openCategories(page);
+  },
+  'category-detail': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: /^Transport/ }).click();
+  },
+  'category-budget': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: /^Transport/ }).click();
+    await page.getByRole('button', { name: /^Monthly budget/ }).click();
+  },
+  'categories-group-budget': async (page) => {
+    await openCategories(page);
+    await page.getByRole('button', { name: /^Whole group/ }).click();
   },
 };
 

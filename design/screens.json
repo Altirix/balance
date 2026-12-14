@@ -969,7 +969,102 @@
       "boards": {
         "light": "Categories",
         "dark": "CategoriesDark"
-      }
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "New category"
+        },
+        {
+          "role": "heading",
+          "name": "Group budget"
+        },
+        {
+          "role": "button",
+          "name": "/^Whole group/"
+        },
+        {
+          "role": "heading",
+          "name": "Built in"
+        },
+        {
+          "role": "link",
+          "name": "/^Transport/"
+        }
+      ]
+    },
+    {
+      "id": "category-detail",
+      "route": "/more/categories/:categoryId",
+      "state": "a built-in category",
+      "boards": {
+        "light": "CategoryDetail",
+        "dark": "CategoryDetailDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Budget"
+        },
+        {
+          "role": "button",
+          "name": "/^Monthly budget/"
+        },
+        {
+          "role": "heading",
+          "name": "Sub-categories"
+        },
+        {
+          "role": "link",
+          "name": "Add a sub-category to Transport"
+        }
+      ]
+    },
+    {
+      "id": "category-budget",
+      "route": "/more/categories/:categoryId",
+      "state": "the Monthly budget sheet",
+      "boards": {
+        "light": "CategoryBudget",
+        "dark": "CategoryBudgetDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Transport budget"
+        },
+        {
+          "role": "textbox",
+          "name": "Amount"
+        },
+        {
+          "role": "button",
+          "name": "Save budget"
+        }
+      ]
+    },
+    {
+      "id": "categories-group-budget",
+      "route": "/more/categories",
+      "state": "the Group budget sheet",
+      "boards": {
+        "light": "CategoriesGroupBudget",
+        "dark": "CategoriesGroupBudgetDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Group budget"
+        },
+        {
+          "role": "textbox",
+          "name": "Amount"
+        },
+        {
+          "role": "button",
+          "name": "Save budget"
+        }
+      ]
     },
     {
       "id": "recurring",

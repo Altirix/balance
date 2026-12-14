@@ -47,17 +47,15 @@ test('a custom sub-category rolls up into its parent in Summaries', async ({
 
   // Ana adds "Council bins" under the default Utilities category.
   await openCategories(a.page);
-  await a.page.getByRole('button', { name: 'Add a sub-category to Utilities' }).click();
+  await a.page.getByRole('link', { name: /^Utilities/ }).click();
+  await a.page.getByRole('link', { name: 'Add a sub-category to Utilities' }).click();
   await expect(a.page.getByLabel('Parent category')).toHaveValue(/./);
   await a.page.getByLabel('Name', { exact: true }).fill('Council bins');
   await a.page.getByRole('radio', { name: 'house' }).click();
   await a.page.getByRole('button', { name: 'Save category' }).click();
   await expect(a.page.getByText('The category Council bins was added.')).toBeVisible();
-  await expect(
-    a.page
-      .getByRole('list', { name: 'Default categories' })
-      .getByRole('button', { name: 'Edit Council bins' }),
-  ).toBeVisible();
+  await a.page.getByRole('link', { name: /^Utilities/ }).click();
+  await expect(a.page.getByRole('link', { name: /^Council bins/ })).toBeVisible();
 
   // Three expenses: one in the new sub-category, one in a default one, one under Utilities itself.
   // The first is found by a search: the sub-category shows under its parent.

@@ -57,14 +57,12 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await expect(pill(b.page)).toContainText('Offline');
 
   await openCategories(b.page);
-  await b.page.getByRole('button', { name: 'Add category' }).click();
+  await b.page.getByRole('link', { name: 'New category' }).click();
   await b.page.getByLabel('Name', { exact: true }).fill('Pets');
   await b.page.getByRole('radio', { name: 'paw print' }).click();
   await b.page.getByRole('button', { name: 'Save category' }).click();
   await expect(b.page.getByText('The category Pets was added.')).toBeVisible();
-  await expect(b.page.getByRole('list', { name: 'Custom categories of this group' })).toContainText(
-    'Pets',
-  );
+  await expect(b.page.getByRole('list', { name: 'Your categories' })).toContainText('Pets');
 
   await openTab(b.page, 'Expenses');
   await b.page
@@ -114,7 +112,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
 
   // Ana archives Pets. Vet keeps it; the expense form no longer offers it.
   await openCategories(a.page);
-  await a.page.getByRole('button', { name: 'Edit Pets' }).click();
+  await a.page.getByRole('link', { name: /^Pets/ }).click();
   await a.page.getByRole('button', { name: 'Archive Pets' }).click();
   await a.page.getByRole('button', { name: 'Archive category' }).click();
   await expect(a.page.getByText('The category Pets was archived.')).toBeVisible();

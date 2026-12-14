@@ -83,24 +83,25 @@ describe('categories screen', () => {
   it('adds, renames, and archives a custom category; the expense form follows', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     const router = renderAt('/more/categories');
-    expect(await screen.findByText(c.customEmpty)).toBeInTheDocument();
+    expect(await screen.findByText(c.pages.noOwn)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: c.add }));
-    await userEvent.type(screen.getByLabelText(c.name), 'Food');
+    await userEvent.click(screen.getByRole('link', { name: c.pages.newLabel }));
+    await userEvent.type(await screen.findByLabelText(c.name), 'Food');
     expect(screen.getByText(c.errorDuplicate)).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText(c.name));
-    await userEvent.type(screen.getByLabelText(c.name), 'Pets');
+    await userEvent.type(await screen.findByLabelText(c.name), 'Pets');
     await userEvent.click(screen.getByRole('button', { name: c.save }));
     expect(await screen.findByText(c.added('Pets'))).toBeInTheDocument();
     // The notice comes when the event is stored; the list follows the group state, which is read
     // again from IndexedDB a moment later (useLiveQuery). So the list is waited for, not read at once.
-    const list = await screen.findByRole('list', { name: c.customList });
+    const list = await screen.findByRole('list', { name: c.pages.yourCategories });
     // Line art only (gap 96): no icon picked shows the tag.
     expect(await within(list).findByText('Pets')).toBeInTheDocument();
     expect(within(list).queryByText(DEFAULT_CUSTOM_ICON)).toBeNull();
 
-    await userEvent.click(await screen.findByRole('button', { name: c.edit('Pets') }));
-    await userEvent.clear(screen.getByLabelText(c.name));
+    expect(within(list).getByText('yours · no budget')).toBeInTheDocument();
+    await userEvent.click(within(list).getByRole('link', { name: /^Pets/ }));
+    await userEvent.clear(await screen.findByLabelText(c.name));
     await userEvent.type(screen.getByLabelText(c.name), 'Animals');
     // The icon grid (board CategoryIcons): one radio per line icon.
     const icons = screen.getByRole('radiogroup', { name: c.icon });
@@ -114,7 +115,7 @@ describe('categories screen', () => {
     expect(await screen.findByRole('option', { name: 'Animals' })).toBeInTheDocument();
 
     await router.navigate('/more/categories');
-    await userEvent.click(await screen.findByRole('button', { name: c.edit('Animals') }));
+    await userEvent.click(await screen.findByRole('link', { name: /^Animals/ }));
     await userEvent.click(await screen.findByRole('button', { name: c.archive('Animals') }));
     await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
     expect(await screen.findByText(c.archived('Animals'))).toBeInTheDocument();
