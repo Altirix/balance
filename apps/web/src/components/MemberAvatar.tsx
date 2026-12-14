@@ -1,5 +1,5 @@
 /** How many avatar tones the tokens define (`--color-avatar-N-bg`, `--color-avatar-N-text`). */
-export const AVATAR_TONES = 4;
+const AVATAR_TONES = 4;
 
 interface MemberAvatarProps {
   name: string;

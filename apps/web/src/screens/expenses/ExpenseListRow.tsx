@@ -19,7 +19,7 @@ function shown(amount: number, currency: string, options?: { withCode?: boolean 
 }
 
 /** "Marta paid", "Marta +1 paid"; for a refund, "To Ines". */
-export function rowPaid(row: ExpenseRow): string {
+function rowPaid(row: ExpenseRow): string {
   const s = t.expenses.list;
   const first = row.payerNames[0] ?? '';
   const others = Math.max(0, row.payerNames.length - 1);
@@ -36,11 +36,11 @@ function rowPart(row: ExpenseRow): string {
 }
 
 /** The row's second line (board ExpensesRowStates). */
-export function rowMeta(row: ExpenseRow): string {
+function rowMeta(row: ExpenseRow): string {
   return `${rowPaid(row)} · ${rowPart(row)}`;
 }
 
-export function rowTitle(row: ExpenseRow): string {
+function rowTitle(row: ExpenseRow): string {
   return row.refund ? t.expenses.list.rowRefundTitle(row.title) : row.title;
 }
 
