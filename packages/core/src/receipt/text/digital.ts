@@ -14,9 +14,9 @@ import { scaleGrey, type GreyImage } from './image';
  */
 
 /** Share of sampled pixels that must be white (or fully transparent). */
-export const DIGITAL_WHITE_SHARE = 0.45;
+const DIGITAL_WHITE_SHARE = 0.45;
 /** Most share of sampled pixels that may be nearly white. */
-export const DIGITAL_NEAR_WHITE_SHARE = 0.03;
+const DIGITAL_NEAR_WHITE_SHARE = 0.03;
 /** Fewest pixels sampled for the test; a smaller picture is not judged digital. */
 const DIGITAL_MIN_SAMPLES = 2_000;
 /** Most pixels sampled (on a grid), so the test stays cheap on a tall screenshot. */

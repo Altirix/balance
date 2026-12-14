@@ -5,9 +5,8 @@ import {
   parseReceiptText,
   receiptDraftFromScan,
   type OcrLine,
-  type ReceiptTextLocale,
-  type ReceiptTextResult,
 } from '../../src/index';
+import type { ReceiptTextLocale, ReceiptTextResult } from '../../src/receipt/text/types';
 
 function parse(text: string | readonly string[], currency = 'USD'): ReceiptTextResult {
   const input = typeof text === 'string' ? text : text.join('\n');

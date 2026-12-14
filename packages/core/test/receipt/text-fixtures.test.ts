@@ -2,7 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ScanDraft } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { parseReceiptText, type OcrPage, type ReceiptTextLocale } from '../../src/index';
+import { parseReceiptText, type OcrPage } from '../../src/index';
+import type { ReceiptTextLocale } from '../../src/receipt/text/types';
 
 /*
  * Realistic English receipts as OCR text (tests/fixtures/receipts/ocr). Each `<name>.txt` (plain

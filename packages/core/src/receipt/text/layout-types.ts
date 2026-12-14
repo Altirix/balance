@@ -107,7 +107,7 @@ export interface ReceiptLayoutPage {
 }
 
 /** Codes of the merge and check warnings. */
-export type ReceiptLayoutWarningCode =
+type ReceiptLayoutWarningCode =
   /** Two neighbouring photos share no run of lines: something may be missing between them. */
   | 'pages_not_overlapping'
   /** A photo could not be placed (no line of it was read). */

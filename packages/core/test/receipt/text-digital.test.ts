@@ -7,7 +7,6 @@ import {
   mergeReceiptPages,
   ocrPageFromTextItems,
   parseReceiptText,
-  pdfItemText,
   pdfTextChars,
   readReceiptLayout,
   stackReceiptPages,
@@ -19,6 +18,7 @@ import {
   type PdfTextItem,
   type ReceiptLayoutPage,
 } from '../../src/index';
+import { pdfItemText } from '../../src/receipt/text/pdf-text';
 import { joinSplitDecimals } from '../../src/receipt/text/amount';
 
 /*

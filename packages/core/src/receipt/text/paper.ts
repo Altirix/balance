@@ -556,7 +556,7 @@ export function rectifyPaper(
  * summed per row after a shear by each candidate slope, and the slope whose row sums vary most
  * (sharp rows of print and clean gaps) wins. Searches `-max..max` in `steps` steps.
  */
-export function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
+function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
   const { width, height, data } = image;
   // Dark pixels, every second column, for speed.
   const xs: number[] = [];

@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  betterPlace,
-  edgeDistance,
   fromStoredBox,
   fuseReadings,
   layoutScanDraft,
   mergeReceiptPages,
   parseReceiptText,
   readReceiptLayout,
-  RECEIPT_CROP_MARGIN,
   rebaseBox,
   receiptCrop,
   stackStrips,
@@ -17,6 +14,7 @@ import {
   type OcrLine,
   type OcrPage,
 } from '../../src/index';
+import { betterPlace, edgeDistance, RECEIPT_CROP_MARGIN } from '../../src/receipt/text/position';
 import { syntheticPages, TRUTH } from './fixtures/uk-warehouse-pages';
 
 /*

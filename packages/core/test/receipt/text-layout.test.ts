@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkReceiptLayout,
   mergeReceiptPages,
   parseReceiptText,
   readReceiptLayout,
@@ -8,6 +7,7 @@ import {
   type LayoutTotals,
   type OcrPage,
 } from '../../src/index';
+import { checkReceiptLayout } from '../../src/receipt/text/checks';
 import { readPriceWord } from '../../src/receipt/text/layout';
 import { seamSimilarity } from '../../src/receipt/text/merge';
 import { receiptText, syntheticPages, TRUTH } from './fixtures/uk-warehouse-pages';

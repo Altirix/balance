@@ -48,7 +48,7 @@ export interface ReceiptTextOptions {
 }
 
 /** Warning codes that only the text parser gives. */
-export type ReceiptTextOnlyWarningCode =
+type ReceiptTextOnlyWarningCode =
   /** The line at `line` has an OCR confidence below `SCAN_TEXT_LOW_CONFIDENCE`. */
   | 'low_confidence'
   /** The line at `line` looks like part of the item list but could not be read as an item. */
@@ -61,7 +61,7 @@ export type ReceiptTextOnlyWarningCode =
   | 'input_truncated';
 
 /** Any warning code of a text scan: the server codes where they fit, plus the text-only codes. */
-export type ReceiptTextWarningCode = ScanWarningCode | ReceiptTextOnlyWarningCode;
+type ReceiptTextWarningCode = ScanWarningCode | ReceiptTextOnlyWarningCode;
 
 /** One warning. Indexes are 0-based. */
 export interface ReceiptTextWarning {

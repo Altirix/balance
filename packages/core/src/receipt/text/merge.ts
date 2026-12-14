@@ -6,7 +6,6 @@ import { voteLines } from './fuse';
 import { betterPlace, type LinePlace, type PagePoint, type StripPlacement } from './position';
 import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
-export { LINE_MATCH_MIN, lineSimilarity } from './similarity';
 import type {
   MergedReceipt,
   ReceiptLayoutPage,

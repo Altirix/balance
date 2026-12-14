@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  balancedGrey,
-  blurThreshold,
-  checkReceiptLayout,
-  findPaperEdges,
   fuseReadings,
   mergeReceiptPages,
   PADDLE_READING,
@@ -14,16 +10,21 @@ import {
   prepareReceiptView,
   RECEIPT_READINGS,
   readReceiptLayout,
-  rectifyPaper,
-  rowSlopes,
-  shearRows,
-  voteLines,
   type GreyImage,
   type LayoutLine,
   type LayoutTotals,
   type ReceiptLayoutPage,
 } from '../../src/receipt/index';
-import { lookalikeCode } from '../../src/receipt/text/checks';
+import { lookalikeCode, checkReceiptLayout } from '../../src/receipt/text/checks';
+import { voteLines } from '../../src/receipt/text/fuse';
+import { blurThreshold } from '../../src/receipt/text/image';
+import {
+  balancedGrey,
+  findPaperEdges,
+  rectifyPaper,
+  rowSlopes,
+  shearRows,
+} from '../../src/receipt/text/paper';
 import { readPriceWord } from '../../src/receipt/text/layout';
 import { forcedChoices, MAX_REPAIR_CHOICES } from '../../src/receipt/text/repair';
 import { lineSimilarity, LINE_MATCH_MIN, nameRatio } from '../../src/receipt/text/similarity';
