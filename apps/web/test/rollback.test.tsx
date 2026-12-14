@@ -428,8 +428,11 @@ describe('Restore other version in the conflict notice', () => {
   it('restores the replaced version after a confirm step', async () => {
     const { log, id, ben } = await conflictLog();
     render(<SyncNotices />);
-    const button = await screen.findByRole('button', { name: u.restoreOtherLabel('Dinner') });
-    expect(button).toHaveTextContent(u.restoreOther);
+    await userEvent.click(await screen.findByRole('button', { name: en.syncNotices.seeBoth }));
+    const button = await screen.findByRole('button', {
+      name: en.syncNotices.useMineLabel('Dinner'),
+    });
+    expect(button).toHaveTextContent(en.syncNotices.useMine);
     await userEvent.click(button);
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(dialog).toHaveTextContent('£50.00');

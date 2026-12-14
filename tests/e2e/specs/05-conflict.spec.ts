@@ -29,6 +29,12 @@ async function editLunch(page: Page, change: { amount?: string; title?: string }
   ).toBeVisible();
 }
 
+/** "See both versions" on the conflict notice: the Both versions sheet (board ExpenseDetailConflictBoth). */
+async function bothVersions(page: Page) {
+  await notices(page).getByRole('button', { name: 'See both versions' }).first().click();
+  return page.getByRole('dialog', { name: 'Both versions' });
+}
+
 /** Opens "Lunch" and deletes it with the confirm step. */
 async function deleteLunch(page: Page): Promise<void> {
   await openTab(page, 'Expenses');
@@ -106,23 +112,27 @@ test('same field: the later change wins; the replaced phone sees both versions a
 
   // B's change won: a short notice, both versions on request.
   const onB = notices(b.page);
-  await expect(onB).toContainText('Ana also changed Lunch. Your version is now shown.');
-  await onB.getByRole('button', { name: 'See both versions' }).click();
-  await expect(onB.getByRole('row', { name: /^Amount / })).toContainText('£40.00');
+  await expect(onB).toContainText('Ana also changed Lunch');
+  await expect(onB).toContainText('Your version is now shown.');
+  const both = await bothVersions(b.page);
+  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£40.00');
+  await both.getByRole('button', { name: 'Close' }).click();
   await onB.getByRole('button', { name: /^OK/ }).click();
   await expect(onB).toHaveCount(0);
 
   // A's change was replaced: the notice shows exactly what was lost, with both versions.
   await syncByReload(a.page);
   const onA = notices(a.page);
-  await expect(onA).toContainText('Ben changed Lunch after you. Their version is now shown.');
-  const row = onA.getByRole('row', { name: /^Amount / });
+  await expect(onA).toContainText('Ben changed Lunch after you');
+  await expect(onA).toContainText('Their version is now shown.');
+  await expectBothPhones(flat, '£50.00');
+  const bothOnA = await bothVersions(a.page);
+  const row = bothOnA.getByRole('row', { name: /^Amount / });
   await expect(row).toContainText('£50.00');
   await expect(row).toContainText('£40.00');
-  await expectBothPhones(flat, '£50.00');
 
-  // A restores its version. It syncs to B, and it is not a new conflict.
-  await onA.getByRole('button', { name: 'Restore other version of Lunch' }).click();
+  // A restores its version ("Use mine"). It syncs to B, and it is not a new conflict.
+  await bothOnA.getByRole('button', { name: 'Use my version of Lunch' }).click();
   const dialog = a.page.getByRole('dialog', { name: 'Restore the earlier version?' });
   await dialog.getByRole('button', { name: 'Restore other version' }).click();
   await expect(dialog).toHaveCount(0);
@@ -167,15 +177,16 @@ test('different fields, other order: the whole entry wins; the lost field is sho
   await reconnect(a);
 
   const onA = notices(a.page);
-  await expect(onA).toContainText('Ben also changed Brunch. Your version is now shown.');
+  await expect(onA).toContainText('Ben also changed Brunch');
   await syncByReload(b.page);
   const onB = notices(b.page);
-  await expect(onB).toContainText('Ana changed Brunch after you. Their version is now shown.');
+  await expect(onB).toContainText('Ana changed Brunch after you');
   // Only what B changed is lost: the amount and its lines, not the title. Both versions show.
-  await expect(onB.getByRole('row', { name: /^Title / })).toHaveCount(0);
-  await expect(onB.getByRole('row', { name: /^Amount / })).toContainText('£30.00');
-  await expect(onB.getByRole('row', { name: /^Amount / })).toContainText('£50.00');
-  await onB.getByRole('button', { name: 'Keep this version of Brunch' }).click();
+  const both = await bothVersions(b.page);
+  await expect(both.getByRole('row', { name: /^Title / })).toHaveCount(0);
+  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£30.00');
+  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£50.00');
+  await both.getByRole('button', { name: 'Keep shown' }).click();
   await expect(onB).toHaveCount(0);
   // The choice stays after a reload, and nothing was sent for it.
   await syncByReload(b.page);
@@ -232,18 +243,24 @@ test('an edit, then a delete arrives: the editor lost and restores its version',
   await reconnect(b);
   await reconnect(a);
 
-  await expect(notices(a.page)).toContainText('Ben also changed Lunch. Your version is now shown.');
+  await expect(notices(a.page)).toContainText('Ben also changed Lunch');
   await syncByReload(b.page);
   const onB = notices(b.page);
-  await expect(onB).toContainText('Ana changed Lunch after you. Their version is now shown.');
-  await expect(onB.getByRole('row', { name: /^Status / })).toContainText('Deleted');
-  await expect(onB.getByRole('row', { name: /^Status / })).toContainText('Active');
+  await expect(onB).toContainText('Ana changed Lunch after you');
+  const both = await bothVersions(b.page);
+  await expect(both.getByRole('row', { name: /^Status / })).toContainText('Deleted');
+  await expect(both.getByRole('row', { name: /^Status / })).toContainText('Active');
+  await both.getByRole('button', { name: 'Close' }).click();
   for (const device of [a, b]) {
     await openTab(device.page, 'Expenses');
     await expect(expenseRow(device.page, 'Lunch')).toHaveCount(0);
   }
 
-  await onB.getByRole('button', { name: 'Restore other version of Lunch' }).click();
+  await (
+    await bothVersions(b.page)
+  )
+    .getByRole('button', { name: 'Use my version of Lunch' })
+    .click();
   const dialog = b.page.getByRole('dialog', { name: 'Restore the earlier version?' });
   await dialog.getByRole('button', { name: 'Restore other version' }).click();
   await expect(dialog).toHaveCount(0);

@@ -1,0 +1,49 @@
+/* Both versions of a conflict (board ExpenseDetailConflictBoth). */
+.versions-sheet__lead {
+  margin: -6px 0 12px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.versions-sheet__table {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--color-surface);
+  font-size: 13px;
+}
+
+.versions-sheet__table th,
+.versions-sheet__table td {
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.versions-sheet__table thead th {
+  border-top: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.versions-sheet__table tbody th {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.versions-sheet__table td {
+  font-family: var(--font-mono);
+}
+
+.versions-sheet__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
