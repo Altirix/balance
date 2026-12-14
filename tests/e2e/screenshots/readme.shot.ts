@@ -94,6 +94,9 @@ async function shot(page: Page, name: string, options: ShotOptions = {}): Promis
     const top = await heading.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, top - (options.offset ?? 130)));
   }
+  // No focus ring or hover state from the last step in the picture.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(0, 0);
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(OUT, `${name}.png`), animations: 'disabled' });
 }
@@ -205,6 +208,30 @@ async function joinAs(page: Page, link: GroupLink, member: string): Promise<void
 async function dismissHint(page: Page): Promise<void> {
   const button = page.getByRole('button', { name: 'Dismiss' });
   if (await button.isVisible()) await button.click();
+}
+
+/** Opens More, then Categories. */
+async function openCategories(page: Page): Promise<void> {
+  await openTab(page, 'More');
+  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
+}
+
+/** Sets a monthly budget for the whole group, or for a category from its page. */
+async function setBudget(page: Page, scope: string, amount: string): Promise<void> {
+  await openCategories(page);
+  let sheet;
+  if (scope === 'Whole group') {
+    await page.getByRole('button', { name: /^Whole group/ }).click();
+    sheet = page.getByRole('dialog', { name: 'Group budget' });
+  } else {
+    await page.getByRole('link', { name: new RegExp(`^${escapeRegExp(scope)}`) }).click();
+    await page.getByRole('button', { name: /^Monthly budget/ }).click();
+    sheet = page.getByRole('dialog', { name: `${scope} budget` });
+  }
+  await sheet.getByLabel('Amount', { exact: true }).fill(amount);
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByText(`The budget for ${scope} was saved.`)).toBeVisible();
 }
 
 /** A receipt line: "Pizza, €12.00, Ana". */
@@ -438,32 +465,15 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '09-expenses', { scrollToEnd: true });
   await openTab(page, 'Activity');
   await shot(page, '05-activity');
+  // Monthly budgets are set on the category pages (More, Categories): one for the whole group and
+  // one for a category. Summary then shows them in its By category rows.
+  await setBudget(page, 'Whole group', '900.00');
+  await setBudget(page, 'Surf lessons', '100.00');
+  await openCategories(page);
+  await shot(page, '13-budget');
   await openTab(page, 'Summary');
   await page.getByRole('button', { name: 'This month' }).click();
-  // The budgets sit in a disclosure. With none set it is open, and it stays open while they are set.
-  const budget = page.locator('details.budget');
-  for (const [scope, amount] of [
-    ['Whole group', '900.00'],
-    ['🏄 Surf lessons', '100.00'],
-  ] as const) {
-    await budget.getByRole('button', { name: /^Set a budget$/ }).click();
-    await page.getByLabel('Budget for', { exact: true }).selectOption({ label: scope });
-    await page.getByLabel('Amount per month').fill(amount);
-    await page.getByRole('button', { name: 'Save budget' }).click();
-    await expect(
-      page.getByText(`The budget for ${scope.replace('🏄 ', '')} was saved.`),
-    ).toBeVisible();
-  }
   await shot(page, '06-summaries', { scrollTo: 'By category', offset: 70 });
-  // Leave and come back, so the "budget saved" notice is gone from the picture.
-  await openTab(page, 'Activity');
-  await openTab(page, 'Summary');
-  await page.getByRole('button', { name: 'This month' }).click();
-  // With budgets set the disclosure starts closed: open it for the picture.
-  await budget.getByText(/^Budgets \(2\)/).click();
-  await expect(budget.getByRole('img', { name: /^Whole group: / })).toBeVisible();
-  // The line can end with ", n over", so match its start.
-  await shot(page, '13-budget', { scrollTo: /^Budgets \(2\)/, offset: 70 });
 
   await openTab(page, 'More');
   await page.getByRole('link', { name: 'Settings and privacy' }).click();

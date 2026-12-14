@@ -474,6 +474,9 @@ flowchart LR
 | F15-A8 | The expense form and the receipt review pick a likely category, sub-category included, from the description, marked **Suggested**, until the member picks one by hand. The group's own earlier expenses come first, then a fixed word list. An edit keeps the stored category. |
 | F15-A9 | The Expenses tab has one search box. Every word must match. A word finds the name, note, receipt items, category and its parent, people, and currency. Amounts, amount ranges, and dates match too. It shows the count and total of the matches, works offline, and combines with the filters. |
 | F15-A10 | The summary shows spending by day as a calendar heat grid. Each day reads its date, amount, and number of expenses as text. |
+| F15-A11 | The summary periods are This month, This year, All, and Custom (a From and a To date). A year opens a month, a month opens a week, and a week opens a day with its expenses. A breadcrumb names the open period, and "See in Expenses" shows the same expenses on the Expenses tab. |
+| F15-A12 | Each category has its own page with its spending this month, its monthly budget, and its sub-categories. The group budget and every category budget are set there. A deleted custom category stays on past expenses and can be restored. |
+| F15-A13 | The expense search also reads typed filters: `@`, `paid:`, `with:`, `in:`, `owes:`, `after:`, `before:`, `>`, `OR`, and `-`. A Date sheet picks a range, a day, or everything after or before a day. |
 
 ### F16 Privacy and ad-free guarantee
 

@@ -73,6 +73,7 @@ The repository is a pnpm workspace.
 | `tools/ci` | Privacy guards, request audit, layering and deploy checks |
 | `tools/docs` | The docs linter |
 | `config` | Example settings, `limits.json`, Caddy files |
+| `design` | The design map: each route paired with its board (`screens.json`), the board pictures, and the review sheet settings. See [design/README.md](../design/README.md). |
 | `deploy` | Compose files, Dockerfile, operator guide |
 | `docs` | This documentation |
 
@@ -105,7 +106,7 @@ pnpm --filter @balance/web dev
 
 `API_ENV=development` accepts the example passwords and the in-memory file store. Never use it on a server. `config/api.env.example` lists every setting.
 
-To retake the screenshots of the README and the user guide, run `pnpm screenshots`.
+To retake the screenshots of the README and the user guide, run `pnpm screenshots`. It builds a demo group through the real screens (`tests/e2e/screenshots/readme.shot.ts`), so update that script when a screen it uses changes.
 
 ## 4. Run the tests
 

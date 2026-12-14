@@ -21,18 +21,19 @@ flowchart TD
   C --> H["Group home and balances"]
   W --> H
   H --> A["Add expense"]
-  A --> SE["Split editor"]
-  SE --> IC["Item assignment"]
+  A --> SE["Split card: Equal, Shares, Exact, Items"]
+  SE -->|"Open items"| IC["Assign items"]
   A -->|"Scan receipt"| IC
-  A -->|"Choose preset"| P["Presets"]
+  A -->|"Preset ▾"| P["Presets"]
   H --> ED["Expense detail"]
   ED -->|"Edit expense"| A
   ED -->|"Refund"| RF["Refund step"]
   ED -->|"History"| AL["Activity log"]
   H --> SU["Settle up"]
   H --> AL
-  H --> SM["Summaries"]
+  H --> SM["Summary"]
   H --> MO["More"]
+  MO --> CA["Categories and budgets"]
   MO --> MB["Members"]
   MO --> P
   MO --> R["Recurring bills"]
@@ -43,9 +44,11 @@ flowchart TD
   AL --> ED
 ```
 
-The bottom navigation has five tabs: Balances, Expenses, Activity, Summaries, More. A device that already has a selected member skips "Who are you".
+The bottom navigation has five tabs: Balances, Expenses, Activity, Summary, More. A device that already has a selected member skips "Who are you".
 
-Add expense, Edit expense and Settle up open as full-screen sheets (D44). They have no bottom navigation. The main action sits in a footer at the bottom edge, with one line above it. Add and Edit say the total and the split, for example "€38.00 · split 4 ways · €9.50 each". Settle up says "Records the payment for everyone in the group." The app bar's Back closes the sheet.
+Add expense, Edit expense, the expense detail and Settle up open as full-screen sheets (D44). They have no bottom navigation. The main action sits in a footer at the bottom edge, with one line above it. Add and Edit say the total and the split, for example "€38.00 · split 4 ways · €9.50 each". Settle up says "Records the payment for everyone in the group." The app bar's Back closes the sheet.
+
+Each screen's look comes from its board on the design canvas. `design/screens.json` pairs every route with its boards, and `design/boards/` holds their pictures ([design/README.md](../design/README.md)). The wireframes in this document are the first sketches of the flows; where a wireframe and a board differ, the board wins.
 
 ## 3. Flows
 
@@ -132,52 +135,53 @@ The device keeps the choice. The activity log records member and device for each
 
 ```mermaid
 flowchart TD
-  A["Add expense: amount, description, payer, date"] --> B{"Use a preset?"}
-  B -->|"Yes"| C["Preset fills the split"]
+  A["Add expense: amount, description, date, paid by, category"] --> B{"Preset ▾?"}
+  B -->|"Yes"| C["Preset fills the split card"]
   B -->|"No"| D["Default: equal among members active on the date"]
-  C --> E["Split summary"]
-  D --> E
-  E -->|"Edit"| F["Split editor"]
-  F --> G{"Method tab"}
+  C --> F["Split card"]
+  D --> F
+  F --> G{"Tab"}
   G --> G1["Equal"]
   G --> G2["Shares"]
   G --> G3["Exact"]
-  G --> G5["Item, only for a saved receipt"]
+  G --> G5["Items"]
   G1 --> H{"Total matches?"}
   G2 --> H
   G3 --> H
-  G5 --> I["Item assignment"]
+  G5 -->|"Open items"| I["Assign items"]
   I --> H
-  H -->|"Yes"| J["Apply split, Save expense"]
+  H -->|"Yes"| J["Save expense"]
   H -->|"No"| F
 ```
 
-The editor offers three methods: Equal, Shares, and Exact (D50). Each has one input and one check. Rounding uses the largest remainder method (D10).
+The split card on the form has four tabs on one full-width row: Equal, Shares, Exact, and Items (D50, D54). Each has one input and one check. Rounding uses the largest remainder method (D10).
 
-| Method | Member input | Check |
+| Tab | Member input | Check |
 |---|---|---|
-| Equal | Tick or untick members | At least one member ticked |
-| Shares | A number for each member (for example 2 nights, 3 nights, or 60 and 40) | At least one share above 0 |
-| Exact | Amount for each member | Amounts sum to the total |
-| Item | Tap members on each item | Every item has a member |
+| Equal | Remove or add members; each row shows its amount | At least one member in the split |
+| Shares | − and + or a number for each member (for example 2 nights, 3 nights, or 60 and 40); each row shows its percent | At least one share above 0 |
+| Exact | Amount for each member | Amounts sum to the total: "€35.00 of €38.00", "€3.00 left" |
+| Items | Tap members on each item in Assign items | Every item has a member |
 
-Shares is the weight method. A saved percent split, from an import or an older version, opens on Shares. Its percents become the numbers ("50", "33.33"). It saves as percent again, with the same shares, unless a number or a member changes. Item splits come from a receipt: Scan receipt, or "Enter the items by hand" on the scan screen. A saved item split opens on an Item tab that shows only for it. Presets save Shares only. Recurring bills offer Equal, Shares, and Exact.
+Shares is the weight method. A saved percent split, from an import or an older version, opens on Shares. Its percents become the numbers ("50", "33.33"). It saves as percent again, with the same shares, unless a number or a member changes. The Items tab is on every expense: "Add item" or "Scan the receipt", and "Open items" opens Assign items over the form, where the items are typed in and given to people, and "Tax, tip or charge" adds tax, a tip, a service charge or a discount. Presets save Equal (one share each) and Shares. Recurring bills offer Equal, Shares, and Exact in the split editor.
 
 ![Add expense wireframe](img/wf-add-expense.svg)
 
 | # | Element | Purpose |
 |---|---|---|
-| 1 | Amount | Large number field. Numeric keypad. |
-| 2 | Currency | Opens the currency list (flow d). |
+| 1 | Amount | Large hero number. Numeric keypad. |
+| 2 | Currency | A small pill under the amount. Opens the currency list (flow d). |
 | 3 | Description | Short text. |
-| 4 | Date and Paid by | Default: today and you. "Paid by" is a short list of payer fields, each a member dropdown. To change who paid, pick another name in the first field. After the payers there is always one empty, greyed field, "Add a person": picking a member there adds them as a payer, and a new empty field follows while members are left. A dropdown never offers a member who already pays in another field. With two or more payers each has an x ("Remove Ana as payer") and an amount. The total starts shared equally between the payers, with the app's rounding for equal parts, and shares again when a payer is added or removed or the total changes. Typing an amount pins that payer to it; the payers who are not pinned share what is left, live. Clearing an amount unpins it. A pinned field looks like the others. One line says the progress: "£60.00 of £60.00 paid", "£40.00 of £60.00 paid. £20.00 to go." or "£70.00 of £60.00 paid. £10.00 too much."; Save waits until it adds up. With nobody pinned the payers are saved as equal parts, otherwise as the amounts shown. A saved expense with equal parts opens unpinned; any other opens with every amount pinned. Removing down to one gives the plain single payer back. The empty field is not a payer and never blocks Save. The receipt review uses the same field. The form has no Refund switch: money back starts from Refund on the saved expense (D39). A refund saved on its own before opens with one plain line, "Refund: the amount counts as money back.", and keeps its sign. An expense with linked refunds opens with a notice, for example "£20.00 of this expense was refunded. The amount, currency and each share must still cover it." |
-| 5 | Category | One field that shows the chosen category, "Utilities › Electricity" for a sub-category. A tap opens a sheet with a search and one list of every category. Each sub-category is indented under its parent, and a tick marks the chosen one. One tap on a category or a sub-category picks it and closes the sheet. Escape or the close button keeps the choice. A search that matches a sub-category shows its parent too. An archived category shows only on a record that has it. While the app picks the category from the description (D41), a **Suggested** mark sits beside the label. Any pick in the sheet ends the suggestion, also a pick of the suggested category. Closing the sheet without a pick does not. Feeds summaries (F15). |
-| 6 | Preset chips | One tap fills the split (F07). |
-| 7 | Split summary | Shows each share. Edit opens the split editor. |
-| 8 | Receipt actions | Attach a photo (F09) or scan (F14). |
-| 9 | Save | Saves the expense as an event. |
+| 4 | Date and Paid by | Default: today and you. Date is its own row, "14 Dec"; a tap opens a calendar sheet with "Today" and "Yesterday" quick picks, and days in the future or before 2000 are off. "Paid by" is a card, "Paid by · 1 person". Each payer is a row with the name and amount ("Marta €38.00 ▾"); with one payer, a tap on the row picks another member. Under the rows, "Add a payer:" lists the other members as chips; a tap adds them as a payer. In a big group, "All N members…" opens a sheet with a search. A payer who left the group before the date reads "Left 4 Dec" in red. With two or more payers each has an x ("Remove Ana as payer") and an amount. The total starts shared equally between the payers, with the app's rounding for equal parts, and shares again when a payer is added or removed or the total changes. Typing an amount pins that payer to it; the payers who are not pinned share what is left, live. Clearing an amount unpins it. A pinned field looks like the others. The card head says the progress, "£40.00 of £60.00", and a line under it says what is to go or too much; Save waits until it adds up. With nobody pinned the payers are saved as equal parts, otherwise as the amounts shown. A saved expense with equal parts opens unpinned; any other opens with every amount pinned. Removing down to one gives the single payer row back. The receipt review uses the same field. The form has no Refund switch: money back starts from Refund on the saved expense (D39). A refund saved on its own before opens with one plain line, "Refund: the amount counts as money back.", and keeps its sign. An expense with linked refunds opens with a notice, for example "£20.00 of this expense was refunded. The amount, currency and each share must still cover it." |
+| 5 | Category | A row of chips: the chosen category first, then the group's recent ones, then "More…". A tap on a chip picks it and the row stays still. "More…" opens a sheet with a search and one list of every category. A search with no match offers "Create …", which opens the New category page over the form and keeps the draft. Each sub-category is indented under its parent, and a tick marks the chosen one. One tap on a category or a sub-category picks it and closes the sheet. Escape or the close button keeps the choice. A search that matches a sub-category shows its parent too. An archived category shows only on a record that has it. While the app picks the category from the description (D41), a **Suggested** mark sits beside the label. Any pick in the sheet ends the suggestion, also a pick of the suggested category. Closing the sheet without a pick does not. Feeds summaries (F15). |
+| 6 | Preset ▾ | On the head of the split card. A menu of presets, each with a line such as "Shares · 2 : 1 : 1", and "+ Save this split as a preset…". One tap fills the split (F07). |
+| 7 | Split card | The tabs, one row per member in the split with an x, and "Add a member:" chips for the rest ("+ Everyone"; "All N members…" in a big group). |
+| 8 | Receipt actions | "Scan" in the header, and Photos (F09). |
+| 9 | Save | In the footer, under the line "€38.00 · split 4 ways · €9.50 each". Saves the expense as an event. |
 
-The expense detail ends with its photos and then the actions on the whole expense. Photos: a row of thumbnails, and last in the row a greyed tile with a "+" ("Add photo") that adds one. The tile is off at the limit, with a note; the demo group shows why it takes no photos in its place. Each thumbnail has an x ("Remove photo 2") that asks first; the activity log can bring a removed photo back. Under a rule come "Edit expense", "Refund", and "Delete expense". Delete asks first ("Delete this expense?", "Yes, delete it", "Keep expense"). The expense form shows the same photo row.
+Edit expense has a trash in its header. It opens a delete sheet with the expense, "Balances change for …", the refunds that go with it, and "You can undo this from Activity."; "Yes, delete it" or close.
+
+The expense detail ends with its photos and then the actions on the whole expense. Photos: a row of thumbnails, and last in the row a greyed tile with a "+" ("Add photo") that adds one. The tile is off at the limit, with a note; the demo group shows why it takes no photos in its place. Each thumbnail has an x ("Remove photo 2") that asks first; the activity log can bring a removed photo back. Under a rule come "Edit expense", "Refund", and Delete. Delete opens the same delete sheet as Edit expense. The expense form shows the same photo row.
 
 Refund (D39, 04 Algorithms 2.7). Money came back for a saved expense: a return, a voucher, a cancelled booking. The expense is never edited or deleted for it.
 
@@ -191,12 +195,14 @@ Refund (D39, 04 Algorithms 2.7). Money came back for a saved expense: a return, 
 | 6 | Delete of an expense with refunds | The confirm step says "Its 2 refunds are deleted too." Yes deletes the refunds and the expense together. |
 | 7 | Activity log | "Ana recorded a refund of Dinner". |
 
+The split editor below is now used by recurring bills. The expense form uses the split card above.
+
 ![Split editor wireframe](img/wf-split-editor.svg)
 
 | # | Element | Purpose |
 |---|---|---|
 | 1 | Total and payer | Context for the split. |
-| 2 | Method tabs | Equal, Shares, Exact (D50). A saved receipt adds Item. |
+| 2 | Method tabs | Equal, Shares, Exact (D50). |
 | 3 | Share field | Input for the active method. |
 | 4 | Computed share | Shows the share in GBP. |
 | 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over). Blocks Apply until the total is right. |
@@ -225,7 +231,7 @@ sequenceDiagram
   Note over App,Rates: After sync the server rate 0.8550 replaces the provisional rate. The expense shows £34.20.
 ```
 
-The rate locks on the expense date (D11). A provisional rate shows a clock icon and the word "Provisional" (D13).
+The rate locks on the expense date (D11). A provisional rate shows a clock icon and the word "Provisional" (D13). The rate card reads from the group currency first, "1 GBP = 1.1696 EUR". A tap on the pair (⇆) shows it the other way round. The device remembers the choice. Stored rates stay foreign to group currency (D55).
 
 ### e. Offline add and later sync (F10)
 
@@ -265,7 +271,7 @@ The app has three screens for this flow. The table shows which does what.
 
 | Screen | Route | When | What it does |
 |---|---|---|---|
-| Settle up | `/group/settle` | "Settle up" button, or tap a transfer card | Amount, currency, rate, and "Mark as paid". No payment app. |
+| Settle up | `/group/settle` | "Settle up ›" in the head of the Your transfers card, or tap a transfer | One transfer ("Marta pays Tiago", "1 of 3"), the amount as a hero number, "After this payment", and "Mark as paid". No payment app. |
 | Pay | `/group/pay` | "Pay" button on the member screen | Payment app links with the amount, copy buttons, then "Mark as paid?". |
 | Member | `/group/member/:memberId` | A link to the member | The member's balance in the group, "Pay Ana £25.00" when you pay them, the transfers that involve them, and the expenses you share (D46). |
 
@@ -284,13 +290,15 @@ Payment details move real money, and any member can edit them. Two rules protect
 
 | # | Element | Purpose |
 |---|---|---|
-| 1 | Transfer card | Names payer, receiver, and suggested amount. |
-| 2 | Amount field | Editable. Pre-filled with the transfer. |
-| 3 | Partial hint | Tells Ben he can pay less. |
-| 4 | Payment buttons | Open a payment link with the amount (D22). |
-| 5 | Mark as paid | Records a settlement without a payment app. |
-| 6 | Return prompt | Appears after the return from a payment app. |
-| 7 | Other transfers | Opens the rest of the list. |
+| 1 | Transfer head | The payer and receiver avatars with a dashed arrow, "Marta pays Tiago", and the position "1 of 3". |
+| 2 | Amount | A hero number, pre-filled with the transfer. A tap edits it. |
+| 3 | Partial hint | "Change it for a part payment." A smaller amount reads "Part payment of €314.52 · pay it all". |
+| 4 | After this payment | Each member's balance before (struck through) and after, then "2 transfers left". |
+| 5 | Mark as paid | In the footer. Records a settlement without a payment app. More than owed asks first in a sheet, "Pay more than owed?". |
+| 6 | Choose a payment | Opens from the position. "Suggested · fewest transfers" lists each transfer; "Or record another payment" has From and To pickers; "With the payment" adds a photo (a receipt or bank screenshot) or another currency. "Use this payment" returns. |
+| 7 | Pay | Payment links are on the Pay screen of the payee (D22, D46). |
+
+The wireframe above shows the first sketch; the boards SettleUp, SettleUpPartial, SettleUpPick and SettleUpSettled show the current look.
 
 ### g. Scan receipt, review items, tap-to-assign, save (F14, F09)
 
@@ -521,7 +529,7 @@ Rollback adds a new event. No event is deleted (D05).
 
 | # | Element | Purpose |
 |---|---|---|
-| 1 | Filter chips | Show all, expenses, settlements, or edits. |
+| 1 | Filter chips | All, Expenses, Payments, Edits, or Mine (this member's own changes). Own entries say "You". |
 | 2 | Entry title | Who did what. |
 | 3 | Time and device | From the event record (D02). |
 | 4 | Change summary | Before and after values. |
@@ -592,9 +600,11 @@ Last writer wins for the whole entry (D07). The notice shows each lost field wit
 
 | Device | Notice | Buttons |
 |---|---|---|
-| Ben: his change was replaced | "Ana changed Dinner after you. Their version is now shown." A table lists each lost field: shown now, and his version. | "Restore other version" (a rollback, with a confirm step), "Keep this version" |
+| Ben: his change was replaced | "Ana changed Dinner after you. Their version is now shown." On the expense's own page it reads "changed this". | "See both versions", "OK" |
 | Ana: her change won | "Ben also changed Dinner. Your version is now shown." | "See both versions", "OK" |
-| Ben edited, Ana had deleted Dinner first | "Ana deleted Dinner before your change arrived. Your change is saved, but Dinner stays deleted." | "Restore with my change" (`expense.restored`), "Keep this version" |
+| Ben edited, Ana had deleted Dinner first | "Ana deleted Dinner before your change arrived. Your change is saved, but Dinner stays deleted." | "Restore with my change" (`expense.restored`), "OK" |
+
+"See both versions" opens the Both versions sheet from the bottom. It has one row for each field that differs, under "Shown now · Ana" and "Yours". "Keep shown" closes it. "Use mine" puts this member's version back with a rollback.
 | A third device | No notice. The activity log shows both versions (F08-A5). | None |
 
 | Rule | Value |
@@ -609,15 +619,30 @@ Last writer wins for the whole entry (D07). The notice shows each lost field wit
 
 ```mermaid
 flowchart LR
-  A["Summaries tab"] --> B["Pick month"]
-  B --> C["Donut by category"]
-  B --> D["Bars by month"]
-  B --> H["Heat grid by day"]
-  H -->|"Tap a day"| R["Readout line for the day"]
-  C -->|"Tap slice"| E["Expense list for category"]
+  A["Summary tab"] --> B["This month, This year, All, Custom"]
+  B --> C["By category with budget bars"]
+  B --> H["Heat grid by day, Week column"]
+  B --> D["By month"]
+  B --> M["By member"]
+  D -->|"Tap a month"| MO["Month: its days"]
+  H -->|"Tap a week total"| W["Week: day bars"]
+  W -->|"Tap a day"| DY["Day: its expenses"]
+  DY -->|"See in Expenses"| EX["Expenses tab, filtered"]
 ```
 
-Charts compute on the device (D23).
+Charts compute on the device (D23). Whole amounts show on the year and All views.
+
+| Part | Rule |
+|---|---|
+| Periods | This month, This year, All, Custom (From and To). Custom up to 62 days shows the day grid; longer shows months. |
+| Drill down | Year → month → week → day. An opened view replaces the period control with a breadcrumb, "× 2026 › Jun › Mon 8" (named "Where you are"). Each part goes back up; × returns to the periods. Back pops one level. |
+| By category | Tiles with line-art icons and a bar each. The group budget is the first row, "Whole group". A budget row reads "€60.00 of €100" and "Budget €100 this month · €40.00 left"; an opened past month says "left in May". The year view uses 12 × the monthly budget. "All 8 categories ›" shows the rest. |
+| By month | The recent six months; "Show Jan – Jun" opens older ones. "Tap a month to see its days." |
+| By member | Share and paid for each member. "Share = what each person used." |
+
+Categories and budgets live under More, Categories (F15-A12). The page lists "Group budget" (Whole group), "Your categories", "Built in", and "Deleted · N" with Restore. At the limit the heading reads "N of 30". Every top-level category opens its page. It shows spending this month, "Monthly budget", and its sub-categories. "Monthly budget" opens a sheet with Amount, "Save budget", and "Remove". Your own categories have "Edit" in the header. The editor has the name, a grid of line-art icons, and "Inside": Top level or a parent, with "More…" for the rest. Budgets are monthly only.
+
+The wireframe below is the first sketch. The boards Summaries, SummaryYear, SummaryMonthOpened, SummaryWeekOpened, SummaryDayOpened, Categories and CategoryDetail show the current look.
 
 ![Summaries wireframe](img/wf-summaries.svg)
 
@@ -677,8 +702,8 @@ The pill shows only when the group is not synced (D49). When it shows, it always
 | Part | Rule |
 |---|---|
 | App bar | A floating pill. The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
-| Landing | The mark on its tile, then one heading: "Split bills with friends". Then one line on what the app does, "Scan a receipt, split the bill, and settle the tab.", and five checked points: No account, No email, No ads, No tracking, Works offline. |
-| Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. With the demo on, "Try the demo" follows (D36). "Have a group link?" closes the page. |
+| Landing | One heading: "Split bills with friends". Then one line on what the app does, "Scan a receipt, split the bill, and settle the tab.", and six points on what it does. A theme switch (light or dark) sits at the top; it shows only here, and the pick is kept on the device. From 960 pixels wide the landing is a two-column desktop page with "How it works" and a drawn example group. |
+| Actions | Open server: "Create group" and "Restore from a file". Closed server: an invite card, "Groups are made by invite here", in its place. A device with groups shows "Welcome back" and "Your groups", each with its people, when it was last opened and where you stand; a group with no name picked yet says "Who are you?". With the demo on, "Try the demo" follows (D36). "Have a group link? Open it in this browser." closes the page. |
 | Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
 
 ### Back
