@@ -36,9 +36,52 @@ function validUrl(raw: string): boolean {
 }
 
 /**
+ * The settings of the S3 driver: the variable, a default (else it is required), and a check with
+ * the problem it names. `development` is true only for `API_ENV=development`.
+ */
+const S3_SETTINGS: readonly {
+  field: 'endpoint' | 'accessKey' | 'secretKey' | 'bucket' | 'region';
+  name: string;
+  fallback?: string;
+  check?: (value: string, development: boolean) => boolean;
+  problem?: string;
+}[] = [
+  {
+    field: 'endpoint',
+    name: 'OBJECT_STORAGE_ENDPOINT',
+    check: validUrl,
+    problem: 'must be an http:// or https:// URL',
+  },
+  { field: 'accessKey', name: 'OBJECT_STORAGE_ACCESS_KEY' },
+  {
+    field: 'secretKey',
+    name: 'OBJECT_STORAGE_SECRET_KEY',
+    check: (value, development) =>
+      development || !value.toLowerCase().startsWith(PLACEHOLDER_PREFIX),
+    problem:
+      'still holds a placeholder password from the example file. ' +
+      'Set the real one (the MinIO root or service account password), or set API_ENV=development for local work',
+  },
+  {
+    field: 'bucket',
+    name: 'OBJECT_STORAGE_BUCKET',
+    fallback: DEFAULT_STORAGE_BUCKET,
+    check: (value) => /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(value),
+    problem: 'must be a bucket name of 3 to 63 lower-case letters, digits, dots, or hyphens',
+  },
+  {
+    field: 'region',
+    name: 'OBJECT_STORAGE_REGION',
+    fallback: DEFAULT_STORAGE_REGION,
+    check: (value) => /^[a-z0-9-]{1,32}$/.test(value),
+    problem: 'must be 1 to 32 lower-case letters, digits, or hyphens',
+  },
+];
+
+/**
  * Reads the object storage settings. Pushes a problem into `issues` for each bad setting; the
- * text names the setting and never its value. `development` is true only for `API_ENV=development`:
- * only then the placeholder secret and the memory driver are accepted.
+ * text names the setting and never its value. Only in development (`API_ENV=development`) are the
+ * placeholder secret and the memory driver accepted.
  */
 export function parseObjectStorageConfig(
   get: Get,
@@ -65,39 +108,14 @@ export function parseObjectStorageConfig(
       issues.push('OBJECT_STORAGE_PATH is required for the filesystem driver');
     return { driver, path: path ?? '' };
   }
-  const endpoint = get('OBJECT_STORAGE_ENDPOINT');
-  if (endpoint === undefined) issues.push('OBJECT_STORAGE_ENDPOINT is required');
-  else if (!validUrl(endpoint)) {
-    issues.push('OBJECT_STORAGE_ENDPOINT must be an http:// or https:// URL');
+  const config = { driver, endpoint: '', accessKey: '', secretKey: '', bucket: '', region: '' };
+  for (const { field, name, fallback, check, problem } of S3_SETTINGS) {
+    const value = get(name) ?? fallback;
+    if (value === undefined) issues.push(`${name} is required`);
+    else if (check !== undefined && !check(value, development)) issues.push(`${name} ${problem}`);
+    config[field] = value ?? '';
   }
-  const accessKey = get('OBJECT_STORAGE_ACCESS_KEY');
-  if (accessKey === undefined) issues.push('OBJECT_STORAGE_ACCESS_KEY is required');
-  const secretKey = get('OBJECT_STORAGE_SECRET_KEY');
-  if (secretKey === undefined) issues.push('OBJECT_STORAGE_SECRET_KEY is required');
-  else if (!development && secretKey.toLowerCase().startsWith(PLACEHOLDER_PREFIX)) {
-    issues.push(
-      'OBJECT_STORAGE_SECRET_KEY still holds a placeholder password from the example file. ' +
-        'Set the real one (the MinIO root or service account password), or set API_ENV=development for local work',
-    );
-  }
-  const bucket = get('OBJECT_STORAGE_BUCKET') ?? DEFAULT_STORAGE_BUCKET;
-  if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) {
-    issues.push(
-      'OBJECT_STORAGE_BUCKET must be a bucket name of 3 to 63 lower-case letters, digits, dots, or hyphens',
-    );
-  }
-  const region = get('OBJECT_STORAGE_REGION') ?? DEFAULT_STORAGE_REGION;
-  if (!/^[a-z0-9-]{1,32}$/.test(region)) {
-    issues.push('OBJECT_STORAGE_REGION must be 1 to 32 lower-case letters, digits, or hyphens');
-  }
-  return {
-    driver,
-    endpoint: endpoint ?? '',
-    bucket,
-    region,
-    accessKey: accessKey ?? '',
-    secretKey: secretKey ?? '',
-  };
+  return config;
 }
 
 /**
