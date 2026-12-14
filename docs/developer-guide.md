@@ -307,7 +307,7 @@ Each pull request runs these checks in CI. Each one has a command, so you can ru
 | Module graph | `pnpm depcruise` | Two modules load each other, a package imports a layer it may not, or a `@balance/` import does not resolve (`.dependency-cruiser.mjs`). |
 | Mutation testing of changed lines | section 10.4 | A changed line of the money logic has a mutant that no test notices: score under 75%. |
 | Security scan | CodeQL (section 10.6) | CodeQL finds a security problem. |
-| Bundle size | `pnpm --filter @balance/web size` | A script or style file is over its budget (`apps/web/.size-limit.json`). Build first. |
+| Bundle size | `pnpm --filter @balance/web size`, then `pnpm --filter @balance/tools-ci precache-size --dir apps/web/dist` | A script or style file is over its budget (`apps/web/.size-limit.json`), or the files the service worker downloads on install are over their raw limit (`tools/ci/precache-size.config.json`). Build first. |
 | Accessibility | e2e spec `48-accessibility.spec.ts` | axe finds a WCAG 2.2 AA problem on a main screen, in light or dark. |
 
 The release workflow runs two slower checks: mutation testing of the whole money logic (section 10.4) and Lighthouse (section 11).
@@ -343,7 +343,7 @@ Code that broke a rule when it came in is listed in `eslint-suppressions.json`. 
 
 `knip.json` names the entry files that knip cannot find by itself, such as scripts that tests and tools start. It also names dependencies that are read by path.
 
-The bundle budgets are brotli sizes, a little over today's sizes. Raise a budget only with a reason in the pull request.
+The bundle budgets are brotli sizes, a little over today's sizes. The precache limit is a raw size, a little over today's, and the check also prints the gap to `targetKb`. Raise a budget only with a reason in the pull request.
 
 ESLint checks each import as it is written (section 2). dependency-cruiser checks what each file really loads, after package entry points and re-exports. Type-only imports do not count as a cycle, because they vanish at build. TypeScript 7.0 has no API that dependency-cruiser can use, so it parses with swc.
 
