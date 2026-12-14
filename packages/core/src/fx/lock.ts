@@ -67,6 +67,12 @@ function dayOf(text: string, what: string): number {
   }
 }
 
+function assertCurrencies(table: RateTable, from: string, to: string): void {
+  assertCurrencyCode(from);
+  assertCurrencyCode(to);
+  assertCurrencyCode(table.pivot);
+}
+
 /** Rate of `currency` against the pivot on `date`, or undefined when it was not published. */
 function pivotRate(table: RateTable, date: string, currency: string): DecimalRate | undefined {
   if (currency === table.pivot) return ONE;
@@ -79,6 +85,16 @@ function pivotRate(table: RateTable, date: string, currency: string): DecimalRat
     if (error instanceof FxError) {
       throw new FxError('RATE_TABLE_INVALID', `${currency} on ${date}: ${error.message}`);
     }
+    throw error;
+  }
+}
+
+/** The canonical cross rate, or null when it is out of the schema rate range. */
+function crossRateOrNull(fromRate: DecimalRate, toRate: DecimalRate): string | null {
+  try {
+    return formatRate(crossRate(fromRate, toRate));
+  } catch (error) {
+    if (error instanceof FxError && error.code === 'RATE_OUT_OF_RANGE') return null;
     throw error;
   }
 }
@@ -96,9 +112,7 @@ function pivotRate(table: RateTable, date: string, currency: string): DecimalRat
  */
 export function lockRate(input: LockRateInput): RateLock {
   const { table, from, to } = input;
-  assertCurrencyCode(from);
-  assertCurrencyCode(to);
-  assertCurrencyCode(table.pivot);
+  assertCurrencies(table, from, to);
   const lookBack = input.lookBackDays ?? FX_LOOKBACK_DAYS;
   if (!Number.isSafeInteger(lookBack) || lookBack < 0 || lookBack > FX_LOOKBACK_DAYS) {
     throw new FxError('RATE_DATE_INVALID', `look-back is not 0 to ${FX_LOOKBACK_DAYS} days`);
@@ -117,15 +131,9 @@ export function lockRate(input: LockRateInput): RateLock {
     const fromRate = pivotRate(table, date, from);
     const toRate = pivotRate(table, date, to);
     if (fromRate === undefined || toRate === undefined) continue;
-    try {
-      const rate = formatRate(crossRate(fromRate, toRate));
-      return { status: 'locked', rate, source: 'provider', rateDate: date };
-    } catch (error) {
-      if (error instanceof FxError && error.code === 'RATE_OUT_OF_RANGE') {
-        return { status: 'missing', reason: 'RATE_OUT_OF_RANGE' };
-      }
-      throw error;
-    }
+    const rate = crossRateOrNull(fromRate, toRate);
+    if (rate === null) return { status: 'missing', reason: 'RATE_OUT_OF_RANGE' };
+    return { status: 'locked', rate, source: 'provider', rateDate: date };
   }
   return { status: 'missing', reason: 'NO_RATE_IN_WINDOW' };
 }
@@ -236,9 +244,7 @@ export function nearestCachedRate(
   from: string,
   to: string,
 ): CachedRate | null {
-  assertCurrencyCode(from);
-  assertCurrencyCode(to);
-  assertCurrencyCode(table.pivot);
+  assertCurrencies(table, from, to);
   dayOf(expenseDate, 'expense date');
   if (from === to) return { rate: SAME_CURRENCY_RATE, rateDate: expenseDate };
   let before: string | null = null;
@@ -253,14 +259,9 @@ export function nearestCachedRate(
   }
   const date = before ?? after;
   if (date === null) return null;
-  try {
-    const rate = crossRate(
-      pivotRate(table, date, from) as DecimalRate,
-      pivotRate(table, date, to) as DecimalRate,
-    );
-    return { rate: formatRate(rate), rateDate: date };
-  } catch (error) {
-    if (error instanceof FxError && error.code === 'RATE_OUT_OF_RANGE') return null;
-    throw error;
-  }
+  const rate = crossRateOrNull(
+    pivotRate(table, date, from) as DecimalRate,
+    pivotRate(table, date, to) as DecimalRate,
+  );
+  return rate === null ? null : { rate, rateDate: date };
 }

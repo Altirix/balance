@@ -1,13 +1,4 @@
 export { SplitError, type SplitErrorCode } from './errors';
-export {
-  SPLIT_ITEM_WEIGHT_MAX,
-  SPLIT_MIN_PARTICIPANTS,
-  SPLIT_MIN_PAYERS,
-  SPLIT_PERCENT_MAX_BP,
-  SPLIT_PERCENT_TOTAL_BP,
-  SPLIT_SERVICE_DEFAULT,
-  SPLIT_WEIGHT_MAX_THOUSANDTHS,
-} from './limits';
 export type {
   PayerLine,
   ResolvedSplitContext,
@@ -32,6 +23,7 @@ export {
   receiptAssigneeEntries,
   serviceSplitInput,
   serviceSplitOf,
+  SPLIT_SERVICE_DEFAULT,
   type ItemAmounts,
   type ItemAssignmentIssue,
   type ItemLineTax,

@@ -1,5 +1,5 @@
+import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { localDate, parseCalendarDate } from './calendar';
-import { RECURRENCE_CATCH_UP_MAX } from './limits';
 import {
   assertLimit,
   boundedRun,
@@ -25,7 +25,7 @@ export interface DueOccurrencesInput {
   readonly lastPosted: string | null;
   /** Stored `next_due` of the bill, or null. Runs before it are skipped. */
   readonly nextDue?: string | null;
-  /** Most runs to return. Default and maximum `RECURRENCE_CATCH_UP_MAX`. */
+  /** Most runs to return. Default and maximum `MAX_RECURRING_CATCH_UP`. */
   readonly limit?: number;
   /** Local date of today in the group time zone. A run on this date is due. */
   readonly today: string;
@@ -67,7 +67,7 @@ function maxIndex(a: number | null, b: number | null): number | null {
  * interval). Long gaps cost no extra work: the first index is computed, not searched.
  */
 export function dueOccurrencesOn(input: DueOccurrencesInput): CatchUpResult {
-  const limit = input.limit ?? RECURRENCE_CATCH_UP_MAX;
+  const limit = input.limit ?? MAX_RECURRING_CATCH_UP;
   assertLimit(limit);
   const c = compileRule(input.rule);
   const { today } = input;

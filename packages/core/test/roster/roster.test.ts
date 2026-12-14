@@ -1,4 +1,5 @@
 import type { MemberPeriod } from '@balance/schema';
+import { MAX_MEMBER_PERIODS } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   activeMemberIds,
@@ -11,7 +12,6 @@ import {
   periodChangeImpact,
   rejoinPeriods,
   RosterError,
-  ROSTER_MAX_PERIODS,
   setLeaveDate,
   validateMemberPeriods,
   validateStateInvariants,
@@ -172,7 +172,7 @@ describe('period changes (I10)', () => {
 
   it('checks the period count and date format', () => {
     expect(codeOf(() => checkPeriods([]))).toBe('NO_PERIODS');
-    const many = Array.from({ length: ROSTER_MAX_PERIODS }, (_, i) => {
+    const many = Array.from({ length: MAX_MEMBER_PERIODS }, (_, i) => {
       const day = String(1 + (i % 28)).padStart(2, '0');
       const year = 2030 + Math.floor(i / 28);
       return closed(`${year}-01-${day}`, `${year}-01-${day}`);

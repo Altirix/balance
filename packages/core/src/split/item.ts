@@ -3,11 +3,11 @@ import {
   type ItemId,
   type MemberId,
   type ServiceSplit,
+  MAX_WEIGHT_THOUSANDTHS,
 } from '@balance/schema';
 import { allocate, compareMemberIds } from '../money/allocate';
 import { MONEY_MAX_ABS } from '../money/limits';
 import { SplitError, type SplitErrorCode } from './errors';
-import { SPLIT_ITEM_WEIGHT_MAX, SPLIT_SERVICE_DEFAULT } from './limits';
 import type {
   ResolvedSplitContext,
   ShareLine,
@@ -16,6 +16,11 @@ import type {
   SplitInputsOf,
 } from './types';
 import { assertMembers, assertMinorAmount, exactSum, resolveContext } from './validate';
+
+/** Service split of an item split whose `service_split` is absent: in proportion (section 3.16). */
+export const SPLIT_SERVICE_DEFAULT: Readonly<ServiceSplit> = Object.freeze({
+  mode: 'proportional',
+});
 
 /** Inputs of the item split, exactly the schema `ItemSplitInputs` type. */
 export type ItemSplitInputs = SplitInputsOf<'item'>;
@@ -395,10 +400,10 @@ function checkAssignees(
     else assertMembers(ids, context, `assignee of ${item.item_id}`);
     for (const a of item.assignees) {
       const w = a.weight;
-      if (!Number.isSafeInteger(w) || w < 0 || w > SPLIT_ITEM_WEIGHT_MAX) {
+      if (!Number.isSafeInteger(w) || w < 0 || w > MAX_WEIGHT_THOUSANDTHS) {
         throw new SplitError(
           'WEIGHT_OUT_OF_RANGE',
-          `weight ${String(w)} of ${a.member_id} on ${item.item_id} is not an integer 0 to ${SPLIT_ITEM_WEIGHT_MAX}`,
+          `weight ${String(w)} of ${a.member_id} on ${item.item_id} is not an integer 0 to ${MAX_WEIGHT_THOUSANDTHS}`,
           a.member_id,
         );
       }

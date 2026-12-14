@@ -1,10 +1,10 @@
+import { BASIS_POINTS_TOTAL } from '@balance/schema';
 import type { MemberId, PresetCreatedPayload, PresetSplit, Split } from '@balance/schema';
 import { allocate, compareMemberIds } from '../money/allocate';
 import { assertCurrencyCode } from '../money/currency';
 import { MoneyError } from '../money/errors';
 import { computeShares } from '../split/compute';
 import { SplitError } from '../split/errors';
-import { SPLIT_PERCENT_TOTAL_BP } from '../split/limits';
 import type { ShareLine } from '../split/types';
 import { exactSum } from '../split/validate';
 import type { PresetIssue, PresetWarning } from './errors';
@@ -133,7 +133,7 @@ function buildSplit(
     memberId: null,
   });
   const scaled = allocate(
-    SPLIT_PERCENT_TOTAL_BP,
+    BASIS_POINTS_TOTAL,
     kept.map((r) => r.member_id),
     kept.map((r) => r.weight),
   );

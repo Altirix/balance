@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   dueOccurrences,
@@ -6,7 +7,6 @@ import {
   nextOccurrence,
   occurrenceDate,
   occurrenceIndex,
-  RECURRENCE_CATCH_UP_MAX,
   type RecurrenceRule,
 } from '../../src/recurrence/index';
 import { localDate } from '../../src/recurrence/calendar';
@@ -74,7 +74,7 @@ describe('recurrence properties', () => {
   it('runs strictly increase, so no run repeats; index and date agree', () => {
     fc.assert(
       fc.property(ruleArb, (r) => {
-        const dates = runs(r, RECURRENCE_CATCH_UP_MAX);
+        const dates = runs(r, MAX_RECURRING_CATCH_UP);
         for (let i = 0; i < dates.length; i += 1) {
           if (i > 0) expect((dates[i - 1] as string) < (dates[i] as string)).toBe(true);
           expect(occurrenceDate(r, i)).toBe(dates[i]);

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  dueOccurrences,
-  dueOccurrencesOn,
-  RecurrenceError,
-  RECURRENCE_CATCH_UP_MAX,
-} from '../../src/recurrence/index';
+import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
+import { dueOccurrences, dueOccurrencesOn, RecurrenceError } from '../../src/recurrence/index';
 import { localDate } from '../../src/recurrence/calendar';
 import { rule, runs } from './helpers';
 
@@ -120,8 +116,8 @@ describe('catch-up (04 Algorithms section 8.2)', () => {
     expect(result.due).toEqual(runs(r, 120).slice(1));
   });
 
-  it('caps a catch-up at RECURRENCE_CATCH_UP_MAX and continues on the next tick', () => {
-    expect(RECURRENCE_CATCH_UP_MAX).toBe(400);
+  it('caps a catch-up at MAX_RECURRING_CATCH_UP and continues on the next tick', () => {
+    expect(MAX_RECURRING_CATCH_UP).toBe(400);
     const r = rule('weekly', '2027-01-01');
     const today = '2039-01-01';
     const first = dueOccurrencesOn({ rule: r, lastPosted: null, today });

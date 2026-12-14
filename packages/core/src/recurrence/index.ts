@@ -1,5 +1,4 @@
 export { RecurrenceError, type RecurrenceErrorCode } from './errors';
-export { RECURRENCE_CATCH_UP_MAX, RECURRENCE_MAX_YEAR, RECURRENCE_MIN_YEAR } from './limits';
 export {
   isOccurrence,
   nextOccurrence,

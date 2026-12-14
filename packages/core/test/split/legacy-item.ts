@@ -3,11 +3,15 @@
  * compare the current code with it on receipts without tax fields: old events must fold to exactly
  * the same result. Do not change this file when the item split changes.
  */
-import { MAX_RECEIPT_ASSIGNEE_ENTRIES, type ItemId, type MemberId } from '@balance/schema';
+import {
+  MAX_RECEIPT_ASSIGNEE_ENTRIES,
+  type ItemId,
+  type MemberId,
+  MAX_WEIGHT_THOUSANDTHS,
+} from '@balance/schema';
 import { allocate, compareMemberIds } from '../../src/money/allocate';
 import { MONEY_MAX_ABS } from '../../src/money/limits';
 import { SplitError, type SplitErrorCode } from '../../src/split/errors';
-import { SPLIT_ITEM_WEIGHT_MAX } from '../../src/split/limits';
 import type { ResolvedSplitContext, SplitContext, SplitInputsOf } from '../../src/split/types';
 import {
   assertMembers,
@@ -174,10 +178,10 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     else assertMembers(ids, context, `assignee of ${item.item_id}`);
     for (const a of item.assignees) {
       const w = a.weight;
-      if (!Number.isSafeInteger(w) || w < 0 || w > SPLIT_ITEM_WEIGHT_MAX) {
+      if (!Number.isSafeInteger(w) || w < 0 || w > MAX_WEIGHT_THOUSANDTHS) {
         throw new SplitError(
           'WEIGHT_OUT_OF_RANGE',
-          `weight ${String(w)} of ${a.member_id} on ${item.item_id} is not an integer 0 to ${SPLIT_ITEM_WEIGHT_MAX}`,
+          `weight ${String(w)} of ${a.member_id} on ${item.item_id} is not an integer 0 to ${MAX_WEIGHT_THOUSANDTHS}`,
           a.member_id,
         );
       }

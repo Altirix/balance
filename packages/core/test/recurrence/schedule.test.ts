@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import {
   isOccurrence,
   nextOccurrence,
@@ -7,7 +8,6 @@ import {
   occurrenceIndex,
   occurrencePeriod,
   RecurrenceError,
-  RECURRENCE_CATCH_UP_MAX,
   type RecurrenceRule,
 } from '../../src/recurrence/index';
 import { rule, runs } from './helpers';
@@ -236,9 +236,9 @@ describe('validation', () => {
 
   it('rejects a negative index and a limit above the cap', () => {
     expectCode(() => occurrenceDate(base, -1), 'RULE_INVALID');
-    expectCode(() => nextOccurrences(base, null, RECURRENCE_CATCH_UP_MAX + 1), 'LIMIT_INVALID');
-    expect(nextOccurrences(base, null, RECURRENCE_CATCH_UP_MAX)).toHaveLength(
-      RECURRENCE_CATCH_UP_MAX,
+    expectCode(() => nextOccurrences(base, null, MAX_RECURRING_CATCH_UP + 1), 'LIMIT_INVALID');
+    expect(nextOccurrences(base, null, MAX_RECURRING_CATCH_UP)).toHaveLength(
+      MAX_RECURRING_CATCH_UP,
     );
   });
 });

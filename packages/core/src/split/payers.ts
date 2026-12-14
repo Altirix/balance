@@ -1,7 +1,6 @@
 import type { MemberId } from '@balance/schema';
 import { allocate } from '../money/allocate';
 import { SplitError } from './errors';
-import { SPLIT_MIN_PAYERS } from './limits';
 import type { PayerLine, SplitContext } from './types';
 import {
   assertExpenseTotal,
@@ -14,7 +13,7 @@ import {
 } from './validate';
 
 function assertPayerCount(count: number): void {
-  if (count < SPLIT_MIN_PAYERS) throw new SplitError('NO_PAYERS', 'the expense has no payers');
+  if (count === 0) throw new SplitError('NO_PAYERS', 'the expense has no payers');
 }
 
 /**
