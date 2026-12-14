@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './icons';
 import type { ModalFocus } from './useModal';
+import '../styles/sheet.css';
 
 interface BottomSheetProps {
   /** From `useModal`: the dialog's ref and keys. */
@@ -25,22 +26,16 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
-/** Class names of each look. */
+/** Class names of each look: `cat` is the tall sheet with a fixed height (styles/sheet.css). */
 const LOOKS = {
   filter: {
-    backdrop: 'filter-sheet-backdrop',
-    sheet: 'filter-sheet',
-    grab: 'filter-sheet__handle',
-    head: 'filter-sheet__head',
-    title: 'filter-sheet__title',
-    close: 'filter-sheet__close',
+    backdrop: 'sheet-backdrop',
+    sheet: 'sheet',
+    close: 'sheet__close',
   },
   cat: {
-    backdrop: 'cat-sheet-backdrop',
-    sheet: 'cat-sheet',
-    grab: 'cat-sheet__grab',
-    head: 'cat-sheet__head',
-    title: 'cat-sheet__title',
+    backdrop: 'sheet-backdrop sheet-backdrop--tall',
+    sheet: 'sheet sheet--tall',
     close: 'icon-button',
   },
 };
@@ -66,9 +61,9 @@ export function BottomSheet(props: BottomSheetProps) {
         className={props.className === undefined ? c.sheet : `${c.sheet} ${props.className}`}
         onKeyDown={props.modal.onKeyDown}
       >
-        <span className={c.grab} aria-hidden="true" />
-        <div className={c.head}>
-          <h2 id={props.titleId} className={c.title}>
+        <span className="sheet__grab" aria-hidden="true" />
+        <div className="sheet__head">
+          <h2 id={props.titleId} className="sheet__title">
             {props.title}
           </h2>
           <button

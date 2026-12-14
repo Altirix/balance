@@ -1,72 +1,3 @@
-/*
- * The Category and Paid by sheets of the expense search (boards ExpensesFilterCategory,
- * ExpensesFilterPaidBy, gap 54): a bottom sheet with a handle, a title and ×, an optional search,
- * a card of tick rows, the readback card, then Clear and Show N expenses.
- */
-.filter-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: var(--color-sheet-scrim);
-}
-
-.filter-sheet {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: var(--size-content-max);
-  max-height: 85dvh;
-  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
-  border-radius: 28px 28px 0 0;
-  background: var(--color-bg);
-  box-shadow: var(--shadow-sheet);
-  color: var(--color-text);
-}
-
-.filter-sheet__handle {
-  flex: none;
-  width: 40px;
-  height: 4px;
-  margin: 0 auto 12px;
-  border-radius: 2px;
-  background: var(--color-token-dashed);
-}
-
-.filter-sheet__head {
-  display: flex;
-  align-items: center;
-}
-
-.filter-sheet__title {
-  flex: 1;
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 400;
-}
-
-.filter-sheet__close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.filter-sheet__close .icon {
-  width: 18px;
-  height: 18px;
-}
-
 .filter-sheet__search {
   display: flex;
   flex: none;
@@ -267,14 +198,4 @@
 
 .filter-sheet__count--none {
   color: var(--color-error);
-}
-
-@media (min-width: 640px) {
-  .filter-sheet-backdrop {
-    align-items: center;
-  }
-
-  .filter-sheet {
-    border-radius: 28px;
-  }
 }

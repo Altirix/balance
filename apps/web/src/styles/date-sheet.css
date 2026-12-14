@@ -162,7 +162,7 @@
 
 /* The sheet's own gap spaces it: no extra margins above the readback and the buttons, and the
    handle sits close to the title (boards ExpensesDatePicker, AddExpenseDate). */
-.date-sheet .filter-sheet__handle {
+.date-sheet .sheet__grab {
   margin-bottom: 0;
 }
 

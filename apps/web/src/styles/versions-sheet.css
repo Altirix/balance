@@ -1,11 +1,11 @@
 /* Both versions of a conflict (board ExpenseDetailConflictBoth). */
 /* Sized to its content at the bottom, 20px in from the sides, like the delete sheet. */
-.cat-sheet.versions-sheet {
+.sheet--tall.versions-sheet {
   height: auto;
   padding: 0 20px 20px;
 }
 
-.versions-sheet .cat-sheet__head {
+.versions-sheet .sheet__head {
   padding: 6px 0 0;
 }
 
