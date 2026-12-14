@@ -12,6 +12,7 @@ import {
   type LimitsConfig,
 } from '../config';
 import { createDbClient, type Database } from '../db/client';
+import { envReader } from '../env';
 import { createGroupWithEvents, EventsRejectedError, GroupExistsError } from '../db/event-store';
 import { deleteGroupByOperator, finishGroupPurge } from '../db/group-delete';
 import { readCurrentDemo, removeDemoGroup, resetDemoGroup } from '../demo/reset';
@@ -135,9 +136,17 @@ function positive(raw: string | undefined, name: string, min = 1): number | null
   return Number(raw);
 }
 
-function groupId(raw: string | undefined): string {
+function groupId(positionals: readonly string[]): string {
+  const [raw] = positionals;
   if (raw === undefined || !UUID.test(raw)) throw new UsageError('A group ID (UUID) is required');
+  if (positionals.length > 1) throw new UsageError('Only one group ID');
   return raw.toLowerCase();
+}
+
+/** Prints what a delete would do and asks for `--yes`. */
+async function askToConfirm(deps: CliDeps, plan: string): Promise<number> {
+  await deps.stdout(`${plan}Nothing was changed. Run again with --yes to delete.\n`);
+  return EXIT.needsConfirmation;
 }
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
@@ -202,8 +211,7 @@ async function show(deps: CliDeps, args: string[]): Promise<number> {
     options: { events: { type: 'string' }, json: { type: 'boolean' } },
     allowPositionals: true,
   });
-  const id = groupId(positionals[0]);
-  if (positionals.length > 1) throw new UsageError('Only one group ID');
+  const id = groupId(positionals);
   const count = positive(values.events, '--events');
   const detail = await showGroup(deps.db, id, deps.limits.retention);
   if (detail === null) {
@@ -272,8 +280,7 @@ async function remove(deps: CliDeps, args: string[]): Promise<number> {
     options: { yes: { type: 'boolean' } },
     allowPositionals: true,
   });
-  const id = groupId(positionals[0]);
-  if (positionals.length > 1) throw new UsageError('Only one group ID');
+  const id = groupId(positionals);
   const detail = await showGroup(deps.db, id, deps.limits.retention);
   if (detail === null || detail.state === 'deleted') {
     await deps.stderr(
@@ -282,14 +289,13 @@ async function remove(deps: CliDeps, args: string[]): Promise<number> {
     return EXIT.notFound;
   }
   if (values.yes !== true) {
-    await deps.stdout(
+    return askToConfirm(
+      deps,
       `Would delete group ${detail.id} "${clean(detail.name)}": ${detail.events} events ` +
         `(${humanBytes(detail.event_bytes)}), ${detail.file_count} files ` +
         `(${humanBytes(detail.file_bytes)}).\n` +
-        'Every client gets 410 at once. The files and rows are removed. Only a tombstone stays.\n' +
-        'Nothing was changed. Run again with --yes to delete.\n',
+        'Every client gets 410 at once. The files and rows are removed. Only a tombstone stays.\n',
     );
-    return EXIT.needsConfirmation;
   }
   const result = await deleteGroupByOperator(deps.db, id);
   if (result === 'not_found') {
@@ -388,12 +394,11 @@ async function demoRemove(deps: CliDeps, args: string[]): Promise<number> {
     return EXIT.notFound;
   }
   if (values.yes !== true) {
-    await deps.stdout(
+    return askToConfirm(
+      deps,
       `Would delete the demo group ${current.groupId} and its link. Every client gets 410 at ` +
-        'once. While DEMO_GROUP=on, the next visitor or worker tick makes a new one.\n' +
-        'Nothing was changed. Run again with --yes to delete.\n',
+        'once. While DEMO_GROUP=on, the next visitor or worker tick makes a new one.\n',
     );
-    return EXIT.needsConfirmation;
   }
   const removed = await removeDemoGroup(deps.db);
   await deps.stdout(
@@ -554,26 +559,17 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
 
 type Command = (deps: CliDeps, args: string[]) => Promise<number>;
 
-/** The subcommands of `groups` and `demo`. */
-const SUBCOMMANDS: ReadonlyMap<string, ReadonlyMap<string, Command>> = new Map([
-  [
-    'groups',
-    new Map<string, Command>([
-      ['list', list],
-      ['show', show],
-      ['create', create],
-      ['delete', remove],
-    ]),
-  ],
-  [
-    'demo',
-    new Map<string, Command>([
-      ['status', demoStatus],
-      ['reset', demoReset],
-      ['remove', demoRemove],
-    ]),
-  ],
-]);
+/** Every command, by its words. Each one parses its own options. */
+const COMMANDS: Readonly<Record<string, Command>> = {
+  'groups list': list,
+  'groups show': show,
+  'groups create': create,
+  'groups delete': remove,
+  stats,
+  'demo status': demoStatus,
+  'demo reset': demoReset,
+  'demo remove': demoRemove,
+};
 
 /** True when the command line asks for the help text. */
 function wantsHelp(argv: readonly string[]): boolean {
@@ -597,17 +593,16 @@ async function failedExit(deps: CliDeps, err: unknown): Promise<number> {
 
 /** Runs one command and returns its exit code. Prints only through `deps`. */
 export async function runCli(argv: readonly string[], deps: CliDeps): Promise<number> {
-  const [first, second, ...rest] = argv;
   try {
     if (wantsHelp(argv)) {
       await deps.stdout(HELP);
       return EXIT.ok;
     }
-    if (first === 'stats') return await stats(deps, argv.slice(1));
-    const command =
-      first === undefined || second === undefined ? undefined : SUBCOMMANDS.get(first)?.get(second);
+    const words = argv[0] === 'stats' ? 1 : 2;
+    const name = argv.slice(0, words).join(' ');
+    const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
     if (command === undefined) throw new UsageError('Unknown command. Run balance-admin --help');
-    return await command(deps, rest);
+    return await command(deps, argv.slice(words));
   } catch (err) {
     return failedExit(deps, err);
   }
@@ -636,7 +631,7 @@ async function main(): Promise<number> {
     config = loadMigrateConfig();
     limits = loadLimits(process.env.LIMITS_FILE?.trim() || 'config/limits.json');
     const issues: string[] = [];
-    demoGroup = parseDemoGroup((key) => process.env[key]?.trim() || undefined, issues);
+    demoGroup = parseDemoGroup(envReader(process.env), issues);
     if (issues.length > 0) throw new ConfigError(issues);
   } catch (err) {
     if (err instanceof ConfigError) {
