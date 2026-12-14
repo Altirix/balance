@@ -15,19 +15,19 @@ import { LINE_MATCH_MIN } from './similarity';
  */
 
 /** Penalty of a line that one side has inside the shared part and the other has not. */
-export const GAP = 1.5;
+const GAP = 1.5;
 /** Penalty of a line cut at the edge of a photo (a copy of a line the other side has). */
-export const EDGE = 0.5;
+const EDGE = 0.5;
 /** Penalty of a line that extends the consensus past its end: tiny, to prefer a match. */
 const EXTEND = 0.05;
 /** Most lines at one end that may be cut copies. */
-export const EDGE_ROWS = 5;
+const EDGE_ROWS = 5;
 /** Lines this close to the top or bottom of a photo lie at its edge, where print is least sharp. */
 export const EDGE_LINES = 2;
 /** Fewest matched lines of a placement. */
-export const MIN_MATCHED = 2;
+const MIN_MATCHED = 2;
 /** Lowest score of a placement. */
-export const MIN_SCORE = 6;
+const MIN_SCORE = 6;
 /** Placements traced back at most, best first, when looking for alternatives. */
 const MAX_TRACES = 40;
 

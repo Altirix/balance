@@ -13,7 +13,6 @@ import {
   stackReceiptPages,
   blankStrips,
   boxStrips,
-  tallStrips,
   textRotation,
   viewportMatrix,
   type OcrPage,
@@ -324,17 +323,6 @@ describe('screenshots and tall pictures', () => {
     const grey = digitalGrey(rgba, 2, 1, null);
     expect([...grey.data]).toEqual([255, 0]);
     expect(digitalGrey(rgba, 2, 1, 4).width).toBe(4);
-  });
-
-  it('cuts a tall picture into overlapping strips, the last one ending at the bottom', () => {
-    expect(tallStrips(100, 120, { maxAspect: 1.5, overlap: 0.25 })).toEqual([{ y0: 0, y1: 120 }]);
-    const strips = tallStrips(100, 500, { maxAspect: 1.5, overlap: 0.25 });
-    expect(strips[0]).toEqual({ y0: 0, y1: 150 });
-    expect(strips[1]).toEqual({ y0: 112, y1: 262 });
-    expect(strips[strips.length - 1]).toEqual({ y0: 350, y1: 500 });
-    for (let k = 1; k < strips.length; k += 1) {
-      expect((strips[k]?.y0 ?? 0) < (strips[k - 1]?.y1 ?? 0)).toBe(true);
-    }
   });
 
   it('cuts a tall screenshot in blank rows only, with no overlap', () => {

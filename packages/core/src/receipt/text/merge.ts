@@ -1,17 +1,6 @@
 import { formatDecimalMinor } from '../../import/decimal';
 import { currencyExponent } from '../../money/currency';
-import {
-  EDGE,
-  EDGE_LINES,
-  EDGE_ROWS,
-  GAP,
-  MIN_MATCHED,
-  MIN_SCORE,
-  placePhoto,
-  type ConsensusNode,
-  type Placement,
-  type Reading,
-} from './align';
+import { EDGE_LINES, placePhoto, type ConsensusNode, type Placement, type Reading } from './align';
 import { checkReceiptLayout, lineLabel, type LayoutCheckOptions } from './checks';
 import { voteLines } from './fuse';
 import { betterPlace, type LinePlace, type PagePoint, type StripPlacement } from './position';
@@ -63,15 +52,6 @@ const WEAK_RUN = 3;
 /** Longest run of lines compared across a seam with no overlap, for a second copy. */
 const MAX_REPEAT_RUN = 8;
 
-/** One way that the bottom of photo P overlaps the top of photo Q. */
-interface Overlap {
-  readonly score: number;
-  /** Matched line pairs (index in P, index in Q), top to bottom. */
-  readonly pairs: readonly (readonly [number, number])[];
-  /** Lines of P under the last match, cut at its edge (Q has them). */
-  readonly pCut: number;
-}
-
 /**
  * How alike two lines are for a seam between two photos. `lineSimilarity`, with one more rule: a
  * seam match needs one field read exactly the same, the amount, the item number, or the name.
@@ -89,121 +69,6 @@ export function seamSimilarity(a: LayoutLine, b: LayoutLine): number {
     (a.itemNumber !== null && a.itemNumber === b.itemNumber) ||
     (key(a.name).length >= 3 && key(a.name) === key(b.name));
   return exact ? s : LINE_MATCH_MIN - 1;
-}
-
-const NEG = Number.NEGATIVE_INFINITY;
-
-/**
- * The table of the overlap alignment. d[i][j]: best score of P[..i) (free start) against Q[..j).
- * from: 0 diag, 1 up, 2 left, 3 start.
- */
-class OverlapTable {
-  readonly d: number[][] = [];
-  readonly from: number[][] = [];
-  /** True when the path to the cell holds a match (the overlap has started). */
-  private readonly started: boolean[][] = [];
-  private readonly sim: number[][] = [];
-
-  constructor(p: readonly LayoutLine[], q: readonly LayoutLine[]) {
-    const n = p.length;
-    const m = q.length;
-    for (let i = 0; i <= n; i += 1) {
-      this.d.push(new Array<number>(m + 1).fill(NEG));
-      this.from.push(new Array<number>(m + 1).fill(3));
-      this.started.push(new Array<boolean>(m + 1).fill(false));
-    }
-    for (let i = 0; i < n; i += 1) {
-      this.sim.push(q.map((line) => seamSimilarity(p[i] as LayoutLine, line)));
-    }
-    for (let i = 0; i <= n; i += 1) (this.d[i] as number[])[0] = 0;
-    for (let j = 1; j <= m; j += 1) {
-      (this.d[0] as number[])[j] = -EDGE * j;
-      (this.from[0] as number[])[j] = 2;
-    }
-    for (let i = 1; i <= n; i += 1) for (let j = 1; j <= m; j += 1) this.fill(i, j);
-  }
-
-  private startedAt(i: number, j: number): boolean {
-    return (this.started[i] as boolean[])[j] === true;
-  }
-
-  private fill(i: number, j: number): void {
-    const up = this.d[i - 1] as number[];
-    const di = this.d[i] as number[];
-    const s = (this.sim[i - 1] as number[])[j - 1] ?? NEG;
-    let best = NEG;
-    let way = 3;
-    if (s >= LINE_MATCH_MIN && (up[j - 1] ?? NEG) > NEG) {
-      best = (up[j - 1] ?? 0) + s;
-      way = 0;
-    }
-    // A line of P not in Q: only inside the overlap (after the first match).
-    const vUp = (up[j] ?? NEG) - GAP;
-    if (vUp > best && this.startedAt(i - 1, j)) {
-      best = vUp;
-      way = 1;
-    }
-    // A line of Q not in P: inside the overlap, or above it (cut at the top of Q).
-    const inside = this.startedAt(i, j - 1);
-    const vLeft = (di[j - 1] ?? NEG) - (inside ? GAP : EDGE);
-    if (vLeft > best) {
-      best = vLeft;
-      way = 2;
-    }
-    di[j] = best;
-    (this.from[i] as number[])[j] = way;
-    (this.started[i] as boolean[])[j] =
-      way === 0 || (way === 1 && this.startedAt(i - 1, j)) || (way === 2 && inside);
-  }
-
-  /** The matched pairs of the path that ends at cell (i, j), in order. */
-  trace(i: number, j: number): [number, number][] {
-    const pairs: [number, number][] = [];
-    let a = i;
-    let b = j;
-    while (a > 0 && b > 0) {
-      const way = (this.from[a] as number[])[b];
-      if (way === 0) {
-        pairs.push([a - 1, b - 1]);
-        a -= 1;
-        b -= 1;
-      } else if (way === 1) a -= 1;
-      else if (way === 2) b -= 1;
-      else break;
-    }
-    return pairs.reverse();
-  }
-}
-
-/**
- * The overlaps of the end of `p` with the start of `q`, best first. Semi-global alignment: the
- * lines of P above the overlap and of Q below it are free; inside it, a line that one photo has
- * and the other has not costs `GAP`.
- */
-export function overlapsOf(p: readonly LayoutLine[], q: readonly LayoutLine[]): Overlap[] {
-  const n = p.length;
-  const m = q.length;
-  if (n === 0 || m === 0) return [];
-  const table = new OverlapTable(p, q);
-  const found: Overlap[] = [];
-  const seen = new Set<string>();
-  for (let i = n; i >= Math.max(1, n - EDGE_ROWS); i -= 1) {
-    for (let j = 1; j <= m; j += 1) {
-      // The overlap ends on a match.
-      const score =
-        (table.from[i] as number[])[j] === 0
-          ? ((table.d[i] as number[])[j] ?? NEG) - EDGE * (n - i)
-          : NEG;
-      if (score < MIN_SCORE) continue;
-      const pairs = table.trace(i, j);
-      const id = pairs.map(([x, y]) => `${x}:${y}`).join(',');
-      if (pairs.length < MIN_MATCHED || seen.has(id)) continue;
-      seen.add(id);
-      found.push({ score, pairs, pCut: n - i });
-    }
-  }
-  found.sort((x, y) => y.score - x.score || y.pairs.length - x.pairs.length);
-  return found;
 }
 
 /** A line of photo `id`, with its page and the page of its place set to that photo. */

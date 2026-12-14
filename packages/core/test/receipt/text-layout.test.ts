@@ -9,7 +9,7 @@ import {
   type OcrPage,
 } from '../../src/index';
 import { readPriceWord } from '../../src/receipt/text/layout';
-import { overlapsOf, seamSimilarity } from '../../src/receipt/text/merge';
+import { seamSimilarity } from '../../src/receipt/text/merge';
 import { receiptText, syntheticPages, TRUTH } from './fixtures/uk-warehouse-pages';
 
 const GBP = { currency: 'GBP', locale: 'en' } as const;
@@ -298,7 +298,6 @@ describe('mergeReceiptPages with repeated items', () => {
   it('one matching line is no overlap', () => {
     const a = readReceiptLayout([...X, ...F].join('\n'), GBP);
     const b = readReceiptLayout([...F, ...J].join('\n'), GBP);
-    expect(overlapsOf(a.lines, b.lines)).toEqual([]);
     const merged = mergeReceiptPages([a, b], GBP);
     expect(merged.warnings.map((w) => w.code)).toContain('pages_not_overlapping');
     expect(merged.lines).toHaveLength(4);
@@ -314,8 +313,6 @@ describe('mergeReceiptPages with repeated items', () => {
       GBP,
       1,
     );
-    const options = overlapsOf(a.lines, b.lines);
-    expect(options.map((o) => o.pCut)).toEqual([1, 0]);
     const merged = mergeReceiptPages([a, b], GBP);
     expect(merged.lines.map((l) => l.lineMinor)).toEqual([799, 999, 999, 999, 869]);
     expect(merged.checks.every((c) => c.ok)).toBe(true);

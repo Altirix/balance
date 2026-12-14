@@ -35,7 +35,6 @@ export {
   findPaperEdges,
   rectifyPaper,
   rowSlopes,
-  shearGrey,
   shearRows,
   type BalancedGreyOptions,
   type EdgeLine,
@@ -63,7 +62,6 @@ export type {
   LayoutTotals,
   LayoutTaxGroup,
 } from './layout-types';
-export { receiptTextLocales } from './locale';
 export {
   RECEIPT_CROP_MARGIN,
   betterPlace,
@@ -120,9 +118,7 @@ export {
   digitalGrey,
   gapStrips,
   looksDigital,
-  tallStrips,
   type TallStrip,
-  type TallStripOptions,
 } from './digital';
 export {
   PDF_IMAGE_KIND,

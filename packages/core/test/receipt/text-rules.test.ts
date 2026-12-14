@@ -4,7 +4,6 @@ import {
   ReceiptError,
   parseReceiptText,
   receiptDraftFromScan,
-  receiptTextLocales,
   type OcrLine,
   type ReceiptTextLocale,
   type ReceiptTextResult,
@@ -596,8 +595,7 @@ describe('hostile input', () => {
 });
 
 describe('locale and review', () => {
-  it('lists the locales and falls back to English for an unknown one', () => {
-    expect(receiptTextLocales()).toEqual(['en']);
+  it('falls back to English for an unknown one', () => {
     const r = parseReceiptText('Tea 1.00\nTotal 1.00', {
       currency: 'USD',
       locale: 'xx' as ReceiptTextLocale,
