@@ -171,7 +171,8 @@ describe('Refund action and step', () => {
     await userEvent.click(await screen.findByRole('button', { name: r.step.change }));
     // Two payers to start, shared equally until an amount is typed.
     await userEvent.click(screen.getByRole('button', { name: e.form.payers.remove('Ben') }));
-    await userEvent.selectOptions(screen.getByLabelText(r.step.backTo), 'Chloe');
+    await userEvent.click(screen.getByRole('button', { name: e.form.payers.addAsPayer('Chloe') }));
+    await userEvent.click(screen.getByRole('button', { name: e.form.payers.remove('Ana') }));
     await userEvent.click(screen.getByRole('button', { name: r.step.save }));
     await waitFor(async () => expect(await created()).toHaveLength(2));
     const [, refund] = await created();

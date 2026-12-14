@@ -239,7 +239,6 @@ describe('recurring bill form', () => {
     ).toBeEnabled();
     expect(screen.queryByText(f.foreignHint)).toBeNull();
     await fillBasics();
-    await userEvent.click(screen.getByRole('button', { name: f.splitEditLabel }));
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((x) => x.textContent)).toEqual(['Equal', 'Shares', 'Exact']);
   });
@@ -249,7 +248,6 @@ describe('recurring bill form', () => {
     renderAt('/more/recurring/new');
     await fillBasics();
     await userEvent.click(screen.getByRole('switch', { name: f.proRata }));
-    await userEvent.click(screen.getByRole('button', { name: f.splitEditLabel }));
     expect((await screen.findAllByRole('tab')).map((x) => x.textContent)).toEqual([
       'Equal',
       'Shares',
@@ -262,7 +260,6 @@ describe('recurring bill form', () => {
     await userEvent.type(screen.getByLabelText(en.expenses.split.weightLabel('Ben')), '30');
     await userEvent.clear(screen.getByLabelText(en.expenses.split.weightLabel('Chloe')));
     await userEvent.type(screen.getByLabelText(en.expenses.split.weightLabel('Chloe')), '20');
-    await userEvent.click(screen.getByRole('button', { name: en.expenses.split.apply }));
     await userEvent.click(screen.getByRole('button', { name: f.save }));
     expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
     const [event] = await outboxEvents();
@@ -293,9 +290,7 @@ describe('recurring bill form', () => {
     await seedFlat();
     renderAt('/more/recurring/new');
     await fillBasics();
-    await userEvent.click(screen.getByRole('button', { name: f.splitEditLabel }));
     await userEvent.click(await screen.findByRole('tab', { name: 'Exact' }));
-    await userEvent.click(screen.getByRole('button', { name: en.expenses.split.apply }));
     await userEvent.click(screen.getByRole('switch', { name: f.proRata }));
     expect(await screen.findByText(r.issues.SPLIT_UNSUPPORTED)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: f.save }));

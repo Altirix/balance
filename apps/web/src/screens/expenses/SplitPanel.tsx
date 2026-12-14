@@ -46,13 +46,15 @@ interface SplitPanelProps {
    */
   absent: ReadonlyMap<string, string | null>;
   /** "Preset: Rent. Change": the name of the Preset pill. */
-  presetLabel: string;
+  presetLabel?: string;
   /** The preset menu (`PresetMenu`), shown in place of the rows while open. */
-  presetMenu: (close: () => void) => ReactNode;
+  presetMenu?: (close: () => void) => ReactNode;
   /** Notes of the chosen preset (`PresetNotes`). */
-  presetNotes: ReactNode;
+  presetNotes?: ReactNode;
   /** The Items tab (`ItemsCard`), shown in place of the rows on an item split. */
-  items: ReactNode;
+  items?: ReactNode;
+  /** The tabs offered; a recurring bill has no Items. */
+  methods?: readonly SplitMethod[];
   error: string | null;
   onChange: (split: SplitDraft) => void;
 }
@@ -67,6 +69,7 @@ interface SplitPanelProps {
 export function SplitPanel(props: SplitPanelProps) {
   const { split, evaluation, total, currency } = props;
   const c = t.sheets.split;
+  const methods = props.methods ?? PANEL_METHODS;
   const order = props.members.map((m) => m.id);
   const rows = props.members.filter((m) => split.included.includes(m.id));
   const [menu, setMenu] = useState(false);
@@ -95,7 +98,7 @@ export function SplitPanel(props: SplitPanelProps) {
               </>
             )}
           </h2>
-          {isItem ? null : (
+          {isItem || props.presetMenu === undefined ? null : (
             <button
               type="button"
               className="split-card__preset"
@@ -110,15 +113,15 @@ export function SplitPanel(props: SplitPanelProps) {
         </div>
         {menu ? (
           <PresetDropdown pillRef={pillRef} onClose={() => setMenu(false)}>
-            {props.presetMenu(() => setMenu(false))}
+            {props.presetMenu?.(() => setMenu(false))}
           </PresetDropdown>
         ) : null}
         {props.presetNotes}
-        <MethodTabs method={split.method} onChoose={choose} />
+        <MethodTabs methods={methods} method={split.method} onChoose={choose} />
         <div
           id="split-card-rows"
           role="tabpanel"
-          aria-labelledby={tabIdOf(split.method, split.method)}
+          aria-labelledby={tabIdOf(methods, split.method, split.method)}
         >
           {isItem ? (
             props.items
@@ -192,8 +195,12 @@ function absentNotice(name: string, left: string | null): string {
  * The id of a method's tab. The chosen one is FIELD_IDS.split, focused on a split problem; a
  * percent split from a preset shows its amounts until a tab is chosen, so then the first is.
  */
-function tabIdOf(method: SplitMethod, chosen: SplitMethod): string {
-  const focus = PANEL_METHODS.includes(chosen) ? chosen : PANEL_METHODS[0];
+function tabIdOf(
+  methods: readonly SplitMethod[],
+  method: SplitMethod,
+  chosen: SplitMethod,
+): string {
+  const focus = methods.includes(chosen) ? chosen : methods[0];
   return method === focus ? FIELD_IDS.split : `split-card-tab-${method}`;
 }
 
@@ -238,10 +245,14 @@ function PresetDropdown(props: {
 const PANEL_METHODS: readonly SplitMethod[] = [...EDITOR_METHODS, 'item'];
 
 /** Equal / Shares / Exact / Items, a full-width segmented row; arrow keys move and choose. */
-function MethodTabs(props: { method: SplitMethod; onChoose: (method: SplitMethod) => void }) {
+function MethodTabs(props: {
+  methods: readonly SplitMethod[];
+  method: SplitMethod;
+  onChoose: (method: SplitMethod) => void;
+}) {
   const tabRefs = useRef<Partial<Record<SplitMethod, HTMLButtonElement | null>>>({});
   const onTabKey = (event: KeyboardEvent, index: number) => {
-    const last = PANEL_METHODS.length - 1;
+    const last = props.methods.length - 1;
     const targets: Record<string, number> = {
       ArrowRight: index === last ? 0 : index + 1,
       ArrowLeft: index === 0 ? last : index - 1,
@@ -249,7 +260,7 @@ function MethodTabs(props: { method: SplitMethod; onChoose: (method: SplitMethod
       End: last,
     };
     const target = targets[event.key];
-    const method = target === undefined ? undefined : PANEL_METHODS[target];
+    const method = target === undefined ? undefined : props.methods[target];
     if (method === undefined) return;
     event.preventDefault();
     props.onChoose(method);
@@ -257,10 +268,10 @@ function MethodTabs(props: { method: SplitMethod; onChoose: (method: SplitMethod
   };
   return (
     <div role="tablist" aria-label={t.common.splitMethod} className="split-card__methods">
-      {PANEL_METHODS.map((method, index) => (
+      {props.methods.map((method, index) => (
         <button
           key={method}
-          id={tabIdOf(method, props.method)}
+          id={tabIdOf(props.methods, method, props.method)}
           ref={(el) => {
             tabRefs.current[method] = el;
           }}
@@ -268,7 +279,7 @@ function MethodTabs(props: { method: SplitMethod; onChoose: (method: SplitMethod
           role="tab"
           aria-selected={props.method === method}
           aria-controls="split-card-rows"
-          tabIndex={tabIdOf(method, props.method) === FIELD_IDS.split ? 0 : -1}
+          tabIndex={tabIdOf(props.methods, method, props.method) === FIELD_IDS.split ? 0 : -1}
           onClick={() => props.onChoose(method)}
           onKeyDown={(e) => onTabKey(e, index)}
         >

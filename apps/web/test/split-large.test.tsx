@@ -6,11 +6,6 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
 import {
-  EDITOR_METHODS,
-  newSplitDraft,
-  type SplitDraft,
-} from '../src/features/expenses/split-draft';
-import {
   evaluatePayers,
   startSeveral,
   payerIdsOf,
@@ -18,12 +13,10 @@ import {
 } from '../src/features/expenses/payers-draft';
 import { PaidByField } from '../src/screens/expenses/PaidByField';
 import { filterMembers } from '../src/screens/expenses/MemberTools';
-import { SplitEditor } from '../src/screens/expenses/SplitEditor';
 import PresetMenu from '../src/screens/presets/PresetMenu';
 import { naturalCompare, sortPresets } from '../src/screens/presets/sort';
 
 const e = en.expenses;
-const s = e.split;
 
 function makeMembers(n: number) {
   return Array.from({ length: n }, (_, i) => ({
@@ -31,75 +24,6 @@ function makeMembers(n: number) {
     name: `Member ${String(i + 1).padStart(2, '0')}`,
   }));
 }
-
-function renderEditor(n: number, overrides: Partial<SplitDraft> = {}, total: number | null = 3000) {
-  const members = makeMembers(n);
-  const ids = members.map((m) => m.id);
-  const onApply = vi.fn();
-  render(
-    <SplitEditor
-      initial={{ ...newSplitDraft(ids), ...overrides }}
-      total={total}
-      refund={false}
-      currency="EUR"
-      groupMemberIds={ids}
-      members={members}
-      methods={EDITOR_METHODS}
-      membersHeading="Members"
-      payerName="Member 01"
-      onApply={onApply}
-      onCancel={() => undefined}
-    />,
-  );
-  return { members, ids, onApply };
-}
-
-describe('split editor with many members', () => {
-  it('offers a filter and Everyone / No one above 10 members, not below', async () => {
-    renderEditor(10);
-    expect(screen.queryByRole('searchbox', { name: en.common.findAMember })).toBeNull();
-    expect(screen.queryByRole('button', { name: s.everyone })).toBeNull();
-  });
-
-  it('filters rows by name and keeps hidden members ticked', async () => {
-    renderEditor(30);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(30);
-    await userEvent.type(
-      screen.getByRole('searchbox', { name: en.common.findAMember }),
-      'member 2',
-    );
-    // Member 20 to 29.
-    expect(screen.getAllByRole('checkbox')).toHaveLength(10);
-    expect(screen.getByText(s.selectedCount(30, 30))).toBeVisible();
-    await userEvent.clear(screen.getByRole('searchbox', { name: en.common.findAMember }));
-    await userEvent.type(screen.getByRole('searchbox', { name: en.common.findAMember }), 'zzz');
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    expect(screen.getByText(en.common.noMatch)).toBeVisible();
-  });
-
-  it('Everyone and No one change the whole list, and Apply follows', async () => {
-    const { onApply } = renderEditor(30);
-    const apply = screen.getByRole('button', { name: s.apply });
-    await userEvent.click(screen.getByRole('button', { name: s.noOne }));
-    expect(screen.getByText(s.selectedCount(0, 30))).toBeVisible();
-    expect(screen.getAllByRole('checkbox').every((c) => !(c as HTMLInputElement).checked)).toBe(
-      true,
-    );
-    expect(apply).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: s.everyone }));
-    expect(screen.getByText(s.selectedCount(30, 30))).toBeVisible();
-    expect(apply).toBeEnabled();
-    await userEvent.click(apply);
-    expect(onApply).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the status and Apply in one bar that is not inside the member list', () => {
-    renderEditor(30);
-    const bar = screen.getByRole('status', { name: en.common.totalCheck }).parentElement;
-    expect(bar).toHaveClass('split-bar');
-    expect(within(bar as HTMLElement).getByRole('button', { name: s.apply })).toBeVisible();
-  });
-});
 
 describe('several payers with many members', () => {
   function Harness({ n }: { n: number }) {

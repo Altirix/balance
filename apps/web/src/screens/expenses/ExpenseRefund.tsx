@@ -15,7 +15,10 @@ import { useExpenseScreenContext } from '../../features/expenses/state';
 import { navigateUp } from '../../features/navigation/up';
 import { MoneyField, Notice } from './fields';
 import { NotFound } from './NotFound';
-import { PaidByField } from './PaidByField';
+import { PayersCard } from './PayersCard';
+import { memberTones } from '../../group/local';
+
+const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
 import { defaultReceivers, receiversFromPayers, refundErrors, refundRequest } from './refund-form';
 
 const FIELD_IDS = {
@@ -168,13 +171,14 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
           />
         ) : (
           <>
-            <PaidByField
+            <PayersCard
               value={receivers}
               evaluation={evaluation}
               total={total}
               currency={currency}
-              groupMemberIds={groupMemberIds}
               members={members}
+              absent={NO_ABSENT}
+              tones={memberTones(state)}
               addable={selectableMembers(state)}
               pickerId={FIELD_IDS.receiver}
               label={s.backTo}
