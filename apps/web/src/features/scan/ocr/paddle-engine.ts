@@ -1,6 +1,5 @@
 import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/core';
 import type { ReaderFileSet } from './assets';
-import { OCR_IDLE_TERMINATE_MS, OCR_RUN_TIMEOUT_MS } from './constants';
 import {
   OcrError,
   type DeviceFacts,
@@ -19,31 +18,37 @@ import {
 } from './paddle-constants';
 
 /*
- * The PaddleOCR reader of the device (D33): PP-OCRv4 mobile models in ONNX Runtime Web, run in a
- * module worker so the page stays responsive. Below: the messages between page and worker, the
- * files, and the engine.
+ * The PaddleOCR reader of the device: PP-OCRv4 mobile models in ONNX Runtime Web, run in a module
+ * worker so the page stays responsive. Below: the messages between page and worker, the files,
+ * and the engine.
  */
 
-/** URLs of the PaddleOCR reader files, on the page origin. */
-export interface PaddleUrls {
-  runtime: string;
-  wasm: string;
-  detector: string;
-  recogniser: string;
+/** A run is stopped after this long (worker start and reading). */
+const RUN_TIMEOUT_MS = 120_000;
+
+/** The worker is ended after this long idle, so its memory goes back. */
+const IDLE_TERMINATE_MS = 30_000;
+
+type PaddleFile = keyof typeof PADDLE_FILES;
+
+const PADDLE_KEYS = Object.keys(PADDLE_FILES) as PaddleFile[];
+
+function byFile<T>(value: (key: PaddleFile) => T): Record<PaddleFile, T> {
+  return Object.fromEntries(PADDLE_KEYS.map((key) => [key, value(key)])) as Record<PaddleFile, T>;
 }
 
 /** What the worker needs to start: the file URLs (same origin), their pins, and its threads. */
 export interface PaddleSetup {
-  readonly urls: PaddleUrls;
-  /** SHA-256 of each file, checked by the worker before it uses the bytes. */
-  readonly sha256: { readonly [K in keyof PaddleUrls]: string };
-  /** Cache Storage name of the files (read first, then the network of the same origin). */
+  readonly urls: Readonly<Record<PaddleFile, string>>;
+  /** Checked by the worker before it uses the bytes. */
+  readonly sha256: Readonly<Record<PaddleFile, string>>;
+  /** Read first, then the network of the same origin. */
   readonly cacheName: string;
-  /** ONNX Runtime threads: 1 unless the page is cross-origin isolated. */
+  /** 1 unless the page is cross-origin isolated. */
   readonly threads: number;
 }
 
-interface PaddleReadRequest {
+export interface PaddleToWorker {
   readonly type: 'read';
   readonly id: number;
   /** The picture to read (PNG or any type the browser decodes). It stays in memory. */
@@ -52,8 +57,6 @@ interface PaddleReadRequest {
   /** Longest side of the detector input. */
   readonly detLimit: number;
 }
-
-export type PaddleToWorker = PaddleReadRequest;
 
 /** Why the worker failed: the files or the runtime would not start, memory, or anything else. */
 export type PaddleErrorCode = 'load' | 'memory' | 'failed';
@@ -69,27 +72,15 @@ export type PaddleFromWorker =
       readonly message: string;
     };
 
-export function paddleUrls(origin: string): PaddleUrls {
-  const at = (file: string): string => new URL(`${PADDLE_BASE_PATH}/${file}`, origin).href;
-  return {
-    runtime: at(PADDLE_FILES.runtime.file),
-    wasm: at(PADDLE_FILES.wasm.file),
-    detector: at(PADDLE_FILES.detector.file),
-    recogniser: at(PADDLE_FILES.recogniser.file),
-  };
+export function paddleUrls(origin: string): Record<PaddleFile, string> {
+  return byFile((key) => new URL(`${PADDLE_BASE_PATH}/${PADDLE_FILES[key].file}`, origin).href);
 }
 
-/** The PaddleOCR file set. */
 export function paddleFileSet(origin: string): ReaderFileSet {
   const urls = paddleUrls(origin);
   return {
     cacheName: PADDLE_CACHE_NAME,
-    files: [
-      { url: urls.runtime, pin: PADDLE_FILES.runtime },
-      { url: urls.wasm, pin: PADDLE_FILES.wasm },
-      { url: urls.detector, pin: PADDLE_FILES.detector },
-      { url: urls.recogniser, pin: PADDLE_FILES.recogniser },
-    ],
+    files: PADDLE_KEYS.map((key) => ({ url: urls[key], pin: PADDLE_FILES[key] })),
   };
 }
 
@@ -99,7 +90,6 @@ export function paddleFileSet(origin: string): ReaderFileSet {
  * timeout ends the worker at once. The worker reads the picture from memory.
  */
 
-/** The part of a Worker that the engine uses. */
 export interface PaddleWorkerLike {
   onmessage: ((event: MessageEvent<PaddleFromWorker>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
@@ -108,14 +98,11 @@ export interface PaddleWorkerLike {
 }
 
 /** Seams. Production defaults start the real worker. */
-export interface PaddleEngineDeps {
+interface PaddleEngineDeps {
   makeWorker?: () => PaddleWorkerLike;
   setup?: () => PaddleSetup;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (id: unknown) => void;
-  runTimeoutMs?: number;
-  idleMs?: number;
-  /** Longest side of the detector input. Default `PADDLE_DET_LIMIT`. */
   detLimit?: number;
 }
 
@@ -132,16 +119,10 @@ export function paddleThreads(isolated: boolean, cores: number | undefined): num
   return Math.max(1, Math.min(PADDLE_MAX_THREADS, cores ?? 1));
 }
 
-/** The worker setup of this page. */
 export function paddleSetup(origin: string = location.origin): PaddleSetup {
   return {
     urls: paddleUrls(origin),
-    sha256: {
-      runtime: PADDLE_FILES.runtime.sha256,
-      wasm: PADDLE_FILES.wasm.sha256,
-      detector: PADDLE_FILES.detector.sha256,
-      recogniser: PADDLE_FILES.recogniser.sha256,
-    },
+    sha256: byFile((key) => PADDLE_FILES[key].sha256),
     cacheName: PADDLE_CACHE_NAME,
     threads: paddleThreads(
       typeof crossOriginIsolated === 'boolean' && crossOriginIsolated,
@@ -153,8 +134,6 @@ export function paddleSetup(origin: string = location.origin): PaddleSetup {
 export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
   const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer = deps.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
-  const timeoutMs = deps.runTimeoutMs ?? OCR_RUN_TIMEOUT_MS;
-  const idleMs = deps.idleMs ?? OCR_IDLE_TERMINATE_MS;
 
   let worker: PaddleWorkerLike | null = null;
   let idle: unknown = null;
@@ -230,7 +209,7 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
           timer = setTimer(() => {
             void terminate();
             reject(new OcrError('timeout'));
-          }, timeoutMs);
+          }, RUN_TIMEOUT_MS);
           onAbort = () => {
             void terminate();
             reject(new OcrError('aborted'));
@@ -263,16 +242,15 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
         busy = false;
         // A failed run leaves no half-made worker behind; a good one waits for the next photo.
         if (failed) await terminate();
-        else if (worker !== null) idle = setTimer(() => void terminate(), idleMs);
+        else if (worker !== null) idle = setTimer(() => void terminate(), IDLE_TERMINATE_MS);
       }
     },
   };
 }
 
 /**
- * The detector side for a device, or null when it cannot run this reader. ONNX Runtime Web needs
- * WebAssembly SIMD. A device with `PADDLE_LOW_MEMORY_GB` or less reads a smaller picture. There is
- * no plan below it: such a device gets no reading on the device (see paddle-constants.ts).
+ * The detector side for a device, or null when it cannot run this reader: ONNX Runtime Web needs
+ * WebAssembly SIMD. There is no plan below the low memory one (see paddle-constants.ts).
  */
 export function paddleDetLimit(facts: DeviceFacts): number | null {
   if (!facts.simd) return null;
@@ -282,7 +260,6 @@ export function paddleDetLimit(facts: DeviceFacts): number | null {
     : PADDLE_DET_LIMIT;
 }
 
-/** The reader module that `deviceReader` loads. */
 export const paddleReader: ReaderModule = {
   files: paddleFileSet,
   createEngine(facts) {

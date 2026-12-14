@@ -19,9 +19,8 @@ import { MAX_PHOTOS_PER_OWNER } from '../attachments/constants';
 import { MAX_IMAGE_SIDE } from '../attachments/image/constants';
 
 /*
- * Which parts of the processed receipt strips a saved expense keeps (02 Architecture 9.6, 04
- * Algorithms 3.12), and the positions of its lines on the kept pictures. Pure: the canvas work is
- * in `keep-pictures-canvas.ts`.
+ * Which parts of the processed receipt strips a saved expense keeps, and the positions of its
+ * lines on the kept pictures. Pure: the canvas work is in `keep-pictures-canvas.ts`.
  *
  * By default only the part from the top of the first item to the bottom of the totals block is
  * kept, so the payment slip under the totals (card digits, merchant and membership numbers) and
@@ -40,7 +39,7 @@ import { MAX_IMAGE_SIDE } from '../attachments/image/constants';
 const KEEP_MIN_WIDTH_PX = 600;
 
 /** What the plan needs about the strips of the device reading. */
-export interface KeepInput {
+interface KeepInput {
   /** The strips in receipt order with their top in the joined view, in strip widths. */
   placements: readonly StripPlacement[];
   /** Height over width of each strip's processed picture, by photo. */
@@ -93,11 +92,6 @@ interface Span {
   bottom: number;
 }
 
-/** Tallest a joined picture may be, in widths, with strips this many pixels wide. */
-function joinedAspectMax(minWidth: number): number {
-  return MAX_IMAGE_SIDE / Math.max(1, Math.min(KEEP_MIN_WIDTH_PX, minWidth));
-}
-
 /** The picture of a run of neighbouring spans. */
 function pictureOf(run: readonly Span[], aspects: ReadonlyMap<number, number>): KeptPicture {
   const top = Math.min(...run.map((s) => s.top));
@@ -125,8 +119,9 @@ function joinSpans(
     const next = [...run, span];
     const top = Math.min(...next.map((s) => s.top));
     const bottom = Math.max(...next.map((s) => s.bottom));
-    const narrowest = Math.min(...next.map(width));
-    if (run.length > 0 && bottom - top > joinedAspectMax(narrowest)) {
+    // A joined picture must stay readable once the pipeline scales it to `MAX_IMAGE_SIDE`.
+    const minWidth = Math.max(1, Math.min(KEEP_MIN_WIDTH_PX, ...next.map(width)));
+    if (run.length > 0 && bottom - top > MAX_IMAGE_SIDE / minWidth) {
       runs.push(run);
       run = [span];
     } else run = next;
@@ -164,10 +159,9 @@ export function planKeptPictures(input: KeepInput): KeepPlan {
   });
   const runs =
     spans.length > MAX_RECEIPT_PICTURES ? joinSpans(spans, input.widths) : spans.map((s) => [s]);
-  const kept = runs.slice(0, MAX_RECEIPT_PICTURES).map((run) => pictureOf(run, input.aspects));
-  const joinedTops = runs
-    .slice(0, MAX_RECEIPT_PICTURES)
-    .map((run) => Math.min(...run.map((s) => s.top)));
+  const keptRuns = runs.slice(0, MAX_RECEIPT_PICTURES);
+  const kept = keptRuns.map((run) => pictureOf(run, input.aspects));
+  const joinedTops = keptRuns.map((run) => Math.min(...run.map((s) => s.top)));
   const start = joinedTops.length === 0 ? 0 : Math.min(...joinedTops);
   const tops = joinedTops.map((t) =>
     Math.min(MAX_RECEIPT_PICTURE_TOP, Math.max(0, Math.round((t - start) * RECEIPT_BOX_SCALE))),

@@ -1,11 +1,10 @@
 import type { ScanFailure } from './failure';
 import { filesKey, type Reading } from './compare';
-import { runOnDevice, type DeviceStage } from './ocr/run';
-import { runScan, type ScanLimits, type ScanStage } from './run';
+import { runOnDevice, type DeviceOutcome, type DeviceStage } from './ocr/run';
+import { runScan, type ScanRunInput } from './run';
 import { addPhotos, emptyPhotoList, type ScanPhoto } from './stitch/photos';
 import type { PreparedPhoto } from './stitch/read-page';
-import { runStitch } from './stitch/run';
-import type { GroupAuth } from '../../api/client';
+import { runStitch, type StitchOutcome } from './stitch/run';
 import { SCAN_MAX_PHOTOS } from './constants';
 
 /*
@@ -34,45 +33,36 @@ export async function readOnThisDevice(input: {
   /** The picture the reader read of each photo (in memory only), by the photo's file. */
   onPrepared?: (file: File, prepared: PreparedPhoto) => void;
 }): Promise<SecondOutcome> {
-  const key = filesKey(input.files);
-  if (input.files.length === 1 && input.files[0] !== undefined) {
-    const out = await runOnDevice({
-      file: input.files[0],
-      currency: input.currency,
-      signal: input.signal,
+  const { files, currency, signal, onPrepared } = input;
+  const [only] = files;
+  let out: DeviceOutcome | StitchOutcome;
+  if (files.length === 1 && only !== undefined) {
+    out = await runOnDevice({
+      file: only,
+      currency,
+      signal,
       onStage: (stage, share) => input.onStage(stage, share, null),
-      ...(input.onPrepared === undefined
+      ...(onPrepared === undefined
         ? {}
-        : { onPrepared: (p: PreparedPhoto) => input.onPrepared?.(input.files[0] as File, p) }),
+        : { onPrepared: (p: PreparedPhoto) => onPrepared(only, p) }),
     });
-    if (out.kind !== 'done') return out;
-    return {
-      kind: 'done',
-      reading: {
-        draft: out.draft,
-        warnings: out.warnings,
-        info: out.info,
-        key,
-        ...(out.places === undefined ? {} : { places: out.places }),
-      },
-    };
+  } else {
+    const photos = input.photos ?? addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS).list.photos;
+    out = await runStitch({
+      photos,
+      currency,
+      signal,
+      onStage: input.onStage,
+      ...(onPrepared === undefined
+        ? {}
+        : {
+            onPrepared: (id: string, p: PreparedPhoto) => {
+              const photo = photos.find((x) => x.id === id);
+              if (photo !== undefined) onPrepared(photo.file, p);
+            },
+          }),
+    });
   }
-  const photos =
-    input.photos ?? addPhotos(emptyPhotoList, input.files, SCAN_MAX_PHOTOS).list.photos;
-  const out = await runStitch({
-    photos,
-    currency: input.currency,
-    signal: input.signal,
-    onStage: (stage, share, at) => input.onStage(stage, share, at),
-    ...(input.onPrepared === undefined
-      ? {}
-      : {
-          onPrepared: (id: string, p: PreparedPhoto) => {
-            const photo = photos.find((x) => x.id === id);
-            if (photo !== undefined) input.onPrepared?.(photo.file, p);
-          },
-        }),
-  });
   if (out.kind !== 'done') return out;
   return {
     kind: 'done',
@@ -80,30 +70,16 @@ export async function readOnThisDevice(input: {
       draft: out.draft,
       warnings: out.warnings,
       info: out.info,
-      merge: out.merge,
-      key,
+      key: filesKey(files),
+      ...('merge' in out ? { merge: out.merge } : {}),
       ...(out.places === undefined ? {} : { places: out.places }),
     },
   };
 }
 
 /** Sends the photos to the server like any server scan. */
-export async function readOnTheServer(input: {
-  files: readonly File[];
-  groupId: string;
-  auth: GroupAuth;
-  limits: ScanLimits;
-  signal: AbortSignal;
-  onStage: (stage: ScanStage) => void;
-}): Promise<SecondOutcome> {
-  const out = await runScan({
-    groupId: input.groupId,
-    auth: input.auth,
-    files: input.files,
-    limits: input.limits,
-    signal: input.signal,
-    onStage: input.onStage,
-  });
+export async function readOnTheServer(input: ScanRunInput): Promise<SecondOutcome> {
+  const out = await runScan(input);
   if (out.kind !== 'done') return out;
   return {
     kind: 'done',

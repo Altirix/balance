@@ -22,7 +22,7 @@ import {
 import { runOnDevice } from '../src/features/scan/ocr/run';
 
 const ORIGIN = 'https://balance.example';
-const STRONG: DeviceFacts = { simd: true, hardwareConcurrency: 8, deviceMemory: 8 };
+const STRONG: DeviceFacts = { simd: true, deviceMemory: 8 };
 
 /** Cache Storage with the given caches already full. */
 function cachesWith(full: string[]): CacheStorage {
@@ -64,9 +64,6 @@ describe('the PaddleOCR plan of a device', () => {
   it('reads at 1600 px, or at 1280 px with 4 GB of memory or less, and never smaller', () => {
     expect(paddleDetLimit(STRONG)).toBe(PADDLE_DET_LIMIT);
     expect(paddleDetLimit({ simd: true })).toBe(PADDLE_DET_LIMIT);
-    expect(paddleDetLimit({ simd: true, hardwareConcurrency: 2, deviceMemory: 8 })).toBe(
-      PADDLE_DET_LIMIT,
-    );
     for (const memory of [4, 2, 1, 0.5]) {
       expect(paddleDetLimit({ simd: true, deviceMemory: memory })).toBe(1_280);
     }

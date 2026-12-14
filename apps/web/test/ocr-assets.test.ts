@@ -10,8 +10,8 @@ import {
   pruneReaderCaches,
   ReaderDownloadError,
 } from '../src/features/scan/ocr/assets';
-import { OCR_CACHE_PREFIX } from '../src/features/scan/ocr/constants';
 import {
+  OCR_CACHE_PREFIX,
   PADDLE_BASE_PATH,
   PADDLE_CACHE_NAME,
   PADDLE_FILES,

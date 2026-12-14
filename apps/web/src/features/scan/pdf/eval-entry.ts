@@ -1,8 +1,5 @@
-/*
- * The scan code the eval script `tests/eval/src/pdf-receipt.ts` runs in Node (02 Architecture
- * 13.6), in one place, so the eval package has one allowed path into the app. Nothing in the
- * app imports this file.
- */
+// The scan code that the eval script `tests/eval/src/pdf-receipt.ts` runs in Node, in one place,
+// so the eval package has one allowed path into the app. Nothing in the app imports this file.
 export { pdfjsDocument, type PdfjsDocument, type PdfjsOps } from './adapter';
 export { DIGITAL_READ_WIDTH } from './constants';
 export { readPdf, type PdfPiece } from './read';

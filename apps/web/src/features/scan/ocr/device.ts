@@ -9,21 +9,17 @@ import {
   type ReaderDeps,
   type ReaderFileSet,
 } from './assets';
-import { OCR_BYTES_PER_MB } from './constants';
 
 /*
- * The reader of this device (D33, 02 Architecture 13.1): PaddleOCR, loaded at first use so a page
- * that never scans costs no bundle bytes. Everything after the reading (layout, merge, draft) uses
- * only the `OcrPage` it gives. The picture never leaves the device. When the reader cannot run here
- * the scan says so, and the member enters the items by hand or uses the server reader.
+ * The reader of this device: PaddleOCR, loaded at first use so a page that never scans costs no
+ * bundle bytes. Everything after the reading uses only the `OcrPage` it gives. The picture never
+ * leaves the device.
  */
-
-/** Why a reading stopped. `load` and `memory` mean the reader cannot run on this device now. */
-export type OcrErrorCode = 'aborted' | 'timeout' | 'memory' | 'load' | 'failed';
 
 export class OcrError extends Error {
   constructor(
-    readonly code: OcrErrorCode,
+    /** Why a reading stopped. `load` and `memory` mean the reader cannot run on this device now. */
+    readonly code: 'aborted' | 'timeout' | 'memory' | 'load' | 'failed',
     options?: ErrorOptions,
   ) {
     super(`ocr: ${code}`, options);
@@ -58,9 +54,8 @@ export interface OcrEngine {
 
 /** What a reader may know of the device. A missing fact counts for nothing. */
 export interface DeviceFacts {
-  hardwareConcurrency?: number;
   /** `navigator.deviceMemory`, in gigabytes. */
-  deviceMemory?: number;
+  deviceMemory?: number | undefined;
   /** True when the device runs WebAssembly SIMD. */
   simd: boolean;
 }
@@ -71,41 +66,25 @@ export interface ReaderModule {
   createEngine(facts: DeviceFacts): OcrEngine | null;
 }
 
-export interface DeviceReaderDeps extends ReaderDeps {
+interface DeviceReaderDeps extends ReaderDeps {
   /** Loads the reader module. Default: the PaddleOCR module. */
   load?: () => Promise<ReaderModule>;
   facts?: () => DeviceFacts;
 }
 
-export interface DeviceReader {
-  /** The engine of this device, or null when the reader cannot run here. */
-  engine(): Promise<OcrEngine | null>;
-  /** True when the reader runs here and its files are on the device. */
-  isCached(): Promise<boolean>;
-  /** Gets the files of the reader. Throws `ReaderDownloadError`. */
-  download(options: DownloadOptions): Promise<void>;
-  /** Bytes of the first download. 0 until the reader has loaded. */
-  bytes(): number;
-  /** Ends the engine, if any, so its memory goes back. */
-  terminate(): Promise<void>;
-}
-
 function deviceFacts(): DeviceFacts {
   const nav = navigator as Navigator & { deviceMemory?: number };
-  return {
-    simd: supportsSimd(),
-    ...(nav.hardwareConcurrency === undefined
-      ? {}
-      : { hardwareConcurrency: nav.hardwareConcurrency }),
-    ...(nav.deviceMemory === undefined ? {} : { deviceMemory: nav.deviceMemory }),
-  };
+  return { simd: supportsSimd(), deviceMemory: nav.deviceMemory };
 }
 
-export function createDeviceReader(deps: DeviceReaderDeps = {}): DeviceReader {
+export type DeviceReader = ReturnType<typeof createDeviceReader>;
+
+export function createDeviceReader(deps: DeviceReaderDeps = {}) {
   const loadModule = deps.load ?? (() => import('./paddle-engine').then((m) => m.paddleReader));
   const origin = () => deps.origin ?? location.origin;
-  let loading: Promise<{ module: ReaderModule; engine: OcrEngine | null }> | null = null;
-  let loaded: { module: ReaderModule; engine: OcrEngine | null } | null = null;
+  type Loaded = { module: ReaderModule; engine: OcrEngine | null };
+  let loading: Promise<Loaded> | null = null;
+  let loaded: Loaded | null = null;
 
   const load = () => {
     loading ??= (async () => {
@@ -121,23 +100,28 @@ export function createDeviceReader(deps: DeviceReaderDeps = {}): DeviceReader {
   };
 
   return {
-    engine: async () => (await load()).engine,
-    async isCached() {
+    /** The engine of this device, or null when the reader cannot run here. */
+    engine: async (): Promise<OcrEngine | null> => (await load()).engine,
+    /** True when the reader runs here and its files are on the device. */
+    async isCached(): Promise<boolean> {
       const { module, engine } = await load();
       return engine !== null && isFileSetCached(module.files(origin()), deps);
     },
-    async download(options) {
+    /** Gets the files of the reader. Throws `ReaderDownloadError`. */
+    async download(options: DownloadOptions): Promise<void> {
       const { module } = await load();
       await downloadFileSet(module.files(origin()), options, deps);
     },
-    bytes: () => (loaded === null ? 0 : fileSetBytes(loaded.module.files(origin()))),
-    async terminate() {
+    /** Bytes of the first download. 0 until the reader has loaded. */
+    bytes: (): number => (loaded === null ? 0 : fileSetBytes(loaded.module.files(origin()))),
+    /** Ends the engine, if any, so its memory goes back. */
+    async terminate(): Promise<void> {
       await loaded?.engine?.terminate();
     },
   };
 }
 
-/** The reader of the page. One engine, one worker at a time. */
+/** One engine, one worker at a time. */
 export const deviceReader: DeviceReader = createDeviceReader();
 
 /**
@@ -148,7 +132,7 @@ export type ReaderState = 'checking' | 'ready' | 'missing' | 'unsupported';
 
 /** The first download of the reader in whole megabytes, for "about N MB". Known once loaded. */
 export function readerDownloadMb(): number {
-  return Math.round(deviceReader.bytes() / OCR_BYTES_PER_MB);
+  return Math.round(deviceReader.bytes() / 1_000_000);
 }
 
 /** Loads the reader and reads Cache Storage once when the screen opens. */

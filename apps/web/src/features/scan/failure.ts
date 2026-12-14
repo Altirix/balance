@@ -9,48 +9,15 @@ import { ApiError } from '../../api/client';
 import { ImageError } from '../attachments/image';
 
 /**
- * Why a scan did not give a draft. Each kind has its own message in `en.scan.ts` and each message
- * ends with a way forward (usually "Enter the items by hand").
+ * Every kind of failure, in the order the tests and the strings use them. Each has its own message
+ * in `en.scan.ts`, and each message ends with a way forward (usually "Enter the items by hand").
+ *
+ * - `photos_too_large`: several photos that do not fit the server limits together, even smaller.
+ * - `reader_unavailable`: the reader cannot run on this device (no support, no load, no memory).
+ * - `pdf_too_large`: over `PDF_MAX_BYTES`; `pdf_locked`: asks for a password or is encrypted.
+ * - `pdf_empty`: no text and no picture to read; `pdf_mixed`: a PDF with photos, or two PDFs.
  */
-export type ScanFailure =
-  | { kind: 'quota'; retryAfterSeconds: number | null; limit: number | null }
-  | { kind: 'busy'; retryAfterSeconds: number | null }
-  | { kind: 'too_large' }
-  /** Several photos that do not fit the limits of the server together, even made smaller. */
-  | { kind: 'photos_too_large' }
-  /** More photos than this server reads in one scan. */
-  | { kind: 'too_many_photos' }
-  | { kind: 'not_image' }
-  | { kind: 'timeout' }
-  | { kind: 'runtime_unavailable' }
-  | { kind: 'bad_output' }
-  | { kind: 'not_receipt' }
-  | { kind: 'offline' }
-  | { kind: 'unavailable' }
-  | { kind: 'access' }
-  | { kind: 'reader_download' }
-  | { kind: 'reader_offline' }
-  /** The reader cannot run on this device: no support, it did not load, or no memory. */
-  | { kind: 'reader_unavailable' }
-  | { kind: 'reader_no_text' }
-  | { kind: 'reader_timeout' }
-  /** A PDF over `PDF_MAX_BYTES`, or with more than `PDF_MAX_PAGES` pages. */
-  | { kind: 'pdf_too_large' }
-  | { kind: 'pdf_too_many_pages' }
-  /** A PDF that asks for a password or is encrypted. */
-  | { kind: 'pdf_locked' }
-  /** A PDF that the PDF library cannot open. */
-  | { kind: 'pdf_damaged' }
-  /** A PDF with no text and no picture to read. */
-  | { kind: 'pdf_empty' }
-  /** A PDF and photos, or two PDFs, picked for one scan. */
-  | { kind: 'pdf_mixed' }
-  | { kind: 'unknown' };
-
-export type ScanFailureKind = ScanFailure['kind'];
-
-/** Message kinds in the order the tests and the strings use them. */
-export const SCAN_FAILURE_KINDS: readonly ScanFailureKind[] = [
+export const SCAN_FAILURE_KINDS = [
   'quota',
   'busy',
   'too_large',
@@ -76,7 +43,15 @@ export const SCAN_FAILURE_KINDS: readonly ScanFailureKind[] = [
   'pdf_empty',
   'pdf_mixed',
   'unknown',
-];
+] as const;
+
+export type ScanFailureKind = (typeof SCAN_FAILURE_KINDS)[number];
+
+/** Why a scan did not give a draft. Only the server limits carry data. */
+export type ScanFailure =
+  | { kind: 'quota'; retryAfterSeconds: number | null; limit: number | null }
+  | { kind: 'busy'; retryAfterSeconds: number | null }
+  | { kind: Exclude<ScanFailureKind, 'quota' | 'busy'> };
 
 /** The reason code of a failed job to the failure the member sees. */
 export function failureFromReason(reason: ScanFailureReason): ScanFailure {

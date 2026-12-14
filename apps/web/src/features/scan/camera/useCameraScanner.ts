@@ -1,12 +1,16 @@
 import {
   addStats,
   afterCapture,
+  ANALYSIS_INTERVAL_MS,
+  ANALYSIS_WIDTH,
   CAPTURE_CONFIG,
   chooseSweepFrames,
   copyProfile,
   createFrameAnalyzer,
+  DETAIL_SIDE,
   emptyCaptureStats,
   framingIssue,
+  GUIDANCE_STABLE_LOOKS,
   initialCaptureState,
   initialSweepState,
   setStatsFacts,
@@ -26,17 +30,14 @@ import {
 } from '@balance/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ANALYSIS_INTERVAL_MS,
-  ANALYSIS_WIDTH,
   CAPTURE_VIBRATE_MS,
-  DETAIL_SIDE,
   FPS_WINDOW_MS,
-  GUIDANCE_STABLE_LOOKS,
   PREVIEW_WIDTH,
   SHUTTER_FLASH_MS,
   SWEEP_FPS_GRACE_MS,
   SWEEP_LOOK_MS,
 } from './config';
+import type { CameraPiece } from './preview';
 import {
   CameraError,
   type CameraErrorCode,
@@ -47,9 +48,8 @@ import {
 } from './source';
 
 /*
- * The live loop of the receipt camera (02 Architecture 13.3). On each new video frame
- * (or a few times a second where the browser does not say when one comes) it reads a small
- * picture and asks core what it sees.
+ * The live loop of the receipt camera. On each new video frame (or a few times a second where the
+ * browser does not say when one comes) it reads a small picture and asks core what it sees.
  *
  * - Sweep (the main way for a long receipt): after Start, every look is scored and the sharpest
  *   frame of each stretch of travel is held; at the end core chooses the fewest that cover the
@@ -64,21 +64,10 @@ import {
 /** What to capture: the next photos down the receipt, or one photo in place of another. */
 export type ScanTarget = { kind: 'pan' } | { kind: 'retake'; index: number };
 
-/** How the camera captures: a continuous sweep, or one photo at a time. */
 export type CameraMode = 'sweep' | 'photos';
 
-/** Where a sweep is. */
-type SweepPhase = 'ready' | 'recording' | 'finishing';
-
 /** A photo just taken, before it has an ID. */
-export interface CapturedPhoto {
-  still: Blob;
-  preview: Blob | null;
-  advance: number | null;
-  profile: RowProfile | null;
-  /** True when the camera did not know where the photo lies: the reader places it by its lines. */
-  placedByReading: boolean;
-}
+export type CapturedPhoto = Required<Omit<CameraPiece, 'id'>>;
 
 export interface ScannerOptions {
   source: CameraSource;
@@ -98,31 +87,31 @@ export interface ScannerOptions {
   onError: (code: CameraErrorCode) => void;
 }
 
-/** The numbers of the last look, for "Details". */
+/** The numbers of the last look, for "Details". A missing or null number is not shown. */
 export interface CameraDetails {
-  readonly mode: CameraMode;
-  readonly fps: number | null;
-  readonly stream: string;
-  readonly analysis: string;
-  readonly focus: string | null;
-  readonly sharpness: number | null;
-  readonly sharpBase: number | null;
-  readonly sharpMin: number | null;
-  readonly motion: number | null;
-  readonly motionMax: number | null;
-  readonly level: number | null;
-  readonly goodShare: number | null;
+  readonly mode?: CameraMode;
+  readonly fps?: number | null;
+  readonly stream?: string;
+  readonly analysis?: string;
+  readonly focus?: string | null;
+  readonly sharpness?: number | null;
+  readonly sharpBase?: number | null;
+  readonly sharpMin?: number | null;
+  readonly motion?: number | null;
+  readonly motionMax?: number | null;
+  readonly level?: number | null;
+  readonly goodShare?: number | null;
   /** What held the last look back (a guidance or trigger code), or null. */
-  readonly reason: string | null;
-  readonly kept: number | null;
-  readonly dropped: number | null;
-  readonly travel: number | null;
-  readonly speed: number | null;
-  readonly sharpRange: readonly [number, number] | null;
+  readonly reason?: string | null;
+  readonly kept?: number | null;
+  readonly dropped?: number | null;
+  readonly travel?: number | null;
+  readonly speed?: number | null;
+  readonly sharpRange?: readonly [number, number] | null;
 }
 
 interface SweepView {
-  phase: SweepPhase;
+  phase: 'ready' | 'recording' | 'finishing';
   /** Frames held so far. */
   kept: number;
   pace: SweepPace;
@@ -162,20 +151,12 @@ export interface ScannerView {
   details: CameraDetails | null;
   /** The short text of "Copy numbers". */
   numbers: () => string;
-  /** Ref for the video element of the live view. */
   videoRef: (el: HTMLVideoElement | null) => void;
 }
 
-function startState(target: ScanTarget, profiles: readonly (RowProfile | null)[]): CaptureState {
-  const taken = target.kind === 'pan' ? profiles.length : target.index;
-  return {
-    ...initialCaptureState,
-    taken,
-    anchor: taken > 0 ? (profiles[taken - 1] ?? null) : null,
-  };
-}
-
 const hidden = (): boolean => typeof document !== 'undefined' && document.hidden;
+
+const isSweeping = (o: ScannerOptions): boolean => o.mode === 'sweep' && o.target.kind === 'pan';
 
 /** A short vibration where the phone has one. */
 function buzz(): void {
@@ -187,6 +168,13 @@ function buzz(): void {
     // Some browsers refuse it without a tap first: nothing to do.
   }
 }
+
+/** Looks per second over the window, once there are enough looks to say. */
+function fpsOf(times: readonly number[], now: number): number | null {
+  return times.length >= 4 ? ((times.length - 1) * 1000) / (now - (times[0] as number)) : null;
+}
+
+const streamText = (s: StreamSettings): string => `${s.width}x${s.height}`;
 
 /** One frame held during a sweep. */
 interface SweepHeld {
@@ -217,7 +205,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
   const [torchOn, setTorchOn] = useState(false);
   const [sweep, setSweep] = useState<SweepView>(emptySweep);
   const [details, setDetails] = useState<CameraDetails | null>(null);
-  const [settings, setSettings] = useState<StreamSettings | null>(null);
+  const [lowResolution, setLowResolution] = useState(false);
 
   // The latest options for the loop, which must not restart on every render.
   const latest = useRef(options);
@@ -232,13 +220,11 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
   const targetKey = target.kind === 'pan' ? 'pan' : `retake-${target.index}`;
   // The sharpest recent look of the trigger, held at full size in case it is the one taken.
   const best = useRef<{ id: number; frame: HeldFrame; profile: RowProfile } | null>(null);
-  // The sweep.
-  const phase = useRef<SweepPhase>('ready');
+  const phase = useRef<SweepView['phase']>('ready');
   const sweepState = useRef<SweepState>(initialSweepState);
   const sweepStart = useRef(0);
   const held = useRef(new Map<number, SweepHeld>());
   const queue = useRef<Promise<void>>(Promise.resolve());
-  // The numbers for "Details".
   const stats = useRef<CaptureStats>(emptyCaptureStats);
   const lookTimes = useRef<number[]>([]);
 
@@ -253,6 +239,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       document.removeEventListener('visibilitychange', update);
       window.removeEventListener('pagehide', away);
       window.removeEventListener('pageshow', update);
+      if (flashTimer.current !== null) clearTimeout(flashTimer.current);
     };
   }, []);
 
@@ -307,14 +294,6 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     return () => session?.attach(null);
   }, [session, video]);
 
-  const afterShot = useCallback(() => {
-    working.current = false;
-    setBusy(false);
-    analyzer.current.reset();
-    if (flashTimer.current !== null) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlash(false), SHUTTER_FLASH_MS);
-  }, []);
-
   const capture = useCallback(
     async (
       look: FrameAnalysis | null,
@@ -335,15 +314,10 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       const advance =
         look !== null && travel !== null && !placedByReading ? travel.shift / look.height : null;
       try {
-        let preview: Blob | null;
-        let still: Blob;
-        if (useBest) {
-          preview = await kept.frame.preview(PREVIEW_WIDTH);
-          still = await kept.frame.still();
-        } else {
-          preview = await s.takePreview(PREVIEW_WIDTH);
-          still = await s.takeStill();
-        }
+        const preview = await (useBest
+          ? kept.frame.preview(PREVIEW_WIDTH)
+          : s.takePreview(PREVIEW_WIDTH));
+        const still = await (useBest ? kept.frame.still() : s.takeStill());
         const n = t.kind === 'pan' ? state.current.taken + 1 : t.index + 1;
         if (t.kind === 'pan') {
           state.current =
@@ -361,10 +335,14 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         setEvent({ kind: 'failed', at: Date.now() });
       } finally {
         dropBest();
-        afterShot();
+        working.current = false;
+        setBusy(false);
+        analyzer.current.reset();
+        if (flashTimer.current !== null) clearTimeout(flashTimer.current);
+        flashTimer.current = setTimeout(() => setFlash(false), SHUTTER_FLASH_MS);
       }
     },
-    [session, afterShot, dropBest],
+    [session, dropBest],
   );
 
   /** Encodes the held frames that are no longer the newest, one at a time. */
@@ -440,12 +418,12 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     [encodeHeld, dropSweep],
   );
 
-  /** One look of a sweep. */
+  /** One look of a sweep while recording. */
   const sweepLook = useCallback(
-    (s: CameraSession, look: FrameAnalysis, now: number) => {
-      const framing = framingIssue(look, CAPTURE_CONFIG);
+    (s: CameraSession, look: FrameAnalysis, framing: GuidanceCode | null, now: number) => {
       const step = stepSweepLook(sweepState.current, look, framing === null, now, CAPTURE_CONFIG);
-      sweepState.current = step.state;
+      const st = step.state;
+      sweepState.current = st;
       for (const id of step.release) {
         held.current.get(id)?.frame?.close();
         held.current.delete(id);
@@ -455,7 +433,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
           frame: null,
           still: null,
           preview: null,
-          profile: step.state.profile,
+          profile: st.profile,
           encoding: false,
           copied: Promise.resolve(),
         };
@@ -473,22 +451,21 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         );
       }
       encodeHeld(false);
-      const kept = step.state.kept.length;
+      const kept = st.kept.length;
       setSweep((v) => ({
         phase: v.phase,
         kept,
         pace: step.pace,
-        lost: step.state.lost,
+        lost: st.lost,
         previews: v.previews.filter((p) => held.current.has(p.id)),
       }));
       stats.current = addStats(
         stats.current,
         { 'sweep speed': step.speed, 'sweep fps': step.fps },
-        [step.state.lost ? 'sweep lost' : `sweep ${step.pace}`],
+        [st.lost ? 'sweep lost' : `sweep ${step.pace}`],
       );
-      const st = step.state;
       setDetails((d) => ({
-        ...(d ?? blankDetails('sweep')),
+        ...d,
         mode: 'sweep',
         kept,
         dropped: st.dropped,
@@ -496,7 +473,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         speed: step.speed,
         sharpRange:
           st.sharpMin === null || st.sharpMax === null ? null : [st.sharpMin, st.sharpMax],
-        reason: st.lost ? 'lost' : step.pace === 'slower' ? 'slower' : (framing ?? null),
+        reason: st.lost ? 'lost' : step.pace === 'slower' ? 'slower' : framing,
       }));
       const slow =
         now - sweepStart.current >= SWEEP_FPS_GRACE_MS &&
@@ -517,28 +494,34 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
   // `ANALYSIS_INTERVAL_MS`), none while hidden or taking a photo.
   useEffect(() => {
     if (session === null) return;
-    state.current = startState(latest.current.target, latest.current.profiles);
+    const cam = session;
+    const { target: start, profiles } = latest.current;
+    const taken = start.kind === 'pan' ? profiles.length : start.index;
+    state.current = {
+      ...initialCaptureState,
+      taken,
+      anchor: taken > 0 ? (profiles[taken - 1] ?? null) : null,
+    };
     stable.current = { code: null, looks: 0 };
     analyzer.current.reset();
     let cancel: (() => void) | null = null;
     let stopped = false;
     let last = Number.NEGATIVE_INFINITY;
-    const settingsNow = session.settings();
-    setSettings(settingsNow);
+    const settingsNow = cam.settings();
+    // Narrower than core's `minStreamWidth`: print may come out soft.
+    const shortSide = Math.min(settingsNow.width, settingsNow.height);
+    setLowResolution(shortSide > 0 && shortSide < CAPTURE_CONFIG.minStreamWidth);
     stats.current = setStatsFacts(stats.current, {
-      stream: `${settingsNow.width}x${settingsNow.height}`,
+      stream: streamText(settingsNow),
       focus: settingsNow.focus ?? 'not said',
       'frame callback': settingsNow.frameCallback,
       exposure: settingsNow.exposure,
-      torch: session.torch,
+      torch: cam.torch,
     });
+    const gap = () => (isSweeping(latest.current) ? SWEEP_LOOK_MS : ANALYSIS_INTERVAL_MS);
     const schedule = () => {
-      if (stopped) return;
-      const o = latest.current;
-      const sweeping = o.mode === 'sweep' && o.target.kind === 'pan';
-      cancel = session.onFrame(tick, sweeping ? SWEEP_LOOK_MS : ANALYSIS_INTERVAL_MS);
+      if (!stopped) cancel = cam.onFrame(tick, gap());
     };
-    const cam = session;
     /** A look in a sweep: guidance only, and the look goes to the sweep while recording. */
     const sweepTick = (look: FrameAnalysis, fps: number | null, now: number) => {
       const framing = framingIssue(look, CAPTURE_CONFIG);
@@ -552,7 +535,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         fps,
       });
       setDetails((d) => ({
-        ...(d ?? blankDetails('sweep')),
+        ...d,
         mode: 'sweep',
         fps,
         stream: streamText(cam.settings()),
@@ -561,7 +544,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         motion: look.motion,
         reason: d?.reason ?? framing,
       }));
-      if (phase.current === 'recording') sweepLook(cam, look, now);
+      if (phase.current === 'recording') sweepLook(cam, look, framing, now);
     };
     /** This look is the sharpest recent one: hold its frame, in case the trigger takes it. */
     const holdBest = (id: number, look: FrameAnalysis) => {
@@ -579,34 +562,27 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         () => undefined,
       );
     };
-    /** Shows guidance once the same code held for `GUIDANCE_STABLE_LOOKS` looks. */
-    const settleGuidance = (code: GuidanceCode) => {
-      const st = stable.current;
-      st.looks = st.code === code ? st.looks + 1 : 1;
-      st.code = code;
-      if (st.looks >= GUIDANCE_STABLE_LOOKS) setGuidance(code);
-    };
     /** A look in photo mode: step the capture state, maybe take the photo. */
-    const photoTick = (
-      o: typeof latest.current,
-      look: FrameAnalysis,
-      fps: number | null,
-      now: number,
-    ) => {
+    const photoTick = (look: FrameAnalysis, fps: number | null, now: number) => {
+      const o = latest.current;
       const step = stepCapture(state.current, look, now, {
         config: CAPTURE_CONFIG,
         auto: o.auto,
         max: o.max,
-        mode: o.target.kind === 'retake' ? 'retake' : 'pan',
+        mode: o.target.kind,
       });
       state.current = step.state;
       lastTravel.current = step.travel;
       const trig = step.trigger;
+      const n = trig.numbers;
       if (trig.keep) holdBest(trig.id, look);
-      settleGuidance(step.guidance);
+      // Guidance shows once the same code held for `GUIDANCE_STABLE_LOOKS` looks.
+      const st = stable.current;
+      st.looks = st.code === step.guidance ? st.looks + 1 : 1;
+      st.code = step.guidance;
+      if (st.looks >= GUIDANCE_STABLE_LOOKS) setGuidance(step.guidance);
       setProgress(step.progress);
       setRing(o.auto ? trig.progress : null);
-      const n = trig.numbers;
       stats.current = addStats(
         stats.current,
         {
@@ -620,7 +596,23 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         },
         [trig.fire ? 'fire' : (trig.wait ?? 'none')],
       );
-      setDetails(photoDetails(cam.settings(), look, fps, step));
+      const camera = cam.settings();
+      setDetails({
+        mode: 'photos',
+        fps,
+        stream: streamText(camera),
+        analysis: `${look.width}x${look.height}`,
+        focus: camera.focus,
+        sharpness: look.sharpness,
+        sharpBase: n.sharpBase,
+        sharpMin: n.sharpMin,
+        motion: look.motion,
+        motionMax: n.motionMax,
+        level: n.level,
+        goodShare: n.goodShare,
+        reason: trig.fire ? null : (trig.wait ?? null),
+        travel: step.travel === null ? null : step.travel.shift / look.height,
+      });
       if (step.capture) {
         void capture(look, step.travel, {
           bestId: trig.frame === 'best' ? trig.bestId : null,
@@ -631,11 +623,8 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     function tick() {
       if (stopped) return;
       const now = performance.now();
-      const o = latest.current;
-      const sweeping = o.mode === 'sweep' && o.target.kind === 'pan';
-      const gap = sweeping ? SWEEP_LOOK_MS : ANALYSIS_INTERVAL_MS;
       const frame =
-        now - last < gap * 0.8 || hidden() || working.current
+        now - last < gap() * 0.8 || hidden() || working.current
           ? null
           : cam.readFrame(ANALYSIS_WIDTH);
       if (frame === null) {
@@ -654,8 +643,8 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
           ? old
           : { width: look.width, height: look.height },
       );
-      if (sweeping) sweepTick(look, fpsOf(times, now), now);
-      else photoTick(o, look, fpsOf(times, now), now);
+      if (isSweeping(latest.current)) sweepTick(look, fpsOf(times, now), now);
+      else photoTick(look, fpsOf(times, now), now);
       schedule();
     }
     schedule();
@@ -665,13 +654,6 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     };
     // The loop starts again for a new camera or a new target only: the rest is read from `latest`.
   }, [session, targetKey, capture, sweepLook]);
-
-  useEffect(
-    () => () => {
-      if (flashTimer.current !== null) clearTimeout(flashTimer.current);
-    },
-    [],
-  );
 
   // A change of mode: a sweep under way is dropped.
   useEffect(() => {
@@ -698,8 +680,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
 
   const setTorch = useCallback(
     (on: boolean) => {
-      if (session === null) return;
-      session.setTorch(on).then(
+      session?.setTorch(on).then(
         () => setTorchOn(on),
         () => setTorchOn(false),
       );
@@ -715,7 +696,6 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     [],
   );
 
-  const shortSide = settings === null ? 0 : Math.min(settings.width, settings.height);
   return {
     status: !visible && active ? 'paused' : session === null ? 'starting' : 'live',
     guidance: session === null ? null : guidance,
@@ -732,72 +712,9 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     sweep,
     startSweep,
     finishSweep,
-    lowResolution: session !== null && shortSide > 0 && shortSide < CAPTURE_CONFIG.minStreamWidth,
+    lowResolution: session !== null && lowResolution,
     details,
     numbers,
     videoRef: setVideo,
-  };
-}
-
-function streamText(s: StreamSettings): string {
-  return `${s.width}x${s.height}`;
-}
-
-/** Looks per second over the window, once there are enough looks to say. */
-function fpsOf(times: readonly number[], now: number): number | null {
-  return times.length >= 4 ? ((times.length - 1) * 1000) / (now - (times[0] as number)) : null;
-}
-
-/** The debug details of a look in photo mode. */
-function photoDetails(
-  settings: StreamSettings,
-  look: FrameAnalysis,
-  fps: number | null,
-  step: ReturnType<typeof stepCapture>,
-): CameraDetails {
-  const trig = step.trigger;
-  const n = trig.numbers;
-  return {
-    mode: 'photos',
-    fps,
-    stream: streamText(settings),
-    analysis: `${look.width}x${look.height}`,
-    focus: settings.focus,
-    sharpness: look.sharpness,
-    sharpBase: n.sharpBase,
-    sharpMin: n.sharpMin,
-    motion: look.motion,
-    motionMax: n.motionMax,
-    level: n.level,
-    goodShare: n.goodShare,
-    reason: trig.fire ? null : (trig.wait ?? null),
-    kept: null,
-    dropped: null,
-    travel: step.travel === null ? null : step.travel.shift / look.height,
-    speed: null,
-    sharpRange: null,
-  };
-}
-
-function blankDetails(mode: CameraMode): CameraDetails {
-  return {
-    mode,
-    fps: null,
-    stream: '',
-    analysis: '',
-    focus: null,
-    sharpness: null,
-    sharpBase: null,
-    sharpMin: null,
-    motion: null,
-    motionMax: null,
-    level: null,
-    goodShare: null,
-    reason: null,
-    kept: null,
-    dropped: null,
-    travel: null,
-    speed: null,
-    sharpRange: null,
   };
 }

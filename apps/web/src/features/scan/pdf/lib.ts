@@ -1,16 +1,11 @@
 import { canvasPng, rgbaPng, releaseCanvas } from '../canvas';
-import {
-  pdfjsDocument,
-  type PdfjsDocument,
-  type PdfjsOps,
-  type PdfjsPage,
-  type PdfjsViewport,
-} from './adapter';
+import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import { pdfjsDocument } from './adapter';
 import { PDF_ASSET_BASE } from './constants';
 import { PdfReadError, type PdfDeps, type PdfDocument } from './read';
 
 /*
- * pdf.js in the app (02 Architecture 13.6). Loaded with a dynamic import at the first PDF, so
+ * pdf.js in the app. Loaded with a dynamic import at the first PDF, so
  * the entry chunk does not grow. Its worker is a module worker of the app's own origin, and its
  * data files (standard fonts, character maps, image decoders) come from `PDF_ASSET_BASE` on the
  * same origin, cached on first use like the OCR files. Set for the strict CSP: no font faces
@@ -42,8 +37,8 @@ async function library(): Promise<Pdfjs> {
 
 /** Draws rows `top` to `top + height` of a page to a canvas, then to a PNG. */
 async function renderStrip(
-  page: PdfjsPage,
-  viewport: PdfjsViewport,
+  page: PDFPageProxy,
+  viewport: PageViewport,
   top: number,
   height: number,
 ): Promise<Blob> {
@@ -51,11 +46,7 @@ async function renderStrip(
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(height));
   try {
-    const task = (
-      page as unknown as {
-        render(params: Record<string, unknown>): { promise: Promise<void> };
-      }
-    ).render({
+    const task = page.render({
       canvas,
       viewport,
       // Moves the strip to the top of the canvas.
@@ -91,15 +82,14 @@ async function openPdf(bytes: Uint8Array): Promise<PdfDocument> {
   });
   // With no `onPassword`, a PDF that asks for a password fails with `PasswordException`: there
   // is no password prompt. A PDF encrypted with an empty user password opens as any other.
-  let doc: PdfjsDocument;
+  let doc: PDFDocumentProxy;
   try {
-    doc = (await task.promise) as unknown as PdfjsDocument;
+    doc = await task.promise;
   } catch (error) {
     const name = (error as { name?: unknown } | null)?.name;
     throw new PdfReadError(name === 'PasswordException' ? 'locked' : 'damaged');
   }
-  return pdfjsDocument(doc, pdfjs.OPS as unknown as PdfjsOps, renderStrip);
+  return pdfjsDocument(doc, pdfjs.OPS, renderStrip);
 }
 
-/** The PDF read of the app. */
 export const browserPdf: PdfDeps = { open: openPdf, encode: rgbaPng };

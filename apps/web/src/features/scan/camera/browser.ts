@@ -15,7 +15,7 @@ import {
 } from './source';
 
 /*
- * The camera of the browser (02 Architecture 13.3): `getUserMedia` with the back camera at the
+ * The camera of the browser: `getUserMedia` with the back camera at the
  * largest size it gives, the live picture read through a canvas, and stills from
  * `ImageCapture.takePhoto` where the browser has it (Chrome on Android), else
  * `ImageCapture.grabFrame`, else the video drawn on a canvas (Safari on iOS). The pictures stay in
@@ -45,28 +45,44 @@ interface FrameCallbackVideo {
   cancelVideoFrameCallback?(handle: number): void;
 }
 
+type Size = { width: number; height: number };
+
+const videoSize = (v: HTMLVideoElement): Size => ({ width: v.videoWidth, height: v.videoHeight });
+
+/** The picture drawn `width` pixels wide (at most its own size) as a JPEG, or null. */
+async function jpeg(
+  source: CanvasImageSource,
+  size: Size,
+  width: number,
+  quality: number,
+): Promise<Blob | null> {
+  const c = document.createElement('canvas');
+  try {
+    c.width = Math.max(1, Math.min(width, size.width));
+    c.height = Math.max(1, Math.round((c.width * size.height) / size.width));
+    c.getContext('2d')?.drawImage(source, 0, 0, c.width, c.height);
+    return await canvasBlob(c, 'image/jpeg', quality);
+  } finally {
+    releaseCanvas(c);
+  }
+}
+
+/** A full size JPEG of the picture. Rejects when none can be made. */
+async function fullJpeg(source: CanvasImageSource, size: Size): Promise<Blob> {
+  const blob = await jpeg(source, size, size.width, STILL_JPEG_QUALITY);
+  if (blob === null) throw new CameraError('failed', 'no still');
+  return blob;
+}
+
 /** A held picture: an `ImageBitmap` where the browser makes one from video, else a canvas. */
 function heldFrame(source: ImageBitmap | HTMLCanvasElement): HeldFrame {
   let closed = false;
-  const draw = async (width: number, quality: number): Promise<Blob | null> => {
-    if (closed) return null;
-    const c = document.createElement('canvas');
-    try {
-      c.width = Math.max(1, Math.min(width, source.width));
-      c.height = Math.max(1, Math.round((c.width * source.height) / source.width));
-      c.getContext('2d')?.drawImage(source, 0, 0, c.width, c.height);
-      return await toBlob(c, quality);
-    } finally {
-      releaseCanvas(c);
-    }
-  };
   return {
     async still() {
-      const blob = await draw(source.width, STILL_JPEG_QUALITY);
-      if (blob === null) throw new CameraError('failed', 'no still');
-      return blob;
+      if (closed) throw new CameraError('failed', 'no still');
+      return fullJpeg(source, source);
     },
-    preview: (width) => draw(width, PREVIEW_JPEG_QUALITY),
+    preview: async (width) => (closed ? null : jpeg(source, source, width, PREVIEW_JPEG_QUALITY)),
     close() {
       if (closed) return;
       closed = true;
@@ -76,20 +92,19 @@ function heldFrame(source: ImageBitmap | HTMLCanvasElement): HeldFrame {
   };
 }
 
-function constraints(): MediaStreamConstraints[] {
-  return [
-    {
-      audio: false,
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: CAMERA_IDEAL_WIDTH },
-        height: { ideal: CAMERA_IDEAL_HEIGHT },
-      },
+/** Tried in order: the back camera at 4K, the back camera, any camera. */
+const CONSTRAINTS: readonly MediaStreamConstraints[] = [
+  {
+    audio: false,
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: CAMERA_IDEAL_WIDTH },
+      height: { ideal: CAMERA_IDEAL_HEIGHT },
     },
-    { audio: false, video: { facingMode: { ideal: 'environment' } } },
-    { audio: false, video: true },
-  ];
-}
+  },
+  { audio: false, video: { facingMode: { ideal: 'environment' } } },
+  { audio: false, video: true },
+];
 
 const refused = (error: unknown): boolean =>
   error instanceof DOMException &&
@@ -98,10 +113,6 @@ const refused = (error: unknown): boolean =>
 function canvas(): { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } {
   const el = document.createElement('canvas');
   return { el, ctx: el.getContext('2d', { willReadFrequently: true }) };
-}
-
-function toBlob(el: HTMLCanvasElement, quality: number): Promise<Blob | null> {
-  return canvasBlob(el, 'image/jpeg', quality);
 }
 
 function session(stream: MediaStream): CameraSession {
@@ -187,16 +198,10 @@ function session(stream: MediaStream): CameraSession {
         if (typeof capture.grabFrame === 'function') {
           try {
             const bitmap = await capture.grabFrame();
-            const c = document.createElement('canvas');
             try {
-              c.width = bitmap.width;
-              c.height = bitmap.height;
-              c.getContext('2d')?.drawImage(bitmap, 0, 0);
-              const blob = await toBlob(c, STILL_JPEG_QUALITY);
-              if (blob !== null) return blob;
+              return await fullJpeg(bitmap, bitmap);
             } finally {
               bitmap.close();
-              releaseCanvas(c);
             }
           } catch {
             // The video itself is the last way.
@@ -205,30 +210,11 @@ function session(stream: MediaStream): CameraSession {
       }
       const v = ready();
       if (v === null) throw new CameraError('failed', 'no picture');
-      const c = document.createElement('canvas');
-      try {
-        c.width = v.videoWidth;
-        c.height = v.videoHeight;
-        c.getContext('2d')?.drawImage(v, 0, 0);
-        const blob = await toBlob(c, STILL_JPEG_QUALITY);
-        if (blob === null) throw new CameraError('failed', 'no still');
-        return blob;
-      } finally {
-        releaseCanvas(c);
-      }
+      return fullJpeg(v, videoSize(v));
     },
     async takePreview(width) {
       const v = ready();
-      if (v === null) return null;
-      const c = document.createElement('canvas');
-      try {
-        c.width = Math.min(width, v.videoWidth);
-        c.height = Math.max(1, Math.round((c.width * v.videoHeight) / v.videoWidth));
-        c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
-        return await toBlob(c, PREVIEW_JPEG_QUALITY);
-      } finally {
-        releaseCanvas(c);
-      }
+      return v === null ? null : jpeg(v, videoSize(v), width, PREVIEW_JPEG_QUALITY);
     },
     async holdFrame() {
       const v = ready();
@@ -253,27 +239,26 @@ function session(stream: MediaStream): CameraSession {
     },
     onFrame(callback, fallbackMs) {
       const v = video as (HTMLVideoElement & FrameCallbackVideo) | null;
-      if (!stopped && v !== null && typeof v.requestVideoFrameCallback === 'function') {
-        let done = false;
-        let timer: ReturnType<typeof setTimeout> | null = null;
-        const cancel = () => {
-          if (done) return;
-          done = true;
-          if (timer !== null) clearTimeout(timer);
-          v.cancelVideoFrameCallback?.(handle);
-        };
-        const once = () => {
-          if (done) return;
-          cancel();
-          callback();
-        };
-        const handle = v.requestVideoFrameCallback(once);
-        // A video that has no new frame (a paused stream) still gets a look now and then.
-        timer = setTimeout(once, fallbackMs * 4);
-        return cancel;
+      if (stopped || v === null || typeof v.requestVideoFrameCallback !== 'function') {
+        const timer = setTimeout(callback, fallbackMs);
+        return () => clearTimeout(timer);
       }
-      const timer = setTimeout(callback, fallbackMs);
-      return () => clearTimeout(timer);
+      let done = false;
+      const cancel = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        v.cancelVideoFrameCallback?.(handle);
+      };
+      const once = () => {
+        if (done) return;
+        cancel();
+        callback();
+      };
+      const handle = v.requestVideoFrameCallback(once);
+      // A video that has no new frame (a paused stream) still gets a look now and then.
+      const timer = setTimeout(once, fallbackMs * 4);
+      return cancel;
     },
     settings(): StreamSettings {
       const s = track?.getSettings?.() as (MediaTrackSettings & ExtraSettings) | undefined;
@@ -303,7 +288,6 @@ function session(stream: MediaStream): CameraSession {
   };
 }
 
-/** The camera of this browser. */
 export const browserCamera: CameraSource = {
   available() {
     return (
@@ -315,7 +299,7 @@ export const browserCamera: CameraSource = {
   async open() {
     if (!this.available()) throw new CameraError('missing');
     let last: unknown = null;
-    for (const c of constraints()) {
+    for (const c of CONSTRAINTS) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia(c);
         return session(stream);

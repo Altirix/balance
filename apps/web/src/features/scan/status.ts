@@ -15,9 +15,8 @@ export function loadScanStatus(
   fetcher: (signal?: AbortSignal) => Promise<ScanStatusResponse> = getScanStatus,
 ): Promise<ScanStatusResponse | null> {
   if (cached !== null) return cached;
-  const pending = fetcher()
-    .then((answer): ScanStatusResponse | null => answer)
-    .catch((): null => null)
+  const pending: Promise<ScanStatusResponse | null> = fetcher()
+    .catch(() => null)
     .then((answer) => {
       if (answer === null && cached === pending) cached = null;
       return answer;
@@ -29,11 +28,6 @@ export function loadScanStatus(
 /** Forget the kept answer. For tests. */
 export function resetScanStatus(): void {
   cached = null;
-}
-
-/** The limits when the scan is on, else null. */
-function limitsOf(status: ScanStatusResponse | null): ScanLimits | null {
-  return status !== null && status.enabled ? status : null;
 }
 
 /**
@@ -53,5 +47,5 @@ export function useScanLimits(): ScanLimits | null {
       live = false;
     };
   }, [online]);
-  return online ? limitsOf(status) : null;
+  return online && status?.enabled === true ? status : null;
 }

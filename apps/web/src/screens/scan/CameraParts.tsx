@@ -266,7 +266,7 @@ function BlobThumb({ blob, alt }: { blob: Blob; alt: string }) {
 }
 
 function detailValue(value: CameraDetails[keyof CameraDetails]): string | null {
-  if (value === null) return null;
+  if (value === undefined || value === null) return null;
   if (typeof value === 'number') return shortNumber(value);
   if (typeof value === 'string') return value === '' ? null : value;
   return `${shortNumber(value[0])} to ${shortNumber(value[1])}`;

@@ -18,8 +18,7 @@ import {
   failureFromReason,
 } from '../src/features/scan/failure';
 import {
-  prepareScanImage,
-  prepareScanImages,
+  sentImages,
   runScan,
   scanMaxPhotos,
   scanMaxTotalBytes,
@@ -152,7 +151,7 @@ describe('assign route', () => {
   });
 });
 
-describe('prepareScanImage', () => {
+describe('sentImages (one photo)', () => {
   const prepared = (bytes: number): PreparedImage => ({
     blob: new Blob(['x']),
     width: 10,
@@ -164,15 +163,16 @@ describe('prepareScanImage', () => {
 
   it('uses the target side and keeps the first result that fits', async () => {
     const prepare = vi.fn(() => Promise.resolve(prepared(1000)));
-    const out = await prepareScanImage(new Blob(['x']), LIMITS, prepare);
-    expect(out.mime).toBe('image/webp');
+    const out = await sentImages([new Blob(['x'])], LIMITS, prepare);
+    expect(out.uploads[0]?.mime).toBe('image/webp');
+    expect(out.shrunk).toBe(false);
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(prepare).toHaveBeenCalledWith(expect.anything(), { maxSide: 2048 });
   });
 
   it('never goes above the side the server allows', async () => {
     const prepare = vi.fn(() => Promise.resolve(prepared(1000)));
-    await prepareScanImage(new Blob(['x']), { ...LIMITS, max_image_side: 1200 }, prepare);
+    await sentImages([new Blob(['x'])], { ...LIMITS, max_image_side: 1200 }, prepare);
     expect(prepare).toHaveBeenCalledWith(expect.anything(), { maxSide: 1200 });
   });
 
@@ -182,11 +182,11 @@ describe('prepareScanImage', () => {
       sides.push(o.maxSide);
       return Promise.resolve(prepared(o.maxSide > 1500 ? 9_000_000 : 1000));
     });
-    await prepareScanImage(new Blob(['x']), LIMITS, prepare);
+    await sentImages([new Blob(['x'])], LIMITS, prepare);
     expect(sides).toEqual([2048, 1536, 1152]);
 
     const never = vi.fn(() => Promise.resolve(prepared(9_000_000)));
-    await expect(prepareScanImage(new Blob(['x']), LIMITS, never)).rejects.toMatchObject({
+    await expect(sentImages([new Blob(['x'])], LIMITS, never)).rejects.toMatchObject({
       code: 'too-large',
     });
   });
@@ -199,15 +199,15 @@ describe('prepareScanImage', () => {
         ? Promise.reject(new ImageError('output-too-large'))
         : Promise.resolve(prepared(10));
     });
-    await prepareScanImage(new Blob(['x']), LIMITS, prepare);
+    await sentImages([new Blob(['x'])], LIMITS, prepare);
     expect(calls).toBe(2);
     await expect(
-      prepareScanImage(new Blob(['x']), LIMITS, () => Promise.reject(new ImageError('not-image'))),
+      sentImages([new Blob(['x'])], LIMITS, () => Promise.reject(new ImageError('not-image'))),
     ).rejects.toMatchObject({ code: 'not-image' });
   });
 });
 
-describe('prepareScanImages (several photos)', () => {
+describe('sentImages (several photos)', () => {
   const MANY: ScanLimits = {
     ...LIMITS,
     provider: 'anthropic',
@@ -237,7 +237,7 @@ describe('prepareScanImages (several photos)', () => {
 
   it('keeps the order and does not shrink when all photos fit', async () => {
     const prepare = vi.fn((f: Blob) => Promise.resolve(sized(f.size * 100_000)));
-    const out = await prepareScanImages(files(3), MANY, prepare);
+    const out = await sentImages(files(3), MANY, prepare);
     expect(out.shrunk).toBe(false);
     expect(out.uploads).toHaveLength(3);
     expect(prepare).toHaveBeenCalledTimes(3);
@@ -251,7 +251,7 @@ describe('prepareScanImages (several photos)', () => {
       // 4 photos: 900 kB each at 2048 (3.6 MB), 600 kB each at 1536 (2.4 MB).
       return Promise.resolve(sized(o.maxSide > 1600 ? 900_000 : 600_000));
     });
-    const out = await prepareScanImages(files(4), MANY, prepare);
+    const out = await sentImages(files(4), MANY, prepare);
     expect(out.shrunk).toBe(true);
     expect(sides).toEqual([2048, 2048, 2048, 2048, 1536, 1536, 1536, 1536]);
   });
@@ -260,20 +260,20 @@ describe('prepareScanImages (several photos)', () => {
     const prepare = vi.fn((_f: Blob, o: { maxSide: number }) =>
       Promise.resolve(sized(o.maxSide > 1600 ? 2_500_000 : 500_000)),
     );
-    const out = await prepareScanImages(files(2), MANY, prepare);
+    const out = await sentImages(files(2), MANY, prepare);
     expect(out.shrunk).toBe(true);
   });
 
   it('gives up with too-large when no readable size fits', async () => {
     const prepare = vi.fn(() => Promise.resolve(sized(1_900_000)));
-    await expect(prepareScanImages(files(3), MANY, prepare)).rejects.toMatchObject({
+    await expect(sentImages(files(3), MANY, prepare)).rejects.toMatchObject({
       code: 'too-large',
     });
   });
 
   it('passes other image errors on', async () => {
     await expect(
-      prepareScanImages(files(2), MANY, () => Promise.reject(new ImageError('not-image'))),
+      sentImages(files(2), MANY, () => Promise.reject(new ImageError('not-image'))),
     ).rejects.toMatchObject({ code: 'not-image' });
   });
 });

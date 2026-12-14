@@ -1,9 +1,9 @@
 import { findRepeatedRuns, type RepeatLine } from '@balance/core';
 import { parseAmountText } from '../expenses/money-input';
-import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState } from './review';
+import { evaluateReview, type ReviewContext, type ReviewState } from './review';
 
 /*
- * The duplicate check of the review (02 Architecture 13.1, 04 Algorithms 3.14). A long receipt
+ * The duplicate check of the review. A long receipt
  * read from several photos can list a stretch of lines twice. Core finds runs of two or more
  * lines that repeat an earlier run line for line (`findRepeatedRuns`); one repeated line is not
  * marked, as the same item is often bought twice. The review marks each copy and offers to
@@ -35,21 +35,15 @@ export interface ListFacts {
   readonly printedItems: number | null;
 }
 
-function repeatLine(line: ReviewLine, currency: string): RepeatLine | null {
-  const price = parseAmountText(line.price, currency);
-  if (!price.ok) return null;
-  return {
-    name: line.name,
-    amount: line.kind === 'discount' ? -price.amount : price.amount,
-  };
-}
-
 /** The runs of the review's lines that repeat an earlier run. */
 export function duplicateGroups(state: ReviewState): DuplicateGroup[] {
-  const lines = state.lines.map((l) => repeatLine(l, state.currency));
-  // A line with no amount matches nothing.
-  const usable: RepeatLine[] = lines.map((l, i) => l ?? { name: `\u0000${i}`, amount: Number.NaN });
-  return findRepeatedRuns(usable).map((run) => {
+  const lines = state.lines.map((line, i): RepeatLine => {
+    const price = parseAmountText(line.price, state.currency);
+    // A line with no amount matches nothing.
+    if (!price.ok) return { name: `\u0000${i}`, amount: Number.NaN };
+    return { name: line.name, amount: line.kind === 'discount' ? -price.amount : price.amount };
+  });
+  return findRepeatedRuns(lines).map((run) => {
     const keys = (from: number) => state.lines.slice(from, from + run.length).map((l) => l.key);
     const copyKeys = keys(run.copy);
     return {
@@ -62,7 +56,6 @@ export function duplicateGroups(state: ReviewState): DuplicateGroup[] {
   });
 }
 
-/** The state without these lines. */
 export function withoutLines(state: ReviewState, keys: readonly string[]): ReviewState {
   const gone = new Set(keys);
   return { ...state, lines: state.lines.filter((l) => !gone.has(l.key)) };

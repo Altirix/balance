@@ -1334,7 +1334,7 @@ The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv
 | Worker | A module worker of the app origin (`paddle.worker.ts`, 10 KB). One runtime and one pair of model sessions are made at the first photo and kept for the next ones. Each photo's pixels and tensors are released when its reading ends. It ends after 30 s idle, on cancel, on a 2 minute timeout per photo, and when the screen closes. |
 | CSP | Nothing new. `'wasm-unsafe-eval'` lets it compile WebAssembly; `worker-src 'self'` covers the worker. |
 | Threads | One thread. WebAssembly threads need cross-origin isolation (`Cross-Origin-Embedder-Policy` next to the existing `Cross-Origin-Opener-Policy`). It is not turned on (see the note below). With isolation the worker would use up to 4 threads (`paddleThreads`). |
-| Code | `features/scan/ocr/`: `device.ts` (the interfaces, the reader of the page and its state), `assets.ts` (download and cache), `constants.ts`, `run.ts`, and the PaddleOCR module: `paddle-constants.ts`, `paddle-engine.ts` (worker messages, files, engine), `paddle-worker-core.ts`, `paddle.worker.ts`. |
+| Code | `features/scan/ocr/`: `device.ts` (the interfaces, the reader of the page and its state), `assets.ts` (download and cache), `run.ts`, and the PaddleOCR module: `paddle-constants.ts`, `paddle-engine.ts` (worker messages, files, engine), `paddle-worker-core.ts`, `paddle.worker.ts`. |
 
 #### Limits
 

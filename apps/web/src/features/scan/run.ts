@@ -21,10 +21,8 @@ import {
 /** The enabled answer of `GET /v1/scan/status`: the limits of this server. */
 export type ScanLimits = Extract<ScanStatusResponse, { enabled: true }>;
 
-/** Where a scan is, for the progress screen. */
 export type ScanStage = 'preparing' | 'uploading' | 'queued' | 'running';
 
-/** How a scan ended. */
 export type ScanOutcome =
   | {
       kind: 'done';
@@ -54,7 +52,6 @@ export interface ScanRunDeps {
   now?: () => number;
 }
 
-/** Input of a run. */
 export interface ScanRunInput {
   groupId: string;
   auth: GroupAuth;
@@ -87,22 +84,6 @@ function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
-/**
- * Resizes one photo with the existing pipeline (EXIF and other metadata go away) so it fits the
- * limits of the server: the longest side and the byte size. It is `prepareScanImages` for one
- * photo. Throws `ImageError`, `too-large` when no readable size fits.
- */
-export async function prepareScanImage(
-  file: Blob,
-  limits: ScanLimits,
-  prepare?: ScanRunDeps['prepare'],
-): Promise<SentImage> {
-  const { uploads } = await prepareScanImages([file], limits, prepare);
-  const [upload] = uploads;
-  if (upload === undefined) throw new ImageError('too-large');
-  return upload;
-}
-
 /** Most photos of one scan that this server takes. A server that does not say takes one. */
 export function scanMaxPhotos(limits: ScanLimits): number {
   return Math.min(SCAN_MAX_PHOTOS, limits.max_photos ?? 1);
@@ -114,12 +95,15 @@ export function scanMaxTotalBytes(limits: ScanLimits): number {
 }
 
 /**
- * Resizes the photos of one receipt for the server. Each photo must fit `max_image_bytes`, and
- * all together `max_total_image_bytes`. The side of every photo shrinks step by step until both
- * hold. `shrunk` is true when the side went below the usual target, so the app can say so.
- * Throws `ImageError`, `too-large` when no readable size fits.
+ * The photos exactly as a server scan sends them. The attachment pipeline turns each photo
+ * upright, makes it smaller, and strips every metadata block (place, time, camera) before anything
+ * leaves the device; the viewer shows these same pictures. Each photo must fit `max_image_bytes`,
+ * and all together `max_total_image_bytes`: the side of every photo shrinks step by step until
+ * both hold. `shrunk` is true when several photos went below the usual target side, so the app
+ * can say so (one photo works as it always did, with no notice). Throws `ImageError`, `too-large`
+ * when no readable size fits.
  */
-export async function prepareScanImages(
+export async function sentImages(
   files: readonly Blob[],
   limits: ScanLimits,
   prepare: NonNullable<ScanRunDeps['prepare']> = (f, o) => prepareImage(f, o),
@@ -130,52 +114,37 @@ export async function prepareScanImages(
   for (;;) {
     const uploads: SentImage[] = [];
     let total = 0;
-    let fits = true;
     for (const file of files) {
-      try {
-        const out = await prepare(file, { maxSide: side });
-        if (out.bytes > limits.max_image_bytes) {
-          fits = false;
-          break;
-        }
-        total += out.bytes;
-        uploads.push({ blob: out.blob, mime: out.mime, width: out.width, height: out.height });
-      } catch (error) {
-        if (!(error instanceof ImageError) || error.code !== 'output-too-large') throw error;
-        fits = false;
-        break;
-      }
+      const out = await prepareOrNull(file, side, prepare);
+      if (out === null || out.bytes > limits.max_image_bytes) break;
+      total += out.bytes;
+      uploads.push({ blob: out.blob, mime: out.mime, width: out.width, height: out.height });
     }
-    if (fits && total <= maxTotal) return { uploads, shrunk: side < target };
-    const next = Math.floor(side * SCAN_SIDE_STEP);
-    if (next < SCAN_MIN_SIDE) throw new ImageError('too-large');
-    side = next;
+    if (uploads.length === files.length && total <= maxTotal) {
+      return { uploads, shrunk: files.length > 1 && side < target };
+    }
+    side = Math.floor(side * SCAN_SIDE_STEP);
+    if (side < SCAN_MIN_SIDE) throw new ImageError('too-large');
+  }
+}
+
+/** One photo at this side, or null when the pipeline's output is too big for an attachment. */
+async function prepareOrNull(
+  file: Blob,
+  maxSide: number,
+  prepare: NonNullable<ScanRunDeps['prepare']>,
+): Promise<PreparedImage | null> {
+  try {
+    return await prepare(file, { maxSide });
+  } catch (error) {
+    if (error instanceof ImageError && error.code === 'output-too-large') return null;
+    throw error;
   }
 }
 
 /**
- * The photos exactly as a server scan sends them: one photo as `prepareScanImage` makes it, several
- * as `prepareScanImages` does. Both use the attachment pipeline, which turns the photo upright,
- * makes it smaller, and strips every metadata block (place, time, camera) before anything leaves
- * the device. The viewer shows these same pictures (02 Architecture 13.5).
- */
-export async function sentImages(
-  files: readonly Blob[],
-  limits: ScanLimits,
-  prepare?: ScanRunDeps['prepare'],
-): Promise<{ uploads: SentImage[]; shrunk: boolean }> {
-  const [first] = files;
-  if (first !== undefined && files.length === 1) {
-    // One photo works as it always did: the raw image, with no notice.
-    return { uploads: [await prepareScanImage(first, limits, prepare)], shrunk: false };
-  }
-  return prepareScanImages(files, limits, prepare);
-}
-
-/**
- * One scan from picked files to a draft (05 User flows g):
- * resize, `POST` the photos (one raw image, or one multipart form), then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or
- * failed. The caller aborts the signal to cancel: the run then ends as `cancelled`. A finished
+ * One scan from picked files to a draft: resize, `POST` the photos (one raw image, or one
+ * multipart form), then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or failed. The caller aborts the signal to cancel: the run then ends as `cancelled`. A finished
  * job answers once, so the caller must keep the draft it gets. Never throws.
  */
 export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Promise<ScanOutcome> {
@@ -183,7 +152,7 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
   if (input.files.length < 1 || input.files.length > scanMaxPhotos(limits)) {
     return failedWith({ kind: 'too_many_photos' });
   }
-  const ctx: RunContext = { input, deps, many: input.files.length > 1 };
+  const ctx: RunContext = { input, deps };
   try {
     input.onStage('preparing');
     const prepared = await prepareStep(ctx);
@@ -204,21 +173,19 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
 interface RunContext {
   input: ScanRunInput;
   deps: ScanRunDeps;
-  /** Several photos: too big together gets its own words, one photo cannot be shrunk away. */
-  many: boolean;
 }
 
 const failedWith = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', failure });
 
-function forSize(ctx: RunContext, failure: ScanFailure): ScanFailure {
-  return ctx.many && failure.kind === 'too_large' ? { kind: 'photos_too_large' } : failure;
+/** Several photos: too big together gets its own words, one photo cannot be shrunk away. */
+function failedForSize(ctx: RunContext, failure: ScanFailure): ScanOutcome {
+  const many = ctx.input.files.length > 1;
+  return failedWith(many && failure.kind === 'too_large' ? { kind: 'photos_too_large' } : failure);
 }
 
-function forApi(ctx: RunContext, error: unknown): ScanFailure {
-  return failureFromApiError(error, ctx.input.limits.scans_per_group_per_day);
-}
+const apiFailure = (ctx: RunContext, error: unknown): ScanFailure =>
+  failureFromApiError(error, ctx.input.limits.scans_per_group_per_day);
 
-/** Resize the photos for the server. */
 async function prepareStep(
   ctx: RunContext,
 ): Promise<{ uploads: SentImage[]; shrunk: boolean } | ScanOutcome> {
@@ -227,7 +194,7 @@ async function prepareStep(
   } catch (error) {
     if (ctx.input.signal.aborted) return { kind: 'cancelled' };
     const failure = error instanceof ImageError ? failureFromImageError(error) : null;
-    return failedWith(forSize(ctx, failure ?? { kind: 'not_image' }));
+    return failedForSize(ctx, failure ?? { kind: 'not_image' });
   }
 }
 
@@ -240,7 +207,7 @@ async function uploadStep(ctx: RunContext, uploads: SentImage[]): Promise<string
     return (await start(input.groupId, input.auth, body, input.signal)).job_id;
   } catch (error) {
     if (isAbort(error) || input.signal.aborted) return { kind: 'cancelled' };
-    return failedWith(forSize(ctx, forApi(ctx, error)));
+    return failedForSize(ctx, apiFailure(ctx, error));
   }
 }
 
@@ -285,7 +252,7 @@ async function readStep(ctx: RunContext, jobId: string): Promise<Job | 'silent' 
     if (error instanceof ApiError && error.status === 404) {
       return failedWith({ kind: 'runtime_unavailable' });
     }
-    return failedWith(forApi(ctx, error));
+    return failedWith(apiFailure(ctx, error));
   }
 }
 

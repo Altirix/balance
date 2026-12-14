@@ -2,7 +2,7 @@ import type { OcrPage, ReceiptLayoutPage } from '@balance/core';
 import type { ScanFailure } from '../failure';
 
 /*
- * The photos of one receipt that the member stitches (F14). They live in memory of the scan
+ * The photos of one receipt that the member stitches. They live in memory of the scan
  * screen only: never in storage, never sent anywhere on this path. What a read leaves is text.
  */
 

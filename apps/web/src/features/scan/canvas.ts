@@ -1,7 +1,3 @@
-/*
- * Small canvas helpers of the scan. The pictures stay in memory on the device.
- */
-
 /** The picture of a canvas as a file of `type`, or null when the browser cannot make one. */
 export function canvasBlob(
   canvas: HTMLCanvasElement,
@@ -11,7 +7,7 @@ export function canvasBlob(
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-/** The picture of a canvas as a PNG. Throws when the browser cannot make one. */
+/** Throws when the browser cannot make a PNG. */
 export async function canvasPng(canvas: HTMLCanvasElement): Promise<Blob> {
   const blob = await canvasBlob(canvas, 'image/png');
   if (blob === null) throw new Error('no png');

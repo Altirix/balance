@@ -80,9 +80,6 @@
     }
   },
   "apps/web/src/features/scan/camera/browser.ts": {
-    "max-depth": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
