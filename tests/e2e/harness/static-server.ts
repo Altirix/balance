@@ -1,8 +1,7 @@
 import { request as httpRequest, createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
-import { fileFor, MIME } from '@balance/tools-ci/static-server';
+import { fileFor, listenLocal, MIME } from '@balance/tools-ci/static-server';
 
 export interface StaticServerOptions {
   /** Directory with the built web app. */
