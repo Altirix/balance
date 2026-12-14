@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { runtimeAudit } from '../src/runtime-audit.js';
+import { runtimeAudit } from '../src/request-audit.js';
 import { startStaticServer } from '../src/static-server.js';
 import type { StaticServer } from '../src/static-server.js';
 

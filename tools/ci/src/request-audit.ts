@@ -1,22 +1,30 @@
+/*
+ * Request audit: loads each page of the built app (--dir) or of a running site (--url) in
+ * Chromium and fails on any request to another origin. Third-party addresses in the source are
+ * the privacy guard's job (test/privacy-guards.test.ts).
+ * Usage: tsx src/request-audit.ts --dir <path> | --url <base>
+ */
+import { stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { chromiumLaunchOptions } from './chromium.js';
+import { runIfMain, toolConfig } from './config.js';
+import { startStaticServer } from './static-server.js';
 
 /** One request that left the page origin and the allowlist. */
 export interface Violation {
-  /** Page path being audited. */
   page: string;
-  /** The offending request URL. */
   url: string;
   /** Playwright resource type, or "websocket". */
   resourceType: string;
 }
 
-export interface RuntimeAuditOptions {
-  /** Base URL of the app, such as http://127.0.0.1:4173 */
+interface AuditOptions {
   baseUrl: string;
-  /** Paths to open, such as ["/", "/g"]. */
+  /** Page paths to open, such as ["/", "/g"]. */
   paths: string[];
-  /** Allowed extra origins. The base origin is always allowed. */
+  /** Origins allowed besides the base origin. */
   allowedOrigins: string[];
   /** Extra wait after network idle, in milliseconds. */
   settleMs: number;
@@ -43,7 +51,7 @@ function originOf(url: string): string | null {
  * Blocked requests are found because the route handler sees every request (also from
  * service workers) before it is sent; WebSockets are found through routeWebSocket.
  */
-export async function runtimeAudit(options: RuntimeAuditOptions): Promise<Violation[]> {
+export async function runtimeAudit(options: AuditOptions): Promise<Violation[]> {
   const allowed = new Set([new URL(options.baseUrl).origin, ...options.allowedOrigins]);
   const isBlocked = (url: string): boolean => {
     const origin = originOf(url);
@@ -96,3 +104,59 @@ export async function runtimeAudit(options: RuntimeAuditOptions): Promise<Violat
   }
   return violations;
 }
+
+function table(rows: string[][]): string {
+  const widths = rows[0]!.map((_, c) => Math.max(...rows.map((r) => (r[c] ?? '').length)));
+  return rows.map((r) => r.map((cell, c) => cell.padEnd(widths[c] ?? 0)).join('  ')).join('\n');
+}
+
+/** The site to audit: exactly one of `dir` and `url`. Throws a usage message otherwise. */
+async function readTarget(): Promise<{ dir?: string; url?: string }> {
+  const { values } = parseArgs({ options: { dir: { type: 'string' }, url: { type: 'string' } } });
+  const { dir, url } = values;
+  let problem: string | undefined;
+  if ((dir === undefined) === (url === undefined)) problem = 'use --dir or --url';
+  else if (url !== undefined && !URL.canParse(url)) problem = `invalid --url: ${url}`;
+  else if (
+    dir !== undefined &&
+    !(await stat(resolve(dir)).then(
+      (s) => s.isDirectory(),
+      () => false,
+    ))
+  ) {
+    problem = `--dir is not a directory: ${dir}`;
+  }
+  if (problem !== undefined) {
+    console.error(`${problem}\nusage: tsx src/request-audit.ts --dir <path> | --url <base>`);
+    process.exit(2);
+  }
+  return values;
+}
+
+async function main(): Promise<void> {
+  const { dir, url } = await readTarget();
+  const config = toolConfig<Omit<AuditOptions, 'baseUrl'> & { defaultPaths: string[] }>(
+    'request-audit.config.json',
+  );
+  const server = dir === undefined ? null : await startStaticServer(dir);
+  let violations;
+  try {
+    violations = await runtimeAudit({
+      ...config,
+      paths: config.defaultPaths,
+      baseUrl: server?.url ?? url!,
+    });
+  } finally {
+    await server?.close();
+  }
+  if (violations.length === 0) {
+    console.log('request audit: clean');
+    return;
+  }
+  console.error('Runtime audit: requests to other origins (blocked)');
+  const rows = violations.map((v) => [v.page, v.url, v.resourceType]);
+  console.error(table([['page', 'request url', 'resource type'], ...rows]));
+  process.exitCode = 1;
+}
+
+runIfMain(import.meta.url, main);
