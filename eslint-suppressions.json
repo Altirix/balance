@@ -227,11 +227,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/summary/BudgetSection.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/sync/engine.ts": {
     "max-lines-per-function": {
       "count": 1
