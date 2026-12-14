@@ -4,7 +4,7 @@ import type { PreparedLocale, RowFacts } from './analyze';
 import { cleanName } from './clean';
 import type { RowKeyword } from './locale';
 import type { Row } from './rows';
-import { splitWords } from './words';
+import { lowerConfidence, splitWords } from './words';
 
 /*
  * The row walk of the receipt text parser (04 Algorithms section 3.10): reads the rows in order
@@ -56,12 +56,6 @@ export interface RowWalk {
 
 type Shape = RowFacts['shape'];
 type ShapeOf<T extends Shape['t']> = Extract<Shape, { t: T }>;
-
-function lowest(a: number | null, b: number | null): number | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return Math.min(a, b);
-}
 
 /** Adds two amounts in the money range, or returns null when the sum leaves it. */
 export function addMinor(a: number, b: number): number | null {
@@ -252,7 +246,7 @@ export class RowWalker {
       const row = this.rows[r];
       if (row === undefined) continue;
       lines.push(...row.lines);
-      confidence = lowest(confidence, row.confidence);
+      confidence = lowerConfidence(confidence, row.confidence);
     }
     return { lines, confidence };
   }
@@ -284,7 +278,7 @@ export class RowWalker {
   private extendLast(last: WorkItem, r: number): void {
     const row = this.rows[r] as Row;
     last.lines.push(...row.lines);
-    last.confidence = lowest(last.confidence, row.confidence);
+    last.confidence = lowerConfidence(last.confidence, row.confidence);
     this.lastItemRow = r;
   }
 

@@ -10,7 +10,16 @@ import type { ReceiptLayoutPage, LayoutLine, LayoutTotals, LayoutTaxGroup } from
 import { buildRows, readSource, type Row } from './rows';
 import { normaliseBox, unionBox, type LinePlace, type NormBox } from './position';
 import type { OcrBox, OcrPage, ReceiptTextOptions } from './types';
-import { digitCount, foldWords, isDigit, isUpper, letterCount, splitWords } from './words';
+import {
+  digitCount,
+  foldWords,
+  isDigit,
+  isPunctuation,
+  isUpper,
+  letterCount,
+  lowerConfidence,
+  splitWords,
+} from './words';
 
 /*
  * Coded item layout reader (D33, 04 Algorithms section 3.10). Many shop receipts print each line
@@ -240,10 +249,6 @@ function codeWord(word: string): string | null {
 }
 
 /** True when the word holds no letter and no digit. */
-function isPunctuation(word: string): boolean {
-  return letterCount(word) === 0 && digitCount(word) === 0;
-}
-
 /** A quantity word: `1x`, `Ix`, `2X`, or a count followed by an `x` word. */
 function quantityAt(
   words: readonly string[],
@@ -1189,12 +1194,6 @@ class LayoutWalker {
     });
     if (!negative) this.lastItem = this.lines.length - 1;
   }
-}
-
-function lowerConfidence(a: number | null, b: number | null): number | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return Math.min(a, b);
 }
 
 /** The joined box of OCR lines, normalised to the picture, or null. */
