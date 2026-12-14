@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MemberId } from '../ids';
 import { CurrencyCode, IsoDate, Note, PositiveMinorAmount, Rate, RateSource } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
@@ -21,18 +21,20 @@ export const SettlementCreatedPayload = z
     amount: PositiveMinorAmount,
     currency: CurrencyCode,
     rate: Rate,
-    rate_source: RateSource.optional(),
+    rate_source: z.optional(RateSource),
     /** Published date of the provider rate used (see `ExpenseCreatedPayload.rate_date`). */
-    rate_date: IsoDate.optional(),
+    rate_date: z.optional(IsoDate),
     base_amount: PositiveMinorAmount,
     settled_date: IsoDate,
     method: SettlementMethod,
     note: Note,
   })
-  .refine((s) => s.from_member_id !== s.to_member_id, {
-    message: 'From and to members must differ',
-    path: ['to_member_id'],
-  });
+  .check(
+    z.refine((s) => s.from_member_id !== s.to_member_id, {
+      message: 'From and to members must differ',
+      path: ['to_member_id'],
+    }),
+  );
 export type SettlementCreatedPayload = z.infer<typeof SettlementCreatedPayload>;
 
 /**
@@ -41,7 +43,7 @@ export type SettlementCreatedPayload = z.infer<typeof SettlementCreatedPayload>;
  */
 export const SettlementRateConfirmedPayload = z.strictObject({
   rate: Rate,
-  rate_date: IsoDate.optional(),
+  rate_date: z.optional(IsoDate),
   base_amount: PositiveMinorAmount,
 });
 export type SettlementRateConfirmedPayload = z.infer<typeof SettlementRateConfirmedPayload>;

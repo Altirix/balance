@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { CategoryId } from '../ids';
 import { PositiveMinorAmount } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
@@ -10,7 +10,7 @@ import { EmptyPayload, eventBody } from './common';
  * another scope is another entity (I22).
  */
 export const BudgetSetPayload = z.strictObject({
-  category_id: CategoryId.nullable(),
+  category_id: z.nullable(CategoryId),
   amount: PositiveMinorAmount,
 });
 export type BudgetSetPayload = z.infer<typeof BudgetSetPayload>;

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -78,7 +78,7 @@ const RP_NAME = 'Balance';
 const DEFAULT_ACCOUNT_NAME = 'Balance account';
 
 /** Body of the options route of a new account: the name the passkey list shows. Not stored. */
-const CreateOptionsRequest = z.strictObject({ name: PasskeyLabel.optional() });
+const CreateOptionsRequest = z.strictObject({ name: z.optional(PasskeyLabel) });
 
 export interface AccountRoutesOptions {
   passkey: PasskeyConfig;
@@ -86,7 +86,7 @@ export interface AccountRoutesOptions {
 }
 
 /** Reads a JSON body with a fixed 400: these bodies hold sessions and codes. */
-async function readBody<S extends z.ZodType>(
+async function readBody<S extends z.ZodMiniType>(
   c: Context,
   schema: S,
 ): Promise<{ ok: true; data: z.infer<S> } | { ok: false; response: Response }> {

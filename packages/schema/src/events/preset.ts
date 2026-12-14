@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_PRESET_NAME_LENGTH } from '../limits';
 import { PresetSplit, label } from '../primitives';
 import { EmptyPayload, eventBody } from './common';

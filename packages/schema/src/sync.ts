@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { EventId } from './ids';
 import { ClientEvent, StoredEvent } from './envelope';
 import {
@@ -10,7 +10,7 @@ import {
 
 /** Body of `POST /v1/groups/{id}/events`. */
 export const PushRequest = z.strictObject({
-  events: z.array(ClientEvent).max(MAX_PUSH_EVENTS, { abort: true }).min(1),
+  events: z.array(ClientEvent).check(z.maxLength(MAX_PUSH_EVENTS, { abort: true }), z.minLength(1)),
 });
 export type PushRequest = z.infer<typeof PushRequest>;
 
@@ -79,14 +79,14 @@ export type PushErrorCode = z.infer<typeof PushErrorCode>;
 export const PushResult = z.strictObject({
   id: EventId,
   status: PushStatus,
-  seq: z.int().min(1).nullable(),
+  seq: z.nullable(z.int().check(z.gte(1))),
   conflict: z.boolean(),
-  code: PushErrorCode.nullable(),
-  reason: z.string().max(MAX_PUSH_REASON_LENGTH, { abort: true }).nullable(),
+  code: z.nullable(PushErrorCode),
+  reason: z.nullable(z.string().check(z.maxLength(MAX_PUSH_REASON_LENGTH, { abort: true }))),
   /** Entity version after this event, for `inserted` and `duplicate`, else null. */
-  entity_version: z.int().min(1).nullable(),
+  entity_version: z.nullable(z.int().check(z.gte(1))),
   /** Server time of storage, for `inserted` and `duplicate`, else null. */
-  server_ts: z.iso.datetime().nullable(),
+  server_ts: z.nullable(z.iso.datetime()),
   /** True when the client timestamp is far ahead of the server clock. The event is stored. */
   clock_ahead: z.boolean(),
 });
@@ -97,8 +97,8 @@ export type PushResult = z.infer<typeof PushResult>;
  * `inserted` or `duplicate`, and the group head seq after the push.
  */
 export const PushResponse = z.strictObject({
-  results: z.array(PushResult).max(MAX_PUSH_EVENTS, { abort: true }),
-  head_seq: z.int().min(0),
+  results: z.array(PushResult).check(z.maxLength(MAX_PUSH_EVENTS, { abort: true })),
+  head_seq: z.int().check(z.gte(0)),
 });
 export type PushResponse = z.infer<typeof PushResponse>;
 
@@ -132,17 +132,20 @@ export const DATA_REJECTED_CODE = 'data_rejected';
 export const PushRejectedResponse = z.strictObject({
   error: z.strictObject({
     code: z.literal(EVENTS_REJECTED_CODE),
-    message: z.string().max(MAX_ERROR_MESSAGE_LENGTH, { abort: true }),
+    message: z.string().check(z.maxLength(MAX_ERROR_MESSAGE_LENGTH, { abort: true })),
   }),
-  results: z.array(PushResult).max(MAX_PUSH_EVENTS, { abort: true }),
-  head_seq: z.int().min(0),
+  results: z.array(PushResult).check(z.maxLength(MAX_PUSH_EVENTS, { abort: true })),
+  head_seq: z.int().check(z.gte(0)),
 });
 export type PushRejectedResponse = z.infer<typeof PushRejectedResponse>;
 
 /** Query of `GET /v1/groups/{id}/events?after=<seq>&limit=<n>`. Values arrive as strings. */
 export const PullQuery = z.strictObject({
-  after: z.coerce.number().int().min(0).default(0),
-  limit: z.coerce.number().int().min(1).max(MAX_PULL_LIMIT).default(MAX_PULL_LIMIT),
+  after: z._default(z.coerce.number().check(z.int(), z.gte(0)), 0),
+  limit: z._default(
+    z.coerce.number().check(z.int(), z.gte(1), z.lte(MAX_PULL_LIMIT)),
+    MAX_PULL_LIMIT,
+  ),
 });
 export type PullQuery = z.infer<typeof PullQuery>;
 
@@ -153,9 +156,9 @@ export type PullQuery = z.infer<typeof PullQuery>;
  * `head_seq` is the group head at read time. A pull never returns an event above it.
  */
 export const PullResponse = z.strictObject({
-  events: z.array(StoredEvent).max(MAX_PULL_LIMIT, { abort: true }),
-  next: z.int().min(0),
+  events: z.array(StoredEvent).check(z.maxLength(MAX_PULL_LIMIT, { abort: true })),
+  next: z.int().check(z.gte(0)),
   has_more: z.boolean(),
-  head_seq: z.int().min(0),
+  head_seq: z.int().check(z.gte(0)),
 });
 export type PullResponse = z.infer<typeof PullResponse>;

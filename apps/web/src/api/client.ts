@@ -22,6 +22,7 @@ import {
   type StoredEvent,
 } from '@balance/schema';
 import { API_BASE_URL, API_PREFIX } from '../config';
+import { z } from 'zod/mini';
 
 /** Why a call failed. `network`: no answer. `http`: the server refused. `response`: bad reply. */
 export type ApiErrorKind = 'network' | 'http' | 'response';
@@ -241,10 +242,8 @@ function groupInfo(json: unknown): GroupInfo | null {
     pin_set: g.pin_set === true,
     deletion_planned_on:
       typeof planned === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(planned) ? planned : null,
-    demo: DemoInfo.nullable()
-      .catch(null)
-      .parse(g.demo ?? null),
-    links: MemberLinksResponse.catch(NO_LINKS).parse({
+    demo: z.catch(z.nullable(DemoInfo), null).parse(g.demo ?? null),
+    links: z.catch(MemberLinksResponse, NO_LINKS).parse({
       member_links: g.member_links ?? [],
       acting_member_id: g.acting_member_id ?? null,
       admins: g.admins ?? [],

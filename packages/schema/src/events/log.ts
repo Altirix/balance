@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { BatchId, EventId } from '../ids';
 import { Sha256Hex } from '../primitives';
 import { ENTITY_TYPES, eventBody } from './common';
@@ -10,7 +10,7 @@ export const IMPORT_SOURCES = ['splitwise', 'settleup'] as const;
 export const ImportCommittedPayload = z.strictObject({
   source: z.enum(IMPORT_SOURCES),
   file_sha256: Sha256Hex,
-  event_count: z.int().min(1),
+  event_count: z.int().check(z.gte(1)),
 });
 export type ImportCommittedPayload = z.infer<typeof ImportCommittedPayload>;
 
@@ -29,7 +29,12 @@ export type BatchRolledBackPayload = z.infer<typeof BatchRolledBackPayload>;
 export const NON_ROLLBACK_ENTITY_TYPES = ['batch'] as const;
 
 /** Entity types that `entity.rolled_back` can target: all except `NON_ROLLBACK_ENTITY_TYPES`. */
-export const RollbackEntityType = z.enum(ENTITY_TYPES).exclude(NON_ROLLBACK_ENTITY_TYPES);
+type NonRollbackEntityType = (typeof NON_ROLLBACK_ENTITY_TYPES)[number];
+const ROLLBACK_ENTITY_TYPES = ENTITY_TYPES.filter(
+  (type): type is Exclude<(typeof ENTITY_TYPES)[number], NonRollbackEntityType> =>
+    !NON_ROLLBACK_ENTITY_TYPES.includes(type as NonRollbackEntityType),
+);
+export const RollbackEntityType = z.enum(ROLLBACK_ENTITY_TYPES);
 export type RollbackEntityType = z.infer<typeof RollbackEntityType>;
 
 /** Event bodies for import and rollback events. */

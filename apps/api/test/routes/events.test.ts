@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
-import type { z } from 'zod';
+import type { z } from 'zod/mini';
 import {
   ClientEvent,
   MAX_PULL_LIMIT,

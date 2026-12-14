@@ -1,5 +1,5 @@
 import { uuidv7 } from 'uuidv7';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_DEVICE_ID_LENGTH, UUID_LENGTH } from './limits';
 
 /** Lower-case canonical UUIDv7: version nibble 7, RFC 9562 variant bits 10xx. */
@@ -18,8 +18,10 @@ export function isUuidV7(value: unknown): value is string {
 /** Plain UUIDv7 string schema, without a brand. */
 export const UuidV7 = z
   .string()
-  .length(UUID_LENGTH, { abort: true })
-  .regex(UUID_V7_PATTERN, 'Expected a lower-case UUIDv7');
+  .check(
+    z.length(UUID_LENGTH, { abort: true }),
+    z.regex(UUID_V7_PATTERN, 'Expected a lower-case UUIDv7'),
+  );
 
 /** Group ID (UUIDv7). */
 export const GroupId = UuidV7.brand<'GroupId'>();
@@ -81,7 +83,9 @@ export const SYSTEM_DEVICE_ID = 'system';
  */
 export const DeviceId = z
   .string()
-  .max(MAX_DEVICE_ID_LENGTH, { abort: true })
-  .regex(/^(?:system|[A-Za-z0-9_-]{8,64})$/, 'Expected a random device ID or "system"')
+  .check(
+    z.maxLength(MAX_DEVICE_ID_LENGTH, { abort: true }),
+    z.regex(/^(?:system|[A-Za-z0-9_-]{8,64})$/, 'Expected a random device ID or "system"'),
+  )
   .brand<'DeviceId'>();
 export type DeviceId = z.infer<typeof DeviceId>;

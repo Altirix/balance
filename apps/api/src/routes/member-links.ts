@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { GroupToken, MEMBER_LINKED_CODE } from '@balance/schema';
 import { readSessionHash, sessionInvalid } from '../auth/account-auth';
 import {
@@ -174,7 +174,7 @@ const REFUSALS: Record<
 };
 
 /** Body of the link route: the claim code of a claim link, when the group has an admin. */
-const LinkBody = z.strictObject({ claim_code: GroupToken.optional() });
+const LinkBody = z.strictObject({ claim_code: z.optional(GroupToken) });
 /** Body of the claim link route: the code the admin's device made. */
 const ClaimLinkBody = z.strictObject({ code: GroupToken });
 

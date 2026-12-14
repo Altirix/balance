@@ -1,12 +1,12 @@
 import type { Context } from 'hono';
-import type { z } from 'zod';
+import type { z } from 'zod/mini';
 import { errorBody, type ErrorIssue } from './errors';
 
 /** Result of `parseJsonBody`: the parsed value, or the 400 response to return. */
 export type ParsedBody<T> = { ok: true; data: T } | { ok: false; response: Response };
 
 /** Maps Zod issues to error issues. Messages come from the schema, never from request data. */
-export function toIssues(error: z.ZodError): ErrorIssue[] {
+export function toIssues(error: z.core.$ZodError): ErrorIssue[] {
   return error.issues.map((i) => ({
     path: i.path.map((p) => (typeof p === 'symbol' ? String(p) : p)),
     message: i.message,
@@ -17,7 +17,7 @@ export function toIssues(error: z.ZodError): ErrorIssue[] {
  * Reads the JSON body and parses it with `schema`. Returns a 400 `invalid_json` or
  * `invalid_request` response on failure.
  */
-export async function parseJsonBody<S extends z.ZodType>(
+export async function parseJsonBody<S extends z.ZodMiniType>(
   c: Context,
   schema: S,
 ): Promise<ParsedBody<z.infer<S>>> {

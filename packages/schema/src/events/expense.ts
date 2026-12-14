@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_ITEM_ASSIGNMENTS_PER_EVENT, MAX_TITLE_LENGTH } from '../limits';
 import { CategoryId, ExpenseId, ItemId, MemberId, PresetId, RecurringBillId } from '../ids';
 import {
@@ -35,7 +35,7 @@ export const ExpenseCreatedPayload = z
     title: label(MAX_TITLE_LENGTH),
     expense_date: IsoDate,
     category_id: CategoryId,
-    amount: MinorAmount.refine((n) => n !== 0, 'Expense amount must not be 0'),
+    amount: MinorAmount.check(z.refine((n) => n !== 0, 'Expense amount must not be 0')),
     currency: CurrencyCode,
     rate: Rate,
     rate_source: RateSource,
@@ -44,36 +44,38 @@ export const ExpenseCreatedPayload = z
      * the latest earlier published day (D12). Optional: absent for a manual rate and in events
      * from before rate dates existed.
      */
-    rate_date: IsoDate.optional(),
+    rate_date: z.optional(IsoDate),
     base_amount: MinorAmount,
-    payers: uniqueMemberList(Payer).min(1),
+    payers: uniqueMemberList(Payer).check(z.minLength(1)),
     split: Split,
-    shares: uniqueMemberList(Share).min(1),
+    shares: uniqueMemberList(Share).check(z.minLength(1)),
     items: ExpenseItems,
-    preset_id: PresetId.nullable(),
-    recurring_bill_id: RecurringBillId.nullable(),
-    occurrence_date: IsoDate.nullable(),
+    preset_id: z.nullable(PresetId),
+    recurring_bill_id: z.nullable(RecurringBillId),
+    occurrence_date: z.nullable(IsoDate),
     note: Note,
-    refund_of: ExpenseId.optional(),
+    refund_of: z.optional(ExpenseId),
   })
-  .refine(
-    (e) =>
-      [...e.payers, ...e.shares].every(
-        (line) => line.amount === 0 || line.amount > 0 === e.amount > 0,
-      ),
-    {
-      message: 'Payer and share amounts must have the sign of the expense amount',
-      path: ['shares'],
-    },
-  )
-  .refine((e) => (e.recurring_bill_id === null) === (e.occurrence_date === null), {
-    message: 'recurring_bill_id and occurrence_date go together',
-    path: ['occurrence_date'],
-  })
-  .refine((e) => e.refund_of === undefined || (e.amount < 0 && e.recurring_bill_id === null), {
-    message: 'A linked refund has a negative amount and no recurring bill',
-    path: ['refund_of'],
-  });
+  .check(
+    z.refine(
+      (e) =>
+        [...e.payers, ...e.shares].every(
+          (line) => line.amount === 0 || line.amount > 0 === e.amount > 0,
+        ),
+      {
+        message: 'Payer and share amounts must have the sign of the expense amount',
+        path: ['shares'],
+      },
+    ),
+    z.refine((e) => (e.recurring_bill_id === null) === (e.occurrence_date === null), {
+      message: 'recurring_bill_id and occurrence_date go together',
+      path: ['occurrence_date'],
+    }),
+    z.refine((e) => e.refund_of === undefined || (e.amount < 0 && e.recurring_bill_id === null), {
+      message: 'A linked refund has a negative amount and no recurring bill',
+      path: ['refund_of'],
+    }),
+  );
 export type ExpenseCreatedPayload = z.infer<typeof ExpenseCreatedPayload>;
 
 /** Base amount for one payer or share line after a rate is confirmed. */
@@ -88,10 +90,10 @@ export const BaseAmountLine = z.strictObject({
  */
 export const ExpenseRateConfirmedPayload = z.strictObject({
   rate: Rate,
-  rate_date: IsoDate.optional(),
+  rate_date: z.optional(IsoDate),
   base_amount: MinorAmount,
-  payers: uniqueMemberList(BaseAmountLine).min(1),
-  shares: uniqueMemberList(BaseAmountLine).min(1),
+  payers: uniqueMemberList(BaseAmountLine).check(z.minLength(1)),
+  shares: uniqueMemberList(BaseAmountLine).check(z.minLength(1)),
 });
 export type ExpenseRateConfirmedPayload = z.infer<typeof ExpenseRateConfirmedPayload>;
 
@@ -103,7 +105,7 @@ export type ExpenseRateConfirmedPayload = z.infer<typeof ExpenseRateConfirmedPay
 export const ItemAssignmentChange = z.strictObject({
   item_id: ItemId,
   member_id: MemberId,
-  weight: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
+  weight: z.int().check(z.gte(0), z.lte(MAX_WEIGHT_THOUSANDTHS)),
 });
 export type ItemAssignmentChange = z.infer<typeof ItemAssignmentChange>;
 
@@ -113,14 +115,14 @@ export type ItemAssignmentChange = z.infer<typeof ItemAssignmentChange>;
  * seq) and derives the shares. Rows for a line that no longer exists change nothing.
  */
 export const ExpenseItemsAssignedPayload = z.strictObject({
-  assignments: z
-    .array(ItemAssignmentChange)
-    .max(MAX_ITEM_ASSIGNMENTS_PER_EVENT, { abort: true })
-    .min(1)
-    .refine(
+  assignments: z.array(ItemAssignmentChange).check(
+    z.maxLength(MAX_ITEM_ASSIGNMENTS_PER_EVENT, { abort: true }),
+    z.minLength(1),
+    z.refine(
       uniqueBy((row: ItemAssignmentChange) => `${row.item_id}/${row.member_id}`),
       'Duplicate item and member pair',
     ),
+  ),
 });
 export type ExpenseItemsAssignedPayload = z.infer<typeof ExpenseItemsAssignedPayload>;
 

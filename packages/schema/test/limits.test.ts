@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { z } from 'zod';
+import type { z } from 'zod/mini';
 import * as l from '../src/limits';
 import {
   BaseAmountLine,
@@ -47,7 +47,7 @@ import { expenseState, ids } from './fixtures';
 const HUGE = 500_000;
 
 /** Expects exactly one issue, a `too_big` at `path`: the size rule rejected the input alone. */
-function expectOnlyTooBig(schema: z.ZodType, value: unknown, path: (string | number)[] = []) {
+function expectOnlyTooBig(schema: z.ZodMiniType, value: unknown, path: (string | number)[] = []) {
   const result = schema.safeParse(value);
   expect(result.success).toBe(false);
   expect(result.error?.issues.map((i) => [i.code, i.path])).toEqual([['too_big', path]]);
@@ -94,7 +94,7 @@ describe('F1: Rate length is enforced before any pattern runs', () => {
 
 describe('every string has a length bound that aborts first', () => {
   const longText = 'a'.repeat(HUGE);
-  const cases: [string, z.ZodType][] = [
+  const cases: [string, z.ZodMiniType][] = [
     ['UuidV7', UuidV7],
     ['DeviceId', DeviceId],
     ['CurrencyCode', CurrencyCode],

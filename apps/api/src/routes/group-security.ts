@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono';
-import type { z } from 'zod';
+import type { z } from 'zod/mini';
 import {
   PIN_CHANGED_CODE,
   PIN_INCORRECT_CODE,
@@ -49,7 +49,7 @@ type Env = GroupAuthEnv;
  * Reads a JSON body with a fixed 400 on any problem. Unlike `parseJsonBody` it returns no issue
  * list: these bodies hold a PIN, a token, or a grant, and nothing of them may come back.
  */
-async function readSecretBody<S extends z.ZodType>(
+async function readSecretBody<S extends z.ZodMiniType>(
   c: Context,
   schema: S,
 ): Promise<{ ok: true; data: z.infer<S> } | { ok: false; response: Response }> {

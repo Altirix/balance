@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { GroupToken, MemberLinkInfo } from './groups';
 import { MemberId } from './ids';
 import { MAX_MEMBERS_PER_GROUP } from './limits';
@@ -50,8 +50,10 @@ export const RECOVERY_CODE_LENGTH = 25;
  */
 export const RecoveryCode = z
   .string()
-  .length(RECOVERY_CODE_LENGTH)
-  .regex(/^[0-9A-HJKMNP-TV-Z]+$/, 'Expected a recovery code');
+  .check(
+    z.length(RECOVERY_CODE_LENGTH),
+    z.regex(/^[0-9A-HJKMNP-TV-Z]+$/, 'Expected a recovery code'),
+  );
 export type RecoveryCode = z.infer<typeof RecoveryCode>;
 
 /** Typed symbols in canonical form: no spaces or dashes, upper case, O as 0, I and L as 1. */
@@ -93,10 +95,12 @@ export const MAX_PASSKEY_LABEL_LENGTH = 40;
 /** A passkey label: plain text, at most `MAX_PASSKEY_LABEL_LENGTH` characters. */
 export const PasskeyLabel = z
   .string()
-  .trim()
-  .min(1)
-  .max(MAX_PASSKEY_LABEL_LENGTH)
-  .regex(/^[^\p{Cc}\p{Cf}]+$/u, 'Expected plain text');
+  .check(
+    z.trim(),
+    z.minLength(1),
+    z.maxLength(MAX_PASSKEY_LABEL_LENGTH),
+    z.regex(/^[^\p{Cc}\p{Cf}]+$/u, 'Expected plain text'),
+  );
 
 /**
  * A WebAuthn answer of the browser, as JSON. The server library checks every field; here only the
@@ -217,8 +221,8 @@ export type ClaimPairRequest = z.infer<typeof ClaimPairRequest>;
 
 /** One passkey of an account, as its owner sees it. No key, no credential ID. */
 export const PasskeyInfo = z.strictObject({
-  id: z.int().min(1),
-  label: z.string().max(MAX_PASSKEY_LABEL_LENGTH),
+  id: z.int().check(z.gte(1)),
+  label: z.string().check(z.maxLength(MAX_PASSKEY_LABEL_LENGTH)),
   created_on: IsoDate,
   last_used_on: IsoDate,
 });
@@ -228,9 +232,9 @@ export type PasskeyInfo = z.infer<typeof PasskeyInfo>;
 export const AccountResponse = z.strictObject({
   account_id: z.uuid(),
   created_on: IsoDate,
-  passkeys: z.array(PasskeyInfo).max(100, { abort: true }),
+  passkeys: z.array(PasskeyInfo).check(z.maxLength(100, { abort: true })),
   /** Devices signed in to the account, this one included. */
-  sessions: z.int().min(0),
+  sessions: z.int().check(z.gte(0)),
 });
 export type AccountResponse = z.infer<typeof AccountResponse>;
 
@@ -239,9 +243,9 @@ export type AccountResponse = z.infer<typeof AccountResponse>;
  * the account of the request is linked to, or null.
  */
 export const MemberLinksResponse = z.strictObject({
-  member_links: z.array(MemberLinkInfo).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
-  acting_member_id: MemberId.nullable(),
-  admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
+  member_links: z.array(MemberLinkInfo).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),
+  acting_member_id: z.nullable(MemberId),
+  admins: z.array(MemberId).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),
 });
 
 /** Kinds of entries in the security log of a group (D52). */
@@ -265,10 +269,10 @@ export const SecurityLogResponse = z.strictObject({
         on: IsoDate,
         kind: z.enum(SECURITY_LOG_KINDS),
         member_id: MemberId,
-        actor_member_id: MemberId.nullable(),
+        actor_member_id: z.nullable(MemberId),
       }),
     )
-    .max(100, { abort: true }),
+    .check(z.maxLength(100, { abort: true })),
 });
 export type SecurityLogResponse = z.infer<typeof SecurityLogResponse>;
 export type MemberLinksResponse = z.infer<typeof MemberLinksResponse>;

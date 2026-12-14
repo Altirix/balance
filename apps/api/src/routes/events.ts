@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import {
   ClientEvent,
   EVENTS_REJECTED_CODE,
@@ -50,7 +50,9 @@ const SCHEMA_INVALID_REASON = 'Event does not match the event schema';
 
 /** The envelope of a push before its events are checked one by one. */
 const PushEnvelope = z.strictObject({
-  events: z.array(z.record(z.string(), z.unknown())).min(1).max(MAX_PUSH_EVENTS),
+  events: z
+    .array(z.record(z.string(), z.unknown()))
+    .check(z.minLength(1), z.maxLength(MAX_PUSH_EVENTS)),
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

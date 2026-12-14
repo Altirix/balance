@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_DEMO_RESET_HOURS, MIN_DEMO_RESET_HOURS } from './limits';
 import { Timestamp } from './primitives';
 
@@ -17,7 +17,9 @@ export const DEMO_GROUP_MODES = ['off', 'on'] as const;
 export const DEMO_REFUSED_CODE = 'demo_refused';
 
 /** Hours between two resets of the demo group, as the server is set. */
-export const DemoResetHours = z.int().min(MIN_DEMO_RESET_HOURS).max(MAX_DEMO_RESET_HOURS);
+export const DemoResetHours = z
+  .int()
+  .check(z.gte(MIN_DEMO_RESET_HOURS), z.lte(MAX_DEMO_RESET_HOURS));
 
 /**
  * What a member's device learns about a demo group with the group metadata. `resets_at` is the

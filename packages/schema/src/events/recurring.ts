@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_TITLE_LENGTH } from '../limits';
 import { CategoryId, MemberId, PresetId } from '../ids';
 import { CurrencyCode, IsoDate, PositiveMinorAmount, Split, label } from '../primitives';
@@ -18,23 +18,25 @@ export const RecurringCreatedPayload = z
     amount: PositiveMinorAmount,
     currency: CurrencyCode,
     payer_member_id: MemberId,
-    preset_id: PresetId.nullable(),
-    split: Split.nullable(),
+    preset_id: z.nullable(PresetId),
+    split: z.nullable(Split),
     category_id: CategoryId,
     frequency: Frequency,
     anchor_date: IsoDate,
-    day_of_month: z.int().min(1).max(31).nullable(),
-    end_date: IsoDate.nullable(),
+    day_of_month: z.nullable(z.int().check(z.gte(1), z.lte(31))),
+    end_date: z.nullable(IsoDate),
     pro_rata: z.boolean(),
   })
-  .refine((r) => (r.preset_id === null) !== (r.split === null), {
-    message: 'Set exactly one of preset_id and split',
-    path: ['split'],
-  })
-  .refine((r) => r.end_date === null || r.end_date >= r.anchor_date, {
-    message: 'End date is before anchor date',
-    path: ['end_date'],
-  });
+  .check(
+    z.refine((r) => (r.preset_id === null) !== (r.split === null), {
+      message: 'Set exactly one of preset_id and split',
+      path: ['split'],
+    }),
+    z.refine((r) => r.end_date === null || r.end_date >= r.anchor_date, {
+      message: 'End date is before anchor date',
+      path: ['end_date'],
+    }),
+  );
 export type RecurringCreatedPayload = z.infer<typeof RecurringCreatedPayload>;
 
 /** Payload of `recurring.resumed`: first date from which the bill posts again. */
