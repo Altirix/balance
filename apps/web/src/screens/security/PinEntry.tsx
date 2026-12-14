@@ -3,8 +3,7 @@ import { isGroupPinFormat } from '@balance/schema';
 import type { SecurityOutcome } from '../../group/security';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
-import { outcomeMessage } from './messages';
-import { PinField } from './PinField';
+import { outcomeMessage, PinField } from './PinField';
 import './pin-entry.css';
 
 const s = t.security;

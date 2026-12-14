@@ -4,7 +4,7 @@ import { buildEnvelope, type EventAuthor } from '../../group/envelope';
 import { todayOf } from '../../group/events';
 import { queueEvent, type Who } from '../../group/queue';
 import type { ReadyRate } from '../expenses/rate-draft';
-import { saveMember } from '../roster';
+import { saveMember } from '../../group/queue';
 
 /** A payment in another currency than the group currency (F04): its rate and base amount. */
 interface ForeignPayment {

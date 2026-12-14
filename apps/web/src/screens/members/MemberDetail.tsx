@@ -13,11 +13,11 @@ import {
   memberBalance,
   memberStatus,
   planPeriods,
-  saveMember,
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
+import { saveMember } from '../../group/queue';
 import { t } from '../../i18n';
 import { AccountSection } from './AccountSection';
 import { checkMemberName, DateField, NameField, rosterMessage, statusText } from './parts';

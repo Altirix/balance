@@ -76,8 +76,8 @@ import {
   presetIssueMessage,
   presetNameProblem,
 } from '../../features/presets';
-import { joinNames } from '../../features/roster';
-import { releaseDrafts } from '../../features/attachments/photos';
+import { joinNames } from '../../group/format';
+import { releaseDrafts } from '../../features/attachments/local';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { SCAN_ROUTE } from '../../features/scan/constants';

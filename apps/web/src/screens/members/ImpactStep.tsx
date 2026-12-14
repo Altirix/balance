@@ -7,7 +7,9 @@ import {
 } from '@balance/core';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
-import { joinNames, saveMember, type PeriodChange } from '../../features/roster';
+import type { PeriodChange } from '../../features/roster';
+import { joinNames } from '../../group/format';
+import { saveMember } from '../../group/queue';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { PageHeader } from '../../components/PageHeader';

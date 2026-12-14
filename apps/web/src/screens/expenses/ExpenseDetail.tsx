@@ -7,7 +7,7 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { formatWithBase } from '../../features/currency/format';
 import { inactiveOnDate, memberName } from '../../features/expenses/members';
-import { joinNames } from '../../features/roster';
+import { joinNames } from '../../group/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { Notice } from './fields';
 import { NotFound } from './NotFound';

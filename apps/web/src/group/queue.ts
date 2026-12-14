@@ -1,8 +1,10 @@
-import { applyPending, type ProjectionState } from '@balance/core';
-import type { ClientEvent } from '@balance/schema';
+import { applyPending, type MemberRecord, type ProjectionState } from '@balance/core';
+import { ClientEvent, newId, type MemberPeriod, type MemberUpdatedPayload } from '@balance/schema';
 import { getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb } from '../db/schema';
 import { saveEvent } from '../features/expenses/save';
+import { buildEnvelope } from './envelope';
+import { buildMemberAdded } from './events';
 import { loadState } from './local';
 
 /** The event does not fit the group state, so it was not queued. */
@@ -31,3 +33,37 @@ export async function queueEvent(
   }
   return saveEvent(event, db);
 }
+
+/** A change of one member, as its event type and full payload. */
+export type MemberChange =
+  | { type: 'member.updated'; payload: MemberUpdatedPayload }
+  | { type: 'member.period_changed'; payload: { periods: readonly MemberPeriod[] } }
+  | { type: 'member.archived'; payload: { reason: 'manual' } }
+  | { type: 'member.restored'; payload: Record<string, never> };
+
+/** Queues a change of a member, on top of the version this device read. */
+export async function saveMember(who: Who, member: MemberRecord, change: MemberChange) {
+  await queueEvent(who, (deviceId) =>
+    ClientEvent.parse({
+      ...buildEnvelope(
+        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+        member.id,
+        member.version,
+      ),
+      entity_type: 'member',
+      ...change,
+    }),
+  );
+}
+
+/** Adds a member who moves in on `joinDate` (`member.added`). Returns the new member's ID. */
+export async function addMember(who: Who, name: string, joinDate: string): Promise<string> {
+  const memberId = newId();
+  const author = { groupId: who.groupId, authorMemberId: who.memberId };
+  await queueEvent(who, (deviceId) =>
+    buildMemberAdded({ ...author, deviceId, memberId, name, joinDate }),
+  );
+  return memberId;
+}
+
+/** What the roster shows for a member on a day. */

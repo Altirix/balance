@@ -11,15 +11,14 @@ import { initialOf } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { useAccountsAvailable } from '../../features/instance';
 import {
-  addMember,
   FILTER_FROM,
   filterByName,
   memberStatus,
   rosterOf,
-  saveMember,
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
+import { addMember, saveMember } from '../../group/queue';
 import { useGroupSession } from '../../group/session';
 import { shareGroupLink } from '../../group/share';
 import { t } from '../../i18n';

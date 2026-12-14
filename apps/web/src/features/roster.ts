@@ -10,55 +10,13 @@ import {
   type MemberRecord,
   type ProjectionState,
 } from '@balance/core';
-import {
-  ClientEvent,
-  newId,
-  normalizeLabel,
-  type MemberPeriod,
-  type MemberUpdatedPayload,
-} from '@balance/schema';
-import { buildEnvelope } from '../group/envelope';
-import { buildMemberAdded } from '../group/events';
-import { queueEvent, type Who } from '../group/queue';
+import { normalizeLabel, type MemberPeriod } from '@balance/schema';
 
 /**
- * The roster on this device (F06, D30): member events, what the list shows for each member, and
- * the period changes the member screen plans with core before it asks to confirm them.
+ * The roster on this device (F06, D30): what the list shows for each member, and the period
+ * changes the member screen plans with core before it asks to confirm them.
  */
 
-/** A change of one member, as its event type and full payload. */
-export type MemberChange =
-  | { type: 'member.updated'; payload: MemberUpdatedPayload }
-  | { type: 'member.period_changed'; payload: { periods: readonly MemberPeriod[] } }
-  | { type: 'member.archived'; payload: { reason: 'manual' } }
-  | { type: 'member.restored'; payload: Record<string, never> };
-
-/** Queues a change of a member, on top of the version this device read. */
-export async function saveMember(who: Who, member: MemberRecord, change: MemberChange) {
-  await queueEvent(who, (deviceId) =>
-    ClientEvent.parse({
-      ...buildEnvelope(
-        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-        member.id,
-        member.version,
-      ),
-      entity_type: 'member',
-      ...change,
-    }),
-  );
-}
-
-/** Adds a member who moves in on `joinDate` (`member.added`). Returns the new member's ID. */
-export async function addMember(who: Who, name: string, joinDate: string): Promise<string> {
-  const memberId = newId();
-  const author = { groupId: who.groupId, authorMemberId: who.memberId };
-  await queueEvent(who, (deviceId) =>
-    buildMemberAdded({ ...author, deviceId, memberId, name, joinDate }),
-  );
-  return memberId;
-}
-
-/** What the roster shows for a member on a day. */
 export type MemberStatus =
   | { kind: 'archived' }
   | { kind: 'active'; lastDay: string | null }
@@ -122,11 +80,6 @@ export function planPeriods(
         ? leavePeriods(periods, date ?? '', member.id)
         : rejoinPeriods(periods, date ?? '', member.id);
   return { kind, date, periods: next };
-}
-
-/** "Ana", "Ana and Ben", "Ana, Ben and Chloe". */
-export function joinNames(names: readonly string[]): string {
-  return new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(names);
 }
 
 const keyOf = (name: string): string => normalizeLabel(name).toLocaleLowerCase();

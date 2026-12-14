@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { createPreset, deletePreset } from '../src/features/presets';
-import { saveMember } from '../src/features/roster';
+import { saveMember } from '../src/group/queue';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
