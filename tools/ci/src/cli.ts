@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { loadConfig } from './config.js';
+import { toolConfig, type AuditConfig } from './config.js';
 import { runtimeAudit } from './runtime-audit.js';
 import { startStaticServer } from './static-server.js';
 
@@ -46,7 +46,7 @@ async function readTarget(): Promise<{ dir?: string; url?: string }> {
 
 async function run(): Promise<number> {
   const { dir, url } = await readTarget();
-  const config = await loadConfig();
+  const config = toolConfig<AuditConfig>('request-audit.config.json');
   const server = dir === undefined ? null : await startStaticServer(dir);
   let violations;
   try {
