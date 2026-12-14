@@ -1,4 +1,3 @@
-import { account } from './en.account';
 import { activity } from './en.activity';
 import { attachments } from './en.attachments';
 import { balances } from './en.balances';
@@ -7,32 +6,27 @@ import { categories } from './en.categories';
 import { currency } from './en.currency';
 import { groupDelete } from './en.delete';
 import { demo } from './en.demo';
-import { exportData } from './en.export';
 import { expenses } from './en.expenses';
-import { splitwise } from './en.import';
-import { members } from './en.members';
 import { pay } from './en.pay';
 import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { receipt } from './en.receipt';
-import { pictures } from './en.receipt-pictures';
 import { landing } from './en.landing';
 import { whoAreYou } from './en.who';
 import { member } from './en.member';
 import { recurring } from './en.recurring';
 import { refunds } from './en.refunds';
-import { scan } from './en.scan';
 import { search } from './en.search';
 import { security } from './en.security';
 import { sheets } from './en.sheets';
-import { summary } from './en.summary';
 import { syncNotices } from './en.sync';
+import type { lazyCopy } from './en.lazy';
 
 /**
  * All UI strings live here. Components import `en` and never inline text.
  * To add a language, make a module with the same shape and select it in `i18n/index.ts`.
  */
-export const en = {
+const eager = {
   /** Words and sentences that several screens show the same way. */
   common: {
     active: 'Active',
@@ -196,7 +190,6 @@ export const en = {
     yourAccount: 'Your account',
     yourName: 'Your name',
   },
-  account,
   activity,
   search,
   attachments,
@@ -205,23 +198,17 @@ export const en = {
   categories,
   currency,
   demo,
-  exportData,
   expenses,
   groupDelete,
-  members,
   pay,
-  pictures,
   presets,
   rates,
   receipt,
   recurring,
   member,
   refunds,
-  scan,
   security,
   sheets,
-  splitwise,
-  summary,
   syncNotices,
   app: {
     skipToContent: 'Skip to content',
@@ -327,4 +314,11 @@ export const en = {
   },
 } as const;
 
-export type Strings = typeof en;
+/** Every string: the start page's, and those of the screens that load on first use. */
+export type Strings = typeof eager & typeof lazyCopy;
+
+/**
+ * The strings. The copy of the screens that load on first use (`en.lazy.ts`) is added to this
+ * same object when the first of them loads (`loadLazyCopy`), before it renders.
+ */
+export const en = eager as Strings;

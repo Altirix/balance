@@ -1,7 +1,8 @@
 import { ScanWarning } from '@balance/schema';
 import { z } from 'zod/mini';
 import { restoreServiceSplit } from '../expenses/service-split';
-import { SCAN_DRAFT_STORAGE_PREFIX, SCAN_DRAFT_VERSION } from './constants';
+import { SCAN_DRAFT_VERSION } from './constants';
+import { storedReviewDraft } from './draft-slot';
 import {
   LINE_WARNINGS,
   REVIEW_NOTES,
@@ -12,38 +13,7 @@ import {
   type ReviewTaxGroup,
 } from './review';
 
-/*
- * The review of a scan waits in the session storage of the tab, so a reload or a step back does
- * not lose a draft that the server gave only once. It holds plain text fields only: never the
- * image. It ends with the tab, and is removed when the expense is saved or the person discards it.
- */
-
-const keyOf = (groupId: string): string => `${SCAN_DRAFT_STORAGE_PREFIX}${groupId}`;
-
-function storage(): Storage | null {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** Keeps the review of a group. Storage that is full or blocked is ignored. */
-export function saveReviewDraft(groupId: string, state: ReviewState): void {
-  try {
-    storage()?.setItem(keyOf(groupId), JSON.stringify({ v: SCAN_DRAFT_VERSION, state }));
-  } catch {
-    // The review still works in memory.
-  }
-}
-
-export function clearReviewDraft(groupId: string): void {
-  try {
-    storage()?.removeItem(keyOf(groupId));
-  } catch {
-    // Nothing to remove.
-  }
-}
+/* Reads a kept scan review back (draft-slot.ts keeps it): every field is checked. */
 
 /** A whole number of 0 or more, or null when the stored value is not one. */
 const whole = z.int().check(z.nonnegative());
@@ -187,9 +157,9 @@ const StoredDraft = z.object({ v: z.literal(SCAN_DRAFT_VERSION), state: StoredRe
 
 /** The kept review of a group, or null when there is none or it is not of this version. */
 export function loadReviewDraft(groupId: string): ReviewState | null {
+  const raw = storedReviewDraft(groupId);
+  if (raw === null) return null;
   try {
-    const raw = storage()?.getItem(keyOf(groupId));
-    if (raw === null || raw === undefined) return null;
     return StoredDraft.safeParse(JSON.parse(raw)).data?.state ?? null;
   } catch {
     return null;

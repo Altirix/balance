@@ -7,7 +7,7 @@ import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getScanStatus } from '../src/api/scan';
 import { prepareImage } from '../src/features/attachments/image';
-import { saveReviewDraft } from '../src/features/scan/draft-store';
+import { saveReviewDraft } from '../src/features/scan/draft-slot';
 import { runOnePhoto, type StitchOutcome, runStitch } from '../src/features/scan/stitch/run';
 import { reviewFromScan } from '../src/features/scan/review';
 import { runScan, type ScanLimits, type ScanOutcome } from '../src/features/scan/run';

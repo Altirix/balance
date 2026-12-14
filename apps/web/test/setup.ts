@@ -2,6 +2,11 @@ import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { en } from '../src/i18n/en';
+import { lazyCopy } from '../src/i18n/en.lazy';
+
+// Every screen's copy, as if each lazy screen had loaded (the app adds it with the first one).
+Object.assign(en, lazyCopy);
 
 // The live update stream stays silent in tests unless a test passes its own stream: the
 // default opener waits until the engine aborts it, and never calls `fetch`.

@@ -20,7 +20,7 @@ import { kickUploads } from '../attachments/queue';
 import { saveLastCurrency } from '../currency/last';
 import { addExpense } from '../expenses/actions';
 import type { ReadyRate } from '../expenses/rate-draft';
-import { clearReviewDraft } from './draft-store';
+import { clearReviewDraft } from './draft-slot';
 import { cutStrip, joinStrips } from './keep-pictures-canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
 import { evaluateReview, reviewDraft, type ReviewEvaluation, type ReviewState } from './review';

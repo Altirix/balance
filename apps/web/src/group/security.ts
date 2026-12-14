@@ -10,7 +10,7 @@ import { PENDING_GRANT_KEY, PENDING_GROUP_KEY, PENDING_TOKEN_KEY } from '../app/
 import { ACTIVE_GROUP_KEY, getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 import { IMPORT_JOB_KEY_PREFIX } from '../features/import/constants';
-import { clearReviewDraft } from '../features/scan/draft-store';
+import { clearReviewDraft } from '../features/scan/draft-slot';
 import {
   LOCK_NAME_PREFIX,
   RATE_NOTICE_KEY_PREFIX,

@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ExpenseCreatedPayload } from '@balance/schema';
-import {
-  clearReviewDraft,
-  loadReviewDraft,
-  saveReviewDraft,
-} from '../src/features/scan/draft-store';
+import { clearReviewDraft, saveReviewDraft } from '../src/features/scan/draft-slot';
+import { loadReviewDraft } from '../src/features/scan/draft-store';
 import {
   addTaxGroup,
   deleteTaxGroup,

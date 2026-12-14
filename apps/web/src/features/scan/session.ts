@@ -23,7 +23,8 @@ import {
   type Readings,
 } from './compare';
 import { SCAN_MAX_PHOTOS } from './constants';
-import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from './draft-store';
+import { clearReviewDraft, saveReviewDraft } from './draft-slot';
+import { loadReviewDraft } from './draft-store';
 import type { ScanFailure } from './failure';
 import { deviceReader } from './ocr/device';
 import { isPdfFile, planPicked } from './pdf/run';

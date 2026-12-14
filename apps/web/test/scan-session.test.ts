@@ -1,6 +1,7 @@
 import { emptyState } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadReviewDraft, saveReviewDraft } from '../src/features/scan/draft-store';
+import { saveReviewDraft } from '../src/features/scan/draft-slot';
+import { loadReviewDraft } from '../src/features/scan/draft-store';
 import { emptyReview } from '../src/features/scan/review';
 import { runScan, type ScanLimits } from '../src/features/scan/run';
 import { ScanSession, type ScanEnv } from '../src/features/scan/session';
