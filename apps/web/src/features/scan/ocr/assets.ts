@@ -2,7 +2,7 @@ import { OCR_CACHE_PREFIX, type OcrAssetFile } from './constants';
 
 /*
  * The files of a device reader (D33): whether this device has them, and the first download with
- * progress. Each reader has its own set of files and its own cache (`OcrReader.files`). They are
+ * progress. Each reader has its own set of files and its own cache (`ReaderModule.files`). They are
  * fetched from the app's own origin, checked against their pinned SHA-256, put in Cache Storage,
  * and served from there later (also by the service worker, which has a `CacheFirst` route for the
  * folder of each reader).

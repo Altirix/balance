@@ -29,7 +29,7 @@ import {
 import { readOnTheServer, readOnThisDevice } from '../../features/scan/compare-run';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
 import { deviceReader } from '../../features/scan/ocr/device';
-import { useReaderState } from '../../features/scan/ocr/reader-state';
+import { useReaderState } from '../../features/scan/ocr/device';
 import { runOnDevice, type DeviceStage } from '../../features/scan/ocr/run';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
 import {

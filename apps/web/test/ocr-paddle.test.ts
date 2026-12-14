@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { EN_CHARSET } from '@balance/core';
-import { OcrError } from '../src/features/scan/ocr/engine';
+import { OcrError } from '../src/features/scan/ocr/device';
 import {
   createPaddleEngine,
   paddleSetup,
   paddleThreads,
+  type PaddleFromWorker,
+  type PaddleSetup,
+  type PaddleToWorker,
   type PaddleWorkerLike,
 } from '../src/features/scan/ocr/paddle-engine';
 import {
@@ -15,11 +18,6 @@ import {
   type OrtLike,
   type OrtSessionLike,
 } from '../src/features/scan/ocr/paddle-worker-core';
-import type {
-  PaddleFromWorker,
-  PaddleSetup,
-  PaddleToWorker,
-} from '../src/features/scan/ocr/paddle-protocol';
 import { PADDLE_BASE_PATH, PADDLE_FILES } from '../src/features/scan/ocr/paddle-constants';
 
 const ORIGIN = 'https://balance.example';

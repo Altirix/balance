@@ -189,7 +189,7 @@ pnpm --filter @balance/tools-docs lint:docs
 
 ## 8. Adding a receipt reader
 
-Balance ships one reader on each side (D35): PaddleOCR on the device, and the Claude API on the server. Each side has one interface and one registry. A new reader is a module and one registry line. Nothing after the reader changes: the parsers, the review, money, events, and sync stay as they are.
+Balance ships one reader on each side (D35): PaddleOCR on the device, and the Claude API on the server. Each side has one interface. A new device reader is one module that `device.ts` loads. Nothing after the reader changes: the parsers, the review, money, events, and sync stay as they are.
 
 A new reader must read better than nothing. A poor reading looks done and hides errors. Measure it first, and say the numbers in the pull request.
 
@@ -197,24 +197,24 @@ A new reader must read better than nothing. A poor reading looks done and hides 
 
 ```mermaid
 flowchart LR
-    reg["readers.ts<br/>id to lazy import"] --> dev["device.ts<br/>createDeviceReader"]
+    mod["reader module<br/>files + createEngine"] --> dev["device.ts<br/>createDeviceReader"]
     dev -->|"createEngine(facts)"| eng["your OcrEngine"]
     eng -->|"OcrPage"| core["parsers of core"]
 ```
 
 | Step | What to do |
 |---|---|
-| 1. Module | Add `apps/web/src/features/scan/ocr/<id>-reader.ts`. Export `reader`, an `OcrReader` (`engine.ts`): `id`, `files(origin)` and `createEngine(facts)`. Copy the shape of `paddle-reader.ts`. |
+| 1. Module | Add `apps/web/src/features/scan/ocr/<id>-engine.ts`. Export a `ReaderModule` (`device.ts`): `files(origin)` and `createEngine(facts)`. Copy the shape of `paddleReader` in `paddle-engine.ts`. |
 | 2. Engine | `createEngine` returns an `OcrEngine`, or null when the reader cannot run on this device (for example no WebAssembly SIMD, from `DeviceFacts`). Null shows "We could not read the receipt on this device", and nothing is downloaded. The engine has `id`, `reading` (the `ReceiptReadingOptions` of core it wants; `PADDLE_READING` is a start), `recognize(image, options)`, `terminate()` and `alive`. `recognize` gets the prepared picture as a PNG and returns an `OcrPage`: lines of text, each with a confidence from 0 to 100 and, when it has one, a box in the picture's pixels. It throws `OcrError`: `load` or `memory` when the reader cannot run here, `timeout`, `aborted` at once on an abort, `failed` for the rest. Run the work in a module worker of the app origin, and end it on `terminate`. |
-| 3. Registry | Add one line to `OCR_READERS` in `readers.ts`: `'<id>': () => import('./<id>-reader').then((m) => m.reader)`. The dynamic import keeps it out of the main bundle. |
-| 4. Choice | `SCAN_DEVICE_READER` in `features/scan/constants.ts` is the reader in use. Change it only when the new reader is better on the bake-off. |
+| 3. Load | Point the default `load` of `createDeviceReader` in `device.ts` at the new module, with a dynamic `import()` so it stays out of the main bundle. Switch only when the new reader is better on the bake-off. |
+| 4. Measure first | See step 10: the switch waits for the numbers. |
 | 5. Files | `files(origin)` returns a `ReaderFileSet` (`assets.ts`): a cache name that starts with `balance-ocr-` and holds the version, and each file with its URL under `/ocr/<folder>/`, its size, and its SHA-256. The download checks each hash before `cache.put`, and removes the caches of other readers. |
 | 6. Build | Add the reader to `READER_SOURCES` in `apps/web/ocr-assets.ts`, so the build copies its files and stops on a wrong version or hash. Models made for the reader go in `apps/web/ocr-models/`. |
 | 7. Licences | Add a section to `apps/web/ocr-models/NOTICE.md` with each package, model, and licence, and copy the licence text next to it when it is new. |
 | 8. Service worker | Add a `CacheFirst` route for the new folder in `apps/web/pwa.config.ts`, same origin and `pathname.startsWith`, as the PaddleOCR route. Keep `ocr/**` out of the precache. |
 | 9. Privacy guard | `pnpm --filter @balance/web build`, then the privacy guard in `tools/ci` reads `apps/web/dist`. A URL in the new files fails it. If the library holds a dead default (a CDN path it never uses), name that prefix by file in `builtOutputScan.allowedPrefixes` of `tools/ci/privacy-guards.config.json`, with the reason. Never allow a host for all files. The CSP stays as it is: `'wasm-unsafe-eval'` and `worker-src 'self'`. |
 | 10. Measure | Add the engine to `tests/eval/src/ocr-bakeoff.ts` and run `pnpm --filter @balance/eval ocr-bakeoff` on the local receipt photos. Compare lines found and money fixes with `v4-en:soft`. Add the result to `tests/eval/results/ocr-bakeoff.md`. |
-| 11. Tests | A unit test like `apps/web/test/ocr-device.test.ts` ("a reader added through the registry"): register the module next to `OCR_READERS`, scan through `runOnDevice`, and check the draft. Check that `createEngine` gives null where the reader cannot run. |
+| 11. Tests | A unit test like `apps/web/test/ocr-device.test.ts` ("another reader module"): pass the module as `load` to `createDeviceReader`, scan through `runOnDevice`, and check the draft. Check that `createEngine` gives null where the reader cannot run. |
 
 ### 8.2 A server provider
 

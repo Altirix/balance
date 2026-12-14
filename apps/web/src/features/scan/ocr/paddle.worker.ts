@@ -1,5 +1,5 @@
 import { createPaddleWorker } from './paddle-worker-core';
-import type { PaddleFromWorker, PaddleToWorker } from './paddle-protocol';
+import type { PaddleFromWorker, PaddleToWorker } from './paddle-engine';
 
 /*
  * Entry of the PaddleOCR worker (D33). A module worker of the app's own origin (worker-src

@@ -3,7 +3,7 @@ import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { t } from '../../i18n';
-import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
+import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/device';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../expenses/fields';
 

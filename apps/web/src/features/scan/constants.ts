@@ -30,13 +30,6 @@ export const SCAN_MAX_PHOTOS = 12;
  */
 export const SCAN_STITCH_MIN_CODED_ROWS = 3;
 
-/**
- * The reader of this device (D33, 02 Architecture 13.1): an id of `OCR_READERS` in
- * `ocr/readers.ts`. PaddleOCR (PP-OCRv4 in ONNX Runtime Web). There is no fallback reader: a
- * device that cannot run it gets the message that the receipt cannot be read on this device.
- */
-export const SCAN_DEVICE_READER = 'paddle';
-
 /** Longest side of the small picture of a photo in the list. */
 export const SCAN_THUMB_SIDE = 160;
 

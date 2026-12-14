@@ -7,7 +7,7 @@ export { pdfjsDocument, type PdfjsDocument, type PdfjsOps } from './adapter';
 export { DIGITAL_READ_WIDTH } from './constants';
 export { readPdf, type PdfPiece } from './read';
 export { stripFiles, tallPictureStrips, type RgbaPicture } from './tall';
-export type { OcrEngine } from '../ocr/engine';
+export type { OcrEngine } from '../ocr/device';
 export { readPhoto, type DecodedPixels } from '../stitch/read-page';
 export type { PhotoRead } from '../stitch/photos';
 export { assembleStitch, type StitchPieces } from '../stitch/run';

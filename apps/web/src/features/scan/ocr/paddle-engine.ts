@@ -1,15 +1,73 @@
-import { PADDLE_READING, type OcrPage } from '@balance/core';
+import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/core';
 import type { ReaderFileSet } from './assets';
 import { OCR_IDLE_TERMINATE_MS, OCR_RUN_TIMEOUT_MS } from './constants';
-import { OcrError, type OcrEngine, type RecognizeOptions } from './engine';
+import {
+  OcrError,
+  type DeviceFacts,
+  type OcrEngine,
+  type ReaderModule,
+  type RecognizeOptions,
+} from './device';
 import {
   PADDLE_BASE_PATH,
   PADDLE_CACHE_NAME,
   PADDLE_DET_LIMIT,
+  PADDLE_DET_LIMIT_LOW_MEMORY,
   PADDLE_FILES,
+  PADDLE_LOW_MEMORY_GB,
   PADDLE_MAX_THREADS,
 } from './paddle-constants';
-import type { PaddleFromWorker, PaddleSetup, PaddleToWorker, PaddleUrls } from './paddle-protocol';
+
+/*
+ * The PaddleOCR reader of the device (D33): PP-OCRv4 mobile models in ONNX Runtime Web, run in a
+ * module worker so the page stays responsive. Below: the messages between page and worker, the
+ * files, and the engine.
+ */
+
+/** URLs of the PaddleOCR reader files, on the page origin. */
+export interface PaddleUrls {
+  runtime: string;
+  wasm: string;
+  detector: string;
+  recogniser: string;
+}
+
+/** What the worker needs to start: the file URLs (same origin), their pins, and its threads. */
+export interface PaddleSetup {
+  readonly urls: PaddleUrls;
+  /** SHA-256 of each file, checked by the worker before it uses the bytes. */
+  readonly sha256: { readonly [K in keyof PaddleUrls]: string };
+  /** Cache Storage name of the files (read first, then the network of the same origin). */
+  readonly cacheName: string;
+  /** ONNX Runtime threads: 1 unless the page is cross-origin isolated. */
+  readonly threads: number;
+}
+
+interface PaddleReadRequest {
+  readonly type: 'read';
+  readonly id: number;
+  /** The picture to read (PNG or any type the browser decodes). It stays in memory. */
+  readonly image: Blob;
+  readonly setup: PaddleSetup;
+  /** Longest side of the detector input. */
+  readonly detLimit: number;
+}
+
+export type PaddleToWorker = PaddleReadRequest;
+
+/** Why the worker failed: the files or the runtime would not start, memory, or anything else. */
+export type PaddleErrorCode = 'load' | 'memory' | 'failed';
+
+export type PaddleFromWorker =
+  | { readonly type: 'loading'; readonly id: number }
+  | { readonly type: 'progress'; readonly id: number; readonly share: number }
+  | { readonly type: 'done'; readonly id: number; readonly lines: OcrLine[] }
+  | {
+      readonly type: 'error';
+      readonly id: number;
+      readonly code: PaddleErrorCode;
+      readonly message: string;
+    };
 
 export function paddleUrls(origin: string): PaddleUrls {
   const at = (file: string): string => new URL(`${PADDLE_BASE_PATH}/${file}`, origin).href;
@@ -36,11 +94,9 @@ export function paddleFileSet(origin: string): ReaderFileSet {
 }
 
 /*
- * The PaddleOCR engine of the page (D33), with the work in a module worker so the page stays
- * responsive. One worker at a time: made at the first
- * picture, its runtime and model sessions kept for the next photos, ended after a short idle time
- * so its memory goes back. A cancel or a timeout ends the worker at once. The picture never
- * leaves the device: the worker reads it from memory.
+ * The engine: one worker at a time, made at the first picture, its runtime and model sessions kept
+ * for the next photos, ended after a short idle time so its memory goes back. A cancel or a
+ * timeout ends the worker at once. The worker reads the picture from memory.
  */
 
 /** The part of a Worker that the engine uses. */
@@ -212,3 +268,25 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
     },
   };
 }
+
+/**
+ * The detector side for a device, or null when it cannot run this reader. ONNX Runtime Web needs
+ * WebAssembly SIMD. A device with `PADDLE_LOW_MEMORY_GB` or less reads a smaller picture. There is
+ * no plan below it: such a device gets no reading on the device (see paddle-constants.ts).
+ */
+export function paddleDetLimit(facts: DeviceFacts): number | null {
+  if (!facts.simd) return null;
+  const memory = facts.deviceMemory;
+  return memory !== undefined && memory <= PADDLE_LOW_MEMORY_GB
+    ? PADDLE_DET_LIMIT_LOW_MEMORY
+    : PADDLE_DET_LIMIT;
+}
+
+/** The reader module that `deviceReader` loads. */
+export const paddleReader: ReaderModule = {
+  files: paddleFileSet,
+  createEngine(facts) {
+    const detLimit = paddleDetLimit(facts);
+    return detLimit === null ? null : createPaddleEngine({ detLimit });
+  },
+};

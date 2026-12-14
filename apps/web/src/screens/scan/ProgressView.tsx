@@ -1,7 +1,7 @@
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import type { DeviceStage } from '../../features/scan/ocr/run';
-import { readerDownloadMb } from '../../features/scan/ocr/reader-state';
+import { readerDownloadMb } from '../../features/scan/ocr/device';
 import type { ScanStage } from '../../features/scan/run';
 
 interface ProgressViewProps {

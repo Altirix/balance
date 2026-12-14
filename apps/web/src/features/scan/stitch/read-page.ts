@@ -16,7 +16,7 @@ import { canvasPng, releaseCanvas } from '../canvas';
 import { failureFromImageError, type ScanFailure } from '../failure';
 import { OCR_MAX_SIDE } from '../ocr/constants';
 import { deviceReader, type DeviceReader } from '../ocr/device';
-import { OcrError, type OcrEngine } from '../ocr/engine';
+import { OcrError, type OcrEngine } from '../ocr/device';
 import type { DeviceStage } from '../ocr/run';
 import { DIGITAL_READ_WIDTH } from '../pdf/constants';
 import type { PhotoRead } from './photos';

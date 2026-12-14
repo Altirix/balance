@@ -12,7 +12,7 @@ import type {
   PaddleFromWorker,
   PaddleSetup,
   PaddleToWorker,
-} from './paddle-protocol';
+} from './paddle-engine';
 
 /*
  * The inside of the PaddleOCR worker (D33), apart from the worker globals so a test can drive

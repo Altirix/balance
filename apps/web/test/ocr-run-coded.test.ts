@@ -2,7 +2,7 @@
 import { PADDLE_READING, type OcrPage } from '@balance/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { PreparedImage } from '../src/features/attachments/image';
-import { OcrError, type OcrEngine } from '../src/features/scan/ocr/engine';
+import { OcrError, type OcrEngine } from '../src/features/scan/ocr/device';
 import { runOnDevice, type DeviceStage } from '../src/features/scan/ocr/run';
 import { WAREHOUSE_PAGES } from './stitch-support';
 
