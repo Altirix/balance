@@ -287,9 +287,37 @@
           "name": "+ Save this split as a preset…"
         },
         {
-          "role": "button",
-          "name": "Add a payer",
-          "drift": "The Paid by card with several payers (board AddExpenseMore) is not built yet."
+          "role": "heading",
+          "name": "/^Paid by · 2 people/"
+        },
+        {
+          "role": "group",
+          "name": "Add a payer"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-payers",
+      "route": "/group/add",
+      "state": "+ Add a payer, then a second payer: Date on its own row, then the Paid by card",
+      "boards": {
+        "light": "AddExpensePayers"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "/^Paid by · 2 people/"
+        },
+        {
+          "role": "textbox",
+          "name": "/: amount paid$/"
+        },
+        {
+          "role": "group",
+          "name": "Add a payer"
+        },
+        {
+          "text": "/^£38\\.00 of £38\\.00$/"
         }
       ]
     },

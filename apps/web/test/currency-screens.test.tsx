@@ -294,7 +294,12 @@ describe('expense form in another currency', () => {
     const router = renderAt('/group/add');
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Villa');
-    await user.selectOptions(screen.getByLabelText(e.form.payers.addPayer), 'Ben');
+    await user.click(screen.getByRole('button', { name: e.form.payers.addPayer }));
+    await user.click(screen.getByRole('button', { name: e.form.payers.addAsPayer('Ben') }));
+    // Payer amounts and the head total are in the expense currency (G120).
+    expect(document.getElementById('expense-payers-status')).toHaveTextContent(
+      /^€40\.00 of €40\.00$/,
+    );
     // Ana paid 30.00 and Ben paid 10.00, both in euros.
     const ana = screen.getByLabelText(e.form.payers.amountLabel('Ana'));
     await user.clear(ana);

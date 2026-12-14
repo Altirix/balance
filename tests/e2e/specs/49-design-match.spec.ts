@@ -110,7 +110,20 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Preset name').fill('Everyone equally');
     await page.getByRole('button', { name: 'Save preset' }).click();
     await page.getByRole('button', { name: 'Everyone equally' }).click();
+    await page.getByRole('button', { name: 'Add a payer', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
+    await page.getByLabel('Ana: amount paid').fill('25.58');
     await pill.click();
+  },
+  'add-expense-payers': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await page.getByRole('button', { name: 'Add a payer', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
+    await page.getByLabel('Ana: amount paid').fill('30.00');
+    await page.getByLabel('Ana: amount paid').blur();
   },
   'add-expense-items': async (page) => {
     await tab(page, 'Balances');

@@ -145,6 +145,11 @@ export const expenses = {
       names: (names: readonly string[]) => (names.length === 0 ? 'nobody yet' : namesPhrase(names)),
       addPerson: 'Add a person',
       addPayer: 'Add a payer',
+      // The Paid by card (boards AddExpense, AddExpenseMore)
+      cardTotal: (paid: string, total: string) => `${paid} of ${total}`,
+      addAsPayer: (name: string) => `Add ${name} as a payer`,
+      addPayerLabel: 'Add a payer:',
+      keepOne: 'Close, keep one payer',
       payerN: (n: number) => `Payer ${n}`,
       remove: (name: string) => `Remove ${name} as payer`,
       amountLabel: (name: string) => `${name}: amount paid`,

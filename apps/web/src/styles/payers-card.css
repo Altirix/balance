@@ -1,0 +1,36 @@
+/* The Paid by card of Add expense (board AddExpenseMore): it shares the split card's rows. */
+.payers-card__paid {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.payers-card__paid--off {
+  color: var(--color-error);
+}
+
+.payers-card__problem {
+  margin: 6px 0 0;
+}
+
+/* "+ Add a payer" under Paid by and Date (board AddExpense). */
+.add-payer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-top: -6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.add-payer .icon {
+  width: 16px;
+  height: 16px;
+}
