@@ -86,7 +86,16 @@ class LazyBoundary extends Component<BoundaryProps, BoundaryState> {
 type Screen = ComponentType<{ tapWindowMs?: number }>;
 type Loader = () => Promise<{ default: Screen }>;
 
-const loaders: Loader[] = [];
+const loaders: (() => Promise<unknown>)[] = [];
+
+/**
+ * A lazy part of a screen (a sheet) that must also open offline, such as Delete: it is fetched
+ * with the screens after the first load. Returns `load` for `React.lazy`.
+ */
+export function preloaded<T>(load: () => Promise<T>): () => Promise<T> {
+  loaders.push(load);
+  return load;
+}
 
 /**
  * A screen that is fetched on first use. It needs no props from the route table.

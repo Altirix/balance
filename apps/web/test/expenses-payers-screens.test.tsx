@@ -13,7 +13,8 @@ import { diffLines } from '../src/features/activity/lines';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { pickFormDate } from './date-sheet-support';
+import { outboxEvents, seedMember, seedWithDan } from './expenses-support';
 
 afterEach(resetAll);
 
@@ -390,5 +391,45 @@ describe('edit, list, detail and activity with several payers', () => {
     };
     const lines = diffLines('expense', before, after, { state, today: '2025-11-02' });
     expect(lines).toEqual([en.activity.diff.change('Paid by', 'Ana', 'Ana £40.00, Ben £20.00')]);
+  });
+
+  it('marks a payer who is not in the group on the date with the red line of the split', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
+    await addPayer('Dan');
+    // Dan joined on 15 Oct 2025.
+    await pickFormDate('2025-10-01');
+    const row = screen.getByLabelText(p.amountLabel('Dan')).closest('li') as HTMLElement;
+    expect(row).toHaveTextContent(en.sheets.split.notInGroup);
+  });
+
+  it('says how to write a bad payer amount under its row', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
+    await addPayer('Ben');
+    const ben = screen.getByLabelText(p.amountLabel('Ben'));
+    await userEvent.clear(ben);
+    await userEvent.type(ben, '1-2');
+    expect(ben).toHaveAccessibleDescription(p.fieldInvalid);
+    expect(screen.getAllByText(p.fieldInvalid)).toHaveLength(1);
+  });
+
+  it('in a big group, offers three payer chips and "All N members…" with an Add a payer sheet', async () => {
+    const g = await seedWithDan();
+    await seedMember(g, 'Eve');
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
+    expect(offeredChips()).toEqual(['Ben', 'Chloe', 'Dan', en.sheets.split.allMembers(5)]);
+    await userEvent.click(screen.getByRole('button', { name: en.sheets.split.allMembers(5) }));
+    const sheet = await screen.findByRole('dialog', { name: p.sheetTitle });
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: /Eve/ }));
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: /Ben/ }));
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: en.sheets.split.addPeople(2) }),
+    );
+    expect(screen.getByRole('heading', { name: /^Paid by/ })).toHaveTextContent('3 people');
+    expect(screen.getByLabelText(p.amountLabel('Eve'))).toHaveValue('20.00');
   });
 });

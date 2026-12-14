@@ -14,8 +14,17 @@ interface AddToSplitSheetProps {
   counts: ReadonlyMap<string, number>;
   tones: ReadonlyMap<string, number>;
   returnRef: RefObject<HTMLButtonElement | null>;
+  /** Other words for another use, such as "Add a payer"; null leaves out that row or line. */
+  texts?: SheetTexts;
   onAdd: (ids: string[]) => void;
   onClose: () => void;
+}
+
+interface SheetTexts {
+  title: string;
+  lead: (n: number) => string;
+  everyone: string | null;
+  foot: string | null;
 }
 
 /**
@@ -24,6 +33,12 @@ interface AddToSplitSheetProps {
  */
 export function AddToSplitSheet(props: AddToSplitSheetProps) {
   const c = t.sheets.split;
+  const words: SheetTexts = props.texts ?? {
+    title: c.addTitle,
+    lead: c.notIn,
+    everyone: c.everyoneNotIn,
+    foot: c.oftenFirst,
+  };
   const uid = useId();
   const { rootRef, keepRef, onKeyDown } = useModal<HTMLInputElement>(
     props.onClose,
@@ -58,7 +73,7 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
         <span className="cat-sheet__grab" aria-hidden="true" />
         <div className="cat-sheet__head">
           <h2 id={`${uid}-title`} className="cat-sheet__title">
-            {c.addTitle}
+            {words.title}
           </h2>
           <button
             type="button"
@@ -70,7 +85,7 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
           </button>
         </div>
         <p id={`${uid}-lead`} className="add-split__lead">
-          {c.notIn(props.members.length)}
+          {words.lead(props.members.length)}
         </p>
         <label className="cat-search">
           <SearchIcon className="icon" />
@@ -86,9 +101,9 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
         </label>
         <div className="cat-sheet__body">
           <div className="cat-card add-split__list">
-            {needle === '' ? (
+            {needle === '' && words.everyone !== null ? (
               <label className="add-split__row add-split__row--all">
-                <span className="add-split__name">{c.everyoneNotIn}</span>
+                <span className="add-split__name">{words.everyone}</span>
                 <span className="add-split__count">{props.members.length}</span>
                 <input
                   type="checkbox"
@@ -116,7 +131,9 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
             })}
             {shown.length === 0 ? <p className="cat-sheet__empty">{c.noMatch}</p> : null}
           </div>
-          <p className="cat-sheet__foot add-split__foot">{c.oftenFirst}</p>
+          {words.foot === null ? null : (
+            <p className="cat-sheet__foot add-split__foot">{words.foot}</p>
+          )}
         </div>
         <div className="add-split__actions">
           <button

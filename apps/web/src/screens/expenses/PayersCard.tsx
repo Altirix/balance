@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDownIcon, CloseIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { formatAmount } from '../../features/expenses/format';
@@ -15,6 +16,7 @@ import {
   type PayersEvaluation,
 } from '../../features/expenses/payers-draft';
 import { t } from '../../i18n';
+import { absentLine } from './absent';
 import { payersProblem } from './messages';
 import '../../styles/split-card.css';
 import '../../styles/payers-card.css';
@@ -36,6 +38,10 @@ interface PayersCardProps {
   pickerId: string;
   /** Why the one payer is not valid, or null. */
   error: string | null;
+  /** Payers not in the group on the date: the day they left, or null (item 9). */
+  absent: ReadonlyMap<string, string | null>;
+  /** Avatar tones, for the "Add a payer" sheet. */
+  tones: ReadonlyMap<string, number>;
 }
 
 /**
@@ -46,17 +52,17 @@ interface PayersCardProps {
  * clearing it unpins it.
  */
 export function PayersCard(props: PayersCardProps) {
-  const { value, evaluation, currency, members } = props;
+  const { value, evaluation, members } = props;
   const p = t.expenses.form.payers;
   const order = members.map((m) => m.id);
   const ids = payerIdsOf(value, order);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? id;
   const candidates = props.addable.filter((m) => !ids.includes(m.id));
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
   const several = value.payers.several && evaluation !== null && ids.length > 1;
-  const symbol = currencySymbol(currency);
 
-  const add = (id: string) => props.onChange(addPayer(value, id, order));
+  const add = (more: readonly string[]) =>
+    props.onChange(more.reduce((v, id) => addPayer(v, id, order), value));
   const remove = (id: string) => props.onChange(removePayer(value, id, order));
 
   return (
@@ -71,72 +77,179 @@ export function PayersCard(props: PayersCardProps) {
       <ul aria-label={p.names(ids.map(nameOf))} className="split-card__rows">
         {several ? null : <OnePayer {...props} id={ids[0] ?? ''} order={order} />}
         {(several ? ids : []).map((id) => (
-          <li key={id} className="split-line">
-            <span className="split-line__who">
-              <span className="split-line__name">{nameOf(id)}</span>
-            </span>
-            {evaluation !== null ? (
-              <label className="split-line__money">
-                <span aria-hidden="true">{symbol}</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  aria-label={p.amountLabel(nameOf(id))}
-                  aria-invalid={evaluation.fieldErrors[id] ? true : undefined}
-                  value={payerAmountText(
-                    editing,
-                    id,
-                    value.payers,
-                    evaluation.amounts[id],
-                    currency,
-                  )}
-                  onFocus={(e) => {
-                    setEditing({ id, text: e.target.value });
-                    e.target.select();
-                  }}
-                  onChange={(e) => {
-                    const text = cleanAmountText(e.target.value);
-                    setEditing({ id, text });
-                    props.onChange({ ...value, payers: setPayerAmount(value.payers, id, text) });
-                  }}
-                  onBlur={() => setEditing(null)}
-                />
-              </label>
-            ) : null}
-            <button
-              type="button"
-              className="split-line__remove"
-              aria-label={p.remove(nameOf(id))}
-              onClick={() => remove(id)}
-            >
-              <CloseIcon className="icon" />
-            </button>
-          </li>
+          <PayerRow
+            key={id}
+            {...props}
+            id={id}
+            name={nameOf(id)}
+            evaluation={evaluation}
+            editing={editing}
+            onEditing={setEditing}
+            onRemove={() => remove(id)}
+          />
         ))}
       </ul>
       {several ? <PaidProblem {...props} evaluation={evaluation} /> : null}
-      {candidates.length === 0 ? null : (
-        <div className="split-card__adding" role="group" aria-label={p.addPayer}>
-          <span className="split-card__adding-label" aria-hidden="true">
-            {p.addPayerLabel}
-          </span>
-          {candidates.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className="cat-chip"
-              aria-label={p.addAsPayer(m.name)}
-              onClick={() => add(m.id)}
-            >
-              {t.sheets.split.addOne(m.name)}
-            </button>
-          ))}
-        </div>
-      )}
+      <AddPayers
+        candidates={candidates}
+        everyone={members.length}
+        tones={props.tones}
+        onAdd={add}
+      />
     </section>
   );
 }
+
+/** A name with the red line of a payer who is not in the group on the date (as in the split). */
+function Who(props: { name: string; absent: ReadonlyMap<string, string | null>; id: string }) {
+  return (
+    <span className="split-line__who">
+      <span className="split-line__name">{props.name}</span>
+      {props.absent.has(props.id) ? (
+        <span className="split-line__left">{absentLine(props.absent.get(props.id) ?? null)}</span>
+      ) : null}
+    </span>
+  );
+}
+
+type Editing = { id: string; text: string } | null;
+
+/** One of several payers: name, amount in the expense currency, ×, and a bad amount's line. */
+function PayerRow(
+  props: PayersCardProps & {
+    id: string;
+    name: string;
+    evaluation: PayersEvaluation | null;
+    editing: Editing;
+    onEditing: (editing: Editing) => void;
+    onRemove: () => void;
+  },
+) {
+  const { id, value, evaluation, currency } = props;
+  const p = t.expenses.form.payers;
+  const bad = evaluation?.fieldErrors[id] !== undefined;
+  const errorId = `payer-${id}-error`;
+  return (
+    <li className="split-line payer-row">
+      <Who name={props.name} absent={props.absent} id={id} />
+      {evaluation !== null ? (
+        <label className="split-line__money">
+          <span aria-hidden="true">{currencySymbol(currency)}</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={p.amountLabel(props.name)}
+            aria-invalid={bad ? true : undefined}
+            aria-describedby={bad ? errorId : undefined}
+            value={payerAmountText(
+              props.editing,
+              id,
+              value.payers,
+              evaluation.amounts[id],
+              currency,
+            )}
+            onFocus={(e) => {
+              props.onEditing({ id, text: e.target.value });
+              e.target.select();
+            }}
+            onChange={(e) => {
+              const text = cleanAmountText(e.target.value);
+              props.onEditing({ id, text });
+              props.onChange({ ...value, payers: setPayerAmount(value.payers, id, text) });
+            }}
+            onBlur={() => props.onEditing(null)}
+          />
+        </label>
+      ) : null}
+      <button
+        type="button"
+        className="split-line__remove"
+        aria-label={p.remove(props.name)}
+        onClick={props.onRemove}
+      >
+        <CloseIcon className="icon" />
+      </button>
+      {bad ? (
+        <p id={errorId} className="field__error payer-row__error">
+          {p.fieldInvalid}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
+// "All N members…" opens the sheet, which loads when first opened.
+const AddToSplitSheet = lazy(() =>
+  import('./AddToSplitSheet').then((m) => ({ default: m.AddToSplitSheet })),
+);
+
+/** Chips shown under "Add a payer:" before "All N members…" takes over (as in the split). */
+const PAYER_CHIPS = 3;
+
+/** "Add a payer:" with a chip per member who does not pay yet; past three, "All N members…". */
+function AddPayers(props: {
+  candidates: readonly MemberOption[];
+  everyone: number;
+  tones: ReadonlyMap<string, number>;
+  onAdd: (ids: readonly string[]) => void;
+}) {
+  const p = t.expenses.form.payers;
+  const [sheet, setSheet] = useState(false);
+  const allRef = useRef<HTMLButtonElement>(null);
+  const many = props.candidates.length > PAYER_CHIPS;
+  if (props.candidates.length === 0) return null;
+  return (
+    <div className="split-card__adding" role="group" aria-label={p.addPayer}>
+      <span className="split-card__adding-label" aria-hidden="true">
+        {p.addPayerLabel}
+      </span>
+      {props.candidates.slice(0, PAYER_CHIPS).map((m) => (
+        <button
+          key={m.id}
+          type="button"
+          className="cat-chip"
+          aria-label={p.addAsPayer(m.name)}
+          onClick={() => props.onAdd([m.id])}
+        >
+          {t.sheets.split.addOne(m.name)}
+        </button>
+      ))}
+      {many ? (
+        <button
+          ref={allRef}
+          type="button"
+          className="cat-chip cat-chip--more"
+          aria-haspopup="dialog"
+          onClick={() => setSheet(true)}
+        >
+          {t.sheets.split.allMembers(props.everyone)}
+        </button>
+      ) : null}
+      {sheet
+        ? createPortal(
+            <Suspense fallback={null}>
+              <AddToSplitSheet
+                members={props.candidates}
+                counts={NO_COUNTS}
+                tones={props.tones}
+                texts={{ title: p.sheetTitle, lead: p.sheetLead, everyone: null, foot: null }}
+                returnRef={allRef}
+                onClose={() => setSheet(false)}
+                onAdd={(ids) => {
+                  setSheet(false);
+                  props.onAdd(ids);
+                }}
+              />
+            </Suspense>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
 /** "£32.40 of £32.40" on the head line; red while the payers do not add up to the amount. */
 function PaidOf(props: PayersCardProps & { evaluation: PayersEvaluation }) {
@@ -162,7 +275,9 @@ function PaidProblem(props: PayersCardProps & { evaluation: PayersEvaluation }) 
   const { evaluation, total, currency } = props;
   const common = t.expenses.common;
   const money = (n: number) => formatAmount(n, currency);
-  const problem = payersProblem(evaluation, currency, total !== null);
+  // A bad amount shows under its own row (item 11).
+  const rowErrors = Object.keys(evaluation.fieldErrors).length > 0;
+  const problem = rowErrors ? null : payersProblem(evaluation, currency, total !== null);
   const { kind, gap } = evaluation.balance;
   const text =
     kind === 'short'
@@ -188,9 +303,7 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
   const errorId = `${props.pickerId}-error`;
   return (
     <li className="split-line payer-one">
-      <span className="split-line__who">
-        <span className="split-line__name">{own?.name ?? ''}</span>
-      </span>
+      <Who name={own?.name ?? ''} absent={props.absent} id={id} />
       <span
         className={
           props.total === null ? 'payer-one__amount payer-one__amount--none' : 'payer-one__amount'

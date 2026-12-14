@@ -2,14 +2,15 @@ import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import type { PresetRecord, ProjectionState } from '@balance/core';
 import type { PresetSplit, Split } from '@balance/schema';
 import type { ExpenseDraft, ExpenseEvaluation } from '../../features/expenses/expense-draft';
-import { inactiveOnDate, memberName, membersForSplit } from '../../features/expenses/members';
+import { memberName, membersForSplit } from '../../features/expenses/members';
 import type { SplitDraft } from '../../features/expenses/split-draft';
-import { byOftenSplit, leftBefore, splitCounts } from '../../features/expenses/split-people';
+import { byOftenSplit, splitCounts } from '../../features/expenses/split-people';
 import { presetLine, type PresetApplication } from '../../features/presets';
 import { formatShortDate } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { PresetNotes } from '../presets/PresetNotes';
+import { absentOn } from './absent';
 import { SplitPanel } from './SplitPanel';
 
 /** The Preset ▾ menu loads on first open, with its styles. */
@@ -76,15 +77,10 @@ export function SplitSection(props: SplitSectionProps) {
     () => membersForSplit(state, draft.date, []).map((m) => m.id),
     [state, draft.date],
   );
-  const absent = useMemo(() => {
-    const ids = inactiveOnDate(state, draft.date, split.included);
-    return new Map(
-      ids.map((id) => {
-        const left = leftBefore(state, id, draft.date);
-        return [id, left === null ? null : formatShortDate(left, today)] as const;
-      }),
-    );
-  }, [state, draft.date, split.included, today]);
+  const absent = useMemo(
+    () => absentOn(state, draft.date, split.included, today),
+    [state, draft.date, split.included, today],
+  );
 
   const shares = asPresetSplit(evaluation.split.split);
   const p = t.presets.picker;

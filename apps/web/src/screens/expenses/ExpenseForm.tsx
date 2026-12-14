@@ -36,7 +36,7 @@ import {
   membersForSplit,
   selectableMembers,
 } from '../../features/expenses/members';
-import type { PaidBy } from '../../features/expenses/payers-draft';
+import { payerIdsOf, type PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { MoneyField, Notice } from './fields';
 import { RateSection } from './RateSection';
@@ -53,6 +53,7 @@ import {
 import { DateField, SaveFooter, TitleField } from './ExpenseFormParts';
 import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
+import { absentOn } from './absent';
 import { SplitSection } from './SplitSection';
 import { splitFooter } from './split-card-model';
 
@@ -192,6 +193,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   );
   const today = dateInZone(ctx.timeZone);
   const tones = useMemo(() => memberTones(state), [state]);
+  const payersAbsent = useMemo(() => {
+    const ids = payerIdsOf({ payerId: draft.payerId, payers: draft.payers }, []);
+    return absentOn(state, draft.date, ids, today);
+  }, [state, draft.date, draft.payerId, draft.payers, today]);
   // What linked refunds gave back (D39): an edit must still cover it (I29).
   const refundedSoFar = expense ? (refundStatus(state, expense.id)?.refunded ?? 0) : 0;
   // A saved rate stays while the date and the currency stay the same.
@@ -484,6 +489,8 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           addable={payers}
           pickerId={FIELD_IDS.payer}
           error={errors.payer}
+          absent={payersAbsent}
+          tones={tones}
           onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
         />
 

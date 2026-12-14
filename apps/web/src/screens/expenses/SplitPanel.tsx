@@ -23,6 +23,7 @@ import {
   type SplitEvaluation,
 } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
+import { absentLine } from './absent';
 import { FIELD_IDS } from './expense-form-model';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
 import { Notice } from './fields';
@@ -182,10 +183,6 @@ export function SplitPanel(props: SplitPanelProps) {
       ))}
     </>
   );
-}
-
-function absentLine(left: string | null): string {
-  return left === null ? t.sheets.split.notInGroup : t.sheets.split.leftOn(left);
 }
 
 function absentNotice(name: string, left: string | null): string {

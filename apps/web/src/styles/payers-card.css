@@ -53,3 +53,13 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* A bad payer amount: red text under the row (item 11). */
+.payer-row {
+  flex-wrap: wrap;
+}
+
+.payer-row__error {
+  flex-basis: 100%;
+  margin: -6px 0 8px;
+}

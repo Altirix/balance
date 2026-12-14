@@ -158,6 +158,10 @@ export const expenses = {
       over: (diff: string) => `${diff} too much. Take it off a payer's amount.`,
       needAmount: 'Enter the amount first.',
       fieldInvalid: 'Enter an amount, for example 12.50.',
+      /** "All N members…" opens this sheet in a big group (item 13). */
+      sheetTitle: 'Add a payer',
+      sheetLead: (n: number) =>
+        n === 1 ? '1 member is not paying yet.' : `${n} members are not paying yet.`,
       saveBlocked: (reason: string) => `Save is off. ${reason}`,
       errors: payerErrors,
     },

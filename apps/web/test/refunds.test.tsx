@@ -188,8 +188,8 @@ describe('delete with refunds', () => {
     await refundExpense(who(g), dinner.entity_id, { amount: 500, date: '2025-11-04', note: null });
     const router = renderAt(`/expenses/${dinner.entity_id}`);
     await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
-    const dialog = screen.getByRole('alertdialog', { name: e.detail.confirmTitle });
-    expect(dialog).toHaveAccessibleDescription(`${e.detail.confirmBody} ${r.confirmAlso(2)}`);
+    const dialog = await screen.findByRole('alertdialog', { name: e.detail.confirmTitle });
+    expect(dialog).toHaveAccessibleDescription(expect.stringContaining(e.detail.sheetRefunds(2)));
     await userEvent.click(within(dialog).getByRole('button', { name: e.detail.confirmYes }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const deleted = (await outboxEvents()).filter((x) => x.type === 'expense.deleted');
@@ -209,8 +209,8 @@ describe('delete with refunds', () => {
     });
     const router = renderAt(`/expenses/${refund.entity_id}`);
     await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
-    const dialog = screen.getByRole('alertdialog', { name: e.detail.confirmTitle });
-    expect(dialog).toHaveAccessibleDescription(e.detail.confirmBody);
+    const dialog = await screen.findByRole('alertdialog', { name: e.detail.confirmTitle });
+    expect(dialog).toHaveAccessibleDescription(expect.stringContaining(e.detail.sheetUndo));
     await userEvent.click(within(dialog).getByRole('button', { name: e.detail.confirmYes }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     await router.navigate(`/expenses/${dinner.entity_id}`);

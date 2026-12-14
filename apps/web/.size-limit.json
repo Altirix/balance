@@ -2,7 +2,7 @@
   {
     "name": "Start page script (loaded on every visit)",
     "path": "dist/assets/index-*.js",
-    "limit": "295.1 kB"
+    "limit": "295.2 kB"
   },
   {
     "name": "Start page styles",

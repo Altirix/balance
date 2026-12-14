@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { isOpenReceipt, refundOriginal, refundStatus } from '@balance/core';
+import { isOpenReceipt, refundOriginal, refundStatus, type ProjectionState } from '@balance/core';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
 import { formatAmount } from '../../features/expenses/format';
@@ -10,7 +9,7 @@ import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
 import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { DeleteExpenseConfirm } from './DeleteExpenseConfirm';
+import { DeleteAction } from './DeleteAction';
 import { Avatar } from './fields';
 import { CategoryGlyph } from '../../components/CategoryTile';
 import { categoryVisual } from '../../features/categories/visual';
@@ -236,55 +235,49 @@ interface DetailActionsProps {
   record: ExpenseRecord;
   refunds: Refunds;
   original: Original;
+  state: ProjectionState;
+  today: string;
 }
 
-/** Actions on the whole expense: their own area at the end, apart from the photos. */
+/** Actions on the whole expense: their own area at the end, apart from the photos. Delete opens
+ * the same sheet as the trash on Edit expense (board EditExpenseDelete, item 10). */
 export function DetailActions({
   groupId,
   memberId,
   record,
   refunds,
   original,
+  state,
+  today,
 }: DetailActionsProps) {
   const d = t.expenses.detail;
   const r = t.refunds;
-  const [confirming, setConfirming] = useState(false);
   const canRefund = refunds !== null && refunds.remaining > 0 && !isOpenReceipt(record.data.split);
-  const refundCount = refunds?.refunds.length ?? 0;
 
   return (
     <div className="detail-actions" role="group" aria-label={d.actions}>
-      {confirming ? (
-        <DeleteExpenseConfirm
+      <div className="button-row">
+        {original === undefined ? (
+          <Link className="button" to={`/expenses/${record.id}/edit`}>
+            {d.edit}
+          </Link>
+        ) : (
+          <p className="field__hint">{r.noEdit}</p>
+        )}
+        {canRefund ? (
+          <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
+            {r.action}
+          </Link>
+        ) : null}
+        <DeleteAction
           groupId={groupId}
           memberId={memberId}
+          state={state}
           record={record}
-          refundCount={refundCount}
-          onKeep={() => setConfirming(false)}
+          today={today}
+          look="button"
         />
-      ) : (
-        <div className="button-row">
-          {original === undefined ? (
-            <Link className="button" to={`/expenses/${record.id}/edit`}>
-              {d.edit}
-            </Link>
-          ) : (
-            <p className="field__hint">{r.noEdit}</p>
-          )}
-          {canRefund ? (
-            <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
-              {r.action}
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            className="button button--danger"
-            onClick={() => setConfirming(true)}
-          >
-            {d.delete}
-          </button>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

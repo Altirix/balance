@@ -40,3 +40,23 @@ export async function outboxRows() {
   const rows = await getDb().outbox.toArray();
   return rows.sort((a, b) => a.local_order - b.local_order);
 }
+
+/** Adds a member who joined on 15 Oct 2025 to a seeded group (for big-group screens). */
+export async function seedMember(
+  g: { groupId: string; lastSeq: number; ana: string },
+  name: string,
+) {
+  const memberId = newId();
+  const event = buildMemberAdded({
+    groupId: g.groupId,
+    deviceId: 'device-of-ana',
+    authorMemberId: g.ana,
+    now: new Date('2025-10-15T11:00:00Z'),
+    memberId,
+    name,
+    joinDate: '2025-10-15',
+  });
+  g.lastSeq += 1;
+  await getDb().events.put(toStoredEvent(event, g.lastSeq));
+  return memberId;
+}

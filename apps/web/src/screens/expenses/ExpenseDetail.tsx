@@ -97,6 +97,8 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
         record={record}
         refunds={refunds}
         original={original}
+        state={state}
+        today={today}
       />
     </section>
   );

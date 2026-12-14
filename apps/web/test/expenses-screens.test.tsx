@@ -743,8 +743,9 @@ describe('expense detail', () => {
     // The detail, not the form: its actions hold Delete.
     const actions = await screen.findByRole('group', { name: e.detail.actions });
     await userEvent.click(within(actions).getByRole('button', { name: e.detail.delete }));
-    const dialog = screen.getByRole('alertdialog', { name: e.detail.confirmTitle });
-    expect(within(dialog).getByRole('button', { name: e.detail.confirmNo })).toHaveFocus();
+    // The same sheet as the trash on Edit expense (board EditExpenseDelete, item 10).
+    const dialog = await screen.findByRole('alertdialog', { name: e.detail.confirmTitle });
+    expect(within(dialog).getByRole('button', { name: e.detail.sheetClose })).toBeVisible();
     expect(await outboxEvents()).toHaveLength(2);
     await userEvent.click(within(dialog).getByRole('button', { name: e.detail.confirmYes }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
@@ -760,7 +761,7 @@ describe('expense detail', () => {
     const created = await seedExpense(g);
     renderAt(`/expenses/${created.entity_id}`);
     await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
-    await userEvent.click(screen.getByRole('button', { name: e.detail.confirmNo }));
+    await userEvent.click(await screen.findByRole('button', { name: e.detail.sheetClose }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(await outboxEvents()).toHaveLength(1);
   });
