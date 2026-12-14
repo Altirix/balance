@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { cleanAmountText } from '../../features/expenses/money-input';
+import '../../styles/money-hero.css';
 
 /**
  * Helper text that shows while its field has focus. Out of focus it stays in the page for screen

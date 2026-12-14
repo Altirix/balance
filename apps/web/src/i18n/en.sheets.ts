@@ -117,6 +117,6 @@ export const sheets = {
     summary: 'Items so far',
   },
   settle: {
-    summary: 'Records the payment for everyone in the group.',
+    summary: 'Records the payment for everyone in the group',
   },
 };

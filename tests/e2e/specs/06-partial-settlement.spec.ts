@@ -25,7 +25,7 @@ test('a partial settlement lowers the balance on both devices', async ({ newDevi
   await expect(b.page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
   await expect(b.page.getByLabel('Amount to pay')).toHaveValue('16.00');
   await b.page.getByLabel('Amount to pay').fill('10.00');
-  await expect(b.page.getByText('Transfers left: 2')).toBeVisible();
+  await expect(b.page.getByText('2 transfers left')).toBeVisible();
   await b.page.getByRole('button', { name: 'Mark as paid' }).click();
   await expect(b.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');

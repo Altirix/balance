@@ -136,6 +136,34 @@ const settle = {
   confirmYes: 'Yes, record it',
   otherTransfers: (n: number) => (n === 1 ? '1 more transfer' : `${n} more transfers`),
   saveFailed: 'The payment was not saved. Your amount stays here. Try again.',
+  // Boards SettleUp, SettleUpPartial, SettleUpPick
+  paysWord: 'pays',
+  changeHint: 'Change it for a part payment.',
+  partOf: 'Part payment of',
+  payAll: 'pay it all',
+  position: (index: number, count: number) => `${index} of ${count}`,
+  positionOther: 'Change',
+  positionLabel: (position: string) => `Choose a payment, now ${position}`,
+  transfersLeft: (n: number) =>
+    n === 0 ? 'No transfers left' : n === 1 ? '1 transfer left' : `${n} transfers left`,
+  arrow: (from: string, to: string) => `${from} \u2192 ${to}`,
+  restOfThis: 'rest of this one',
+  before: (amount: string) => `before ${amount}`,
+  pickTitle: 'Choose a payment',
+  pickSuggested: 'Suggested · fewest transfers',
+  youPay: 'you pay',
+  paysYou: 'pays you',
+  pickOther: 'Or record another payment',
+  from: 'From',
+  to: 'To',
+  pickOtherHint:
+    'Any member can pay any member. You set the amount on the next screen, so it can be part of what they owe.',
+  pickWith: 'With the payment',
+  addPhoto: 'Add a photo',
+  addPhotoHint: 'A receipt or bank screenshot',
+  otherCurrency: 'Paid in another currency',
+  otherCurrencyHint: 'The rate shows under the amount',
+  usePayment: 'Use this payment',
 } as const;
 
 export const balances = { ...home, settle } as const;

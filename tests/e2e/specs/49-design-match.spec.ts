@@ -126,6 +126,16 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Settle up' }).click();
   },
+  'settle-up-partial': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Settle up' }).click();
+    await page.getByLabel('Amount to pay').fill('10.00');
+  },
+  'settle-up-pick': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Settle up' }).click();
+    await page.getByRole('button', { name: /^Choose a payment/ }).click();
+  },
   member: async (page) => {
     await tab(page, 'Balances');
     await openMember(page, 'Ben');

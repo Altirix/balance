@@ -435,9 +435,8 @@ describe('settle up in another currency', () => {
     expect(await screen.findByText(c.rate.converted('£34.28'))).toBeVisible();
     // The preview works in the group currency.
     const preview = screen.getByTestId('preview');
-    expect(
-      within(preview).getByText(en.balances.settle.previewLine('Ben', '\u2212£5.72')),
-    ).toBeInTheDocument();
+    const ben = within(preview).getByText('Ben').closest('li');
+    expect(ben?.querySelector('.settle-after__after')).toHaveTextContent('\u2212£5.72');
 
     await user.click(screen.getByRole('button', { name: en.balances.settle.markPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));

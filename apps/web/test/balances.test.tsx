@@ -196,6 +196,12 @@ describe('balances screen', () => {
   });
 });
 
+/** The balance after the payment that the After this payment card shows for a member. */
+function afterOf(preview: HTMLElement, name: string): string | null | undefined {
+  const row = within(preview).getByText(name).closest('li');
+  return row?.querySelector('.settle-after__after')?.textContent;
+}
+
 describe('settle up', () => {
   it('opens from a transfer card with from, to and amount filled in', async () => {
     await seedBalancesGroup(FLAT);
@@ -204,7 +210,9 @@ describe('settle up', () => {
     await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£40.00') }));
     expect(await screen.findByRole('heading', { name: g.pays('Ben', 'Ana') })).toBeInTheDocument();
     expect(screen.getByLabelText(g.amountLabel)).toHaveValue('40.00');
-    expect(screen.getByText(g.suggested('£40.00'))).toBeInTheDocument();
+    // Ben owes Ana 40.00 and Chloe owes Ana 40.00: this is the first of two transfers.
+    expect(screen.getByRole('button', { name: g.positionLabel(g.position(1, 2)) })).toBeVisible();
+    expect(screen.getByText(g.changeHint)).toBeVisible();
   });
 
   it('records a partial payment and leaves a smaller transfer', async () => {
@@ -218,9 +226,14 @@ describe('settle up', () => {
 
     const preview = screen.getByTestId('preview');
     expect(preview).toHaveAttribute('aria-live', 'polite');
-    expect(within(preview).getByText(g.previewLine('Ben', '\u2212£20.00'))).toBeInTheDocument();
-    expect(within(preview).getByText(g.previewLine('Ana', '+£60.00'))).toBeInTheDocument();
-    expect(within(preview).getByText(g.remaining(2))).toBeInTheDocument();
+    expect(afterOf(preview, 'Ben')).toBe('\u2212£20.00');
+    expect(afterOf(preview, 'Ana')).toBe('+£60.00');
+    expect(within(preview).getByText(g.transfersLeft(2))).toBeInTheDocument();
+    // Less than the transfer is a part payment, and the rest of it leads (board SettleUpPartial).
+    expect(screen.getByRole('button', { name: g.payAll })).toBeVisible();
+    expect(within(preview).getAllByRole('listitem').at(2)).toHaveTextContent(
+      `${g.arrow('Ben', 'Ana')} · ${g.restOfThis}£20.00`,
+    );
 
     await user.click(screen.getByRole('button', { name: g.markPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
@@ -284,10 +297,14 @@ describe('settle up', () => {
     const user = userEvent.setup();
     const router = renderAt('/group/settle');
     await screen.findByLabelText(g.amountLabel);
-    await user.selectOptions(screen.getByLabelText(g.payer), 'Chloe');
-    expect(screen.getByLabelText(g.amountLabel)).toHaveValue('40.00');
-    await user.selectOptions(screen.getByLabelText(g.receiver), 'Ben');
-    expect(screen.getByText(g.noSuggested)).toBeInTheDocument();
+    // Choose a payment (board SettleUpPick): another pair than the suggested ones.
+    await user.click(screen.getByRole('button', { name: /^Choose a payment/ }));
+    await user.selectOptions(screen.getByLabelText(g.from), 'Chloe');
+    await user.selectOptions(screen.getByLabelText(g.to), 'Ben');
+    expect(screen.getByRole('radio', { name: /^Chloe → Ana/ })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: g.usePayment }));
+    expect(screen.getByRole('heading', { name: g.pays('Chloe', 'Ben') })).toBeVisible();
+    expect(screen.getByRole('button', { name: g.positionLabel(g.positionOther) })).toBeVisible();
     expect(screen.getByLabelText(g.amountLabel)).toHaveValue('');
     await user.type(screen.getByLabelText(g.amountLabel), '5');
     await user.click(screen.getByRole('button', { name: g.markPaid }));

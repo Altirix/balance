@@ -429,9 +429,50 @@
           "name": "Mark as paid"
         },
         {
-          "role": "table",
-          "name": "After this payment",
-          "drift": "The board shows old and new balances in a table with the old value struck through; the app shows plain lines."
+          "role": "button",
+          "name": "/^Choose a payment, now 1 of /"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-partial",
+      "route": "/group/settle",
+      "state": "less than the transfer typed: a part payment",
+      "boards": {
+        "light": "SettleUpPartial"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "pay it all"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-pick",
+      "route": "/group/settle",
+      "state": "1 of N tapped: Choose a payment",
+      "boards": {
+        "light": "SettleUpPick",
+        "dark": "SettleUpPickDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Choose a payment"
+        },
+        {
+          "role": "radiogroup",
+          "name": "Suggested · fewest transfers"
+        },
+        {
+          "role": "button",
+          "name": "/^Add a photo/"
+        },
+        {
+          "role": "button",
+          "name": "Use this payment"
         }
       ]
     },

@@ -67,13 +67,24 @@ async function pick(label = 'one', container?: HTMLElement) {
   });
 }
 
+/** Choose a payment (board SettleUpPick) from "1 of 1", then "Add a photo". */
+async function openPhotos() {
+  await userEvent.click(await screen.findByRole('button', { name: /^Choose a payment/ }));
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${g.addPhoto}`) }));
+}
+
+/** Back to Settle up with the same payment. */
+async function usePayment() {
+  await userEvent.click(screen.getByRole('button', { name: g.usePayment }));
+}
+
 describe('photos in the settle up form', () => {
   it('keeps a picked photo as a draft, then uploads it after the payment is saved', async () => {
     upload.mockResolvedValue(undefined);
     const router = renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await screen.findByLabelText(g.amountLabel);
-    // Photos sit in an optional disclosure, closed until the member opens it.
-    await userEvent.click(screen.getByText(g.photosToggle));
+    // Photos are on Choose a payment, under "With the payment" (board SettleUpPick).
+    await openPhotos();
     await pick();
 
     await screen.findByRole('button', { name: a.section.open(1, 1) });
@@ -81,6 +92,8 @@ describe('photos in the settle up form', () => {
     expect(screen.getByText(a.section.draftNoteSettlement)).toBeVisible();
     expect(await getDb().blobs.count()).toBe(1);
     expect(upload).not.toHaveBeenCalled();
+    // Back on Settle up the photo stays with the payment.
+    await usePayment();
 
     await userEvent.click(screen.getByRole('button', { name: g.markPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
@@ -101,8 +114,10 @@ describe('photos in the settle up form', () => {
     upload.mockRejectedValue(new ApiError('network', 0, 'network'));
     renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await screen.findByLabelText(g.amountLabel);
+    await openPhotos();
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
+    await usePayment();
     await userEvent.click(screen.getByRole('button', { name: g.markPaid }));
 
     await waitFor(async () => expect(await outboxTypes()).toEqual(['settlement.created']));
@@ -114,6 +129,7 @@ describe('photos in the settle up form', () => {
   it('shows a clear message for a file that is not a photo and stores nothing', async () => {
     renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     prepare.mockRejectedValueOnce(new ImageError('not-image'));
+    await openPhotos();
     fireEvent.change(await screen.findByTestId('photo-file-input'), {
       target: { files: [new File(['x'], 'scan.heic', { type: 'image/heic' })] },
     });
@@ -124,6 +140,7 @@ describe('photos in the settle up form', () => {
   it('drops draft photos when the form is left without saving', async () => {
     const router = renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await screen.findByLabelText(g.amountLabel);
+    await openPhotos();
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
     await router.navigate('/group');

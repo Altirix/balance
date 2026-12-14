@@ -13,7 +13,6 @@ import {
   MemberBalance,
   More,
   NotFound,
-  SettleUp,
 } from '../screens';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
 import { lazyScreen } from './lazy';
@@ -83,6 +82,9 @@ const PrintView = lazyScreen(() =>
 );
 const ReceiptAssign = lazyScreen(() =>
   import('../screens/receipt-assign').then((m) => ({ default: m.ReceiptAssign })),
+);
+const SettleUp = lazyScreen(() =>
+  import('../screens/balances/SettleUp').then((m) => ({ default: m.SettleUp })),
 );
 const SplitwiseImport = lazyScreen(() =>
   import('../screens/import').then((m) => ({ default: m.SplitwiseImport })),
