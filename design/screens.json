@@ -342,6 +342,115 @@
       ]
     },
     {
+      "id": "add-expense-items-edit",
+      "route": "/group/add",
+      "state": "Assign items: three items, tax and tip, the amount gone over; Vinho verde opened to change",
+      "boards": {
+        "light": "ScanManualEdit"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Item name"
+        },
+        {
+          "role": "button",
+          "name": "Remove Vinho verde"
+        },
+        {
+          "role": "button",
+          "name": "Add item"
+        },
+        {
+          "role": "button",
+          "name": "+ Tax, tip or charge"
+        },
+        {
+          "text": "Editing. Tap the name or price of any item to change it; tap the rest of the row to give it to someone."
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-tax",
+      "route": "/group/add",
+      "state": "Assign items: the tax line opened, Some items, Vinho verde ticked",
+      "boards": {
+        "light": "ScanManualTax"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Tax rate"
+        },
+        {
+          "role": "textbox",
+          "name": "Tax amount"
+        },
+        {
+          "role": "group",
+          "name": "Applies to"
+        },
+        {
+          "role": "checkbox",
+          "name": "Vinho verde"
+        },
+        {
+          "text": "Type a rate or an amount; the other fills in. Shared by the value of the ticked items."
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-extras",
+      "route": "/group/add",
+      "state": "Assign items: the menu of + Tax, tip or charge, the tip already added",
+      "boards": {
+        "light": "ScanManualExtras"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Add to the receipt"
+        },
+        {
+          "role": "button",
+          "name": "Tax"
+        },
+        {
+          "role": "button",
+          "name": "Service charge"
+        },
+        {
+          "role": "button",
+          "name": "Discount"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-charges",
+      "route": "/group/add",
+      "state": "Assign items: service charge opened, split equally; discount and tip",
+      "boards": {
+        "light": "ScanManualCharges"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Service charge rate"
+        },
+        {
+          "role": "textbox",
+          "name": "Service charge amount"
+        },
+        {
+          "role": "group",
+          "name": "Split it"
+        },
+        {
+          "text": "taken off like the items, by item value"
+        }
+      ]
+    },
+    {
       "id": "add-expense-add-member",
       "route": "/group/add",
       "state": "one person taken out, Add a member open",

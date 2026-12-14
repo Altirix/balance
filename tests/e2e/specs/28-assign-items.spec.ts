@@ -5,6 +5,7 @@ import {
   escapeRegExp,
   expectBalances,
   expenseRow,
+  addReceiptExtra,
   chooseItemsFor,
   openSplitOf,
   openTab,
@@ -40,7 +41,7 @@ async function createDinner(page: Page): Promise<void> {
   await openSplitOf(page, 'Dinner');
   await chooseItemsFor(page, 'Ana');
   for (const { name } of LINES) await line(page, name).click();
-  await page.getByLabel('Tip or service').fill('2.00');
+  await addReceiptExtra(page, 'Tip', '2.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('31.00');
   await page.getByRole('button', { name: 'Save expense' }).click();

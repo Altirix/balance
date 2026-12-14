@@ -17,7 +17,7 @@ import {
 } from '../src/features/expenses/split-draft';
 import { serviceRow } from '../src/features/receipt-assign/extras';
 import { en } from '../src/i18n/en';
-import { chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
+import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
@@ -168,26 +168,27 @@ describe('the service split control in Assign items', () => {
     await user.click(screen.getByRole('button', { name: /^Salad, / }));
 
     // No service charge yet: no choice.
-    expect(screen.queryByRole('radiogroup', { name: ss.legend })).toBeNull();
-    await user.type(screen.getByLabelText(e.items.service), '4.00');
-    const group = screen.getByRole('radiogroup', { name: ss.legend });
-    const radio = (mode: keyof typeof ss.modes) =>
-      within(group).getByRole('radio', { name: ss.modes[mode] });
-    expect(radio('proportional')).toBeChecked();
+    const it = en.sheets.items;
+    expect(screen.queryByRole('group', { name: it.splitIt })).toBeNull();
+    await addExtra('service', '4.00', user);
+    const group = screen.getByRole('group', { name: it.splitIt });
+    const mode = (m: keyof typeof it.serviceModes) =>
+      within(group).getByRole('button', { name: it.serviceModes[m] });
+    expect(mode('proportional')).toHaveAttribute('aria-pressed', 'true');
+    // 4.00 is 10% of the items.
+    expect(screen.getByLabelText(it.rate(it.extras.service))).toHaveValue('10');
 
     // The line above Done: what Ben has, with his part of the service charge.
-    const bens = () => screen.getByRole('status', { name: en.sheets.items.summary }).textContent;
+    const bens = () => screen.getByRole('status', { name: it.summary }).textContent;
     expect(bens()).toBe('Ben’s items £11.00');
 
-    await user.click(radio('equal'));
-    expect(radio('equal')).toBeChecked();
+    await user.click(mode('equal'));
+    expect(mode('equal')).toHaveAttribute('aria-pressed', 'true');
     expect(bens()).toBe('Ben’s items £12.00');
 
-    // The keyboard moves between the choices too.
-    radio('equal').focus();
-    await user.keyboard('{ArrowRight}');
-    expect(radio('member')).toBeChecked();
-    await user.selectOptions(screen.getByLabelText(ss.member), 'Chloe');
+    await user.click(mode('member'));
+    const people = screen.getByRole('group', { name: it.servicePerson });
+    await user.click(within(people).getByRole('button', { name: 'Chloe' }));
     expect(bens()).toBe('Ben’s items £10.00');
 
     await user.click(screen.getByRole('button', { name: en.sheets.items.done }));

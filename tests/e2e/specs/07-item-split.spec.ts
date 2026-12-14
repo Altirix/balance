@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  addReceiptExtra,
   chooseItemsFor,
   enterReceiptByHand,
   escapeRegExp,
@@ -48,7 +49,7 @@ test('an item split saves the right shares and the other device sees them', asyn
   await openSplitOf(a.page, 'Pizza night');
 
   for (const line of RECEIPT) await assignLine(a.page, line);
-  await a.page.getByLabel('Tip or service').fill('3.30');
+  await addReceiptExtra(a.page, 'Tip', '3.30');
   await a.page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(a.page.getByRole('tab', { name: 'Items' })).toHaveAttribute('aria-selected', 'true');
 

@@ -115,6 +115,55 @@ export const sheets = {
     hint: 'Type the name and price, then tap people to give it to them. A minus price is a discount.',
     done: 'Done',
     summary: 'Items so far',
+    // Changing a typed item (board ScanManualEdit)
+    editHint:
+      'Editing. Tap the name or price of any item to change it; tap the rest of the row to give it to someone.',
+    editName: (name: string) => `Change ${name}`,
+    editPrice: (name: string) => `Change the price of ${name}`,
+    remove: (name: string) => (name === '' ? 'Remove this item' : `Remove ${name}`),
+    // Tax, tip, service charge and discount (boards ScanManualTax, ScanManualExtras, ScanManualCharges)
+    addExtra: 'Tax, tip or charge',
+    extrasMenu: 'Add to the receipt',
+    extras: {
+      tax: 'Tax',
+      tip: 'Tip',
+      service: 'Service charge',
+      discount: 'Discount',
+    },
+    extrasNotes: {
+      tax: 'another rate, or tax already in the prices',
+      tip: '',
+      service: 'fixed amount or %',
+      discount: 'taken off the whole receipt',
+    },
+    alreadyAdded: 'already added',
+    byValue: 'shared like the items, by item value',
+    discountByValue: 'taken off like the items, by item value',
+    included: 'included in the prices',
+    withRate: (rate: string, rest: string) => `${rate}% · ${rest}`,
+    onItems: (rate: string | null, names: string) =>
+      rate === null ? `on ${names}` : `${rate}% on ${names}`,
+    onNoItems: 'tick the items it applies to',
+    serviceEqual: 'split equally',
+    serviceTo: (name: string) => `all to ${name}`,
+    rate: (label: string) => `${label} rate`,
+    amount: (label: string) => `${label} amount`,
+    appliesTo: 'Applies to',
+    allItems: 'All items',
+    someItems: 'Some items',
+    taxHint:
+      'Type a rate or an amount; the other fills in. Shared by the value of the ticked items.',
+    taxHintAll: 'Type a rate or an amount; the other fills in. Shared by the value of the items.',
+    splitIt: 'Split it',
+    serviceModes: { proportional: 'By item value', equal: 'Equally', member: 'One person' },
+    serviceHints: {
+      proportional: 'Shared by the value of each person’s items. Clear the amount to remove it.',
+      equal: (n: number) =>
+        `Equally between the ${n === 1 ? 'person' : `${n} people`} with items. Clear the amount to remove it.`,
+      member: (name: string) => `All to ${name}. Clear the amount to remove it.`,
+    },
+    servicePerson: 'Who pays it',
+    extraHint: 'Clear the amount to remove it.',
   },
   settle: {
     summary: 'Records the payment for everyone in the group',

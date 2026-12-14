@@ -283,6 +283,20 @@ export async function chooseItemsFor(page: Page, name: string): Promise<void> {
     .click();
 }
 
+/**
+ * In Assign items: "+ Tax, tip or charge", one of its menu, and its amount (boards
+ * ScanManualExtras, ScanManualCharges).
+ */
+export async function addReceiptExtra(
+  page: Page,
+  label: 'Tax' | 'Tip' | 'Service charge' | 'Discount',
+  amount: string,
+): Promise<void> {
+  await page.getByRole('button', { name: '+ Tax, tip or charge' }).click();
+  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.getByLabel(`${label} amount`).fill(amount);
+}
+
 /** The split card's Items tab after Done: one row per person with their amount. */
 export function whoHadWhat(page: Page): Locator {
   return page.getByRole('list', { name: 'Who had what' });

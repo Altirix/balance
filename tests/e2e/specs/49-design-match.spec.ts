@@ -7,6 +7,8 @@ import {
 } from '@balance/tools-ci/design-map';
 import {
   addExpense,
+  addReceiptExtra,
+  chooseItemsFor,
   expenseRow,
   leaveSheet,
   openMember,
@@ -47,6 +49,34 @@ async function summaryPeriods(page: Page): Promise<void> {
   await tab(page, 'Summary');
   const close = page.getByRole('button', { name: 'Close, back to periods' });
   if ((await close.count()) > 0) await close.click();
+}
+
+/**
+ * Assign items with the boards' receipt (ScanManualEdit and on): Bacalhau 2x for you and Ben,
+ * Vinho verde, Sardinhas, and a tax of 2.60 and a tip of 6.00 on an amount of 38.00.
+ */
+async function threeItems(page: Page, extras = true): Promise<void> {
+  await tab(page, 'Balances');
+  await page.getByRole('link', { name: 'Add expense' }).first().click();
+  await page.getByLabel('Amount', { exact: true }).fill('38.00');
+  await page.getByRole('tab', { name: 'Items' }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  const typeIn = async (name: string, price: string) => {
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByLabel('Item name').fill(name);
+    await page.getByRole('textbox', { name: 'Price' }).fill(price);
+  };
+  await typeIn('Bacalhau 2x', '12.40');
+  await typeIn('Vinho verde', '6.90');
+  await typeIn('Sardinhas', '18.50');
+  const bacalhau = page.getByRole('button', { name: /^Bacalhau 2x, / });
+  await bacalhau.click();
+  await chooseItemsFor(page, 'Ben');
+  await bacalhau.click();
+  await chooseItemsFor(page, 'Ana');
+  if (!extras) return;
+  await addReceiptExtra(page, 'Tax', '2.60');
+  await addReceiptExtra(page, 'Tip', '6.00');
 }
 
 const REACH: Record<string, Reach> = {
@@ -106,6 +136,31 @@ const REACH: Record<string, Reach> = {
       await page.getByRole('button', { name: new RegExp(`^${item}, `) }).click();
     }
     await typeIn('Sardinhas', '');
+  },
+  'add-expense-items-edit': async (page) => {
+    await threeItems(page);
+    await page.getByRole('button', { name: 'Change Vinho verde' }).click();
+  },
+  'add-expense-items-tax': async (page) => {
+    await threeItems(page);
+    await page.getByRole('button', { name: /^Tax / }).click();
+    await page.getByRole('button', { name: 'Some items' }).click();
+    await page.getByRole('checkbox', { name: 'Vinho verde' }).check();
+    await page.getByLabel('Tax rate').fill('23');
+  },
+  'add-expense-items-extras': async (page) => {
+    await threeItems(page);
+    await page.getByRole('button', { name: '+ Tax, tip or charge' }).click();
+  },
+  'add-expense-items-charges': async (page) => {
+    await threeItems(page, false);
+    await addReceiptExtra(page, 'Discount', '2.00');
+    await addReceiptExtra(page, 'Tip', '6.00');
+    await addReceiptExtra(page, 'Service charge', '3.78');
+    await page
+      .getByRole('group', { name: 'Split it' })
+      .getByRole('button', { name: 'Equally' })
+      .click();
   },
   'add-expense-add-member': async (page) => {
     await tab(page, 'Balances');

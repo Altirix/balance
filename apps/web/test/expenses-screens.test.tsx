@@ -13,7 +13,7 @@ import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { en } from '../src/i18n/en';
-import { chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
+import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
@@ -396,7 +396,7 @@ describe('split card', () => {
       ['Cola', '5.00'],
     ];
     for (const [name, price] of lines) await typeItem(name, price, user);
-    await user.type(screen.getByLabelText(e.items.tip), '3.30');
+    await addExtra('tip', '3.30', user);
     expect(screen.getByRole('heading', { name: en.sheets.items.title })).toBeVisible();
     expect(screen.getByText(en.sheets.items.count(4))).toBeVisible();
 

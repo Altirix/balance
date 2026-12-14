@@ -4,6 +4,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT } from '../harness/paths.ts';
 import {
   addDays,
+  addReceiptExtra,
   escapeRegExp,
   leaveSheet,
   openMember,
@@ -360,7 +361,7 @@ test('README screenshots', async ({ browser }) => {
       .click();
     for (const name of picked) await line(page, name).click();
   }
-  await page.getByLabel('Tip or service').fill('6.00');
+  await addReceiptExtra(page, 'Tip', '6.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Save expense' }).click();
   await expect(

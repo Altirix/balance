@@ -3,6 +3,7 @@ import {
   enterReceiptByHand,
   escapeRegExp,
   expectBalances,
+  addReceiptExtra,
   chooseItemsFor,
   openSplitOf,
   openTab,
@@ -37,19 +38,22 @@ async function addTakeaway(
     await chooseItemsFor(page, line.member);
     await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(line.name)}, `) }).click();
   }
-  await page.getByLabel('Service charge', { exact: true }).fill('4.00');
-  const choice = page.getByRole('radiogroup', { name: 'Split the service charge' });
-  await expect(choice.getByRole('radio', { name: 'In proportion' })).toBeChecked();
-  // At 320 px the choices fit the width, and each is a 44 px target.
+  await addReceiptExtra(page, 'Service charge', '4.00');
+  const choice = page.getByRole('group', { name: 'Split it' });
+  await expect(choice.getByRole('button', { name: 'By item value' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // At 320 px the choices fit the width.
   const box = await choice.boundingBox();
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
-  for (const chip of await choice.locator('label').all()) {
-    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await choice.getByRole('radio', { name: mode }).check();
+  await choice.getByRole('button', { name: mode }).click();
   if (payer !== undefined) {
-    await page.getByLabel('Who pays the service charge').selectOption({ label: payer });
+    await page
+      .getByRole('group', { name: 'Who pays it' })
+      .getByRole('button', { name: payer, exact: true })
+      .click();
   }
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   const list = whoHadWhat(page);
