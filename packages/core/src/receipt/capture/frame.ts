@@ -28,7 +28,6 @@ export interface SharePoint {
   readonly y: number;
 }
 
-/** Where the paper lies in a picture, and how. */
 export interface PaperView {
   /** Top left, top right, bottom right, bottom left, as shares of the picture. */
   readonly corners: readonly [SharePoint, SharePoint, SharePoint, SharePoint];

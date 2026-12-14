@@ -10,7 +10,6 @@ import { isDigit, isUpper } from './words';
  * Decimal text becomes minor units through `parseDecimalMinor` (integer maths, no float).
  */
 
-/** An amount read from OCR text. */
 export interface TextAmount {
   /** Signed minor units. */
   readonly minor: number;

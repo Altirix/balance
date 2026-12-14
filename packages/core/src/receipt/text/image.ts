@@ -263,7 +263,6 @@ export function flattenBackground(image: GreyImage, cell = FLAT_CELL): GreyImage
   return { width: image.width, height: image.height, data };
 }
 
-/** A part of a grey picture. */
 export function cropGrey(image: GreyImage, box: PixelBox): GreyImage {
   const x0 = Math.max(0, Math.min(image.width, Math.floor(box.x0)));
   const y0 = Math.max(0, Math.min(image.height, Math.floor(box.y0)));

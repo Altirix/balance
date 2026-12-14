@@ -1,7 +1,14 @@
 import { MAX_MINOR_AMOUNT, SCAN_MAX_ITEMS } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
 import { ReceiptError } from '../errors';
-import { matchKeyword, prepareLocale, wordMatches, type PreparedLocale } from './analyze';
+import {
+  compilePhrases,
+  matchKeyword,
+  phraseIn,
+  prepareLocale,
+  type Phrase,
+  type PreparedLocale,
+} from './analyze';
 import { isRateWord, joinSplitDecimals, parseAmountWord } from './amount';
 import { cleanName } from './clean';
 import type { ReceiptLayoutWords } from './locale';
@@ -43,7 +50,6 @@ const CODE_CONFUSABLE: Readonly<Record<string, string>> = { '7': 'Z', '2': 'Z' }
 
 /** Most digits of an item number. A longer number is never kept (it may be a card number). */
 const MAX_ITEM_NUMBER_DIGITS = 8;
-/** Fewest characters of an item number. */
 const MIN_ITEM_NUMBER_CHARS = 3;
 /** A digit run this long in a name means the row is no item name (a card or phone number). */
 const MAX_NAME_DIGIT_RUN = 8;
@@ -99,12 +105,6 @@ function unglue(folded: readonly string[], layout: PreparedLayout): string[] {
   return out;
 }
 
-/** A folded phrase list, matched anywhere in the row or (with `^`) at the first word. */
-interface Phrase {
-  readonly words: readonly string[];
-  readonly anchored: boolean;
-}
-
 interface PreparedLayout {
   readonly base: PreparedLocale;
   readonly paymentBlock: readonly Phrase[];
@@ -115,16 +115,6 @@ interface PreparedLayout {
   readonly taxTableHeader: ReadonlySet<string>;
   readonly taxWords: ReadonlySet<string>;
   readonly exclWords: ReadonlySet<string>;
-}
-
-function phrases(list: readonly string[]): Phrase[] {
-  const out: Phrase[] = [];
-  for (const p of list) {
-    const anchored = p.startsWith('^');
-    const words = foldWords(anchored ? p.slice(1) : p);
-    if (words.length > 0) out.push({ words, anchored });
-  }
-  return out;
 }
 
 function foldSet(list: readonly string[]): Set<string> {
@@ -139,11 +129,11 @@ function prepareLayout(base: PreparedLocale): PreparedLayout {
   if (cached !== undefined) return cached;
   const prepared: PreparedLayout = {
     base,
-    paymentBlock: phrases(words.paymentBlock),
-    markers: phrases(words.markers),
-    itemCount: phrases(words.itemCount),
-    savings: phrases(words.savings),
-    coupons: phrases(words.coupons),
+    paymentBlock: compilePhrases(words.paymentBlock),
+    markers: compilePhrases(words.markers),
+    itemCount: compilePhrases(words.itemCount),
+    savings: compilePhrases(words.savings),
+    coupons: compilePhrases(words.coupons),
     taxTableHeader: foldSet(words.taxTableHeader),
     taxWords: foldSet(words.taxWords),
     exclWords: foldSet(words.exclWords),
@@ -152,22 +142,8 @@ function prepareLayout(base: PreparedLocale): PreparedLayout {
   return prepared;
 }
 
-/** True when one of the phrases is in the folded words (one wrong letter in a long word). */
 function hasPhrase(folded: readonly string[], list: readonly Phrase[]): boolean {
-  for (const p of list) {
-    const last = p.anchored ? 0 : folded.length - p.words.length;
-    for (let at = 0; at <= last; at += 1) {
-      let all = true;
-      for (let k = 0; k < p.words.length; k += 1) {
-        if (!wordMatches(p.words[k] ?? '', folded[at + k] ?? '')) {
-          all = false;
-          break;
-        }
-      }
-      if (all) return true;
-    }
-  }
-  return false;
+  return list.some((phrase) => phraseIn(folded, phrase, folded.length - phrase.words.length));
 }
 
 /** An amount word with what may be glued to it: a sign and a code letter. */
@@ -300,7 +276,6 @@ function itemNumberWord(word: string): string | null {
   return digits;
 }
 
-/** The longest run of digits in the text. */
 function longestDigitRun(text: string): number {
   let best = 0;
   let run = 0;
@@ -351,7 +326,6 @@ function nameText(text: string): string {
   return cleanName(words.slice(from, to).join(' '));
 }
 
-/** What one row says in the coded layout. */
 type LayoutRow =
   | { readonly t: 'skip' }
   /** A card slip row: closes the item list. Nothing is kept. */
@@ -842,7 +816,6 @@ function splitTotal(
   return joined === null || joined.negative ? null : joined.minor;
 }
 
-/** The parts of the label of a coded row. */
 interface CodedLabel {
   readonly itemNumber: string | null;
   readonly quantity: number;
@@ -1008,7 +981,6 @@ interface PendingName {
 class LayoutWalker {
   /** The read of each row, for the end of the totals block. */
   readonly kinds: LayoutRow['t'][] = [];
-  /** Rows that read a printed total, with the amount. */
   readonly totalRows: { row: number; minor: number }[] = [];
   readonly lines: LayoutLine[] = [];
   readonly totals: MutableTotals = { ...EMPTY_TOTALS, taxGroups: [] };
@@ -1117,7 +1089,6 @@ class LayoutWalker {
     }
   }
 
-  /** Rows of the totals block with an amount. */
   private totalsRow(read: LayoutRow): void {
     const totals = this.totals;
     switch (read.t) {

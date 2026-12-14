@@ -189,7 +189,6 @@ function unpairedAFirst(path: readonly PathStep[]): PathStep[] {
   return ordered;
 }
 
-/** The row of one step of the alignment. */
 function compareRow(
   p: PathStep,
   as: readonly ScanDraftItem[],

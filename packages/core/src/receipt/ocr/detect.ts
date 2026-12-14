@@ -63,7 +63,6 @@ export function dbBoxes(
   return out.sort((a, b) => a.cy - b.cy || a.cx - b.cx);
 }
 
-/** A probability map and its text threshold. */
 interface ProbMap {
   readonly prob: ArrayLike<number>;
   readonly width: number;

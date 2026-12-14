@@ -16,7 +16,6 @@ export interface OcrBox {
   readonly y1: number;
 }
 
-/** One line that the OCR engine found. */
 export interface OcrLine {
   readonly text: string;
   /** 0 to 100. Absent when the engine gives none. */
@@ -25,7 +24,6 @@ export interface OcrLine {
   readonly bbox?: OcrBox | null;
 }
 
-/** The OCR result of one photo. */
 export interface OcrPage {
   readonly lines: readonly OcrLine[];
   /**

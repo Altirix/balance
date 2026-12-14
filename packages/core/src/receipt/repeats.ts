@@ -15,7 +15,6 @@ export const REPEAT_MIN_RUN = 2;
 /** Names at least this alike (0 to 1) are the same name. */
 export const REPEAT_NAME_RATIO = 0.8;
 
-/** What the check needs of a line. */
 export interface RepeatLine {
   readonly name: string;
   /** The amount of the line in minor units, as printed (a coupon negative). */
@@ -23,11 +22,9 @@ export interface RepeatLine {
   readonly itemNumber?: string | null;
 }
 
-/** A run of lines that repeats an earlier run. */
 export interface RepeatedRun {
   /** Index of the first line of the earlier run. */
   readonly first: number;
-  /** Index of the first line of the copy. */
   readonly copy: number;
   /** Lines in each run. */
   readonly length: number;

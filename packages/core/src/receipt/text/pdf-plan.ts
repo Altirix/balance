@@ -30,7 +30,6 @@ export interface PdfPageFacts {
   /** Size of the page in points. */
   readonly width: number;
   readonly height: number;
-  /** The pictures the page draws. */
   readonly pictures: readonly PdfPagePicture[];
 }
 

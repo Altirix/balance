@@ -113,7 +113,6 @@ function itemNumberEvidence(a: string | null, b: string | null): number {
   return d === 2 && Math.max(a.length, b.length) >= 6 ? 0 : -1.5;
 }
 
-/** Evidence of the names. */
 function nameEvidence(a: string, b: string): number {
   const r = nameRatio(a, b);
   if (r >= 0.8) return 1.5;

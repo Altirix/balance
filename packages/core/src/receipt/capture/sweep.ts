@@ -27,7 +27,6 @@ export interface SweepFrame {
   readonly coverage: number;
 }
 
-/** One look as the sweep sees it. */
 export interface SweepLook {
   readonly time: number;
   readonly paper: boolean;
@@ -265,7 +264,6 @@ function sharpRange(
   };
 }
 
-/** One look of the sweep. */
 export function stepSweep(state: SweepState, look: SweepLook, config: CaptureConfig): SweepStep {
   const now = look.time;
   const id = state.nextId;
