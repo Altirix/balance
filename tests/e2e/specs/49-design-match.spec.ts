@@ -16,6 +16,7 @@ import {
   startFlat,
 } from '../support/app.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
+import { installImageFixtures } from '../support/image-fixtures.ts';
 
 /*
  * Each board in design/screens.json lists what it shows. This spec opens the screen in the app
@@ -253,6 +254,22 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('option', { name: /USD,/ }).click();
     await page.getByLabel('Amount to pay').fill('20.00');
   },
+  'settle-up-photo': async (page) => {
+    await openSettleUp(page);
+    // Photos are picked on Choose a payment (board SettleUpPick), then shown on Settle up.
+    await page.getByRole('button', { name: /^Choose a payment/ }).click();
+    await page.getByRole('button', { name: /^Add a photo/ }).click();
+    await page.evaluate(installImageFixtures);
+    const bytes = await page.evaluate(async () =>
+      Array.from(await window.imageFixtures.jpeg({ width: 800, height: 600, orientation: 1 })),
+    );
+    await page
+      .getByTestId('photo-file-input')
+      .setInputFiles({ name: 'bank.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
+    await page.getByRole('button', { name: 'Open photo 1 of 1' }).waitFor();
+    await page.getByRole('button', { name: 'Use this payment' }).click();
+    await page.getByText('Photo added').waitFor();
+  },
   'settle-up-no-amount': async (page) => {
     await openSettleUp(page);
     await page.getByLabel('Amount to pay').fill('0.00');
@@ -428,6 +445,11 @@ const REACH: Record<string, Reach> = {
   'category-new': async (page) => {
     await openCategories(page);
     await page.getByRole('link', { name: 'New category' }).click();
+  },
+  'expense-detail': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
   },
   'edit-expense': async (page) => {
     await tab(page, 'Expenses');

@@ -1027,6 +1027,7 @@ a.expense-row:hover {
 /* Expense detail (board ExpenseDetail): title, big amount, a card of fields, SHARES. */
 .detail-title {
   margin: 8px 0 4px;
+  font-family: var(--font-sans);
   font-size: 20px;
   font-weight: 600;
 }
@@ -1088,6 +1089,21 @@ a.expense-row:hover {
 
 .detail-shares > .card__row {
   padding-block: 12px;
+}
+
+.detail-shares .avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-track);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* The edit pencil in the header pill is the board's small line icon. */
+.expense-detail-edit .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .detail-shares__amount {

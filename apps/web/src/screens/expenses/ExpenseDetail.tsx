@@ -62,7 +62,7 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
         action={
           original === undefined ? (
             <Link
-              className="icon-button icon-button--framed"
+              className="icon-button icon-button--framed expense-detail-edit"
               to={`/expenses/${record.id}/edit`}
               aria-label={d.edit}
             >

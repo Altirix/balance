@@ -750,6 +750,24 @@
       ]
     },
     {
+      "id": "settle-up-photo",
+      "route": "/group/settle",
+      "state": "a photo picked for the payment",
+      "boards": {
+        "light": "SettleUpPhoto",
+        "dark": "SettleUpPhotoDark"
+      },
+      "elements": [
+        {
+          "text": "Photo added"
+        },
+        {
+          "role": "button",
+          "name": "Remove photo 1"
+        }
+      ]
+    },
+    {
       "id": "settle-up-no-amount",
       "route": "/group/settle",
       "state": "0.00 typed: Mark as paid is off",
@@ -1590,7 +1608,29 @@
       "boards": {
         "light": "ExpenseDetail",
         "dark": "ExpenseDetailDark"
-      }
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "Edit expense"
+        },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Groceries"
+        },
+        {
+          "text": "/^Equal · \\d+ people$/"
+        },
+        {
+          "role": "heading",
+          "name": "Shares"
+        },
+        {
+          "role": "button",
+          "name": "Delete expense"
+        }
+      ]
     },
     {
       "id": "refund",
