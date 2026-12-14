@@ -158,7 +158,10 @@ function main(): void {
     console.error('usage: tsx src/diff-coverage.ts <lcov.info> <base commit>');
     process.exit(2);
   }
-  const config = toolConfig<DiffCoverageConfig>('diff-coverage.config.json');
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const config = JSON.parse(
+    readFileSync(path.join(here, '..', 'diff-coverage.config.json'), 'utf8'),
+  ) as DiffCoverageConfig;
   const { root, changed } = changedSince(base);
   const hits = parseLcov(readFileSync(lcovPath, 'utf8'), root);
   const { markdown, ok } = diffCoverageReport(diffCoverage(hits, changed), config);
