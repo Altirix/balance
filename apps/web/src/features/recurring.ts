@@ -262,7 +262,7 @@ export function evaluateRecurring(
 }
 
 /** `recurring.created`: a new bill with a new entity ID. Base version is 0. */
-export function buildRecurringCreated(
+function buildRecurringCreated(
   author: EventAuthor,
   billId: string,
   payload: RecurringCreatedPayload,
@@ -276,7 +276,7 @@ export function buildRecurringCreated(
 }
 
 /** `recurring.updated`: the full new state. `baseVersion` is the version the edit started from. */
-export function buildRecurringUpdated(
+function buildRecurringUpdated(
   author: EventAuthor,
   billId: string,
   baseVersion: number,
@@ -291,7 +291,7 @@ export function buildRecurringUpdated(
 }
 
 /** `recurring.paused`: no payload. The worker posts nothing while the bill is paused. */
-export function buildRecurringPaused(
+function buildRecurringPaused(
   author: EventAuthor,
   billId: string,
   baseVersion: number,
@@ -305,7 +305,7 @@ export function buildRecurringPaused(
 }
 
 /** `recurring.resumed`: runs before `resumeFrom` never post. */
-export function buildRecurringResumed(
+function buildRecurringResumed(
   author: EventAuthor,
   billId: string,
   baseVersion: number,
@@ -320,7 +320,7 @@ export function buildRecurringResumed(
 }
 
 /** `recurring.deleted`: the tombstone. Expenses that the bill posted stay. */
-export function buildRecurringDeleted(
+function buildRecurringDeleted(
   author: EventAuthor,
   billId: string,
   baseVersion: number,

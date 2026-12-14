@@ -23,7 +23,7 @@ import { nameProblem, type NameProblem } from '../group/name-check';
 import { formatScaled } from './expenses/money-input';
 import { t } from '../i18n';
 /** `preset.created`: a new saved split with a new entity ID. Base version is 0. */
-export function buildPresetCreated(
+function buildPresetCreated(
   author: EventAuthor,
   presetId: string,
   payload: PresetCreatedPayload,
@@ -37,7 +37,7 @@ export function buildPresetCreated(
 }
 
 /** `preset.updated`: full new state. `baseVersion` is the version the edit started from. */
-export function buildPresetUpdated(
+function buildPresetUpdated(
   author: EventAuthor,
   presetId: string,
   baseVersion: number,
@@ -52,7 +52,7 @@ export function buildPresetUpdated(
 }
 
 /** `preset.deleted`: the tombstone. Rollback can restore it. */
-export function buildPresetDeleted(
+function buildPresetDeleted(
   author: EventAuthor,
   presetId: string,
   baseVersion: number,
