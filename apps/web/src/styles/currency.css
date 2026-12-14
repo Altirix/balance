@@ -15,10 +15,6 @@
   font-weight: 700;
 }
 
-.currency-picker__button:disabled {
-  cursor: default;
-}
-
 .currency-picker__chevron {
   color: var(--color-text-muted);
 }
