@@ -109,10 +109,7 @@ export async function lastPostedDate(
  * bill and for an ended schedule. A rule that core cannot read gives the anchor date, so the
  * worker meets the bill and logs the error instead of losing it.
  */
-export function firstUnpostedRun(
-  record: RecurringRecord,
-  lastPosted: string | null,
-): string | null {
+function firstUnpostedRun(record: RecurringRecord, lastPosted: string | null): string | null {
   if (record.deleted || record.paused) return null;
   try {
     // With limit 1 the first candidate run is either due on `today` or the next due date,

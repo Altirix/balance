@@ -1,8 +1,7 @@
 import { writeFile } from 'node:fs/promises';
-import { safeErrorLabel } from '@balance/api/store';
+import { safeErrorLabel, type Log } from '@balance/api/store';
 import type { AttachmentGc } from './attachments/gc';
 import type { DemoJob } from './demo/job';
-import type { Log } from './log';
 import type { RateJob } from './rates/job';
 import type { ResetJob } from './resets/job';
 import type { RetentionJob } from './retention/job';

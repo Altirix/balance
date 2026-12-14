@@ -7,9 +7,9 @@ import {
   loadLimits,
   readCurrentDemo,
   resetDemoGroup,
+  type Log,
 } from '@balance/api/store';
 import { createDemoJob } from '../src/demo/job';
-import type { Log } from '../src/log';
 import { createWorker } from '../src/worker';
 import { openTestDb, seedGroup, type TestDb } from './helpers';
 

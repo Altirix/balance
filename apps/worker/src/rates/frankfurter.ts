@@ -1,10 +1,10 @@
 import { CURRENCIES, IsoDate, isKnownCurrency, Rate } from '@balance/schema';
-import { FX_BLEND_SOURCE } from '@balance/api/store';
+import { FX_BLEND_SOURCE, utcDate } from '@balance/api/store';
 import { parseJsonKeepingNumbers, plainDecimal } from './json-numbers';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
 
 /** Default `source` of a stored rate when the provider names none; also `RateProvider.name`. */
-export const FRANKFURTER_NAME = 'frankfurter';
+const FRANKFURTER_NAME = 'frankfurter';
 
 /**
  * Default base URL of the Frankfurter API with its version. Version 2 (`/v2`) is the current
@@ -18,7 +18,7 @@ export const DEFAULT_FRANKFURTER_URL = 'https://api.frankfurter.dev/v2';
 export const FRANKFURTER_BASE = 'EUR';
 
 /** Key of the default reference provider (European Central Bank). */
-export const DEFAULT_REFERENCE_PROVIDER = 'ECB';
+const DEFAULT_REFERENCE_PROVIDER = 'ECB';
 
 /** Pattern of a provider or dataset key (`ECB`, `NBP.B`). It goes into the request path. */
 export const PROVIDER_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9._-]{0,15}$/;
@@ -54,7 +54,7 @@ const MAX_ATTEMPTS = 3;
 /** Wait before the first retry; doubles for each retry. */
 const RETRY_BASE_MS = 500;
 /** Fewest known currencies in a response. ECB publishes about 30; fewer means a broken answer. */
-export const MIN_CURRENCIES = 20;
+const MIN_CURRENCIES = 20;
 
 /** Options of the adapter. Everything that touches the world is injectable for tests. */
 export interface FrankfurterOptions {
@@ -82,10 +82,6 @@ type Obj = Record<string, unknown>;
 
 function isObject(v: unknown): v is Obj {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-function utcDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
 }
 
 /** Reads a body as text, at most `max` bytes. Throws TOO_LARGE past that. */

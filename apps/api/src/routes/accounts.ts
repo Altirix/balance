@@ -65,7 +65,7 @@ import {
   putDeviceCode,
 } from '../db/device-codes';
 import { logSecurity, settleAdmins } from '../db/group-admins';
-import { utcDate } from '../db/group-security';
+import { utcDate } from '../local-date';
 import { dropReset } from '../db/member-resets';
 import { notifyGroupChanged } from '../db/head-notify';
 import { errorBody } from '../http/errors';

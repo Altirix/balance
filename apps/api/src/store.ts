@@ -13,6 +13,8 @@ export {
   type LogLevel,
 } from './config';
 export * from './env';
+export { addDays, utcDate } from './local-date';
+export { makeLog, silentLog, type Log } from './log';
 export { createDbClient, dbSchema, type Database, type Transaction } from './db/client';
 export {
   appendEvents,

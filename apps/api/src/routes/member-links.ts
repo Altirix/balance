@@ -45,9 +45,9 @@ import {
   CredentialsChangedError,
   GrantRevokedError,
   GroupDeletedError,
-  utcDate,
   type RequestCredentials,
 } from '../db/group-security';
+import { utcDate } from '../local-date';
 import { notifyGroupChanged } from '../db/head-notify';
 import { groups } from '../db/schema/index';
 import { refuseInDemo } from '../demo/refuse';

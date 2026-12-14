@@ -2,8 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createFoldingStateLoader } from '@balance/api/store';
-import { silentLog } from '../src/log';
+import { createFoldingStateLoader, silentLog } from '@balance/api/store';
 import { createWorker, heartbeatFile } from '../src/worker';
 import { createBill, openTestDb, postedExpenses, seedGroup, type TestDb } from './helpers';
 

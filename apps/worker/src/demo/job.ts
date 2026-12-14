@@ -3,8 +3,8 @@ import {
   resetDemoGroup,
   safeErrorLabel,
   type DemoResetDeps,
+  type Log,
 } from '@balance/api/store';
-import type { Log } from '../log';
 
 /** Options of `createDemoJob`. */
 export interface DemoJobOptions extends Omit<DemoResetDeps, 'now'> {
@@ -12,7 +12,7 @@ export interface DemoJobOptions extends Omit<DemoResetDeps, 'now'> {
 }
 
 /** What one run did. Counts and codes only: the demo group ID and token are never logged. */
-export interface DemoJobReport {
+interface DemoJobReport {
   /** True when the run made a new demo group (the first one, or a reset). */
   created: boolean;
   /** True when the new group replaced an older one. */

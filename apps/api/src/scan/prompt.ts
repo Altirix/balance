@@ -14,12 +14,6 @@
  * Change the text only with a new `SCAN_PROMPT_VERSION`, and run the evaluation (tests/eval).
  */
 
-/**
- * Version of the instruction text. Raise it when the text changes. Version 4: one or several
- * photos of one receipt, with the rule that overlapping photos list each printed line once.
- */
-export const SCAN_PROMPT_VERSION = 4;
-
 /** The system message. Plain English, no template slots: nothing from a request is put into it. */
 export const SCAN_SYSTEM_PROMPT = `You read the photos of one shop or restaurant receipt and return the lines of the receipt as JSON. There is one photo, or several photos of the same long receipt.
 

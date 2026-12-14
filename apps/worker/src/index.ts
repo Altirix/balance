@@ -1,3 +1,3 @@
 // Exports for the end-to-end harness (tests/e2e), which runs one tick of the worker.
-export { silentLog } from './log';
+export { silentLog } from '@balance/api/store';
 export { runTick } from './tick';

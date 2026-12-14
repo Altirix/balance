@@ -99,7 +99,7 @@ export interface AppendResult {
  * | `client` | a push or a group create | the token hash and, when the group has a PIN, the grant are checked again |
  * | `server` | the recurring worker, store tests | no client credential to check |
  */
-export type AppendCaller =
+type AppendCaller =
   | {
       kind: 'client';
       credentials: RequestCredentials;

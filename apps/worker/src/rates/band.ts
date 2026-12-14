@@ -1,10 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { fxRates, type Database } from '@balance/api/store';
-import type { Log } from '../log';
+import { fxRates, type Database, type Log } from '@balance/api/store';
 import type { RateSnapshot } from './provider';
 
 /** One quote that the plausibility band refused. */
-export interface RefusedRate {
+interface RefusedRate {
   quote: string;
   date: string;
   /** The ratio of the new rate to the last stored one, as a factor of at least 1 (an inverse ratio is flipped). */

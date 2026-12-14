@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { asc } from 'drizzle-orm';
-import { fxRates } from '@balance/api/store';
-import { createFoldingStateLoader } from '@balance/api/store';
-import { silentLog } from '../src/log';
+import { fxRates, createFoldingStateLoader, silentLog } from '@balance/api/store';
 import { createFrankfurterProvider } from '../src/rates/frankfurter';
 import { createRateJob, RANGE_CHUNK_DAYS } from '../src/rates/job';
 import { type RateProvider, type RateSnapshot } from '../src/rates/provider';

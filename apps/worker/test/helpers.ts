@@ -15,8 +15,8 @@ import {
   type Database,
   type GroupStateLoader,
   SERVER_CALLER,
+  silentLog,
 } from '@balance/api/store';
-import { silentLog } from '../src/log';
 import { upsertSnapshots } from '../src/rates/store';
 import { runTick, type TickDeps, type TickReport } from '../src/tick';
 

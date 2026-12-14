@@ -1,7 +1,8 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
-import { ConfigError, loadConfig, loadLimits, LOG_LEVELS, type LogLevel } from './config';
+import { ConfigError, loadConfig, loadLimits } from './config';
 import { createDbClient } from './db/client';
+import { makeLog } from './log';
 import { logMigrationReport, migrationErrorLabel, runMigrations } from './db/migrate';
 import { scanLimitIssues, scanProviderOf } from './scan/config';
 import { createScanService } from './scan/service';
@@ -9,15 +10,6 @@ import { safeErrorLabel } from './security/safe-error';
 import { createPgHeadListener } from './sync/head-listener';
 import { createStreamHub, streamSettings } from './sync/stream-hub';
 import { createObjectStorage } from './storage/config';
-
-function makeLog(level: LogLevel) {
-  const min = LOG_LEVELS.indexOf(level);
-  return (at: LogLevel, message: string): void => {
-    if (LOG_LEVELS.indexOf(at) >= min && level !== 'silent') {
-      console.log(JSON.stringify({ level: at, msg: message }));
-    }
-  };
-}
 
 async function main(): Promise<void> {
   let config;

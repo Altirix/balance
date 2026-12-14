@@ -7,17 +7,11 @@ import {
   rateIsFinal,
   type RateTable,
 } from '@balance/core';
-import { fxRates, type Database, type Transaction } from '@balance/api/store';
+import { fxRates, type Database, type Transaction, addDays } from '@balance/api/store';
 import { FRANKFURTER_BASE } from './frankfurter';
 
 /** Pivot currency of the stored rates: every `fx_rates` row is for 1 unit of it (D12). */
-export const RATE_PIVOT = FRANKFURTER_BASE;
-
-const MS_PER_DAY = 86_400_000;
-
-function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * MS_PER_DAY).toISOString().slice(0, 10);
-}
+const RATE_PIVOT = FRANKFURTER_BASE;
 
 /**
  * Reads the stored rates that a lock of any run date from `from` to `to` can use, as a core

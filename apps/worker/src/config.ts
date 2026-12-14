@@ -22,7 +22,7 @@ import { PROVIDER_KEY_PATTERN, type RatesFallback } from './rates/frankfurter';
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
 const WORKER_ENVS = ['development', 'production'] as const;
 /** Run mode type. */
-export type WorkerEnv = (typeof WORKER_ENVS)[number];
+type WorkerEnv = (typeof WORKER_ENVS)[number];
 
 /** Default seconds between two ticks (02 Architecture section 6.2: 15 minutes). */
 export const DEFAULT_TICK_SECONDS = 900;
