@@ -1,0 +1,240 @@
+/*
+ * The category sheet (board CategoryPicker): a title, a search pill, the Suggested chips, and one
+ * list where each top-level category is a card with its sub-categories under it. The chips' look
+ * is in category-picker.css.
+ */
+.cat-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(20 18 30 / 45%);
+}
+
+.cat-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--size-content-max);
+  /* A fixed height, so the sheet does not jump while a search shortens the list. */
+  height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+  border-top: 1px solid var(--color-border);
+  border-radius: 28px 28px 0 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.cat-sheet__grab {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 10px auto 0;
+  border-radius: 2px;
+  background: var(--color-border-strong);
+}
+
+.cat-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px 0 24px;
+}
+
+.cat-sheet__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* The search: a 44px pill with the magnifier (board CategoryPicker). */
+.cat-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: 6px 24px 10px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 22px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.cat-search .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.cat-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  outline: none;
+}
+
+.cat-search:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cat-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cat-sheet__eyebrow {
+  margin: 6px 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cat-sheet__body > .cat-chips__row {
+  margin-bottom: 8px;
+}
+
+.cat-chip[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.cat-sheet__empty {
+  margin: 14px 4px 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.cat-list:focus {
+  outline: none;
+}
+
+/* One card per top-level category, its sub-categories under it. */
+.cat-card {
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.cat-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px 0 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cat-item--sub {
+  height: 42px;
+  padding-inline-start: 52px;
+  border-top: 1px solid var(--color-border);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.cat-item--sub .cat-glyph {
+  width: 15px;
+  height: 15px;
+}
+
+.cat-item__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cat-item__tag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.cat-item__tick {
+  flex: none;
+  width: 18px;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .cat-item:hover {
+    background: var(--color-accent-tint);
+  }
+}
+
+.cat-list:focus-visible .cat-item--active {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.cat-card--create {
+  padding: 4px 14px;
+}
+
+.cat-create {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cat-create .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.cat-sheet__foot {
+  margin: 12px 4px 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+@media (min-width: 640px) {
+  .cat-sheet-backdrop {
+    align-items: center;
+  }
+
+  .cat-sheet {
+    height: min(85vh, 44rem);
+    border: 1px solid var(--color-border);
+    border-radius: 28px;
+  }
+}

@@ -44,7 +44,8 @@
 /* The group budget's row (gap 83): accent tile and bar. */
 .cat-tile[data-tone='group'],
 .cat-bar[data-tone='group'],
-.icon-grid__tile[data-tone='group'] {
+.icon-grid__tile[data-tone='group'],
+.cat-ink[data-tone='group'] {
   --cat-bg: var(--color-accent-soft);
   --cat-fg: var(--color-accent-text);
   --cat-bar: var(--color-primary);
@@ -52,7 +53,8 @@
 
 .cat-tile[data-tone='red'],
 .cat-bar[data-tone='red'],
-.icon-grid__tile[data-tone='red'] {
+.icon-grid__tile[data-tone='red'],
+.cat-ink[data-tone='red'] {
   --cat-bg: var(--cat-red-bg);
   --cat-fg: var(--cat-red-fg);
   --cat-bar: var(--cat-red-bar);
@@ -60,7 +62,8 @@
 
 .cat-tile[data-tone='orange'],
 .cat-bar[data-tone='orange'],
-.icon-grid__tile[data-tone='orange'] {
+.icon-grid__tile[data-tone='orange'],
+.cat-ink[data-tone='orange'] {
   --cat-bg: var(--cat-orange-bg);
   --cat-fg: var(--cat-orange-fg);
   --cat-bar: var(--cat-orange-bar);
@@ -68,7 +71,8 @@
 
 .cat-tile[data-tone='amber'],
 .cat-bar[data-tone='amber'],
-.icon-grid__tile[data-tone='amber'] {
+.icon-grid__tile[data-tone='amber'],
+.cat-ink[data-tone='amber'] {
   --cat-bg: var(--cat-amber-bg);
   --cat-fg: var(--cat-amber-fg);
   --cat-bar: var(--cat-amber-bar);
@@ -76,7 +80,8 @@
 
 .cat-tile[data-tone='lime'],
 .cat-bar[data-tone='lime'],
-.icon-grid__tile[data-tone='lime'] {
+.icon-grid__tile[data-tone='lime'],
+.cat-ink[data-tone='lime'] {
   --cat-bg: var(--cat-lime-bg);
   --cat-fg: var(--cat-lime-fg);
   --cat-bar: var(--cat-lime-bar);
@@ -84,7 +89,8 @@
 
 .cat-tile[data-tone='green'],
 .cat-bar[data-tone='green'],
-.icon-grid__tile[data-tone='green'] {
+.icon-grid__tile[data-tone='green'],
+.cat-ink[data-tone='green'] {
   --cat-bg: var(--cat-green-bg);
   --cat-fg: var(--cat-green-fg);
   --cat-bar: var(--cat-green-bar);
@@ -92,7 +98,8 @@
 
 .cat-tile[data-tone='teal'],
 .cat-bar[data-tone='teal'],
-.icon-grid__tile[data-tone='teal'] {
+.icon-grid__tile[data-tone='teal'],
+.cat-ink[data-tone='teal'] {
   --cat-bg: var(--cat-teal-bg);
   --cat-fg: var(--cat-teal-fg);
   --cat-bar: var(--cat-teal-bar);
@@ -100,7 +107,8 @@
 
 .cat-tile[data-tone='cyan'],
 .cat-bar[data-tone='cyan'],
-.icon-grid__tile[data-tone='cyan'] {
+.icon-grid__tile[data-tone='cyan'],
+.cat-ink[data-tone='cyan'] {
   --cat-bg: var(--cat-cyan-bg);
   --cat-fg: var(--cat-cyan-fg);
   --cat-bar: var(--cat-cyan-bar);
@@ -108,7 +116,8 @@
 
 .cat-tile[data-tone='sky'],
 .cat-bar[data-tone='sky'],
-.icon-grid__tile[data-tone='sky'] {
+.icon-grid__tile[data-tone='sky'],
+.cat-ink[data-tone='sky'] {
   --cat-bg: var(--cat-sky-bg);
   --cat-fg: var(--cat-sky-fg);
   --cat-bar: var(--cat-sky-bar);
@@ -116,7 +125,8 @@
 
 .cat-tile[data-tone='blue'],
 .cat-bar[data-tone='blue'],
-.icon-grid__tile[data-tone='blue'] {
+.icon-grid__tile[data-tone='blue'],
+.cat-ink[data-tone='blue'] {
   --cat-bg: var(--cat-blue-bg);
   --cat-fg: var(--cat-blue-fg);
   --cat-bar: var(--cat-blue-bar);
@@ -124,7 +134,8 @@
 
 .cat-tile[data-tone='indigo'],
 .cat-bar[data-tone='indigo'],
-.icon-grid__tile[data-tone='indigo'] {
+.icon-grid__tile[data-tone='indigo'],
+.cat-ink[data-tone='indigo'] {
   --cat-bg: var(--cat-indigo-bg);
   --cat-fg: var(--cat-indigo-fg);
   --cat-bar: var(--cat-indigo-bar);
@@ -132,7 +143,8 @@
 
 .cat-tile[data-tone='violet'],
 .cat-bar[data-tone='violet'],
-.icon-grid__tile[data-tone='violet'] {
+.icon-grid__tile[data-tone='violet'],
+.cat-ink[data-tone='violet'] {
   --cat-bg: var(--cat-violet-bg);
   --cat-fg: var(--cat-violet-fg);
   --cat-bar: var(--cat-violet-bar);
@@ -140,7 +152,8 @@
 
 .cat-tile[data-tone='purple'],
 .cat-bar[data-tone='purple'],
-.icon-grid__tile[data-tone='purple'] {
+.icon-grid__tile[data-tone='purple'],
+.cat-ink[data-tone='purple'] {
   --cat-bg: var(--cat-purple-bg);
   --cat-fg: var(--cat-purple-fg);
   --cat-bar: var(--cat-purple-bar);
@@ -148,7 +161,8 @@
 
 .cat-tile[data-tone='fuchsia'],
 .cat-bar[data-tone='fuchsia'],
-.icon-grid__tile[data-tone='fuchsia'] {
+.icon-grid__tile[data-tone='fuchsia'],
+.cat-ink[data-tone='fuchsia'] {
   --cat-bg: var(--cat-fuchsia-bg);
   --cat-fg: var(--cat-fuchsia-fg);
   --cat-bar: var(--cat-fuchsia-bar);
@@ -156,7 +170,8 @@
 
 .cat-tile[data-tone='pink'],
 .cat-bar[data-tone='pink'],
-.icon-grid__tile[data-tone='pink'] {
+.icon-grid__tile[data-tone='pink'],
+.cat-ink[data-tone='pink'] {
   --cat-bg: var(--cat-pink-bg);
   --cat-fg: var(--cat-pink-fg);
   --cat-bar: var(--cat-pink-bar);
@@ -164,7 +179,8 @@
 
 .cat-tile[data-tone='brown'],
 .cat-bar[data-tone='brown'],
-.icon-grid__tile[data-tone='brown'] {
+.icon-grid__tile[data-tone='brown'],
+.cat-ink[data-tone='brown'] {
   --cat-bg: var(--cat-brown-bg);
   --cat-fg: var(--cat-brown-fg);
   --cat-bar: var(--cat-brown-bar);
@@ -172,7 +188,8 @@
 
 .cat-tile[data-tone='slate'],
 .cat-bar[data-tone='slate'],
-.icon-grid__tile[data-tone='slate'] {
+.icon-grid__tile[data-tone='slate'],
+.cat-ink[data-tone='slate'] {
   --cat-bg: var(--cat-slate-bg);
   --cat-fg: var(--cat-slate-fg);
   --cat-bar: var(--cat-slate-bar);
@@ -188,4 +205,11 @@
   width: 1.1em;
   height: 1.1em;
   vertical-align: -0.2em;
+}
+
+/* A line icon drawn in its category's tone, without a tile (picker sub-category rows). */
+.cat-ink {
+  display: inline-flex;
+  flex: none;
+  color: var(--cat-fg);
 }

@@ -443,7 +443,11 @@ describe('category picker', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
 
     await userEvent.click(more());
-    expect(sheet()).toHaveAttribute('aria-modal', 'true');
+    // The sheet loads on first use.
+    expect(await screen.findByRole('dialog', { name: e.form.category })).toHaveAttribute(
+      'aria-modal',
+      'true',
+    );
     expect(more()).toHaveAttribute('aria-expanded', 'true');
     // Every default category and default sub-category, in one list.
     expect(within(list()).getAllByRole('option')).toHaveLength(SEED_CATEGORIES.length);
@@ -456,14 +460,67 @@ describe('category picker', () => {
     );
     expect(within(list()).getByRole('option', { name: 'Food' })).not.toHaveTextContent('✓');
     // Line art only (gap 96): each option draws its icon, no emoji.
-    expect(list().querySelectorAll('svg.cat-glyph')).toHaveLength(
+    expect(list().querySelectorAll('svg.cat-glyph, svg.cat-tile__icon')).toHaveLength(
       within(list()).getAllByRole('option').length,
     );
     // Focus moves into the sheet, onto the list; the page behind does not scroll.
     expect(list()).toHaveFocus();
     expect(list()).toHaveAttribute('aria-activedescendant', other.id);
     expect(document.documentElement).toHaveClass('modal-open');
-    expect(screen.getByRole('searchbox', { name: pk.search })).toBeVisible();
+    expect(screen.getByRole('searchbox', { name: pk.search })).toHaveAttribute(
+      'placeholder',
+      pk.searchOrCreate,
+    );
+    // Board CategoryPicker: the row's chips as Suggested, then a card per top-level category,
+    // then New category.
+    const suggested = within(screen.getByRole('group', { name: pk.suggestedHeading }));
+    expect(suggested.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Other',
+      'Food',
+      'Eating out',
+    ]);
+    expect(suggested.getByRole('button', { name: 'Other' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: pk.newCategory })).toBeVisible();
+    expect(screen.getByText(pk.manage)).toBeVisible();
+    await userEvent.click(suggested.getByRole('button', { name: 'Food' }));
+    expect(sheet()).toBeNull();
+    expect(chosen('Food')).toBeVisible();
+  });
+
+  it('creates a category from the search on the New category page, and the form keeps what was typed', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), '12');
+    await userEvent.type(screen.getByLabelText(e.form.description), 'Kayak');
+    await userEvent.click(more());
+    await userEvent.type(screen.getByRole('searchbox', { name: pk.search }), 'Boats');
+    await userEvent.click(screen.getByRole('button', { name: pk.create('Boats') }));
+    expect(sheet()).toBeNull();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.categories.editor.newTitle }),
+    ).toBeVisible();
+    expect(screen.getByRole('textbox', { name: en.categories.name })).toHaveValue('Boats');
+
+    // Back returns to the form as it was.
+    await userEvent.click(screen.getByRole('button', { name: e.common.back }));
+    expect(await amountField()).toHaveValue('12');
+    expect(chosen('Other')).toBeVisible();
+
+    await userEvent.click(more());
+    await userEvent.type(screen.getByRole('searchbox', { name: pk.search }), 'Boats{Enter}');
+    await screen.findByRole('heading', { level: 1, name: en.categories.editor.newTitle });
+    await userEvent.click(screen.getByRole('button', { name: en.categories.editor.create }));
+    expect(await screen.findByRole('radio', { name: 'Boats', checked: true })).toBeVisible();
+    expect(screen.getByLabelText(e.form.description)).toHaveValue('Kayak');
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const [created, expense] = await outboxEvents();
+    if (created?.type !== 'category.created') throw new Error('expected a created category');
+    if (expense?.type !== 'expense.created') throw new Error('expected a created expense');
+    expect(expense.payload.category_id).toBe(created.entity_id);
   });
 
   it('stores the entity ID of the picked category, closes at once, and returns focus', async () => {
@@ -506,7 +563,8 @@ describe('category picker', () => {
 
     await user.click(more());
     await user.type(screen.getByRole('searchbox', { name: pk.search }), 'zzz');
-    expect(screen.getByText(pk.noMatch)).toBeVisible();
+    expect(screen.getByText(pk.noneCalled('zzz'))).toBeVisible();
+    expect(screen.getByRole('button', { name: pk.create('zzz') })).toBeVisible();
     expect(within(list()).queryAllByRole('option')).toHaveLength(0);
     await user.clear(screen.getByRole('searchbox', { name: pk.search }));
 

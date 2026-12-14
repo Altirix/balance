@@ -60,6 +60,11 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Add expense' }).first().click();
   },
+  'add-expense-category': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByRole('button', { name: 'More categories' }).click();
+  },
   'settle-up': async (page) => {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Settle up' }).click();

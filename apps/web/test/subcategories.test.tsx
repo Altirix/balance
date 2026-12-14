@@ -82,6 +82,8 @@ describe('category picker with sub-categories', () => {
     await screen.findByLabelText(e.form.amount);
 
     await userEvent.click(openFrom('Other'));
+    // The sheet loads on first use.
+    await screen.findByRole('dialog', { name: e.form.category });
     // One list: each parent, then its sub-categories in a group named after it.
     expect(subsOf('Utilities')).toEqual([
       'Water',

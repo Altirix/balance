@@ -1,9 +1,10 @@
-import { useId, useRef, useState } from 'react';
+import { Suspense, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ProjectionState } from '@balance/core';
 import { t } from '../i18n';
 import { CategoryGlyph } from './CategoryTile';
-import { CategorySheet, pathLabel, useCategoryGroups } from './CategoryPicker';
+import { pathLabel, useCategoryGroups } from './category-groups';
+import { LazyCategorySheet } from './lazy-category-sheet';
 import { categoryVisual } from '../features/categories/visual';
 import '../styles/category-picker.css';
 
@@ -23,7 +24,10 @@ interface CategoryChipsProps {
   /** True when the app chose `value` from the description (D41). */
   suggested?: boolean;
   /** Called on a chip tap and on every pick in the sheet. */
-  onChange: (categoryId: string) => void;
+  onChange: (
+    categoryId: string,
+  ) => void; /** "Create …" in the sheet: opens the New category page with the search text as its name. */
+  onCreate?: (name: string) => void;
 }
 
 /**
@@ -39,6 +43,7 @@ export function CategoryChips({
   recent,
   suggested = false,
   onChange,
+  onCreate,
 }: CategoryChipsProps) {
   const p = t.categories.picker;
   const [initial] = useState(value);
@@ -105,20 +110,31 @@ export function CategoryChips({
       </div>
       {open
         ? createPortal(
-            <CategorySheet
-              legend={legend}
-              groups={groups}
-              value={value}
-              state={state}
-              returnRef={moreRef}
-              onClose={() => setOpen(false)}
-              onPick={(id) => {
-                setOpen(false);
-                setLead(id);
-                setTapped(null);
-                onChange(id);
-              }}
-            />,
+            <Suspense fallback={null}>
+              <LazyCategorySheet
+                legend={legend}
+                groups={groups}
+                value={value}
+                state={state}
+                returnRef={moreRef}
+                suggested={shown}
+                onCreate={
+                  onCreate === undefined
+                    ? undefined
+                    : (name) => {
+                        setOpen(false);
+                        onCreate(name);
+                      }
+                }
+                onClose={() => setOpen(false)}
+                onPick={(id) => {
+                  setOpen(false);
+                  setLead(id);
+                  setTapped(null);
+                  onChange(id);
+                }}
+              />
+            </Suspense>,
             document.body,
           )
         : null}

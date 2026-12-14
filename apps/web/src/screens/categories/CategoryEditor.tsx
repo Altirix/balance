@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
 import { CategoryId, MAX_CATEGORY_NAME_LENGTH, newId, normalizeLabel } from '@balance/schema';
-import { CategorySheet } from '../../components/CategoryPicker';
+import { CategorySheet } from '../../components/CategorySheet';
 import { CategoryTile } from '../../components/CategoryTile';
 import { setBudget } from '../../features/budget';
 import {
@@ -30,15 +30,20 @@ import { IconGrid } from './IconGrid';
 
 /** What the editor edits: a new category (inside `parentId` when set), or one of the group's. */
 export type Editing =
-  { kind: 'new'; parentId: string | null } | { kind: 'edit'; category: CategoryRecord };
+  | {
+      kind: 'new';
+      parentId: string | null;
+      /** Filled in from the picker's search. */ name?: string;
+    }
+  | { kind: 'edit'; category: CategoryRecord };
 
 interface CategoryEditorProps {
   state: ProjectionState;
   who: Who;
   budgets: MonthBudgets;
   editing: Editing;
-  /** Saved, created or deleted: the editor closes with this notice. */
-  onDone: (notice: string, deleted: boolean) => void;
+  /** Saved, created or deleted: the editor closes with this notice. `id` is the category's (not after a delete). */
+  onDone: (notice: string, deleted: boolean, id?: string) => void;
 }
 
 function nameErrorOf(problem: ReturnType<typeof categoryNameProblem>): string | null {
@@ -67,7 +72,9 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
   const own = editing.kind === 'edit' ? editing.category : null;
   // A new category gets its ID now, so its tile shows the tone it will have.
   const [id] = useState(() => own?.id ?? newId());
-  const [name, setName] = useState(own?.data.name ?? '');
+  const [name, setName] = useState(
+    own?.data.name ?? (editing.kind === 'new' ? (editing.name ?? '') : ''),
+  );
   const [icon, setIcon] = useState(own?.data.icon ?? '');
   const [parent, setParent] = useState(
     own?.data.parent_id ?? (editing.kind === 'new' ? (editing.parentId ?? '') : ''),
@@ -98,7 +105,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
     setBusy(true);
     setFailed(false);
     try {
-      onDone(await persist(who, own, id, { name, icon, parent }, pending), false);
+      onDone(await persist(who, own, id, { name, icon, parent }, pending), false, id);
     } catch {
       setFailed(true);
       setBusy(false);

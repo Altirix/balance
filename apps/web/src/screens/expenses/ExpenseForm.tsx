@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { navigateUp, originState } from '../../features/navigation/up';
 import { refundStatus, type ExpenseRecord } from '@balance/core';
@@ -56,6 +56,11 @@ import {
 import { DateField, SaveFooter, SplitCard, TitleField } from './ExpenseFormParts';
 import { PaidByField } from './PaidByField';
 import { SplitEditor } from './SplitEditor';
+
+// "Create …" in the category sheet opens the New category page; its editor loads when first used.
+const NewCategoryView = lazy(() =>
+  import('./NewCategoryView').then((m) => ({ default: m.NewCategoryView })),
+);
 import { NotFound } from './NotFound';
 import { newSplitDraft, type SplitDraft } from '../../features/expenses/split-draft';
 import {
@@ -152,6 +157,8 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     () => parked?.draft ?? initialDraft(ctx, expense),
   );
   const [view, setView] = useState<'form' | 'split'>('form');
+  // The name "Create …" opened the New category page with; null while the form shows.
+  const [creating, setCreating] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -344,6 +351,22 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     }
   }
 
+  if (creating !== null) {
+    return (
+      <Suspense fallback={null}>
+        <NewCategoryView
+          ctx={ctx}
+          name={creating}
+          onBack={() => setCreating(null)}
+          onCreated={(categoryId) => {
+            setCreating(null);
+            patch({ categoryId, categoryTouched: true });
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   if (view === 'split') {
     const alsoIds = draft.split.included;
     return (
@@ -469,6 +492,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           value={draft.categoryId}
           suggested={isSuggestedCategory(draft)}
           onChange={(categoryId) => patch({ categoryId, categoryTouched: true })}
+          onCreate={setCreating}
         />
 
         {presets.length > 0 ? (

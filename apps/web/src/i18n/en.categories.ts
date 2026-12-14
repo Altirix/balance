@@ -122,6 +122,14 @@ export const categories = {
     /** Mark by the label while the app chose the category from the description (D41). */
     suggested: 'Suggested',
     /** Last chip of the Add expense row (board AddExpense): opens the sheet with every category. */
+    searchOrCreate: 'Search or create',
+    suggestedHeading: 'Suggested',
+    /** Tag on a group's own top-level category in the sheet. */
+    custom: 'Custom',
+    noneCalled: (name: string) => `No category called “${name}” yet.`,
+    newCategory: 'New category',
+    create: (name: string) => `Create “${name}”`,
+    manage: 'Edit or remove categories in More › Categories.',
     more: 'More…',
     moreLabel: 'More categories',
   },

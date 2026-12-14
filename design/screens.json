@@ -245,6 +245,41 @@
       ]
     },
     {
+      "id": "add-expense-category",
+      "route": "/group/add",
+      "state": "More… on the category chips: the category sheet",
+      "boards": {
+        "light": "CategoryPicker",
+        "dark": "CategoryPickerDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Category"
+        },
+        {
+          "role": "searchbox",
+          "name": "Search categories"
+        },
+        {
+          "role": "group",
+          "name": "Suggested"
+        },
+        {
+          "role": "listbox",
+          "name": "Category: choose one"
+        },
+        {
+          "role": "group",
+          "name": "Utilities"
+        },
+        {
+          "role": "button",
+          "name": "New category"
+        }
+      ]
+    },
+    {
       "id": "edit-expense",
       "route": "/expenses/:expenseId/edit",
       "boards": {

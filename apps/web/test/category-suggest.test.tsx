@@ -71,6 +71,8 @@ describe('category suggestion in the expense form', () => {
     expect(chosen('Utilities › Water')).toHaveAccessibleDescription(pk.suggested);
     // The sheet ticks the suggested sub-category under its parent.
     await userEvent.click(openFrom('Utilities › Water'));
+    // The sheet loads on first use.
+    await screen.findByRole('dialog', { name: e.form.category });
     const utilities = within(list()).getByRole('group', { name: 'Utilities' });
     expect(within(utilities).getByRole('option', { name: 'Water' })).toHaveAttribute(
       'aria-selected',
