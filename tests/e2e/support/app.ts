@@ -125,7 +125,7 @@ export async function createGroup(
   await page.getByRole('link', { name: 'Create group' }).click();
   await page.getByLabel('Group name').fill(input.group);
   if (input.currency !== undefined) {
-    await page.getByLabel('Currency', { exact: true }).selectOption(input.currency);
+    await page.getByLabel('Base currency').selectOption(input.currency);
   }
   await page.getByLabel('Your name').fill(input.you);
   // "Add a member" adds the first row; Enter in the last one adds the next (docs/05 flow a).
