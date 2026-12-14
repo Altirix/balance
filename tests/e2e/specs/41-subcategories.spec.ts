@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import {
   categorySheetOpener,
   chosenCategory,
@@ -10,32 +9,11 @@ import {
   pill,
   startFlat,
   syncByReload,
+  startExpense,
+  saveExpense,
+  openCategories,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
-
-/** Opens More, then Categories. */
-async function openCategories(page: Page): Promise<void> {
-  await openTab(page, 'More');
-  await page.getByRole('link', { name: 'Categories' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
-}
-
-/** Opens the Add expense form and fills the amount and the description. */
-async function startExpense(page: Page, title: string, amount: string): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByLabel('Amount', { exact: true }).fill(amount);
-  await page.getByLabel('Description').fill(title);
-}
-
-/** Saves the open expense form and waits for the row. */
-async function saveExpense(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
-  await expect(expenseRow(page, title)).toBeVisible();
-}
 
 /*
  * Sub-categories (D37): a custom sub-category under a default parent, an expense filed under it,

@@ -28,9 +28,8 @@
  *
  * Skips with code 0 when the photo folder, the browser, or the optional packages are absent.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   PADDLE_READING,
   RECEIPT_READINGS,
@@ -58,7 +57,7 @@ import {
   type PaddleReader,
   type Runtime,
 } from './paddle-engine';
-import { ROOT, decode, load, type Browser } from './receipt-photos';
+import { decode, load, type Browser } from './receipt-photos';
 import {
   alignToTruth,
   formatChecks,
@@ -67,13 +66,7 @@ import {
   type ReceiptTruth,
 } from './receipt-truth';
 import { rawQuality, moneyFixes, type RawQuality } from './bakeoff-score';
-
-const EVAL_ROOT = join(ROOT, 'tests/eval');
-
-function option(args: readonly string[], name: string): string | undefined {
-  const at = args.indexOf(name);
-  return at >= 0 ? args[at + 1] : undefined;
-}
+import { EVAL_ROOT, localPhotos, option, runIfMain } from './cli';
 
 const DEFAULT_RUNS = [
   'v4-en:soft',
@@ -131,11 +124,6 @@ interface ReadResult {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const dir = resolve(option(args, '--dir') ?? join(ROOT, 'tests/eval/local-receipts/costco-uk'));
-  const truthFile = resolve(
-    option(args, '--truth') ??
-      join(ROOT, 'packages/core/test/receipt/fixtures/uk-warehouse.truth.json'),
-  );
   const runtime = (option(args, '--runtime') ?? 'node') as Runtime;
   const threads = Number(option(args, '--threads') ?? 0);
   const detLimit = option(args, '--det-limit');
@@ -151,17 +139,9 @@ async function main(): Promise<void> {
     .map((r) => r.trim())
     .filter((r) => r !== '')
     .map((r) => ({ label: r, readings: r.split('+').map(parseReading) }));
-  if (!existsSync(dir)) {
-    console.log(`skipped: no photo folder at ${dir} (local photos are not in the repository)`);
-    return;
-  }
-  const files = readdirSync(dir)
-    .filter((f) => ['.jpg', '.jpeg', '.png', '.webp'].includes(extname(f).toLowerCase()))
-    .sort();
-  if (files.length === 0) {
-    console.log(`skipped: no photos in ${dir}`);
-    return;
-  }
+  const photos = localPhotos(args);
+  if (photos === null) return;
+  const { dir, truthFile, files } = photos;
   const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
     'tests/e2e',
     '@playwright/test',
@@ -377,9 +357,4 @@ async function main(): Promise<void> {
   );
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((error: unknown) => {
-    console.error(error);
-    process.exit(1);
-  });
-}
+runIfMain(import.meta.url, main);

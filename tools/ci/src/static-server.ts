@@ -12,22 +12,31 @@ export interface StaticServer {
   close: () => Promise<void>;
 }
 
-const MIME: Record<string, string> = {
+/** Content types by file extension; anything else is served as bytes. */
+export const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  // ONNX Runtime of the PaddleOCR reader: a module script must have a JavaScript type.
   '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
+  '.gz': 'application/gzip',
   '.txt': 'text/plain; charset=utf-8',
 };
 
-async function resolveFile(root: string, urlPath: string): Promise<string | null> {
+/**
+ * The file under `root` for a URL path (a folder gives its index.html), or null when there is
+ * none. Rejects paths that climb out of `root`.
+ */
+export async function fileFor(root: string, urlPath: string): Promise<string | null> {
   let decoded: string;
   try {
     decoded = decodeURIComponent(urlPath);
@@ -36,13 +45,16 @@ async function resolveFile(root: string, urlPath: string): Promise<string | null
   }
   const candidate = resolve(join(root, normalize(decoded)));
   if (candidate !== root && !candidate.startsWith(root + sep)) return null;
-  try {
-    const s = await stat(candidate);
-    if (s.isDirectory()) return join(candidate, 'index.html');
-    return candidate;
-  } catch {
-    return null;
+  for (const path of [candidate, join(candidate, 'index.html')]) {
+    if (
+      await stat(path).then(
+        (s) => s.isFile(),
+        () => false,
+      )
+    )
+      return path;
   }
+  return null;
 }
 
 /** Serve a directory on 127.0.0.1 with a random free port. Rejects path traversal. */
@@ -51,7 +63,7 @@ export async function startStaticServer(dir: string): Promise<StaticServer> {
   const server: Server = createServer((req, res) => {
     void (async () => {
       const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
-      const file = await resolveFile(root, pathname);
+      const file = await fileFor(root, pathname);
       try {
         if (file === null) throw new Error('not found');
         const body = await readFile(file);

@@ -4,12 +4,11 @@
  * STRYKER_MUTATE (docs/developer-guide.md, 10.4). Prints nothing when no such line changed.
  * Usage: tsx src/changed-mutants.ts <base commit>
  */
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { parseDiff, ranges } from './diff-coverage';
+import { changedSince, ranges } from './diff-coverage';
 
 const CORE_SRC = 'packages/core/src/';
 /** Files that hold no logic to mutate, as in stryker.config.mjs. */
@@ -45,17 +44,12 @@ function main(): void {
     console.error('usage: tsx src/changed-mutants.ts <base commit>');
     process.exit(2);
   }
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  const { root, changed } = changedSince(base, CORE_SRC);
   const shards = JSON.parse(readFileSync(path.join(root, 'stryker.shards.json'), 'utf8')) as Record<
     string,
     unknown
   >;
-  const diff = execFileSync(
-    'git',
-    ['diff', '--unified=0', '--no-color', `${base}...HEAD`, '--', CORE_SRC],
-    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-  );
-  const mutate = mutateRanges(parseDiff(diff), shardFolders(shards));
+  const mutate = mutateRanges(changed, shardFolders(shards));
   if (mutate.length > 0) process.stdout.write(`${mutate.join('\n')}\n`);
 }
 

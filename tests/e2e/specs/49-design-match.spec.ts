@@ -15,6 +15,7 @@ import {
   openMember,
   openTab,
   startFlat,
+  pickCurrency,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -38,14 +39,17 @@ async function openCategories(page: Page): Promise<void> {
   await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
 }
 
+/** How many sheets (dialogs and alert dialogs) are open. */
+async function openSheets(page: Page): Promise<number> {
+  return (await page.getByRole('dialog').count()) + (await page.getByRole('alertdialog').count());
+}
+
 /** Opens a tab, first coming back into the group from a page outside it (the start page). */
 async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<void> {
   // A sheet that an earlier state opened closes first.
-  const open = async () =>
-    (await page.getByRole('dialog').count()) + (await page.getByRole('alertdialog').count());
-  if ((await open()) > 0) await page.keyboard.press('Escape');
+  if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
   // Escape reaches a sheet only while focus is in it; else leave the page.
-  if ((await open()) > 0) await page.goto('/group');
+  if ((await openSheets(page)) > 0) await page.goto('/group');
   if ((await page.getByRole('navigation', { name: 'Group' }).count()) === 0)
     await page.goto('/group');
   await openTab(page, name);
@@ -63,19 +67,12 @@ async function summaryPeriods(page: Page): Promise<void> {
  * Vinho verde, Sardinhas, and a tax of 2.60 and a tip of 6.00 on an amount of 38.00.
  */
 async function threeItems(page: Page, extras = true): Promise<void> {
-  await tab(page, 'Balances');
-  await page.getByRole('link', { name: 'Add expense' }).first().click();
-  await page.getByLabel('Amount', { exact: true }).fill('38.00');
+  await newExpense(page, '38.00');
   await page.getByRole('tab', { name: 'Items' }).click();
   await page.getByRole('button', { name: 'Add item' }).click();
-  const typeIn = async (name: string, price: string) => {
-    await page.getByRole('button', { name: 'Add item' }).click();
-    await page.getByLabel('Item name').fill(name);
-    await page.getByRole('textbox', { name: 'Price' }).fill(price);
-  };
-  await typeIn('Bacalhau 2x', '12.40');
-  await typeIn('Vinho verde', '6.90');
-  await typeIn('Sardinhas', '18.50');
+  await typeItem(page, 'Bacalhau 2x', '12.40');
+  await typeItem(page, 'Vinho verde', '6.90');
+  await typeItem(page, 'Sardinhas', '18.50');
   const bacalhau = page.getByRole('button', { name: /^Bacalhau 2x, / });
   await bacalhau.click();
   await chooseItemsFor(page, 'Ben');
@@ -86,10 +83,36 @@ async function threeItems(page: Page, extras = true): Promise<void> {
   await addReceiptExtra(page, 'Tip', '6.00');
 }
 
+/** Add expense from Balances, with the amount and description typed in when given. */
+async function newExpense(page: Page, amount?: string, description?: string): Promise<void> {
+  await tab(page, 'Balances');
+  await page.getByRole('link', { name: 'Add expense' }).first().click();
+  if (amount !== undefined) await page.getByLabel('Amount', { exact: true }).fill(amount);
+  if (description !== undefined) await page.getByLabel('Description').fill(description);
+}
+
+/** Types one item on the Items tab; an empty price leaves the price field alone. */
+async function typeItem(page: Page, name: string, price: string): Promise<void> {
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await page.getByLabel('Item name').fill(name);
+  if (price !== '') await page.getByRole('textbox', { name: 'Price' }).fill(price);
+}
+
+/** Expenses with this text in the search box. */
+async function search(page: Page, text: string): Promise<void> {
+  await tab(page, 'Expenses');
+  await page.getByRole('searchbox', { name: 'Search expenses' }).fill(text);
+}
+
+/** The detail of one expense, from the Expenses tab. */
+async function openExpense(page: Page, title: string): Promise<void> {
+  await tab(page, 'Expenses');
+  await expenseRow(page, title).click();
+}
+
 /** Expenses with an empty search and the Date sheet open. */
 async function openDateSheet(page: Page) {
-  await tab(page, 'Expenses');
-  await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+  await search(page, '');
   await page.getByRole('button', { name: 'Date', exact: true }).click();
   return page.getByRole('dialog', { name: 'Date' });
 }
@@ -108,13 +131,10 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Balances');
   },
   'add-expense': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await newExpense(page);
   },
   'add-expense-shares': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await newExpense(page, '38.00');
     await page.getByRole('tab', { name: 'Shares' }).click();
     await page
       .getByRole('button', { name: /^One share more for/ })
@@ -122,9 +142,7 @@ const REACH: Record<string, Reach> = {
       .click();
   },
   'add-expense-more': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('32.40');
+    await newExpense(page, '32.40');
     const pill = page.getByRole('button', { name: /^Preset:/ });
     await pill.click();
     await page.getByRole('button', { name: '+ Save this split as a preset…' }).click();
@@ -136,11 +154,8 @@ const REACH: Record<string, Reach> = {
     await pill.click();
   },
   'add-expense-rate-own': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByRole('button', { name: /^Currency: / }).click();
-    await page.getByRole('combobox', { name: 'Search currencies' }).fill('USD');
-    await page.getByRole('option', { name: /USD,/ }).click();
+    await newExpense(page);
+    await pickCurrency(page, 'USD');
     await page.getByLabel('Amount', { exact: true }).fill('41.20');
     await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
     // CI's rate stub may already give a rate: then the field sits behind "Own rate".
@@ -151,45 +166,30 @@ const REACH: Record<string, Reach> = {
     await own.fill('1.085');
   },
   'add-expense-date': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('38.00');
-    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await newExpense(page, '38.00', 'Cocktails in Bairro Alto');
     await page.getByLabel('Date', { exact: true }).click();
   },
   'add-expense-payers': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('38.00');
-    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await newExpense(page, '38.00', 'Cocktails in Bairro Alto');
     await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
     await page.getByLabel('Ana: amount paid').fill('30.00');
     await page.getByLabel('Ana: amount paid').blur();
   },
   'add-expense-items': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await newExpense(page, '38.00');
     await page.getByRole('tab', { name: 'Items' }).click();
     await page.getByRole('button', { name: 'Add item' }).waitFor();
   },
   'add-expense-items-typing': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await newExpense(page, '38.00');
     await page.getByRole('tab', { name: 'Items' }).click();
     await page.getByRole('button', { name: 'Add item' }).click();
-    const typeIn = async (name: string, price: string) => {
-      await page.getByRole('button', { name: 'Add item' }).click();
-      await page.getByLabel('Item name').fill(name);
-      if (price !== '') await page.getByRole('textbox', { name: 'Price' }).fill(price);
-    };
-    await typeIn('Bacalhau 2x', '12.40');
-    await typeIn('Vinho verde', '6.90');
+    await typeItem(page, 'Bacalhau 2x', '12.40');
+    await typeItem(page, 'Vinho verde', '6.90');
     for (const item of ['Bacalhau 2x', 'Vinho verde']) {
       await page.getByRole('button', { name: new RegExp(`^${item}, `) }).click();
     }
-    await typeIn('Sardinhas', '');
+    await typeItem(page, 'Sardinhas', '');
   },
   'add-expense-items-edit': async (page) => {
     await threeItems(page);
@@ -217,9 +217,7 @@ const REACH: Record<string, Reach> = {
       .click();
   },
   'add-expense-add-member': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await newExpense(page, '38.00');
     await page
       .getByRole('button', { name: /^Remove .* from the split$/ })
       .last()
@@ -227,17 +225,14 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Add a member' }).click();
   },
   'add-expense-category': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await newExpense(page);
     await page.getByRole('button', { name: 'More categories' }).click();
   },
   'settle-up': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Settle up' }).click();
+    await openSettleUp(page);
   },
   'settle-up-partial': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Settle up' }).click();
+    await openSettleUp(page);
     await page.getByLabel('Amount to pay').fill('10.00');
   },
   'settle-up-over': async (page) => {
@@ -251,9 +246,7 @@ const REACH: Record<string, Reach> = {
   },
   'settle-up-currency': async (page) => {
     await openSettleUp(page);
-    await page.getByRole('button', { name: /^Currency: / }).click();
-    await page.getByRole('combobox', { name: 'Search currencies' }).fill('USD');
-    await page.getByRole('option', { name: /USD,/ }).click();
+    await pickCurrency(page, 'USD');
     await page.getByLabel('Amount to pay').fill('20.00');
   },
   'settle-up-photo': async (page) => {
@@ -277,8 +270,7 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Amount to pay').fill('0.00');
   },
   'settle-up-pick': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Settle up' }).click();
+    await openSettleUp(page);
     await page.getByRole('button', { name: /^Choose a payment/ }).click();
   },
   member: async (page) => {
@@ -293,12 +285,10 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('searchbox', { name: 'Search expenses' }).focus();
   },
   'expenses-search-filtered': async (page) => {
-    await tab(page, 'Expenses');
-    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:me >1');
+    await search(page, 'paid:me >1');
   },
   'expenses-filter-category': async (page) => {
-    await tab(page, 'Expenses');
-    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+    await search(page, '');
     await expect(page.getByText(/^1 expense,/)).toBeVisible();
     await page.getByRole('button', { name: 'Category', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Category' });
@@ -337,8 +327,7 @@ const REACH: Record<string, Reach> = {
     await sheet.getByRole('button', { name: /^\w{3} 26 / }).click();
   },
   'expenses-filter-paid-by': async (page) => {
-    await tab(page, 'Expenses');
-    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+    await search(page, '');
     await expect(page.getByText(/^1 expense,/)).toBeVisible();
     await page.getByRole('button', { name: 'Paid by', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Paid by' });
@@ -346,25 +335,19 @@ const REACH: Record<string, Reach> = {
     await sheet.getByRole('checkbox', { name: /^Ben/ }).click();
   },
   'expenses-search-mistakes': async (page) => {
-    await tab(page, 'Expenses');
-    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:bob (taxi OR uber');
+    await search(page, 'paid:bob (taxi OR uber');
   },
   'expenses-no-results': async (page) => {
-    await tab(page, 'Expenses');
-    await page
-      .getByRole('searchbox', { name: 'Search expenses' })
-      .fill('in:food OR in:transport >200');
+    await search(page, 'in:food OR in:transport >200');
   },
   'expenses-search-suggest': async (page) => {
-    await tab(page, 'Expenses');
-    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('dinner over 30');
+    await search(page, 'dinner over 30');
   },
   activity: async (page) => {
     await tab(page, 'Activity');
   },
   'activity-undo': async (page) => {
-    await tab(page, 'Expenses');
-    await expenseRow(page, 'Groceries').click();
+    await openExpense(page, 'Groceries');
     await page.getByRole('link', { name: 'Edit expense' }).click();
     await page.getByLabel('Amount', { exact: true }).fill('52.00');
     await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
@@ -449,35 +432,26 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'New category' }).click();
   },
   'expense-detail': async (page) => {
-    await tab(page, 'Expenses');
-    await expenseRow(page, 'Groceries').click();
+    await openExpense(page, 'Groceries');
     await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
   },
   'edit-expense': async (page) => {
-    await tab(page, 'Expenses');
-    await expenseRow(page, 'Groceries').click();
-    await page.getByRole('link', { name: 'Edit expense' }).click();
-    await page.getByRole('button', { name: 'Save changes' }).waitFor();
+    await openEdit(page, 'Groceries');
   },
   'edit-expense-fix-errors': async (page) => {
-    await tab(page, 'Expenses');
-    await expenseRow(page, 'Groceries').click();
+    await openExpense(page, 'Groceries');
     await page.getByRole('link', { name: 'Edit expense' }).click();
     await page.getByLabel('Description').fill('');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByRole('heading', { name: 'Edit expense' }).click();
   },
   'expense-detail-delete': async (page) => {
-    await tab(page, 'Expenses');
-    await expenseRow(page, 'Groceries').click();
+    await openExpense(page, 'Groceries');
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
   },
   'add-expense-payer-invalid': async (page) => {
-    await tab(page, 'Balances');
-    await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await page.getByLabel('Amount', { exact: true }).fill('38.00');
-    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await newExpense(page, '38.00', 'Cocktails in Bairro Alto');
     await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
     // A typing slip the field cannot read (the board shows "30.0.0", which the field tidies).
     await page.getByLabel('Ana: amount paid').fill('30-0');
@@ -485,8 +459,7 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Ana: amount paid').blur();
   },
   'edit-expense-delete': async (page) => {
-    await tab(page, 'Expenses');
-    await expenseRow(page, 'Groceries').click();
+    await openExpense(page, 'Groceries');
     await page.getByRole('link', { name: 'Edit expense' }).click();
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
@@ -559,8 +532,7 @@ const REACH: Record<string, Reach> = {
 
 /** Edit expense of one expense, from the Expenses tab and its detail. */
 async function openEdit(page: Page, title: string): Promise<void> {
-  await tab(page, 'Expenses');
-  await expenseRow(page, title).click();
+  await openExpense(page, title);
   await page.getByRole('link', { name: 'Edit expense' }).click();
   await page.getByRole('button', { name: 'Save changes' }).waitFor();
 }
@@ -667,28 +639,23 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       await reach(page);
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
-      const sheets =
-        (await page.getByRole('dialog').count()) + (await page.getByRole('alertdialog').count());
-      if (sheets > 0) await page.keyboard.press('Escape');
+      if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
     });
   }
 
-  const empty: Device = await newDevice('D');
-  await empty.page.goto('/');
-  for (const screen of checked.filter((s) => NO_GROUP.has(s.id))) {
-    await test.step(screen.id, async () => {
-      await checkScreen(empty.page, screen);
-      await sideBySide(browser, empty.page, screen);
-    });
-  }
-
-  const fresh: Device = await newDevice('C');
-  await fresh.page.goto(link.url);
-  for (const screen of checked.filter((s) => FRESH_PHONE.has(s.id))) {
-    await test.step(screen.id, async () => {
-      await checkScreen(fresh.page, screen);
-      await sideBySide(browser, fresh.page, screen);
-    });
+  // A device with no group (the first visit), then one that opened the link but picked no name.
+  for (const [name, url, ids] of [
+    ['D', '/', NO_GROUP],
+    ['C', link.url, FRESH_PHONE],
+  ] as const) {
+    const device: Device = await newDevice(name);
+    await device.page.goto(url);
+    for (const screen of checked.filter((s) => ids.has(s.id))) {
+      await test.step(screen.id, async () => {
+        await checkScreen(device.page, screen);
+        await sideBySide(browser, device.page, screen);
+      });
+    }
   }
 });

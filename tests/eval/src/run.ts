@@ -13,6 +13,7 @@
 import { createAnthropicRuntime, parseScanConfig, type AnthropicScanConfig } from '@balance/api';
 import { evaluateModel, loadCases } from './evaluate';
 import { formatTable, type ModelSummary } from './score';
+import { anthropicEnv, option, runIfMain } from './cli';
 
 /** The keys passed on from the environment, as in claude-receipts.ts. */
 const PASSED_KEYS = [
@@ -22,11 +23,6 @@ const PASSED_KEYS = [
   'SCAN_TIMEOUT_SECONDS',
   'SCAN_RESPONSE_FORMAT',
 ] as const;
-
-function option(args: readonly string[], name: string): string | undefined {
-  const at = args.indexOf(name);
-  return at >= 0 ? args[at + 1] : undefined;
-}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -54,11 +50,7 @@ async function main(): Promise<void> {
   const summaries: ModelSummary[] = [];
   // No model given: the default model of the provider.
   for (const model of models.length === 0 ? [undefined] : models) {
-    const env: Record<string, string> = { SCAN_PROVIDER: 'anthropic' };
-    for (const key of PASSED_KEYS) {
-      const value = process.env[key]?.trim();
-      if (value !== undefined && value !== '') env[key] = value;
-    }
+    const env = anthropicEnv(PASSED_KEYS);
     if (model !== undefined) env.SCAN_ANTHROPIC_MODEL = model;
     const issues: string[] = [];
     const config = parseScanConfig((key) => env[key], issues);
@@ -85,7 +77,4 @@ async function main(): Promise<void> {
   console.log(`\n${formatTable(summaries)}\n`);
 }
 
-main().catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
+runIfMain(import.meta.url, main);

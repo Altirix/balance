@@ -4,7 +4,8 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # The shared setup steps of the workflows live in a composite action of their own.
+    directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
     groups:

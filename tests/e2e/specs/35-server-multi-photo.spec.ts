@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import type { Page, Request } from '@playwright/test';
-import { openTab, startFlat } from '../support/app.ts';
+import type { Request } from '@playwright/test';
+import { startFlat, openScan } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -35,16 +35,6 @@ const MODEL_ANSWER = JSON.stringify({
 
 // The fake scan of the harness is one switch for all phones, so these tests run one after the other.
 test.describe.configure({ mode: 'serial' });
-
-async function openScan(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
-}
 
 const isScanPost = (r: Request) =>
   r.method() === 'POST' && /\/v1\/groups\/[^/]+\/scan$/.test(r.url());

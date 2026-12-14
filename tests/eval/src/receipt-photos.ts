@@ -25,10 +25,9 @@
  * per photo is the preparation, the OCR runs and the parse). Set PLAYWRIGHT_BROWSERS_PATH to the
  * installed browsers.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import {
   PADDLE_READING,
@@ -55,14 +54,7 @@ import {
   scoreTotals,
   type ReceiptTruth,
 } from './receipt-truth';
-
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const EVAL_ROOT = join(ROOT, 'tests/eval');
-
-function option(args: readonly string[], name: string): string | undefined {
-  const at = args.indexOf(name);
-  return at >= 0 ? args[at + 1] : undefined;
-}
+import { EVAL_ROOT, ROOT, localPhotos, option, runIfMain } from './cli';
 
 /** CRC-32 of the PNG chunks. */
 const CRC_TABLE = (() => {
@@ -171,11 +163,6 @@ export async function decode(
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const dir = resolve(option(args, '--dir') ?? join(ROOT, 'tests/eval/local-receipts/costco-uk'));
-  const truthFile = resolve(
-    option(args, '--truth') ??
-      join(ROOT, 'packages/core/test/receipt/fixtures/uk-warehouse.truth.json'),
-  );
   const mode = option(args, '--mode') ?? 'soft';
   const readings = Math.max(
     1,
@@ -186,17 +173,9 @@ async function main(): Promise<void> {
   const width = option(args, '--width');
   const contrast = option(args, '--contrast') !== 'off';
   const crop = option(args, '--crop') !== 'off';
-  if (!existsSync(dir)) {
-    console.log(`skipped: no photo folder at ${dir} (local photos are not in the repository)`);
-    return;
-  }
-  const files = readdirSync(dir)
-    .filter((f) => ['.jpg', '.jpeg', '.png', '.webp'].includes(extname(f).toLowerCase()))
-    .sort();
-  if (files.length === 0) {
-    console.log(`skipped: no photos in ${dir}`);
-    return;
-  }
+  const photos = localPhotos(args);
+  if (photos === null) return;
+  const { dir, truthFile, files } = photos;
   const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
     'tests/e2e',
     '@playwright/test',
@@ -314,9 +293,4 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((error: unknown) => {
-    console.error(error);
-    process.exit(1);
-  });
-}
+runIfMain(import.meta.url, main);

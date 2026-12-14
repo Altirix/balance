@@ -5,7 +5,6 @@ import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT } from '../harness/paths.ts';
 import {
   addDays,
   addReceiptExtra,
-  escapeRegExp,
   leaveSheet,
   openMember,
   openTab,
@@ -15,6 +14,13 @@ import {
   pickSubcategory,
   shownLink,
   type GroupLink,
+  openAddExpense,
+  pickCurrency,
+  joinAs,
+  openCategories,
+  setBudget,
+  receiptLine,
+  saveExpense,
 } from '../support/app.ts';
 
 /**
@@ -145,15 +151,6 @@ interface Expense {
   shares?: Record<string, string>;
 }
 
-async function openAddExpense(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
-}
-
 /** Fills the Add expense form up to (not including) the save button. */
 async function fillExpense(page: Page, e: Expense): Promise<void> {
   await pickCurrency(page, e.currency ?? 'EUR');
@@ -174,69 +171,17 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   }
 }
 
-/** The form remembers the last currency, so every expense picks its own. */
-async function pickCurrency(page: Page, code: string): Promise<void> {
-  const button = page.getByRole('button', { name: /^Currency: / });
-  if ((await button.getAttribute('aria-label'))?.includes(code)) return;
-  await button.click();
-  await page.getByRole('combobox', { name: 'Search currencies' }).fill(code);
-  await page.getByRole('option', { name: new RegExp(`${code},`) }).click();
-}
-
 async function addExpense(phone: Phone, e: Expense): Promise<void> {
   await phone.setDay(e.day);
   await openAddExpense(phone.page);
   await fillExpense(phone.page, e);
-  await phone.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
-  await expect(phone.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
-  await expect(
-    phone.page.getByRole('link', { name: new RegExp(`^${escapeRegExp(e.title)}, `) }),
-  ).toBeVisible();
-}
-
-/** Joins a group on a second phone as `member` ("Who are you?"). */
-async function joinAs(page: Page, link: GroupLink, member: string): Promise<void> {
-  await page.goto(link.url);
-  await expect(page.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
-  await page
-    .getByRole('button', { name: new RegExp(`^${escapeRegExp(member)}, member since`) })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
+  await saveExpense(phone.page, e.title);
 }
 
 /** Closes the "works offline" hint, so it does not take room in the pictures. */
 async function dismissHint(page: Page): Promise<void> {
   const button = page.getByRole('button', { name: 'Dismiss' });
   if (await button.isVisible()) await button.click();
-}
-
-/** Opens More, then Categories. */
-async function openCategories(page: Page): Promise<void> {
-  await openTab(page, 'More');
-  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
-}
-
-/** Sets a monthly budget for the whole group, or for a category from its page. */
-async function setBudget(page: Page, scope: string, amount: string): Promise<void> {
-  await openCategories(page);
-  let sheet;
-  if (scope === 'Whole group') {
-    await page.getByRole('button', { name: /^Whole group/ }).click();
-    sheet = page.getByRole('dialog', { name: 'Group budget' });
-  } else {
-    await page.getByRole('link', { name: new RegExp(`^${escapeRegExp(scope)}`) }).click();
-    await page.getByRole('button', { name: /^Monthly budget/ }).click();
-    sheet = page.getByRole('dialog', { name: `${scope} budget` });
-  }
-  await sheet.getByLabel('Amount', { exact: true }).fill(amount);
-  await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(page.getByText(`The budget for ${scope} was saved.`)).toBeVisible();
-}
-
-/** A receipt line: "Pizza, €12.00, Ana". */
-function line(page: Page, name: string) {
-  return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
 }
 
 test('README screenshots', async ({ browser }) => {
@@ -387,7 +332,7 @@ test('README screenshots', async ({ browser }) => {
       .getByRole('group', { name: 'Choosing items for' })
       .getByRole('button', { name: member === 'Marta' ? 'You' : member, exact: true })
       .click();
-    for (const name of picked) await line(page, name).click();
+    for (const name of picked) await receiptLine(page, name).click();
   }
   await addReceiptExtra(page, 'Tip', '6.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
@@ -398,7 +343,7 @@ test('README screenshots', async ({ browser }) => {
 
   // Ines on her own phone: she saves her payment details, so the others can pay her.
   const ines = await newPhone(browser, appUrl, day(4));
-  await joinAs(ines.page, link, 'Ines');
+  await joinAs(ines, link, 'Ines');
   await dismissHint(ines.page);
   await openTab(ines.page, 'More');
   await ines.page.getByRole('link', { name: 'Members' }).click();

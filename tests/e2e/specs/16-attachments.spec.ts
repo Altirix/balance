@@ -8,6 +8,7 @@ import {
   startFlat,
   syncByReload,
   goOffline,
+  startExpense,
 } from '../support/app.ts';
 import { becomeOfflineReady } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
@@ -32,17 +33,6 @@ async function addPhotoInput(page: Page, file: Buffer, name = 'receipt.jpg'): Pr
   await page
     .getByTestId('photo-file-input')
     .setInputFiles({ name, mimeType: 'image/jpeg', buffer: file });
-}
-
-/** Fills the Add expense form (the Expenses tab is open) up to, not including, Save. */
-async function startExpense(page: Page, title: string, amount: string): Promise<void> {
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
-  await page.getByLabel('Amount', { exact: true }).fill(amount);
-  await page.getByLabel('Description').fill(title);
 }
 
 async function openExpense(page: Page, title: string): Promise<void> {

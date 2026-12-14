@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { openTab, startFlat } from '../support/app.ts';
+import { startFlat, openScan } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -79,16 +79,6 @@ async function drawPhoto(page: Page, photo: Photo): Promise<Buffer> {
     return canvas.toDataURL('image/png');
   }, rows);
   return Buffer.from(dataUrl.split(',')[1] ?? '', 'base64');
-}
-
-async function openScan(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
 }
 
 const file = (n: number, buffer: Buffer) => ({

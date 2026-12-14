@@ -1,22 +1,8 @@
 import { request as httpRequest, createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize, resolve, sep } from 'node:path';
-
-const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  // ONNX Runtime of the PaddleOCR reader: a module script must have a JavaScript type.
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.gz': 'application/gzip',
-  '.txt': 'text/plain; charset=utf-8',
-};
+import { readFile } from 'node:fs/promises';
+import { extname, join, resolve } from 'node:path';
+import { fileFor, MIME } from '@balance/tools-ci/static-server';
 
 export interface StaticServerOptions {
   /** Directory with the built web app. */
@@ -27,23 +13,6 @@ export interface StaticServerOptions {
   removeHeaders: string[];
   /** Port of the API. Paths under /v1 go there, so the browser sees one origin. */
   apiPort: number;
-}
-
-async function fileFor(root: string, pathname: string): Promise<string | null> {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return null;
-  }
-  const candidate = resolve(join(root, normalize(decoded)));
-  if (candidate !== root && !candidate.startsWith(root + sep)) return null;
-  try {
-    const info = await stat(candidate);
-    return info.isFile() ? candidate : null;
-  } catch {
-    return null;
-  }
 }
 
 /**

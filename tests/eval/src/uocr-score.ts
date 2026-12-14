@@ -20,7 +20,6 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   mergeReceiptPages,
   readReceiptLayout,
@@ -28,7 +27,6 @@ import {
   type OcrPage,
   type ReceiptLayoutPage,
 } from '@balance/core';
-import { ROOT } from './receipt-photos';
 import {
   alignToTruth,
   formatChecks,
@@ -37,16 +35,12 @@ import {
   type ReceiptTruth,
 } from './receipt-truth';
 import { moneyFixes, rawQuality } from './bakeoff-score';
+import { DEFAULT_TRUTH, option, runIfMain } from './cli';
 
 /** The model's boxes are in 0 to 999 of the picture: read as a picture of this size. */
 const SIDE = 1000;
 
 const BLOCK = /^<BLOCK>([a-z_]*)(?:<LEVEL\d+>)?\[(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\]<FORK>(.*)$/;
-
-function option(args: readonly string[], name: string): string | undefined {
-  const at = args.indexOf(name);
-  return at >= 0 ? args[at + 1] : undefined;
-}
 
 /** Text of a block: HTML tags, entities and markdown marks off, table cells joined by spaces. */
 function plain(text: string): string {
@@ -123,10 +117,7 @@ function main(): void {
     console.log('usage: uocr-score <answer folder> [--truth file] [--mode boxes|text] [--merged]');
     return;
   }
-  const truthFile = resolve(
-    option(args, '--truth') ??
-      join(ROOT, 'packages/core/test/receipt/fixtures/uk-warehouse.truth.json'),
-  );
+  const truthFile = resolve(option(args, '--truth') ?? DEFAULT_TRUTH);
   const mode = option(args, '--mode') ?? 'boxes';
   const asOne = args.includes('--merged');
   const verbose = args.includes('--verbose');
@@ -219,6 +210,4 @@ function main(): void {
   }
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
-}
+runIfMain(import.meta.url, main);

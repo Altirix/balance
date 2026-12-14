@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { openTab, startFlat } from '../support/app.ts';
+import { startFlat, openScan } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -82,16 +82,6 @@ async function drawReceipt(page: Page): Promise<Buffer> {
     { items: RECEIPT_ITEMS, subtotal: SUBTOTAL, tax: TAX, total: TOTAL },
   );
   return Buffer.from(dataUrl.split(',')[1] ?? '', 'base64');
-}
-
-async function openScan(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
 }
 
 /** Scans the drawn receipt on the device and checks the review screen. Returns the seconds. */

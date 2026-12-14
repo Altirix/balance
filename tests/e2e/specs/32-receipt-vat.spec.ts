@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import {
-  escapeRegExp,
   expectBalances,
   expenseRow,
   openTab,
   pill,
   showBalances,
   startFlat,
+  receiptLine,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -47,11 +47,6 @@ const MODEL_ANSWER = JSON.stringify({
 
 // The fake scan of the harness is one switch for all phones, so this file runs one test at a time.
 test.describe.configure({ mode: 'serial' });
-
-/** One receipt line on the assign screen. Its name is "Shampoo, £6.00, Ben, ...". */
-function line(page: Page, name: string) {
-  return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
-}
 
 /** Chooses the member whose items the next taps set. */
 async function choose(page: Page, member: string): Promise<void> {
@@ -127,22 +122,22 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 
   // Assign: what the taker pays, VAT in small text, the coupon, and no tax on a Z line.
-  await expect(line(page, 'Batteries')).toHaveAccessibleName(
+  await expect(receiptLine(page, 'Batteries')).toHaveAccessibleName(
     'Batteries, £9.60, no one yet, incl. £1.60 tax (A)',
   );
-  await expect(line(page, 'Shampoo')).toHaveAccessibleName(
+  await expect(receiptLine(page, 'Shampoo')).toHaveAccessibleName(
     'Shampoo, £6.00, no one yet, £6.00, coupon -£1.00, incl. £1.00 tax (A)',
   );
-  await expect(line(page, 'Chicken')).toHaveAccessibleName(
+  await expect(receiptLine(page, 'Chicken')).toHaveAccessibleName(
     'Chicken, £10.00, no one yet, no tax (Z)',
   );
 
   // Ana takes only zero rated lines. Ben takes the two A lines.
-  await line(page, 'Chicken').click();
-  await line(page, 'Bread').click();
+  await receiptLine(page, 'Chicken').click();
+  await receiptLine(page, 'Bread').click();
   await choose(page, 'Ben');
-  await line(page, 'Batteries').click();
-  await line(page, 'Shampoo').click();
+  await receiptLine(page, 'Batteries').click();
+  await receiptLine(page, 'Shampoo').click();
   await expect(page.getByText('All items are assigned. This receipt counts.')).toBeVisible();
 
   const region = page.getByRole('region', { name: 'Each member total' });
