@@ -19,6 +19,7 @@ import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last
 import { rateBlocks } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
 import { dateInZone } from '../../group/events';
+import { memberTones } from '../../group/local';
 import { formatShortDate } from '../../group/format';
 import { addExpense, updateExpense } from '../../features/expenses/actions';
 import {
@@ -180,6 +181,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     [draft, currency, groupMemberIds],
   );
   const today = dateInZone(ctx.timeZone);
+  const tones = useMemo(() => memberTones(state), [state]);
   // What linked refunds gave back (D39): an edit must still cover it (I29).
   const refundedSoFar = expense ? (refundStatus(state, expense.id)?.refunded ?? 0) : 0;
   // A saved rate stays while the date and the currency stay the same.
@@ -425,20 +427,23 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           onChange={(title) => patch({ title })}
         />
 
-        <DateField value={draft.date} error={errors.date} onChange={changeDate} />
-
-        <PaidByField
-          value={{ payerId: draft.payerId, payers: draft.payers }}
-          evaluation={payersEvaluation}
-          total={evaluation.total}
-          currency={currency}
-          groupMemberIds={groupMemberIds}
-          members={payerOptions}
-          addable={payers}
-          pickerId={FIELD_IDS.payer}
-          error={errors.payer}
-          onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
-        />
+        {/* Paid by and Date side by side (board AddExpense). */}
+        <div className="paid-date">
+          <PaidByField
+            tones={tones}
+            value={{ payerId: draft.payerId, payers: draft.payers }}
+            evaluation={payersEvaluation}
+            total={evaluation.total}
+            currency={currency}
+            groupMemberIds={groupMemberIds}
+            members={payerOptions}
+            addable={payers}
+            pickerId={FIELD_IDS.payer}
+            error={errors.payer}
+            onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
+          />
+          <DateField value={draft.date} error={errors.date} onChange={changeDate} today={today} />
+        </div>
 
         {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
             changed here. New refunds start from Refund on a saved expense. */}

@@ -5,6 +5,7 @@ import type { ExpenseEvaluation } from '../../features/expenses/expense-draft';
 import { initialOf, memberName } from '../../features/expenses/members';
 import type { SplitMethod } from '@balance/schema';
 import { t } from '../../i18n';
+import { formatShortDate } from '../../group/format';
 import { Avatar, Notice } from './fields';
 import { FIELD_IDS, footerSummary, type ExpenseErrors } from './expense-form-model';
 
@@ -13,6 +14,15 @@ import { FIELD_IDS, footerSummary, type ExpenseErrors } from './expense-form-mod
  */
 
 const f = t.expenses.form;
+
+/** Opens the system date picker where the browser can (a tap anywhere on the field). */
+function openPicker(input: HTMLInputElement): void {
+  try {
+    input.showPicker();
+  } catch {
+    // Not allowed here (no user gesture, or an old browser): the field still takes typing.
+  }
+}
 
 /** First and last date the date field accepts (same range as the schema). */
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -51,24 +61,34 @@ export function TitleField({ value, error, onChange }: TextFieldProps) {
   );
 }
 
-export function DateField({ value, error, onChange }: TextFieldProps) {
+/**
+ * The date as "6 Dec" in mono (board AddExpense). The native date input lies over the text,
+ * transparent, so the system picker, the keyboard and screen readers all work on the real field.
+ */
+export function DateField({ value, error, onChange, today }: TextFieldProps & { today: string }) {
   const id = FIELD_IDS.date;
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
         {f.date}
       </label>
-      <input
-        id={id}
-        className="input"
-        type="date"
-        min={MIN_DATE}
-        max={MAX_DATE}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
+      <div className="date-field" data-invalid={error ? true : undefined}>
+        <span className="date-field__text" aria-hidden="true">
+          {value === '' ? '' : formatShortDate(value, today)}
+        </span>
+        <input
+          id={id}
+          className="date-field__input"
+          type="date"
+          min={MIN_DATE}
+          max={MAX_DATE}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onClick={(e) => openPicker(e.currentTarget)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+        />
+      </div>
       {error ? (
         <p id={`${id}-error`} className="field__error">
           {error}
