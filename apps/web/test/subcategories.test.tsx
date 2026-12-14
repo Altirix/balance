@@ -16,6 +16,7 @@ import {
 } from '../src/features/expenses/query';
 import { listExpenseRows } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
+import { categoryRow, chosenCategory } from './category-row-support';
 import { dateInZone } from '../src/group/events';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
@@ -42,10 +43,10 @@ function renderAt(path: string) {
   return router;
 }
 
-/** The chip of the category chosen now, by its text ("Utilities › Water"). */
-const chosen = (name: string) => screen.getByRole('radio', { name, checked: true });
-/** "More…" on the chip row: opens the sheet with every category. */
-const more = () => screen.getByRole('button', { name: pk.moreLabel });
+/** The Category row, once it shows `name` ("Utilities › Water"). */
+const chosen = chosenCategory;
+/** The Category row: opens the sheet with every category. */
+const more = categoryRow;
 /** "More…", once the chip of `shown` is the chosen one. */
 function openFrom(shown: string): HTMLElement {
   expect(chosen(shown)).toBeInTheDocument();

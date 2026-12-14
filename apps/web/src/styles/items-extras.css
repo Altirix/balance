@@ -1,6 +1,6 @@
 /* Tax, tip, service charge and discount under the items of Assign items (boards ScanManualTax,
    ScanManualExtras, ScanManualCharges): grey rows that open in place, and the menu of
-   "+ Tax, tip or charge" above its button. */
+   "Add tax, tip or charge" above its button. */
 .items-extra {
   display: flex;
   align-items: center;

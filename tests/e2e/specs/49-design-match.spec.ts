@@ -16,6 +16,7 @@ import {
   openTab,
   startFlat,
   pickCurrency,
+  categorySheetOpener,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -204,7 +205,7 @@ const REACH: Record<string, Reach> = {
   },
   'add-expense-items-extras': async (page) => {
     await threeItems(page);
-    await page.getByRole('button', { name: '+ Tax, tip or charge' }).click();
+    await page.getByRole('button', { name: 'Add tax, tip or charge' }).click();
   },
   'add-expense-items-charges': async (page) => {
     await threeItems(page, false);
@@ -226,7 +227,7 @@ const REACH: Record<string, Reach> = {
   },
   'add-expense-category': async (page) => {
     await newExpense(page);
-    await page.getByRole('button', { name: 'More categories' }).click();
+    await categorySheetOpener(page).click();
   },
   'settle-up': async (page) => {
     await openSettleUp(page);
@@ -516,7 +517,7 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Amount', { exact: true }).fill('20.00');
     await page.getByLabel('Description').fill('Taxi');
     await pickFormDate(page, daysAgo(5));
-    await page.getByLabel('Paid by').selectOption({ label: 'Dan' });
+    await page.getByLabel('Paid by', { exact: true }).selectOption({ label: 'Dan' });
     await page.getByRole('button', { name: 'Save expense' }).click();
     await expenseRow(page, 'Taxi').waitFor();
     await tab(page, 'More');

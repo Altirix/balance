@@ -91,7 +91,7 @@ describe('add expense with several payers', () => {
     expect(status()).toBeNull();
     expect(screen.queryAllByLabelText(/amount paid$/)).toHaveLength(0);
     expect(screen.queryByRole('button', { name: /^Remove .* as payer$/ })).toBeNull();
-    expect(screen.getByRole('radiogroup')).toHaveAccessibleName(en.common.category);
+    expect(screen.queryByRole('radiogroup')).toBeNull();
     expect(offeredChips()).toEqual(['Ben', 'Chloe', 'Dan']);
   });
 
@@ -124,7 +124,7 @@ describe('add expense with several payers', () => {
     // The two payers share the total equally; there is no choice of how they paid.
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('30.00');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('30.00');
-    expect(screen.getByRole('radiogroup')).toHaveAccessibleName(en.common.category);
+    expect(screen.queryByRole('radiogroup')).toBeNull();
     expect(status()).toHaveTextContent(/^£60\.00 of £60\.00$/);
     expect(screen.getByRole('button', { name: p.remove('Ana') })).toBeVisible();
     expect(screen.getByRole('button', { name: p.remove('Ben') })).toBeVisible();

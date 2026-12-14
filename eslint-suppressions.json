@@ -109,11 +109,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/expenses/SplitEditor.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/export/Export.tsx": {
     "max-lines-per-function": {
       "count": 1

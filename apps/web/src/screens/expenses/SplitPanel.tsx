@@ -1,13 +1,6 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { SplitMethod } from '@balance/schema';
-import { CloseIcon, PlusIcon } from '../../components/icons';
+import { CloseIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import type { MemberOption } from '../../features/expenses/members';
@@ -25,7 +18,7 @@ import { AddChips } from './AddChips';
 import { FIELD_IDS } from './expense-form-model';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
 import { Notice } from './fields';
-import '../../styles/split-card.css';
+import { AddRow, Card, Tabs } from '../../components/Card';
 
 interface SplitPanelProps {
   split: SplitDraft;
@@ -87,18 +80,12 @@ export function SplitPanel(props: SplitPanelProps) {
 
   return (
     <>
-      <section className="split-card" aria-labelledby="split-card-title">
-        <div className="split-card__head">
-          <h2 id="split-card-title" className="split-card__title">
-            {t.common.split}
-            {isItem ? null : (
-              <>
-                {' '}
-                <span className="split-card__count">· {c.people(rows.length)}</span>
-              </>
-            )}
-          </h2>
-          {isItem || props.presetMenu === undefined ? null : (
+      <Card
+        id="split-card-title"
+        title={t.common.split}
+        count={isItem ? undefined : c.people(rows.length)}
+        action={
+          isItem || props.presetMenu === undefined ? undefined : (
             <button
               type="button"
               className="split-card__preset"
@@ -109,8 +96,9 @@ export function SplitPanel(props: SplitPanelProps) {
             >
               {t.common.preset} <span aria-hidden="true">▾</span>
             </button>
-          )}
-        </div>
+          )
+        }
+      >
         {menu ? (
           <PresetDropdown pillRef={pillRef} onClose={() => setMenu(false)}>
             {props.presetMenu?.(() => setMenu(false))}
@@ -176,7 +164,7 @@ export function SplitPanel(props: SplitPanelProps) {
           tones={props.tones}
           onAdd={add}
         />
-      </section>
+      </Card>
       {absentOnes.map((m) => (
         <Notice key={m.id} tone="error" role="status">
           {absentNotice(m.name, props.absent.get(m.id) ?? null)}
@@ -244,49 +232,24 @@ function PresetDropdown(props: {
 /** The split card's tabs: the editor's methods, then Items (G108, board AddExpenseItemsNew). */
 const PANEL_METHODS: readonly SplitMethod[] = [...EDITOR_METHODS, 'item'];
 
-/** Equal / Shares / Exact / Items, a full-width segmented row; arrow keys move and choose. */
+/** Equal / Shares / Exact / Items; arrow keys move and choose. */
 function MethodTabs(props: {
   methods: readonly SplitMethod[];
   method: SplitMethod;
   onChoose: (method: SplitMethod) => void;
 }) {
-  const tabRefs = useRef<Partial<Record<SplitMethod, HTMLButtonElement | null>>>({});
-  const onTabKey = (event: KeyboardEvent, index: number) => {
-    const last = props.methods.length - 1;
-    const targets: Record<string, number> = {
-      ArrowRight: index === last ? 0 : index + 1,
-      ArrowLeft: index === 0 ? last : index - 1,
-      Home: 0,
-      End: last,
-    };
-    const target = targets[event.key];
-    const method = target === undefined ? undefined : props.methods[target];
-    if (method === undefined) return;
-    event.preventDefault();
-    props.onChoose(method);
-    tabRefs.current[method]?.focus();
-  };
+  const { methods, method } = props;
   return (
-    <div role="tablist" aria-label={t.common.splitMethod} className="split-card__methods">
-      {props.methods.map((method, index) => (
-        <button
-          key={method}
-          id={tabIdOf(props.methods, method, props.method)}
-          ref={(el) => {
-            tabRefs.current[method] = el;
-          }}
-          type="button"
-          role="tab"
-          aria-selected={props.method === method}
-          aria-controls="split-card-rows"
-          tabIndex={tabIdOf(props.methods, method, props.method) === FIELD_IDS.split ? 0 : -1}
-          onClick={() => props.onChoose(method)}
-          onKeyDown={(e) => onTabKey(e, index)}
-        >
-          {method === 'item' ? t.sheets.items.tab : t.expenses.methods[method]}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      label={t.common.splitMethod}
+      options={methods}
+      value={method}
+      name={(m) => (m === 'item' ? t.sheets.items.tab : t.expenses.methods[m])}
+      tabId={(m) => tabIdOf(methods, m, method)}
+      focusable={methods.includes(method) ? method : methods[0]}
+      controls="split-card-rows"
+      onChange={props.onChoose}
+    />
   );
 }
 
@@ -306,12 +269,7 @@ function AddMembers(props: {
   const [open, setOpen] = useState(false);
   if (props.addable.length === 0) return null;
   if (!open) {
-    return (
-      <button type="button" className="split-card__add" onClick={() => setOpen(true)}>
-        <PlusIcon className="icon" />
-        {t.common.addAMember}
-      </button>
-    );
+    return <AddRow label={t.common.addAMember} onClick={() => setOpen(true)} />;
   }
   return (
     <AddChips

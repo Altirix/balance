@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ChevronRightIcon, PlusIcon } from '../../components/icons';
+import { AddRow } from '../../components/Card';
+import { ChevronRightIcon } from '../../components/icons';
 import { formatAmount } from '../../features/expenses/format';
 import { hasExtras, itemCounts, unassignedCount } from '../../features/expenses/items-card';
 import type { MemberOption } from '../../features/expenses/members';
@@ -31,10 +32,7 @@ export default function ItemsCard(props: ItemsCardProps) {
     return (
       <div className="items-card">
         <p className="items-card__empty">{c.empty}</p>
-        <button type="button" className="items-card__action" onClick={props.onOpen}>
-          <PlusIcon className="icon" />
-          {c.add}
-        </button>
+        <AddRow label={c.add} onClick={props.onOpen} />
         {props.scan}
       </div>
     );

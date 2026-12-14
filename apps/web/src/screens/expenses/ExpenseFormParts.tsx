@@ -1,11 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
-import { Field } from '../../components/Field';
 import { refundStatus, type ExpenseRecord, type ProjectionState } from '@balance/core';
-import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { formatAmount } from '../../features/expenses/format';
-import { FIELD_IDS, type ExpenseErrors } from './expense-form-model';
+import type { ExpenseErrors } from './expense-form-model';
 import type { SplitFooter } from './split-card-model';
 
 /*
@@ -13,85 +10,6 @@ import type { SplitFooter } from './split-card-model';
  */
 
 const f = t.expenses.form;
-
-const FormDateSheet = lazy(() => import('./FormDateSheet'));
-
-interface TextFieldProps {
-  value: string;
-  error: string | null;
-  onChange: (value: string) => void;
-}
-
-export function TitleField({ value, error, onChange }: TextFieldProps) {
-  const id = FIELD_IDS.title;
-  return (
-    <Field id={id} label={t.common.description} error={error}>
-      {(aria) => (
-        <input
-          id={id}
-          className="input"
-          value={value}
-          maxLength={MAX_TITLE_LENGTH}
-          autoComplete="off"
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={f.descriptionHint}
-          {...aria}
-        />
-      )}
-    </Field>
-  );
-}
-
-/**
- * The date as "6 Dec" in mono (board AddExpense). A tap opens the Date sheet (board
- * AddExpenseDate) instead of the system picker, so later days are greyed and the last date used
- * is one tap away.
- */
-export function DateField({
-  value,
-  error,
-  onChange,
-  today,
-  state,
-}: TextFieldProps & { today: string; state: ProjectionState }) {
-  const id = FIELD_IDS.date;
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {t.common.date}
-      </label>
-      <button
-        id={id}
-        type="button"
-        className="date-field"
-        data-invalid={error ? true : undefined}
-        aria-haspopup="dialog"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        onClick={() => setOpen(true)}
-      >
-        {value === '' ? '' : formatShortDate(value, today)}
-      </button>
-      {error ? (
-        <p id={`${id}-error`} className="field__error">
-          {error}
-        </p>
-      ) : null}
-      {open ? (
-        <Suspense fallback={null}>
-          <FormDateSheet
-            value={value}
-            today={today}
-            state={state}
-            onUse={onChange}
-            onClose={() => setOpen(false)}
-          />
-        </Suspense>
-      ) : null}
-    </div>
-  );
-}
 
 interface SaveFooterProps {
   attempted: boolean;

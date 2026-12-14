@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
+import { categoryRow, chosenCategory } from './category-row-support';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
@@ -24,10 +25,10 @@ function renderAt(path: string) {
   return router;
 }
 
-/** The chip of the category chosen now, by its text ("Utilities › Water"). */
-const chosen = (name: string) => screen.getByRole('radio', { name, checked: true });
-/** "More…" on the chip row: opens the sheet with every category. */
-const more = () => screen.getByRole('button', { name: pk.moreLabel });
+/** The Category row, once it shows `name` ("Utilities › Water"). */
+const chosen = chosenCategory;
+/** The Category row: opens the sheet with every category. */
+const more = categoryRow;
 /** "More…", once the chip of `shown` is the chosen one. */
 function openFrom(shown: string): HTMLElement {
   expect(chosen(shown)).toBeInTheDocument();
@@ -66,8 +67,8 @@ describe('category suggestion in the expense form', () => {
     await userEvent.type(description(), 'Thames Water');
     expect(chosen('Utilities › Water')).toBeInTheDocument();
     expect(mark()).toBeVisible();
-    // The mark sits by the field's label and is the field's description for a screen reader.
-    expect(mark()?.closest('.field__label')).not.toBeNull();
+    // The mark sits in the Category row and is the row's description for a screen reader.
+    expect(mark()?.closest('button')).toBe(chosen('Utilities › Water'));
     expect(chosen('Utilities › Water')).toHaveAccessibleDescription(en.common.suggested);
     // The sheet ticks the suggested sub-category under its parent.
     await userEvent.click(openFrom('Utilities › Water'));

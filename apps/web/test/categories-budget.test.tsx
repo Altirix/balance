@@ -15,6 +15,7 @@ import {
 } from '../src/features/categories';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
+import { findCategoryRow } from './category-row-support';
 import { LogBuilder } from './activity-seed';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
@@ -122,9 +123,7 @@ describe('categories screen', () => {
     expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 
     await router.navigate('/group/add');
-    await userEvent.click(
-      await screen.findByRole('button', { name: en.categories.picker.moreLabel }),
-    );
+    await userEvent.click(await findCategoryRow());
     expect(await screen.findByRole('option', { name: 'Animals' })).toBeInTheDocument();
 
     // Delete, asked once (gap 103): it moves to Deleted, and Restore brings it back.
@@ -140,9 +139,7 @@ describe('categories screen', () => {
     expect(within(deleted).getByText(/^deleted/)).toBeInTheDocument();
 
     await router.navigate('/group/add');
-    await userEvent.click(
-      await screen.findByRole('button', { name: en.categories.picker.moreLabel }),
-    );
+    await userEvent.click(await findCategoryRow());
     await screen.findByRole('option', { name: 'Food' });
     expect(screen.queryByRole('option', { name: 'Animals' })).not.toBeInTheDocument();
 

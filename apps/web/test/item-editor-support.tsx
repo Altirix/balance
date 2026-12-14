@@ -36,13 +36,13 @@ export async function chooseFor(name: string, user = userEvent.setup()) {
   await user.click(screen.getByRole('button', { name: name === 'Ana' ? items.you : name }));
 }
 
-/** "+ Tax, tip or charge", one of its menu, and its amount (boards ScanManualExtras, ScanManualCharges). */
+/** "Add tax, tip or charge", one of its menu, and its amount (boards ScanManualExtras, ScanManualCharges). */
 export async function addExtra(
   kind: keyof typeof items.extras,
   amount: string,
   user = userEvent.setup(),
 ) {
-  await user.click(screen.getByRole('button', { name: `+ ${items.addExtra}` }));
+  await user.click(screen.getByRole('button', { name: items.addExtra }));
   await user.click(screen.getByRole('button', { name: items.extras[kind] }));
   if (amount !== '')
     await user.type(screen.getByLabelText(items.amount(items.extras[kind])), amount);

@@ -112,7 +112,7 @@ export const sheets = {
     editPrice: (name: string) => `Change the price of ${name}`,
     remove: (name: string) => (name === '' ? 'Remove this item' : `Remove ${name}`),
     // Tax, tip, service charge and discount (boards ScanManualTax, ScanManualExtras, ScanManualCharges)
-    addExtra: 'Tax, tip or charge',
+    addExtra: 'Add tax, tip or charge',
     extrasMenu: 'Add to the receipt',
     extras: {
       tax: 'Tax',
