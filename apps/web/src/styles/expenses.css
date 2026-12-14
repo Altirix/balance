@@ -1082,6 +1082,17 @@ a.expense-row:hover {
   text-transform: uppercase;
 }
 
+/* Photos on the detail use the same small caps label as SHARES (board ExpenseDetail). */
+.expense-detail .photos > h2 {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .detail-shares {
   margin-bottom: var(--space-5);
   padding: 0 16px;
