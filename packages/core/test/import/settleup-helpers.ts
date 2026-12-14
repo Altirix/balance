@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  balancesByCurrency,
   computeBalances,
   parseSettleUpCsv,
   planSettleUpImport,
@@ -13,6 +12,7 @@ import {
 } from '../../src/index';
 import {
   AUTHOR_ID,
+  balancesByCurrency,
   CLIENT_TS,
   DEVICE_ID,
   FILE_SHA,
