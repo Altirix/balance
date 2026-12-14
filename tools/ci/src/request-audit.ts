@@ -20,7 +20,8 @@ export interface Violation {
   resourceType: string;
 }
 
-interface AuditOptions {
+export interface RuntimeAuditOptions {
+  /** Base URL of the app, such as http://127.0.0.1:4173 */
   baseUrl: string;
   /** Page paths to open, such as ["/", "/g"]. */
   paths: string[];
