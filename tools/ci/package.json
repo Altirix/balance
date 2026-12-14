@@ -10,7 +10,6 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "audit:requests": "tsx src/request-audit.ts",
-    "precache-size": "tsx src/precache-size.ts",
     "icons": "tsx src/make-icons.ts",
     "diff-coverage": "tsx src/diff-coverage.ts",
     "changed-mutants": "tsx src/changed-mutants.ts",
