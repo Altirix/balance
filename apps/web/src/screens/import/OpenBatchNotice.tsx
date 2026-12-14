@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
-import { formatWhen } from '../../features/activity/when';
+import { formatWhen } from '../../features/activity/time';
 import { memberName } from '../../features/expenses/members';
 import { closeOpenBatch, loadForeignOpenBatches, type OpenBatch } from '../../features/import';
 import { t } from '../../i18n';

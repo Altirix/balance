@@ -8,7 +8,7 @@ import { prepareRollback, type PreparedRollback } from '../features/activity/rol
 import { loadState } from '../group/local';
 import { useGroupSession } from '../group/session';
 import { t } from '../i18n';
-import { RollbackDialog } from '../screens/activity/RollbackDialog';
+import { RollbackDialog } from '../screens/activity/UndoDialog';
 import { NewLinkForm } from '../screens/security/NewLinkForm';
 import '../styles/conflict-notice.css';
 import {
@@ -425,8 +425,7 @@ export function SyncNotices() {
       {restoring !== null && groupId !== undefined && memberId !== undefined ? (
         <RollbackDialog
           prepared={restoring.prepared}
-          groupId={groupId}
-          memberId={memberId}
+          who={{ groupId, memberId }}
           confirmLabel={t.activity.undo.confirmOther}
           onDone={() => {
             void dismissConflicts(db, [restoring.conflictId]);

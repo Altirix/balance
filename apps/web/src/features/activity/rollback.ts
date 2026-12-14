@@ -12,16 +12,14 @@ import {
   type RollbackTarget,
 } from '@balance/core';
 import { ClientEvent, newId } from '@balance/schema';
-import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { dateInZone } from '../../group/events';
-import { buildEnvelope } from '../../group/envelope';
-import { loadState } from '../../group/local';
+import { buildEnvelope, type EventAuthor } from '../../group/envelope';
+import { queueEvent, type Who } from '../../group/queue';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { formatAmount } from '../expenses/format';
 import { memberName } from '../expenses/members';
-import { saveEvent } from '../expenses/save';
 import { formatSigned } from '../currency/format';
 import {
   STATUS_FLAGS,
@@ -263,8 +261,6 @@ export function prepareRestoreOther(
   return target === null ? null : prepareRollback(state, target, timeZone, null);
 }
 
-class RollbackSaveError extends Error {}
-
 /** The parts of an undo event that the envelope does not give. */
 interface UndoBody {
   id: string;
@@ -275,37 +271,24 @@ interface UndoBody {
   payload: unknown;
 }
 
-/**
- * Wraps an undo event in an envelope with the shared builder and puts it in the outbox. Works
- * offline: it only writes to this device. The event applies on the current state first.
- */
-async function sendUndo(
-  who: { groupId: string; memberId: string },
-  body: UndoBody,
-  db: BalanceDb,
-): Promise<ClientEvent> {
-  const [state, deviceId] = await Promise.all([loadState(who.groupId, db), getDeviceId(db)]);
-  const envelope = buildEnvelope(
-    { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-    body.entity_id,
-    body.base_version,
+/** An undo event by `author`, or by a stand-in member for a preview. */
+function undoEvent(author: EventAuthor, body: UndoBody): ClientEvent {
+  const envelope = buildEnvelope(author, body.entity_id, body.base_version);
+  return ClientEvent.parse({ ...envelope, ...body });
+}
+
+/** Puts an undo in the outbox. Works offline; the event must fit the current state first. */
+function sendUndo(who: Who, body: UndoBody, db: BalanceDb): Promise<ClientEvent> {
+  return queueEvent(
+    who,
+    (deviceId) => undoEvent({ groupId: who.groupId, deviceId, authorMemberId: who.memberId }, body),
+    db,
   );
-  const event = ClientEvent.parse({
-    ...envelope,
-    id: body.id,
-    type: body.type,
-    entity_type: body.entity_type,
-    payload: body.payload,
-  });
-  if (applyPending(state, [event]).failed.length > 0) {
-    throw new RollbackSaveError('The undo does not fit the group state');
-  }
-  return saveEvent(event, db);
 }
 
 /** Puts the planned `entity.rolled_back` in the outbox. */
 export function submitRollback(
-  who: { groupId: string; memberId: string },
+  who: Who,
   prepared: PreparedRollback,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
@@ -350,17 +333,10 @@ export function prepareBatchRollback(
   const batch = state.batches[batchId];
   if (batch === undefined || batch.rolledBack || state.groupId === null) return null;
   const eventId = newId();
-  const probe = ClientEvent.parse({
-    ...batchUndoBody(eventId, batchId, batch.version),
-    group_id: state.groupId,
-    author_kind: 'member',
-    author_member_id: newId(),
-    device_id: 'preview-device',
-    batch_id: null,
-    client_ts: new Date().toISOString(),
-    schema_version: 1,
-  });
-  const view = applyPending(state, [probe]);
+  const author = { groupId: state.groupId, deviceId: 'preview-device', authorMemberId: newId() };
+  const view = applyPending(state, [
+    undoEvent(author, batchUndoBody(eventId, batchId, batch.version)),
+  ]);
   if (view.failed.length > 0) return null;
   const ctx: LineContext = { state, today: dateInZone(timeZone) };
   const edited = entitiesEditedAfterBatch(state, batchId).map((ref) => {
@@ -388,7 +364,7 @@ export function prepareBatchRollback(
 
 /** Puts `batch.rolled_back` in the outbox. */
 export function submitBatchRollback(
-  who: { groupId: string; memberId: string },
+  who: Who,
   prepared: PreparedBatchRollback,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {

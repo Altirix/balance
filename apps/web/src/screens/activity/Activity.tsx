@@ -1,15 +1,15 @@
 import '../../styles/activity.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { t } from '../../i18n';
 import { DayGap } from '../../components/DayGap';
 import { PageHeader } from '../../components/PageHeader';
 import { getDeviceId } from '../../db/identity';
 import { useGroupSession } from '../../group/session';
+import { memberTones } from '../../group/local';
+import type { Who } from '../../group/queue';
 import {
   FILTER_KEYS,
-  PAGE_SIZE,
-  applyFilter,
-  pageOf,
+  groupByDay,
   useActivity,
   type ActivityEntry,
   type ActivityModel,
@@ -18,28 +18,47 @@ import {
 import {
   prepareBatchRollback,
   prepareRollback,
+  submitBatchRollback,
   type PreparedBatchRollback,
   type PreparedRollback,
 } from '../../features/activity/rollback';
-import { BatchRollbackDialog } from './BatchRollbackDialog';
 import { ActivityRow, type RowAvatar } from './ActivityRow';
-import { memberTones } from '../../group/local';
-import { groupByDay } from './days';
-import { RollbackDialog } from './RollbackDialog';
+import { ListSection, RollbackDialog, UndoShell } from './UndoDialog';
+
+/** Entries that the feed renders first, and how many more each "Load more" adds. */
+const PAGE_SIZE = 50;
+
+/** The confirm step that is open: an undo of one change (of the newest or not), or an import. */
+type Dialog =
+  | { kind: 'entity'; prepared: PreparedRollback; newest: boolean }
+  | { kind: 'batch'; prepared: PreparedBatchRollback }
+  | null;
+
+/** Plans the undo of an entry on the state with pending changes; null when it no longer fits. */
+function planUndo(model: ActivityModel, entry: ActivityEntry): Dialog {
+  const undo = entry.undo;
+  if (undo?.kind === 'batch') {
+    const prepared = prepareBatchRollback(model.state, undo.batchId, model.timeZone);
+    return prepared === null ? null : { kind: 'batch', prepared };
+  }
+  if (undo?.kind !== 'available') return null;
+  const prepared = prepareRollback(model.state, undo.target, model.timeZone, undo.versionAt);
+  return prepared === null ? null : { kind: 'entity', prepared, newest: undo.newest };
+}
 
 /** Activity tab: the log of changes, newest first, with filters, paging, and undo (F08). */
 export function Activity() {
   const a = t.activity;
   const session = useGroupSession();
-  const groupId = session.status === 'ready' ? session.group.group_id : undefined;
-  const memberId = session.status === 'ready' ? session.memberId : undefined;
-  const model = useActivity(groupId, memberId);
+  const who: Who | null =
+    session.status === 'ready'
+      ? { groupId: session.group.group_id, memberId: session.memberId }
+      : null;
+  const model = useActivity(who?.groupId, who?.memberId);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState<PreparedRollback | null>(null);
-  const [preparingBatch, setPreparingBatch] = useState<PreparedBatchRollback | null>(null);
-  const [newest, setNewest] = useState(true);
+  const [dialog, setDialog] = useState<Dialog>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
@@ -53,46 +72,41 @@ export function Activity() {
   }, []);
 
   const filtered = useMemo(
-    () => (model === undefined ? [] : applyFilter(model.entries, filter)),
+    () => model?.entries.filter((e) => filter === 'all' || e.filters.includes(filter)) ?? [],
     [model, filter],
   );
-  const shown = useMemo(() => pageOf(filtered, limit), [filtered, limit]);
-  const days = useMemo(
-    () => (model === undefined ? [] : groupByDay(shown, model.timeZone)),
-    [model, shown],
-  );
+  const shown = filtered.slice(0, limit);
+  const days = model === undefined ? [] : groupByDay(shown, model.timeZone);
 
-  /** Plans the undo on the state with pending changes, then shows the confirm step. */
   function startUndo(entry: ActivityEntry) {
-    if (model !== undefined && entry.undo?.kind === 'batch') {
-      const batch = prepareBatchRollback(model.state, entry.undo.batchId, model.timeZone);
-      setUnavailable(batch === null);
-      setPreparingBatch(batch);
-      return;
-    }
-    if (model === undefined || entry.undo?.kind !== 'available') return;
-    const prepared = prepareRollback(
-      model.state,
-      entry.undo.target,
-      model.timeZone,
-      entry.undo.versionAt,
-    );
-    setUnavailable(prepared === null);
-    setNewest(entry.undo.newest);
-    setPreparing(prepared);
+    if (model === undefined) return;
+    const next = planUndo(model, entry);
+    setUnavailable(next === null);
+    setDialog(next);
   }
 
-  function select(next: FilterKey) {
-    setFilter(next);
-    setLimit(PAGE_SIZE);
-  }
-
-  const undoAction = memberId === undefined ? undefined : startUndo;
+  const close = () => setDialog(null);
+  const avatarOf = model === undefined ? null : avatarFor(model.state);
 
   return (
     <section aria-labelledby="screen-title" className="activity">
       <PageHeader title={t.common.activity} />
-      <FilterChips value={filter} onSelect={select} />
+      <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
+        {FILTER_KEYS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            className="activity-pill"
+            aria-pressed={filter === key}
+            onClick={() => {
+              setFilter(key);
+              setLimit(PAGE_SIZE);
+            }}
+          >
+            {a.filters[key]}
+          </button>
+        ))}
+      </div>
 
       {unavailable ? (
         <p className="activity-notice" role="alert">
@@ -100,32 +114,58 @@ export function Activity() {
         </p>
       ) : null}
 
-      {model === undefined ? null : filtered.length === 0 ? (
-        <EmptyList filtered={filter !== 'all'} />
+      {model === undefined || avatarOf === null ? null : filtered.length === 0 ? (
+        <div className="empty-state">
+          <p className="empty-state__title">{filter === 'all' ? a.empty : a.emptyFiltered}</p>
+        </div>
       ) : (
-        <DayList
-          days={days}
-          avatarOf={avatarFor(model.state)}
-          timeZone={model.timeZone}
-          ownDeviceId={ownDeviceId}
-          onUndo={undoAction}
-          // A filter skips days on purpose, so the gap marker would only add noise.
-          gaps={filter === 'all'}
-          shownCount={shown.length}
-          total={filtered.length}
-          onMore={() => setLimit(limit + PAGE_SIZE)}
-        />
+        <ul className="activity-list" aria-label={a.listLabel}>
+          {days.map((day, i) => (
+            <li className="activity-day" key={`${day.day}-${i}`}>
+              {/* A filter skips days on purpose, so the gap marker would only add noise. */}
+              {filter === 'all' && day.gapBefore ? <DayGap /> : null}
+              <h2 className="day-head activity-day__head" id={`activity-day-${i}`}>
+                {day.label}
+              </h2>
+              <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>
+                {day.entries.map((entry) => (
+                  <ActivityRow
+                    key={entry.key}
+                    entry={entry}
+                    avatar={avatarOf(entry)}
+                    timeZone={model.timeZone}
+                    ownDeviceId={ownDeviceId}
+                    onUndo={who === null ? undefined : startUndo}
+                  />
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       )}
+      {shown.length < filtered.length ? (
+        <button
+          type="button"
+          className="activity-more"
+          aria-label={a.loadMoreLabel(shown.length, filtered.length)}
+          onClick={() => setLimit(limit + PAGE_SIZE)}
+        >
+          {a.loadMore}
+        </button>
+      ) : null}
 
-      {groupId !== undefined && memberId !== undefined ? (
-        <UndoDialogs
-          who={{ groupId, memberId }}
-          preparing={preparing}
-          newest={newest}
-          preparingBatch={preparingBatch}
-          onClose={() => setPreparing(null)}
-          onCloseBatch={() => setPreparingBatch(null)}
+      {who !== null && dialog?.kind === 'entity' ? (
+        <RollbackDialog
+          prepared={dialog.prepared}
+          who={who}
+          confirmLabel={dialog.newest ? t.common.undoThisChange : a.undo.confirmRestoreBefore}
+          warning={dialog.newest ? undefined : a.undo.dropsLater}
+          onDone={close}
+          onCancel={close}
         />
+      ) : null}
+      {who !== null && dialog?.kind === 'batch' ? (
+        <BatchRollbackDialog prepared={dialog.prepared} who={who} onDone={close} onCancel={close} />
       ) : null}
     </section>
   );
@@ -143,148 +183,50 @@ function avatarFor(state: ActivityModel['state']): (entry: ActivityEntry) => Row
   };
 }
 
-/** The filter pills: All, Expenses, Payments, Edits, Mine. They scroll sideways. */
-function FilterChips({
-  value,
-  onSelect,
-}: {
-  value: FilterKey;
-  onSelect: (key: FilterKey) => void;
-}) {
-  const a = t.activity;
+// Here, not in UndoDialog.tsx: its copy (t.splitwise) loads with this lazy screen.
+interface BatchProps {
+  prepared: PreparedBatchRollback;
+  who: Who;
+  onDone: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * Confirm step of "Undo import" (03 Data model 5b): what the import added, which of it was
+ * edited since, and the balances after. Confirm queues one `batch.rolled_back`.
+ */
+export function BatchRollbackDialog({ prepared, who, ...rest }: BatchProps) {
+  const u = t.splitwise.undo;
+  const editedId = useId();
   return (
-    <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
-      {FILTER_KEYS.map((key) => (
-        <button
-          key={key}
-          type="button"
-          className="activity-pill"
-          aria-pressed={value === key}
-          onClick={() => onSelect(key)}
-        >
-          {a.filters[key]}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function EmptyList({ filtered }: { filtered: boolean }) {
-  const a = t.activity;
-  return (
-    <div className="empty-state">
-      <p className="empty-state__title">{filtered ? a.emptyFiltered : a.empty}</p>
-    </div>
-  );
-}
-
-interface DayListProps {
-  days: ReturnType<typeof groupByDay>;
-  avatarOf: (entry: ActivityEntry) => RowAvatar;
-  timeZone: string;
-  ownDeviceId: string | null;
-  /** Missing when this device has no member (no undo). */
-  onUndo: ((entry: ActivityEntry) => void) | undefined;
-  /** Show the gap marker between days that are not next to each other. */
-  gaps: boolean;
-  shownCount: number;
-  total: number;
-  onMore: () => void;
-}
-
-/** The entries by day, then "Load more". */
-function DayList({
-  days,
-  avatarOf,
-  timeZone,
-  ownDeviceId,
-  onUndo,
-  gaps,
-  shownCount,
-  total,
-  onMore,
-}: DayListProps) {
-  const a = t.activity;
-  return (
-    <>
-      <ul className="activity-list" aria-label={a.listLabel}>
-        {days.map((day, i) => (
-          <li className="activity-day" key={`${day.day}-${i}`}>
-            {gaps && day.gapBefore ? <DayGap /> : null}
-            <h2 className="day-head activity-day__head" id={`activity-day-${i}`}>
-              {day.label}
-            </h2>
-            <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>
-              {day.entries.map((entry) => (
-                <ActivityRow
-                  key={entry.key}
-                  entry={entry}
-                  avatar={avatarOf(entry)}
-                  timeZone={timeZone}
-                  ownDeviceId={ownDeviceId}
-                  onUndo={onUndo}
-                />
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-      {shownCount < total ? (
-        <button
-          type="button"
-          className="activity-more"
-          aria-label={a.loadMoreLabel(shownCount, total)}
-          onClick={onMore}
-        >
-          {a.loadMore}
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-interface UndoDialogsProps {
-  who: { groupId: string; memberId: string };
-  preparing: PreparedRollback | null;
-  /** The undo is of the newest change; otherwise it restores the version before. */
-  newest: boolean;
-  preparingBatch: PreparedBatchRollback | null;
-  onClose: () => void;
-  onCloseBatch: () => void;
-}
-
-/** The confirm step of an undo, or of an import undo. */
-function UndoDialogs({
-  who,
-  preparing,
-  newest,
-  preparingBatch,
-  onClose,
-  onCloseBatch,
-}: UndoDialogsProps) {
-  const a = t.activity;
-  return (
-    <>
-      {preparing !== null ? (
-        <RollbackDialog
-          prepared={preparing}
-          groupId={who.groupId}
-          memberId={who.memberId}
-          confirmLabel={newest ? t.common.undoThisChange : a.undo.confirmRestoreBefore}
-          {...(newest ? {} : { warning: a.undo.dropsLater })}
-          onDone={onClose}
-          onCancel={onClose}
+    <UndoShell
+      {...rest}
+      title={u.dialogTitle}
+      body={u.dialogBody}
+      table={{
+        caption: u.countsLabel,
+        head: [t.common.what, u.colCount],
+        rows: [
+          [t.common.expenses, prepared.expenses],
+          [t.common.payments, prepared.payments],
+          [u.members, prepared.members],
+        ],
+      }}
+      effects={prepared.effects}
+      notes={[u.historyNote]}
+      failedText={u.failed}
+      confirmLabel={t.common.undoImport}
+      cancelLabel={u.cancel}
+      submit={() => submitBatchRollback(who, prepared)}
+    >
+      {prepared.edited.length > 0 ? (
+        <ListSection
+          id={editedId}
+          title={u.editedTitle}
+          body={u.editedBody}
+          items={prepared.edited}
         />
       ) : null}
-      {preparingBatch !== null ? (
-        <BatchRollbackDialog
-          prepared={preparingBatch}
-          groupId={who.groupId}
-          memberId={who.memberId}
-          onDone={onCloseBatch}
-          onCancel={onCloseBatch}
-        />
-      ) : null}
-    </>
+    </UndoShell>
   );
 }
