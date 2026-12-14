@@ -2,7 +2,7 @@ import { MIN_KEY, MAX_KEY } from '../../db/store';
 import { useLiveQuery } from '../../db/live';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { loadState } from '../../group/local';
-import { buildBalanceView, type Direction } from '../../features/settlements/view';
+import { buildBalanceView, type Direction } from '../../features/settlements/model';
 
 /** One group on this device, as the returning start screen lists it (board LandingReturning). */
 export interface DeviceGroup {

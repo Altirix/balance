@@ -1,5 +1,5 @@
 import type { MemberSpend } from '@balance/core';
-import { formatAmount } from '../../features/settlements/money';
+import { formatAmount } from '../../features/currency/format';
 import { t } from '../../i18n';
 
 interface MemberRowsProps {

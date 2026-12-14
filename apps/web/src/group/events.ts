@@ -1,3 +1,4 @@
+import type { ProjectionState } from '@balance/core';
 import { ClientEvent, isKnownTimeZone, newId } from '@balance/schema';
 import { buildEnvelope, EVENT_SCHEMA_VERSION, type EventAuthor } from './envelope';
 
@@ -35,6 +36,11 @@ export function deviceTimeZone(): string {
   } catch {
     return FALLBACK_TIME_ZONE;
   }
+}
+
+/** Today's date in the group time zone (D28). */
+export function todayOf(state: Pick<ProjectionState, 'group'>, now: Date = new Date()): string {
+  return dateInZone(state.group?.data.time_zone ?? deviceTimeZone(), now);
 }
 
 /** `member.added` for a new member who joins today in the group time zone. */

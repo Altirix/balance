@@ -9,7 +9,7 @@ import { builtInRows, groupRowMeta, monthBudgets, ownRows } from '../../features
 import { liveCategories } from '../../features/categories';
 import { categoryVisual } from '../../features/categories/visual';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { todayOf } from '../../features/settlements/actions';
+import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { DeletedList } from './DeletedList';
 import { BudgetSheet, storedBudget } from './BudgetSheet';

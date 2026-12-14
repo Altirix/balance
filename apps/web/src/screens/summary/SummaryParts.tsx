@@ -1,6 +1,6 @@
 import type { summarize, SummaryRange } from '@balance/core';
 import type { useGroupState } from '../../features/expenses/state';
-import { formatAmount } from '../../features/settlements/money';
+import { formatAmount } from '../../features/currency/format';
 import type { RangeKey, SummaryView, ViewShape } from '../../features/summary';
 import { spanLine } from '../../features/summary/view';
 import { t } from '../../i18n';

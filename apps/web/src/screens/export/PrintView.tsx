@@ -3,7 +3,7 @@ import { useSearchParams } from '../../app/router';
 import { IsoDate } from '@balance/schema';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { EXPORT_PATH, PRINT_QUERY, buildPrintModel } from '../../features/export';
-import { todayOf } from '../../features/settlements/actions';
+import { todayOf } from '../../group/events';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { TableScroll } from '../../components/TableScroll';

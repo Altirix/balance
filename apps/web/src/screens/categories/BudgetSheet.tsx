@@ -4,11 +4,11 @@ import { useModal } from '../../components/useModal';
 import { BottomSheet } from '../../components/BottomSheet';
 import { clearBudget, setBudget } from '../../features/budget';
 import {
-  amountFieldText,
-  currencySymbol,
+  amountToInputText,
+  currencyPrefix,
   formatAmount,
-  parseAmountField,
-} from '../../features/settlements/money';
+} from '../../features/currency/format';
+import { readAmount } from '../../features/settlements/model';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import '../../styles/filter-sheet.css';
@@ -53,7 +53,7 @@ interface BudgetSheetProps {
 function errorOf(reason: string): string {
   const b = t.budget;
   if (reason === 'precision') return b.errorPrecision;
-  return reason === 'too-large' ? b.errorTooLarge : t.common.amountErrorEmpty;
+  return reason === 'range' ? b.errorTooLarge : b.errorAmount;
 }
 
 /** "Shows in By category on Summary: €47.80 of €200 this month. …" */
@@ -83,7 +83,7 @@ function MonthlyAmount(props: {
       </label>
       <div className="budget-sheet__field" data-invalid={invalid ? 'true' : undefined}>
         <span className="budget-sheet__symbol" aria-hidden="true">
-          {currencySymbol(props.currency)}
+          {currencyPrefix(props.currency)}
         </span>
         <input
           id={props.id}
@@ -123,15 +123,16 @@ export function BudgetSheet(props: BudgetSheetProps) {
   const [busy, setBusy] = useState(false);
   const { rootRef, keepRef, onKeyDown } = useModal<HTMLInputElement>(props.onClose, busy);
   const [text, setText] = useState(
-    props.target.amount === null ? '' : amountFieldText(props.target.amount, props.currency),
+    props.target.amount === null ? '' : amountToInputText(props.target.amount, props.currency),
   );
   const [attempted, setAttempted] = useState(false);
   const [failed, setFailed] = useState(false);
   const group = props.group;
   const label = group ? t.common.wholeGroup : props.name;
 
-  const parsed = parseAmountField(text, props.currency);
-  const error = parsed.ok || (!attempted && text === '') ? null : errorOf(parsed.reason);
+  const parsed = readAmount(text, props.currency);
+  const error =
+    parsed.problem === null || (!attempted && text === '') ? null : errorOf(parsed.problem);
 
   async function run(action: () => Promise<void>, notice: string) {
     setBusy(true);
@@ -150,11 +151,11 @@ export function BudgetSheet(props: BudgetSheetProps) {
     // The sheet is a portal: its submit must not reach a form of the page behind it.
     event.stopPropagation();
     setAttempted(true);
-    if (!parsed.ok) {
+    const amount = parsed.minor;
+    if (amount === null) {
       keepRef.current?.focus();
       return;
     }
-    const amount = parsed.minor;
     void run(() => props.target.save(amount), b.saved(label));
   }
 
@@ -177,7 +178,7 @@ export function BudgetSheet(props: BudgetSheetProps) {
           currency={props.currency}
           value={text}
           error={error}
-          note={parsed.ok ? showsNote(group, props.spent, parsed.minor, props.currency) : null}
+          note={parsed.minor === null ? null : showsNote(group, props.spent, parsed.minor, props.currency)}
           onChange={setText}
         />
         {failed ? (

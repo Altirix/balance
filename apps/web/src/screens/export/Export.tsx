@@ -13,7 +13,7 @@ import {
   exportFileName,
   exportJsonText,
 } from '../../features/export';
-import { todayOf } from '../../features/settlements/actions';
+import { todayOf } from '../../group/events';
 import { isBackwards, rangeFor, type RangeKey } from '../../features/summary';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';

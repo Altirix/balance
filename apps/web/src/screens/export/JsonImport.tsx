@@ -16,7 +16,7 @@ import {
   type ImportRefusal,
   type PreparedImport,
 } from '../../features/export';
-import { formatSigned } from '../../features/settlements/money';
+import { formatSigned } from '../../features/currency/format';
 import { buildGroupLink } from '../../group/link';
 import { newGroupToken } from '../../group/token';
 import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
