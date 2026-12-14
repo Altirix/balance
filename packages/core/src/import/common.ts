@@ -40,7 +40,7 @@ function cutText(text: string, max: number): string {
 }
 
 /** Display text through the schema `label` rule, shortened when too long; null when unusable. */
-export function cleanLabel(raw: string, max: number): { text: string; shortened: boolean } | null {
+function cleanLabel(raw: string, max: number): { text: string; shortened: boolean } | null {
   const trimmed = raw.trim();
   const short = cutText(trimmed, max);
   const parsed = label(max).safeParse(short);
@@ -53,7 +53,7 @@ export function hasOwn(record: Readonly<Record<string, string>>, key: string): b
 }
 
 /** True when the group, author, device, time, base currency, and file hash are valid. */
-export function validImportContext(options: SplitwiseImportOptions): boolean {
+function validImportContext(options: SplitwiseImportOptions): boolean {
   return (
     GroupId.safeParse(options.groupId).success &&
     MemberId.safeParse(options.authorMemberId).success &&
