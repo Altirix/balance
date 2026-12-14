@@ -5,7 +5,11 @@ import { newId } from '@balance/schema';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
-import { EDITOR_METHODS, newSplitDraft, type SplitDraft } from '../src/features/expenses/split-draft';
+import {
+  EDITOR_METHODS,
+  newSplitDraft,
+  type SplitDraft,
+} from '../src/features/expenses/split-draft';
 import {
   evaluatePayers,
   startSeveral,
