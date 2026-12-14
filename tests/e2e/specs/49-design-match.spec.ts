@@ -16,7 +16,6 @@ import {
   openTab,
   startFlat,
   pickCurrency,
-  categorySheetOpener,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -227,7 +226,7 @@ const REACH: Record<string, Reach> = {
   },
   'add-expense-category': async (page) => {
     await newExpense(page);
-    await categorySheetOpener(page).click();
+    await page.getByRole('button', { name: 'More categories' }).click();
   },
   'settle-up': async (page) => {
     await openSettleUp(page);
