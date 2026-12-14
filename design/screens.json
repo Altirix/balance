@@ -668,6 +668,54 @@
       ]
     },
     {
+      "id": "edit-expense-payers-many",
+      "route": "/expenses/:expenseId/edit",
+      "state": "a big group: three chips, then All N members…",
+      "boards": {
+        "light": "EditExpensePayersMany",
+        "dark": "EditExpensePayersManyDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^All \\d+ members…$/"
+        }
+      ]
+    },
+    {
+      "id": "edit-expense-payers-sheet",
+      "route": "/expenses/:expenseId/edit",
+      "state": "All N members… open: pick several payers",
+      "boards": {
+        "light": "EditExpensePayersSheet",
+        "dark": "EditExpensePayersSheetDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Add a payer"
+        },
+        {
+          "role": "button",
+          "name": "Add 2 people"
+        }
+      ]
+    },
+    {
+      "id": "edit-expense-payer-left",
+      "route": "/expenses/:expenseId/edit",
+      "state": "the payer left before the expense date",
+      "boards": {
+        "light": "EditExpensePayerLeft",
+        "dark": "EditExpensePayerLeftDark"
+      },
+      "elements": [
+        {
+          "text": "/^Left \\d+ [A-Z][a-z]{2}, before this date$/"
+        }
+      ]
+    },
+    {
       "id": "edit-expense-delete",
       "route": "/expenses/:expenseId/edit",
       "state": "the trash in the header: the delete sheet over the form",

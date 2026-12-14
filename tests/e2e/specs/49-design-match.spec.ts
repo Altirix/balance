@@ -11,6 +11,7 @@ import {
   chooseItemsFor,
   expenseRow,
   leaveSheet,
+  pickFormDate,
   openMember,
   openTab,
   startFlat,
@@ -521,7 +522,75 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Delete category' }).click();
     await page.getByRole('heading', { name: 'Deleted · 1' }).scrollIntoViewIfNeeded();
   },
+  'edit-expense-payers-many': async (page) => {
+    await openEdit(page, 'Groceries');
+    await page.getByRole('button', { name: /^All \d+ members…$/ }).waitFor();
+  },
+  'edit-expense-payers-sheet': async (page) => {
+    await openEdit(page, 'Groceries');
+    await page.getByRole('button', { name: /^All \d+ members…$/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add a payer' });
+    await sheet.getByRole('checkbox').nth(0).check();
+    await sheet.getByRole('checkbox').nth(1).check();
+  },
+  'edit-expense-payer-left': async (page) => {
+    // Dan (in for 30 days) pays for a taxi 5 days ago, then his last day becomes 10 days ago.
+    await tab(page, 'Expenses');
+    await page
+      .getByRole('link', { name: /^Add (the first )?expense$/ })
+      .first()
+      .click();
+    await page.getByLabel('Amount', { exact: true }).fill('20.00');
+    await page.getByLabel('Description').fill('Taxi');
+    await pickFormDate(page, daysAgo(5));
+    await page.getByLabel('Paid by').selectOption({ label: 'Dan' });
+    await page.getByRole('button', { name: 'Save expense' }).click();
+    await expenseRow(page, 'Taxi').waitFor();
+    await tab(page, 'More');
+    await page.getByRole('link', { name: 'Members' }).click();
+    await page.getByRole('button', { name: 'Manage Dan' }).click();
+    await page.getByLabel('Last day', { exact: true }).fill(daysAgo(10));
+    await page.getByRole('button', { name: 'Review change' }).click();
+    await page.getByRole('button', { name: 'Save change' }).click();
+    await page.getByText('The active days of Dan were saved.').waitFor();
+    await openEdit(page, 'Taxi');
+  },
 };
+
+/** Edit expense of one expense, from the Expenses tab and its detail. */
+async function openEdit(page: Page, title: string): Promise<void> {
+  await tab(page, 'Expenses');
+  await expenseRow(page, title).click();
+  await page.getByRole('link', { name: 'Edit expense' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).waitFor();
+}
+
+/** `YYYY-MM-DD` of `n` days before today, in local time. */
+function daysAgo(n: number): string {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Screens that need a bigger group (six members, so "All N members…" shows) or a member who
+ * left: reached last, in this order, so the earlier boards keep the three-member group.
+ */
+const LATE = ['edit-expense-payers-many', 'edit-expense-payers-sheet', 'edit-expense-payer-left'];
+
+/** Three more members, from More › Members. */
+async function growGroup(page: Page): Promise<void> {
+  await tab(page, 'More');
+  await page.getByRole('link', { name: 'Members' }).click();
+  for (const name of ['Dan', 'Eve', 'Finn']) {
+    await page.getByRole('button', { name: 'Add a member' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    // Dan moved in a month ago, so a payer-left state can sit in the past.
+    if (name === 'Dan') await page.getByLabel('Move in date').fill(daysAgo(30));
+    await page.getByRole('button', { name: 'Add member' }).click();
+    await page.getByText(`${name} was added.`).waitFor();
+  }
+}
 
 /** Screens reached on a phone that has opened the group link but not picked a name. */
 const FRESH_PHONE = new Set(['who-are-you']);
@@ -585,9 +654,15 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
   await openTab(page, 'Expenses');
   await addExpense(page, { title: 'Groceries', amount: '48.00', paidBy: 'Ben' });
 
-  for (const screen of checked) {
+  const late = LATE.map((id) => checked.find((s) => s.id === id)).filter((s) => s !== undefined);
+  let grown = false;
+  for (const screen of [...checked.filter((s) => !LATE.includes(s.id)), ...late]) {
     const reach = REACH[screen.id];
     if (reach === undefined) continue;
+    if (LATE.includes(screen.id) && !grown) {
+      await growGroup(page);
+      grown = true;
+    }
     await test.step(screen.id, async () => {
       await reach(page);
       await checkScreen(page, screen);

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { inactiveOnDate } from '../../features/expenses/members';
 import { leftBefore } from '../../features/expenses/split-people';
@@ -22,7 +23,17 @@ export function absentOn(
   );
 }
 
-/** The red line under a name: "Left 5 Jun" or "Not in the group on this date". */
-export function absentLine(left: string | null): string {
-  return left === null ? t.sheets.split.notInGroup : t.sheets.split.leftOn(left);
+/**
+ * The red line under a name: "Left 5 Jun" (a screen reader also hears ", before this date") or
+ * "Not in the group on this date".
+ */
+export function absentLine(left: string | null): ReactNode {
+  const s = t.sheets.split;
+  if (left === null) return s.notInGroup;
+  return (
+    <>
+      {s.leftOn(left)}
+      <span className="sr-only">{s.leftBefore}</span>
+    </>
+  );
 }

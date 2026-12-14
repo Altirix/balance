@@ -49,7 +49,10 @@ export const sheets = {
     /** No amount yet: the rows show a dash. */
     dash: '–',
     /** Red line under a person who is not in the group on the date (board AddExpenseExact). */
-    leftOn: (date: string) => `left on ${date}, before this date`,
+    /** The red line under a member who left before the expense date (boards EditExpensePayerLeft). */
+    leftOn: (date: string) => `Left ${date}`,
+    /** Read after it by a screen reader only. */
+    leftBefore: ', before this date',
     notInGroup: 'not in the group on this date',
     leftNotice: (name: string, date: string) =>
       `${name} left the group on ${date}, before this expense. Remove ${name}, or change the date.`,
