@@ -1,4 +1,4 @@
-import { derivedUuid } from '../recurrence/sha256';
+import { derivedUuid } from '../recurrence';
 import type { BudgetRecord, ProjectionState } from '../projection/state';
 import { PERCENT_TOTAL, resolveCategory, type CategorySpend, type Summary } from '../summary';
 
