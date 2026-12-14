@@ -3,7 +3,6 @@ import { MONEY_MAX_ABS } from '../money/limits';
 import { SplitError } from './errors';
 import type { ResolvedSplitContext, SplitContext } from './types';
 
-/** Builds the set of group member IDs once. */
 export function resolveContext(context: SplitContext): ResolvedSplitContext {
   const ids = context.memberIds;
   return { memberIds: ids instanceof Set ? ids : new Set(ids) };
@@ -61,7 +60,6 @@ export function assertMembers(
   }
 }
 
-/** Exact sum of integers with bigint. */
 export function exactSum(values: readonly number[]): bigint {
   let sum = 0n;
   for (const value of values) sum += BigInt(value);

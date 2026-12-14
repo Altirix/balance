@@ -61,7 +61,6 @@ export interface ConvertExpenseInput {
   /** Expense total in minor units of `currency`. Negative for a refund. */
   readonly amount: number;
   readonly currency: string;
-  /** Group base currency. */
   readonly baseCurrency: string;
   /** Base units for 1 original unit. Must be "1" (by value) when the currencies are the same. */
   readonly rate: string | DecimalRate;

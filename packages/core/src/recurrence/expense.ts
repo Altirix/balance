@@ -29,7 +29,6 @@ export interface OccurrenceRoster {
   readonly activeDays?: ReadonlyMap<string, number>;
 }
 
-/** Inputs of `buildOccurrenceExpense`. */
 export interface OccurrenceExpenseInput {
   /** ID of the recurring bill. */
   readonly billId: string;
@@ -37,7 +36,6 @@ export interface OccurrenceExpenseInput {
   readonly bill: RecurringCreatedPayload;
   /** The run date. It becomes the expense date and the occurrence date (section 8.1). */
   readonly occurrenceDate: string;
-  /** Base currency of the group. */
   readonly baseCurrency: string;
   /** Split of the preset that `bill.preset_id` names. Required when it is set. */
   readonly preset?: PresetSplit | null;

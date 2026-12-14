@@ -100,7 +100,6 @@ export interface SettleUpRow {
   readonly hasReceipt: boolean;
 }
 
-/** Result of `parseSettleUpCsv`. */
 export type SettleUpParseResult =
   | { readonly ok: true; readonly file: SettleUpFile }
   | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };
@@ -123,7 +122,6 @@ function columnOf(cell: string): SettleUpColumn | null {
   return null;
 }
 
-/** Result of reading a header row. */
 export type SettleUpHeader =
   | {
       readonly ok: true;

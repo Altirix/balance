@@ -77,7 +77,6 @@ function inverseOf(rate: string): string | null {
   }
 }
 
-/** What the first pass over the rows found. */
 interface RateVotes {
   readonly invalidLines: number[];
   /** False once a base row shows that the file's main currency is not `base`. */

@@ -21,14 +21,11 @@ export interface RateTable {
   readonly days: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
-/** Inputs of `lockRate`. */
 export interface LockRateInput {
   readonly table: RateTable;
   /** Expense date in the group time zone (D11, G6). */
   readonly expenseDate: string;
-  /** Original currency of the expense. */
   readonly from: string;
-  /** Base currency of the group. */
   readonly to: string;
   /** Days to look back, 0 to `FX_LOOKBACK_DAYS` (default). 0 means the expense date only. */
   readonly lookBackDays?: number;
@@ -53,7 +50,6 @@ export interface MissingRate {
   readonly reason: 'NO_RATE_IN_WINDOW' | 'RATE_OUT_OF_RANGE';
 }
 
-/** Result of a rate lock. */
 export type RateLock = LockedRate | MissingRate;
 
 const ONE: DecimalRate = { mantissa: 1n, scale: 0 };
@@ -157,11 +153,9 @@ export function rateDateInWindow(rateDate: string, expenseDate: string): boolean
   return rateDay <= expenseDay && expenseDay - rateDay <= FX_LOOKBACK_DAYS;
 }
 
-/** Inputs of `chooseRate`. */
 export interface ChooseRateInput {
   /** A rate the user typed. It always wins (D11, section 4.2). */
   readonly manual?: string | null;
-  /** Result of `lockRate`. */
   readonly lock: RateLock;
   /**
    * Last cached rate of an offline device (D13, `nearestCachedRate`), used only when the lock is

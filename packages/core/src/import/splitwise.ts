@@ -56,7 +56,6 @@ export interface SplitwiseFile {
   readonly rowErrors: readonly ImportIssue<RowIssueCode>[];
 }
 
-/** Result of `parseSplitwiseCsv`. */
 export type SplitwiseParseResult =
   | { readonly ok: true; readonly file: SplitwiseFile }
   | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };

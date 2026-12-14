@@ -39,7 +39,6 @@ export interface CatchUpInput extends Omit<DueOccurrencesInput, 'today'> {
   readonly timeZone: string;
 }
 
-/** Result of a catch-up. */
 export interface CatchUpResult {
   /** Local date of `now` in the group time zone. */
   readonly today: string;

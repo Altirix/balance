@@ -88,7 +88,6 @@ export interface ImportIssue<C extends ImportIssueCode = ImportIssueCode> {
   readonly message: string;
 }
 
-/** Builds an issue. */
 export function issue<C extends ImportIssueCode>(
   code: C,
   message: string,

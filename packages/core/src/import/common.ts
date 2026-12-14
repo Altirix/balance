@@ -26,8 +26,6 @@ import type {
 } from './plan';
 import type { SplitwiseMember } from './splitwise';
 
-/** Helpers that more than one import source uses (F13). */
-
 /** Name key for matching: NFC, outer spaces removed, lower case. */
 export function normalName(name: string): string {
   return name.normalize('NFC').trim().toLowerCase();
