@@ -216,6 +216,14 @@
           "name": "Date"
         },
         {
+          "role": "radiogroup",
+          "name": "Category"
+        },
+        {
+          "role": "button",
+          "name": "More categories"
+        },
+        {
           "role": "button",
           "name": "Save expense"
         },

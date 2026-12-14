@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
+  categorySheetOpener,
+  chosenCategory,
   expenseRow,
   openCategorySheet,
   openTab,
@@ -64,9 +66,8 @@ test('a custom sub-category rolls up into its parent in Summaries', async ({
   await expect(sheet.getByRole('option')).toHaveText(['Utilities', 'Council bins']);
   await sheet.getByRole('option', { name: 'Council bins' }).click();
   await expect(sheet).toBeHidden();
-  await expect(
-    a.page.getByRole('button', { name: 'Category: Utilities › Council bins, change' }),
-  ).toBeFocused();
+  await expect(chosenCategory(a.page, 'Utilities › Council bins')).toBeVisible();
+  await expect(categorySheetOpener(a.page)).toBeFocused();
   await saveExpense(a.page, 'Bin collection');
 
   await startExpense(a.page, 'Water bill', '30.00');
@@ -99,9 +100,8 @@ test('a custom sub-category rolls up into its parent in Summaries', async ({
   );
   await a.page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
-  await expect(
-    a.page.getByRole('button', { name: 'Category: Utilities › Council bins, change' }),
-  ).toBeFocused();
+  await expect(chosenCategory(a.page, 'Utilities › Council bins')).toBeVisible();
+  await expect(categorySheetOpener(a.page)).toBeFocused();
   await expect(pill(a.page)).toHaveText('Synced');
 
   // Ben sees the roll-up. Sub-category rows wait for board SummaryBudgets.

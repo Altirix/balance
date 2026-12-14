@@ -39,9 +39,26 @@ export async function leaveSheet(page: Page): Promise<void> {
   await expect(page.getByRole('navigation', { name: 'Group' })).toBeVisible();
 }
 
+/**
+ * The category chosen now: the checked chip on the expense form (board AddExpense), or the
+ * one-line field of the other forms ("Category: Food, change").
+ */
+export function chosenCategory(page: Page, name: string): Locator {
+  return page
+    .getByRole('radio', { name, exact: true, checked: true })
+    .or(page.getByRole('button', { name: `Category: ${name}, change` }));
+}
+
+/** What opens the category sheet: "More…" on the chip row, or the one-line field. */
+export function categorySheetOpener(page: Page): Locator {
+  return page
+    .getByRole('button', { name: 'More categories' })
+    .or(page.getByRole('button', { name: /^Category: .*, change$/ }));
+}
+
 /** Opens the sheet of the Category field and returns it. */
 export async function openCategorySheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /^Category: .*, change$/ }).click();
+  await categorySheetOpener(page).click();
   const sheet = page.getByRole('dialog', { name: 'Category' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -52,7 +69,7 @@ export async function pickCategory(page: Page, name: string): Promise<void> {
   const sheet = await openCategorySheet(page);
   await sheet.getByRole('option', { name, exact: true }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole('button', { name: `Category: ${name}, change` })).toBeVisible();
+  await expect(chosenCategory(page, name)).toBeVisible();
 }
 
 /** Chooses a sub-category, listed under its parent in the sheet (D37). */
@@ -63,9 +80,7 @@ export async function pickSubcategory(page: Page, parent: string, sub: string): 
     .getByRole('option', { name: sub, exact: true })
     .click();
   await expect(sheet).toBeHidden();
-  await expect(
-    page.getByRole('button', { name: `Category: ${parent} › ${sub}, change` }),
-  ).toBeVisible();
+  await expect(chosenCategory(page, `${parent} › ${sub}`)).toBeVisible();
 }
 
 /**

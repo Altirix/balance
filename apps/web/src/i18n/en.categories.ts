@@ -121,5 +121,8 @@ export const categories = {
     noMatch: 'No category has this name.',
     /** Mark by the label while the app chose the category from the description (D41). */
     suggested: 'Suggested',
+    /** Last chip of the Add expense row (board AddExpense): opens the sheet with every category. */
+    more: 'More…',
+    moreLabel: 'More categories',
   },
 } as const;

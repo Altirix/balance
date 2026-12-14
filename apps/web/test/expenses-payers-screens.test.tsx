@@ -77,7 +77,8 @@ describe('add expense with several payers', () => {
     expect(paidBy).toHaveValue(g.ana);
     // One payer: no x, no rules of several payers, no switch or button to start them.
     expect(screen.queryByRole('button', { name: /as payer$/ })).toBeNull();
-    expect(screen.queryByRole('radio')).toBeNull();
+    // The only radios are the category chips.
+    expect(screen.getByRole('radiogroup')).toHaveAccessibleName(e.form.category);
     expect(screen.queryByRole('switch', { name: /paid/i })).toBeNull();
     const empty = screen.getByLabelText(p.addPayer);
     expect(empty).toHaveClass('paid-by__add');
@@ -126,7 +127,8 @@ describe('add expense with several payers', () => {
     // The two payers share the total equally; there is no choice of how they paid.
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('30.00');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('30.00');
-    expect(screen.queryByRole('radio')).toBeNull();
+    // The only radios are the category chips.
+    expect(screen.getByRole('radiogroup')).toHaveAccessibleName(e.form.category);
     expect(status()).toHaveTextContent(/^[✓!]£60\.00 of £60\.00 paid$/);
     expect(screen.getByRole('button', { name: p.remove('Ana') })).toBeVisible();
     expect(screen.getByRole('button', { name: p.remove('Ben') })).toBeVisible();

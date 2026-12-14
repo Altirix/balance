@@ -412,8 +412,10 @@ describe('expenses list', () => {
 const pk = en.categories.picker;
 
 describe('category picker', () => {
-  const trigger = (name: string) =>
-    screen.getByRole('button', { name: `Category: ${name}, change` });
+  /** The chip of the category chosen now. */
+  const chosen = (name: string) => screen.getByRole('radio', { name, checked: true });
+  /** "More…" on the chip row: opens the sheet with every category. */
+  const more = () => screen.getByRole('button', { name: pk.moreLabel });
   const sheet = () => screen.queryByRole('dialog', { name: e.form.category });
   const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
 
@@ -422,16 +424,27 @@ describe('category picker', () => {
     renderAt('/group/add');
     await amountField();
     expect(screen.getByText(e.form.category, { selector: '.field__label' })).toBeVisible();
-    expect(trigger('Other')).toHaveTextContent('Other▾');
-    expect(trigger('Other').querySelector('svg.cat-glyph')).not.toBeNull();
-    expect(trigger('Other')).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(trigger('Other')).toHaveAttribute('aria-expanded', 'false');
+    // Chips (board AddExpense): the chosen one first, filled; with no history yet, the first
+    // top-level categories fill the row; then "More…".
+    const chips = within(screen.getByRole('radiogroup', { name: e.form.category }));
+    expect(chips.getAllByRole('radio').map((c) => c.textContent)).toEqual([
+      'Other',
+      'Food',
+      'Eating out',
+    ]);
+    expect(chosen('Other').querySelector('svg.cat-glyph')).not.toBeNull();
+    await userEvent.click(chips.getByRole('radio', { name: 'Food' }));
+    expect(chosen('Food')).toBeVisible();
+    await userEvent.click(chips.getByRole('radio', { name: 'Other' }));
+    expect(more()).toHaveTextContent(pk.more);
+    expect(more()).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
     expect(sheet()).toBeNull();
     expect(screen.queryByRole('listbox')).toBeNull();
 
-    await userEvent.click(trigger('Other'));
+    await userEvent.click(more());
     expect(sheet()).toHaveAttribute('aria-modal', 'true');
-    expect(trigger('Other')).toHaveAttribute('aria-expanded', 'true');
+    expect(more()).toHaveAttribute('aria-expanded', 'true');
     // Every default category and default sub-category, in one list.
     expect(within(list()).getAllByRole('option')).toHaveLength(SEED_CATEGORIES.length);
     const other = within(list()).getByRole('option', { name: 'Other' });
@@ -457,11 +470,12 @@ describe('category picker', () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    await userEvent.click(trigger('Other'));
+    await userEvent.click(more());
     await userEvent.click(within(list()).getByRole('option', { name: 'Eating out' }));
     expect(sheet()).toBeNull();
     expect(document.documentElement).not.toHaveClass('modal-open');
-    expect(trigger('Eating out')).toHaveFocus();
+    expect(chosen('Eating out')).toBeVisible();
+    expect(more()).toHaveFocus();
     await userEvent.type(await amountField(), '20');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Lunch');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
@@ -476,7 +490,7 @@ describe('category picker', () => {
     renderAt('/group/add');
     await amountField();
     const user = userEvent.setup();
-    await user.click(trigger('Other'));
+    await user.click(more());
     await user.type(screen.getByRole('searchbox', { name: pk.search }), 'eat');
     expect(
       within(list())
@@ -486,10 +500,11 @@ describe('category picker', () => {
     // Enter in the search picks the first match and never submits the form.
     await user.keyboard('{Enter}');
     expect(sheet()).toBeNull();
-    expect(trigger('Eating out')).toHaveFocus();
+    expect(chosen('Eating out')).toBeVisible();
+    expect(more()).toHaveFocus();
     expect(await outboxEvents()).toHaveLength(0);
 
-    await user.click(trigger('Eating out'));
+    await user.click(more());
     await user.type(screen.getByRole('searchbox', { name: pk.search }), 'zzz');
     expect(screen.getByText(pk.noMatch)).toBeVisible();
     expect(within(list()).queryAllByRole('option')).toHaveLength(0);
@@ -509,10 +524,11 @@ describe('category picker', () => {
     expect(list()).toHaveAttribute('aria-activedescendant', options().at(-1)?.id);
     await user.keyboard('{Escape}');
     expect(sheet()).toBeNull();
-    expect(trigger('Eating out')).toHaveFocus();
+    expect(chosen('Eating out')).toBeVisible();
+    expect(more()).toHaveFocus();
 
     // Tab stays in the sheet.
-    await user.click(trigger('Eating out'));
+    await user.click(more());
     await user.tab();
     await user.tab();
     await user.tab();
@@ -520,13 +536,15 @@ describe('category picker', () => {
 
     await user.click(screen.getByRole('button', { name: pk.close }));
     expect(sheet()).toBeNull();
-    expect(trigger('Eating out')).toHaveFocus();
+    expect(chosen('Eating out')).toBeVisible();
+    expect(more()).toHaveFocus();
 
     // The list opens on the chosen one; Home then Enter picks the first.
-    await user.click(trigger('Eating out'));
+    await user.click(more());
     await user.keyboard('{Home}{Enter}');
     expect(sheet()).toBeNull();
-    expect(trigger(DEFAULT_CATEGORIES[0]!.label)).toHaveFocus();
+    expect(chosen(DEFAULT_CATEGORIES[0]!.label)).toBeVisible();
+    expect(more()).toHaveFocus();
   });
 
   it('shows the icon and name in the list and on the detail screen', async () => {

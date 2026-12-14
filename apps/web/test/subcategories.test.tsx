@@ -42,7 +42,15 @@ function renderAt(path: string) {
   return router;
 }
 
-const trigger = (name: string) => screen.getByRole('button', { name: `Category: ${name}, change` });
+/** The chip of the category chosen now, by its text ("Utilities › Water"). */
+const chosen = (name: string) => screen.getByRole('radio', { name, checked: true });
+/** "More…" on the chip row: opens the sheet with every category. */
+const more = () => screen.getByRole('button', { name: pk.moreLabel });
+/** "More…", once the chip of `shown` is the chosen one. */
+function openFrom(shown: string): HTMLElement {
+  expect(chosen(shown)).toBeInTheDocument();
+  return more();
+}
 const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
 /** The options under a parent in the open sheet, by their text. */
 const subsOf = (parent: string) =>
@@ -73,7 +81,7 @@ describe('category picker with sub-categories', () => {
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
 
-    await userEvent.click(trigger('Other'));
+    await userEvent.click(openFrom('Other'));
     // One list: each parent, then its sub-categories in a group named after it.
     expect(subsOf('Utilities')).toEqual([
       'Water',
@@ -92,10 +100,10 @@ describe('category picker with sub-categories', () => {
 
     await userEvent.click(within(list()).getByRole('option', { name: 'Electricity' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(trigger('Utilities › Electricity')).toHaveTextContent('Utilities › Electricity▾');
+    expect(chosen('Utilities › Electricity')).toHaveTextContent('Utilities › Electricity');
 
     // Open again: Electricity is ticked, its parent is not.
-    await userEvent.click(trigger('Utilities › Electricity'));
+    await userEvent.click(openFrom('Utilities › Electricity'));
     expect(within(list()).getByRole('option', { name: 'Electricity' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -124,7 +132,7 @@ describe('category picker with sub-categories', () => {
     const search = () => screen.getByRole('searchbox', { name: pk.search });
 
     // A sub-category match shows its parent as context; Enter picks the match, not the parent.
-    await user.click(trigger('Other'));
+    await user.click(openFrom('Other'));
     await user.type(search(), 'wat');
     expect(
       within(list())
@@ -132,26 +140,28 @@ describe('category picker with sub-categories', () => {
         .map((o) => o.textContent),
     ).toEqual(['Utilities', 'Water']);
     await user.keyboard('{Enter}');
-    expect(trigger('Utilities › Water')).toHaveFocus();
+    expect(chosen('Utilities › Water')).toBeVisible();
+    expect(more()).toHaveFocus();
 
     // A parent match shows all its sub-categories.
-    await user.click(trigger('Utilities › Water'));
+    await user.click(openFrom('Utilities › Water'));
     await user.type(search(), 'utilit');
     expect(subsOf('Utilities')).toHaveLength(6);
     expect(within(list()).getAllByRole('option')).toHaveLength(7);
 
     // Tapping the parent files the expense under the parent itself.
     await user.click(within(list()).getByRole('option', { name: 'Utilities' }));
-    expect(trigger('Utilities')).toHaveFocus();
+    expect(chosen('Utilities')).toBeVisible();
+    expect(more()).toHaveFocus();
 
     // Arrow keys walk into the sub-categories too.
-    await user.click(trigger('Utilities'));
+    await user.click(openFrom('Utilities'));
     await user.keyboard('{ArrowDown}{Enter}');
-    expect(trigger('Utilities › Water')).toBeVisible();
+    expect(chosen('Utilities › Water')).toBeVisible();
 
-    await user.click(trigger('Utilities › Water'));
+    await user.click(openFrom('Utilities › Water'));
     await user.click(within(list()).getByRole('option', { name: 'Food' }));
-    expect(trigger('Food')).toBeVisible();
+    expect(chosen('Food')).toBeVisible();
 
     await user.type(screen.getByLabelText(e.form.amount), '5');
     await user.type(screen.getByLabelText(e.form.description), 'Bread');
@@ -166,9 +176,9 @@ describe('category picker with sub-categories', () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
-    await userEvent.click(trigger('Other'));
+    await userEvent.click(openFrom('Other'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Water' }));
-    await userEvent.click(trigger('Utilities › Water'));
+    await userEvent.click(openFrom('Utilities › Water'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Utilities' }));
     await userEvent.type(screen.getByLabelText(e.form.amount), '10');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Meter');
@@ -191,10 +201,10 @@ describe('category picker with sub-categories', () => {
     });
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
-    await userEvent.click(trigger('Other'));
+    await userEvent.click(openFrom('Other'));
     expect(subsOf('Pets')).toEqual(['Vet']);
     await userEvent.click(within(list()).getByRole('option', { name: 'Vet' }));
-    expect(trigger('Pets › Vet')).toBeVisible();
+    expect(chosen('Pets › Vet')).toBeVisible();
   });
 
   it('hides archived categories and their sub-categories, unless the record has one', async () => {
@@ -220,7 +230,9 @@ describe('category picker with sub-categories', () => {
           onChange={() => {}}
         />,
       );
-      await userEvent.click(trigger(path));
+      await userEvent.click(
+        screen.getByRole('button', { name: `${e.form.category}: ${path}, change` }),
+      );
       return view;
     };
 

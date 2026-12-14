@@ -47,6 +47,32 @@ function labelOf(c: CategoryOption): string {
   return c.archived ? t.categories.archivedOption(c.label) : c.label;
 }
 
+/** Every category a picker offers, each sub-category under its parent. `initial` stays offered
+ * when it is archived: the record that had it when the form opened may keep it. */
+export function useCategoryGroups(
+  state: Pick<ProjectionState, 'categories'>,
+  initial: string,
+): CategoryGroup[] {
+  return useMemo(
+    () =>
+      categoryOptions(state, initial).map((top) => ({
+        top,
+        subs: subcategoryOptions(state, top.id, initial),
+      })),
+    [state, initial],
+  );
+}
+
+/** "Utilities › Electricity" for a sub-category, the name for a top-level one, '' when not offered. */
+export function pathLabel(groups: readonly CategoryGroup[], id: string): string {
+  for (const g of groups) {
+    if (g.top.id === id) return labelOf(g.top);
+    const sub = g.subs.find((s) => s.id === id);
+    if (sub !== undefined) return t.categories.path(labelOf(g.top), labelOf(sub));
+  }
+  return '';
+}
+
 /**
  * Category field (F15-A1, F15-A2, D37): one line with the label and the chosen category, "Utilities
  * › Electricity" for a sub-category. It opens a sheet with every category in one list, each
@@ -65,35 +91,14 @@ export function CategoryPicker({
   const p = t.categories.picker;
   // An archived category stays a choice for the record that had it when the form opened.
   const [initial] = useState(value);
-  const groups = useMemo<CategoryGroup[]>(
-    () =>
-      categoryOptions(state, initial).map((top) => ({
-        top,
-        subs: subcategoryOptions(state, top.id, initial),
-      })),
-    [state, initial],
-  );
+  const groups = useCategoryGroups(state, initial);
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const labelId = useId();
   const markId = `${labelId}-mark`;
 
-  let chosen: CategoryOption | undefined;
-  let parent: CategoryOption | undefined;
-  for (const g of groups) {
-    if (g.top.id === value) chosen = g.top;
-    const sub = g.subs.find((s) => s.id === value);
-    if (sub !== undefined) {
-      chosen = sub;
-      parent = g.top;
-    }
-  }
-  const shown =
-    chosen === undefined
-      ? ''
-      : parent === undefined
-        ? labelOf(chosen)
-        : t.categories.path(labelOf(parent), labelOf(chosen));
+  const shown = pathLabel(groups, value);
+  const chosen = shown === '' ? undefined : value;
 
   return (
     <div className="field cat-field" data-field={name}>
@@ -117,9 +122,7 @@ export function CategoryPicker({
         onClick={() => setOpen(true)}
       >
         <span className="cat-field__icon" aria-hidden="true">
-          {chosen === undefined ? null : (
-            <CategoryGlyph visual={categoryVisual(state, chosen.id)} />
-          )}
+          {chosen === undefined ? null : <CategoryGlyph visual={categoryVisual(state, chosen)} />}
         </span>
         <span className="cat-field__name">{shown}</span>
         <span className="cat-field__chevron" aria-hidden="true">

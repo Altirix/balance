@@ -6,7 +6,8 @@ import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { CategoryPicker } from '../../components/CategoryPicker';
+import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
+import { recentCategories } from '../../features/categories/recent';
 import {
   followDescription,
   isSuggestedCategory,
@@ -191,6 +192,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const rateBlocked = rateBlocks(currency, baseCurrency, rateReady, evaluation.total);
 
   const categoryHistory = useCategoryHistory(state);
+  const recentCategoryIds = useMemo(
+    () => recentCategories(categoryHistory, CHIP_COUNT),
+    [categoryHistory],
+  );
   const presets = useMemo(() => livePresets(state), [state]);
   const chosenPreset = draft.presetId === null ? undefined : state.presets[draft.presetId];
   const livePreset = chosenPreset !== undefined && !chosenPreset.deleted ? chosenPreset : undefined;
@@ -456,9 +461,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           </Notice>
         ) : null}
 
-        <CategoryPicker
+        <CategoryChips
           legend={f.category}
           name="expense-category"
+          recent={recentCategoryIds}
           state={state}
           value={draft.categoryId}
           suggested={isSuggestedCategory(draft)}

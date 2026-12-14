@@ -122,7 +122,9 @@ describe('categories screen', () => {
     expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 
     await router.navigate('/group/add');
-    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: en.categories.picker.moreLabel }),
+    );
     expect(await screen.findByRole('option', { name: 'Animals' })).toBeInTheDocument();
 
     // Delete, asked once (gap 103): it moves to Deleted, and Restore brings it back.
@@ -138,7 +140,9 @@ describe('categories screen', () => {
     expect(within(deleted).getByText(/^deleted/)).toBeInTheDocument();
 
     await router.navigate('/group/add');
-    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: en.categories.picker.moreLabel }),
+    );
     await screen.findByRole('option', { name: 'Food' });
     expect(screen.queryByRole('option', { name: 'Animals' })).not.toBeInTheDocument();
 
