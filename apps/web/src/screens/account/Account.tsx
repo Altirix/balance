@@ -1,24 +1,36 @@
 import { useState } from 'react';
 import { Link, useNavigate } from '../../app/router';
 import { PageHeader } from '../../components/PageHeader';
+import {
+  codeInLink,
+  offerDeviceCode,
+  offerPairCode,
+  passkeysSupported,
+  signedIn,
+} from '../../features/account/account';
+import { pendingApprove, pendingClaim } from '../../features/account/pending';
 import { useAccountsAvailable } from '../../features/instance';
-import { parseApproveLink } from '../../features/account/device-code';
-import { parsePairLink, pendingApprove, pendingClaim } from '../../features/account/pending';
-import { passkeysSupported } from '../../features/account/passkey';
-import { signedIn } from '../../features/account/session';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
-import { ApproveDevice } from './ApproveDevice';
-import { RecoveryCodeView } from './RecoveryCodeView';
-import { ScanCode } from './ScanCode';
-import { ShowDeviceCode } from './ShowDeviceCode';
-import { ShowPairCode } from './ShowPairCode';
+import { ApproveDevice, ScanCode, ShowCode } from './Codes';
+import { RecoveryCodeView, useStep, type AccountView } from './parts';
+import { RecoverForm, SignedOut, redeemPairCode } from './SignedOut';
 import { SignedIn } from './SignedIn';
-import { RecoverForm, SignedOut, redeemPairCode, useStep } from './SignedOut';
-import { problemText } from './problem';
-import type { AccountView } from './views';
 
 const HOME: AccountView = { kind: 'home' };
+
+/** The title of each view; `show` depends on the side. */
+function titleOf(view: AccountView, isSignedIn: boolean): string {
+  const c = t.common;
+  const titles: Record<AccountView['kind'], string> = {
+    home: c.yourAccount,
+    scan: c.scanACode,
+    show: isSignedIn ? c.addADevice : c.signIn,
+    recover: c.useYourRecoveryCode,
+    approve: c.addADevice,
+  };
+  return titles[view.kind];
+}
 
 /**
  * `/account` (D52): one account per person, with no email and no password. It works without a
@@ -35,13 +47,10 @@ export function Account() {
   const session = useGroupSession();
   const [code, setCode] = useState<string | null>(null);
   // A view belongs to the side it was opened on: signing in or out goes back home.
-  const [opened, setOpened] = useState<{ view: AccountView; signedIn: boolean }>({
-    view: HOME,
-    signedIn: isSignedIn,
-  });
+  const [opened, setOpened] = useState({ view: HOME, signedIn: isSignedIn });
   const view = opened.signedIn === isSignedIn ? opened.view : HOME;
   const [notice, setNotice] = useState<string | null>(null);
-  const { problem, run } = useStep();
+  const { run, alert } = useStep(a.pair.expired);
 
   // A scanned approve link opened this page: approve it once signed in.
   const shown: AccountView =
@@ -55,68 +64,57 @@ export function Account() {
     setOpened({ view: next, signedIn: isSignedIn });
   }
 
-  /** A signed-out device scanned a pairing link: sign in with it. */
-  function scannedPair(text: string): boolean {
-    const pair = parsePairLink(text);
-    if (pair === null) return false;
-    go(HOME);
-    void run(() => redeemPairCode(pair));
-    return true;
-  }
-
-  /** A signed-in device scanned a device code: ask before it signs the device in. */
-  function scannedDevice(text: string): boolean {
-    const device = parseApproveLink(text);
-    if (device === null) return false;
-    go({ kind: 'approve', code: device });
+  /** Signed out, a scanned pairing link signs in; signed in, a scanned device code asks first. */
+  function scanned(text: string): boolean {
+    const found = codeInLink(isSignedIn ? 'approve' : 'pair', text);
+    if (found === null) return false;
+    if (isSignedIn) {
+      go({ kind: 'approve', code: found });
+    } else {
+      go(HOME);
+      void run(() => redeemPairCode(found));
+    }
     return true;
   }
 
   function body() {
+    const d = a.device;
     if (code !== null) return <RecoveryCodeView code={code} onDone={() => setCode(null)} />;
     if (!available) return <p className="notice notice--info">{a.unavailable}</p>;
-    if (isSignedIn) return signedInBody();
-    if (!passkeysSupported() && shown.kind === 'home') {
+    if (!isSignedIn && !passkeysSupported() && shown.kind === 'home') {
       return <p className="notice notice--warning">{a.unsupported}</p>;
     }
-    return signedOutBody();
-  }
-
-  function signedInBody() {
     switch (shown.kind) {
-      case 'show':
-        return <ShowPairCode onScanInstead={() => go({ kind: 'scan' })} />;
       case 'scan':
-        return <ScanCode onLink={scannedDevice} onShowInstead={() => go({ kind: 'show' })} />;
-      case 'approve':
+        return <ScanCode onLink={scanned} onShowInstead={() => go({ kind: 'show' })} />;
+      case 'show':
         return (
-          <ApproveDevice
-            code={shown.code}
-            onDone={(message) => {
-              go(HOME);
-              setNotice(message);
-            }}
+          <ShowCode
+            make={isSignedIn ? offerPairCode : offerDeviceCode}
+            hint={isSignedIn ? d.showPairHint : d.showDeviceHint}
+            after={isSignedIn ? d.afterHint : undefined}
+            switchLabel={isSignedIn ? d.scanOtherInstead : d.scanInstead}
+            onSwitch={() => go({ kind: 'scan' })}
           />
         );
-      default:
-        return <SignedIn onCode={setCode} onView={go} />;
-    }
-  }
-
-  function signedOutBody() {
-    switch (shown.kind) {
-      case 'show':
-        return <ShowDeviceCode onScanInstead={() => go({ kind: 'scan' })} />;
-      case 'scan':
-        return <ScanCode onLink={scannedPair} onShowInstead={() => go({ kind: 'show' })} />;
+      case 'approve': {
+        const done = (message: string | null) => {
+          go(HOME);
+          setNotice(message);
+        };
+        return <ApproveDevice code={shown.code} onDone={done} />;
+      }
       case 'recover':
         return <RecoverForm onCode={setCode} />;
       default:
-        return <SignedOut onCode={setCode} onView={go} />;
+        return isSignedIn ? (
+          <SignedIn onCode={setCode} onView={go} />
+        ) : (
+          <SignedOut onCode={setCode} onView={go} />
+        );
     }
   }
 
-  const claimTo = session.status === 'ready' ? '/more/members' : '/who';
   const back = shown.kind === 'home' || code !== null;
   return (
     <section aria-labelledby="screen-title" className="stack account">
@@ -130,32 +128,17 @@ export function Account() {
           {notice}
         </p>
       )}
-      {problem === null ? null : (
-        <p role="alert" className="notice notice--error">
-          {problem === 'code' ? a.pair.expired : problemText(problem)}
-        </p>
-      )}
+      {alert}
       {isSignedIn && claim !== null && code === null ? (
-        <Link className="button" to={claimTo} state={{ change: true }}>
+        <Link
+          className="button"
+          to={session.status === 'ready' ? '/more/members' : '/who'}
+          state={{ change: true }}
+        >
           {a.toClaim}
         </Link>
       ) : null}
       {body()}
     </section>
   );
-}
-
-function titleOf(view: AccountView, isSignedIn: boolean): string {
-  switch (view.kind) {
-    case 'scan':
-      return t.common.scanACode;
-    case 'show':
-      return isSignedIn ? t.common.addADevice : t.common.signIn;
-    case 'recover':
-      return t.common.useYourRecoveryCode;
-    case 'approve':
-      return t.common.addADevice;
-    default:
-      return t.common.yourAccount;
-  }
 }

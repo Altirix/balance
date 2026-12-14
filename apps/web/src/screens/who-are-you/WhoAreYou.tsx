@@ -16,7 +16,7 @@ import { t } from '../../i18n';
 import { filterByName, FILTER_FROM } from '../members/filter';
 import { lockedForMe, useMemberLinks } from '../../features/account/links';
 import { ClaimBanner } from '../account/ClaimBanner';
-import { signedIn } from '../../features/account/session';
+import { signedIn } from '../../features/account/account';
 import './who-are-you.css';
 
 /** Route state that Settings sets so a device with a chosen member can pick again. */

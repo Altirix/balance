@@ -12,7 +12,7 @@ import { resetTrail } from '../src/features/navigation/up';
 import { resetLinks } from '../src/features/account/links';
 import { pendingClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
 import { setAccountSession } from '../src/api/client';
-import { signedIn } from '../src/features/account/session';
+import { signedIn } from '../src/features/account/account';
 
 /** The title of group home (Balances) once loaded, "Hi, <name>"; while loading it is "Balances". */
 export const GROUP_HOME_TITLE = new RegExp(`^${en.balances.greeting}`);

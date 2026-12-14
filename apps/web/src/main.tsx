@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { consumeLinkToken } from './app/link-token';
 import { consumePairCode, loadPending } from './features/account/pending';
-import { loadAccountSession } from './features/account/session';
+import { loadAccountSession } from './features/account/account';
 import { preloadScreensWhenIdle } from './app/lazy';
 import { registerServiceWorker } from './app/pwa';
 import { startSync } from './sync/runtime';

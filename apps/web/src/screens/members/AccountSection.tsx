@@ -8,7 +8,7 @@ import { LinkPill } from '../../components/LinkPill';
 import type { GroupRow } from '../../db/schema';
 import { memberAccountView, runMemberAction } from '../../features/account/links';
 import { buildClaimLink } from '../../features/account/pending';
-import { signedIn } from '../../features/account/session';
+import { signedIn } from '../../features/account/account';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 import { ResetSection } from './ResetSection';
