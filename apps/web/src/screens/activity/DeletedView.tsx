@@ -1,6 +1,6 @@
 import '../../styles/activity.css';
 import { revisionsOf, type ExpenseRecord } from '@balance/core';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from '../../app/router';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';

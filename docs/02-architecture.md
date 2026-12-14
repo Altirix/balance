@@ -695,7 +695,7 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 
 | Topic | Rule |
 |---|---|
-| Router | `react-router-dom`. Table in `app/routes.tsx`: entry routes, group routes, not found. |
+| Router | Our own small router (`app/router.tsx`, History API, react-router names). Table in `app/routes.tsx`: entry routes, group routes, not found. |
 | Guard | `RequireMember` reads the session. No group goes to `/`. No member goes to `/who`. A deleted group goes to `/deleted`. |
 | Service worker | `vite-plugin-pwa`. Precache of `js`, `css`, `html`, `svg`, `png`, `woff2`, and the manifest. |
 | Update | `registerType: prompt`. `skipWaiting` and `clientsClaim` are off. The member taps update. |

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import type { PresetRecord } from '@balance/core';
 import { deletePreset } from '../../features/presets';
 import type { ExpenseScreenContext } from '../../features/expenses/state';

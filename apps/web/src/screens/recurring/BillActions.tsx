@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import { IsoDate, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import type { RecurringRecord } from '@balance/core';
 import { deleteRecurring, pauseRecurring, resumeRecurring } from '../../features/recurring';

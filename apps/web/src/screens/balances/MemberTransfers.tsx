@@ -1,5 +1,5 @@
 import type { Transfer } from '@balance/core';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '../../app/router';
 import { CheckIcon, ChevronRightIcon } from '../../components/icons';
 import { originState } from '../../features/navigation/up';
 import type { MemberView } from '../../features/settlements/member';

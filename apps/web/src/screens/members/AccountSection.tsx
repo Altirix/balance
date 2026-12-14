@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import type { MemberRecord } from '@balance/core';
 import type { MemberLinksResponse } from '@balance/schema';
 import { ApiError } from '../../api/client';

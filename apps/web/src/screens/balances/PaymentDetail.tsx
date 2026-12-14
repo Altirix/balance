@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { SettlementRecord } from '@balance/core';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '../../app/router';
 import { formatShortDate } from '../../group/format';
 import {
   editSettlementAmount,

@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import { formatAmount, formatDeduction } from '../../features/expenses/format';

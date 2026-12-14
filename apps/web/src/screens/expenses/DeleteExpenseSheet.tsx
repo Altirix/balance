@@ -1,5 +1,5 @@
 import { useId, useState, type RefObject } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import type { ExpenseRecord, ProjectionState } from '@balance/core';
 import { TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';

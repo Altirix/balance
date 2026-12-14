@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../../app/router';
 import { PageHeader } from '../../components/PageHeader';
 import { useAccountsAvailable } from '../../features/instance';
 import { parseApproveLink } from '../../features/account/device-code';

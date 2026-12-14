@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {

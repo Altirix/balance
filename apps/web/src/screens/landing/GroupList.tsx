@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import { setActiveGroupId } from '../../db/identity';
 import { formatAmount, formatSigned } from '../../features/settlements/money';
 import { ChildLink } from '../../components/ChildLink';

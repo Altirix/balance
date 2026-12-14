@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from '../app/router';
 import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon } from './icons';

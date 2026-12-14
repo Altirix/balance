@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Link, useInRouterContext, useLocation } from 'react-router-dom';
+import { Link, useInRouterContext, useLocation } from '../app/router';
 import { preloaded } from '../app/lazy';
 import { AlertCircleIcon, InfoIcon, WarningIcon } from '../components/icons';
 import { getDb } from '../db/schema';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import type { GroupRow } from '../../db/schema';
 import { downloadText, exportFileName, exportJsonText } from '../../features/export';
 import {

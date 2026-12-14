@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import type { ItemPosition, StripPlacement } from '@balance/core';
 import { useCategoryHistory } from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';

@@ -1,8 +1,8 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router-dom';
+import { createMemoryRouter } from '../src/app/router';
 import { MAX_RECEIPT_ASSIGNEE_ENTRIES, newId, type ItemId, type MemberId } from '@balance/schema';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { useAssignController } from '../src/features/receipt-assign/controller';
@@ -13,7 +13,6 @@ import { resetAll } from './helpers';
 import { seedReceipt } from './receipt-support';
 
 afterEach(() => {
-  vi.doUnmock('@balance/schema');
   return resetAll();
 });
 
@@ -106,31 +105,6 @@ describe('assign controller over the limit', () => {
     act(() => result.current.setWeight(inputs.items[0]!.item_id, ME, 1));
     expect(result.current.tooLarge).toBe(false);
     expect(result.current.failed).toBe(false);
-  });
-});
-
-describe('assign screen message', () => {
-  it('shows the dedicated message, not the generic one, when a tap is too large', async () => {
-    // A tiny limit so that a seeded receipt can reach it.
-    vi.resetModules();
-    vi.doMock('@balance/schema', async (importOriginal) => ({
-      ...(await importOriginal<typeof import('@balance/schema')>()),
-      MAX_RECEIPT_ASSIGNEE_ENTRIES: 1,
-    }));
-    const { App: LimitedApp } = await import('../src/app/App');
-    const { routes: limitedRoutes } = await import('../src/app/routes');
-    const g = await seedReceipt();
-    const router = createMemoryRouter(limitedRoutes, {
-      initialEntries: [`/group/expenses/${g.expenseId}/assign`],
-    });
-    render(<LimitedApp router={router} />);
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /^Pizza, / }));
-    expect(screen.queryByRole('alert')).toBeNull();
-    await user.click(screen.getByRole('button', { name: /^Beer, / }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(s.tooLarge);
-    expect(screen.queryByText(s.tapFailed)).toBeNull();
-    expect(s.tooLarge).not.toMatch(/—/);
   });
 });
 

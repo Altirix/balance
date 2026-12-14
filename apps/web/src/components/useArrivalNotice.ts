@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '../app/router';
 
 /**
  * The "saved" or "deleted" notice a screen was opened with (`state.notice`). It shows once: the

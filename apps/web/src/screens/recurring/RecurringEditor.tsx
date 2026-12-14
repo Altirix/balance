@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../../app/router';
 import type { PresetRecord, RecurringRecord } from '@balance/core';
 import {
   MAX_TITLE_LENGTH,

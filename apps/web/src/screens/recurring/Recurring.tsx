@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { useArrivalNotice } from '../../components/useArrivalNotice';
 import { formatAmount } from '../../features/currency/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';

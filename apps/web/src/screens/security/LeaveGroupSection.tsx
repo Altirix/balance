@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import { forgetLastCurrency } from '../../features/currency/last';
 import { countWaiting } from '../../group/local';
 import { leaveGroupOnDevice } from '../../group/security';

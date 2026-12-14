@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Field } from '../../components/Field';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '../../app/router';
 import { isOpenReceipt, refundStatus } from '@balance/core';
 import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';

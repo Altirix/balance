@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from '../../app/router';
 import type { ProjectionState } from '@balance/core';
 import { categoryById, isSeedCategory, seedSubcategories } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';

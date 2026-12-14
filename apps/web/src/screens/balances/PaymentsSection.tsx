@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { formatShortDate } from '../../group/format';
 import { formatWithBase } from '../../features/currency/format';
 import { PageHeader } from '../../components/PageHeader';

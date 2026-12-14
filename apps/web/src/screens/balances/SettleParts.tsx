@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import type { ProjectionState } from '@balance/core';
 import { CheckIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Field } from '../../components/Field';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../../app/router';
 import {
   GroupCreatedPayload,
   MAX_GROUP_NAME_LENGTH,

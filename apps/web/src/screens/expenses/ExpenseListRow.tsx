@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { CategoryTile } from '../../components/CategoryTile';
 import { RepeatIcon } from '../../components/icons';
 import { assignPath } from '../../features/receipt-assign/constants';
