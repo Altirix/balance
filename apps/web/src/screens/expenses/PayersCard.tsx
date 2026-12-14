@@ -1,5 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { CloseIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { formatAmount } from '../../features/expenses/format';
@@ -17,6 +16,7 @@ import {
 } from '../../features/expenses/payers-draft';
 import { t } from '../../i18n';
 import { absentLine } from './absent';
+import { AddChips } from './AddChips';
 import { payersProblem } from './messages';
 import '../../styles/split-card.css';
 import '../../styles/payers-card.css';
@@ -179,13 +179,7 @@ function PayerRow(
   );
 }
 
-// "All N members…" opens the sheet, which loads when first opened.
-const AddToSplitSheet = lazy(() =>
-  import('./AddToSplitSheet').then((m) => ({ default: m.AddToSplitSheet })),
-);
-
-/** Chips shown under "Add a payer:" before "All N members…" takes over (as in the split). */
-const PAYER_CHIPS = 3;
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
 /** "Add a payer:" with a chip per member who does not pay yet; past three, "All N members…". */
 function AddPayers(props: {
@@ -195,61 +189,21 @@ function AddPayers(props: {
   onAdd: (ids: readonly string[]) => void;
 }) {
   const p = t.expenses.form.payers;
-  const [sheet, setSheet] = useState(false);
-  const allRef = useRef<HTMLButtonElement>(null);
-  const many = props.candidates.length > PAYER_CHIPS;
   if (props.candidates.length === 0) return null;
   return (
-    <div className="split-card__adding" role="group" aria-label={p.addPayer}>
-      <span className="split-card__adding-label" aria-hidden="true">
-        {p.addPayerLabel}
-      </span>
-      {props.candidates.slice(0, PAYER_CHIPS).map((m) => (
-        <button
-          key={m.id}
-          type="button"
-          className="cat-chip"
-          aria-label={p.addAsPayer(m.name)}
-          onClick={() => props.onAdd([m.id])}
-        >
-          {t.sheets.split.addOne(m.name)}
-        </button>
-      ))}
-      {many ? (
-        <button
-          ref={allRef}
-          type="button"
-          className="cat-chip cat-chip--more"
-          aria-haspopup="dialog"
-          onClick={() => setSheet(true)}
-        >
-          {t.sheets.split.allMembers(props.everyone)}
-        </button>
-      ) : null}
-      {sheet
-        ? createPortal(
-            <Suspense fallback={null}>
-              <AddToSplitSheet
-                members={props.candidates}
-                counts={NO_COUNTS}
-                tones={props.tones}
-                texts={{ title: p.sheetTitle, lead: p.sheetLead, everyone: null, foot: null }}
-                returnRef={allRef}
-                onClose={() => setSheet(false)}
-                onAdd={(ids) => {
-                  setSheet(false);
-                  props.onAdd(ids);
-                }}
-              />
-            </Suspense>,
-            document.body,
-          )
-        : null}
-    </div>
+    <AddChips
+      members={props.candidates}
+      everyone={props.everyone}
+      counts={NO_COUNTS}
+      tones={props.tones}
+      label={p.addPayer}
+      lead={p.addPayerLabel}
+      chipLabel={p.addAsPayer}
+      texts={{ title: p.sheetTitle, lead: p.sheetLead, everyone: null, foot: null }}
+      onAdd={props.onAdd}
+    />
   );
 }
-
-const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
 /** "£32.40 of £32.40" on the head line; red while the payers do not add up to the amount. */
 function PaidOf(props: PayersCardProps & { evaluation: PayersEvaluation }) {
