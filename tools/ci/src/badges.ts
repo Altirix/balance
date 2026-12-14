@@ -8,7 +8,6 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import process from 'node:process';
 import { readJson, REPO_ROOT, runIfMain, toolConfig } from './config';
 
 export interface BadgeStyle {
@@ -60,71 +59,63 @@ export function lighthousePercent(manifest: LighthouseRun[], category: string): 
   return Math.min(...scores) * 100;
 }
 
-/** Reads the shard reports named in stryker.shards.json. Throws when one is missing. */
-function readMutationReports(dir: string, root: string): MutationReport[] {
-  const shards = Object.keys(readJson<object>(path.join(root, 'stryker.shards.json'))).filter(
-    (name) => !name.startsWith('_'),
-  );
-  return shards.map((shard) => {
-    const file = path.join(dir, `${shard}.json`);
-    if (!existsSync(file)) throw new Error(`mutation reports: no ${shard}.json in ${dir}`);
-    return readJson<MutationReport>(file);
-  });
+/** The shard reports named in stryker.shards.json, read from `dir`. */
+function mutationReports(dir: string): MutationReport[] {
+  const shards = Object.keys(readJson<object>(path.join(REPO_ROOT, 'stryker.shards.json')));
+  return shards
+    .filter((name) => !name.startsWith('_'))
+    .map((shard) => {
+      const file = path.join(dir, `${shard}.json`);
+      if (!existsSync(file)) throw new Error(`mutation reports: no ${shard}.json in ${dir}`);
+      return readJson<MutationReport>(file);
+    });
 }
 
-function parseArgs(argv: string[]): { out: string; inputs: Map<string, string> } {
-  const [out, ...rest] = argv;
-  const inputs = new Map<string, string>();
-  for (let i = 0; i < rest.length; i += 2) {
-    const flag = rest[i];
-    const value = rest[i + 1];
-    if (!flag?.startsWith('--') || value === undefined) throw new Error(`bad argument: ${flag}`);
-    inputs.set(flag.slice(2), value);
-  }
-  if (out === undefined)
-    throw new Error('usage: tsx src/badges.ts <out dir> [--<input> <path>]...');
-  return { out, inputs };
-}
-
-/** Badge name to its percent, for each input that is there. */
-function percents(inputs: Map<string, string>, root: string): Map<string, number> {
-  const out = new Map<string, number>();
-  const usable = (name: string): string | undefined => {
-    const file = inputs.get(name);
-    if (file === undefined) return undefined;
-    if (existsSync(file)) return file;
-    console.warn(`badges: skipping ${name}, ${file} is missing`);
-    return undefined;
-  };
-  const coverage = usable('coverage');
-  if (coverage !== undefined) out.set('coverage', coveragePercent(readJson(coverage)));
-  const mutation = usable('mutation');
-  if (mutation !== undefined) {
-    try {
-      out.set('mutation', mutationPercent(readMutationReports(mutation, root)));
-    } catch (error) {
-      console.warn(`badges: skipping mutation, ${(error as Error).message}`);
-    }
-  }
-  const lighthouse = usable('lighthouse');
-  if (lighthouse !== undefined) {
-    const manifest = readJson<LighthouseRun[]>(lighthouse);
-    out.set('lighthouse-performance', lighthousePercent(manifest, 'performance'));
-    out.set('lighthouse-accessibility', lighthousePercent(manifest, 'accessibility'));
-  }
-  return out;
-}
+/** Each input option, and the badges it gives from the file or folder it names. */
+const INPUTS: Record<string, (input: string) => Record<string, number>> = {
+  coverage: (file) => ({ coverage: coveragePercent(readJson(file)) }),
+  mutation: (dir) => ({ mutation: mutationPercent(mutationReports(dir)) }),
+  lighthouse: (file) => {
+    const manifest = readJson<LighthouseRun[]>(file);
+    return {
+      'lighthouse-performance': lighthousePercent(manifest, 'performance'),
+      'lighthouse-accessibility': lighthousePercent(manifest, 'accessibility'),
+    };
+  },
+};
 
 function main(): void {
-  const { out, inputs } = parseArgs(process.argv.slice(2));
+  const [out, ...args] = process.argv.slice(2);
+  if (out === undefined)
+    throw new Error('usage: tsx src/badges.ts <out dir> [--<input> <path>]...');
   const config = toolConfig<BadgesConfig>('badges.config.json');
   mkdirSync(out, { recursive: true });
-  for (const [name, percent] of percents(inputs, REPO_ROOT)) {
-    const style = config.badges[name];
-    if (style === undefined) throw new Error(`badges.config.json: no badge ${name}`);
-    const file = badge(style, percent);
-    writeFileSync(path.join(out, `${name}.json`), `${JSON.stringify(file, null, 2)}\n`);
-    console.log(`${name}: ${file.message} (${file.color})`);
+  for (let i = 0; i < args.length; i += 2) {
+    const [flag = '', input] = [args[i], args[i + 1]];
+    const read = INPUTS[flag.slice(2)];
+    if (!flag.startsWith('--') || input === undefined || read === undefined) {
+      throw new Error(`bad argument: ${flag}`);
+    }
+    if (!existsSync(input)) {
+      console.warn(`badges: skipping ${flag.slice(2)}, ${input} is missing`);
+      continue;
+    }
+    let percents: Record<string, number>;
+    try {
+      percents = read(input);
+    } catch (error) {
+      // A release run can lack a shard report; the other badges still update.
+      if (flag !== '--mutation') throw error;
+      console.warn(`badges: skipping mutation, ${(error as Error).message}`);
+      continue;
+    }
+    for (const [name, percent] of Object.entries(percents)) {
+      const style = config.badges[name];
+      if (style === undefined) throw new Error(`badges.config.json: no badge ${name}`);
+      const file = badge(style, percent);
+      writeFileSync(path.join(out, `${name}.json`), `${JSON.stringify(file, null, 2)}\n`);
+      console.log(`${name}: ${file.message} (${file.color})`);
+    }
   }
 }
 
