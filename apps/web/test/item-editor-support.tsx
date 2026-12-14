@@ -1,30 +1,37 @@
-import type { ReceiptScanInput } from '@balance/core';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { seedReceipt } from './receipt-support';
+import { seedWithDan } from './expenses-support';
 
-/** A receipt with one line and nothing else, to clear in the item editor. */
-const ONE_LINE_SCAN: ReceiptScanInput = {
-  currency: 'GBP',
-  items: [{ name: 'Placeholder', quantity: 1, line_minor: 100 }],
-};
+const items = en.sheets.items;
 
 /**
- * The item editor with no lines (D50). The editors offer Item only for a saved receipt, so this
- * saves a one-line receipt, opens its split on the Item tab, and removes the line. Saving gives
- * an `expense.updated` of that receipt.
+ * Assign items on a new expense with no amount (boards AddExpenseItemsNew, ScanManual): the Items
+ * tab of the split card, then "+ Add item". Ana is you; the group is Ana, Ben, Chloe and Dan.
+ * Saving gives an `expense.created`.
  */
 export async function openEmptyItemEditor(user = userEvent.setup()) {
-  const g = await seedReceipt({ scan: ONE_LINE_SCAN });
-  const router = createMemoryRouter(routes, { initialEntries: [`/expenses/${g.expenseId}/edit`] });
+  const g = await seedWithDan();
+  const router = createMemoryRouter(routes, { initialEntries: ['/group/add'] });
   render(<App router={router} />);
-  const e = en.expenses;
-  await user.click(await screen.findByRole('button', { name: e.form.splitEditLabel }));
-  await user.click(await screen.findByRole('button', { name: e.items.edit('Placeholder') }));
-  await user.click(screen.getByRole('button', { name: e.items.remove('Placeholder') }));
+  await user.type(await screen.findByLabelText(en.expenses.form.description), 'Pizza night');
+  await user.click(screen.getByRole('tab', { name: items.tab }));
+  await user.click(await screen.findByRole('button', { name: items.add }));
+  await screen.findByRole('heading', { name: items.title });
   return { ...g, router };
+}
+
+/** Type an item in: "+ Add item", its name and its price. */
+export async function typeItem(name: string, price: string, user = userEvent.setup()) {
+  await user.click(screen.getByRole('button', { name: items.add }));
+  await user.type(screen.getByLabelText(items.name), name);
+  await user.type(screen.getByLabelText(items.price), price);
+}
+
+/** The person whose items a tap changes: "You" for Ana. */
+export async function chooseFor(name: string, user = userEvent.setup()) {
+  await user.click(screen.getByRole('button', { name: name === 'Ana' ? items.you : name }));
 }

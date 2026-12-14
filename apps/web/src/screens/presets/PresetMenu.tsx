@@ -19,7 +19,7 @@ interface PresetMenuProps {
 }
 
 /** The text of a preset's sub-line. */
-export function presetLineText(line: PresetLine): string {
+function presetLineText(line: PresetLine): string {
   const p = t.presets.picker;
   switch (line.kind) {
     case 'equal-all':

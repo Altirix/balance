@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import type { PresetRecord, ProjectionState } from '@balance/core';
 import type { PresetSplit, Split } from '@balance/schema';
 import type { ExpenseDraft, ExpenseEvaluation } from '../../features/expenses/expense-draft';
@@ -10,12 +10,13 @@ import { formatShortDate } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { PresetNotes } from '../presets/PresetNotes';
-import { SplitCard } from './ExpenseFormParts';
-import { splitNote } from './expense-form-model';
 import { SplitPanel } from './SplitPanel';
 
 /** The Preset ▾ menu loads on first open, with its styles. */
 const PresetMenu = lazy(() => import('../presets/PresetMenu'));
+
+/** The Items tab loads when first chosen, with its styles. */
+const ItemsCard = lazy(() => import('./ItemsCard'));
 
 /** One share, in thousandths: how an Equal split is saved as a preset. */
 const ONE_SHARE = 1000;
@@ -34,14 +35,16 @@ interface SplitSectionProps {
   onChange: (split: SplitDraft) => void;
   onChoosePreset: (presetId: string | null) => void;
   onSavePreset: (name: string, split: PresetSplit) => Promise<string | null>;
-  /** An item split (a receipt): Edit opens the full split editor. */
-  onOpenEditor: () => void;
+  /** "+ Add item" and "Open items": the Assign items view. */
+  onOpenItems: () => void;
+  /** "Scan the receipt" on the Items tab of a new expense; null once saved. */
+  scan: ReactNode;
 }
 
 /**
  * The split card on the expense form with what it needs from the group: who can be added, most
- * often split with first; who is not in the group on the date; the preset menu and its notes. An
- * item split (a receipt) keeps its summary and Edit.
+ * often split with first; who is not in the group on the date; the preset menu and its notes; the
+ * Items tab with who had what.
  */
 export function SplitSection(props: SplitSectionProps) {
   const { draft, evaluation, state, currency, today, livePreset } = props;
@@ -60,6 +63,15 @@ export function SplitSection(props: SplitSectionProps) {
     );
     return order.flatMap((id) => out.filter((m) => m.id === id));
   }, [members, split.included, counts]);
+  // Everyone on a line of the receipt, also those who left since.
+  const itemMembers = useMemo(
+    () =>
+      membersForSplit(state, draft.date, [
+        ...split.included,
+        ...split.items.lines.flatMap((l) => l.assignees),
+      ]),
+    [state, draft.date, split.included, split.items.lines],
+  );
   const activeIds = useMemo(
     () => membersForSplit(state, draft.date, []).map((m) => m.id),
     [state, draft.date],
@@ -74,20 +86,6 @@ export function SplitSection(props: SplitSectionProps) {
     );
   }, [state, draft.date, split.included, today]);
 
-  if (split.method === 'item') {
-    return (
-      <SplitCard
-        state={state}
-        method={split.method}
-        shares={evaluation.split.shares}
-        needsAmount={false}
-        currency={currency}
-        note={splitNote(draft, livePreset, today)}
-        error={props.error}
-        onEdit={props.onOpenEditor}
-      />
-    );
-  }
   const shares = asPresetSplit(evaluation.split.split);
   const p = t.presets.picker;
   return (
@@ -132,6 +130,18 @@ export function SplitSection(props: SplitSectionProps) {
           dateLabel={formatShortDate(draft.date, today)}
           memberName={(id) => memberName(state, id)}
         />
+      }
+      items={
+        <Suspense fallback={null}>
+          <ItemsCard
+            split={split}
+            evaluation={evaluation.split}
+            currency={currency}
+            members={itemMembers}
+            onOpen={props.onOpenItems}
+            scan={props.scan}
+          />
+        </Suspense>
       }
       error={props.error}
       onChange={props.onChange}

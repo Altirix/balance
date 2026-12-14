@@ -254,7 +254,10 @@ export async function enterReceiptByHand(
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 }
 
-/** From Assign items (after `enterReceiptByHand`), opens the expense editor and its split editor. */
+/**
+ * From Assign items (after `enterReceiptByHand`), opens the expense editor and, from the Items tab
+ * of its split card, Assign items over the form (board ScanManual).
+ */
 export async function openSplitOf(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: 'Back to expense' }).click();
   const edit = page.getByRole('link', { name: 'Edit expense' });
@@ -268,7 +271,21 @@ export async function openSplitOf(page: Page, title: string): Promise<void> {
     await expenseRow(page, title).click();
   }
   await edit.click();
-  await page.getByRole('button', { name: 'Edit split' }).click();
+  await page.getByRole('button', { name: 'Open items' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
+}
+
+/** In Assign items over the form: the person a tap gives items to. Ana is you on device a. */
+export async function chooseItemsFor(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('group', { name: 'Choosing items for' })
+    .getByRole('button', { name: name === 'Ana' ? 'You' : name, exact: true })
+    .click();
+}
+
+/** The split card's Items tab after Done: one row per person with their amount. */
+export function whoHadWhat(page: Page): Locator {
+  return page.getByRole('list', { name: 'Who had what' });
 }
 
 /**

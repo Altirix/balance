@@ -13,7 +13,7 @@ import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { en } from '../src/i18n/en';
-import { openEmptyItemEditor } from './item-editor-support';
+import { chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
@@ -371,13 +371,14 @@ describe('split card', () => {
     );
     expect(screen.getByRole('tab', { name: e.methods.weight })).toHaveFocus();
     await userEvent.keyboard('{End}');
-    // Equal, Shares, Exact (D50): a new expense has no Item tab.
+    // Equal, Shares, Exact and Items (G108, board AddExpenseItemsNew).
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       e.methods.equal,
       e.methods.weight,
       e.methods.exact,
+      en.sheets.items.tab,
     ]);
-    expect(screen.getByRole('tab', { name: e.methods.exact })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: en.sheets.items.tab })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -385,56 +386,53 @@ describe('split card', () => {
     expect(equal).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('Item tab of a receipt: wireframe receipt gives Ana 14.58, Ben 16.50, Chloe 5.22 and saves', async () => {
-    // Item is offered only for a saved receipt (D50): edit one, with its line removed.
-    const g = await openEmptyItemEditor();
-
+  it('Items tab: the wireframe receipt gives Ana 14.58, Ben 16.50, Chloe 5.22 and saves', async () => {
+    const user = userEvent.setup();
+    const g = await openEmptyItemEditor(user);
     const lines: [string, string][] = [
       ['Margherita', '11.00'],
       ['Pepperoni', '12.50'],
       ['Garlic bread', '4.50'],
       ['Cola', '5.00'],
     ];
-    for (const [name, price] of lines) {
-      await userEvent.click(screen.getByRole('button', { name: e.items.add }));
-      await userEvent.type(screen.getByLabelText(e.items.name), name);
-      await userEvent.type(screen.getByLabelText(e.items.price), price);
-      await userEvent.click(screen.getByRole('button', { name: e.items.done(name) }));
-    }
-    await userEvent.type(screen.getByLabelText(e.items.tip), '3.30');
-
-    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
-    expect(screen.getAllByText(e.items.itemsLeft(4)).length).toBeGreaterThan(0);
+    for (const [name, price] of lines) await typeItem(name, price, user);
+    await user.type(screen.getByLabelText(e.items.tip), '3.30');
+    expect(screen.getByRole('heading', { name: en.sheets.items.title })).toBeVisible();
+    expect(screen.getByText(en.sheets.items.count(4))).toBeVisible();
 
     const assign = async (member: string, ...items: string[]) => {
-      await userEvent.click(screen.getByRole('button', { name: member }));
+      await chooseFor(member, user);
       for (const item of items) {
-        await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${item}, `) }));
+        await user.click(screen.getByRole('button', { name: new RegExp(`^${item}, `) }));
       }
     };
     await assign('Ana', 'Margherita', 'Garlic bread');
     await assign('Ben', 'Pepperoni');
-    // Cola has no member yet: Apply stays blocked and the reason shows.
-    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
-    expect(screen.getAllByText(e.items.itemsLeft(1)).length).toBeGreaterThan(0);
+    // Cola has nobody yet: it says so.
+    expect(screen.getByRole('button', { name: /^Cola, / })).toHaveAccessibleName(
+      `Cola, £5.00, ${en.sheets.items.nobody}`,
+    );
     await assign('Ben', 'Cola');
     await assign('Chloe', 'Garlic bread', 'Cola');
+    await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
 
-    const owes = screen.getByRole('region', { name: e.items.owes });
-    const rows = within(owes)
+    // The split card: who had what, and every item has someone.
+    const rows = within(await screen.findByRole('list', { name: en.sheets.items.rows }))
       .getAllByRole('listitem')
       .map((li) => li.textContent);
-    expect(rows).toEqual(['Ana£14.58', 'Ben£16.50', 'Chloe£5.22', 'Receipt total£36.30']);
-    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
-      /^✓Every item has a member$/,
+    expect(rows).toEqual([
+      'Ana2 items + share of tax and tip£14.58',
+      'Ben2 items + share of tax and tip£16.50',
+      'Chloe2 items + share of tax and tip£5.22',
+    ]);
+    expect(screen.getByRole('button', { name: en.sheets.items.open })).toHaveAccessibleDescription(
+      '4 items · all assigned · tax and tip shared',
     );
-
-    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
-    expect(await screen.findByLabelText(e.form.amount)).toHaveValue('36.30');
-    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
-    const event = (await outboxEvents())[1];
-    if (event?.type !== 'expense.updated') throw new Error('wrong type');
+    expect(screen.getByLabelText(e.form.amount)).toHaveValue('36.30');
+    await user.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('wrong type');
     expect(event.payload.amount).toBe(3630);
     expect(event.payload.split.method).toBe('item');
     expect(Object.fromEntries(event.payload.shares.map((s) => [s.member_id, s.amount]))).toEqual({
@@ -683,10 +681,9 @@ describe('category picker', () => {
 
 describe('item names', () => {
   async function openItems() {
-    // Item is offered only for a saved receipt (D50).
     await openEmptyItemEditor();
-    await userEvent.click(screen.getByRole('button', { name: e.items.add }));
-    return screen.getByLabelText(e.items.name);
+    await userEvent.click(screen.getByRole('button', { name: en.sheets.items.add }));
+    return screen.getByLabelText(en.sheets.items.name);
   }
 
   it('says why a name with a hidden character is refused', async () => {
@@ -695,7 +692,6 @@ describe('item names', () => {
     expect(name).toHaveAttribute('aria-invalid', 'true');
     const message = document.getElementById(name.getAttribute('aria-describedby') ?? '');
     expect(message).toHaveTextContent(e.items.errorNameChars);
-    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
   });
 
   it('says when a name is too long', async () => {

@@ -3,11 +3,13 @@ import {
   enterReceiptByHand,
   escapeRegExp,
   expectBalances,
+  chooseItemsFor,
   openSplitOf,
   openTab,
   pill,
   startFlat,
   syncByReload,
+  whoHadWhat,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -28,14 +30,11 @@ async function addTakeaway(
   owes: Record<string, string>,
   payer?: string,
 ): Promise<void> {
-  // Items come from a receipt, here typed by hand (D50).
+  // Items come from a receipt, here typed by hand.
   await enterReceiptByHand(page, title, 'Ana', LINES);
   await openSplitOf(page, title);
   for (const line of LINES) {
-    await page
-      .getByRole('group', { name: 'Assign to' })
-      .getByRole('button', { name: line.member })
-      .click();
+    await chooseItemsFor(page, line.member);
     await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(line.name)}, `) }).click();
   }
   await page.getByLabel('Service charge', { exact: true }).fill('4.00');
@@ -52,11 +51,11 @@ async function addTakeaway(
   if (payer !== undefined) {
     await page.getByLabel('Who pays the service charge').selectOption({ label: payer });
   }
-  const list = page.getByRole('region', { name: 'Each member owes' });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const list = whoHadWhat(page);
   for (const [member, amount] of Object.entries(owes)) {
     await expect(list.getByRole('listitem').filter({ hasText: member })).toContainText(amount);
   }
-  await page.getByRole('button', { name: 'Apply split' }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('44.00');
   await page.getByRole('button', { name: 'Save expense' }).click();
   // Saving an edit goes back to the expense.

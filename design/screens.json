@@ -265,8 +265,7 @@
         },
         {
           "role": "tab",
-          "name": "Items",
-          "drift": "The Items tab on a new expense (board AddExpenseItemsNew) is not built yet."
+          "name": "Items"
         }
       ]
     },
@@ -291,6 +290,54 @@
           "role": "button",
           "name": "Add a payer",
           "drift": "The Paid by card with several payers (board AddExpenseMore) is not built yet."
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items",
+      "route": "/group/add",
+      "state": "an amount typed, the Items tab with no items yet",
+      "boards": {
+        "light": "AddExpenseItemsNew"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Items"
+        },
+        {
+          "role": "button",
+          "name": "Add item"
+        },
+        {
+          "role": "link",
+          "name": "Scan the receipt"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-typing",
+      "route": "/group/add",
+      "state": "Add item on the Items tab: Assign items over the form, two items typed in",
+      "boards": {
+        "light": "ScanManual"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Assign items"
+        },
+        {
+          "role": "group",
+          "name": "Choosing items for"
+        },
+        {
+          "role": "textbox",
+          "name": "Item name"
+        },
+        {
+          "role": "button",
+          "name": "Done"
         }
       ]
     },

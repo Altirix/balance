@@ -345,7 +345,7 @@ test('README screenshots', async ({ browser }) => {
   await page.getByRole('link', { name: 'Back to expense' }).click();
   await page.getByRole('link', { name: 'Edit expense' }).click();
   await pickCategory(page, 'Eating out');
-  await page.getByRole('button', { name: 'Edit split' }).click();
+  await page.getByRole('button', { name: 'Open items' }).click();
   const who: Record<string, string[]> = {
     Marta: ['Bacalhau a bras', 'Vinho verde'],
     Tiago: ['Arroz de marisco', 'Vinho verde'],
@@ -353,14 +353,15 @@ test('README screenshots', async ({ browser }) => {
     Jonas: ['Arroz de marisco', 'Vinho verde', 'Pudim'],
   };
   for (const [member, picked] of Object.entries(who)) {
+    // Marta is you on this phone.
     await page
-      .getByRole('group', { name: 'Assign to' })
-      .getByRole('button', { name: member })
+      .getByRole('group', { name: 'Choosing items for' })
+      .getByRole('button', { name: member === 'Marta' ? 'You' : member, exact: true })
       .click();
     for (const name of picked) await line(page, name).click();
   }
   await page.getByLabel('Tip or service').fill('6.00');
-  await page.getByRole('button', { name: 'Apply split' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Save expense' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Dinner at Taberna do Mar' }),

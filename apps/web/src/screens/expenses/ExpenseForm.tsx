@@ -34,12 +34,10 @@ import { amountToInputText, formatAmount } from '../../features/expenses/format'
 import {
   defaultParticipantIds,
   membersForSplit,
-  memberName,
   selectableMembers,
 } from '../../features/expenses/members';
 import type { PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { namesByAmount } from '../../features/expenses/view';
 import { MoneyField, Notice } from './fields';
 import { RateSection } from './RateSection';
 import {
@@ -58,7 +56,8 @@ import { SplitSection } from './SplitSection';
 import { splitFooter } from './split-card-model';
 
 // The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
-const SplitEditor = lazy(() => import('./SplitEditor').then((m) => ({ default: m.SplitEditor })));
+// Assign items (board ScanManual) loads when first opened.
+const ItemsView = lazy(() => import('./ItemsView'));
 
 // "Create …" in the category sheet opens the New category page; its editor loads when first used.
 const NewCategoryView = lazy(() =>
@@ -147,7 +146,7 @@ function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): Expen
   });
 }
 
-/** Add or edit expense (wireframe wf-add-expense). The split editor is a second view. */
+/** Add or edit expense (board AddExpense). Assign items is a second view. */
 function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -158,7 +157,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const [draft, setDraft] = useState<ExpenseDraft>(
     () => parked?.draft ?? initialDraft(ctx, expense),
   );
-  const [view, setView] = useState<'form' | 'split'>('form');
+  const [view, setView] = useState<'form' | 'items'>('form');
   // The name "Create …" opened the New category page with; null while the form shows.
   const [creating, setCreating] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -302,22 +301,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     });
   };
 
-  const applySplit = (split: SplitDraft, receiptTotal: number | null) => {
-    setDraft((d) => ({
-      ...d,
-      split,
-      splitTouched: true,
-      // A change of the split by hand stops the preset from filling it again.
-      presetEdited: d.presetEdited || JSON.stringify(split) !== JSON.stringify(d.split),
-      // The Item method sets the amount to the receipt total (I14).
-      ...(receiptTotal === null
-        ? {}
-        : { amount: amountToInputText(receiptTotal, currency), refund: false }),
-    }));
-    setView('form');
-  };
-
-  // A change in the split card: the same as applying the split editor, without leaving the form.
+  // A change in the split card or in Assign items.
   const changeSplit = (split: SplitDraft) =>
     setDraft((d) => ({
       ...d,
@@ -325,6 +309,11 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       splitTouched: true,
       presetEdited: d.presetEdited || JSON.stringify(split) !== JSON.stringify(d.split),
     }));
+
+  // Scan keeps the form as typed, to come back to (ScanEntry).
+  const park = () => {
+    parkedAdd = { key: location.key, groupId: ctx.groupId, draft, currency, manual, photoOwnerId };
+  };
 
   const errors = expenseErrors(draft, evaluation, attempted, currency);
   const payersEvaluation = evaluation.payers;
@@ -378,26 +367,31 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     );
   }
 
-  if (view === 'split') {
-    const alsoIds = draft.split.included;
+  // The items total becomes the amount when none is typed, and on a saved receipt, whose amount is
+  // its items (I14). A typed amount waits for the items to reach it (board ScanManual).
+  const amountFollowsItems = draft.amount.trim() === '' || expense?.data.split.method === 'item';
+  if (view === 'items') {
     return (
       <Suspense fallback={null}>
-        <SplitEditor
-          initial={draft.split}
-          total={evaluation.total}
-          refund={draft.refund}
+        <ItemsView
+          items={draft.split.items}
+          members={membersForSplit(state, draft.date, [
+            ...draft.split.included,
+            ...draft.split.items.lines.flatMap((l) => l.assignees),
+          ])}
+          tones={tones}
+          meId={ctx.memberId}
+          evaluation={evaluation.split}
+          total={amountFollowsItems ? null : evaluation.total}
           currency={currency}
-          groupMemberIds={groupMemberIds}
-          members={membersForSplit(state, draft.date, alsoIds)}
-          dateLabel={formatShortDate(draft.date, today)}
-          payerName={
-            payersEvaluation === null
-              ? memberName(state, draft.payerId)
-              : f.payers.names(namesByAmount(state, payersEvaluation.amounts))
-          }
-          onApply={applySplit}
-          onCancel={() => setView('form')}
-          onSavePreset={savePreset}
+          onChange={(items) => changeSplit({ ...draft.split, method: 'item', items })}
+          onDone={() => {
+            setView('form');
+            const receipt = evaluation.split.receiptTotal;
+            if (amountFollowsItems && receipt !== null && receipt > 0) {
+              patch({ amount: amountToInputText(receipt, currency) });
+            }
+          }}
         />
       </Suspense>
     );
@@ -418,23 +412,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         title={expense ? f.titleEdit : f.titleAdd}
         backLabel={t.expenses.common.back}
         backTo={expense ? `/expenses/${expense.id}` : '/expenses'}
-        action={
-          expense ? undefined : (
-            <ScanEntry
-              location={location}
-              onPark={() => {
-                parkedAdd = {
-                  key: location.key,
-                  groupId: ctx.groupId,
-                  draft,
-                  currency,
-                  manual,
-                  photoOwnerId,
-                };
-              }}
-            />
-          )
-        }
+        action={expense ? undefined : <ScanEntry location={location} onPark={park} />}
       />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
@@ -530,7 +508,8 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           onChange={changeSplit}
           onChoosePreset={choosePreset}
           onSavePreset={savePreset}
-          onOpenEditor={() => setView('split')}
+          onOpenItems={() => setView('items')}
+          scan={expense ? null : <ScanEntry location={location} row onPark={park} />}
         />
 
         <PhotoSection
@@ -588,13 +567,32 @@ async function storeExpense(
 }
 
 /** "Scan receipt" in the header of Add expense. The form is parked first, to come back to. */
+/**
+ * Scan from the form: the "Scan" pill in the header, or the "Scan the receipt" row on the Items
+ * tab (board AddExpenseItemsNew). Both keep the form as typed.
+ */
 function ScanEntry({
   location,
+  row = false,
   onPark,
 }: {
   location: ReturnType<typeof useLocation>;
+  row?: boolean;
   onPark: () => void;
 }) {
+  if (row) {
+    return (
+      <Link
+        className="items-card__action"
+        to={SCAN_ROUTE}
+        state={originState(location)}
+        onClick={onPark}
+      >
+        <ScanIcon className="icon" />
+        {t.sheets.items.scan}
+      </Link>
+    );
+  }
   return (
     <>
       <Link

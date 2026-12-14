@@ -12,7 +12,7 @@ import {
   newSplitDraft,
 } from '../src/features/expenses/split-draft';
 import { en } from '../src/i18n/en';
-import { openEmptyItemEditor } from './item-editor-support';
+import { chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
@@ -146,30 +146,28 @@ describe('item split draft', () => {
   });
 });
 
-describe('item editor with a discount line', () => {
+describe('Assign items with a discount line', () => {
   it('takes a price with a minus sign and saves the discount line', async () => {
-    // Item is offered only for a saved receipt (D50): edit one, with its line removed.
-    const g = await openEmptyItemEditor();
+    const user = userEvent.setup();
+    const g = await openEmptyItemEditor(user);
     for (const [name, price] of [
       ['Margherita', '12.00'],
       ['Voucher', '-2.00'],
     ] as const) {
-      await userEvent.click(screen.getByRole('button', { name: e.items.add }));
-      await userEvent.type(screen.getByLabelText(e.items.name), name);
-      await userEvent.type(screen.getByLabelText(e.items.price), price);
+      await typeItem(name, price, user);
       // No price error while the minus sign is there.
       expect(screen.queryByText(e.items.errorPrice)).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: e.items.done(name) }));
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Ana' }));
-    await userEvent.click(screen.getByRole('button', { name: /^Margherita, / }));
-    await userEvent.click(screen.getByRole('button', { name: /^Voucher, -£2\.00/ }));
-    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
+    await chooseFor('Ana', user);
+    await user.click(screen.getByRole('button', { name: /^Margherita, / }));
+    await user.click(screen.getByRole('button', { name: /^Voucher, -£2\.00/ }));
+    await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
+    // With no amount typed, the items total becomes the amount.
     expect(await screen.findByLabelText(e.form.amount)).toHaveValue('10.00');
-    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
-    const event = (await outboxEvents())[1];
-    if (event?.type !== 'expense.updated') throw new Error('wrong type');
+    await user.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created') throw new Error('wrong type');
     expect(event.payload.amount).toBe(1000);
     expect(event.payload.shares).toEqual([{ member_id: g.ana, amount: 1000, base_amount: 1000 }]);
     expect(event.payload.items.filter((i) => i.kind === 'item').map((i) => i.amount)).toEqual([
@@ -178,10 +176,9 @@ describe('item editor with a discount line', () => {
   });
 
   it('a letter in the price still shows the price message', async () => {
-    await openEmptyItemEditor();
-    await userEvent.click(screen.getByRole('button', { name: e.items.add }));
-    await userEvent.type(screen.getByLabelText(e.items.name), 'Soup');
-    await userEvent.type(screen.getByLabelText(e.items.price), '0');
+    const user = userEvent.setup();
+    await openEmptyItemEditor(user);
+    await typeItem('Soup', '0', user);
     expect(await screen.findByText(e.items.errorPrice)).toBeVisible();
   });
 });

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  chooseItemsFor,
   enterReceiptByHand,
   escapeRegExp,
   openSplitOf,
@@ -7,6 +8,7 @@ import {
   pill,
   startFlat,
   syncByReload,
+  whoHadWhat,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -29,10 +31,7 @@ const SHARES = { Ana: '£14.58', Ben: '£16.50', Chloe: '£5.22' };
 /** Taps each member's chip and then the line. */
 async function assignLine(page: Page, line: Line): Promise<void> {
   for (const member of line.members) {
-    await page
-      .getByRole('group', { name: 'Assign to' })
-      .getByRole('button', { name: member })
-      .click();
+    await chooseItemsFor(page, member);
     await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(line.name)}, `) }).click();
   }
 }
@@ -43,23 +42,21 @@ test('an item split saves the right shares and the other device sees them', asyn
 }) => {
   const { a, b } = await startFlat(newDevice, watch);
 
-  // The editor offers Equal, Shares, and Exact (D50). Items come from a receipt, here typed by
-  // hand, and a saved receipt opens on its Item tab.
+  // Items come from a receipt, here typed by hand. A saved receipt opens on the Items tab of the
+  // split card, and Open items shows Assign items over the form.
   await enterReceiptByHand(a.page, 'Pizza night', 'Ana', RECEIPT);
   await openSplitOf(a.page, 'Pizza night');
-  await expect(a.page.getByRole('tab', { name: 'Item' })).toHaveAttribute('aria-selected', 'true');
 
   for (const line of RECEIPT) await assignLine(a.page, line);
   await a.page.getByLabel('Tip or service').fill('3.30');
+  await a.page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(a.page.getByRole('tab', { name: 'Items' })).toHaveAttribute('aria-selected', 'true');
 
-  const owes = a.page.getByRole('region', { name: 'Each member owes' });
+  const owes = whoHadWhat(a.page);
   for (const [member, amount] of Object.entries(SHARES)) {
     await expect(owes.getByRole('listitem').filter({ hasText: member })).toContainText(amount);
   }
-  await expect(owes).toContainText('£36.30');
-  await a.page.getByRole('button', { name: 'Apply split' }).click();
-
-  // Applying sets the expense amount to the receipt total.
+  // The amount of a saved receipt follows its items.
   await expect(a.page.getByLabel('Amount', { exact: true })).toHaveValue('36.30');
   await a.page.getByRole('button', { name: 'Save expense' }).click();
   // Saving an edit goes back to the expense.

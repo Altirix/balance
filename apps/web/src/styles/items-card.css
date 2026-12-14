@@ -1,0 +1,83 @@
+/*
+ * The Items tab of the split card (boards AddExpenseItemsNew, EditExpenseItems): the empty text,
+ * "+ Add item" and "Scan the receipt", or what each person had and "Open items".
+ */
+.items-card__empty {
+  margin: 4px 0 12px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.items-card__action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.items-card__action .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.split-line__sub {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.split-line__amount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.items-card__open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0 10px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.items-card__open-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.items-card__open-title {
+  color: var(--color-accent-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.items-card__open-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.items-card__open .icon {
+  width: 16px;
+  height: 16px;
+}

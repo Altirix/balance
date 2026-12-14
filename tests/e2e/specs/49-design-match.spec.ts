@@ -82,6 +82,31 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Everyone equally' }).click();
     await pill.click();
   },
+  'add-expense-items': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByRole('tab', { name: 'Items' }).click();
+    await page.getByRole('button', { name: 'Add item' }).waitFor();
+  },
+  'add-expense-items-typing': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByRole('tab', { name: 'Items' }).click();
+    await page.getByRole('button', { name: 'Add item' }).click();
+    const typeIn = async (name: string, price: string) => {
+      await page.getByRole('button', { name: 'Add item' }).click();
+      await page.getByLabel('Item name').fill(name);
+      if (price !== '') await page.getByRole('textbox', { name: 'Price' }).fill(price);
+    };
+    await typeIn('Bacalhau 2x', '12.40');
+    await typeIn('Vinho verde', '6.90');
+    for (const item of ['Bacalhau 2x', 'Vinho verde']) {
+      await page.getByRole('button', { name: new RegExp(`^${item}, `) }).click();
+    }
+    await typeIn('Sardinhas', '');
+  },
   'add-expense-add-member': async (page) => {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Add expense' }).first().click();

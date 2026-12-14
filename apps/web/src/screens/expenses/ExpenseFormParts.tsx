@@ -1,12 +1,7 @@
-import type { ProjectionState } from '@balance/core';
 import { MAX_TITLE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
-import { formatAmount } from '../../features/expenses/format';
-import type { ExpenseEvaluation } from '../../features/expenses/expense-draft';
-import { initialOf, memberName } from '../../features/expenses/members';
-import type { SplitMethod } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-import { Avatar, Notice } from './fields';
+import { Notice } from './fields';
 import { FIELD_IDS, type ExpenseErrors } from './expense-form-model';
 import type { SplitFooter } from './split-card-model';
 
@@ -96,73 +91,6 @@ export function DateField({ value, error, onChange, today }: TextFieldProps & { 
         </p>
       ) : null}
     </div>
-  );
-}
-
-interface SplitCardProps {
-  state: ProjectionState;
-  method: SplitMethod;
-  shares: ExpenseEvaluation['split']['shares'];
-  /** True while there is no amount: the shares wait for one. */
-  needsAmount: boolean;
-  currency: string;
-  note: string;
-  error: string | null;
-  onEdit: () => void;
-}
-
-/** How the expense is split, with an Edit button for the split editor. */
-export function SplitCard({
-  state,
-  method,
-  shares,
-  needsAmount,
-  currency,
-  note,
-  error,
-  onEdit,
-}: SplitCardProps) {
-  return (
-    <section className="card" aria-labelledby="split-card-title">
-      <div className="card__head">
-        <h2 id="split-card-title" className="card__title">
-          {f.splitSummary(t.expenses.methods[method])}
-        </h2>
-        <button
-          id={FIELD_IDS.split}
-          type="button"
-          className="button button--secondary"
-          aria-label={f.splitEditLabel}
-          aria-describedby={error ? 'split-card-error' : undefined}
-          onClick={onEdit}
-        >
-          {f.splitEdit}
-        </button>
-      </div>
-      <p className="field__hint">{note}</p>
-      {shares !== null ? (
-        <ul className="card__rows" aria-label={f.sharesLabel}>
-          {shares
-            .filter((s) => s.amount !== 0)
-            .map((s) => (
-              <li key={s.member_id} className="card__row">
-                <span className="card__who">
-                  <Avatar letter={initialOf(memberName(state, s.member_id))} />
-                  {memberName(state, s.member_id)}
-                </span>
-                <span>{formatAmount(s.amount, currency)}</span>
-              </li>
-            ))}
-        </ul>
-      ) : needsAmount ? (
-        <p className="field__hint">{t.expenses.split.amountNote}</p>
-      ) : null}
-      {error ? (
-        <p id="split-card-error" className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </section>
   );
 }
 

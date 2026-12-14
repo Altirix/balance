@@ -1,4 +1,5 @@
 import { formatAmount } from '../../features/expenses/format';
+import { itemsGap } from '../../features/expenses/items-card';
 import type { SplitDraft, SplitEvaluation } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { footerSummary } from './expense-form-model';
@@ -46,7 +47,8 @@ export function splitFooter(
   amountEmpty = false,
 ): SplitFooter {
   const e = t.sheets.expense;
-  if (amountEmpty && split.method !== 'item') {
+  if (split.method === 'item') return itemsFooter(split, evaluation, total, currency);
+  if (amountEmpty) {
     return { text: e.waysNoAmount(split.included.length), blocked: true };
   }
   const shares = evaluation.shares;
@@ -81,4 +83,32 @@ export function splitFooter(
     };
   }
   return { text: footerSummary(total, shares, currency), blocked: false };
+}
+
+/**
+ * The line above Save on the Items tab (boards AddExpenseItemsNew, ScanManual): with no items,
+ * "€38.00 · add items to split it"; items that do not reach the amount, or go past it, hold Save.
+ * With no amount typed the items total becomes the amount.
+ */
+function itemsFooter(
+  split: SplitDraft,
+  evaluation: SplitEvaluation,
+  total: number | null,
+  currency: string,
+): SplitFooter {
+  const c = t.sheets.items;
+  if (split.items.lines.length === 0) {
+    return {
+      text: total === null ? c.footerEmptyNoAmount : c.footerEmpty(formatAmount(total, currency)),
+      // Save stays as drawn and says what is missing when tapped (board AddExpenseItemsNew).
+      blocked: false,
+    };
+  }
+  const gap = itemsGap(total, evaluation.receiptTotal);
+  if (gap.kind === 'left') return { text: c.left(formatAmount(gap.gap, currency)), blocked: true };
+  if (gap.kind === 'over') return { text: c.over(formatAmount(gap.gap, currency)), blocked: true };
+  return {
+    text: footerSummary(total ?? evaluation.receiptTotal, evaluation.shares, currency),
+    blocked: false,
+  };
 }
