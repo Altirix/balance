@@ -23,7 +23,6 @@ export interface ImageReport {
   malformed: boolean;
 }
 
-/** MIME type of a format. */
 export function mimeOf(format: ImageFormat): 'image/webp' | 'image/jpeg' {
   return format === 'webp' ? 'image/webp' : 'image/jpeg';
 }

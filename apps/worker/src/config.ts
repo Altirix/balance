@@ -21,7 +21,6 @@ import { PROVIDER_KEY_PATTERN, type RatesFallback } from './rates/frankfurter';
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
 const WORKER_ENVS = ['development', 'production'] as const;
-/** Run mode type. */
 type WorkerEnv = (typeof WORKER_ENVS)[number];
 
 /** Default seconds between two ticks (02 Architecture section 6.2: 15 minutes). */
@@ -71,7 +70,6 @@ interface AttachmentGcConfig {
   maxBatches: number;
 }
 
-/** Settings of the worker, from config/worker.env. */
 export interface WorkerConfig {
   databaseUrl: string;
   logLevel: LogLevel;
@@ -121,7 +119,6 @@ export class WorkerConfigError extends ConfigError {
   }
 }
 
-/** The rate provider settings. */
 function readRates(get: Get, issues: string[], development: boolean) {
   const ratesEnabled = readSwitch(get, issues, 'RATES_ENABLED', 'true');
   const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_RATES_PROVIDER_URL;

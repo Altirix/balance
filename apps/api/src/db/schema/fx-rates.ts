@@ -37,5 +37,4 @@ export const fxRates = pgTable(
  */
 export const FX_BLEND_SOURCE = 'frankfurter-blend';
 
-/** Row read from `fx_rates`. */
 export type FxRateRow = typeof fxRates.$inferSelect;

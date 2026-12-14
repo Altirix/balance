@@ -18,7 +18,6 @@ import { buildDemoSeed } from './seed';
  */
 const DEMO_LOCK_KEY = 7_340_012;
 
-/** The live demo group. */
 export interface CurrentDemo {
   groupId: string;
   /** The group token, public on purpose (see `demo_group`). */
@@ -46,7 +45,6 @@ export interface DemoResetDeps {
 }
 
 export interface DemoResetOutcome {
-  /** The live demo group after the call. */
   demo: CurrentDemo;
   /** True when the call made a new demo group. */
   created: boolean;

@@ -165,14 +165,11 @@ export interface CollectOptions {
   graceSeconds: number;
   /** Most files handled in one call. Call again while `deleted` equals this. */
   batchSize: number;
-  /** Clock, for tests. */
   now?: Date;
 }
 
 export interface CollectResult {
-  /** Orphans found in this call. */
   checked: number;
-  /** Ledger rows deleted. */
   deleted: number;
   /** Rows deleted whose object could not be deleted. The object stays until the group is deleted. */
   failed: number;

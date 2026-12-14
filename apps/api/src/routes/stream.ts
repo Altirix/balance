@@ -14,15 +14,12 @@ import type { StreamHub } from '../sync/stream-hub';
 /** Path of the live update stream of one group, under the API prefix (D08). */
 const STREAM_PATH = '/groups/:id/stream';
 
-/** Content type of the stream. */
 const EVENT_STREAM_TYPE = 'text/event-stream; charset=utf-8';
 
 export interface StreamRoutesOptions {
-  /** Proxy hops in front of the API, for the client IP key. */
   trustedProxyHops: number;
   /** Stream opens for each client IP. Its own bucket: it never uses the pull budget (F3). */
   openPerIp: RateBudget;
-  /** Most keys the open budget tracks. */
   maxTrackedKeys: number;
   /** Retry-After of a 429 for a full stream cap. */
   busyRetrySeconds: number;

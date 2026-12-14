@@ -62,7 +62,5 @@ export const groups = pgTable(
   ],
 );
 
-/** Row read from `groups`. */
 export type GroupRow = typeof groups.$inferSelect;
-/** Row written to `groups`. */
 export type NewGroupRow = typeof groups.$inferInsert;

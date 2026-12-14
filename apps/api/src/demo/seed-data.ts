@@ -11,7 +11,6 @@
 /** The members of the demo group. The first one creates the group. */
 const DEMO_MEMBERS = ['Zephyr', 'Marigold', 'Quill', 'Bramble'] as const;
 
-/** A member name of the demo group. */
 export type DemoMember = (typeof DEMO_MEMBERS)[number];
 
 /** One expense split equally between some members. */
@@ -63,7 +62,6 @@ export const DEMO_RECEIPT_LABELS = {
   tip: 'Tip',
 } as const;
 
-/** The demo group. */
 export const DEMO_SEED = {
   group: {
     name: 'Demo: a weekend in Lisbon',

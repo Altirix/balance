@@ -15,7 +15,6 @@ export interface ResetJobOptions {
   log: Log;
 }
 
-/** The member reset job (D52). */
 export interface ResetJob {
   /** Finishes the resets that are due at `at`. Never throws. */
   run(at: Date): Promise<void>;

@@ -65,7 +65,6 @@ function chunkName(bytes: Uint8Array, at: number): string {
   return name;
 }
 
-/** What a walk over the PNG chunks found so far. */
 interface PngWalk {
   metadata: string[];
   malformed: boolean;

@@ -15,7 +15,6 @@ interface PublishTime {
   minute: number;
 }
 
-/** Settings of the rate job. */
 export interface RateJobOptions {
   db: Database;
   provider: RateProvider;
@@ -44,7 +43,6 @@ interface RateJobReport {
   fetchedLatest: boolean;
 }
 
-/** The job: call `run(now)` on each worker tick. Never throws. */
 export interface RateJob {
   run(now: Date): Promise<RateJobReport>;
 }
@@ -79,7 +77,6 @@ export function createRateJob(options: RateJobOptions): RateJob {
   let refusedRun = 0;
   const bandMemory: BandMemory = new Map();
 
-  /** Stores the snapshots that pass the band. Returns the rows stored. */
   async function store(snapshots: readonly RateSnapshot[], now: Date): Promise<number> {
     const band = await applyBand(db, snapshots, maxFactor, log, bandMemory);
     refusedRun += band.refused.length;

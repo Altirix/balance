@@ -3,11 +3,9 @@ import type { ObjectInfo, ObjectStorage, StoredObject } from './types';
 
 /** In-memory storage for tests, and for a development run with no disk. Lost on restart. */
 export interface MemoryStorage extends ObjectStorage {
-  /** Keys held now, sorted. */
   keys(): string[];
 }
 
-/** Makes an empty in-memory storage. */
 export function createMemoryStorage(): MemoryStorage {
   const objects = new Map<string, { data: Uint8Array; contentType: string }>();
   return {

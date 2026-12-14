@@ -51,7 +51,6 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
 const APP_ENVS = ['development', 'production'] as const;
-/** Run mode type. */
 type AppEnv = (typeof APP_ENVS)[number];
 
 /** Most proxy hops the API accepts. A larger value is almost surely a typing mistake. */
@@ -488,7 +487,6 @@ const LimitsSchema = z.strictObject({
     .prefault({}),
 });
 
-/** Validated limits. */
 export type LimitsConfig = z.infer<typeof LimitsSchema>;
 /** One rate budget: `max` requests for each `windowSeconds`. */
 export type RateBudget = LimitsConfig['rate']['groupCreate'];

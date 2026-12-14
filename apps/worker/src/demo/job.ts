@@ -22,7 +22,6 @@ interface DemoJobReport {
   failure: string | null;
 }
 
-/** The job: call `run(now)` on each worker tick. Never throws. */
 export interface DemoJob {
   run(now: Date): Promise<DemoJobReport>;
 }

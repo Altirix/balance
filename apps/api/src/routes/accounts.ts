@@ -82,7 +82,6 @@ const CreateOptionsRequest = z.strictObject({ name: PasskeyLabel.optional() });
 
 export interface AccountRoutesOptions {
   passkey: PasskeyConfig;
-  /** Clock. Tests only. */
   now?: () => Date;
 }
 

@@ -10,9 +10,7 @@ export interface S3Options {
   region: string;
   accessKey: string;
   secretKey: string;
-  /** For tests. Defaults to the global `fetch`. */
   fetch?: typeof fetch;
-  /** For tests. */
   now?: () => Date;
   /**
    * Most milliseconds for one request, until the response headers arrive. Default 30 seconds. For

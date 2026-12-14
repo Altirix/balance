@@ -7,7 +7,6 @@ import type { ResetJob } from './resets/job';
 import type { RetentionJob } from './retention/job';
 import { runTick, type TickDeps, type TickReport } from './tick';
 
-/** Settings of the tick loop. */
 export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
   /** Milliseconds from the end of one tick to the start of the next. */
   intervalMs: number;
@@ -40,7 +39,6 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
   log: Log;
 }
 
-/** A running tick loop. */
 export interface Worker {
   /** Starts the loop: a first tick at once, then one every interval. */
   start(): void;
@@ -53,7 +51,6 @@ export interface Worker {
   stop(): Promise<void>;
 }
 
-/** Builds the tick loop. Ticks never overlap in one process. */
 export function createWorker(options: WorkerOptions): Worker {
   const { intervalMs, log } = options;
   let stopping = false;

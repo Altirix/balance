@@ -22,7 +22,6 @@ export const MIGRATION_LOCK_KEY = 7_340_013;
  */
 const MIGRATIONS_TABLE = '"drizzle"."__drizzle_migrations"';
 
-/** One row of the migrations table. */
 interface AppliedMigration {
   id: number;
   hash: string;

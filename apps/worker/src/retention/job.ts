@@ -55,7 +55,6 @@ export interface RetentionJob {
   run(now: Date): Promise<RetentionReport>;
 }
 
-/** Reads the database clock. */
 async function databaseNow(db: Database): Promise<Date> {
   const result = (await db.execute(sql`select now() as now`)) as unknown as {
     rows: { now: Date | string }[];

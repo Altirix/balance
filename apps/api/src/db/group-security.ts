@@ -57,7 +57,6 @@ export class SecretInUseError extends Error {
   }
 }
 
-/** SQLSTATE of a unique violation. */
 const UNIQUE_VIOLATION = '23505';
 
 /** Locks the group row when the token hash still opens it. Returns its PIN hash. */

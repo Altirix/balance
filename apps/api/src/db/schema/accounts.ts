@@ -274,5 +274,4 @@ export const groupSecurityLog = pgTable(
   ],
 );
 
-/** Row read from `member_links`. */
 export type MemberLinkRow = typeof memberLinks.$inferSelect;

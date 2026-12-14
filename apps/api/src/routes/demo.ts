@@ -8,7 +8,6 @@ import { errorBody } from '../http/errors';
 import type { RateLimits } from '../security/rate-limit';
 import type { GroupStateLoader } from '../sync/state-loader';
 
-/** Path of the demo link, under the API prefix. */
 const DEMO_PATH = '/demo';
 
 /** The demo group switch of a running app (D36). */

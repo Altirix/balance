@@ -8,7 +8,6 @@ import { errorBody } from '../http/errors';
 import { toIssues } from '../http/request';
 import type { RateLimits } from '../security/rate-limit';
 
-/** Path of the public rate table, under the API prefix. */
 const RATES_PATH = '/rates';
 
 /**

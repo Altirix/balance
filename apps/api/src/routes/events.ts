@@ -43,7 +43,6 @@ import type { RefusedCommits } from '../sync/refused-commits';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { toPushResult, type PushResultJson } from '../sync/wire';
 
-/** Path of the event log of one group, under the API prefix. */
 const EVENTS_PATH = '/groups/:id/events';
 
 /** Fixed reason of a pushed event that does not match the event schema. No request data in it. */
@@ -59,7 +58,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface EventRoutesOptions {
   /** `client_ts` ahead of `server_ts` by more than this many milliseconds sets `clock_ahead`. */
   maxClockAheadMs: number;
-  /** Instance-wide caps. */
   instance: InstanceGuard;
   /** Called after a push stored new events, with the new head (live update streams). */
   onAppended?: (groupId: string, headSeq: number) => void;

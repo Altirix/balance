@@ -45,7 +45,6 @@ export type ScanJobView =
 
 /** Counts for tests and for the operator. They hold no data of any job. */
 interface ScanStats {
-  /** Jobs held in memory, all states. */
   jobs: number;
   queued: number;
   running: number;
@@ -61,11 +60,9 @@ export interface ScanServiceOptions {
   /** The id of the provider, for `GET /scan/status`. */
   provider: string;
   settings: Pick<ScanConfig, 'timeoutMs' | 'concurrency' | 'queueLength'>;
-  /** The `scan` section of the limits. */
   limits: LimitsConfig['scan'];
   /** Cap of keys in the quota map (`rate.maxTrackedKeys`). */
   maxTrackedKeys: number;
-  /** Clock in milliseconds. For tests. */
   now?: () => number;
   /**
    * Called with a reason code when a job fails, and a fixed operator detail word when the provider
@@ -90,7 +87,6 @@ export interface ScanServiceOptions {
 export interface ScanService {
   /** True when the scan is on. Routes answer 404 when it is not. */
   enabled(): boolean;
-  /** The id of the provider that reads the photos. */
   provider(): string;
   /**
    * Most photos of one job: what the provider takes, `scan.maxPhotos`, and `SCAN_MAX_PHOTOS`,

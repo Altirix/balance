@@ -3,7 +3,6 @@ import type { MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { errorBody } from '../http/errors';
 
-/** Error code of a refused cross-origin preflight. */
 const CORS_FORBIDDEN_CODE = 'cors_forbidden';
 
 const ALLOWED_METHODS = 'GET, POST, OPTIONS';

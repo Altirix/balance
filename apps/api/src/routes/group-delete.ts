@@ -33,7 +33,6 @@ import type { RateLimits } from '../security/rate-limit';
 import type { ObjectStorage } from '../storage/types';
 import type { GroupStateLoader } from '../sync/state-loader';
 
-/** Paths under the API prefix. */
 const DELETE_PATH = '/groups/:id/delete';
 const KEEP_PATH = '/groups/:id/keep';
 

@@ -37,13 +37,11 @@ export interface FoldReport {
   groupId: string;
   /** Seq of the state the fold started from (0 for a cold fold). */
   fromSeq: number;
-  /** Seq of the folded state. */
   toSeq: number;
 }
 
 /** Settings of `createFoldingStateLoader`. Limits default to the constants in `constants.ts`. */
 export interface FoldingStateLoaderOptions {
-  /** Most groups kept. */
   maxGroups?: number;
   /** Approximate heap budget of all kept states, in bytes. */
   maxBytes?: number;

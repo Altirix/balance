@@ -68,7 +68,6 @@ const INVALID_TOKEN_CODE = 'invalid_token';
 export interface GroupRoutesOptions {
   /** `client_ts` ahead of `server_ts` by more than this many milliseconds sets `clock_ahead`. */
   maxClockAheadMs: number;
-  /** Instance-wide caps. */
   instance: InstanceGuard;
   /** Inactive group retention (O3), for the planned deletion date. Left out: never reported. */
   retention?: RetentionSettings;

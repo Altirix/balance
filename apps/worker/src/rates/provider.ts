@@ -19,7 +19,6 @@ export interface RateSnapshot {
   sources?: Record<string, string>;
 }
 
-/** A source of daily rates. */
 export interface RateProvider {
   /** Short stable name, stored in `fx_rates.source`. */
   readonly name: string;
