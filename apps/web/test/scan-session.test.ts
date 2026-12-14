@@ -1,0 +1,107 @@
+import { emptyState } from '@balance/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadReviewDraft, saveReviewDraft } from '../src/features/scan/draft-store';
+import { emptyReview } from '../src/features/scan/review';
+import { runScan, type ScanLimits } from '../src/features/scan/run';
+import { ScanSession, type ScanEnv } from '../src/features/scan/session';
+import { addPhotos, emptyPhotoList } from '../src/features/scan/stitch/photos';
+import { restaurantDraft } from './scan-support';
+
+vi.mock('../src/features/scan/run', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
+  runScan: vi.fn(),
+}));
+
+const GROUP = 'g-session';
+const limits = { provider: 'anthropic', max_photos: 3 } as unknown as ScanLimits;
+
+function envOf(over: Partial<ScanEnv> = {}): ScanEnv {
+  return {
+    ctx: {
+      groupId: GROUP,
+      memberId: 'm1',
+      state: emptyState(GROUP),
+      currency: 'EUR',
+      timeZone: 'UTC',
+    },
+    auth: { token: 't', grant: null },
+    limits: null,
+    serverMax: 1,
+    online: true,
+    ...over,
+  };
+}
+
+const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
+
+afterEach(() => {
+  sessionStorage.clear();
+  vi.mocked(runScan).mockReset();
+});
+
+describe('scan session', () => {
+  it('starts at the capture, or at the review of a draft kept in the tab', () => {
+    expect(new ScanSession(envOf()).get().phase).toEqual({ kind: 'capture' });
+    const draft = emptyReview({ date: '2026-01-02', payerId: 'm1', currency: 'EUR' });
+    saveReviewDraft(GROUP, draft);
+    const session = new ScanSession(envOf());
+    expect(session.get().phase).toEqual({ kind: 'review' });
+    expect(session.get().review).toEqual(loadReviewDraft(GROUP));
+  });
+
+  it('keeps the draft as it is edited, and drops it on start over', () => {
+    const session = new ScanSession(envOf());
+    const seen = vi.fn();
+    session.subscribe(seen);
+    session.byHand();
+    session.edit((r) => ({ ...r, title: 'Lunch' }));
+    expect(loadReviewDraft(GROUP)?.title).toBe('Lunch');
+    expect(seen).toHaveBeenCalled();
+    session.startOver();
+    expect(loadReviewDraft(GROUP)).toBeNull();
+    expect(session.get()).toMatchObject({ phase: { kind: 'capture' }, review: null });
+  });
+
+  it('fails a server read with no server reader: offline or unavailable', () => {
+    const session = new ScanSession(envOf({ online: false }));
+    session.send(addPhotos(emptyPhotoList, [photo('a.jpg')], 3).list);
+    expect(session.get().phase).toEqual({
+      kind: 'failed',
+      failure: { kind: 'offline' },
+      path: 'server',
+    });
+    // With a review on screen the reason shows above the photos instead.
+    session.byHand();
+    session.send(emptyPhotoList);
+    expect(session.get().phase.kind).toBe('review');
+    expect(session.get().notice).toMatch(/\S/);
+  });
+
+  it('reads photos on the server and goes back to the review as it was on a cancel', async () => {
+    const session = new ScanSession(envOf({ limits, serverMax: 3 }));
+    vi.mocked(runScan).mockResolvedValueOnce({
+      kind: 'done',
+      draft: restaurantDraft(),
+      warnings: [],
+    });
+    session.pick([photo('a.jpg'), photo('b.jpg')], { mode: 'server', both: false });
+    expect(session.get().phase).toMatchObject({ kind: 'working', path: 'server', photos: 2 });
+    await vi.waitFor(() => expect(session.get().phase.kind).toBe('review'));
+    const read = session.get().review;
+    expect(read).toMatchObject({ scanned: true, serverPhotos: 2 });
+
+    vi.mocked(runScan).mockReturnValueOnce(new Promise(() => {}));
+    session.send(addPhotos(session.get().list, [photo('c.jpg')], 3).list);
+    expect(session.get().phase.kind).toBe('working');
+    session.cancel();
+    expect(session.get()).toMatchObject({ phase: { kind: 'review' }, review: read });
+    expect(session.get().list.photos).toHaveLength(2);
+  });
+
+  it('says no to the consent step by going back to the review', () => {
+    const session = new ScanSession(envOf());
+    session.byHand();
+    session.consent(false);
+    expect(session.get().phase.kind).toBe('review');
+  });
+});
