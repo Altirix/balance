@@ -7,6 +7,8 @@ import { MEMBER_RESET_TIMED_WAIT_DAYS, MEMBER_RESET_VOTE_WAIT_HOURS } from '@bal
 export const account = {
   title: 'Your account',
   moreLink: 'Your account',
+  /** Under the More row (board More). */
+  moreSub: 'Passkeys, add a device',
   back: 'Back',
   intro:
     'An account locks your member in each group. Then only you can change your name and payment details. No email, no password: you sign in with a passkey.',

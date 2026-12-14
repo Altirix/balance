@@ -46,7 +46,18 @@ function recurringLine(state: ProjectionState, today: string): string {
   return paused === 0 ? m.recurringActive(active) : m.recurringPaused(active, paused);
 }
 
-function sections(recurring: string | undefined): { id: string; heading: string; rows: Row[] }[] {
+/** The account row (D52), shown only when the server offers accounts. */
+const ACCOUNT_ROW: Row = {
+  to: '/account',
+  label: t.account.moreLink,
+  sub: t.account.moreSub,
+  Icon: KeyIcon,
+};
+
+function sections(
+  recurring: string | undefined,
+  accounts: boolean,
+): { id: string; heading: string; rows: Row[] }[] {
   return [
     {
       id: 'group',

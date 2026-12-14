@@ -170,6 +170,13 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Custom' }).click();
   },
   more: async (page) => {
+    // Board More is drawn for a server with accounts on (D52): the instance answer says so, and
+    // the app is reloaded to read it.
+    await page.route('**/v1/instance', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), accounts: true } });
+    });
+    await page.goto('/group');
     await tab(page, 'More');
   },
   categories: async (page) => {

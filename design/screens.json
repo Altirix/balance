@@ -805,6 +805,10 @@
         },
         {
           "text": "/^\\d+ members · [A-Z]{3} · you are /"
+        },
+        {
+          "role": "link",
+          "name": "/^Your account/"
         }
       ]
     },
