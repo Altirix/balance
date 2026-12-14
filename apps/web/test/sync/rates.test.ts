@@ -1,4 +1,4 @@
-import { ClientEvent, newId } from '@balance/schema';
+import { ClientEvent, MAX_RATES_RANGE_DAYS, newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FetchRates, RatesRange } from '../../src/api/rates';
 import { BalanceDb } from '../../src/db/schema';
@@ -9,15 +9,16 @@ import {
 } from '../../src/features/expenses/expense-draft';
 import { chooseDraftRate, type ReadyRate } from '../../src/features/expenses/rate-draft';
 import { addDays, loadRateTable, mergeRanges, pruneRates, storeRates } from '../../src/fx/cache';
-import {
-  RATE_CACHE_KEEP_DAYS,
-  RATE_PENDING_REFRESH_MS,
-  RATE_REQUEST_MAX_DAYS,
-} from '../../src/fx/constants';
 import { loadState } from '../../src/group/local';
 import { loadSyncNotices } from '../../src/sync/notices';
-import { loadRateNotice, dismissRateNotice } from '../../src/sync/rates';
-import { createRateHook, refreshRanges, runRateHook } from '../../src/sync/rates';
+import {
+  RATE_PENDING_REFRESH_MS,
+  createRateHook,
+  dismissRateNotice,
+  loadRateNotice,
+  refreshRanges,
+  runRateHook,
+} from '../../src/sync/rates';
 import {
   engineFor,
   makeDevice,
@@ -135,8 +136,8 @@ describe('rate cache (fx/cache.ts)', () => {
   it('prunes rows older than the keep window, and an empty cache is an empty EUR table', async () => {
     expect(await loadRateTable(db)).toEqual({ pivot: 'EUR', days: {} });
     const today = '2026-06-01';
-    const old = addDays(today, -RATE_CACHE_KEEP_DAYS - 1);
-    const kept = addDays(today, -RATE_CACHE_KEEP_DAYS);
+    const old = addDays(today, -MAX_RATES_RANGE_DAYS - 1);
+    const kept = addDays(today, -MAX_RATES_RANGE_DAYS);
     await storeRates(db, { base: 'EUR', days: { [old]: { GBP: '0.8' }, [kept]: { GBP: '0.9' } } });
     await pruneRates(db, today);
     expect(Object.keys((await loadRateTable(db)).days)).toEqual([kept]);
@@ -154,7 +155,7 @@ describe('rate cache (fx/cache.ts)', () => {
       { from: '2026-01-10', to: '2026-01-25' },
     ]);
     const long = mergeRanges([{ from: '2025-01-01', to: '2025-12-31' }]);
-    expect(long).toHaveLength(Math.ceil(365 / RATE_REQUEST_MAX_DAYS));
+    expect(long).toHaveLength(Math.ceil(365 / MAX_RATES_RANGE_DAYS));
     expect(long[0]?.from).toBe('2025-01-01');
     expect(long.at(-1)?.to).toBe('2025-12-31');
   });

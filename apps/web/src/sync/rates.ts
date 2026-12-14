@@ -6,7 +6,12 @@ import {
   type RateConfirmationBody,
   type Revision,
 } from '@balance/core';
-import { ClientEvent, type StoredEvent } from '@balance/schema';
+import {
+  ClientEvent,
+  MAX_RATE_LOOKBACK_DAYS,
+  RATES_MAX_AGE_SECONDS,
+  type StoredEvent,
+} from '@balance/schema';
 import type { GroupAuth } from '../api/client';
 import { fetchRates as defaultFetchRates, type FetchRates } from '../api/rates';
 import { getDeviceId } from '../db/identity';
@@ -22,18 +27,24 @@ import {
   utcDate,
   type DateRange,
 } from '../fx/cache';
-import {
-  RATE_CACHE_DAYS,
-  RATE_LOOKBACK_DAYS,
-  RATE_MAX_REQUESTS_PER_REFRESH,
-  RATE_PENDING_REFRESH_MS,
-  RATE_REFRESH_MS,
-  RATE_REFRESHED_AT_KEY,
-} from '../fx/constants';
 import { buildEnvelope } from '../group/envelope';
 import { groupRange, loadConfirmedState, loadState } from '../group/local';
 import { RATE_NOTICE_KEY_PREFIX, RATE_REFUSED_BACKOFF_MS } from './constants';
 import { isRateConfirmation, loadRateRefused, rateRefusedKey } from './outbox';
+
+/** Days of rates a routine refresh asks for, ending today: what an offline device can use (D13). */
+const RATE_CACHE_DAYS = 31;
+/** Wait between two routine refreshes of the rate cache. */
+const RATE_REFRESH_MS = 6 * 60 * 60_000;
+/**
+ * Wait between refreshes while a provisional rate waits for its final rate. Equal to the server's
+ * `Cache-Control: max-age` on rates, so no refresh reads a stale reply.
+ */
+export const RATE_PENDING_REFRESH_MS = RATES_MAX_AGE_SECONDS * 1000;
+/** Most rates requests in one refresh: the routine window plus older provisional dates. */
+const RATE_MAX_REQUESTS_PER_REFRESH = 3;
+/** Key in `meta` of the time (ms since epoch) of the last rate refresh attempt. */
+const RATE_REFRESHED_AT_KEY = 'fx_rates_refreshed_at';
 
 /**
  * What the engine gives the hook after a pull, inside the group's sync lock. `auth` is for hooks
@@ -82,8 +93,8 @@ export function refreshRanges(today: string, dates: readonly string[]): DateRang
   const ranges: DateRange[] = [{ from: windowStart, to: today }];
   for (const date of dates) {
     if (date > today) continue;
-    const to = addDays(date, RATE_LOOKBACK_DAYS);
-    ranges.push({ from: addDays(date, -RATE_LOOKBACK_DAYS), to: to < today ? to : today });
+    const to = addDays(date, MAX_RATE_LOOKBACK_DAYS);
+    ranges.push({ from: addDays(date, -MAX_RATE_LOOKBACK_DAYS), to: to < today ? to : today });
   }
   return mergeRanges(ranges)
     .sort((a, b) => (a.to < b.to ? 1 : a.to > b.to ? -1 : 0))
