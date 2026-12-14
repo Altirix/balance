@@ -102,8 +102,9 @@ export function preloaded<T>(load: () => Promise<T>): () => Promise<T> {
  * Every lazy chunk is in the service worker precache, so this also works offline.
  */
 export function lazyScreen(loadScreen: Loader): ComponentType {
-  // The screen comes with the copy of the screens that load on first use (i18n/en.lazy.ts).
-  const load = () => Promise.all([loadScreen(), loadLazyCopy()]).then(([screen]) => screen);
+  // The copy of the screens that load on first use (i18n/en.lazy.ts) comes first: some of their
+  // modules read it as they load.
+  const load = () => loadLazyCopy().then(loadScreen);
   loaders.push(load);
   const make = () =>
     lazy(() =>
