@@ -8,7 +8,6 @@
       "entry": [
         "ocr-assets.ts",
         "src/features/scan/pdf/eval-entry.ts",
-        "src/features/attachments/image/index.ts",
         "tools/category-icons.mjs"
       ],
       "ignoreDependencies": ["onnxruntime-web"]
