@@ -108,7 +108,7 @@ describe('applyItemAssignments', () => {
 
 describe('row builders', () => {
   const inputs = inputsOf(openReceipt());
-  const [pizza, pasta] = inputs.items.map((l) => l.item_id) as [ItemId, ItemId];
+  const pizza = inputs.items[0]?.item_id as ItemId;
 
   it('toggle adds then removes', () => {
     expect(toggleItemMember(inputs, pizza, A)).toEqual({ item_id: pizza, member_id: A, weight: 1 });
