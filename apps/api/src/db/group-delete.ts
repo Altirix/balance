@@ -125,7 +125,6 @@ export async function markGroupDeleted(
   await notifyGroupChanged(tx, groupId);
 }
 
-/** Input of `deleteGroupByMember`. */
 export interface MemberDeleteInput {
   groupId: string;
   credentials: RequestCredentials;

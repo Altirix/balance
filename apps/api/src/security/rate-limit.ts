@@ -210,7 +210,6 @@ export function tooManyRequests(c: Context, retryAfterSeconds: number): Response
   return c.json(errorBody(RATE_LIMITED_CODE, 'Too many requests. Try again later.'), 429);
 }
 
-/** Options of `createRateLimits`. */
 export interface RateLimitsOptions {
   limits: LimitsConfig['rate'];
   /** Reverse proxy hops in front of the API. 0 reads the socket address. */

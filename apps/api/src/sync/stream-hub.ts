@@ -55,7 +55,6 @@ interface StreamCredentials {
   grantHash: Uint8Array | null;
 }
 
-/** What `open` needs. */
 interface StreamOpenInput {
   groupId: string;
   /** Rate limit key of the client IP. Used as a map key only. */
@@ -70,7 +69,6 @@ interface StreamOpenInput {
 /** Why `open` refused. `ip` covers both the IP cap and the cap of one IP key in one group. */
 type StreamRefusal = 'instance' | 'ip' | 'group' | 'closing';
 
-/** Result of `open`. */
 type StreamOpenResult =
   { ok: true; body: ReadableStream<Uint8Array> } | { ok: false; reason: StreamRefusal };
 
@@ -101,7 +99,6 @@ export interface StreamHub {
   close(): Promise<void>;
 }
 
-/** Options of `createStreamHub`. */
 export interface StreamHubOptions {
   db: Database;
   settings: StreamSettings;

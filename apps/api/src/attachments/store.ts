@@ -160,7 +160,6 @@ export async function findAttachment(
   return row ?? null;
 }
 
-/** Settings of `collectOrphanAttachments`. */
 export interface CollectOptions {
   /** A file younger than this many seconds is never an orphan: its event may still be queued. */
   graceSeconds: number;
@@ -170,7 +169,6 @@ export interface CollectOptions {
   now?: Date;
 }
 
-/** What `collectOrphanAttachments` did. */
 export interface CollectResult {
   /** Orphans found in this call. */
   checked: number;

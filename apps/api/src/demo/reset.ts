@@ -37,7 +37,6 @@ export interface CurrentDemo {
  */
 export type DemoResetWhen = 'missing' | 'due' | 'now';
 
-/** What `resetDemoGroup` needs. */
 export interface DemoResetDeps {
   db: Database;
   loader: GroupStateLoader;
@@ -46,7 +45,6 @@ export interface DemoResetDeps {
   now?: () => Date;
 }
 
-/** What `resetDemoGroup` did. */
 export interface DemoResetOutcome {
   /** The live demo group after the call. */
   demo: CurrentDemo;

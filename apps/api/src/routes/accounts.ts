@@ -80,7 +80,6 @@ const DEFAULT_ACCOUNT_NAME = 'Balance account';
 /** Body of the options route of a new account: the name the passkey list shows. Not stored. */
 const CreateOptionsRequest = z.strictObject({ name: PasskeyLabel.optional() });
 
-/** Options of `accountRoutes`. */
 export interface AccountRoutesOptions {
   passkey: PasskeyConfig;
   /** Clock. Tests only. */

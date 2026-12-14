@@ -27,7 +27,6 @@ export interface HeadListener {
 const LISTEN_RETRY_MIN_MS = 1_000;
 const LISTEN_RETRY_MAX_MS = 30_000;
 
-/** Options of `createPgHeadListener`. */
 export interface PgHeadListenerOptions {
   connectionString: string;
   /** Called with a safe label only (error class and SQLSTATE), never a message. */

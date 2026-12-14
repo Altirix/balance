@@ -9,7 +9,6 @@ import { inspectImage, mimeOf, sniffImage } from '../attachments/image';
  * end is refused, like an attachment: the web app strips them before it uploads.
  */
 
-/** Result of `inspectScanImage`. */
 export interface ScanImageReport {
   mime: ScanImageMime;
   /** Declared size in pixels. 0 when the file has none that can be read. */

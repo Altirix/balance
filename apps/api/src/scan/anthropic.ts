@@ -114,7 +114,6 @@ export function anthropicOutputSchema(): Record<string, unknown> {
   return stripSchema(scanModelJsonSchema()) as Record<string, unknown>;
 }
 
-/** Options of `createAnthropicRuntime`. */
 export interface AnthropicRuntimeOptions {
   config: Pick<
     AnthropicScanConfig,

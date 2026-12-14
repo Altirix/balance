@@ -6,7 +6,6 @@ import {
   type Log,
 } from '@balance/api/store';
 
-/** Options of `createDemoJob`. */
 export interface DemoJobOptions extends Omit<DemoResetDeps, 'now'> {
   log: Log;
 }

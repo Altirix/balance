@@ -55,7 +55,6 @@ interface ScanStats {
   results: number;
 }
 
-/** Options of `createScanService`. */
 export interface ScanServiceOptions {
   /** The reader of the provider (`ScanProvider.open`). The service knows no provider. */
   reader: ScanReader;

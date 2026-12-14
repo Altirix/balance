@@ -161,7 +161,6 @@ export async function putSession(
     .onConflictDoNothing();
 }
 
-/** Input of `createAccount`. */
 export interface CreateAccountInput {
   accountId: string;
   recoveryHash: Uint8Array;

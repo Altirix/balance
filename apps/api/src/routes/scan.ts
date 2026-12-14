@@ -44,7 +44,6 @@ const SCAN_JOB_PATH = '/groups/:id/scan/:jobId';
 /** Path of the public capability read. */
 const SCAN_STATUS_PATH = '/scan/status';
 
-/** Options of `scanRoutes`. */
 export interface ScanRoutesOptions {
   /** Proxy hops in front of the API, for the client IP key. */
   trustedProxyHops: number;

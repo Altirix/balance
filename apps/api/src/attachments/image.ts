@@ -12,7 +12,6 @@
 /** File formats the API accepts. They match `AttachmentMime`. */
 export type ImageFormat = 'webp' | 'jpeg';
 
-/** Result of `inspectImage`. */
 export interface ImageReport {
   format: ImageFormat;
   /** Declared size in pixels, 0 when the file has none that can be read. */

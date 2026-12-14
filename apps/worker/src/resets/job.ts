@@ -9,7 +9,6 @@ import {
 /** Most member resets one run finishes. The rest wait for the next tick. */
 const RESETS_PER_RUN = 50;
 
-/** Options of `createResetJob`. */
 export interface ResetJobOptions {
   db: Database;
   loader: GroupStateLoader;

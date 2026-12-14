@@ -37,7 +37,6 @@ import type { GroupStateLoader } from '../sync/state-loader';
 const DELETE_PATH = '/groups/:id/delete';
 const KEEP_PATH = '/groups/:id/keep';
 
-/** Options of `groupDeleteRoutes`. */
 export interface GroupDeleteRoutesOptions {
   /** Object storage of the attachment files. Null: no attachment routes, so no files. */
   storage: ObjectStorage | null;

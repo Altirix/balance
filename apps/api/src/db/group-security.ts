@@ -178,7 +178,6 @@ async function grantExists(tx: Transaction, groupId: string, hash: Uint8Array): 
   return row !== undefined && tokenHashesEqual(row.grantHash, hash);
 }
 
-/** Input of `storeUnlock`. */
 export interface UnlockInput {
   groupId: string;
   tokenHash: Uint8Array;
@@ -199,7 +198,6 @@ export async function storeUnlock(db: Database, input: UnlockInput): Promise<voi
   });
 }
 
-/** Input of `storePin`. */
 export interface SetPinInput {
   groupId: string;
   tokenHash: Uint8Array;
@@ -238,7 +236,6 @@ export async function removePin(
   });
 }
 
-/** Input of `rotateToken`. */
 export interface RotateInput {
   groupId: string;
   /** Hash of the token the request came with. */

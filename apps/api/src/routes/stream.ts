@@ -17,7 +17,6 @@ const STREAM_PATH = '/groups/:id/stream';
 /** Content type of the stream. */
 const EVENT_STREAM_TYPE = 'text/event-stream; charset=utf-8';
 
-/** Options of `streamRoutes`. */
 export interface StreamRoutesOptions {
   /** Proxy hops in front of the API, for the client IP key. */
   trustedProxyHops: number;

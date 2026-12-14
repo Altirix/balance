@@ -65,7 +65,6 @@ const GROUP_CONFLICT_MESSAGE = 'This group could not be created. Make a new link
 /** Error code of a create without a canonical group token in the Authorization header. */
 const INVALID_TOKEN_CODE = 'invalid_token';
 
-/** Options of `groupRoutes`. */
 export interface GroupRoutesOptions {
   /** `client_ts` ahead of `server_ts` by more than this many milliseconds sets `clock_ahead`. */
   maxClockAheadMs: number;

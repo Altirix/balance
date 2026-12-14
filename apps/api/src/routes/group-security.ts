@@ -94,7 +94,6 @@ function storeErrorResponse(c: Context, err: unknown): Response {
   throw err;
 }
 
-/** Options of `groupSecurityRoutes`. */
 export interface GroupSecurityRoutesOptions {
   /** Clock for the stored grant date. Tests only. */
   now?: () => Date;

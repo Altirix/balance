@@ -52,7 +52,6 @@ export interface GroupAuthEnv {
   Variables: { group: AuthenticatedGroup; credentials: GroupCredentials };
 }
 
-/** Options of `groupAuth`. */
 export interface GroupAuthOptions {
   /**
    * When the group has a PIN, also require a valid PIN grant (default true). Only the unlock

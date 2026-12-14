@@ -17,7 +17,6 @@ import {
 /** Settings of the retention job: the `retention` section of config/limits.json. */
 export type RetentionSettings = LimitsConfig['retention'];
 
-/** Options of `createRetentionJob`. */
 export interface RetentionJobOptions {
   db: Database;
   /**

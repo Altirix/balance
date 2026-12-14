@@ -56,7 +56,6 @@ const PushEnvelope = z.strictObject({
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Options of `eventRoutes`. */
 export interface EventRoutesOptions {
   /** `client_ts` ahead of `server_ts` by more than this many milliseconds sets `clock_ahead`. */
   maxClockAheadMs: number;
