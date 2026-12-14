@@ -16,7 +16,7 @@ import {
   type Split,
 } from '@balance/schema';
 import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/members';
-import { joinNames } from '../roster/view';
+import { joinNames } from '../roster';
 import { t } from '../../i18n';
 
 export type ItemInputs = Extract<Split, { method: 'item' }>['inputs'];

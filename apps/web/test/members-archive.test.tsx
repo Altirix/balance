@@ -36,10 +36,16 @@ async function manage(name: string) {
   await userEvent.click(await screen.findByRole('button', { name: m.manage(name) }));
 }
 
+/** Archive opens the confirm sheet over the member screen. */
+async function openSheet() {
+  await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
+  return screen.findByRole('alertdialog', { name: m.archive.title });
+}
+
 async function archive(name: string) {
   await manage(name);
-  await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
-  await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
+  const sheet = await openSheet();
+  await userEvent.click(within(sheet).getByRole('button', { name: en.common.archiveMember }));
   await screen.findByRole('list', { name: m.archive.listLabel });
 }
 
@@ -48,15 +54,15 @@ describe('archive and restore a member', () => {
     await seed();
     renderMembers();
     await manage('Ben');
-    await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
-
-    await expectHeading({ name: m.archive.title });
-    expect(screen.getByText(m.archive.keepsBalance)).toBeVisible();
-    expect(screen.getByText(m.archive.hidden)).toBeVisible();
-    expect(screen.getByText(m.archive.owes('Ben', '£20.00'), { exact: false })).toBeVisible();
+    const sheet = await openSheet();
+    expect(within(sheet).getByText(m.archive.keepsBalance)).toBeVisible();
+    expect(within(sheet).getByText(m.archive.hidden)).toBeVisible();
+    expect(
+      within(sheet).getByText(m.archive.owes('Ben', '£20.00'), { exact: false }),
+    ).toBeVisible();
     expect(await outboxEvents()).toHaveLength(0);
 
-    await userEvent.click(screen.getByRole('button', { name: en.common.archiveMember }));
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.archiveMember }));
     expect(await screen.findByText(m.archive.saved('Ben'))).toBeVisible();
 
     const events = await outboxEvents();
@@ -73,12 +79,13 @@ describe('archive and restore a member', () => {
     expect(within(active).queryByText('Ben')).toBeNull();
   });
 
-  it('going back from the confirm step queues nothing', async () => {
+  it('closing the confirm sheet queues nothing', async () => {
     await seed();
     renderMembers();
     await manage('Ben');
-    await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
-    await userEvent.click(await screen.findByRole('button', { name: en.common.goBack }));
+    const sheet = await openSheet();
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.keepIt }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     await expectHeading({ name: 'Ben' });
     expect(await outboxEvents()).toHaveLength(0);
   });

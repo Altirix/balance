@@ -13,7 +13,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from '../../c
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { t } from '../../i18n';
-import { filterByName, FILTER_FROM } from '../members/filter';
+import { filterByName, FILTER_FROM } from '../../features/roster';
 import { lockedForMe, useMemberLinks } from '../../features/account/links';
 import { ClaimBanner } from '../account/ClaimBanner';
 import { signedIn } from '../../features/account/session';
