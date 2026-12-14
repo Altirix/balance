@@ -66,7 +66,6 @@ function doc(over: Partial<QueryDoc> = {}): QueryDoc {
     text: 'taxi to airport',
     date: '2026-12-03',
     totals: [{ minor: 2500, exponent: 2 }],
-    amounts: [{ minor: 2500, exponent: 2 }],
     categoryId: 'eating-out',
     payers: new Set(['ines']),
     sharers: new Set(['ines', 'me']),

@@ -1,13 +1,8 @@
 import { emptyState, type ProjectionState } from '@balance/core';
 import { describe, expect, it } from 'vitest';
-import {
-  docMatches,
-  parseAmount,
-  parseQuery,
-  rowMatcher,
-  searchDocOf,
-  type SearchDoc,
-} from '../src/features/expenses/search';
+import { searchDocOf } from '../src/features/expenses/search/doc';
+import { inRange, type SearchDoc } from '../src/features/expenses/search/match';
+import { parseAmount, parseQuery } from '../src/features/expenses/search/parse';
 import type { ExpenseRow } from '../src/features/expenses/view';
 
 /** A Tuesday. */
@@ -275,11 +270,12 @@ function stateWith(): ProjectionState {
   } as unknown as ProjectionState;
 }
 
-describe('search match', () => {
+describe('search text', () => {
   const state = stateWith();
   const pizza = row({ id: 'e1', title: 'Pizzería Luigi', amount: 4050, baseAmount: 4050 });
   const doc = searchDocOf(state, pizza);
-  const finds = (d: SearchDoc, text: string, today = TODAY) => docMatches(d, q(text, today));
+  /** True when every word of the query is in the search text, as a text node finds it. */
+  const finds = (d: SearchDoc, text: string) => q(text).every((term) => d.text.includes(term.text));
 
   it('finds by name, note, receipt line, category, payer, split member, and currency', () => {
     for (const text of [
@@ -294,11 +290,6 @@ describe('search match', () => {
     ]) {
       expect(finds(doc, text), text).toBe(true);
     }
-  });
-
-  it('needs every word to match', () => {
-    expect(finds(doc, 'pizzeria garlic')).toBe(true);
-    expect(finds(doc, 'pizzeria sushi')).toBe(false);
   });
 
   it('does not find a member whose share is 0', () => {
@@ -330,129 +321,59 @@ describe('search match', () => {
     expect(finds(water, 'gas')).toBe(false);
   });
 
-  it('finds the total, a receipt line, a payer amount, and a share', () => {
-    for (const text of ['40.50', '40,50', '£40.50', '4.50', '20.25', '3']) {
-      expect(finds(doc, text), text).toBe(true);
-    }
-    expect(finds(doc, '40.5')).toBe(true);
-    expect(finds(doc, '40.51')).toBe(false);
-  });
-
-  it('reads a whole number as that many pounds and any pence, never as a start of digits', () => {
-    expect(finds(doc, '40')).toBe(true);
-    expect(finds(doc, '20')).toBe(true);
-    expect(finds(doc, '4')).toBe(true);
-    expect(finds(doc, '41')).toBe(false);
-    expect(finds(doc, '405')).toBe(false);
-    const big = searchDocOf(state, row({ id: 'b', amount: 12000, baseAmount: 12000 }));
-    expect(finds(big, '12')).toBe(false);
-    expect(finds(big, '120')).toBe(true);
-  });
-
-  it('finds a refund by its size and by the word refund', () => {
+  it('finds a refund, and an expense that was refunded in full or in part, by its tag', () => {
     const refund = searchDocOf(
       state,
       row({ id: 'r', amount: -1250, baseAmount: -1250, refund: true }),
     );
-    expect(finds(refund, '12.50')).toBe(true);
-    expect(finds(refund, 'refund')).toBe(true);
-    expect(finds(refund, '>10')).toBe(true);
-    expect(finds(doc, 'refund')).toBe(false);
-  });
-
-  it('finds an expense that was refunded, in full or in part, by its tag', () => {
     const full = searchDocOf(state, row({ id: 'f', refunded: 'full' }));
     const part = searchDocOf(state, row({ id: 'p', refunded: 'partial' }));
+    expect(finds(refund, 'refund')).toBe(true);
+    expect(finds(doc, 'refund')).toBe(false);
     expect(finds(full, 'refunded')).toBe(true);
     expect(finds(part, 'partly refunded')).toBe(true);
     expect(finds(full, 'partly')).toBe(false);
     expect(finds(doc, 'refunded')).toBe(false);
   });
 
-  it('checks limits against the total only, in its currency or the group currency', () => {
-    expect(finds(doc, '>40')).toBe(true);
-    expect(finds(doc, '>40.50')).toBe(false);
-    expect(finds(doc, '>=40.50')).toBe(true);
-    expect(finds(doc, '<5')).toBe(false);
-    expect(finds(doc, '40-41')).toBe(true);
-    // A receipt line of 4.50 is not a total.
-    expect(finds(doc, '4-5')).toBe(false);
-    expect(finds(doc, 'under 40.50')).toBe(false);
-    expect(finds(doc, 'over 40')).toBe(true);
+  it('keeps the total in its currency and in the group currency', () => {
     const euro = searchDocOf(
       state,
       row({ id: 'eur', amount: 5000, currency: 'EUR', baseAmount: 4300, baseCurrency: 'GBP' }),
     );
-    expect(finds(euro, '43')).toBe(true);
-    expect(finds(euro, '50')).toBe(true);
-    expect(finds(euro, '44-49')).toBe(false);
-    expect(finds(euro, 'eur')).toBe(true);
+    expect(euro.totals).toEqual([
+      { minor: 5000, exponent: 2 },
+      { minor: 4300, exponent: 2 },
+    ]);
+    expect(searchDocOf(state, row({ id: 'r', amount: -1250, baseAmount: -1250 })).totals).toEqual([
+      { minor: 1250, exponent: 2 },
+    ]);
+  });
+});
+
+describe('amount limits', () => {
+  const range = (min: string | null, max: string | null, included = true) => {
+    const value = (text: string | null) =>
+      text === null ? null : (parseAmount(text)?.value ?? null);
+    return { min: value(min), max: value(max), minIncluded: included, maxIncluded: included };
+  };
+
+  it('compares amounts in the decimals of their currency, ends included or not', () => {
+    const pounds = { minor: 4050, exponent: 2 };
+    expect(inRange(pounds, range('40', '41'))).toBe(true);
+    expect(inRange(pounds, range('40.50', null))).toBe(true);
+    expect(inRange(pounds, range('40.50', null, false))).toBe(false);
+    expect(inRange(pounds, range(null, '40.50', false))).toBe(false);
+    expect(inRange(pounds, range('4', '5'))).toBe(false);
+    expect(inRange({ minor: 1500, exponent: 0 }, range('1500', '1500'))).toBe(true);
+    expect(inRange({ minor: 1500, exponent: 0 }, range(null, '15'))).toBe(false);
   });
 
-  it('compares amounts in the decimals of their currency', () => {
-    const yen = searchDocOf(
-      state,
-      row({ id: 'y', amount: 1500, currency: 'JPY', baseAmount: 800 }),
-    );
-    expect(finds(yen, '1500')).toBe(true);
-    expect(finds(yen, '15')).toBe(false);
-    const largest = { text: '', date: '2026-01-01', totals: [], amounts: [] } as SearchDoc;
-    const huge = { ...largest, amounts: [{ minor: 9_999_999_999_999, exponent: 0 }] };
-    expect(finds(huge, '9999999999.999')).toBe(false);
-    expect(
-      docMatches(huge, [
-        { text: 'x', amount: { value: { units: 9_999_999_999_999_000, scale: 3 }, whole: false } },
-      ]),
-    ).toBe(true);
-  });
-
-  it('finds by date terms', () => {
-    // pizza is on 12 March 2026.
-    for (const text of [
-      'march',
-      'mar 2026',
-      '2026-03',
-      '12/03',
-      '12 march',
-      '12/03/2026',
-      '2026',
-    ]) {
-      expect(finds(doc, text), text).toBe(true);
-    }
-    for (const text of ['april', 'mar 2025', '13/03', 'last week', 'today', '2025']) {
-      expect(finds(doc, text), text).toBe(false);
-    }
-    expect(finds(doc, 'yesterday', '2026-03-13')).toBe(true);
-    expect(finds(doc, 'last month', '2026-04-02')).toBe(true);
-  });
-
-  it('finds by date ranges', () => {
-    // pizza is on 12 March 2026.
-    for (const text of ['1 mar to 31 mar', 'since 12 march', 'until 12/03', 'march to may']) {
-      expect(finds(doc, text, '2026-12-13'), text).toBe(true);
-    }
-    for (const text of ['after 12 march', 'before 12/03', '13 mar to 1 apr']) {
-      expect(finds(doc, text, '2026-12-13'), text).toBe(false);
-    }
-  });
-
-  it('finds a word that looks like a date or number as text too', () => {
-    const may = searchDocOf(state, row({ id: 'm', title: 'May ball', date: '2026-06-01' }));
-    expect(finds(may, 'may')).toBe(true);
-    const flight = searchDocOf(state, row({ id: 'f', title: 'Flight 2031', amount: 9900 }));
-    expect(finds(flight, '2031')).toBe(true);
-  });
-
-  it('combines a date, an amount, and a word', () => {
-    expect(finds(doc, 'march >30 garlic')).toBe(true);
-    expect(finds(doc, 'march <30 garlic')).toBe(false);
-  });
-
-  it('builds a matcher for rows, and finds every row without terms', () => {
-    const rows = [pizza, row({ id: 'other', title: 'Taxi' })];
-    const docs = new Map(rows.map((r) => [r.id, searchDocOf(state, r)]));
-    expect(rows.filter(rowMatcher(docs, q('taxi'))).map((r) => r.id)).toEqual(['other']);
-    expect(rows.filter(rowMatcher(docs, q(''))).map((r) => r.id)).toEqual(['e1', 'other']);
-    expect(rows.filter(rowMatcher(new Map(), q('taxi')))).toEqual([]);
+  it('stays exact past the safe integers', () => {
+    const huge = { minor: 9_999_999_999_999, exponent: 0 };
+    const exact = { units: 9_999_999_999_999_000, scale: 3 };
+    const at = { min: exact, max: exact, minIncluded: true, maxIncluded: true };
+    expect(inRange(huge, at)).toBe(true);
+    expect(inRange(huge, { ...at, minIncluded: false })).toBe(false);
   });
 });

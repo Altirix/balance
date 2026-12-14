@@ -245,17 +245,6 @@ export async function continueImport(
   return result('done');
 }
 
-/** Runs the unfinished import of a group again, or returns null when there is none. */
-export async function resumeImport(
-  groupId: string,
-  onProgress: (sent: number, total: number) => void = () => {},
-  deps: RunDeps = {},
-): Promise<RunResult | null> {
-  const { db } = resolve(deps);
-  const job = await loadJob(groupId, db);
-  return job === null ? null : continueImport(job, onProgress, deps);
-}
-
 /** True when the server holds at least one event of the batch, so an open batch exists there. */
 async function serverHoldsBatch(db: BalanceDb, job: ImportJob): Promise<boolean> {
   const logged = await db.events.bulkGet(job.eventIds as EventRow['id'][]);

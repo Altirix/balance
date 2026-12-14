@@ -14,7 +14,7 @@ function exponentOf(code: string): number {
 }
 
 /**
- * The words and amounts the search looks at for one row of the expense list: what the row shows
+ * The words and totals the search looks at for one row of the expense list: what the row shows
  * (name, category with its parent, payers, currency, marks), and the note, the receipt lines, and
  * the members in the split. A deleted or missing record gives what the row alone holds.
  */
@@ -33,27 +33,14 @@ export function searchDocOf(state: ProjectionState, row: ExpenseRow): SearchDoc 
   if (row.currency !== row.baseCurrency) {
     totals.push({ minor: Math.abs(row.baseAmount), exponent: exponentOf(row.baseCurrency) });
   }
-  const amounts: DocAmount[] = [...totals];
   if (data !== undefined) {
     if (data.note !== null) words.push(data.note);
-    for (const item of data.items) {
-      words.push(item.label);
-      if (item.amount !== 0) amounts.push({ minor: Math.abs(item.amount), exponent });
-    }
+    for (const item of data.items) words.push(item.label);
     for (const line of [...data.payers, ...data.shares]) {
-      if (line.amount === 0) continue;
-      names.add(memberName(state, line.member_id));
-      amounts.push({ minor: Math.abs(line.amount), exponent });
+      if (line.amount !== 0) names.add(memberName(state, line.member_id));
     }
   }
   words.push(...names);
-  return { text: foldText(words.join('\n')), date: row.date, totals, amounts };
+  return { text: foldText(words.join('\n')), date: row.date, totals };
 }
 
-/** Search data for every row, by expense ID. */
-export function searchDocs(
-  state: ProjectionState,
-  rows: readonly ExpenseRow[],
-): Map<string, SearchDoc> {
-  return new Map(rows.map((r) => [r.id, searchDocOf(state, r)]));
-}

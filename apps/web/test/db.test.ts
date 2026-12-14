@@ -2,13 +2,7 @@ import 'fake-indexeddb/auto';
 import { Dexie, type IndexableType } from 'dexie';
 import { isUuidV7 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  getDeviceId,
-  getGroupToken,
-  getSelectedMember,
-  saveGroupToken,
-  setSelectedMember,
-} from '../src/db/identity';
+import { getDeviceId, setSelectedMember } from '../src/db/identity';
 import { BalanceDb, DB_VERSION } from '../src/db/schema';
 
 let name: string;
@@ -122,16 +116,17 @@ describe('identity', () => {
     expect(new Set(ids).size).toBe(1);
   });
 
-  it('keeps the token and selected member per group', async () => {
-    expect(await getGroupToken(GROUP, db)).toBeUndefined();
-    await saveGroupToken(GROUP, 'tok-1', db);
-    expect(await getGroupToken(GROUP, db)).toBe('tok-1');
-    expect(await getSelectedMember(GROUP, db)).toBeNull();
-
+  it('remembers the selected member of a known group only', async () => {
+    await db.groups.put({
+      group_id: GROUP,
+      token: 'tok-1',
+      name: '',
+      base_currency: '',
+      selected_member_id: null,
+      cursor_seq: 0,
+    });
     await setSelectedMember(GROUP, 'm1', db);
-    await saveGroupToken(GROUP, 'tok-2', db);
-    expect(await getSelectedMember(GROUP, db)).toBe('m1');
-    expect(await getGroupToken(GROUP, db)).toBe('tok-2');
+    expect((await db.groups.get(GROUP))?.selected_member_id).toBe('m1');
     await expect(setSelectedMember('missing', 'm1', db)).rejects.toThrow();
   });
 });

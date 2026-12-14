@@ -11,7 +11,6 @@ import {
   discardImport,
   loadJob,
   NotReadyError,
-  resumeImport,
   saveJob,
   startImport,
 } from '../src/features/import';
@@ -188,8 +187,8 @@ describe('failure and resume', () => {
 
     // A reload: the wizard finds the job and goes on with the same event IDs.
     gate.failAfter = Infinity;
-    const resumed = await resumeImport(w.groupId);
-    expect(resumed?.outcome).toBe('done');
+    const resumed = await continueImport((await loadJob(w.groupId))!);
+    expect(resumed.outcome).toBe('done');
     expect(new Set(w.server.log.map((e) => e.id)).size).toBe(w.server.log.length);
     expect(w.server.log.at(-1)?.type).toBe(COMMIT);
     const batchIds = w.server.log.filter((e) => e.batch_id === plan.batchId).map((e) => e.id);
