@@ -5,12 +5,11 @@
  * With no paths, the globs of docs-lint.config.json (relative to the repo root) are read.
  * Exit code 1 when a Mermaid block fails to render or a failing check finds anything.
  */
-import { glob, readFile } from 'node:fs/promises';
-import { relative, resolve } from 'node:path';
-import { extractMermaidBlocks } from './extract';
-import { checkText, type TextIssue } from './text-check';
-import { checkReleaseWording, type ReleaseWordingConfig } from './release-wording';
-import { renderMermaid, runPool, type RenderResult } from './mermaid-check';
+import { spawn } from 'node:child_process';
+import { glob, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+import { extractMermaidBlocks, lintDoc, type LintSettings } from './lint';
 
 const TOOL_DIR = resolve(import.meta.dirname, '..');
 const REPO_ROOT = resolve(TOOL_DIR, '../..');
@@ -32,17 +31,60 @@ export function firstErrorLine(output: string): string {
   return lines.find((line) => /error/i.test(line)) ?? lines[0] ?? 'mmdc exited with a non-zero status';
 }
 
-async function loadConfig(): Promise<LintConfig> {
-  const path = resolve(TOOL_DIR, 'docs-lint.config.json');
-  const config = JSON.parse(await readFile(path, 'utf8')) as LintConfig;
-  return { ...config, mmdcPath: resolve(TOOL_DIR, config.mmdcPath) };
+/** Renders one Mermaid source with mmdc. Null when it renders, else the error. */
+async function renderError(source: string, config: Config): Promise<string | null> {
+  const dir = await mkdtemp(join(tmpdir(), 'docs-lint-'));
+  try {
+    const puppeteer = {
+      executablePath: process.env['PUPPETEER_EXECUTABLE_PATH'] ?? config.puppeteerExecutablePath,
+      args: ['--no-sandbox'],
+    };
+    await writeFile(join(dir, 'in.mmd'), `${source}\n`);
+    await writeFile(join(dir, 'puppeteer.json'), JSON.stringify(puppeteer));
+    const args = ['-i', 'in.mmd', '-o', 'out.svg', '-p', 'puppeteer.json'];
+    const child = spawn(resolve(TOOL_DIR, config.mmdcPath), args, { cwd: dir });
+    let output = '';
+    child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
+    child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      output += `\ntimed out after ${config.renderTimeoutMs} ms`;
+    }, config.renderTimeoutMs);
+    const code = await new Promise<number>((done) => {
+      child.on('error', (error) => {
+        output += `\n${error.message}`;
+        done(-1);
+      });
+      child.on('close', (exit) => done(exit ?? -1));
+    });
+    clearTimeout(timer);
+    return code === 0 ? null : firstErrorLine(output);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
-/** The files the configured globs (relative to the repo root) match, sorted. */
-async function expandGlobs(globs: string[]): Promise<string[]> {
-  const files = new Set<string>();
-  for (const pattern of globs) {
-    for await (const file of glob(pattern, { cwd: REPO_ROOT })) files.add(resolve(REPO_ROOT, file));
+/** Runs `worker` over `items` with at most `limit` in flight. Results keep the input order. */
+export async function runPool<T, R>(items: readonly T[], limit: number, worker: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await worker(items[index] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
+}
+
+/** The paths given, or else the files the globs match in the repository. */
+async function docFiles(paths: string[], globs: string[]): Promise<string[]> {
+  const files = new Set(paths.map((p) => resolve(process.cwd(), p)));
+  if (paths.length === 0) {
+    for (const pattern of globs) {
+      for await (const file of glob(pattern, { cwd: REPO_ROOT })) files.add(resolve(REPO_ROOT, file));
+    }
   }
   return [...files].sort();
 }
