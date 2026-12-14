@@ -9,8 +9,8 @@ import {
   type SplitMethod,
 } from '@balance/schema';
 import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
-import { recentCategories } from '../../features/categories/recent';
-import { useCategoryHistory } from '../../features/categories/suggest';
+import { recentCategories } from '../../features/categories/history';
+import { useCategoryHistory } from '../../features/categories/history';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';

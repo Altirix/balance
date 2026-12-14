@@ -3,7 +3,7 @@ import { Field } from '../../components/Field';
 import { MAX_TITLE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import type { CategoryHistory } from '@balance/core';
-import { followDescription, isSuggestedCategory } from '../../features/categories/suggest';
+import { followDescription, isSuggestedCategory } from '../../features/categories/history';
 import type { MemberOption } from '../../features/expenses/members';
 import type { PaidBy } from '../../features/expenses/payers-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';

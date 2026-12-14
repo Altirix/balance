@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CategoryHistory } from '@balance/core';
-import { recentCategories } from '../src/features/categories/recent';
+import { recentCategories } from '../src/features/categories/history';
 
 const use = (categoryId: string, date: string, expenseId: string) => ({
   categoryId,

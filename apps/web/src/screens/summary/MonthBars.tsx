@@ -60,7 +60,7 @@ function MonthItem({ row, onOpen }: { row: MonthRow; onOpen: (month: string) => 
       <button
         type="button"
         className="month-bars__row month-bars__row--button"
-        aria-label={t.summary.openMonth(formatMonth(row.month), row.amount ?? '')}
+        aria-label={t.summary.openMonth(formatMonth(row.month), row.amount)}
         onClick={() => onOpen(row.month)}
       >
         <span className="month-bars__label">{row.label}</span>

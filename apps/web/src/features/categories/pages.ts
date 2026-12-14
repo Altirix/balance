@@ -6,22 +6,18 @@ import {
   type ProjectionState,
   type Summary,
 } from '@balance/core';
-import {
-  categoryById,
-  DEFAULT_CATEGORIES,
-  isSeedCategory,
-  seedSubcategories,
-} from '@balance/schema';
+import { DEFAULT_CATEGORIES } from '@balance/schema';
 import { formatAmount } from '../currency/format';
-import { rangeFor } from '../summary/range';
+import { rangeFor } from '../summary/dates';
 import { t } from '../../i18n';
 import {
   archivedCategories,
+  categoryName,
   isHiddenCategory,
   liveCategories,
-  liveSubcategories,
   parentChoices,
-} from './view';
+  subcategoryCount,
+} from '.';
 
 /*
  * The model of the category pages (gap 97, boards Categories, CategoryDetail, CategoryBudget,
@@ -41,7 +37,7 @@ export interface MonthBudgets {
 }
 
 export function monthBudgets(state: State, today: string): MonthBudgets {
-  const month = summarize(state, rangeFor('thisMonth', today, { from: '', to: '' }));
+  const month = summarize(state, rangeFor('thisMonth', today));
   const report = budgetReport(state, month);
   return {
     currency: month.currency,
@@ -93,12 +89,6 @@ export interface CategoryListRow {
   meta: string | null;
 }
 
-/** Number of sub-categories of a top-level category: built-in ones and the group's own. */
-function subCount(state: State, id: string): number {
-  const seeds = isSeedCategory(id) ? seedSubcategories(categoryById(id).id).length : 0;
-  return seeds + liveSubcategories(state, id).length;
-}
-
 /** "6 sub-categories · €12 a month", or "6 sub-categories" with no budget. */
 function withSubs(budgets: MonthBudgets, id: string, subs: number): string {
   const p = t.categories.pages;
@@ -114,7 +104,7 @@ function withSubs(budgets: MonthBudgets, id: string, subs: number): string {
  * sub-categories "€300 a month · €279.20 used"; nothing for neither.
  */
 function builtInMeta(state: State, budgets: MonthBudgets, id: string): string | null {
-  const subs = subCount(state, id);
+  const subs = subcategoryCount(state, id);
   if (subs > 0) return withSubs(budgets, id, subs);
   const line = budgets.byCategory.get(id);
   return line === undefined ? null : budgetUsed(line, budgets.currency);
@@ -138,27 +128,18 @@ export function ownRows(state: State, budgets: MonthBudgets): CategoryListRow[] 
   const p = t.categories.pages;
   // A sub-category of an archived parent is listed under Archived instead (D37).
   const shown = liveCategories(state).filter((category) => !isHiddenCategory(state, category.id));
-  return shown.map((category) => {
-    const parentId = category.data.parent_id;
-    if (parentId !== undefined) {
-      const parent = state.categories[parentId]?.data.name ?? categoryById(parentId).label;
-      return { id: category.id, name: category.data.name, meta: p.inParent(parent) };
-    }
-    const subs = subCount(state, category.id);
-    if (subs > 0) {
-      return {
-        id: category.id,
-        name: category.data.name,
-        meta: withSubs(budgets, category.id, subs),
-      };
-    }
-    const line = budgets.byCategory.get(category.id);
-    return {
-      id: category.id,
-      name: category.data.name,
-      meta: p.join(p.yours, line === undefined ? p.noBudget : budgetUsed(line, budgets.currency)),
-    };
-  });
+  const metaOf = ({ id, data }: (typeof shown)[number]): string => {
+    if (data.parent_id !== undefined) return p.inParent(categoryName(state, data.parent_id));
+    const subs = subcategoryCount(state, id);
+    if (subs > 0) return withSubs(budgets, id, subs);
+    const line = budgets.byCategory.get(id);
+    return p.join(p.yours, line === undefined ? p.noBudget : budgetUsed(line, budgets.currency));
+  };
+  return shown.map((category) => ({
+    id: category.id,
+    name: category.data.name,
+    meta: metaOf(category),
+  }));
 }
 
 /** The Whole group row: "€800 a month · €652.07 used", or "No budget". */
@@ -198,19 +179,13 @@ export function deletedRows(state: State): DeletedRow[] {
       const parent = category.data.parent_id;
       return parent === undefined || state.categories[parent]?.archived !== true;
     })
-    .map((category) => {
-      const parentId = category.data.parent_id;
-      return {
-        id: category.id,
-        name: category.data.name,
-        parent:
-          parentId === undefined
-            ? null
-            : (state.categories[parentId]?.data.name ?? categoryById(parentId).label),
-        eventId: category.lastEventId,
-        expenses: counts.get(category.id) ?? 0,
-      };
-    });
+    .map(({ id, data, lastEventId }) => ({
+      id,
+      name: data.name,
+      parent: data.parent_id === undefined ? null : categoryName(state, data.parent_id),
+      eventId: lastEventId,
+      expenses: counts.get(id) ?? 0,
+    }));
 }
 
 /** "Eating out · deleted 28 May · on 3 expenses": parent and count only when there are some. */

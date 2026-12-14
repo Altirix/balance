@@ -1,10 +1,6 @@
 import { useMemo } from 'react';
 import type { ProjectionState } from '@balance/core';
-import {
-  categoryOptions,
-  subcategoryOptions,
-  type CategoryOption,
-} from '../features/categories/view';
+import { categoryOptions, subcategoryOptions, type CategoryOption } from '../features/categories';
 import { t } from '../i18n';
 
 /** A top-level category and the sub-categories shown under it. */

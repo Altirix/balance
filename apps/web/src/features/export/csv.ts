@@ -6,7 +6,7 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import { t } from '../../i18n';
-import { monthRange } from '../budget/month';
+import { monthRange } from '../summary/dates';
 import { categoryDisplay } from '../expenses/view';
 import { balanceDirection, budgetRows, columnMembers, memberName, payerNames } from './rows';
 

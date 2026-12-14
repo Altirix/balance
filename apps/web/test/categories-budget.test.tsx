@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { buildActivity } from '../src/features/activity/build';
-import { wholeMonthOf } from '../src/features/budget';
+import { wholeMonthOf } from '../src/features/summary';
 import {
   categoryNameProblem,
   categoryOptions,

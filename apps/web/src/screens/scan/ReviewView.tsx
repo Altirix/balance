@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from '../../app/router';
 import type { ItemPosition, StripPlacement } from '@balance/core';
-import { useCategoryHistory } from '../../features/categories/suggest';
+import { useCategoryHistory } from '../../features/categories/history';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { rateBlocks } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
