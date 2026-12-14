@@ -72,12 +72,23 @@ function GoneScreen({
   const s = t.receipt.assign;
   if (kind === 'missing') {
     return (
-      <Gone title={s.notFoundTitle} body={s.notFoundBody} link={s.notFoundLink} to="/expenses" />
+      <Gone
+        title={t.common.expenseNotFound}
+        body={s.notFoundBody}
+        link={t.common.backToExpenses}
+        to="/expenses"
+      />
     );
   }
   if (kind === 'deleted') {
     return (
-      <Gone title={s.deletedTitle} body={s.deletedBody} link={s.deletedLink} to="/expenses" alert />
+      <Gone
+        title={s.deletedTitle}
+        body={s.deletedBody}
+        link={t.common.backToExpenses}
+        to="/expenses"
+        alert
+      />
     );
   }
   return (
@@ -120,7 +131,7 @@ function AssignNotices({ status, edited, onEditedOk, failed, tooLarge }: AssignN
         <div className="notice notice--info assign-edited" role="status">
           <span>{s.editedNotice}</span>
           <button type="button" className="button button--secondary" onClick={onEditedOk}>
-            {s.editedOk}
+            {t.common.ok}
           </button>
         </div>
       ) : null}
@@ -272,7 +283,7 @@ function AssignScreen(props: {
       <p className="assign__mode">{mine ? s.modeMine : s.modeFor(chosen.name)}</p>
       <p className="field__hint">{s.modeHint}</p>
 
-      <ul className="assign-lines" aria-label={s.itemsLabel}>
+      <ul className="assign-lines" aria-label={t.common.receiptItems}>
         {lines.map((line) => (
           <LineRow
             key={line.id}
@@ -345,10 +356,10 @@ function AssignScreen(props: {
           disabled={unassignedCount === 0}
           onClick={() => applySplit(everyone)}
         >
-          {s.splitRestShort}
+          {t.common.splitTheRest}
         </button>
         <UpLink className="button assign-bar__done" to={`/expenses/${expenseId}`}>
-          {s.done}
+          {t.common.done}
         </UpLink>
       </div>
     </section>
@@ -423,10 +434,10 @@ function SplitPicker(props: {
           disabled={props.picked.size === 0}
           onClick={props.onApply}
         >
-          {s.splitRestApply}
+          {t.common.splitTheRest}
         </button>
         <button type="button" className="button button--secondary" onClick={props.onCancel}>
-          {s.splitRestCancel}
+          {t.common.cancel}
         </button>
       </div>
     </div>

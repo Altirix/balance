@@ -178,7 +178,7 @@ export function ReceiptViewer({
             {sent ? v.titleSent : v.title}
           </h2>
           <button type="button" className="receipt-viewer__button" ref={closeRef} onClick={onClose}>
-            {v.close}
+            {t.common.close}
           </button>
         </div>
         <ModeButtons

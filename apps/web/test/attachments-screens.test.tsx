@@ -83,8 +83,8 @@ describe('photos in the add expense form', () => {
     expect(await getDb().blobs.count()).toBe(1);
     expect(upload).not.toHaveBeenCalled();
 
-    await userEvent.type(screen.getByLabelText(e.form.amount), '12.50');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Lunch');
+    await userEvent.type(screen.getByLabelText(en.common.amount), '12.50');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
 
     await waitFor(async () =>
@@ -102,8 +102,8 @@ describe('photos in the add expense form', () => {
     renderAt('/group/add');
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
-    await userEvent.type(screen.getByLabelText(e.form.amount), '9');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Taxi');
+    await userEvent.type(screen.getByLabelText(en.common.amount), '9');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Taxi');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
 
     await waitFor(async () => expect(await outboxTypes()).toEqual(['expense.created']));
@@ -200,12 +200,12 @@ describe('photos on the expense detail', () => {
 
     // Edit is the header pencil; Delete sits in the foot after the photos (board ExpenseDetail).
     const actions = screen.getByRole('group', { name: e.detail.actions });
-    expect(screen.getByRole('link', { name: e.detail.edit })).toBeVisible();
+    expect(screen.getByRole('link', { name: en.common.editExpense })).toBeVisible();
     expect(within(actions).getByRole('button', { name: e.detail.delete })).toBeVisible();
     expect(
       section.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(e.detail.edit).toBe('Edit expense');
+    expect(en.common.editExpense).toBe('Edit expense');
     expect(e.detail.delete).toBe('Delete expense');
   });
 
@@ -225,7 +225,7 @@ describe('photos on the expense detail', () => {
     const dialog = await screen.findByRole('dialog', { name: a.viewer.title });
     // The viewer reads the stored photo itself, so the picture comes a moment after the dialog.
     expect((await within(dialog).findByRole('img')).getAttribute('src')).toMatch(/^blob:/);
-    expect(within(dialog).getByRole('button', { name: a.viewer.close })).toHaveFocus();
+    expect(within(dialog).getByRole('button', { name: en.common.close })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(thumb).toHaveFocus();
@@ -254,7 +254,7 @@ describe('photos on the expense detail', () => {
     expect(screen.getByText(a.states.failed)).toBeInTheDocument();
 
     upload.mockResolvedValue(undefined);
-    await userEvent.click(screen.getByRole('button', { name: a.retry }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
     await waitFor(async () => expect(await outboxTypes()).toContain('attachment.added'));
     expect(await screen.findByText(a.states.uploaded)).toBeInTheDocument();
   });

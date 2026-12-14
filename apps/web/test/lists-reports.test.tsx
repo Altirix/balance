@@ -253,10 +253,10 @@ describe('expenses list screen', () => {
     Object.defineProperty(window, 'scrollY', { value: 1234, configurable: true });
     fireEvent.scroll(window);
     await userEvent.click(rows[3] as HTMLElement);
-    await screen.findByRole('link', { name: en.expenses.common.back });
+    await screen.findByRole('link', { name: en.common.back });
     expect(router.state.location.pathname).toMatch(/^\/expenses\/./);
 
-    await userEvent.click(screen.getByRole('link', { name: en.expenses.common.back }));
+    await userEvent.click(screen.getByRole('link', { name: en.common.back }));
     await screen.findAllByRole('link', { name: /^Item/ });
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1234));
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });

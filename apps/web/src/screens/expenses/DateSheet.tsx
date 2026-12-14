@@ -71,8 +71,8 @@ export default function DateSheet(props: DateSheetProps) {
     <BottomSheet
       modal={{ rootRef, onKeyDown }}
       titleId={`${uid}-title`}
-      title={d.title}
-      closeLabel={s.close}
+      title={t.common.date}
+      closeLabel={t.common.close}
       closeRef={keepRef}
       className="date-sheet"
       onClose={props.onClose}
@@ -89,7 +89,7 @@ export default function DateSheet(props: DateSheetProps) {
           </button>
         ))}
       </div>
-      <div role="group" aria-label={d.presetsLabel} className="date-sheet__presets">
+      <div role="group" aria-label={t.common.quickPicks} className="date-sheet__presets">
         {presetsOf(pick.mode).map((preset) => (
           <button
             key={preset}

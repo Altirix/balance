@@ -52,7 +52,7 @@ export function CompareEntry({ toward, hasPhotos, ready, onStart, onPick }: Comp
         accept="image/*"
         multiple
         hidden
-        aria-label={e.inputLabel}
+        aria-label={t.common.photosOfTheReceipt}
         data-testid="compare-photos-input"
         onChange={picked}
       />

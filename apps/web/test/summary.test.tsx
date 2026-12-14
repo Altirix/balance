@@ -202,7 +202,7 @@ describe('summary screen', () => {
     const week = screen.getByText(/ – /, { selector: '.summary__period' }).textContent ?? '';
     expect(screen.queryByRole('region', { name: s.byDay })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /£120.00\. Show its expenses$/ }));
-    const card = await screen.findByRole('region', { name: s.expensesCard });
+    const card = await screen.findByRole('region', { name: en.common.expenses });
     expect(within(card).getByText('Vet')).toBeInTheDocument();
     expect(within(card).getByText('Bus')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: /See in Expenses/ })).toHaveAttribute(
@@ -228,9 +228,9 @@ describe('summary screen', () => {
     renderSummary();
     await screen.findByText('£120.00', { selector: 'p' });
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
-    const from = screen.getByLabelText(s.customFrom);
+    const from = screen.getByLabelText(en.common.from);
     expect(from).toHaveValue(`${TODAY.slice(0, 7)}-01`);
-    expect(screen.getByLabelText(s.customTo)).toHaveValue(TODAY);
+    expect(screen.getByLabelText(en.common.to)).toHaveValue(TODAY);
     expect(await screen.findByText('£120.00', { selector: 'p' })).toBeInTheDocument();
     fireEvent.change(from, { target: { value: lastMonthDate() } });
     expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();

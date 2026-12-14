@@ -39,8 +39,8 @@ export default function FormDateSheet(props: FormDateSheetProps) {
     setMonth(next.slice(0, 7));
   };
   const chips: { key: string; label: string; day: string }[] = [
-    { key: 'today', label: d.today, day: props.today },
-    { key: 'yesterday', label: d.yesterday, day: addDays(props.today, -1) },
+    { key: 'today', label: t.common.today, day: props.today },
+    { key: 'yesterday', label: t.common.yesterday, day: addDays(props.today, -1) },
   ];
   const [lastUsed] = useState(() => lastUsedDay(expenseDates(props.state), props.today));
   if (lastUsed !== null) chips.push({ key: 'last', label: longDay(lastUsed), day: lastUsed });
@@ -49,13 +49,13 @@ export default function FormDateSheet(props: FormDateSheetProps) {
     <BottomSheet
       modal={{ rootRef, onKeyDown }}
       titleId={`${uid}-title`}
-      title={t.expenses.form.date}
+      title={t.common.date}
       closeLabel={d.close}
       closeRef={keepRef}
       className="date-sheet"
       onClose={props.onClose}
     >
-      <div role="group" aria-label={d.quickLabel} className="date-sheet__presets">
+      <div role="group" aria-label={t.common.quickPicks} className="date-sheet__presets">
         {chips.map((chip) => (
           <button key={chip.key} type="button" className="cat-chip" onClick={() => pick(chip.day)}>
             {chip.label}

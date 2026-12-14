@@ -41,7 +41,7 @@ export function MemberTools(props: MemberToolsProps) {
     <div className="member-tools">
       <div className="member-tools__filter">
         <label className="sr-only" htmlFor={id}>
-          {s.filterLabel}
+          {t.common.findAMember}
         </label>
         <input
           id={id}
@@ -49,7 +49,7 @@ export function MemberTools(props: MemberToolsProps) {
           className="input"
           autoComplete="off"
           enterKeyHint="search"
-          placeholder={s.filterPlaceholder}
+          placeholder={t.common.findAMember}
           value={props.query}
           onChange={(e) => props.onQuery(e.target.value)}
           onKeyDown={(e) => {

@@ -31,9 +31,9 @@ export function CodeCard({ link, until, hint, onNewCode, busy, children }: CodeC
       {left > 0 ? (
         <LinkPill
           link={link}
-          label={d.heading}
+          label={t.common.addADevice}
           copyLabel={d.copy}
-          copied={t.account.copied}
+          copied={t.common.linkCopied}
           copyFailed={t.account.copyFailed}
         />
       ) : null}

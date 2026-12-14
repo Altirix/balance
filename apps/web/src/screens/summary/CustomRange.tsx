@@ -14,7 +14,6 @@ export function CustomRange({
   view: Custom;
   onChange: (next: Custom) => void;
 }) {
-  const s = t.summary;
   const set = (end: 'from' | 'to', value: string) => {
     if (value === '') return;
     const next = { ...view, [end]: value };
@@ -28,11 +27,11 @@ export function CustomRange({
     <div className="summary-custom">
       <DateBox
         id="summary-from"
-        label={s.customFrom}
+        label={t.common.from}
         value={view.from}
         onPick={(v) => set('from', v)}
       />
-      <DateBox id="summary-to" label={s.customTo} value={view.to} onPick={(v) => set('to', v)} />
+      <DateBox id="summary-to" label={t.common.to} value={view.to} onPick={(v) => set('to', v)} />
     </div>
   );
 }

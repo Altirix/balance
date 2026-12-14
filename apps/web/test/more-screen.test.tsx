@@ -25,22 +25,22 @@ describe('More screen', () => {
     await seedGroup();
     renderAt('/more');
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.more.title }),
+      await screen.findByRole('heading', { level: 1, name: en.common.moreText }),
     ).toBeVisible();
     const m = en.screens.more;
     // The header pill holds the title; the group name is under it.
     await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(1));
-    for (const heading of [m.groupHeading, m.dataHeading, m.settingsHeading]) {
+    for (const heading of [en.common.group, m.dataHeading, en.common.settings]) {
       expect(screen.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
     const expected: [string, string][] = [
-      [m.members, '/more/members'],
-      [en.categories.moreLink, '/more/categories'],
-      [en.presets.title, '/more/presets'],
+      [en.common.members, '/more/members'],
+      [en.common.categories, '/more/categories'],
+      [en.common.presets, '/more/presets'],
       [en.recurring.title, '/more/recurring'],
-      [m.exportImport, '/more/export'],
-      [m.importOther, '/more/import'],
-      [m.settings, '/more/settings'],
+      [en.common.exportAndImport, '/more/export'],
+      [en.common.importFromAnotherApp, '/more/import'],
+      [en.common.settingsAndPrivacy, '/more/settings'],
     ];
     for (const [name, href] of expected) {
       // The accessible name is the label, then the row's second line where it has one.
@@ -100,7 +100,7 @@ describe('PageHeader', () => {
       'id',
       'screen-title',
     );
-    expect(screen.getByRole('link', { name: en.header.back })).toHaveAttribute('href', '/expenses');
+    expect(screen.getByRole('link', { name: en.common.back })).toHaveAttribute('href', '/expenses');
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
   });
 

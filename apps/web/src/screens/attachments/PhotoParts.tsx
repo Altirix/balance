@@ -84,7 +84,7 @@ export function PhotoProblems({ items, readOnly, onRetry }: PhotoProblemsProps) 
               className="button button--secondary"
               onClick={() => onRetry(item.photo.id)}
             >
-              {a.retry}
+              {t.common.tryAgain}
             </button>
           )}
         </li>
@@ -216,7 +216,7 @@ function PhotoCard({ item, label, removeLabel, ownerType, readOnly, onOpen, onRe
         ) : (
           <span className="photos__placeholder">
             {file.status === 'loading'
-              ? a.thumb.loading
+              ? t.common.loading
               : file.status === 'missing'
                 ? a.thumb.unavailable
                 : a.thumb.loadFailed}

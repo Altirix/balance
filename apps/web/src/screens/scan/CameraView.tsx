@@ -218,7 +218,7 @@ function LiveView({
   return (
     <section aria-labelledby="scan-title" className="scan scan-camera">
       <PageHeader
-        title={c.title}
+        title={t.common.scanWithCamera}
         titleId="scan-title"
         titleFocusable
         onBack={onCancel}

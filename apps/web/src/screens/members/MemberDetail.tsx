@@ -164,7 +164,7 @@ function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked
       setName(clean);
       setDone(d.renamed(clean));
     } catch {
-      setFailed(d.errorFailed);
+      setFailed(t.common.changeNotSaved);
     } finally {
       onBusy(false);
     }
@@ -188,7 +188,7 @@ function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked
       {locked ? <p className="field__hint">{t.account.member.other}</p> : null}
       <div className="field">
         <label className="field__label" htmlFor="rename-field">
-          {d.nameLabel}
+          {t.common.name}
         </label>
         <input
           id="rename-field"
@@ -263,7 +263,7 @@ function RestoreSection({
         </p>
       ) : null}
       <button type="button" className="button" disabled={busy} onClick={() => void restore()}>
-        {busy ? a.restoring : a.restore}
+        {busy ? t.common.saving : a.restore}
       </button>
     </section>
   );
@@ -368,7 +368,7 @@ function PeriodForm({ member, today, onReview }: ReviewProps) {
       <h2 id="period-title">{leave ? d.leaveHeading : d.rejoinHeading}</h2>
       <Field
         id="period-date"
-        label={leave ? d.leaveLabel : d.rejoinLabel}
+        label={leave ? d.leaveLabel : t.common.moveInDate}
         hint={leave ? d.leaveHint : d.rejoinHint}
         error={error}
       >
@@ -386,7 +386,7 @@ function PeriodForm({ member, today, onReview }: ReviewProps) {
         )}
       </Field>
       <button type="submit" className="button">
-        {leave ? d.leaveSubmit : d.rejoinSubmit}
+        {leave ? t.common.reviewChange : t.common.reviewChange}
       </button>
     </form>
   );
@@ -399,7 +399,7 @@ function ArchiveSection({ self, onArchive }: { self: boolean; onArchive: () => v
       <h2 id="archive-title">{a.heading}</h2>
       <p className="field__hint">{self ? a.self : a.intro}</p>
       <button type="button" className="button button--danger" disabled={self} onClick={onArchive}>
-        {a.button}
+        {t.common.archiveMember}
       </button>
     </section>
   );

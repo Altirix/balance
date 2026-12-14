@@ -7,13 +7,11 @@ export const scan = {
   compare,
   pdf,
   entry: {
-    button: 'Scan receipt',
     /** The pill in the New expense header (board AddExpense). */
     pill: 'Scan',
     hint: 'Take a photo and we read the items for you.',
   },
   capture: {
-    title: 'Scan receipt',
     intro: 'Lay the receipt flat in good light. Take a photo of the whole receipt.',
     take: 'Take a photo',
     byHand: 'Enter the items by hand',
@@ -21,9 +19,7 @@ export const scan = {
     privacyHosted:
       "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read.",
     modeLegend: 'How should we read the receipt?',
-    modeDevice: 'On-device OCR',
     modeDeviceHint: 'Processed on this device. Works offline once the reader is downloaded.',
-    modeServer: 'External LLM',
     modeServerHint: 'Better with hard receipts. Uploaded to this server to be read.',
     modeBothHint:
       'Read with on-device OCR first. After you confirm, the photos are uploaded to this server to be read, and you see both readings together.',
@@ -38,11 +34,9 @@ export const scan = {
     readerChecking: 'Checking the reader.',
     readerUnsupported: 'The reader does not run on this device. You can enter the items by hand.',
     inputLabel: 'Photo of the receipt',
-    inputLabelMany: 'Photos of the receipt',
     back: 'Back to add expense',
     longReceipt:
       'Long receipt? Read one photo, then add more. You can also choose several at once.',
-    camera: 'Scan with camera',
     cameraHint: 'The camera guides you down a long receipt and takes the photos by itself.',
     cameraMissing:
       'This browser cannot open the camera from the app. Take a photo or choose one instead.',
@@ -51,7 +45,6 @@ export const scan = {
     cameraFailed: 'The camera could not start. Take a photo or choose one instead.',
   },
   camera: {
-    title: 'Scan with camera',
     back: 'Stop the camera and go back',
     intro:
       'Hold the phone flat over the top of the receipt. The first photo is taken by itself. Then move down slowly.',
@@ -83,7 +76,6 @@ export const scan = {
     },
     sweep: {
       start: 'Start',
-      done: 'Done',
       ready: 'Put the top of the receipt in view, then tap Start',
       going: 'Move down the receipt steadily',
       slower: 'A little slower',
@@ -133,7 +125,6 @@ export const scan = {
     shutter: 'Take a photo now',
     auto: 'Take photos by themselves',
     torch: 'Camera light',
-    done: 'Done',
     count: (n: number, max: number) => `${n} of ${max} photos`,
     progressLabel: 'Way to the next photo',
     stripLabel: 'Photos taken',
@@ -149,7 +140,6 @@ export const scan = {
       more: 'Add more photos',
       retake: (n: number) => `Retake photo ${n}`,
       remove: (n: number) => `Remove photo ${n}`,
-      cancel: 'Cancel',
       cameraStopped: 'The camera stopped. You can read the photos you have, or cancel.',
     },
   },
@@ -211,7 +201,6 @@ export const scan = {
     editsWarning:
       'Reading again replaces the lines you see now, so your edits to the lines are lost. The description, date, category, and payer stay.',
     editsConfirm: 'Read again',
-    editsCancel: 'Keep my edits',
     gone: 'The photos are not kept after you leave this screen, so you cannot add one to this draft. Start over to scan again.',
   },
   failure: {
@@ -309,7 +298,6 @@ export const scan = {
   },
   review: {
     heading: 'Check the receipt',
-    back: 'Back',
     introScan:
       'We read this from the photo. Check every line against the receipt and fix what is wrong.',
     introDevice:
@@ -327,10 +315,7 @@ export const scan = {
     introHand: 'Enter each line of the receipt. Next you choose who had what.',
     startOver: 'Start over',
     startOverHint: 'Throw this draft away and go back to add expense.',
-    sectionItems: 'Items',
-    itemName: 'Item name',
     itemQuantity: 'Quantity',
-    itemPrice: 'Price',
     quantityInvalid: 'Quantity: enter a whole number from 1.',
     nameInvalid: 'Name: this text has a character that is not allowed.',
     lineLabel: (n: number) => `Line ${n}`,
@@ -342,7 +327,6 @@ export const scan = {
         `Lines ${copyFrom} to ${copyTo} read the same as lines ${firstFrom} to ${firstTo}. Two photos may show the same part of the receipt.`,
       mark: 'May be read twice',
       remove: 'Remove the duplicates',
-      now: 'Now',
       without: 'Without them',
       totalAgrees: 'the total agrees',
       totalDiffers: (diff: string) => `the total is ${diff} off`,
@@ -374,11 +358,8 @@ export const scan = {
     barMismatch: (sum: string, stated: string, diff: string, higher: boolean) =>
       `Adds up to ${sum}. Receipt total ${stated}, ${diff} ${higher ? 'more' : 'less'}.`,
     fixErrorsGo: 'Go to the first field to fix',
-    discountName: 'Discount',
     adjustmentName: 'Adjustment',
-    unnamedLine: 'Unnamed line',
     sectionExtras: 'Tax, service, and tip',
-    tax: 'Tax',
     taxIncluded: 'Prices include tax',
     taxIncludedHint: 'On: the item prices already contain the tax. We show it but do not add it.',
     taxModeOnTop: 'Tax is added on top of the item prices.',
@@ -392,7 +373,6 @@ export const scan = {
       'The tax of each code, as printed. A person who takes only items of a code with no tax pays no tax.',
     taxGroupCode: 'Code',
     taxGroupRate: 'Rate %',
-    taxGroupTax: 'Tax',
     taxGroupNet: (net: string, lines: number) =>
       `${lines} ${lines === 1 ? 'line' : 'lines'}, ${net}`,
     taxGroupCodeFor: (n: number) => `Code of tax row ${n}`,
@@ -408,11 +388,8 @@ export const scan = {
     totalsHeading: 'What the receipt adds up to',
     totalsItems: (count: number) => `Items (${count})`,
     totalsCoupons: 'Coupons',
-    totalsDiscount: 'Discount',
     totalsTaxOnTop: 'Tax added on top',
     totalsTaxIncluded: 'Tax inside the prices',
-    totalsService: 'Service charge',
-    totalsTip: 'Tip',
     totalsToPay: 'Total to pay',
     checksAgree: 'All checks agree: items, coupons, tax, and total.',
     checksOff: 'Not everything agrees yet. See what is off:',
@@ -423,9 +400,6 @@ export const scan = {
     checkSavings: (counted: string, printed: string) =>
       `The coupons and discount add up to ${counted}, the receipt says ${printed} saved.`,
     checkOfCode: (code: string) => `Code ${code}.`,
-    service: 'Service charge',
-    tip: 'Tip',
-    sectionTotal: 'Total check',
     total: 'Total on the receipt',
     totalHint: 'Leave empty when you do not know it.',
     linesSum: (amount: string) => `Lines, tax, service, and tip add up to ${amount}.`,
@@ -439,17 +413,11 @@ export const scan = {
     fixUseSumHint: 'Trust the lines. The printed total is set to their sum.',
     fixAdded: 'An adjustment line was added.',
     fixApplied: 'The total now matches the lines.',
-    sectionExpense: 'Expense',
-    description: 'Description',
     titleHint: 'For example: Dinner at Luigi',
-    date: 'Date',
-    category: 'Category',
-    paidBy: 'Paid by',
     keepPhoto: 'Keep the photos with the expense',
     keepPhotoHint:
       'They are uploaded and stored on the server with the expense, so the group can view them later from the expense.',
     save: 'Save and choose who had what',
-    saving: 'Saving',
     saveHint: 'The expense counts in the balances after every line has a person.',
     fixErrors: 'Fix the fields marked above, then save.',
     saveFailed: 'We could not save the receipt. Your changes are still here. Try again.',
@@ -527,9 +495,5 @@ export const scan = {
   warningPrefixDevice: 'From the reader:',
   rowLabels: {
     unnamedItem: 'Item',
-    discount: 'Discount',
-    tax: 'Tax',
-    service: 'Service charge',
-    tip: 'Tip',
   },
 };

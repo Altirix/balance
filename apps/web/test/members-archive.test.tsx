@@ -38,8 +38,8 @@ async function manage(name: string) {
 
 async function archive(name: string) {
   await manage(name);
-  await userEvent.click(await screen.findByRole('button', { name: m.archive.button }));
-  await userEvent.click(await screen.findByRole('button', { name: m.archive.confirm }));
+  await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
+  await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
   await screen.findByRole('list', { name: m.archive.listLabel });
 }
 
@@ -48,7 +48,7 @@ describe('archive and restore a member', () => {
     await seed();
     renderMembers();
     await manage('Ben');
-    await userEvent.click(await screen.findByRole('button', { name: m.archive.button }));
+    await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
 
     expect(await screen.findByRole('heading', { name: m.archive.title })).toBeVisible();
     expect(screen.getByText(m.archive.keepsBalance)).toBeVisible();
@@ -56,7 +56,7 @@ describe('archive and restore a member', () => {
     expect(screen.getByText(m.archive.owes('Ben', '£20.00'), { exact: false })).toBeVisible();
     expect(await outboxEvents()).toHaveLength(0);
 
-    await userEvent.click(screen.getByRole('button', { name: m.archive.confirm }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.archiveMember }));
     expect(await screen.findByText(m.archive.saved('Ben'))).toBeVisible();
 
     const events = await outboxEvents();
@@ -77,8 +77,8 @@ describe('archive and restore a member', () => {
     await seed();
     renderMembers();
     await manage('Ben');
-    await userEvent.click(await screen.findByRole('button', { name: m.archive.button }));
-    await userEvent.click(await screen.findByRole('button', { name: m.archive.cancel }));
+    await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
+    await userEvent.click(await screen.findByRole('button', { name: en.common.goBack }));
     expect(await screen.findByRole('heading', { name: 'Ben' })).toBeVisible();
     expect(await outboxEvents()).toHaveLength(0);
   });
@@ -87,7 +87,7 @@ describe('archive and restore a member', () => {
     await seed();
     renderMembers();
     await manage('Ana');
-    expect(await screen.findByRole('button', { name: m.archive.button })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: en.common.archiveMember })).toBeDisabled();
     expect(screen.getByText(m.archive.self)).toBeVisible();
   });
 

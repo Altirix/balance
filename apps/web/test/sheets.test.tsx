@@ -37,14 +37,14 @@ describe('full-screen sheets', () => {
     await seedGroup();
     renderAt('/group/add');
     const save = await screen.findByRole('button', { name: en.expenses.form.save });
-    expect(screen.queryByRole('navigation', { name: en.nav.label })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: en.common.group })).not.toBeInTheDocument();
     expect(save.closest('.form-actions')).toHaveTextContent(/^Split \d ways · enter the amount/);
   });
 
   it('the group home keeps the tab bar', async () => {
     await seedGroup();
     renderAt('/group');
-    expect(await screen.findByRole('navigation', { name: en.nav.label })).toBeVisible();
+    expect(await screen.findByRole('navigation', { name: en.common.group })).toBeVisible();
   });
 });
 

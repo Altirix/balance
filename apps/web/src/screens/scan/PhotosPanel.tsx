@@ -136,7 +136,7 @@ export function PhotosPanel({
             className="button button--secondary button--block"
             onClick={() => setPending(null)}
           >
-            {s.editsCancel}
+            {t.common.keepMyEdits}
           </button>
         </div>
       ) : full ? (
@@ -175,7 +175,7 @@ export function PhotosPanel({
         accept="image/*"
         multiple
         hidden
-        aria-label={t.scan.capture.inputLabelMany}
+        aria-label={t.common.photosOfTheReceipt}
         data-testid="scan-add-gallery-input"
         onChange={added}
       />

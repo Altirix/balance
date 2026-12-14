@@ -34,7 +34,7 @@ export function GroupList({ groups, closed, wide }: GroupListProps) {
           <li className="landing-groups__item">
             <ChildLink className="landing-groups__create" to="/new">
               <PlusIcon className="landing-groups__create-icon" />
-              {s.create}
+              {t.common.createGroup}
             </ChildLink>
           </li>
         )}
@@ -74,7 +74,7 @@ function GroupRow({ group }: { group: DeviceGroup }) {
       </span>
       {group.amount === null ? (
         // Board LandingReturningNoName: this device has not picked a name in the group yet.
-        <span className="landing-group__who">{s.whoAreYou}</span>
+        <span className="landing-group__who">{t.common.whoAreYou}</span>
       ) : (
         <span className="landing-group__balance" data-direction={group.direction ?? 'settled'}>
           <span className="landing-group__amount">
@@ -87,7 +87,7 @@ function GroupRow({ group }: { group: DeviceGroup }) {
               ? s.youOwe
               : group.direction === 'owed'
                 ? s.youAreOwed
-                : s.settled}
+                : t.common.settled}
           </span>
         </span>
       )}

@@ -25,7 +25,7 @@ async function pick(name: string, file: File = fixtureFile(name)) {
   await userEvent.upload(await screen.findByLabelText(s.file.label), file);
 }
 
-const next = () => userEvent.click(screen.getByRole('button', { name: s.controls.next }));
+const next = () => userEvent.click(screen.getByRole('button', { name: en.common.next }));
 
 beforeEach(resetAll);
 afterEach(() => {
@@ -37,21 +37,25 @@ describe('entry points', () => {
   it('has a section in settings and a link in the export screen', async () => {
     await seedWorld();
     renderAt('/more/settings');
-    const section = await screen.findByRole('region', { name: s.entry.title });
-    await userEvent.click(within(section).getByRole('link', { name: s.entry.open }));
-    expect(await screen.findByRole('heading', { level: 1, name: s.title })).toBeVisible();
+    const section = await screen.findByRole('region', { name: en.common.importFromAnotherApp });
+    await userEvent.click(
+      within(section).getByRole('link', { name: en.common.importFromAnotherApp }),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.importFromAnotherApp }),
+    ).toBeVisible();
   });
 
   it('links from the export screen', async () => {
     await seedWorld();
     renderAt('/more/export');
-    const link = await screen.findByRole('link', { name: s.link.fromExport });
+    const link = await screen.findByRole('link', { name: en.common.importFromAnotherApp });
     expect(link).toHaveAttribute('href', '/more/import');
   });
 
   it('puts "Restore from a file" on the landing page', async () => {
     renderAt('/');
-    const link = await screen.findByRole('link', { name: s.landing.restore });
+    const link = await screen.findByRole('link', { name: en.common.restoreFromAFile });
     expect(link).toHaveAttribute('href', '/import');
   });
 });
@@ -75,7 +79,7 @@ describe('step 1, the file', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Line \d+/);
     expect(alert.textContent).not.toContain('Dinner');
-    expect(screen.queryByRole('button', { name: s.controls.next })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.common.next })).toBeNull();
   });
 });
 
@@ -101,7 +105,7 @@ describe('step 2, the members', () => {
     const cleo = (await screen.findByLabelText(s.members.choiceLabel('Cleo'))) as HTMLSelectElement;
     await userEvent.selectOptions(cleo, `member:${w.ana}`);
     expect(screen.getByRole('alert')).toHaveTextContent(s.members.twice);
-    expect(screen.getByRole('button', { name: s.controls.next })).toBeDisabled();
+    expect(screen.getByRole('button', { name: en.common.next })).toBeDisabled();
     const skip = within(cleo).getByRole('option', { name: s.members.optionSkip });
     expect(skip).toBeDisabled();
   });
@@ -116,7 +120,7 @@ describe('step 3, the rates', () => {
     await next();
     expect(await screen.findByRole('heading', { name: s.rates.title })).toBeVisible();
     expect(screen.getByText(s.steps.progress(3, 4))).toBeVisible();
-    const nextButton = screen.getByRole('button', { name: s.controls.next });
+    const nextButton = screen.getByRole('button', { name: en.common.next });
     expect(nextButton).toBeDisabled();
     await userEvent.type(screen.getByLabelText(s.rates.label('EUR', 'GBP')), '0');
     expect(screen.getByText(en.currency.rate.errors.RATE_INVALID ?? '')).toBeVisible();
@@ -149,8 +153,8 @@ describe('step 4, the preview', () => {
     await next();
     expect(await screen.findByText(s.preview.ready)).toBeVisible();
     const counts = screen.getByRole('table', { name: s.preview.countsLabel });
-    expect(within(counts).getByText(s.preview.expenses).nextSibling).toHaveTextContent('3');
-    expect(within(counts).getByText(s.preview.settlements).nextSibling).toHaveTextContent('2');
+    expect(within(counts).getByText(en.common.expenses).nextSibling).toHaveTextContent('3');
+    expect(within(counts).getByText(en.common.payments).nextSibling).toHaveTextContent('2');
     expect(
       within(counts).getByText(s.preview.dateRangeValue('2026-04-01', '2026-04-05')),
     ).toBeVisible();
@@ -214,14 +218,14 @@ describe('steps 5 and 6, import and done', () => {
     expect(w.server.log.at(-1)?.type).toBe('import.committed');
     expect(screen.getByText(s.done.body(3, 2, 0))).toBeVisible();
 
-    await userEvent.click(screen.getByRole('link', { name: s.done.openActivity }));
+    await userEvent.click(screen.getByRole('link', { name: en.common.openTheActivityLog }));
     const sentence = 'You imported 3 expenses from Splitwise';
     const row = await openEntry(sentence);
     expect(row).toBeVisible();
     await userEvent.click(within(row).getByRole('button', { name: s.undo.actionLabel(sentence) }));
     const dialog = await screen.findByRole('dialog', { name: s.undo.dialogTitle });
     expect(within(dialog).getByRole('row', { name: /Expenses/ })).toHaveTextContent('3');
-    await userEvent.click(within(dialog).getByRole('button', { name: s.undo.confirm }));
+    await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoImport }));
     await waitFor(async () => {
       const state = await loadState(w.groupId);
       expect(state.batches[Object.keys(state.batches)[0] as string]?.rolledBack).toBe(true);
@@ -248,7 +252,7 @@ describe('steps 5 and 6, import and done', () => {
     expect(screen.queryByRole('heading', { name: s.done.title })).toBeNull();
     expect(w.server.log.some((e) => e.type === 'import.committed')).toBe(false);
     online = true;
-    await userEvent.click(screen.getByRole('button', { name: s.run.retry }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
     expect(
       await screen.findByRole('heading', { name: s.done.title }, { timeout: 8000 }),
     ).toBeVisible();

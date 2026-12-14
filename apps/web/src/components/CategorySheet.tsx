@@ -102,13 +102,13 @@ export function CategorySheet({
       modal={{ rootRef, onKeyDown }}
       titleId={titleId}
       title={legend}
-      closeLabel={t.categories.picker.close}
+      closeLabel={t.common.close}
       portal={false}
       onClose={onClose}
     >
       <SearchPill
         query={query}
-        placeholder={onCreate === undefined ? p.search : p.searchOrCreate}
+        placeholder={onCreate === undefined ? t.common.searchCategories : p.searchOrCreate}
         onQuery={(text) => {
           setQuery(text);
           setActive('');
@@ -240,7 +240,7 @@ function SuggestedChips(props: {
   return (
     <>
       <p id={headingId} className="cat-sheet__eyebrow">
-        {t.categories.picker.suggestedHeading}
+        {t.common.suggested}
       </p>
       <div className="cat-chips__row" role="group" aria-labelledby={headingId}>
         {props.chips.map((id) => (
@@ -268,7 +268,7 @@ function CreateCard({ typed, onCreate }: { typed: string; onCreate: (name: strin
       <div className="cat-card cat-card--create">
         <button type="button" className="cat-create" onClick={() => onCreate(typed)}>
           <PlusIcon className="icon" />
-          {typed === '' ? p.newCategory : p.create(typed)}
+          {typed === '' ? t.common.newCategory : p.create(typed)}
         </button>
       </div>
       <p className="cat-sheet__foot">{p.manage}</p>
@@ -303,7 +303,7 @@ function SearchPill(props: {
       <SearchIcon className="icon" />
       <input
         type="search"
-        aria-label={t.categories.picker.search}
+        aria-label={t.common.searchCategories}
         placeholder={props.placeholder}
         value={props.query}
         autoComplete="off"

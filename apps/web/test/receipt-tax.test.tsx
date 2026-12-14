@@ -77,7 +77,7 @@ describe('assign screen with tax codes (Costco UK)', () => {
     expect(within(ana).getByText('£196.48')).toBeVisible();
     expect(ben).toHaveTextContent('Net £258.27, Tax £0.00');
     expect(within(ben).getByText('£258.27')).toBeVisible();
-    const total = within(totals).getByText(s.receiptTotal).closest('li') as HTMLElement;
+    const total = within(totals).getByText(en.common.receiptTotal).closest('li') as HTMLElement;
     expect(total).toHaveTextContent('£454.75');
     expect(total).toHaveTextContent('Net £422.01, Tax £32.74');
     expect(screen.getByText(s.counted)).toBeVisible();
@@ -88,11 +88,13 @@ describe('assign screen with tax codes (Costco UK)', () => {
     renderAt(`/group/expenses/${g.expenseId}/assign`);
     await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
     const totals = screen.getByRole('region', { name: s.totalsHeading });
-    const open = within(totals).getByText(s.notAssigned).closest('li') as HTMLElement;
+    const open = within(totals).getByText(en.common.notAssignedYet).closest('li') as HTMLElement;
     expect(open).toHaveTextContent(s.unassignedAmount(1, '£9.99'));
     expect(open).toHaveTextContent('Net £9.99, Tax £0.00');
     // Members and the open part add up to the receipt, to the penny.
-    expect(within(totals).getByText(s.receiptTotal).closest('li')).toHaveTextContent('£454.75');
+    expect(within(totals).getByText(en.common.receiptTotal).closest('li')).toHaveTextContent(
+      '£454.75',
+    );
   });
 
   it('the member totals add up to the expense total', async () => {

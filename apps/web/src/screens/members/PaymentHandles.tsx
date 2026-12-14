@@ -163,7 +163,7 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
               className="button button--secondary"
               onClick={() => setConfirming(false)}
             >
-              {h.otherCancel}
+              {t.common.cancel}
             </button>
             <button
               type="button"

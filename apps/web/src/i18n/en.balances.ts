@@ -5,7 +5,6 @@ const home = {
   meta: (people: number, currency: string, since: string) =>
     `${people === 1 ? '1 person' : `${people} people`} · ${currency} · ${since}`,
   metaSince: (date: string) => `since ${date}`,
-  metaToday: 'today',
   greeting: 'Hi, ',
   heroOwes: 'you owe the group',
   heroOwed: 'the group owes you',
@@ -35,49 +34,33 @@ const home = {
   copyLinkLabel: (link: string) => `Copy group link, ${link}`,
   copyHint: 'Tap the link to copy it',
   shareMessage: (group: string) => `Join ${group} on Balance`,
-  shareCopied: 'Link copied.',
   shareFailed: 'Could not share the link. Open More to copy it.',
-  balancesTitle: 'Balances',
-  you: 'you',
   isOwed: 'is owed',
   owes: 'owes',
   settled: 'settled',
   transferText: (from: string, to: string) => `${from} pays ${to}`,
   greedyNote: (limit: number) =>
     `This group has more than ${limit} members with a balance. The transfers are good but not always the fewest.`,
-  settleUp: 'Settle up',
-  addExpense: 'Add expense',
   latest: (title: string, amount: string, payer: string) => `Latest: ${title} ${amount} (${payer})`,
   latestPayer: (payer: string, more: number) => `${payer} +${more}`,
   showAll: (n: number) => `Show all ${n}`,
   showFewer: 'Show fewer',
   allPayments: (n: number) => `All payments (${n})`,
   paymentsBack: 'Back to payments',
-  paymentTitle: 'Payment',
   paymentMissing: 'This payment no longer exists.',
   openPayment: (line: string) => `Open ${line}`,
   loading: 'Loading balances',
-  paymentsTitle: 'Payments',
   noPayments: 'No payments yet.',
   paymentLine: (from: string, to: string, amount: string) => `${from} paid ${to} ${amount}`,
-  edit: 'Edit',
   editLabel: (line: string) => `Edit ${line}`,
-  delete: 'Delete',
   deleteLabel: (line: string) => `Delete ${line}`,
-  save: 'Save',
-  cancel: 'Cancel',
   deleteTitle: 'Delete this payment?',
   deleteBody: 'Balances change. The change stays in the activity log.',
   deleteConfirm: 'Yes, delete',
-  deleteKeep: 'Keep it',
-  saveFailed: 'The change was not saved. Try again.',
-  editAmount: 'Amount',
 } as const;
 
 /** Settle up screen. */
 const settle = {
-  title: 'Settle up',
-  back: 'Back to balances',
   settledTitle: 'Everyone is settled',
   settledBody: 'There is nothing left to pay.',
   viewPayments: 'View payments',
@@ -89,8 +72,6 @@ const settle = {
   suggested: (amount: string) => `Suggested transfer: ${amount}`,
   amountLabel: 'Amount to pay',
   amountEdit: 'edit',
-  amountErrorEmpty: 'Enter an amount above 0.',
-  amountErrorInvalid: 'Enter an amount above 0.',
   amountErrorPrecision: (decimals: number) =>
     decimals === 0
       ? 'Amount: use whole numbers only.'
@@ -100,7 +81,6 @@ const settle = {
   previewTitle: 'After this payment',
   remaining: (n: number) =>
     n === 0 ? 'Transfers left: none' : n === 1 ? 'Transfers left: 1' : `Transfers left: ${n}`,
-  markPaid: 'Mark as paid',
   saveFailed: 'The payment was not saved. Your amount stays here. Try again.',
   // Boards SettleUp, SettleUpPartial, SettleUpPick
   paysWord: 'pays',
@@ -108,7 +88,6 @@ const settle = {
   partOf: 'Part payment of',
   payAll: 'pay it all',
   position: (index: number, count: number) => `${index} of ${count}`,
-  positionOther: 'Change',
   positionLabel: (position: string) => `Choose a payment, now ${position}`,
   transfersLeft: (n: number) =>
     n === 0 ? 'No transfers left' : n === 1 ? '1 transfer left' : `${n} transfers left`,
@@ -130,7 +109,6 @@ const settle = {
   overSheetFrom: (name: string, owes: string, after: string) =>
     `${name} owes ${owes}. After this, the group owes ${name} ${after}.`,
   overSheetYes: (amount: string) => `Yes, record ${amount}`,
-  tryAgain: 'Try again',
   previewNeedsAmount: 'Enter an amount to see the balances after it.',
   previewNeedsRate: 'Enter the rate to see the balances after it.',
   before: (amount: string) => `before ${amount}`,

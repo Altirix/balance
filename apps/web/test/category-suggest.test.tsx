@@ -33,10 +33,10 @@ function openFrom(shown: string): HTMLElement {
   expect(chosen(shown)).toBeInTheDocument();
   return more();
 }
-const mark = () => screen.queryByText(pk.suggested);
-const description = () => screen.getByLabelText(e.form.description);
-const sheet = () => screen.queryByRole('dialog', { name: e.form.category });
-const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
+const mark = () => screen.queryByText(en.common.suggested);
+const description = () => screen.getByLabelText(en.common.description);
+const sheet = () => screen.queryByRole('dialog', { name: en.common.category });
+const list = () => screen.getByRole('listbox', { name: pk.chooser(en.common.category) });
 
 /** Opens the sheet from the field that shows `shown` and taps the option `name` in it. */
 async function pick(shown: string, name: string): Promise<void> {
@@ -59,7 +59,7 @@ describe('category suggestion in the expense form', () => {
   it('follows the description with a mark, and goes back to Other with no suggestion', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     expect(chosen('Other')).toBeInTheDocument();
     expect(mark()).toBeNull();
 
@@ -68,28 +68,28 @@ describe('category suggestion in the expense form', () => {
     expect(mark()).toBeVisible();
     // The mark sits by the field's label and is the field's description for a screen reader.
     expect(mark()?.closest('.field__label')).not.toBeNull();
-    expect(chosen('Utilities › Water')).toHaveAccessibleDescription(pk.suggested);
+    expect(chosen('Utilities › Water')).toHaveAccessibleDescription(en.common.suggested);
     // The sheet ticks the suggested sub-category under its parent.
     await userEvent.click(openFrom('Utilities › Water'));
     // The sheet loads on first use.
-    await screen.findByRole('dialog', { name: e.form.category });
+    await screen.findByRole('dialog', { name: en.common.category });
     const utilities = within(list()).getByRole('group', { name: 'Utilities' });
     expect(within(utilities).getByRole('option', { name: 'Water' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await userEvent.click(screen.getByRole('button', { name: pk.close }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.close }));
     expect(sheet()).toBeNull();
 
     await userEvent.clear(description());
     await userEvent.type(description(), 'Ana owes this');
     expect(chosen('Other')).toBeInTheDocument();
     expect(mark()).toBeNull();
-    expect(chosen('Other')).not.toHaveAccessibleDescription(pk.suggested);
+    expect(chosen('Other')).not.toHaveAccessibleDescription(en.common.suggested);
 
     await userEvent.clear(description());
     await userEvent.type(description(), 'Petrol');
-    await userEvent.type(screen.getByLabelText(e.form.amount), '40');
+    await userEvent.type(screen.getByLabelText(en.common.amount), '40');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     expect(await savedCategory()).toBe(categoryById('fuel').entityId);
   });
@@ -109,7 +109,7 @@ describe('category suggestion in the expense form', () => {
       ],
     });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'dog food');
     expect(chosen('Pets')).toBeInTheDocument();
     expect(mark()).toBeVisible();
@@ -118,7 +118,7 @@ describe('category suggestion in the expense form', () => {
   it('stops for the form once a category is picked by hand', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'Tesco');
     expect(chosen('Food')).toBeInTheDocument();
 
@@ -132,7 +132,7 @@ describe('category suggestion in the expense form', () => {
     expect(chosen('Household')).toBeInTheDocument();
     expect(mark()).toBeNull();
 
-    await userEvent.type(screen.getByLabelText(e.form.amount), '12');
+    await userEvent.type(screen.getByLabelText(en.common.amount), '12');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     expect(await savedCategory()).toBe(categoryById('household').entityId);
   });
@@ -140,7 +140,7 @@ describe('category suggestion in the expense form', () => {
   it('a pick of the suggested category itself also counts as by hand', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'Uber');
     expect(chosen('Transport')).toBeInTheDocument();
     expect(mark()).toBeVisible();
@@ -154,13 +154,13 @@ describe('category suggestion in the expense form', () => {
   it('opening and closing the sheet without a pick keeps the suggestion', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'Tesco');
     expect(chosen('Food')).toBeInTheDocument();
 
     // The close button, then Escape, then a tap on the backdrop: none is a pick.
     await userEvent.click(openFrom('Food'));
-    await userEvent.click(screen.getByRole('button', { name: pk.close }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.close }));
     expect(sheet()).toBeNull();
     await userEvent.click(openFrom('Food'));
     await userEvent.keyboard('{Escape}');
@@ -193,7 +193,7 @@ describe('category suggestion in the expense form', () => {
     const expense = seeded.events.find((x) => x.type === 'expense.created');
     if (expense === undefined) throw new Error('expected a seeded expense');
     renderAt(`/expenses/${expense.entity_id}/edit`);
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     expect(chosen('Gifts')).toBeInTheDocument();
     await userEvent.clear(description());
     await userEvent.type(description(), 'Petrol');

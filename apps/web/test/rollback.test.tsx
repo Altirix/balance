@@ -83,7 +83,7 @@ async function outboxEvents() {
 async function confirmUndo(sentence: string) {
   await userEvent.click(await findUndo(sentence));
   const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
-  await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
+  await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoThisChange }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 }
 
@@ -126,7 +126,7 @@ describe('restore before an older change', () => {
     await userEvent.click(await findUndo('You edited Dinner'));
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(within(dialog).queryByText(u.dropsLater)).toBeNull();
-    expect(within(dialog).getByRole('button', { name: u.confirm })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: en.common.undoThisChange })).toBeVisible();
   });
 });
 
@@ -156,7 +156,7 @@ describe('undo in the activity log', () => {
     expect(dialog).toHaveTextContent('Ana: \u2212£2.00');
     expect(dialog).toHaveTextContent('Ben: +£2.00');
 
-    await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
+    await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoThisChange }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     // One new event in the outbox, aimed at the created version. Nothing was erased.
@@ -224,12 +224,12 @@ describe('undo in the activity log', () => {
 
     await userEvent.click(await findUndo('You deleted Dinner', u.deleteLabel));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('rowheader', { name: u.status })).toBeVisible();
-    expect(dialog).toHaveTextContent(u.statusDeleted);
-    expect(dialog).toHaveTextContent(u.statusActive);
+    expect(within(dialog).getByRole('rowheader', { name: en.common.status })).toBeVisible();
+    expect(dialog).toHaveTextContent(en.common.deleted);
+    expect(dialog).toHaveTextContent(en.common.active);
     expect(dialog).toHaveTextContent('Ana: +£32.00');
     expect(dialog).toHaveTextContent('Ben: \u2212£32.00');
-    await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
+    await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoThisChange }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const state = await loadState(log.groupId);
@@ -252,7 +252,7 @@ describe('undo in the activity log', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('£60.00');
     expect(dialog).toHaveTextContent('£64.00');
-    await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
+    await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoThisChange }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const state = await loadState(log.groupId);

@@ -146,7 +146,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
       setFailed(
         error instanceof PresetInvalidError
           ? presetIssueMessage(error.issue)
-          : t.presets.errorFailed,
+          : t.common.changeNotSaved,
       );
       setBusy(false);
     }
@@ -155,7 +155,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
   return (
     <section aria-labelledby="screen-title" className="stack presets">
       <PageHeader
-        title={preset ? f.titleEdit : f.titleNew}
+        title={preset ? f.titleEdit : t.common.newPreset}
         backTo="/more/presets"
         backLabel={t.presets.back}
       />
@@ -163,7 +163,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <NameField value={name} onChange={setName} error={nameError} />
 
-        <h2>{f.membersHeading}</h2>
+        <h2>{t.common.members}</h2>
         {needsMemberTools(members.length) ? (
           <MemberTools
             query={query}
@@ -209,10 +209,10 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
 
         <div className="button-row button-row--end">
           <Link className="button button--secondary" to="/more/presets">
-            {f.cancel}
+            {t.common.cancel}
           </Link>
           <button type="submit" className="button" disabled={busy}>
-            {busy ? f.saving : f.save}
+            {busy ? t.common.saving : t.common.savePreset}
           </button>
         </div>
       </form>

@@ -67,7 +67,7 @@ export function NewLinkForm({ groupId }: { groupId: string }) {
         )}
       </div>
       <button type="submit" className="button" disabled={busy}>
-        {s.submit}
+        {t.common.useThisLink}
       </button>
     </form>
   );

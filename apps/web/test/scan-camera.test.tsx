@@ -108,8 +108,10 @@ async function panTo(from: number, to: number) {
 }
 
 async function openCamera(mode: 'sweep' | 'photos' = 'photos') {
-  await userEvent.click(await screen.findByRole('button', { name: cap.camera }));
-  expect(await screen.findByRole('heading', { level: 1, name: c.title })).toBeVisible();
+  await userEvent.click(await screen.findByRole('button', { name: en.common.scanWithCamera }));
+  expect(
+    await screen.findByRole('heading', { level: 1, name: en.common.scanWithCamera }),
+  ).toBeVisible();
   // The camera opens on the sweep; most tests here are about single photos.
   expect(screen.getByRole('radio', { name: c.modes.sweep })).toBeChecked();
   if (mode === 'photos') await userEvent.click(screen.getByRole('radio', { name: c.modes.photos }));
@@ -126,7 +128,7 @@ const stitched = (photos: number): StitchOutcome => ({
 describe('entry', () => {
   it('offers the guided camera beside the existing inputs, which stay', async () => {
     renderScan();
-    expect(await screen.findByRole('button', { name: cap.camera })).toBeVisible();
+    expect(await screen.findByRole('button', { name: en.common.scanWithCamera })).toBeVisible();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
     expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
     expect(screen.getByTestId('scan-camera-input')).toHaveAttribute('capture', 'environment');
@@ -136,7 +138,7 @@ describe('entry', () => {
     camera.present = false;
     renderScan();
     expect(await screen.findByTestId('scan-camera-missing')).toHaveTextContent(cap.cameraMissing);
-    expect(screen.queryByRole('button', { name: cap.camera })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.common.scanWithCamera })).toBeNull();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
   });
 
@@ -148,9 +150,9 @@ describe('entry', () => {
     async (code, text) => {
       camera.failWith = code;
       renderScan();
-      await userEvent.click(await screen.findByRole('button', { name: cap.camera }));
+      await userEvent.click(await screen.findByRole('button', { name: en.common.scanWithCamera }));
       expect(await screen.findByRole('alert')).toHaveTextContent(text);
-      expect(screen.getByRole('heading', { level: 1, name: cap.title })).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: en.common.scanReceipt })).toBeVisible();
       expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
       expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
     },
@@ -182,7 +184,7 @@ describe('guided capture for the server scan', () => {
       WAIT,
     );
     expect(screen.getByTestId('camera-count')).toHaveTextContent(c.count(1, 5));
-    await userEvent.click(screen.getByRole('button', { name: c.done }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
     expect(
       await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
@@ -237,7 +239,7 @@ describe('guided capture', () => {
     expect(within(screen.getByTestId('camera-strip')).getAllByRole('listitem')).toHaveLength(3);
 
     // Done: the camera stops, and the check shows the photos.
-    await userEvent.click(screen.getByRole('button', { name: c.done }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     expect(await screen.findByRole('heading', { level: 1, name: c.review.title })).toBeVisible();
     expect(camera.stopped).toBe(camera.opened);
     expect(within(screen.getByTestId('camera-pieces')).getAllByRole('listitem')).toHaveLength(3);
@@ -271,7 +273,7 @@ describe('guided capture', () => {
       () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),
       WAIT,
     );
-    await userEvent.click(screen.getByRole('button', { name: c.done }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
     expect(
       await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
@@ -301,7 +303,7 @@ describe('guided capture', () => {
     await waitFor(() => expect(camera.stills).toBe(1), WAIT);
     await panTo(0, 290);
     await waitFor(() => expect(camera.stills).toBe(2), WAIT);
-    await userEvent.click(screen.getByRole('button', { name: c.done }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     await userEvent.click(await screen.findByRole('button', { name: c.review.retake(2) }));
     expect(await screen.findByText(c.retaking(2))).toBeVisible();
     await panTo(290, 250);
@@ -335,7 +337,7 @@ describe('guided capture', () => {
       'false',
     );
     await userEvent.click(screen.getByRole('radio', { name: c.modes.photos }));
-    for (const name of [c.shutter, c.done]) {
+    for (const name of [c.shutter, en.common.done]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(screen.getByRole('checkbox', { name: c.auto })).toBeChecked();
@@ -356,7 +358,7 @@ describe('sweep', () => {
     // Down the whole receipt, steadily.
     await panTo(0, 1600 - FRAME_HEIGHT);
     expect(screen.getByTestId('camera-sweep-kept')).toHaveTextContent(/pieces? kept/);
-    await userEvent.click(screen.getByRole('button', { name: c.sweep.done }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     expect(
       await screen.findByRole('heading', { level: 1, name: c.review.title }, WAIT),
     ).toBeVisible();
@@ -477,7 +479,9 @@ describe('the camera turns off', () => {
 
     // Cancel: off, back on the capture view.
     await userEvent.click(screen.getByRole('button', { name: c.back }));
-    expect(await screen.findByRole('heading', { level: 1, name: cap.title })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
+    ).toBeVisible();
     expect(camera.stopped).toBe(2);
 
     // Again, then leave the route.

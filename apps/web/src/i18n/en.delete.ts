@@ -4,23 +4,19 @@
  */
 export const groupDelete = {
   section: {
-    title: 'Delete group',
     about:
       'This deletes the group for every member: all expenses, payments, photos, and the history. ' +
       'It cannot be undone. Other devices remove the group the next time they connect.',
     exportFirst: 'Export the data first',
-    action: 'Delete group',
   },
   confirm: {
     title: 'Delete this group for everyone?',
     body: (name: string) => `Type the group name "${name}" to confirm.`,
-    label: 'Group name',
     unsynced: (n: number) =>
       n === 1
         ? '1 change on this device is not sent yet. It will be lost.'
         : `${n} changes on this device are not sent yet. They will be lost.`,
     submit: 'Delete for everyone',
-    cancel: 'Cancel',
     busy: 'Deleting…',
   },
   errors: {
@@ -35,7 +31,6 @@ export const groupDelete = {
     body:
       'A member deleted the group, or it was deleted after a long time with no new entries. ' +
       'Its data is gone from the server and from this device.',
-    home: 'OK',
     /** The server deleted the group, but this device has changes it never sent (T7). */
     heldBody:
       'A member deleted the group, or it was deleted after a long time with no new entries. ' +

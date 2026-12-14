@@ -50,7 +50,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
       );
       onSaved(i.saved(name));
     } catch {
-      setFailed(i.errorFailed);
+      setFailed(t.common.changeNotSaved);
       setBusy(false);
     }
   }
@@ -71,7 +71,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
           {rosterMessage(impact)}
         </p>
         <button type="button" className="button button--secondary" onClick={onBack}>
-          {i.cancel}
+          {t.common.goBack}
         </button>
       </section>
     );
@@ -136,10 +136,10 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
       ) : null}
       <div className="button-row">
         <button type="button" className="button" disabled={busy} onClick={() => void save()}>
-          {busy ? i.saving : i.confirm}
+          {busy ? t.common.saving : i.confirm}
         </button>
         <button type="button" className="button button--secondary" disabled={busy} onClick={onBack}>
-          {i.cancel}
+          {t.common.goBack}
         </button>
       </div>
     </section>

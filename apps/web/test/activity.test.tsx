@@ -513,8 +513,8 @@ describe('activity feed', () => {
     renderActivity();
     const list = await feed();
     const row = (title: string) => entryOf(list, `You added ${title}`);
-    expect(row('Mine')).toHaveTextContent(a.devices.thisDevice);
-    expect(row('Theirs')).not.toHaveTextContent(a.devices.thisDevice);
+    expect(row('Mine')).toHaveTextContent(en.common.thisDevice);
+    expect(row('Theirs')).not.toHaveTextContent(en.common.thisDevice);
   });
 });
 
@@ -722,7 +722,7 @@ describe('pending and conflict', () => {
     expect(entryOf(list, 'Ben edited Dinner')).not.toHaveTextContent(a.conflict.notice);
     await userEvent.click(within(item).getByRole('button', { name: 'Chloe edited Dinner' }));
     await userEvent.click(within(item).getByRole('button', { name: a.conflict.show }));
-    const versions = within(item).getByRole('group', { name: a.conflict.versionsLabel });
+    const versions = within(item).getByRole('group', { name: en.common.bothVersions });
     expect(within(versions).getByText(a.conflict.kept)).toBeInTheDocument();
     expect(within(versions).getByText(a.conflict.replaced)).toBeInTheDocument();
     expect(versions).toHaveTextContent('Amount £70.00');

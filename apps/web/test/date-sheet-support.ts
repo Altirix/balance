@@ -6,8 +6,8 @@ const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric',
 
 /** Picks a day on the expense form: Date opens its sheet, the month moves there, Use. */
 export async function pickFormDate(day: string): Promise<void> {
-  fireEvent.click(screen.getByLabelText(t.expenses.form.date));
-  const sheet = await screen.findByRole('dialog', { name: t.expenses.form.date });
+  fireEvent.click(screen.getByLabelText(t.common.date));
+  const sheet = await screen.findByRole('dialog', { name: t.common.date });
   const want = MONTH.format(new Date(`${day.slice(0, 7)}-01T00:00:00Z`));
   for (let i = 0; i < 240; i++) {
     const shown = within(sheet).getByRole('heading', { level: 3 }).textContent ?? '';

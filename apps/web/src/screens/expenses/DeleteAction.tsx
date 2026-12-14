@@ -49,7 +49,7 @@ export function DeleteAction(props: {
           onClick={() => setOpen(true)}
         >
           <TrashIcon className="icon" />
-          {t.expenses.detail.deleteShort}
+          {t.common.delete}
         </button>
       )}
       {open

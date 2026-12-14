@@ -91,7 +91,7 @@ export function Activity() {
 
   return (
     <section aria-labelledby="screen-title" className="activity">
-      <PageHeader title={a.title} />
+      <PageHeader title={t.common.activity} />
       <FilterChips value={filter} onSelect={select} />
 
       {unavailable ? (
@@ -136,7 +136,7 @@ function avatarFor(state: ActivityModel['state']): (entry: ActivityEntry) => Row
   const tones = memberTones(state);
   return (entry) => {
     if (entry.authorId === null)
-      return entry.author === t.activity.system ? { kind: 'system' } : null;
+      return entry.author === t.common.balance ? { kind: 'system' } : null;
     const member = state.members[entry.authorId];
     if (member === undefined) return null;
     return { kind: 'member', name: member.data.name, tone: tones.get(entry.authorId) ?? 0 };
@@ -270,7 +270,7 @@ function UndoDialogs({
           prepared={preparing}
           groupId={who.groupId}
           memberId={who.memberId}
-          confirmLabel={newest ? a.undo.confirm : a.undo.confirmRestoreBefore}
+          confirmLabel={newest ? t.common.undoThisChange : a.undo.confirmRestoreBefore}
           {...(newest ? {} : { warning: a.undo.dropsLater })}
           onDone={onClose}
           onCancel={onClose}

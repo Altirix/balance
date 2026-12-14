@@ -19,12 +19,12 @@ function markText(info: MarkInfo): string {
   if (info.resolved) return r.checked;
   if (info.row.kind === 'only_a') return r.onlyDevice;
   if (info.row.kind === 'only_b') return r.onlyServer;
-  return r.mark;
+  return t.common.readersDiffer;
 }
 
 function lineName(info: MarkInfo): string {
   const name = (info.row.a ?? info.row.b)?.name.trim() ?? '';
-  return name === '' ? t.scan.compare.unnamed : name;
+  return name === '' ? t.common.unnamedLine : name;
 }
 
 interface LineMarkProps {
@@ -165,7 +165,7 @@ function OnlyOneSide({ info, currency, onPick }: SideProps) {
           aria-pressed={info.explicit && info.choice === side}
           onClick={() => onPick(side)}
         >
-          {r.keep}
+          {t.common.keep}
         </button>
         <button
           type="button"
@@ -173,7 +173,7 @@ function OnlyOneSide({ info, currency, onPick }: SideProps) {
           aria-pressed={info.explicit && info.choice !== side}
           onClick={() => onPick('drop')}
         >
-          {r.remove}
+          {t.common.remove}
         </button>
       </div>
     </>
@@ -256,7 +256,7 @@ export function TotalsMark({ marks, open, onToggle, onPick, onSettle }: TotalsMa
         className="compare-mark__toggle"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={r.markName(text, r.totalsName)}
+        aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         onClick={onToggle}
       >
         <span className="compare-mark__icon" aria-hidden="true">
@@ -272,7 +272,7 @@ export function TotalsMark({ marks, open, onToggle, onPick, onSettle }: TotalsMa
           id={panelId}
           className="compare-panel"
           role="group"
-          aria-label={r.markName(text, r.totalsName)}
+          aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         >
           <TotalsTable device={marks.device} server={marks.server} fields={totals.fields} />
           <div className="compare-panel__actions">

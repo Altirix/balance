@@ -35,12 +35,12 @@ function undoOf(entry: ActivityEntry, onUndo: Props['onUndo']) {
   const u = t.activity.undo;
   if (undo.kind === 'batch') {
     return {
-      text: t.activity.panel.undoImport,
+      text: t.common.undoImport,
       label: t.splitwise.undo.actionLabel(entry.sentence),
     };
   }
   return undo.newest
-    ? { text: u.action, label: u.actionLabel(entry.sentence) }
+    ? { text: t.common.undoThisChange, label: u.actionLabel(entry.sentence) }
     : { text: t.activity.panel.restoreBefore, label: u.restoreBeforeLabel(entry.sentence) };
 }
 
@@ -190,7 +190,7 @@ function ChangePanel({ id, open, entry, ownDevice, undo, onUndo, showTarget }: P
           {line}
         </p>
       ))}
-      {ownDevice ? <p className="activity-panel__line">{a.devices.thisDevice}</p> : null}
+      {ownDevice ? <p className="activity-panel__line">{t.common.thisDevice}</p> : null}
       {entry.laterBy === null ? null : (
         <p className="activity-panel__line">{a.panel.editedLater(entry.laterBy)}</p>
       )}
@@ -270,7 +270,7 @@ function Versions({
 }) {
   const c = t.activity.conflict;
   return (
-    <div className="activity-versions" id={id} role="group" aria-label={c.versionsLabel}>
+    <div className="activity-versions" id={id} role="group" aria-label={t.common.bothVersions}>
       {conflict.map((version) => (
         <section key={version.kind} className="activity-version">
           <h3>{version.kind === 'kept' ? c.kept : c.replaced}</h3>

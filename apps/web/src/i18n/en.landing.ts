@@ -19,7 +19,6 @@ export const landing = {
     'Free, no ads',
   ],
   pointsLabel: 'What it does',
-  create: 'Create group',
   openLinkHint: 'Have a group link? Open it in this browser.',
   closedTitle: 'Groups are made by invite here',
   creationClosed: 'New groups are created by the person who runs this server. Ask them for a link.',
@@ -56,10 +55,7 @@ export const landing = {
   groupsLabel: 'Your groups',
   people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
   rowMeta: (people: string, when: string) => `${people} · ${when}`,
-  today: 'today',
   weeksAgo: (n: number) => (n === 1 ? '1 week ago' : `${n} weeks ago`),
   youOwe: 'You owe',
   youAreOwed: 'You are owed',
-  settled: 'Settled',
-  whoAreYou: 'Who are you?',
 } as const;

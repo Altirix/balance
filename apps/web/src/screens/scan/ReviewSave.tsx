@@ -72,7 +72,7 @@ export function SaveArea({
       )}
       <p className="field__hint">{r.saveHint}</p>
       <button type="submit" className="button button--block" disabled={busy}>
-        {busy ? r.saving : r.save}
+        {busy ? t.common.saving : r.save}
       </button>
       <button
         type="button"

@@ -54,7 +54,7 @@ interface NameFieldProps {
 export function NameField({ value, onChange, error }: NameFieldProps) {
   const f = t.presets.form;
   return (
-    <Field id="preset-name" label={f.name} hint={f.nameHint} error={error}>
+    <Field id="preset-name" label={t.common.name} hint={f.nameHint} error={error}>
       {(aria) => (
         <input
           id="preset-name"
@@ -144,7 +144,7 @@ export function SplitStatus({ ok, text }: { ok: boolean; text: string }) {
       id="preset-status"
       tabIndex={-1}
       role="status"
-      aria-label={t.expenses.split.totalCheck}
+      aria-label={t.common.totalCheck}
       className={`notice totals-bar ${ok ? 'notice--success totals-bar--ok' : 'notice--error totals-bar--bad'}`}
     >
       <span className="totals-bar__icon" aria-hidden="true">

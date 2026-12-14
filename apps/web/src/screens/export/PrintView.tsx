@@ -46,7 +46,7 @@ export function PrintView() {
       <LoadingScreen
         title={s.title}
         backTo={EXPORT_PATH}
-        backLabel={s.back}
+        backLabel={t.common.backToExport}
         className="print stack"
         text={s.loading}
       />
@@ -56,7 +56,11 @@ export function PrintView() {
   return (
     <section aria-labelledby="screen-title" className="print">
       <div className="print__toolbar">
-        <PageHeader title={model.groupName} backTo={EXPORT_PATH} backLabel={s.back} />
+        <PageHeader
+          title={model.groupName}
+          backTo={EXPORT_PATH}
+          backLabel={t.common.backToExport}
+        />
         <button type="button" className="button" onClick={() => window.print()}>
           {s.printButton}
         </button>
@@ -67,20 +71,20 @@ export function PrintView() {
         <p className="print__title">{model.groupName}</p>
         <p className="print__sub">{s.title}</p>
         <p className="print__meta">
-          {s.period}: {model.periodText}
+          {t.common.period}: {model.periodText}
         </p>
         <p className="print__meta">{model.madeOn}</p>
       </header>
 
       <section aria-labelledby="print-balances" className="print__block">
-        <h2 id="print-balances">{s.balancesTitle}</h2>
-        <TableScroll label={s.balancesTitle}>
+        <h2 id="print-balances">{t.common.balances}</h2>
+        <TableScroll label={t.common.balances}>
           <table className="print__table">
             <thead>
               <tr>
-                <th scope="col">{s.columnMember}</th>
+                <th scope="col">{t.common.member}</th>
                 <th scope="col" className="print__num">
-                  {s.columnBalance}
+                  {t.common.balance}
                 </th>
               </tr>
             </thead>
@@ -111,20 +115,20 @@ export function PrintView() {
       </section>
 
       <section aria-labelledby="print-expenses" className="print__block">
-        <h2 id="print-expenses">{s.expensesTitle}</h2>
+        <h2 id="print-expenses">{t.common.expenses}</h2>
         {model.expenses.length === 0 ? (
           <p>{s.noExpenses}</p>
         ) : (
-          <TableScroll label={s.expensesTitle}>
+          <TableScroll label={t.common.expenses}>
             <table className="print__table print__table--stack">
               <thead>
                 <tr>
-                  <th scope="col">{s.columnDate}</th>
-                  <th scope="col">{s.columnDescription}</th>
-                  <th scope="col">{s.columnCategory}</th>
-                  <th scope="col">{s.columnPaidBy}</th>
+                  <th scope="col">{t.common.date}</th>
+                  <th scope="col">{t.common.description}</th>
+                  <th scope="col">{t.common.category}</th>
+                  <th scope="col">{t.common.paidBy}</th>
                   <th scope="col" className="print__num">
-                    {s.columnAmount}
+                    {t.common.amount}
                   </th>
                   <th scope="col" className="print__num">
                     {s.columnBase}
@@ -134,15 +138,15 @@ export function PrintView() {
               <tbody>
                 {model.expenses.map((row) => (
                   <tr key={row.id}>
-                    <td data-label={s.columnDate}>{row.date}</td>
-                    <td data-label={s.columnDescription} className="print__main">
+                    <td data-label={t.common.date}>{row.date}</td>
+                    <td data-label={t.common.description} className="print__main">
                       {row.title}
-                      {row.refund ? ` (${s.refund})` : ''}
-                      {row.provisional ? ` (${s.provisional})` : ''}
+                      {row.refund ? ` (${t.common.refund})` : ''}
+                      {row.provisional ? ` (${t.common.provisionalRate})` : ''}
                     </td>
-                    <td data-label={s.columnCategory}>{row.category}</td>
-                    <td data-label={s.columnPaidBy}>{row.paidBy}</td>
-                    <td data-label={s.columnAmount} className="print__num">
+                    <td data-label={t.common.category}>{row.category}</td>
+                    <td data-label={t.common.paidBy}>{row.paidBy}</td>
+                    <td data-label={t.common.amount} className="print__num">
                       {row.amountText}
                     </td>
                     <td data-label={s.columnBase} className="print__num">
@@ -163,7 +167,7 @@ export function PrintView() {
             <table className="print__table">
               <thead>
                 <tr>
-                  <th scope="col">{s.columnBudgetFor}</th>
+                  <th scope="col">{t.common.budgetFor}</th>
                   <th scope="col" className="print__num">
                     {s.columnBudget}
                   </th>
@@ -200,15 +204,15 @@ export function PrintView() {
             <table className="print__table">
               <thead>
                 <tr>
-                  <th scope="col">{s.columnCategory}</th>
+                  <th scope="col">{t.common.category}</th>
                   <th scope="col" className="print__num">
-                    {s.columnCount}
+                    {t.common.expenses}
                   </th>
                   <th scope="col" className="print__num">
-                    {s.columnAmount}
+                    {t.common.amount}
                   </th>
                   <th scope="col" className="print__num">
-                    {s.columnShare}
+                    {t.common.share}
                   </th>
                 </tr>
               </thead>
@@ -224,7 +228,7 @@ export function PrintView() {
               </tbody>
               <tfoot>
                 <tr>
-                  <th scope="row">{s.totalRow}</th>
+                  <th scope="row">{t.common.total}</th>
                   <td className="print__num">{model.expenseCount}</td>
                   <td className="print__num">{model.totalText}</td>
                   <td />

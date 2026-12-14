@@ -111,7 +111,7 @@ describe('photos in the settle up form', () => {
     expect(within(rows).getByText(a.added)).toBeVisible();
     expect(within(rows).getByRole('button', { name: a.removeN(1) })).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: g.markPaid }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
 
     await waitFor(async () =>
@@ -134,7 +134,7 @@ describe('photos in the settle up form', () => {
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
     await usePayment();
-    await userEvent.click(screen.getByRole('button', { name: g.markPaid }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.markAsPaid }));
 
     await waitFor(async () => expect(await outboxTypes()).toEqual(['settlement.created']));
     await waitFor(async () =>
@@ -169,12 +169,12 @@ describe('photos on a payment in the history', () => {
   it('adds a photo to a saved payment and sends attachment.added for it', async () => {
     upload.mockResolvedValue(undefined);
     renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
-    await userEvent.click(await screen.findByRole('button', { name: g.markPaid }));
+    await userEvent.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     // The payment is a compact row. Photos are on the payment itself.
     await userEvent.click(await screen.findByRole('link', { name: /^Open Ben paid Ana/ }));
     // The title sits in the header pill; the payment is in the main landmark.
     const detail = async () => {
-      await screen.findByRole('heading', { name: en.balances.paymentTitle });
+      await screen.findByRole('heading', { name: en.common.payment });
       return screen.getByRole('main');
     };
     await pick('receipt', await detail());

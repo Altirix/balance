@@ -47,7 +47,7 @@ export function YourTransfers({ view, memberId }: YourTransfersProps) {
         <span className="your-transfers__title">{head}</span>
         {mine.length > 0 ? <span className="your-transfers__total">{money(total)}</span> : null}
         <Link className="your-transfers__settle" to="/group/settle">
-          {s.settleUp}
+          {t.common.settleUp}
           <span aria-hidden="true">›</span>
         </Link>
       </p>

@@ -20,7 +20,7 @@ export function DoneStep({ expenses, settlements, members }: Props) {
       <p>{s.undoHint}</p>
       <div className="button-row">
         <Link className="button" to={ACTIVITY_PATH}>
-          {s.openActivity}
+          {t.common.openTheActivityLog}
         </Link>
         <Link className="button button--secondary" to={BALANCES_PATH}>
           {s.openBalances}

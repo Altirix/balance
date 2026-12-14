@@ -54,17 +54,17 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
   return (
     <section aria-labelledby="screen-title" className="expense-detail">
       <PageHeader
-        title={d.title}
+        title={t.common.expense}
         plainTitle
         backTo="/expenses"
         backState={RESTORE_LIST}
-        backLabel={t.expenses.common.back}
+        backLabel={t.common.back}
         action={
           original === undefined ? (
             <Link
               className="icon-button icon-button--framed expense-detail-edit"
               to={`/expenses/${record.id}/edit`}
-              aria-label={d.edit}
+              aria-label={t.common.editExpense}
             >
               <PencilIcon className="icon" />
             </Link>
@@ -98,7 +98,7 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
 
       {itemInputs !== null && isOpenReceipt(data.split) ? null : (
         <MoneyRows
-          title={d.shares}
+          title={t.common.shares}
           lines={data.shares}
           state={state}
           both={both}

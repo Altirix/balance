@@ -60,9 +60,9 @@ export default function PresetMenu(props: PresetMenuProps) {
   return (
     <>
       <p className="preset-menu__title" aria-hidden="true">
-        {p.menuTitle}
+        {t.common.presets}
       </p>
-      <div role="group" aria-label={p.group} className="preset-menu__list">
+      <div role="group" aria-label={t.common.presets} className="preset-menu__list">
         {sorted.map((preset) => {
           const chosen = preset.id === props.chosenId;
           const line = presetLineText(props.lineOf(preset));

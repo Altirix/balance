@@ -64,15 +64,15 @@ const chip = (name: string, nth = 0) =>
 describe('review of a receipt with tax codes (Costco UK)', () => {
   it('lists every item in one dense row with its price, coupon, and code chip', async () => {
     await openReview(costcoDraft());
-    expect(screen.getAllByLabelText(r.itemName)).toHaveLength(45);
+    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(45);
     // No card per item: rows are plain list items of one list.
     expect(document.querySelectorAll('.scan-line')).toHaveLength(45);
     expect(document.querySelectorAll('.scan-line.card')).toHaveLength(0);
     expect(screen.getAllByRole('button', { name: /^Tax code of / })).toHaveLength(45);
     const dates = screen
-      .getAllByLabelText(r.itemName)
+      .getAllByLabelText(en.common.itemName)
       .findIndex((el) => (el as HTMLInputElement).value === 'PITD MEDJOOL DATE');
-    expect(screen.getAllByLabelText(r.itemPrice)[dates]).toHaveValue('8.99');
+    expect(screen.getAllByLabelText(en.common.price)[dates]).toHaveValue('8.99');
     expect(screen.getAllByLabelText(r.itemCoupon)[dates]).toHaveValue('4.50');
     expect(chip('PITD MEDJOOL DATE')).toHaveTextContent('Z');
     expect(chip('PURINA ONE 7.5KG')).toHaveTextContent('A');

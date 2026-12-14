@@ -91,7 +91,7 @@ export function CaptureView({
   return (
     <section aria-labelledby="scan-title" className="scan">
       <PageHeader
-        title={c.title}
+        title={t.common.scanReceipt}
         titleId="scan-title"
         titleFocusable
         backTo="/group/add"
@@ -105,8 +105,8 @@ export function CaptureView({
             multiple
             legend={c.modeLegend}
             options={[
-              { value: 'device', label: c.modeDevice },
-              { value: 'server', label: c.modeServer },
+              { value: 'device', label: t.common.onDeviceOcr },
+              { value: 'server', label: t.common.externalLlm },
             ]}
             values={[
               ...(deviceOn ? ['device' as const] : []),
@@ -155,7 +155,7 @@ export function CaptureView({
           accept="image/*,application/pdf"
           multiple={several}
           hidden
-          aria-label={several ? c.inputLabelMany : c.inputLabel}
+          aria-label={several ? t.common.photosOfTheReceipt : c.inputLabel}
           data-testid="scan-file-input"
           onChange={picked}
         />
@@ -231,7 +231,7 @@ function PickButtons({ several, camera, onTake, onChoose }: PickButtonsProps) {
             onClick={camera.onOpen}
             data-testid="scan-camera-guided"
           >
-            {c.camera}
+            {t.common.scanWithCamera}
           </button>
           <p className="field__hint">{c.cameraHint}</p>
         </>

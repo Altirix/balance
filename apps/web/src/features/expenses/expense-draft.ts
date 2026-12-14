@@ -224,9 +224,9 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation): Item[] {
     amount > 0 ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }] : [];
   return [
     ...rows,
-    ...extra('tax', t.expenses.detail.taxLine, inputs.tax),
+    ...extra('tax', t.common.tax, inputs.tax),
     ...extra('service', t.receipt.detail.service, inputs.service ?? 0),
-    ...extra('tip', t.expenses.detail.tipLine, inputs.tip),
+    ...extra('tip', t.common.tipOrService, inputs.tip),
   ];
 }
 

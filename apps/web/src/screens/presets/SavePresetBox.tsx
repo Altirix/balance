@@ -104,7 +104,7 @@ export function SavePresetBox({ canSave, onSave, onDone }: SavePresetBoxProps) {
       </div>
       <div className="button-row">
         <button type="button" className="button" disabled={busy} onClick={() => void submit()}>
-          {s.save}
+          {t.common.savePreset}
         </button>
         <button
           type="button"
@@ -118,7 +118,7 @@ export function SavePresetBox({ canSave, onSave, onDone }: SavePresetBoxProps) {
             setError(null);
           }}
         >
-          {s.cancel}
+          {t.common.cancel}
         </button>
       </div>
     </div>

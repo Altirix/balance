@@ -134,7 +134,7 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
   if (remaining === 0 || openReceipt) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={s.title} backTo={back} backLabel={t.expenses.common.back} />
+        <PageHeader title={t.common.refund} backTo={back} backLabel={t.common.back} />
         <Notice role="status">{s.notRefundable}</Notice>
       </section>
     );
@@ -142,7 +142,7 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
 
   return (
     <section aria-labelledby="screen-title">
-      <PageHeader title={s.title} backTo={back} backLabel={t.expenses.common.back} />
+      <PageHeader title={t.common.refund} backTo={back} backLabel={t.common.back} />
       <p>{s.context(data.title, money(data.amount), money(remaining))}</p>
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <MoneyField
@@ -198,7 +198,7 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
         ) : null}
         <div className="form-actions">
           <button type="submit" className="button button--block" disabled={busy}>
-            {busy ? s.saving : s.save}
+            {busy ? t.common.saving : s.save}
           </button>
         </div>
       </form>
@@ -214,7 +214,7 @@ interface TextFieldProps {
 
 function DateField({ value, onChange, error }: TextFieldProps) {
   return (
-    <Field id={FIELD_IDS.date} label={t.refunds.step.date} error={error}>
+    <Field id={FIELD_IDS.date} label={t.common.date} error={error}>
       {(aria) => (
         <input
           id={FIELD_IDS.date}
@@ -234,7 +234,7 @@ function DateField({ value, onChange, error }: TextFieldProps) {
 function NoteField({ value, onChange, error }: TextFieldProps) {
   const s = t.refunds.step;
   return (
-    <Field id={FIELD_IDS.note} label={s.note} error={error}>
+    <Field id={FIELD_IDS.note} label={t.common.note} error={error}>
       {(aria) => (
         <input
           id={FIELD_IDS.note}

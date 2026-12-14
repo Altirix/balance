@@ -59,7 +59,7 @@ export function SettlePick(props: SettlePickProps) {
   return (
     <section aria-labelledby="screen-title" className="settle settle-pick" hidden={!props.open}>
       {props.open ? (
-        <PageHeader title={s.pickTitle} backLabel={s.back} onBack={props.onBack} />
+        <PageHeader title={s.pickTitle} backLabel={t.common.backToBalances} onBack={props.onBack} />
       ) : null}
       {view.transfers.length > 0 ? (
         <>

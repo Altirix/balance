@@ -46,7 +46,7 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
 
   return (
     <section aria-labelledby="group-link-title" className="stack">
-      <h2 id="group-link-title">{s.title}</h2>
+      <h2 id="group-link-title">{t.common.groupLink}</h2>
       <p className="field__hint">{s.rotateAbout}</p>
       {row?.pin_set === true ? <p className="field__hint">{s.rotateWithPin}</p> : null}
       {error === null ? null : (
@@ -84,7 +84,7 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
               disabled={step === 'working'}
               onClick={() => setStep('view')}
             >
-              {s.cancel}
+              {t.common.cancel}
             </button>
           </div>
         </div>
@@ -98,7 +98,7 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
             link={link}
             label={s.newLinkLabel}
             copyLabel={s.copy}
-            copied={s.copied}
+            copied={t.common.linkCopied}
             copyFailed={s.copyFailed}
           />
         </div>

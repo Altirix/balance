@@ -25,7 +25,7 @@ interface TextFieldProps {
 export function TitleField({ value, error, onChange }: TextFieldProps) {
   const id = FIELD_IDS.title;
   return (
-    <Field id={id} label={f.description} error={error}>
+    <Field id={id} label={t.common.description} error={error}>
       {(aria) => (
         <input
           id={id}
@@ -59,7 +59,7 @@ export function DateField({
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
-        {f.date}
+        {t.common.date}
       </label>
       <button
         id={id}
@@ -149,7 +149,7 @@ export function SaveFooter({
           disabled={busy || payersReason !== null || footer.blocked}
           aria-describedby={payersReason ? 'save-blocked' : 'save-summary'}
         >
-          {busy ? f.saving : failed ? f.tryAgain : editing ? f.saveChanges : f.save}
+          {busy ? t.common.saving : failed ? t.common.tryAgain : editing ? f.saveChanges : f.save}
         </button>
       </div>
     </>

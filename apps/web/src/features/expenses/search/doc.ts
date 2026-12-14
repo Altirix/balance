@@ -22,10 +22,10 @@ export function searchDocOf(state: ProjectionState, row: ExpenseRow): SearchDoc 
   const data = state.expenses[row.id]?.data;
   const names = new Set(row.payerNames);
   const words: string[] = [row.title, row.category.label, row.currency];
-  if (row.refund) words.push(t.expenses.common.refundBadge);
+  if (row.refund) words.push(t.common.refund);
   if (row.recurringBillId !== null) words.push(t.recurring.mark);
   if (row.openReceipt) words.push(t.receipt.openBadge);
-  if (row.refunded === 'full') words.push(t.refunds.tagFull);
+  if (row.refunded === 'full') words.push(t.common.refunded);
   if (row.refunded === 'partial') words.push(t.refunds.tagPartial);
 
   const exponent = exponentOf(row.currency);

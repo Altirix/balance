@@ -187,15 +187,15 @@ export function CurrencyPicker({ id, value, onChange, label, pill = false }: Cur
               </div>
             ) : (
               <>
-                <div role="group" aria-label={p.common}>
+                <div role="group" aria-label={t.common.commonCurrencies}>
                   <p className="currency-list__heading" aria-hidden="true">
-                    {p.common}
+                    {t.common.commonCurrencies}
                   </p>
                   {found.common.map(renderOption)}
                 </div>
-                <div role="group" aria-label={p.all}>
+                <div role="group" aria-label={t.common.allCurrencies}>
                   <p className="currency-list__heading" aria-hidden="true">
-                    {p.all}
+                    {t.common.allCurrencies}
                   </p>
                   {found.others.map(renderOption)}
                 </div>

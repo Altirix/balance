@@ -41,9 +41,11 @@ export function AmountLine({ record, refunds, baseCurrency, both }: AmountLinePr
         {data.currency !== baseCurrency && data.rate_source === 'provisional' ? (
           <ProvisionalMark />
         ) : null}
-        {data.amount < 0 ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
+        {data.amount < 0 ? <span className="badge">{t.common.refund}</span> : null}
         {refunded ? (
-          <span className="badge">{refunded.kind === 'full' ? r.tagFull : r.tagPartial}</span>
+          <span className="badge">
+            {refunded.kind === 'full' ? t.common.refunded : r.tagPartial}
+          </span>
         ) : null}
         {record.lastSeq === null ? (
           <span className="badge">{t.expenses.common.pendingBadge}</span>
@@ -52,7 +54,7 @@ export function AmountLine({ record, refunds, baseCurrency, both }: AmountLinePr
       {refunded ? (
         <p className="detail-refund-state">
           {refunded.kind === 'full'
-            ? r.full
+            ? t.common.refunded
             : r.partly(
                 formatAmount(refunded.refunded, data.currency),
                 formatAmount(refunded.amount, data.currency),
@@ -81,23 +83,23 @@ export function DetailFields({ state, record, original, baseCurrency, today }: D
     <dl className="detail-list">
       {original !== undefined ? <OriginalRow original={original} /> : null}
       <div>
-        <dt>{d.paidBy}</dt>
+        <dt>{t.common.paidBy}</dt>
         <dd>{data.payers.length > 1 ? t.expenses.list.severalPaid(payerNames) : payerNames[0]}</dd>
       </div>
       <div>
-        <dt>{d.date}</dt>
+        <dt>{t.common.date}</dt>
         <dd>{formatShortDate(data.expense_date, today)}</dd>
       </div>
       {data.currency !== baseCurrency ? (
         <RateRows record={record} baseCurrency={baseCurrency} today={today} />
       ) : null}
       <div>
-        <dt>{d.category}</dt>
+        <dt>{t.common.category}</dt>
         <dd>{category.label}</dd>
       </div>
       <BillRow bill={billOfExpense(state, record)} />
       <div>
-        <dt>{d.split}</dt>
+        <dt>{t.common.split}</dt>
         <dd>{d.splitLine(t.expenses.methods[data.split.method], data.shares.length)}</dd>
       </div>
     </dl>
@@ -108,7 +110,7 @@ function OriginalRow({ original }: { original: NonNullable<Original> }) {
   const r = t.refunds;
   return (
     <div>
-      <dt>{r.refundOfLabel}</dt>
+      <dt>{t.common.refundOf}</dt>
       <dd>
         {original.deleted ? (
           r.originalDeleted(original.data.title)
@@ -135,7 +137,7 @@ function RateRows({
   return (
     <>
       <div>
-        <dt>{c.detailRate}</dt>
+        <dt>{t.common.exchangeRate}</dt>
         <dd>
           <RatePair
             text={ratePair(
@@ -148,7 +150,7 @@ function RateRows({
         </dd>
       </div>
       <div>
-        <dt>{c.detailSource}</dt>
+        <dt>{t.common.rateSource}</dt>
         <dd>{sourceText(data.rate_source)}</dd>
       </div>
       <div>
@@ -268,7 +270,7 @@ export function DetailActions({
         {canRefund ? (
           <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
             <UndoIcon className="icon" />
-            {r.action}
+            {t.common.refund}
           </Link>
         ) : null}
         <DeleteAction

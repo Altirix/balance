@@ -100,7 +100,7 @@ export function SplitCard({
             aria-describedby={error ? 'recurring-split-error' : undefined}
             onClick={onEdit}
           >
-            {f.splitEdit}
+            {t.common.edit}
           </button>
         ) : null}
       </div>

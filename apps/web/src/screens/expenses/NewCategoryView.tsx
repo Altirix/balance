@@ -26,11 +26,7 @@ export function NewCategoryView({ ctx, name, onBack, onCreated }: NewCategoryVie
   const budgets = useMemo(() => monthBudgets(state, todayOf(state)), [state]);
   return (
     <section aria-labelledby="screen-title" className="cat-page">
-      <PageHeader
-        title={t.categories.editor.newTitle}
-        backLabel={t.expenses.common.back}
-        onBack={onBack}
-      />
+      <PageHeader title={t.common.newCategory} backLabel={t.common.back} onBack={onBack} />
       <CategoryEditor
         state={state}
         who={{ groupId: ctx.groupId, memberId: ctx.memberId }}

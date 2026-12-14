@@ -56,7 +56,7 @@ export function CategoryPicker({
         {legend}
         {suggested ? (
           <span id={markId} className="badge cat-field__mark">
-            {p.suggested}
+            {t.common.suggested}
           </span>
         ) : null}
       </span>

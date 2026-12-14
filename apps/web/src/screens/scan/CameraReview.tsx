@@ -67,7 +67,7 @@ export function CameraReview({
         titleId="scan-title"
         titleFocusable
         onBack={onCancel}
-        backLabel={r.cancel}
+        backLabel={t.common.cancel}
       />
       <p className="field__hint">{r.intro}</p>
       {notice !== null ? <Notice role="alert">{notice}</Notice> : null}
@@ -141,7 +141,7 @@ export function CameraReview({
           </button>
         ) : null}
         <button type="button" className="button button--secondary button--block" onClick={onCancel}>
-          {r.cancel}
+          {t.common.cancel}
         </button>
       </div>
     </section>

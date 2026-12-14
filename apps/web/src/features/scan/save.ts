@@ -241,10 +241,10 @@ function expensePayloadOf(
         : { rate: { rate: rate.rate, source: rate.source, rateDate: rate.rateDate } }),
       labels: {
         unnamedItem: t.scan.rowLabels.unnamedItem,
-        discount: t.scan.rowLabels.discount,
-        tax: t.scan.rowLabels.tax,
-        service: t.scan.rowLabels.service,
-        tip: t.scan.rowLabels.tip,
+        discount: t.common.discount,
+        tax: t.common.tax,
+        service: t.common.serviceCharge,
+        tip: t.common.tip,
       },
       newItemId: newId,
     });

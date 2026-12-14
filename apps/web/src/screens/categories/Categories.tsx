@@ -35,7 +35,7 @@ export function Categories() {
   const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
 
   if (ctx === null || state === undefined || budgets === null) {
-    return <LoadingScreen title={c.title} backTo="/more" text={c.loading} />;
+    return <LoadingScreen title={t.common.categories} backTo="/more" text={c.loading} />;
   }
 
   const count = liveCategories(state).length;
@@ -49,7 +49,7 @@ export function Categories() {
   return (
     <section aria-labelledby="screen-title" className="cat-page cat-page--list">
       <PageHeader
-        title={c.title}
+        title={t.common.categories}
         backTo="/more"
         action={
           full ? (
@@ -58,7 +58,11 @@ export function Categories() {
               {p.newCategory}
             </span>
           ) : (
-            <Link to={NEW_CATEGORY_PATH} className="page-header__pill" aria-label={p.newLabel}>
+            <Link
+              to={NEW_CATEGORY_PATH}
+              className="page-header__pill"
+              aria-label={t.common.newCategory}
+            >
               <PlusIcon className="icon" />
               {p.newCategory}
             </Link>
@@ -71,7 +75,7 @@ export function Categories() {
         </p>
       ) : null}
 
-      <Eyebrow id="categories-group">{p.groupBudget}</Eyebrow>
+      <Eyebrow id="categories-group">{t.common.groupBudget}</Eyebrow>
       <RowCard labelledBy="categories-group">
         <ButtonRow
           lead={
@@ -79,7 +83,7 @@ export function Categories() {
               <WalletIcon className="cat-tile__icon" />
             </span>
           }
-          name={p.wholeGroup}
+          name={t.common.wholeGroup}
           meta={groupRowMeta(budgets)}
           onClick={() => setGroupSheet(true)}
         />
@@ -116,7 +120,7 @@ export function Categories() {
       {groupSheet ? (
         <BudgetSheet
           group
-          name={p.wholeGroup}
+          name={t.common.wholeGroup}
           currency={budgets.currency}
           target={storedBudget(who, null, groupRecord)}
           spent={budgets.month.total}

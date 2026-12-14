@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 export function totalsValue(draft: ScanDraft, field: CompareTotalsField): string {
   const c = t.scan.compare;
   const money = (n: number | null | undefined) =>
-    n === null || n === undefined ? c.none : formatAmount(n, draft.currency);
+    n === null || n === undefined ? t.common.none : formatAmount(n, draft.currency);
   switch (field) {
     case 'currency':
       return draft.currency;
@@ -24,12 +24,12 @@ export function totalsValue(draft: ScanDraft, field: CompareTotalsField): string
     case 'total':
       return money(draft.total_minor);
     case 'item_count':
-      return draft.item_count === undefined ? c.none : String(draft.item_count);
+      return draft.item_count === undefined ? t.common.none : String(draft.item_count);
     case 'savings':
-      return draft.savings_minor === undefined ? c.none : money(draft.savings_minor);
+      return draft.savings_minor === undefined ? t.common.none : money(draft.savings_minor);
     case 'tax_groups': {
       const groups = draft.tax_groups ?? [];
-      if (groups.length === 0) return c.none;
+      if (groups.length === 0) return t.common.none;
       return groups
         .map((g) => {
           const rate = g.rate === undefined ? '' : ` ${g.rate}%`;

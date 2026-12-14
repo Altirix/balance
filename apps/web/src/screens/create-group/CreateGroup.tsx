@@ -181,7 +181,7 @@ export function CreateGroup() {
   if (closed) {
     return (
       <section aria-labelledby="screen-title" className="stack">
-        <PageHeader title={s.title} />
+        <PageHeader title={t.common.createGroup} />
         <p role="status" className="notice notice--info">
           {s.creationClosed}
         </p>
@@ -193,9 +193,9 @@ export function CreateGroup() {
   }
   return (
     <section aria-labelledby="screen-title">
-      <PageHeader title={s.title} />
+      <PageHeader title={t.common.createGroup} />
       <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>
-        <Field id="group-name" label={s.groupName} error={errors.name}>
+        <Field id="group-name" label={t.common.groupName} error={errors.name}>
           {(aria) => (
             <input
               id="group-name"
@@ -221,14 +221,14 @@ export function CreateGroup() {
               onChange={(e) => setCurrency(e.target.value)}
               {...aria}
             >
-              <optgroup label={s.currencyCommon}>
+              <optgroup label={t.common.commonCurrencies}>
                 {currencies.common.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.label}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label={s.currencyAll}>
+              <optgroup label={t.common.allCurrencies}>
                 {currencies.others.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.label}
@@ -239,7 +239,7 @@ export function CreateGroup() {
           )}
         </Field>
 
-        <Field id="time-zone" label={s.timeZone} hint={s.timeZoneHint}>
+        <Field id="time-zone" label={t.common.timeZone} hint={s.timeZoneHint}>
           {(aria) => (
             <select
               id="time-zone"
@@ -257,7 +257,7 @@ export function CreateGroup() {
           )}
         </Field>
 
-        <Field id="your-name" label={s.yourName} error={errors.yourName}>
+        <Field id="your-name" label={t.common.yourName} error={errors.yourName}>
           {(aria) => (
             <input
               id="your-name"
@@ -314,7 +314,7 @@ export function CreateGroup() {
           </p>
         ) : null}
         <button type="submit" className="button button--block" disabled={busy}>
-          {busy ? s.submitting : s.submit}
+          {busy ? s.submitting : t.common.createGroup}
         </button>
       </form>
     </section>

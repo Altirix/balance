@@ -111,7 +111,7 @@ export function TotalSection({
   return (
     <section className="card scan-card" aria-labelledby="scan-total-title">
       <h2 id="scan-total-title" className="card__title">
-        {r.sectionTotal}
+        {t.common.totalCheck}
       </h2>
       {totals !== null ? <TotalsList totals={totals} currency={currency} /> : null}
       <MoneyField

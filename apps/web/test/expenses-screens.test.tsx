@@ -50,7 +50,7 @@ async function seedExpense(g: Awaited<ReturnType<typeof seedWithDan>>, title = '
 const rowText = (li: HTMLElement) => li.textContent ?? '';
 
 async function amountField() {
-  return screen.findByLabelText(e.form.amount);
+  return screen.findByLabelText(en.common.amount);
 }
 
 describe('add expense form', () => {
@@ -58,7 +58,7 @@ describe('add expense form', () => {
     await seedWithDan();
     renderAt('/group/add');
     const amount = await amountField();
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Dinner');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
     // No amount yet: Save waits, and the line above it says why (board AddExpenseNoAmount).
     const save = screen.getByRole('button', { name: e.form.save });
     expect(save).toBeDisabled();
@@ -69,7 +69,7 @@ describe('add expense form', () => {
     expect(amount).toHaveAttribute('aria-invalid', 'true');
     const message = screen.getByText(e.form.errors.amountInvalid);
     expect(amount.getAttribute('aria-describedby')).toContain(message.id);
-    expect(screen.getByLabelText(e.form.description)).toHaveValue('Dinner');
+    expect(screen.getByLabelText(en.common.description)).toHaveValue('Dinner');
     expect(screen.getByRole('alert')).toHaveTextContent(e.form.fixErrors);
     expect(await outboxEvents()).toHaveLength(0);
   });
@@ -79,7 +79,7 @@ describe('add expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12.50');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
-    const field = screen.getByLabelText(e.form.description);
+    const field = screen.getByLabelText(en.common.description);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field.getAttribute('aria-describedby')).toContain('expense-title-error');
     expect(screen.getByText(e.form.errors.title)).toBeVisible();
@@ -120,14 +120,14 @@ describe('add expense form', () => {
       name: en.currency.picker.openLabel('GBP British pound'),
     });
     expect(currency).toBeEnabled();
-    expect(screen.queryByText(en.currency.rate.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(en.common.exchangeRate)).not.toBeInTheDocument();
   });
 
   it('keeps the form dense: hints on focus, a placeholder, options closed, scan as a description', async () => {
     await seedWithDan();
     renderAt('/group/add');
     const amount = await amountField();
-    const description = screen.getByLabelText(e.form.description);
+    const description = screen.getByLabelText(en.common.description);
     // The example is a placeholder, not the label.
     expect(description).toHaveAttribute('placeholder', e.form.descriptionHint);
     expect(screen.queryByText(e.form.descriptionHint)).toBeNull();
@@ -140,7 +140,7 @@ describe('add expense form', () => {
     await userEvent.click(amount);
     expect(hint).toHaveClass('sr-only');
     // Scan receipt is a link whose description is the hint.
-    expect(screen.getByRole('link', { name: en.scan.entry.button })).toHaveAccessibleDescription(
+    expect(screen.getByRole('link', { name: en.common.scanReceipt })).toHaveAccessibleDescription(
       en.scan.entry.hint,
     );
     // No "More options" row and no Refund switch: a refund starts from a saved expense (D39).
@@ -161,7 +161,7 @@ describe('add expense form', () => {
     const g = await seedWithDan();
     const router = renderAt('/group/add');
     await userEvent.type(await amountField(), '48');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Groceries');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Groceries');
 
     const card = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(within(card).getAllByRole('listitem').map(rowText)).toEqual([
@@ -214,8 +214,8 @@ describe('add expense form', () => {
     expect(isPickableDay('2026-06-11', '2026-06-10')).toBe(false);
     await seedWithDan();
     renderAt('/group/add');
-    fireEvent.click(await screen.findByLabelText(e.form.date));
-    const sheet = await screen.findByRole('dialog', { name: e.form.date });
+    fireEvent.click(await screen.findByLabelText(en.common.date));
+    const sheet = await screen.findByRole('dialog', { name: en.common.date });
     const today = new Date().toISOString().slice(0, 10);
     expect(within(sheet).getByRole('button', { name: longDay(today) })).toBeEnabled();
     expect(within(sheet).getByRole('button', { name: /^Use / })).toHaveTextContent(
@@ -248,7 +248,7 @@ describe('split card', () => {
   async function openEditor(amount = '48') {
     renderAt('/group/add');
     await userEvent.type(await amountField(), amount);
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Groceries');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Groceries');
     return screen.getByRole('list', { name: c.rows });
   }
 
@@ -316,7 +316,9 @@ describe('split card', () => {
   it('× takes a person out; the last one stays; Equal rows are read-only', async () => {
     await seedWithDan();
     const rows = await openEditor('30');
-    expect(screen.getByRole('heading', { name: `${c.title} · ${c.people(4)}` })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: `${en.common.split} · ${c.people(4)}` }),
+    ).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
     expect(screen.getByLabelText(c.pays('Ana', '£10.00'))).toBeInTheDocument();
     expect(within(rows).queryByRole('textbox')).toBeNull();
@@ -330,11 +332,11 @@ describe('split card', () => {
   it('adds people back with the Add a member chips', async () => {
     await seedWithDan();
     const rows = await openEditor('40');
-    expect(screen.queryByRole('group', { name: c.addMember })).toBeNull();
+    expect(screen.queryByRole('group', { name: en.common.addAMember })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
     await userEvent.click(screen.getByRole('button', { name: c.remove('Chloe') }));
-    await userEvent.click(screen.getByRole('button', { name: c.addMember }));
-    const chips = within(screen.getByRole('group', { name: c.addMember }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.addAMember }));
+    const chips = within(screen.getByRole('group', { name: en.common.addAMember }));
     expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual([
       c.everyone,
       c.addOne('Chloe'),
@@ -350,7 +352,7 @@ describe('split card', () => {
     expect(screen.queryByRole('button', { name: c.everyoneLabel })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: c.addOneLabel('Chloe') }));
     expect(within(rows).getAllByRole('listitem')).toHaveLength(4);
-    expect(screen.queryByRole('group', { name: c.addMember })).toBeNull();
+    expect(screen.queryByRole('group', { name: en.common.addAMember })).toBeNull();
   });
 
   it('marks a person in the split who is not in the group on the date', async () => {
@@ -438,7 +440,7 @@ describe('split card', () => {
     expect(screen.getByRole('button', { name: en.sheets.items.open })).toHaveAccessibleDescription(
       '4 items · all assigned · tax and tip shared',
     );
-    expect(screen.getByLabelText(e.form.amount)).toHaveValue('36.30');
+    expect(screen.getByLabelText(en.common.amount)).toHaveValue('36.30');
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -476,7 +478,7 @@ describe('expenses list', () => {
     // A waiting row has a mark and a name; one banner says it in words.
     expect(row).toHaveAccessibleName(new RegExp(e.common.pendingBadge));
     expect(screen.getByText(e.list.waiting(1))).toBeVisible();
-    expect(screen.getByRole('link', { name: new RegExp(e.list.add) })).toBeVisible();
+    expect(screen.getByRole('link', { name: new RegExp(en.common.addExpense) })).toBeVisible();
   });
 });
 
@@ -487,17 +489,17 @@ describe('category picker', () => {
   const chosen = (name: string) => screen.getByRole('radio', { name, checked: true });
   /** "More…" on the chip row: opens the sheet with every category. */
   const more = () => screen.getByRole('button', { name: pk.moreLabel });
-  const sheet = () => screen.queryByRole('dialog', { name: e.form.category });
-  const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
+  const sheet = () => screen.queryByRole('dialog', { name: en.common.category });
+  const list = () => screen.getByRole('listbox', { name: pk.chooser(en.common.category) });
 
   it('is one field, starts on Other, and lists every category in a sheet when opened', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    expect(screen.getByText(e.form.category, { selector: '.field__label' })).toBeVisible();
+    expect(screen.getByText(en.common.category, { selector: '.field__label' })).toBeVisible();
     // Chips (board AddExpense): the chosen one first, filled; with no history yet, the first
     // top-level categories fill the row; then "More…".
-    const chips = within(screen.getByRole('radiogroup', { name: e.form.category }));
+    const chips = within(screen.getByRole('radiogroup', { name: en.common.category }));
     expect(chips.getAllByRole('radio').map((c) => c.textContent)).toEqual([
       'Other',
       'Food',
@@ -507,7 +509,7 @@ describe('category picker', () => {
     await userEvent.click(chips.getByRole('radio', { name: 'Food' }));
     expect(chosen('Food')).toBeVisible();
     await userEvent.click(chips.getByRole('radio', { name: 'Other' }));
-    expect(more()).toHaveTextContent(pk.more);
+    expect(more()).toHaveTextContent(en.common.more);
     expect(more()).toHaveAttribute('aria-haspopup', 'dialog');
     expect(more()).toHaveAttribute('aria-expanded', 'false');
     expect(sheet()).toBeNull();
@@ -515,7 +517,7 @@ describe('category picker', () => {
 
     await userEvent.click(more());
     // The sheet loads on first use.
-    expect(await screen.findByRole('dialog', { name: e.form.category })).toHaveAttribute(
+    expect(await screen.findByRole('dialog', { name: en.common.category })).toHaveAttribute(
       'aria-modal',
       'true',
     );
@@ -538,13 +540,13 @@ describe('category picker', () => {
     expect(list()).toHaveFocus();
     expect(list()).toHaveAttribute('aria-activedescendant', other.id);
     expect(document.documentElement).toHaveClass('modal-open');
-    expect(screen.getByRole('searchbox', { name: pk.search })).toHaveAttribute(
+    expect(screen.getByRole('searchbox', { name: en.common.searchCategories })).toHaveAttribute(
       'placeholder',
       pk.searchOrCreate,
     );
     // Board CategoryPicker: the row's chips as Suggested, then a card per top-level category,
     // then New category.
-    const suggested = within(screen.getByRole('group', { name: pk.suggestedHeading }));
+    const suggested = within(screen.getByRole('group', { name: en.common.suggested }));
     expect(suggested.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Other',
       'Food',
@@ -554,7 +556,7 @@ describe('category picker', () => {
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: pk.newCategory })).toBeVisible();
+    expect(screen.getByRole('button', { name: en.common.newCategory })).toBeVisible();
     expect(screen.getByText(pk.manage)).toBeVisible();
     await userEvent.click(suggested.getByRole('button', { name: 'Food' }));
     expect(sheet()).toBeNull();
@@ -565,27 +567,33 @@ describe('category picker', () => {
     await seedWithDan();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Kayak');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Kayak');
     await userEvent.click(more());
-    await userEvent.type(screen.getByRole('searchbox', { name: pk.search }), 'Boats');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: en.common.searchCategories }),
+      'Boats',
+    );
     await userEvent.click(screen.getByRole('button', { name: pk.create('Boats') }));
     expect(sheet()).toBeNull();
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.categories.editor.newTitle }),
+      await screen.findByRole('heading', { level: 1, name: en.common.newCategory }),
     ).toBeVisible();
-    expect(screen.getByRole('textbox', { name: en.categories.name })).toHaveValue('Boats');
+    expect(screen.getByRole('textbox', { name: en.common.name })).toHaveValue('Boats');
 
     // Back returns to the form as it was.
-    await userEvent.click(screen.getByRole('button', { name: e.common.back }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.back }));
     expect(await amountField()).toHaveValue('12');
     expect(chosen('Other')).toBeVisible();
 
     await userEvent.click(more());
-    await userEvent.type(screen.getByRole('searchbox', { name: pk.search }), 'Boats{Enter}');
-    await screen.findByRole('heading', { level: 1, name: en.categories.editor.newTitle });
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: en.common.searchCategories }),
+      'Boats{Enter}',
+    );
+    await screen.findByRole('heading', { level: 1, name: en.common.newCategory });
     await userEvent.click(screen.getByRole('button', { name: en.categories.editor.create }));
     expect(await screen.findByRole('radio', { name: 'Boats', checked: true })).toBeVisible();
-    expect(screen.getByLabelText(e.form.description)).toHaveValue('Kayak');
+    expect(screen.getByLabelText(en.common.description)).toHaveValue('Kayak');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const [created, expense] = await outboxEvents();
@@ -605,7 +613,7 @@ describe('category picker', () => {
     expect(chosen('Eating out')).toBeVisible();
     expect(more()).toHaveFocus();
     await userEvent.type(await amountField(), '20');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Lunch');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -619,7 +627,7 @@ describe('category picker', () => {
     await amountField();
     const user = userEvent.setup();
     await user.click(more());
-    await user.type(screen.getByRole('searchbox', { name: pk.search }), 'eat');
+    await user.type(screen.getByRole('searchbox', { name: en.common.searchCategories }), 'eat');
     expect(
       within(list())
         .getAllByRole('option')
@@ -633,11 +641,11 @@ describe('category picker', () => {
     expect(await outboxEvents()).toHaveLength(0);
 
     await user.click(more());
-    await user.type(screen.getByRole('searchbox', { name: pk.search }), 'zzz');
+    await user.type(screen.getByRole('searchbox', { name: en.common.searchCategories }), 'zzz');
     expect(screen.getByText(pk.noneCalled('zzz'))).toBeVisible();
     expect(screen.getByRole('button', { name: pk.create('zzz') })).toBeVisible();
     expect(within(list()).queryAllByRole('option')).toHaveLength(0);
-    await user.clear(screen.getByRole('searchbox', { name: pk.search }));
+    await user.clear(screen.getByRole('searchbox', { name: en.common.searchCategories }));
 
     // Arrow keys move the active option from the search into the list; Escape closes.
     await user.keyboard('{ArrowDown}');
@@ -663,7 +671,7 @@ describe('category picker', () => {
     await user.tab();
     expect(sheet()).toContainElement(document.activeElement as HTMLElement);
 
-    await user.click(screen.getByRole('button', { name: pk.close }));
+    await user.click(screen.getByRole('button', { name: en.common.close }));
     expect(sheet()).toBeNull();
     expect(chosen('Eating out')).toBeVisible();
     expect(more()).toHaveFocus();
@@ -722,8 +730,8 @@ describe('expense detail', () => {
     expect(screen.getByText('£48.00')).toBeVisible();
     expect(screen.getAllByText('Ben').length).toBeGreaterThan(0);
 
-    await userEvent.click(screen.getByRole('link', { name: e.detail.edit }));
-    const title = await screen.findByLabelText(e.form.description);
+    await userEvent.click(screen.getByRole('link', { name: en.common.editExpense }));
+    const title = await screen.findByLabelText(en.common.description);
     expect(title).toHaveValue('Groceries');
     await userEvent.clear(title);
     await userEvent.type(title, 'Weekly shop');
@@ -769,7 +777,7 @@ describe('expense detail', () => {
   it('a deleted or unknown expense shows a not-found message', async () => {
     await seedWithDan();
     renderAt('/expenses/00000000-0000-7000-8000-0000000000ff');
-    expect(await screen.findByRole('heading', { name: e.common.notFoundTitle })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.expenseNotFound })).toBeVisible();
   });
 });
 

@@ -123,7 +123,7 @@ describe('assign screen with twelve members and 56 lines', () => {
   it('lists 56 lines as 56 rows, none of them an alert box, and counts what is left', async () => {
     const g = await seedLines(56);
     renderAssign(g.expenseId);
-    const list = await screen.findByRole('list', { name: s.itemsLabel });
+    const list = await screen.findByRole('list', { name: en.common.receiptItems });
     expect(within(list).getAllByRole('listitem')).toHaveLength(56);
     expect(screen.getByTestId('assign-left')).toHaveTextContent(
       /^0 of 56 items assigned\. 56 to go\.$/,
@@ -153,7 +153,7 @@ describe('assign screen with twelve members and 56 lines', () => {
     expect(new Set(rows.map((r) => r.member_id)).size).toBe(12);
     expect(rows.every((r) => r.weight === 1)).toBe(true);
     // Done leads back to the expense.
-    expect(screen.getByRole('link', { name: s.done })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: en.common.done })).toHaveAttribute(
       'href',
       `/expenses/${g.expenseId}`,
     );

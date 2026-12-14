@@ -58,7 +58,7 @@ describe('demo group on the start page (D36)', () => {
   it('shows no demo entry when the server does not offer it', async () => {
     const fetchMock = stub({ group_creation: 'open' });
     renderAt('/');
-    expect(await screen.findByRole('link', { name: landing.create })).toBeVisible();
+    expect(await screen.findByRole('link', { name: en.common.createGroup })).toBeVisible();
     expect(screen.queryByRole('button', { name: d.landing.open })).toBeNull();
     expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/v1/demo'))).toBe(false);
   });
@@ -112,7 +112,7 @@ describe('inside the demo group (D36)', () => {
     stub({});
     await seedGroup();
     renderAt('/group');
-    expect(await screen.findByRole('navigation', { name: en.nav.label })).toBeVisible();
+    expect(await screen.findByRole('navigation', { name: en.common.group })).toBeVisible();
     expect(screen.queryByTestId('demo-notice')).toBeNull();
   });
 
@@ -123,9 +123,9 @@ describe('inside the demo group (D36)', () => {
     expect(await screen.findByText(d.refused.security)).toBeVisible();
     expect(screen.getByText(d.refused.import)).toBeVisible();
     expect(screen.getByText(d.refused.delete)).toBeVisible();
-    expect(screen.queryByRole('heading', { name: en.security.pin.title })).toBeNull();
+    expect(screen.queryByRole('heading', { name: en.common.groupPin })).toBeNull();
     expect(screen.queryByRole('button', { name: en.security.link.rotate })).toBeNull();
-    expect(screen.queryByRole('heading', { name: en.groupDelete.section.title })).toBeNull();
+    expect(screen.queryByRole('heading', { name: en.common.deleteGroup })).toBeNull();
   });
 
   it('the photo row has no add tile, and says why in its place', async () => {

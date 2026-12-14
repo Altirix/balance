@@ -118,22 +118,24 @@ describe('Back between add expense and scan (no loop)', () => {
     const router = renderAt('/expenses');
     await userEvent.click(await screen.findByRole('link', { name: /^Add (the first )?expense$/ }));
     expect(router.state.location.pathname).toBe('/group/add');
-    await userEvent.type(await screen.findByLabelText(en.expenses.form.description), 'Taxi');
-    await userEvent.click(await screen.findByRole('link', { name: s.entry.button }));
-    expect(await screen.findByRole('heading', { level: 1, name: s.capture.title })).toBeVisible();
+    await userEvent.type(await screen.findByLabelText(en.common.description), 'Taxi');
+    await userEvent.click(await screen.findByRole('link', { name: en.common.scanReceipt }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
+    ).toBeVisible();
 
     // Back on Scan pops to the same Add entry: the form still holds the description.
     await userEvent.click(screen.getByRole('link', { name: s.capture.back }));
     expect(router.state.location.pathname).toBe('/group/add');
     expect(router.state.historyAction).toBe('POP');
-    expect(await screen.findByLabelText(en.expenses.form.description)).toHaveValue('Taxi');
+    expect(await screen.findByLabelText(en.common.description)).toHaveValue('Taxi');
 
     // Back on Add goes up to the list it was opened from, not to Scan again.
-    await userEvent.click(screen.getByRole('link', { name: en.expenses.common.back }));
+    await userEvent.click(screen.getByRole('link', { name: en.common.back }));
     expect(router.state.location.pathname).toBe('/expenses');
     expect(router.state.historyAction).toBe('POP');
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.expenses.title }),
+      await screen.findByRole('heading', { level: 1, name: en.common.expenses }),
     ).toBeVisible();
   });
 
@@ -142,9 +144,9 @@ describe('Back between add expense and scan (no loop)', () => {
     await userEvent.click(
       await screen.findByRole('link', { name: /^\+?\s?Add (the first )?expense$/ }),
     );
-    await userEvent.click(await screen.findByRole('link', { name: s.entry.button }));
+    await userEvent.click(await screen.findByRole('link', { name: en.common.scanReceipt }));
     await userEvent.click(await screen.findByRole('link', { name: s.capture.back }));
-    await userEvent.click(await screen.findByRole('link', { name: en.expenses.common.back }));
+    await userEvent.click(await screen.findByRole('link', { name: en.common.back }));
     expect(router.state.location.pathname).toBe('/group');
   });
 
@@ -153,7 +155,7 @@ describe('Back between add expense and scan (no loop)', () => {
     await userEvent.click(await screen.findByRole('link', { name: s.capture.back }));
     expect(router.state.location.pathname).toBe('/group/add');
     expect(router.state.historyAction).toBe('REPLACE');
-    await userEvent.click(await screen.findByRole('link', { name: en.expenses.common.back }));
+    await userEvent.click(await screen.findByRole('link', { name: en.common.back }));
     expect(router.state.location.pathname).toBe('/expenses');
   });
 });
@@ -161,17 +163,19 @@ describe('Back between add expense and scan (no loop)', () => {
 describe('the entry on the add expense screen', () => {
   it('shows "Scan receipt" when the server scans, and opens the scan screen', async () => {
     const router = renderAt('/group/add');
-    const link = await screen.findByRole('link', { name: s.entry.button });
+    const link = await screen.findByRole('link', { name: en.common.scanReceipt });
     expect(link).toHaveAttribute('href', '/group/scan');
     await userEvent.click(link);
     expect(router.state.location.pathname).toBe('/group/scan');
-    expect(await screen.findByRole('heading', { level: 1, name: s.capture.title })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
+    ).toBeVisible();
   });
 
   it('shows the button, with no error, when the server scan is off', async () => {
     status.mockResolvedValue({ enabled: false });
     renderAt('/group/add');
-    expect(await screen.findByRole('link', { name: s.entry.button })).toBeVisible();
+    expect(await screen.findByRole('link', { name: en.common.scanReceipt })).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -179,7 +183,7 @@ describe('the entry on the add expense screen', () => {
     const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     try {
       renderAt('/group/add');
-      expect(await screen.findByRole('link', { name: s.entry.button })).toBeVisible();
+      expect(await screen.findByRole('link', { name: en.common.scanReceipt })).toBeVisible();
       expect(status).not.toHaveBeenCalled();
     } finally {
       onLine.mockRestore();
@@ -190,8 +194,8 @@ describe('the entry on the add expense screen', () => {
     const { pendingExpense } = await import('./attachments-support');
     const id = await pendingExpense(world);
     renderAt(`/expenses/${id}/edit`);
-    await screen.findByLabelText(en.expenses.form.amount);
-    expect(screen.queryByRole('link', { name: s.entry.button })).toBeNull();
+    await screen.findByLabelText(en.common.amount);
+    expect(screen.queryByRole('link', { name: en.common.scanReceipt })).toBeNull();
   });
 });
 
@@ -260,7 +264,7 @@ describe('capture and progress', () => {
     await pickPhoto();
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     expect(signal?.aborted).toBe(true);
-    expect(await screen.findByRole('heading', { name: s.capture.title })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
   });
 
   it('offers no choice when the server scan is off, and reads on the device', async () => {
@@ -398,7 +402,7 @@ describe('the reader on the device', () => {
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     expect(signal?.aborted).toBe(true);
     expect(terminate).toHaveBeenCalled();
-    expect(await screen.findByRole('heading', { name: s.capture.title })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
   });
 });
 
@@ -465,8 +469,8 @@ describe('messages for every refusal and failure', () => {
     await userEvent.click(await screen.findByRole('button', { name: s.failure.byHand }));
     expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
     expect(screen.getByText(r.introHand)).toBeVisible();
-    expect(screen.getAllByLabelText(r.itemName)).toHaveLength(1);
-    expect(screen.getAllByLabelText(r.itemName)[0]).toHaveValue('');
+    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(1);
+    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('');
     // The scan values are absent: no photo switch, no scan warnings.
     expect(screen.queryByRole('switch', { name: r.keepPhoto })).toBeNull();
   });
@@ -476,7 +480,7 @@ describe('messages for every refusal and failure', () => {
     renderAt('/group/scan');
     await pickPhoto();
     await userEvent.click(await screen.findByRole('button', { name: s.failure.tryAgain }));
-    expect(await screen.findByRole('heading', { name: s.capture.title })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
   });
 
   it('opens hand entry when the status of the server cannot be read', async () => {
@@ -488,15 +492,15 @@ describe('messages for every refusal and failure', () => {
 });
 
 describe('the review screen', () => {
-  const lineNames = () => screen.getAllByLabelText(r.itemName);
-  const prices = () => screen.getAllByLabelText(r.itemPrice);
+  const lineNames = () => screen.getAllByLabelText(en.common.itemName);
+  const prices = () => screen.getAllByLabelText(en.common.price);
   const totalCheck = () => document.getElementById('scan-total-check') as HTMLElement;
 
   it('shows the scanned lines as editable fields, with tax, total, and the check', async () => {
     await openReview();
     expect(lineNames().map((i) => (i as HTMLInputElement).value)).toEqual(['Tea', 'Cake']);
     expect(prices().map((i) => (i as HTMLInputElement).value)).toEqual(['5.00', '2.00']);
-    expect(screen.getByLabelText(r.tax)).toHaveValue('1.40');
+    expect(screen.getByLabelText(en.common.tax)).toHaveValue('1.40');
     expect(screen.getByLabelText(r.total)).toHaveValue('8.40');
     expect(screen.getAllByLabelText(r.itemQuantity)[0]).toHaveValue('2');
     expect(totalCheck()).toHaveTextContent(r.totalMatch('£8.40'));
@@ -520,7 +524,7 @@ describe('the review screen', () => {
       }),
     );
     // Clearing the service charge hides the choice.
-    await userEvent.clear(screen.getByLabelText(r.service));
+    await userEvent.clear(screen.getByLabelText(en.common.serviceCharge));
     expect(screen.queryByRole('radiogroup', { name: ss.legend })).toBeNull();
   });
 
@@ -538,23 +542,22 @@ describe('the review screen', () => {
   });
 
   it('picks the category from the description until one is chosen by hand (D41)', async () => {
-    const pk = en.categories.picker;
     await openReview();
     const user = userEvent.setup();
     expect(screen.getByRole('button', { name: 'Category: Other, change' })).toBeVisible();
-    await user.type(screen.getByLabelText(r.description), 'Deliveroo');
+    await user.type(screen.getByLabelText(en.common.description), 'Deliveroo');
     expect(screen.getByRole('button', { name: 'Category: Eating out, change' })).toBeVisible();
-    expect(screen.getByText(pk.suggested)).toBeVisible();
+    expect(screen.getByText(en.common.suggested)).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Category: Eating out, change' }),
-    ).toHaveAccessibleDescription(pk.suggested);
+    ).toHaveAccessibleDescription(en.common.suggested);
     await user.click(screen.getByRole('button', { name: 'Category: Eating out, change' }));
     await user.click(screen.getByRole('option', { name: 'Food' }));
-    expect(screen.queryByRole('dialog', { name: r.category })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: en.common.category })).toBeNull();
     expect(screen.getByRole('button', { name: 'Category: Food, change' })).toBeVisible();
-    expect(screen.queryByText(pk.suggested)).toBeNull();
-    await user.clear(screen.getByLabelText(r.description));
-    await user.type(screen.getByLabelText(r.description), 'Petrol');
+    expect(screen.queryByText(en.common.suggested)).toBeNull();
+    await user.clear(screen.getByLabelText(en.common.description));
+    await user.type(screen.getByLabelText(en.common.description), 'Petrol');
     expect(screen.getByRole('button', { name: 'Category: Food, change' })).toBeVisible();
     await waitFor(() => expect(loadReviewDraft(world.groupId)?.categoryTouched).toBe(true));
   });
@@ -672,7 +675,7 @@ describe('the review screen', () => {
 
   it('blocks a save while the total does not match', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
-    await userEvent.type(screen.getByLabelText(en.scan.review.description), 'Cafe');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Cafe');
     await userEvent.click(screen.getByRole('button', { name: r.save }));
     expect(await outboxEvents()).toHaveLength(0);
     expect(totalCheck()).toHaveAttribute('data-check', 'mismatch');
@@ -681,8 +684,8 @@ describe('the review screen', () => {
   it('saves expense.created and goes to the assign screen of the new expense', async () => {
     const router = await openReview();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(r.description), 'Cafe');
-    await user.selectOptions(screen.getByLabelText(r.paidBy), world.ben);
+    await user.type(screen.getByLabelText(en.common.description), 'Cafe');
+    await user.selectOptions(screen.getByLabelText(en.common.paidBy), world.ben);
     await user.click(screen.getByRole('button', { name: /^Category: .*, change$/ }));
     await user.click(screen.getByRole('option', { name: /Food/ }));
     await user.click(screen.getByRole('button', { name: r.save }));
@@ -716,7 +719,7 @@ describe('the review screen', () => {
     const keep = screen.getByRole('switch', { name: r.keepPhoto });
     expect(keep).not.toBeChecked();
     await user.click(keep);
-    await user.type(screen.getByLabelText(r.description), 'Cafe');
+    await user.type(screen.getByLabelText(en.common.description), 'Cafe');
     await user.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
     const events = await outboxEvents();
@@ -736,7 +739,7 @@ describe('the review screen', () => {
     expect(screen.getByRole('button', { name: /USD/ })).toBeVisible();
     // The foreign rate section of the expense form is here.
     expect(await screen.findByText(en.currency.rate.needsManual)).toBeVisible();
-    await user.type(screen.getByLabelText(r.description), 'Dinner');
+    await user.type(screen.getByLabelText(en.common.description), 'Dinner');
     await user.click(screen.getByRole('button', { name: r.save }));
     expect(await outboxEvents()).toHaveLength(0);
     const own = screen.getByLabelText(en.currency.rate.ownRateLabel('GBP', 'USD'));
@@ -765,9 +768,9 @@ describe('the review screen', () => {
   it('lets several people pay', async () => {
     const router = await openReview();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(r.description), 'Cafe');
+    await user.type(screen.getByLabelText(en.common.description), 'Cafe');
     // The same "Paid by" field as the expense form: pick Ben in the empty field to add him.
-    await user.selectOptions(screen.getByLabelText(en.expenses.form.payers.addPayer), 'Ben');
+    await user.selectOptions(screen.getByLabelText(en.common.addAPayer), 'Ben');
     expect(screen.getByLabelText(en.expenses.form.payers.payerN(2))).toHaveValue(world.ben);
     const ana = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ben'));
     await user.type(ana, '3.40');
@@ -785,9 +788,9 @@ describe('the review screen', () => {
     const router = renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: s.capture.byHand }));
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(r.itemName), 'Coffee');
-    await user.type(screen.getByLabelText(r.itemPrice), '3.20');
-    await user.type(screen.getByLabelText(r.description), 'Coffee run');
+    await user.type(screen.getByLabelText(en.common.itemName), 'Coffee');
+    await user.type(screen.getByLabelText(en.common.price), '3.20');
+    await user.type(screen.getByLabelText(en.common.description), 'Coffee run');
     expect(totalCheck()).toHaveAttribute('data-check', 'no_stated_total');
     await user.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
@@ -798,18 +801,18 @@ describe('the review screen', () => {
 
   it('keeps the draft in the tab session and restores it after a reload', async () => {
     const first = await openReview();
-    await userEvent.type(screen.getByLabelText(r.description), 'Cafe');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Cafe');
     expect(window.sessionStorage.length).toBe(1);
     first.dispose();
     document.body.innerHTML = '';
     renderAt('/group/scan');
     expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
     expect(screen.getByText(r.restored)).toBeVisible();
-    expect(screen.getByLabelText(r.description)).toHaveValue('Cafe');
+    expect(screen.getByLabelText(en.common.description)).toHaveValue('Cafe');
     expect(lineNames().map((i) => (i as HTMLInputElement).value)).toEqual(['Tea', 'Cake']);
     // "Start over" throws the draft away.
     await userEvent.click(screen.getByRole('button', { name: r.startOver }));
-    expect(await screen.findByRole('heading', { name: s.capture.title })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
     expect(window.sessionStorage.length).toBe(0);
   });
 });

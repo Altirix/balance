@@ -85,7 +85,7 @@ export function OpenBatchNotice({ groupId, memberId, state, deviceId, timeZone }
                     disabled={busy}
                     onClick={() => setAsking(null)}
                   >
-                    {s.keep}
+                    {t.common.keepIt}
                   </button>
                 </div>
               </>

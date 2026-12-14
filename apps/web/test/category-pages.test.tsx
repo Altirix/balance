@@ -48,7 +48,7 @@ describe('category pages', () => {
   it('lists the group budget, your categories and the built-in ones with their lines', async () => {
     await seed();
     renderAt('/more/categories');
-    const group = await screen.findByRole('list', { name: p.groupBudget });
+    const group = await screen.findByRole('list', { name: en.common.groupBudget });
     expect(within(group).getByRole('button', { name: /^Whole group/ })).toHaveTextContent(
       p.noBudgetYet,
     );
@@ -69,7 +69,7 @@ describe('category pages', () => {
     expect(within(subs).getAllByText(p.subBuiltIn)).toHaveLength(3);
     await userEvent.click(screen.getByRole('button', { name: /^Monthly budget/ }));
     const sheet = screen.getByRole('dialog', { name: c.budgetSheet.title('Transport') });
-    await userEvent.type(within(sheet).getByLabelText(c.budgetSheet.amount), '12');
+    await userEvent.type(within(sheet).getByLabelText(en.common.amount), '12');
     expect(sheet).toHaveTextContent('£15.60 of £12.00 this month');
     await userEvent.click(within(sheet).getByRole('button', { name: c.budgetSheet.save }));
     expect(await screen.findByText(en.budget.saved('Transport'))).toBeInTheDocument();
@@ -79,8 +79,8 @@ describe('category pages', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Monthly budget/ }));
     const again = screen.getByRole('dialog', { name: c.budgetSheet.title('Transport') });
-    expect(within(again).getByLabelText(c.budgetSheet.amount)).toHaveValue('12.00');
-    await userEvent.click(within(again).getByRole('button', { name: c.budgetSheet.remove }));
+    expect(within(again).getByLabelText(en.common.amount)).toHaveValue('12.00');
+    await userEvent.click(within(again).getByRole('button', { name: en.common.remove }));
     expect(await screen.findByText(en.budget.cleared('Transport'))).toBeInTheDocument();
   });
 
@@ -88,12 +88,12 @@ describe('category pages', () => {
     await seed();
     renderAt('/more/categories');
     await userEvent.click(await screen.findByRole('button', { name: /^Whole group/ }));
-    const sheet = screen.getByRole('dialog', { name: c.budgetSheet.groupTitle });
-    await userEvent.type(within(sheet).getByLabelText(c.budgetSheet.amount), 'x');
+    const sheet = screen.getByRole('dialog', { name: en.common.groupBudget });
+    await userEvent.type(within(sheet).getByLabelText(en.common.amount), 'x');
     await userEvent.click(within(sheet).getByRole('button', { name: c.budgetSheet.save }));
-    expect(within(sheet).getByRole('alert')).toHaveTextContent(en.budget.errorAmount);
-    await userEvent.clear(within(sheet).getByLabelText(c.budgetSheet.amount));
-    await userEvent.type(within(sheet).getByLabelText(c.budgetSheet.amount), '800');
+    expect(within(sheet).getByRole('alert')).toHaveTextContent(en.common.amountErrorEmpty);
+    await userEvent.clear(within(sheet).getByLabelText(en.common.amount));
+    await userEvent.type(within(sheet).getByLabelText(en.common.amount), '800');
     await userEvent.click(within(sheet).getByRole('button', { name: c.budgetSheet.save }));
     expect(
       await screen.findByRole('button', { name: /^Whole group£800\.00 a month · £15\.60 used$/ }),
@@ -115,7 +115,7 @@ describe('category limit and deleted lines (gaps 103, 104, 107)', () => {
     const heading = p.limitHeading(MAX_CUSTOM_CATEGORIES, MAX_CUSTOM_CATEGORIES);
     const own = await screen.findByRole('list', { name: heading });
     expect(within(own).getAllByRole('link')).toHaveLength(MAX_CUSTOM_CATEGORIES);
-    expect(screen.queryByRole('link', { name: p.newLabel })).toBeNull();
+    expect(screen.queryByRole('link', { name: en.common.newCategory })).toBeNull();
     expect(screen.getByRole('note')).toHaveTextContent(p.limitNote(MAX_CUSTOM_CATEGORIES));
   });
 

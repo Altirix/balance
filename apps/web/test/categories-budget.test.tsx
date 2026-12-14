@@ -87,8 +87,8 @@ describe('categories screen', () => {
     expect(await screen.findByText(c.pages.noOwn)).toBeInTheDocument();
 
     // New opens the editor page (gap 99): empty name, Top level, no Delete, Create category.
-    await userEvent.click(screen.getByRole('link', { name: c.pages.newLabel }));
-    const name = await screen.findByLabelText(c.name);
+    await userEvent.click(screen.getByRole('link', { name: en.common.newCategory }));
+    const name = await screen.findByLabelText(en.common.name);
     expect(name).toHaveValue('');
     expect(screen.getByRole('radio', { name: e.topLevel })).toBeChecked();
     expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
@@ -110,15 +110,15 @@ describe('categories screen', () => {
     // Yours open their page, with Edit in the header (gap 102).
     await userEvent.click(within(list).getByRole('link', { name: /^Pets/ }));
     await userEvent.click(await screen.findByRole('link', { name: c.pages.editLabel('Pets') }));
-    await userEvent.clear(await screen.findByLabelText(c.name));
-    await userEvent.type(screen.getByLabelText(c.name), 'Animals');
+    await userEvent.clear(await screen.findByLabelText(en.common.name));
+    await userEvent.type(screen.getByLabelText(en.common.name), 'Animals');
     // The icon grid (board CategoryIcons): one radio per line icon, 32 in all (gap 100).
     const icons = screen.getByRole('radiogroup', { name: c.icon });
     expect(within(icons).getAllByRole('radio')).toHaveLength(32);
     expect(within(icons).getByRole('radio', { name: 'waves' })).toBeInTheDocument();
     await userEvent.click(within(icons).getByRole('radio', { name: 'paw print' }));
     expect(within(icons).getByRole('radio', { name: 'paw print' })).toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: e.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 
     await router.navigate('/group/add');
@@ -183,17 +183,17 @@ describe('monthly budget', () => {
     const sh = c.budgetSheet;
     // The group budget, from the list (board CategoriesGroupBudget).
     await userEvent.click(await screen.findByRole('button', { name: /^Whole group/ }));
-    let sheet = screen.getByRole('dialog', { name: sh.groupTitle });
-    await userEvent.type(within(sheet).getByLabelText(sh.amount), '100');
+    let sheet = screen.getByRole('dialog', { name: en.common.groupBudget });
+    await userEvent.type(within(sheet).getByLabelText(en.common.amount), '100');
     await userEvent.click(within(sheet).getByRole('button', { name: sh.save }));
-    expect(await screen.findByText(b.saved(b.groupName))).toBeInTheDocument();
+    expect(await screen.findByText(b.saved(en.common.wholeGroup))).toBeInTheDocument();
 
     // By category leads with the group budget, over it in red words (gaps 83, 85).
     await router.navigate('/summaries');
     const byCategory = await screen.findByRole('region', { name: en.summary.byCategory });
     const groupRow = within(byCategory).getAllByRole('listitem')[0];
     expect(groupRow).toHaveTextContent(
-      `${en.summary.wholeGroup}£120.00 of £100Budget £100 this month · £20.00 over`,
+      `${en.common.wholeGroup}£120.00 of £100Budget £100 this month · £20.00 over`,
     );
     expect(groupRow).toHaveAttribute('data-budget', 'over');
     // The old Budget section is gone: budgets are set on the category pages (gap 97).
@@ -204,14 +204,14 @@ describe('monthly budget', () => {
       await screen.findByRole('region', { name: en.summary.byCategory }),
     ).getAllByRole('listitem')[0];
     expect(yearRow).toHaveTextContent(
-      `${en.summary.wholeGroup}£120 of £1,200Budget £100 a month × 12 · £1,080 left`,
+      `${en.common.wholeGroup}£120 of £1,200Budget £100 a month × 12 · £1,080 left`,
     );
 
     // A category budget, from its page (board CategoryBudget).
     await router.navigate(`/more/categories/${PETS}`);
     await userEvent.click(await screen.findByRole('button', { name: /^Monthly budget/ }));
     sheet = screen.getByRole('dialog', { name: sh.title('Pets') });
-    await userEvent.type(within(sheet).getByLabelText(sh.amount), '200');
+    await userEvent.type(within(sheet).getByLabelText(en.common.amount), '200');
     await userEvent.click(within(sheet).getByRole('button', { name: sh.save }));
     expect(await screen.findByText(b.saved('Pets'))).toBeInTheDocument();
     await router.navigate('/summaries');
@@ -225,12 +225,12 @@ describe('monthly budget', () => {
     // Removing the group budget takes its row away.
     await router.navigate('/more/categories');
     await userEvent.click(await screen.findByRole('button', { name: /^Whole group/ }));
-    sheet = screen.getByRole('dialog', { name: sh.groupTitle });
-    await userEvent.click(within(sheet).getByRole('button', { name: sh.remove }));
-    expect(await screen.findByText(b.cleared(b.groupName))).toBeInTheDocument();
+    sheet = screen.getByRole('dialog', { name: en.common.groupBudget });
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.remove }));
+    expect(await screen.findByText(b.cleared(en.common.wholeGroup))).toBeInTheDocument();
     await router.navigate('/summaries');
     const after = await screen.findByRole('region', { name: en.summary.byCategory });
-    await waitFor(() => expect(within(after).queryByText(en.summary.wholeGroup)).toBeNull());
+    await waitFor(() => expect(within(after).queryByText(en.common.wholeGroup)).toBeNull());
   });
 
   it('shows budget events in the activity log', () => {
@@ -253,8 +253,8 @@ describe('monthly budget', () => {
     log.add({ type: 'budget.cleared', entity_type: 'budget', entity_id: id, payload: {} });
     const model = buildActivity({ groupId: log.groupId, events: log.events, outbox: [] });
     const sentences = model.entries.map((e) => e.sentence);
-    expect(sentences).toContain(b.activity.set('Ana', b.groupName));
-    expect(sentences).toContain(b.activity.cleared('Ana', b.groupName));
+    expect(sentences).toContain(b.activity.set('Ana', en.common.wholeGroup));
+    expect(sentences).toContain(b.activity.cleared('Ana', en.common.wholeGroup));
     const edit = model.entries.find((e) => e.lines.some((l) => l.includes('£600.00')));
     expect(edit?.lines.join(' ')).toContain('£500.00');
   });

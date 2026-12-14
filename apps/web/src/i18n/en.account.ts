@@ -5,24 +5,19 @@ import { MEMBER_RESET_TIMED_WAIT_DAYS, MEMBER_RESET_VOTE_WAIT_HOURS } from '@bal
  * `account`. Honest wording: an account locks who can change a member, nothing more.
  */
 export const account = {
-  title: 'Your account',
-  moreLink: 'Your account',
   /** Under the More row (board More). */
   moreSub: 'Passkeys, add a device',
-  back: 'Back',
   intro:
     'An account locks your member in each group. Then only you can change your name and payment details. No email, no password: you sign in with a passkey.',
   unavailable: 'This server does not offer accounts.',
   unsupported: 'This browser cannot use passkeys. Try another browser or device.',
   offline: 'Connect to the internet to use your account.',
-  copied: 'Link copied.',
   copyFailed: 'Could not copy. Select the link and copy it.',
   toClaim: 'Go to your claim',
   create: {
     heading: 'Lock your member',
     label: 'Name for this passkey',
     labelHint: 'It helps you tell your passkeys apart.',
-    labelDefault: 'This device',
     submit: 'Create account with a passkey',
   },
   signIn: {
@@ -38,10 +33,7 @@ export const account = {
     dismiss: 'Forget this code',
   },
   recover: {
-    open: 'Use your recovery code',
     openHint: '25 letters and numbers',
-    heading: 'Use your recovery code',
-    label: 'Recovery code',
     hint: 'The 25 letters and numbers you saved when you made the account.',
     submit: 'Sign in with the code',
     wrong: 'That code is not right.',
@@ -54,7 +46,6 @@ export const account = {
     copied: 'Copied',
     print: 'Print',
     saved: 'I saved it',
-    renewHeading: 'Recovery code',
     renewHint: 'The old code stops working',
     renew: 'Make a new recovery code',
   },
@@ -63,16 +54,13 @@ export const account = {
     added: (on: string) => `added ${on}`,
     lastUsed: (on: string) => `last used ${on}`,
     add: 'Add a passkey',
-    remove: 'Remove',
     removeLabel: (label: string) => `Remove the passkey ${label}`,
     last: 'You cannot remove your last passkey.',
   },
   device: {
-    heading: 'Add a device',
     show: 'Show a code',
     showHintSignedIn: 'The other device scans it, or opens its link',
     showHintSignedOut: 'Scan it with a device that is signed in',
-    scan: 'Scan a code',
     scanHintSignedIn: 'The other device shows it under Your account',
     scanHintSignedOut: 'From a device that is signed in',
     showPairHint:
@@ -90,21 +78,17 @@ export const account = {
     showInstead: 'Show a code instead',
     matchCode: 'Match code',
     waiting: 'Waiting for your other device',
-    signInHeading: 'Sign in',
   },
   scan: {
-    heading: 'Scan a code',
     hint: 'Point the camera at the code on your other device.',
     looking: 'Looking for a code',
     noCamera:
       'This browser cannot scan here. Open the code with your camera app, or paste the link.',
     paste: 'Or paste the link',
     pastePlaceholder: '…/account#…',
-    use: 'Use this link',
     wrongLink: 'That is not a sign-in link from Balance.',
   },
   approve: {
-    title: 'Add a device',
     heading: 'Sign in a new device?',
     hint: 'Only approve a device you are holding. It gets your account and can change your locked members.',
     device: 'Device',
@@ -116,12 +100,9 @@ export const account = {
   },
   signOut: 'Sign out on this device',
   remove: {
-    heading: 'Delete account',
     hint: 'Your members stay in their groups but are no longer locked. This cannot be undone.',
-    button: 'Delete account',
     confirm: 'Delete your account? Anyone with a group link can then change your members again.',
     yes: 'Delete it',
-    no: 'Keep it',
   },
   errors: {
     cancelled: 'The passkey prompt was closed. Try again.',
@@ -182,15 +163,12 @@ export const account = {
     done: (name: string) => `${name} is now linked to your account.`,
     refused:
       'This claim link does not work. It may be used or out of date. Ask an admin for a new one.',
-    dismiss: 'Not now',
   },
   log: {
     heading: 'Account activity',
     show: 'Show account activity',
     empty: 'No account activity yet.',
     failed: 'Could not load the account activity.',
-    someone: 'Someone',
-    system: 'Balance',
     kinds: {
       linked: (who: string, member: string) => `${who} linked ${member} to an account.`,
       unlinked: (who: string, member: string) => `${who} unlinked ${member}.`,

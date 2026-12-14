@@ -109,7 +109,7 @@ describe('conflict notice (D07, flow l)', () => {
     ]);
     // Exactly what was lost, field by field: now and the other version.
     expect(onB.conflicts[0]?.rows).toContainEqual({
-      label: en.activity.diff.labels.amount,
+      label: en.common.amount,
       now: '£64.00',
       after: '£62.00',
     });
@@ -120,7 +120,7 @@ describe('conflict notice (D07, flow l)', () => {
     // The winner sees both versions only on request, in a sheet (board ExpenseDetailConflictBoth).
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: en.syncNotices.seeBoth }));
-    const sheet = await screen.findByRole('dialog', { name: en.syncNotices.sheetTitle });
+    const sheet = await screen.findByRole('dialog', { name: en.common.bothVersions });
     expect(
       within(sheet).getByRole('table', { name: en.syncNotices.versionsCaption('Dinner') }),
     ).toBeVisible();
@@ -128,7 +128,7 @@ describe('conflict notice (D07, flow l)', () => {
     expect(
       within(sheet).queryByRole('button', { name: en.syncNotices.useMineLabel('Dinner') }),
     ).toBeNull();
-    await userEvent.click(within(sheet).getByRole('button', { name: en.syncNotices.close }));
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.close }));
     await userEvent.click(screen.getByRole('button', { name: en.syncNotices.okLabel('Dinner') }));
     await waitFor(() => expect(screen.queryByText(text)).toBeNull());
     expect((await loadSyncNotices(a.db, w.groupId)).conflicts).toEqual([]);
@@ -145,7 +145,7 @@ describe('conflict notice (D07, flow l)', () => {
     const notice = await screen.findByText(en.syncNotices.lostTitle('Ben', 'Dinner'));
     const item = notice.closest('li') as HTMLElement;
     await userEvent.click(within(item).getByRole('button', { name: en.syncNotices.seeBoth }));
-    const sheet = await screen.findByRole('dialog', { name: en.syncNotices.sheetTitle });
+    const sheet = await screen.findByRole('dialog', { name: en.common.bothVersions });
     const table = within(sheet).getByRole('table');
     expect(within(table).getByText('Supper')).toBeVisible();
     expect(within(table).getByText('£64.00')).toBeVisible();

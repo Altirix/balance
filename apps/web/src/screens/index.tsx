@@ -24,7 +24,7 @@ export function NotFound() {
       <PageHeader title={t.screens.notFound.title} />
       <p>{t.screens.notFound.body}</p>
       <Link className="button" to="/">
-        {t.screens.notFound.home}
+        {t.common.goToStart}
       </Link>
     </section>
   );

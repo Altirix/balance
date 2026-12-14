@@ -49,9 +49,11 @@ describe('settings entry point', () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
     renderAt('/more/settings');
-    const section = await screen.findByRole('region', { name: s.screen.title });
-    await userEvent.click(within(section).getByRole('link', { name: s.screen.title }));
-    expect(await screen.findByRole('heading', { level: 1, name: s.screen.title })).toBeVisible();
+    const section = await screen.findByRole('region', { name: en.common.exportAndImport });
+    await userEvent.click(within(section).getByRole('link', { name: en.common.exportAndImport }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.exportAndImport }),
+    ).toBeVisible();
   });
 });
 
@@ -155,14 +157,14 @@ describe('export screen', () => {
     const open = await screen.findByRole('link', { name: s.screen.pdfOpen });
     expect(open).toHaveAttribute('href', '/more/export/print');
     await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.custom }));
-    await userEvent.type(screen.getByLabelText(en.summary.customFrom), '2026-01-05');
-    await userEvent.type(screen.getByLabelText(en.summary.customTo), '2026-01-31');
+    await userEvent.type(screen.getByLabelText(en.common.from), '2026-01-05');
+    await userEvent.type(screen.getByLabelText(en.common.to), '2026-01-31');
     expect(screen.getByRole('link', { name: s.screen.pdfOpen })).toHaveAttribute(
       'href',
       '/more/export/print?from=2026-01-05&to=2026-01-31',
     );
-    await userEvent.clear(screen.getByLabelText(en.summary.customFrom));
-    await userEvent.type(screen.getByLabelText(en.summary.customFrom), '2026-03-01');
+    await userEvent.clear(screen.getByLabelText(en.common.from));
+    await userEvent.type(screen.getByLabelText(en.common.from), '2026-03-01');
     expect(screen.queryByRole('link', { name: s.screen.pdfOpen })).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent(en.summary.customBackwards);
   });
@@ -176,14 +178,14 @@ describe('print view', () => {
     renderAt('/more/export/print');
     expect(await screen.findByRole('heading', { level: 1, name: 'Rich flat 2026' })).toBeVisible();
     for (const name of [
-      s.print.balancesTitle,
+      en.common.balances,
       s.print.transfersTitle,
-      s.print.expensesTitle,
+      en.common.expenses,
       s.print.categoriesTitle,
     ]) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeVisible();
     }
-    const expenses = screen.getByRole('region', { name: s.print.expensesTitle });
+    const expenses = screen.getByRole('region', { name: en.common.expenses });
     expect(within(expenses).getByText('Sushi')).toBeVisible();
     expect(within(expenses).queryByText('Deleted')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: s.print.printButton }));
@@ -194,7 +196,7 @@ describe('print view', () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
     renderAt('/more/export/print?from=2026-01-05&to=2026-01-05');
-    const expenses = await screen.findByRole('region', { name: s.print.expensesTitle });
+    const expenses = await screen.findByRole('region', { name: en.common.expenses });
     expect(within(expenses).getByText('Dinner with ' + ana)).toBeVisible();
     expect(within(expenses).queryByText('Rent')).toBeNull();
     expect(screen.getByText(/Period: 2026-01-05 to 2026-01-05/)).toBeVisible();
@@ -241,7 +243,7 @@ describe('restore screen', () => {
     expect(await screen.findByRole('heading', { name: s.import.previewTitle })).toBeVisible();
     const facts = document.querySelector('.export__facts') as HTMLElement;
     expect(within(facts).getByText('Rich flat 2026')).toBeVisible();
-    expect(within(facts).getByText(s.import.previewMembers).nextSibling).toHaveTextContent('3');
+    expect(within(facts).getByText(en.common.members).nextSibling).toHaveTextContent('3');
     expect(screen.getByText(s.import.previewPhotos(2))).toBeVisible();
     expect(screen.getByText(s.import.previewSystem(1))).toBeVisible();
     expect(screen.getByText(s.import.confirmHint)).toBeVisible();
@@ -329,7 +331,7 @@ describe('restore screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: s.import.confirm }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.import.failedCreate);
     expect(await getDb().groups.count()).toBe(0);
-    await userEvent.click(screen.getByRole('button', { name: s.import.retry }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
     expect(await screen.findByRole('heading', { name: 'Group created' })).toBeVisible();
     expect(server.groups.size).toBe(1);
   });

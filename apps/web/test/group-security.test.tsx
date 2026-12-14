@@ -207,16 +207,16 @@ describe('join with a PIN', () => {
     const user = userEvent.setup();
 
     expect(await screen.findByRole('heading', { name: sec.unlock.title })).toBeVisible();
-    const field = screen.getByLabelText(sec.unlock.label);
+    const field = screen.getByLabelText(en.common.groupPin);
     expect(field).toHaveAttribute('type', 'password');
     expect(field).toHaveAttribute('inputmode', 'numeric');
     await user.type(field, '111111');
     await user.click(screen.getByRole('button', { name: sec.unlock.submit }));
     expect(await screen.findByText(sec.pin.errorIncorrect)).toBeVisible();
 
-    await user.type(screen.getByLabelText(sec.unlock.label), PIN);
+    await user.type(screen.getByLabelText(en.common.groupPin), PIN);
     await user.click(screen.getByRole('button', { name: sec.unlock.submit }));
-    expect(await screen.findByRole('heading', { name: en.screens.whoAreYou.title })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.whoAreYou })).toBeVisible();
 
     const row = await getDb().groups.get(w.groupId);
     expect(row?.token).toBe(SYNC_TOKEN);
@@ -329,7 +329,7 @@ describe('Settings', () => {
     const db = await deviceB();
     renderAt('/more/settings');
     const user = userEvent.setup();
-    expect(await screen.findByRole('heading', { name: sec.pin.title })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.groupPin })).toBeVisible();
     expect(screen.getByText(sec.pin.about)).toBeVisible();
     expect(sec.pin.about).toContain('does not encrypt');
     expect(await screen.findByText(sec.pin.stateOff)).toBeVisible();
@@ -452,18 +452,18 @@ describe('held device', () => {
 
     const field = await screen.findByLabelText(sec.paste.label);
     await user.type(field, 'not a link');
-    await user.click(screen.getByRole('button', { name: sec.paste.submit }));
+    await user.click(screen.getByRole('button', { name: en.common.useThisLink }));
     expect(await screen.findByText(sec.paste.errorInvalid)).toBeVisible();
     await user.clear(field);
     await user.type(field, buildGroupLink(newId(), server.inner.token, 'https://app.example'));
-    await user.click(screen.getByRole('button', { name: sec.paste.submit }));
+    await user.click(screen.getByRole('button', { name: en.common.useThisLink }));
     expect(await screen.findByText(sec.paste.errorOtherGroup)).toBeVisible();
     await user.clear(field);
     await user.type(field, buildGroupLink(w.groupId, server.inner.token, 'https://app.example'));
-    await user.click(screen.getByRole('button', { name: sec.paste.submit }));
+    await user.click(screen.getByRole('button', { name: en.common.useThisLink }));
 
     expect(await screen.findByRole('heading', { name: sec.unlock.title })).toBeVisible();
-    await user.type(screen.getByLabelText(sec.unlock.label), PIN);
+    await user.type(screen.getByLabelText(en.common.groupPin), PIN);
     await user.click(screen.getByRole('button', { name: sec.unlock.submit }));
     await vi.waitFor(() => expect(server.inner.pushedIds).toContain(queued.id), wait);
     const row = await db.groups.get(w.groupId);
@@ -484,7 +484,7 @@ describe('held device', () => {
     expect(await screen.findByText(sec.unlock.banner)).toBeVisible();
     await user.click(screen.getByRole('link', { name: sec.unlock.bannerAction }));
     expect(await screen.findByText(sec.unlock.again)).toBeVisible();
-    await user.type(screen.getByLabelText(sec.unlock.label), PIN);
+    await user.type(screen.getByLabelText(en.common.groupPin), PIN);
     await user.click(screen.getByRole('button', { name: sec.unlock.submit }));
     await vi.waitFor(() => expect(server.inner.pushedIds).toContain(queued.id), wait);
     expect(activeEngine.get()?.status.get().pinRequired).toBe(false);

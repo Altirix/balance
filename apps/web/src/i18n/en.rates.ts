@@ -5,5 +5,4 @@ export const rates = {
     count === 1
       ? 'A final exchange rate replaced a provisional rate. Balances changed.'
       : `Final exchange rates replaced ${count} provisional rates. Balances changed.`,
-  ok: 'OK',
 } as const;

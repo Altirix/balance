@@ -30,7 +30,7 @@ export function Pay() {
 function Loading() {
   return (
     <section aria-labelledby="screen-title">
-      <PageHeader title={t.pay.screen.title} backTo="/group" backLabel={t.pay.screen.back} />
+      <PageHeader title={t.pay.screen.title} backTo="/group" backLabel={t.common.backToBalances} />
     </section>
   );
 }
@@ -97,7 +97,7 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
   if (!known) {
     return (
       <section aria-labelledby="screen-title" className="settle pay">
-        <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
+        <PageHeader title={s.title} backTo="/group" backLabel={t.common.backToBalances} />
         <p className="notice notice--info">{s.noTransfer}</p>
       </section>
     );
@@ -163,7 +163,7 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
 
   return (
     <section aria-labelledby="screen-title" className="settle pay">
-      <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
+      <PageHeader title={s.title} backTo="/group" backLabel={t.common.backToBalances} />
 
       <div className="card stack">
         <div>
@@ -250,7 +250,7 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
       ) : (
         <div className="settle__actions">
           <button type="button" className="button button--block" onClick={() => setAsking(true)}>
-            {s.markPaid}
+            {t.common.markAsPaid}
           </button>
         </div>
       )}

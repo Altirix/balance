@@ -34,7 +34,7 @@ async function seedFlat(): Promise<Seeded & { who: { groupId: string; memberId: 
 async function choosePreset(name: string) {
   await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
   await userEvent.click(
-    within(await screen.findByRole('group', { name: p.picker.group })).getByRole('button', {
+    within(await screen.findByRole('group', { name: en.common.presets })).getByRole('button', {
       name,
     }),
   );
@@ -77,8 +77,8 @@ describe('preset screens', () => {
   it('is linked from More', async () => {
     await seedFlat();
     renderAt('/more');
-    await userEvent.click(await screen.findByRole('link', { name: p.title }));
-    expect(await screen.findByRole('heading', { level: 1, name: p.title })).toBeVisible();
+    await userEvent.click(await screen.findByRole('link', { name: en.common.presets }));
+    expect(await screen.findByRole('heading', { level: 1, name: en.common.presets })).toBeVisible();
   });
 
   it('lists presets with their rows and leaves out deleted ones', async () => {
@@ -101,14 +101,14 @@ describe('preset screens', () => {
   it('creates a Shares preset, one share each by default (D50)', async () => {
     await seedFlat();
     renderAt('/more/presets/new');
-    await userEvent.type(await screen.findByLabelText(p.form.name), 'Nights');
+    await userEvent.type(await screen.findByLabelText(en.common.name), 'Nights');
     // Presets hold shares only: no choice of method.
     expect(screen.queryByRole('radio', { name: p.methodPercent })).not.toBeInTheDocument();
     const ana = screen.getByLabelText(p.form.weightLabel('Ana'));
     expect(ana).toHaveValue('1');
     await userEvent.clear(ana);
     await userEvent.type(ana, '3');
-    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
     expect(await screen.findByText(p.saved('Nights'))).toBeVisible();
     const [event] = await outboxEvents();
     expect(event).toMatchObject({
@@ -125,7 +125,7 @@ describe('preset screens', () => {
     const ana = await screen.findByLabelText(p.form.weightLabel('Ana'));
     expect(ana).toHaveValue('50');
     expect(screen.getByLabelText(p.form.weightLabel('Ben'))).toHaveValue('30');
-    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
     expect(await screen.findByText(p.saved('Rent'))).toBeVisible();
     let events = await outboxEvents();
     expect(events[1]).toMatchObject({ payload: { split: { method: 'percent' } } });
@@ -134,7 +134,7 @@ describe('preset screens', () => {
     const again = await screen.findByLabelText(p.form.weightLabel('Ana'));
     await userEvent.clear(again);
     await userEvent.type(again, '60');
-    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
     expect(await screen.findByText(p.saved('Rent'))).toBeVisible();
     events = await outboxEvents();
     expect(events[2]).toMatchObject({ payload: { split: { method: 'weight' } } });
@@ -144,7 +144,7 @@ describe('preset screens', () => {
     const g = await seedFlat();
     await savePercentPreset(g, 'Rent');
     renderAt('/more/presets/new');
-    await userEvent.type(await screen.findByLabelText(p.form.name), 'rent');
+    await userEvent.type(await screen.findByLabelText(en.common.name), 'rent');
     expect(screen.getByText(p.form.errorDuplicate)).toBeVisible();
   });
 
@@ -153,10 +153,10 @@ describe('preset screens', () => {
     await savePercentPreset(g, 'Rent');
     renderAt('/more/presets');
     await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
-    const name = await screen.findByLabelText(p.form.name);
+    const name = await screen.findByLabelText(en.common.name);
     await userEvent.clear(name);
     await userEvent.type(name, 'Rent now');
-    await userEvent.click(screen.getByRole('button', { name: p.form.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
     expect(await screen.findByText(p.saved('Rent now'))).toBeVisible();
     const events = await outboxEvents();
     expect(events[1]).toMatchObject({
@@ -180,8 +180,8 @@ describe('preset in the expense form', () => {
     const presetId = await savePercentPreset(g);
     await chloeLeaves(g);
     renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.amount), '48.00');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Rent');
+    await userEvent.type(await screen.findByLabelText(en.common.amount), '48.00');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Rent');
     await setDate('2025-11-20');
     await choosePreset('Rent 50/30/20');
 
@@ -228,7 +228,7 @@ describe('preset in the expense form', () => {
     });
     await chloeLeaves(g);
     renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.amount), '10.00');
+    await userEvent.type(await screen.findByLabelText(en.common.amount), '10.00');
     await setDate('2025-11-20');
     await choosePreset('Chloe only');
     expect(screen.getByRole('status', { name: p.picker.warningsLabel })).toHaveTextContent(
@@ -241,7 +241,7 @@ describe('preset in the expense form', () => {
     const g = await seedFlat();
     await savePercentPreset(g);
     renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
+    await userEvent.type(await screen.findByLabelText(en.common.amount), '100.00');
     await choosePreset('Rent 50/30/20');
     // The percent preset shows as Shares with the same numbers (D50), on the form's split card.
     expect(screen.getByRole('tab', { name: e.methods.weight })).toHaveAttribute(
@@ -265,12 +265,12 @@ describe('preset in the expense form', () => {
     const g = await seedFlat();
     await chloeLeaves(g);
     renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.amount), '9.00');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Late bill');
+    await userEvent.type(await screen.findByLabelText(en.common.amount), '9.00');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Late bill');
     await setDate('2025-11-20');
     // The default split leaves Chloe out, so there is no warning yet.
     expect(screen.queryByText(/not active on 20 Nov/)).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText(e.form.paidBy), 'Chloe');
+    await userEvent.selectOptions(screen.getByLabelText(en.common.paidBy), 'Chloe');
     expect(screen.getByText(/^Chloe is not active on 20 Nov.*You can still save/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
@@ -279,7 +279,7 @@ describe('preset in the expense form', () => {
   it('saves a Shares split as a preset from the Preset menu, and only Shares', async () => {
     await seedFlat();
     renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
+    await userEvent.type(await screen.findByLabelText(en.common.amount), '100.00');
     const pill = () => screen.getByRole('button', { name: /^Preset:/ });
     const saveSplit = p.picker.saveSplit;
     // Board AddExpenseMore: "Preset ▾" opens the menu over the card; Equal and Shares can be
@@ -306,7 +306,7 @@ describe('preset in the expense form', () => {
     await userEvent.click(pill());
     await userEvent.click(screen.getByRole('button', { name: saveSplit }));
     await userEvent.type(screen.getByLabelText(p.saveAs.nameLabel), 'Flat split');
-    await userEvent.click(screen.getByRole('button', { name: p.saveAs.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
 
     expect(await screen.findByText(p.saveAs.saved('Flat split'))).toBeVisible();
     const [event] = await outboxEvents();
@@ -323,11 +323,11 @@ describe('preset in the expense form', () => {
     const g = await seedFlat();
     await savePercentPreset(g, 'Ana and Ben');
     renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.amount), '30.00');
+    await userEvent.type(await screen.findByLabelText(en.common.amount), '30.00');
     await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
     await userEvent.click(await screen.findByRole('button', { name: p.picker.saveSplit }));
     await userEvent.type(screen.getByLabelText(p.saveAs.nameLabel), 'Everyone');
-    await userEvent.click(screen.getByRole('button', { name: p.saveAs.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
     expect(await screen.findByRole('button', { name: 'Everyone' })).toHaveAccessibleDescription(
       p.picker.lineEqualAll,
     );
@@ -344,7 +344,7 @@ describe('preset in the expense form', () => {
     });
     // Escape closes the menu and gives focus back to the pill.
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('group', { name: p.picker.group })).toBeNull();
+    expect(screen.queryByRole('group', { name: en.common.presets })).toBeNull();
     expect(screen.getByRole('button', { name: /^Preset:/ })).toHaveFocus();
     // One share each opens on the Equal tab.
     await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));

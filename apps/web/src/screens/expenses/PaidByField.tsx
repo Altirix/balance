@@ -96,7 +96,7 @@ export function PaidByField(props: PaidByFieldProps) {
   return (
     <div className="field paid-by" id="expense-payers" ref={root}>
       <span className="field__label" id={labelId}>
-        {props.label ?? t.expenses.form.paidBy}
+        {props.label ?? t.common.paidBy}
       </span>
       <ul className="payer-rows">
         {(payers.length > 0 ? payers : [null]).map((m, index) => {
@@ -195,7 +195,7 @@ function AddPayerRow({ id, candidates, onAdd }: AddPayerRowProps) {
       <select
         id={id}
         className="input paid-by__add"
-        aria-label={p.addPayer}
+        aria-label={t.common.addAPayer}
         value=""
         onChange={(e) => onAdd(e.target.value)}
       >
@@ -221,7 +221,7 @@ function PaidProgress(props: PaidByFieldProps & { evaluation: PayersEvaluation }
 
   const statusText = (): string => {
     if (problem !== null && (total === null || evaluation.paid === null)) return problem;
-    if (total === null || evaluation.paid === null) return p.needAmount;
+    if (total === null || evaluation.paid === null) return t.common.enterTheAmountFirst;
     const line = p.progress(money(evaluation.paid), money(Math.abs(total)));
     const { kind, gap } = evaluation.balance;
     if (kind === 'short') return `${line}. ${common.toGo(money(gap))}`;

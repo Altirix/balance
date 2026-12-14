@@ -77,7 +77,7 @@ export function ClaimBanner({ group, names, onClaimed }: ClaimBannerProps) {
           className="button button--secondary"
           onClick={() => void clearClaim()}
         >
-          {c.dismiss}
+          {t.common.notNow}
         </button>
       </div>
     </section>

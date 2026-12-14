@@ -11,8 +11,8 @@ export function amountError(result: AmountResult, currency: string): string | nu
     case 'too-large':
       return s.amountErrorTooLarge;
     case 'empty':
-      return s.amountErrorEmpty;
+      return t.common.amountErrorEmpty;
     default:
-      return s.amountErrorInvalid;
+      return t.common.amountErrorEmpty;
   }
 }

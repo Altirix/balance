@@ -21,7 +21,7 @@ export function ShareStep({ groupName, link, onContinue }: ShareStepProps) {
   async function shareLink() {
     try {
       await navigator.share({
-        title: t.app.name,
+        title: t.common.balance,
         text: t.screens.createGroup.shareMessage(groupName),
         url: link,
       });
@@ -42,9 +42,9 @@ export function ShareStep({ groupName, link, onContinue }: ShareStepProps) {
       </div>
       <LinkPill
         link={link}
-        label={t.screens.createGroup.shareLinkLabel}
+        label={t.common.groupLink}
         copyLabel={t.screens.createGroup.shareCopy}
-        copied={t.screens.createGroup.shareCopied}
+        copied={t.common.linkCopied}
         copyFailed={t.screens.createGroup.shareCopyFailed}
         hint={t.screens.createGroup.shareWarning}
       />
@@ -55,7 +55,7 @@ export function ShareStep({ groupName, link, onContinue }: ShareStepProps) {
             className="button button--secondary"
             onClick={() => void shareLink()}
           >
-            {t.screens.createGroup.shareNative}
+            {t.common.shareLink}
           </button>
         </div>
       ) : null}

@@ -48,19 +48,18 @@ type ItemLine = ItemInputs['items'][number];
 type Group = NonNullable<ItemInputs['tax_groups']>[number];
 
 const money = (minor: number | undefined, currency: string): string =>
-  minor === undefined ? a.diff.taxNone : formatAmount(minor, currency);
+  minor === undefined ? t.common.none : formatAmount(minor, currency);
 
 const percent = (rate: string | undefined): string =>
-  rate === undefined ? a.diff.taxNone : `${rate}%`;
+  rate === undefined ? t.common.none : `${rate}%`;
 
 /** A changed tax code or coupon of each line that is in both versions. */
 function lineTaxLines(before: Data, after: Data, was: ItemInputs, now: ItemInputs): string[] {
-  const d = a.diff;
   const labels = new Map<string, string>();
   for (const i of [...before.items, ...after.items]) {
     if (i.kind === 'item') labels.set(i.id, i.label);
   }
-  const nameOf = (id: string): string => labels.get(id)?.trim() || d.taxItem;
+  const nameOf = (id: string): string => labels.get(id)?.trim() || t.common.anItem;
   const old = new Map(was.items.map((l) => [l.item_id as string, l]));
   return now.items.flatMap((line) => {
     const prev = old.get(line.item_id);
@@ -72,7 +71,9 @@ function oneLineTax(old: ItemLine, line: ItemLine, name: string, currency: strin
   const d = a.diff;
   const out: string[] = [];
   if ((old.tax_code ?? null) !== (line.tax_code ?? null)) {
-    out.push(d.change(d.taxCodeOf(name), old.tax_code ?? d.taxNone, line.tax_code ?? d.taxNone));
+    out.push(
+      d.change(d.taxCodeOf(name), old.tax_code ?? t.common.none, line.tax_code ?? t.common.none),
+    );
   }
   if ((old.coupon ?? 0) !== (line.coupon ?? 0)) {
     out.push(d.change(d.couponOf(name), money(old.coupon, currency), money(line.coupon, currency)));
@@ -119,5 +120,5 @@ function modeLines(was: ItemInputs, now: ItemInputs): string[] {
   const d = a.diff;
   if (was.tax_included === now.tax_included) return [];
   const mode = (included: boolean | undefined) => (included ? d.taxIncludedState : d.taxOnTopState);
-  return [d.change(d.taxLabel, mode(was.tax_included), mode(now.tax_included))];
+  return [d.change(t.common.tax, mode(was.tax_included), mode(now.tax_included))];
 }

@@ -73,7 +73,7 @@ describe('expense detail', () => {
     expect(within(list).getByText(r.detail.tip)).toBeVisible();
     // Totals so far, not the payer lines of an open receipt.
     expect(screen.getByRole('heading', { name: r.detail.totalsOpenHeading })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: en.expenses.detail.shares })).toBeNull();
+    expect(screen.queryByRole('heading', { name: en.common.shares })).toBeNull();
     expect(screen.getByText(r.detail.notAssigned)).toBeVisible();
     const link = screen.getByRole('link', { name: r.detail.assignButton });
     expect(link).toHaveAttribute('href', `/group/expenses/${g.expenseId}/assign`);
@@ -83,7 +83,7 @@ describe('expense detail', () => {
     const g = await seedReceipt({ assigned: everyone });
     renderAt(`/expenses/${g.expenseId}`);
     expect(await screen.findByText(r.detail.countedNotice)).toBeVisible();
-    expect(screen.getByRole('heading', { name: en.expenses.detail.shares })).toBeVisible();
+    expect(screen.getByRole('heading', { name: en.common.shares })).toBeVisible();
     expect(screen.queryByRole('heading', { name: r.detail.totalsOpenHeading })).toBeNull();
     expect(screen.getByRole('link', { name: r.detail.assignButton })).toBeVisible();
   });
@@ -131,7 +131,7 @@ describe('group home', () => {
   it('shows no notice when every receipt counts', async () => {
     await seedReceipt({ assigned: everyone });
     renderAt('/group');
-    await screen.findByRole('heading', { name: en.screens.groupHome.title });
+    await screen.findByRole('heading', { name: en.common.balances });
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: /receipts? has|have items/ })).toBeNull(),
     );

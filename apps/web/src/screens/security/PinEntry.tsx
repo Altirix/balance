@@ -56,7 +56,7 @@ export function PinEntry({ body, submit, onUnlocked }: PinEntryProps) {
       <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>
         <PinField
           id="unlock-pin"
-          label={s.unlock.label}
+          label={t.common.groupPin}
           value={pin}
           onChange={setPin}
           hint={s.pin.format}

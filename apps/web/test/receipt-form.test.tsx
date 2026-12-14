@@ -163,7 +163,7 @@ describe('Assign items with a discount line', () => {
     await user.click(screen.getByRole('button', { name: /^Voucher, -£2\.00/ }));
     await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
     // With no amount typed, the items total becomes the amount.
-    expect(await screen.findByLabelText(e.form.amount)).toHaveValue('10.00');
+    expect(await screen.findByLabelText(en.common.amount)).toHaveValue('10.00');
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();

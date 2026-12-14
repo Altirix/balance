@@ -263,22 +263,22 @@ describe('adding, retaking, and removing a photo from the review', () => {
 
   it('warns before it replaces edited lines, and keeps them on "Keep my edits"', async () => {
     await openStitched();
-    const name = screen.getAllByLabelText(r.itemName)[0] as HTMLInputElement;
+    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
     await userEvent.clear(name);
     await userEvent.type(name, 'My own name');
     await userEvent.click(screen.getByRole('button', { name: st.remove(2) }));
     expect(screen.getByTestId('scan-photos-confirm')).toHaveTextContent(st.editsWarning);
     expect(stitch).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole('button', { name: st.editsCancel }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.keepMyEdits }));
     expect(screen.queryByTestId('scan-photos-confirm')).toBeNull();
     expect(stitch).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByLabelText(r.itemName)[0]).toHaveValue('My own name');
+    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('My own name');
   });
 
   it('reads again after "Read again", keeps the expense details, and replaces the lines', async () => {
     await openStitched();
-    await userEvent.type(screen.getByLabelText(r.description), 'Big shop');
-    const name = screen.getAllByLabelText(r.itemName)[0] as HTMLInputElement;
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Big shop');
+    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
     await userEvent.clear(name);
     await userEvent.type(name, 'My own name');
     stitch.mockResolvedValueOnce(
@@ -289,14 +289,14 @@ describe('adding, retaking, and removing a photo from the review', () => {
     await waitFor(() => expect(stitch).toHaveBeenCalledTimes(2));
     expect(stitch.mock.calls[1]?.[0].photos).toHaveLength(2);
     expect(await screen.findByTestId('scan-merge-summary')).toHaveTextContent('2 photos');
-    expect(screen.getAllByLabelText(r.itemName)[0]).toHaveValue('Tea');
-    expect(screen.getByLabelText(r.description)).toHaveValue('Big shop');
+    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('Tea');
+    expect(screen.getByLabelText(en.common.description)).toHaveValue('Big shop');
   });
 
   it('keeps a "several people paid" setup when the photos are read again', async () => {
     await openStitched();
     const pf = en.expenses.form.payers;
-    await userEvent.selectOptions(await screen.findByLabelText(pf.addPayer), 'Ben');
+    await userEvent.selectOptions(await screen.findByLabelText(en.common.addAPayer), 'Ben');
     await userEvent.type(screen.getByLabelText(pf.amountLabel('Ben')), '3.40');
     stitch.mockResolvedValueOnce(
       stitched(2, { merge: { photos: 2, unreadable: [], messages: [] } }),

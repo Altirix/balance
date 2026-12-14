@@ -119,7 +119,7 @@ function DefaultBar({ groupName, dot }: { groupName: string | null; dot: boolean
     return (
       <NavLink to="/" end className="app-brand">
         <BrandMark className="app-brand__mark" />
-        <span className="app-brand__name">{t.app.name}</span>
+        <span className="app-brand__name">{t.common.balance}</span>
       </NavLink>
     );
   return (

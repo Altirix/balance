@@ -51,12 +51,12 @@ export async function redeemPairCode(code: string): Promise<void> {
 export function SignedOut({ onCode, onView }: SignedOutProps) {
   const a = t.account;
   const pair = pendingPair.use();
-  const [label, setLabel] = useState<string>(a.create.labelDefault);
+  const [label, setLabel] = useState<string>(t.common.thisDevice);
   const { busy, problem, run } = useStep();
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    const name = label.trim() || a.create.labelDefault;
+    const name = label.trim() || t.common.thisDevice;
     void run(async () => onCode((await createAccount(name)).recoveryCode));
   };
 
@@ -129,7 +129,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
             onClick={() => void run(async () => void (await signIn()))}
           />
           <AccountRow
-            label={a.device.scan}
+            label={t.common.scanACode}
             hint={a.device.scanHintSignedOut}
             onClick={() => onView({ kind: 'scan' })}
           />
@@ -139,7 +139,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
             onClick={() => onView({ kind: 'show' })}
           />
           <AccountRow
-            label={a.recover.open}
+            label={t.common.useYourRecoveryCode}
             hint={a.recover.openHint}
             onClick={() => onView({ kind: 'recover' })}
           />
@@ -164,7 +164,7 @@ export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
       noValidate
       aria-labelledby="recover-title"
     >
-      <h2 id="recover-title">{a.recover.heading}</h2>
+      <h2 id="recover-title">{t.common.useYourRecoveryCode}</h2>
       {problem === null ? null : (
         <p role="alert" className="notice notice--error">
           {problemText(problem)}
@@ -172,7 +172,7 @@ export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
       )}
       <div className="field">
         <label className="field__label" htmlFor="recovery-field">
-          {a.recover.label}
+          {t.common.recoveryCode}
         </label>
         <input
           id="recovery-field"

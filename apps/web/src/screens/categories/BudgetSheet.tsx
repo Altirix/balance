@@ -53,7 +53,7 @@ interface BudgetSheetProps {
 function errorOf(reason: string): string {
   const b = t.budget;
   if (reason === 'precision') return b.errorPrecision;
-  return reason === 'too-large' ? b.errorTooLarge : b.errorAmount;
+  return reason === 'too-large' ? b.errorTooLarge : t.common.amountErrorEmpty;
 }
 
 /** "Shows in By category on Summary: €47.80 of €200 this month. …" */
@@ -79,7 +79,7 @@ function MonthlyAmount(props: {
   return (
     <>
       <label className="budget-sheet__label" htmlFor={props.id}>
-        {s.amount}
+        {t.common.amount}
       </label>
       <div className="budget-sheet__field" data-invalid={invalid ? 'true' : undefined}>
         <span className="budget-sheet__symbol" aria-hidden="true">
@@ -128,7 +128,7 @@ export function BudgetSheet(props: BudgetSheetProps) {
   const [attempted, setAttempted] = useState(false);
   const [failed, setFailed] = useState(false);
   const group = props.group;
-  const label = group ? b.groupName : props.name;
+  const label = group ? t.common.wholeGroup : props.name;
 
   const parsed = parseAmountField(text, props.currency);
   const error = parsed.ok || (!attempted && text === '') ? null : errorOf(parsed.reason);
@@ -163,8 +163,8 @@ export function BudgetSheet(props: BudgetSheetProps) {
     <BottomSheet
       modal={{ rootRef, onKeyDown }}
       titleId={titleId}
-      title={group ? s.groupTitle : s.title(props.name)}
-      closeLabel={s.close}
+      title={group ? t.common.groupBudget : s.title(props.name)}
+      closeLabel={t.common.close}
       className="budget-sheet"
       busy={busy}
       onClose={props.onClose}
@@ -182,7 +182,7 @@ export function BudgetSheet(props: BudgetSheetProps) {
         />
         {failed ? (
           <p role="alert" className="notice notice--error">
-            {b.errorFailed}
+            {t.common.changeNotSaved}
           </p>
         ) : null}
         <div className="budget-sheet__actions">
@@ -193,7 +193,7 @@ export function BudgetSheet(props: BudgetSheetProps) {
               disabled={busy}
               onClick={() => void run(remove, b.cleared(label))}
             >
-              {s.remove}
+              {t.common.remove}
             </button>
           )}
           <button type="submit" className="budget-sheet__save" disabled={busy}>

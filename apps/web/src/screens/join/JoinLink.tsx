@@ -81,11 +81,11 @@ export function JoinLink() {
       <div className="button-row">
         {unreachable ? (
           <button type="button" className="button" onClick={() => setAttempt((n) => n + 1)}>
-            {s.retry}
+            {t.common.tryAgain}
           </button>
         ) : null}
         <Link className={`button${unreachable ? ' button--secondary' : ''}`} to="/">
-          {s.home}
+          {t.common.goToStart}
         </Link>
       </div>
     </section>

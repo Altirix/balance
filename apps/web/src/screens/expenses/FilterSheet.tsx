@@ -68,7 +68,7 @@ export function FilterSheet(props: FilterSheetProps) {
       modal={{ rootRef, onKeyDown }}
       titleId={titleId}
       title={props.title}
-      closeLabel={s.close}
+      closeLabel={t.common.close}
       closeRef={keepRef}
       onClose={props.onClose}
     >

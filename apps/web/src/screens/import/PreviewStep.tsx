@@ -173,7 +173,7 @@ function CurrencyTable({
           <caption className="sr-only">{s.balanceLabel(check.currency)}</caption>
           <thead>
             <tr>
-              <th scope="col">{s.colMember}</th>
+              <th scope="col">{t.common.member}</th>
               <th scope="col" className="import__num">
                 {fromRows ? s.colRowsBalance : s.colTotalRow}
               </th>
@@ -224,8 +224,8 @@ function PlanView({
   const c = plan.counts;
   const counts: [string, number][] = [
     [s.rows, c.rows],
-    [s.expenses, c.expenses],
-    [s.settlements, c.settlements],
+    [t.common.expenses, c.expenses],
+    [t.common.payments, c.settlements],
     [s.skipped, c.skipped],
     [s.rowErrors, c.rowErrors],
     [s.membersCreated, c.membersCreated],
@@ -280,14 +280,14 @@ function PlanView({
       </section>
 
       <section aria-labelledby="import-members" className="stack">
-        <h3 id="import-members">{s.membersTitle}</h3>
+        <h3 id="import-members">{t.common.members}</h3>
         <TableScroll label={s.membersLabel}>
           <table className="import__table">
             <caption className="sr-only">{s.membersLabel}</caption>
             <thead>
               <tr>
-                <th scope="col">{s.colSource}</th>
-                <th scope="col">{s.colAction}</th>
+                <th scope="col">{t.common.inTheFile}</th>
+                <th scope="col">{t.common.inThisGroup}</th>
               </tr>
             </thead>
             <tbody>
@@ -311,7 +311,7 @@ function PlanView({
       </section>
 
       <section aria-labelledby="import-balances" className="stack">
-        <h3 id="import-balances">{s.balanceTitle}</h3>
+        <h3 id="import-balances">{t.common.balances}</h3>
         <p className="field__hint">{s.balanceAbout}</p>
         {plan.currencies.map((check) => (
           <CurrencyTable
@@ -331,7 +331,7 @@ function PlanView({
               <caption className="sr-only">{s.baseLabel(baseCurrency)}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{s.colMember}</th>
+                  <th scope="col">{t.common.member}</th>
                   <th scope="col" className="import__num">
                     {s.colImported}
                   </th>
@@ -363,14 +363,14 @@ function PlanView({
 
       {plan.skipped.length === 0 ? null : (
         <section aria-labelledby="import-skipped" className="stack">
-          <h3 id="import-skipped">{s.skippedTitle}</h3>
-          <TableScroll label={s.skippedLabel}>
+          <h3 id="import-skipped">{t.common.rowsLeftOut}</h3>
+          <TableScroll label={t.common.rowsLeftOut}>
             <table className="import__table">
-              <caption className="sr-only">{s.skippedLabel}</caption>
+              <caption className="sr-only">{t.common.rowsLeftOut}</caption>
               <thead>
                 <tr>
                   <th scope="col">{s.lineLabel}</th>
-                  <th scope="col">{s.skippedTitle}</th>
+                  <th scope="col">{t.common.rowsLeftOut}</th>
                 </tr>
               </thead>
               <tbody>

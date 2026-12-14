@@ -33,7 +33,7 @@ export function PaymentsSection({ payments, currency, today }: PaymentsSectionPr
   if (payments.length === 0) return null;
   return (
     <section aria-labelledby="payments-title" className="balances__section">
-      <h2 id="payments-title">{s.paymentsTitle}</h2>
+      <h2 id="payments-title">{t.common.payments}</h2>
       <PaymentRows
         payments={payments.slice(0, RECENT_PAYMENTS)}
         currency={currency}
@@ -58,7 +58,7 @@ export function PaymentsAll({ payments, currency, today, backTo }: PaymentsAllPr
   const s = t.balances;
   return (
     <section aria-labelledby="screen-title" className="balances">
-      <PageHeader title={s.paymentsTitle} backTo={backTo} backLabel={s.settle.back} />
+      <PageHeader title={t.common.payments} backTo={backTo} backLabel={t.common.backToBalances} />
       {payments.length === 0 ? (
         <p className="field__hint">{s.noPayments}</p>
       ) : (

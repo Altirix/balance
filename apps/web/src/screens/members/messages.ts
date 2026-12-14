@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 /** Clear message for a `RosterError` code. Other errors give a general failure message. */
 export function rosterMessage(error: unknown): string {
   const e = t.members.errors;
-  if (!(error instanceof RosterError)) return t.members.detail.errorFailed;
+  if (!(error instanceof RosterError)) return t.common.changeNotSaved;
   return error.code === 'TOO_MANY_PERIODS' ? e.TOO_MANY_PERIODS(MAX_MEMBER_PERIODS) : e[error.code];
 }
 
@@ -17,10 +17,10 @@ export function statusText(status: MemberStatus, today: string): string {
   const s = t.members.status;
   switch (status.kind) {
     case 'archived':
-      return s.archived;
+      return t.common.archived;
     case 'active':
       return status.lastDay === null
-        ? s.active
+        ? t.common.active
         : s.activeUntil(formatShortDate(status.lastDay, today));
     case 'upcoming':
       return s.upcoming(formatShortDate(status.joins, today));

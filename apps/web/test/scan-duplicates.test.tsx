@@ -97,11 +97,11 @@ describe('duplicate check of the review', () => {
     // The two copies carry the mark; the lines they repeat do not.
     const marked = document.querySelectorAll('.scan-line[data-duplicate="copy"]');
     expect(marked).toHaveLength(2);
-    expect(screen.getAllByLabelText(r.itemName)).toHaveLength(7);
+    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(7);
 
     await userEvent.click(within(card).getByRole('button', { name: d.remove }));
     await waitFor(() => expect(screen.queryByTestId('scan-duplicates')).toBeNull());
-    expect(screen.getAllByLabelText(r.itemName)).toHaveLength(5);
+    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(5);
     expect(screen.getByText(d.removed(2))).toBeInTheDocument();
   }, 20_000);
 
@@ -111,12 +111,12 @@ describe('duplicate check of the review', () => {
     const card = await screen.findByTestId('scan-duplicate');
     expect(card).toHaveTextContent(d.kept);
     expect(card).toHaveAttribute('data-backed', 'no');
-    expect(screen.getAllByLabelText(r.itemName)).toHaveLength(6);
+    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(6);
   }, 20_000);
 
   it('does not mark one item bought twice', async () => {
     await openReview(draftOf([A, B, B, C], 690));
-    await screen.findAllByLabelText(r.itemName);
+    await screen.findAllByLabelText(en.common.itemName);
     expect(screen.queryByTestId('scan-duplicates')).toBeNull();
   }, 20_000);
 });

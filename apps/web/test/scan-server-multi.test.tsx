@@ -307,7 +307,9 @@ describe('several photos on the server', () => {
     await userEvent.upload(screen.getByTestId('scan-file-input'), [photo('a.jpg'), photo('b.jpg')]);
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     expect(signal?.aborted).toBe(true);
-    expect(await screen.findByRole('heading', { level: 1, name: s.capture.title })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
+    ).toBeVisible();
   });
 
   it('reads one photo on a many photo server and keeps "Keep the photo"', async () => {
@@ -338,7 +340,7 @@ describe('several photos on the server', () => {
     expect(keep).not.toBeChecked();
     expect(screen.getByTestId('scan-keep')).toHaveTextContent(r.keepPhotoHint);
     await userEvent.click(keep);
-    await userEvent.type(screen.getByLabelText(r.description), 'Shop');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
     await userEvent.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
     const expenseId = (await outboxEvents()).find((e) => e.type === 'expense.created')?.entity_id;
@@ -352,7 +354,7 @@ describe('several photos on the server', () => {
   it('keeps no photo of a server reading when the switch stays off', async () => {
     await openServerReview();
     expect(screen.getByRole('switch', { name: r.keepPhoto })).not.toBeChecked();
-    await userEvent.type(screen.getByLabelText(r.description), 'Shop');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
     await userEvent.click(screen.getByRole('button', { name: r.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     expect(await getDb().attachments.count()).toBe(0);
@@ -371,7 +373,7 @@ describe('changing the photos of a server draft', () => {
 
   it('asks before it replaces edited lines, and keeps them on "Keep my edits"', async () => {
     await openServerReview();
-    const name = screen.getAllByLabelText(r.itemName)[0] as HTMLInputElement;
+    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
     await userEvent.clear(name);
     await userEvent.type(name, 'My own name');
     await userEvent.click(screen.getByRole('button', { name: st.retake(2) }));
@@ -379,15 +381,15 @@ describe('changing the photos of a server draft', () => {
     await userEvent.upload(screen.getByTestId('scan-retake-input'), photo('b2.jpg'));
     expect(screen.getByTestId('scan-photos-confirm')).toHaveTextContent(st.editsWarning);
     expect(scan).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole('button', { name: st.editsCancel }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.keepMyEdits }));
     expect(scan).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByLabelText(r.itemName)[0]).toHaveValue('My own name');
+    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('My own name');
   });
 
   it('sends all photos again only after "Read again", keeps the details, replaces the lines', async () => {
     await openServerReview();
-    await userEvent.type(screen.getByLabelText(r.description), 'Big shop');
-    const name = screen.getAllByLabelText(r.itemName)[0] as HTMLInputElement;
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Big shop');
+    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
     await userEvent.clear(name);
     await userEvent.type(name, 'My own name');
     scan.mockResolvedValueOnce(done());
@@ -397,8 +399,8 @@ describe('changing the photos of a server draft', () => {
     await waitFor(() => expect(scan).toHaveBeenCalledTimes(2));
     expect(names(1)).toEqual(['a.jpg', 'b.jpg']);
     expect(await screen.findByTestId('scan-server-photos')).toHaveTextContent('2 photos');
-    expect(screen.getAllByLabelText(r.itemName)[0]).toHaveValue('Tea');
-    expect(screen.getByLabelText(r.description)).toHaveValue('Big shop');
+    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('Tea');
+    expect(screen.getByLabelText(en.common.description)).toHaveValue('Big shop');
   });
 
   it('keeps the review and says why when the second send fails', async () => {

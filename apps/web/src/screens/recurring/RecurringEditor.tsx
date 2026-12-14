@@ -192,7 +192,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   return (
     <section aria-labelledby="screen-title" className="stack recurring-form">
       <PageHeader
-        title={bill ? f.titleEdit : f.titleNew}
+        title={bill ? f.titleEdit : t.common.newRecurringBill}
         backTo="/more/recurring"
         backLabel={t.recurring.back}
       />
@@ -203,7 +203,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
             <MoneyField
               id={IDS.amount}
               large
-              label={f.amount}
+              label={t.common.amount}
               unit=""
               hint={f.amountHint}
               hintWhen="focus"
@@ -215,7 +215,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           <div className="amount-row__currency">
             <CurrencyPicker
               id={IDS.currency}
-              label={f.currency}
+              label={t.common.currency}
               value={currency}
               onChange={(code) => patch({ currency: code })}
             />
@@ -241,7 +241,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         />
 
         <CategoryPicker
-          legend={f.category}
+          legend={t.common.category}
           name="recurring-category"
           state={state}
           value={draft.categoryId}
@@ -353,10 +353,10 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
         <div className="button-row button-row--end">
           <Link className="button button--secondary" to="/more/recurring">
-            {f.cancel}
+            {t.common.cancel}
           </Link>
           <button type="submit" className="button" disabled={busy}>
-            {busy ? f.saving : f.save}
+            {busy ? t.common.saving : f.save}
           </button>
         </div>
       </form>
@@ -462,7 +462,7 @@ async function storeBill(
 function failureMessage(error: unknown): string {
   return error instanceof RecurringInvalidError
     ? recurrenceIssueMessage(error.code)
-    : t.recurring.errorFailed;
+    : t.common.changeNotSaved;
 }
 
 interface PayerFieldProps {
@@ -474,7 +474,7 @@ interface PayerFieldProps {
 
 function PayerField({ payers, value, error, onChange }: PayerFieldProps) {
   return (
-    <Field id={IDS.payer} label={t.recurring.form.paidBy} error={error}>
+    <Field id={IDS.payer} label={t.common.paidBy} error={error}>
       {(aria) => (
         <select
           id={IDS.payer}
@@ -505,7 +505,7 @@ function TitleField({
 }) {
   const f = t.recurring.form;
   return (
-    <Field id={IDS.title} label={f.description} error={error}>
+    <Field id={IDS.title} label={t.common.description} error={error}>
       {(aria) => (
         <input
           id={IDS.title}

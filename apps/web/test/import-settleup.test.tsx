@@ -202,7 +202,7 @@ describe('Settle Up plan through the worker path', () => {
 describe('Settle Up in the wizard', () => {
   const pick = async (file: File) =>
     userEvent.upload(await screen.findByLabelText(s.file.label), file);
-  const next = () => userEvent.click(screen.getByRole('button', { name: s.controls.next }));
+  const next = () => userEvent.click(screen.getByRole('button', { name: en.common.next }));
 
   it('says that the format is not checked, and which app it detected', async () => {
     await seedWorld();
@@ -253,12 +253,12 @@ describe('Settle Up in the wizard', () => {
       payload: { source: 'settleup' },
     });
 
-    await userEvent.click(screen.getByRole('link', { name: s.done.openActivity }));
+    await userEvent.click(screen.getByRole('link', { name: en.common.openTheActivityLog }));
     const sentence = 'You imported 2 expenses from Settle Up';
     const row = await openEntry(sentence);
     await userEvent.click(within(row).getByRole('button', { name: s.undo.actionLabel(sentence) }));
     const dialog = await screen.findByRole('dialog', { name: s.undo.dialogTitle });
-    await userEvent.click(within(dialog).getByRole('button', { name: s.undo.confirm }));
+    await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoImport }));
     expect(await screen.findByText(en.activity.undo.alreadyUndone)).toBeVisible();
     const state = await loadState(w.groupId);
     for (const id of [w.ana, w.ben, w.chloe]) {
@@ -279,7 +279,7 @@ describe('Settle Up in the wizard', () => {
     await userEvent.click(screen.getByLabelText(s.rates.ownRates));
     expect(await screen.findByLabelText(s.rates.label('EUR', 'GBP'))).toBeVisible();
     expect(screen.getByText(s.rates.fileIgnored)).toBeVisible();
-    expect(screen.getByRole('button', { name: s.controls.next })).toBeDisabled();
+    expect(screen.getByRole('button', { name: en.common.next })).toBeDisabled();
     cleanup();
   });
 

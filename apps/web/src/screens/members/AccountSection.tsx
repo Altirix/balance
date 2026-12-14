@@ -104,7 +104,7 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
           link={claimLink}
           label={m.claimLink}
           copyLabel={m.claimCopy}
-          copied={t.account.copied}
+          copied={t.common.linkCopied}
           copyFailed={t.account.copyFailed}
           hint={m.claimHint}
         />
@@ -113,7 +113,7 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
         <div role="alert" className="stack">
           <p>{m.unlinkConfirm}</p>
           <div className="button-row">
-            {button(t.account.remove.no, () => setUnlinking(false))}
+            {button(t.common.keepIt, () => setUnlinking(false))}
             {button(m.unlink, () => void act('unlink').then(() => setUnlinking(false)), false)}
           </div>
         </div>

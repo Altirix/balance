@@ -64,7 +64,7 @@ export function DeleteGroup({ groupId }: DeleteGroupProps) {
   const errorId = error === null ? undefined : 'delete-group-error';
   return (
     <section id={DELETE_GROUP_ANCHOR} aria-labelledby="delete-group-title" className="stack">
-      <h2 id="delete-group-title">{s.section.title}</h2>
+      <h2 id="delete-group-title">{t.common.deleteGroup}</h2>
       <p className="field__hint">{s.section.about}</p>
       <p>
         <Link to={EXPORT_PATH}>{s.section.exportFirst}</Link>
@@ -77,7 +77,7 @@ export function DeleteGroup({ groupId }: DeleteGroupProps) {
             disabled={name === ''}
             onClick={() => void ask()}
           >
-            {s.section.action}
+            {t.common.deleteGroup}
           </button>
         </p>
       ) : (
@@ -97,7 +97,7 @@ export function DeleteGroup({ groupId }: DeleteGroupProps) {
           </p>
           <div className="field">
             <label className="field__label" htmlFor="delete-confirm-name">
-              {s.confirm.label}
+              {t.common.groupName}
             </label>
             <input
               id="delete-confirm-name"
@@ -123,7 +123,7 @@ export function DeleteGroup({ groupId }: DeleteGroupProps) {
               disabled={busy}
               onClick={() => setOpen(false)}
             >
-              {s.confirm.cancel}
+              {t.common.cancel}
             </button>
           </div>
           {error === null ? null : (

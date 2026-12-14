@@ -30,7 +30,7 @@ export function Landing() {
   if (groups === undefined) return null;
   const restore = closed ? null : (
     <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
-      {t.splitwise.landing.restore}
+      {t.common.restoreFromAFile}
     </ChildLink>
   );
   return (
@@ -38,7 +38,7 @@ export function Landing() {
       <ScreenBar>
         <p className="app-brand landing-bar__brand">
           <BrandMark className="app-brand__mark" />
-          <span className="app-brand__name">{t.app.name}</span>
+          <span className="app-brand__name">{t.common.balance}</span>
         </p>
         {wide ? restore : null}
         <ThemeToggle />

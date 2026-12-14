@@ -7,8 +7,6 @@ export const currency = {
     searchHint: 'Type a code or a name, for example EUR or pound.',
     searchPlaceholder: 'Code or name',
     listLabel: 'Currencies',
-    common: 'Common currencies',
-    all: 'All currencies',
     results: 'Matching currencies',
     none: 'No currency matches. Try a code such as EUR.',
     count: (n: number) => (n === 1 ? '1 currency found' : `${n} currencies found`),
@@ -16,7 +14,6 @@ export const currency = {
       symbol === code ? `${code}, ${name}` : `${symbol} ${code}, ${name}`,
   },
   rate: {
-    title: 'Exchange rate',
     loading: 'Finding the exchange rate',
     /** "1 EUR = 0.8612 GBP". */
     pair: (from: string, rate: string, to: string) => `1 ${from} = ${rate} ${to}`,
@@ -43,20 +40,14 @@ export const currency = {
       CONVERSION_OUT_OF_RANGE: 'This amount is too large to convert. Enter a smaller amount.',
       other: 'Rate: this rate cannot be used. Check the number.',
     } as Readonly<Record<string, string>>,
-    /** Detail screen. */
-    detailRate: 'Exchange rate',
-    detailSource: 'Rate source',
     detailDate: 'Rate date',
     sourceProvider: 'From the provider',
     sourceManual: 'Entered by hand',
     sourceProvisional: 'Provisional. It will be replaced after sync.',
     dateNone: 'Not applicable',
     provisionalBadge: 'Provisional',
-    /** Label for a screen reader: the clock icon is not read. */
-    provisionalLabel: 'Provisional rate',
   },
   diff: {
-    rateSource: 'Rate source',
     sourceProvider: 'provider',
     sourceManual: 'by hand',
     sourceProvisional: 'provisional',
@@ -66,7 +57,6 @@ export const currency = {
     needsRate: 'Enter a valid exchange rate to record this payment.',
   },
   group: {
-    title: 'Group currency',
     body: (name: string, code: string) =>
       `Balances show in ${name} (${code}). The group currency cannot change after the group is created.`,
   },

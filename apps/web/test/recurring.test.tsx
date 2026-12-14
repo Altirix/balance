@@ -35,8 +35,8 @@ const setDate = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 async function fillBasics(title = 'Rent', amount = '900.00') {
-  await userEvent.type(await screen.findByLabelText(f.description), title);
-  await userEvent.type(screen.getByLabelText(f.amount), amount);
+  await userEvent.type(await screen.findByLabelText(en.common.description), title);
+  await userEvent.type(screen.getByLabelText(en.common.amount), amount);
 }
 
 /** Opens a bill from the list: its editor holds Pause, Resume, and Delete. */
@@ -60,7 +60,7 @@ describe('recurring bill list', () => {
     await userEvent.click(await screen.findByRole('link', { name: r.title }));
     expect(await screen.findByRole('heading', { level: 1, name: r.title })).toBeVisible();
     expect(await screen.findByText(r.empty)).toBeVisible();
-    expect(screen.getByRole('link', { name: r.create })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: en.common.newRecurringBill })).toHaveAttribute(
       'href',
       '/more/recurring/new',
     );
@@ -172,7 +172,7 @@ describe('recurring bill list', () => {
     await openBill('Rent');
     await userEvent.click(await screen.findByRole('button', { name: r.row.remove('Rent') }));
     expect(screen.getByText(r.confirmDelete('Rent'))).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: r.confirmNo }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.keepIt }));
     expect(await outboxEvents()).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: r.row.remove('Rent') }));
     await userEvent.click(screen.getByRole('button', { name: r.confirmYes }));
@@ -333,9 +333,9 @@ describe('recurring bill form', () => {
     const g = await seedFlat();
     const id = await saveBill(g, { anchor_date: '2027-01-01' });
     renderAt(`/more/recurring/${id}`);
-    const title = await screen.findByLabelText(f.description);
+    const title = await screen.findByLabelText(en.common.description);
     expect(title).toHaveValue('Rent');
-    expect(screen.getByLabelText(f.amount)).toHaveValue('900.00');
+    expect(screen.getByLabelText(en.common.amount)).toHaveValue('900.00');
     await userEvent.clear(title);
     await userEvent.type(title, 'Rent and bills');
     await userEvent.click(screen.getByRole('radio', { name: f.frequencies.yearly }));
@@ -394,7 +394,7 @@ describe('recurring bill in another currency', () => {
     const g = await seedFlat();
     const id = await saveBill(g, { title: 'Gym', amount: 4000, currency: 'EUR' });
     renderAt(`/more/recurring/${id}`);
-    expect(await screen.findByLabelText(f.amount)).toHaveValue('40.00');
+    expect(await screen.findByLabelText(en.common.amount)).toHaveValue('40.00');
     expect(
       screen.getByRole('button', { name: en.currency.picker.openLabel('EUR Euro') }),
     ).toBeVisible();
@@ -418,7 +418,7 @@ describe('expenses made by a bill', () => {
     expect(bill).toHaveAttribute('href', `/more/recurring/${id}`);
     await userEvent.click(bill);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/more/recurring/${id}`));
-    expect(await screen.findByLabelText(f.description)).toHaveValue('Rent');
+    expect(await screen.findByLabelText(en.common.description)).toHaveValue('Rent');
   });
 
   it('shows a plain mark when the bill is deleted', async () => {

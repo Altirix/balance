@@ -34,7 +34,7 @@ export function SecurityLog({ group, names }: SecurityLogProps) {
   }
 
   const nameOf = (id: string | null, fallback: string) =>
-    id === null ? fallback : (names[id] ?? l.someone);
+    id === null ? fallback : (names[id] ?? t.common.someone);
 
   return (
     <section aria-labelledby="security-log-title" className="stack">
@@ -61,8 +61,11 @@ export function SecurityLog({ group, names }: SecurityLogProps) {
             <li key={`${e.on}-${i}`} className="card__row">
               <span className="field__hint">{e.on}</span>{' '}
               {l.kinds[e.kind](
-                nameOf(e.actor_member_id, e.kind === 'reset_done' ? l.system : l.someone),
-                nameOf(e.member_id, l.someone),
+                nameOf(
+                  e.actor_member_id,
+                  e.kind === 'reset_done' ? t.common.balance : t.common.someone,
+                ),
+                nameOf(e.member_id, t.common.someone),
               )}
             </li>
           ))}

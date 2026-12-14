@@ -139,7 +139,6 @@ export const search = {
     activeRow: 'Active filters',
     suggestions: 'Suggestions',
     mine: 'Mine',
-    date: 'Date',
     addFilter: '+ Filter',
     /** The back chip while adding a filter: "‹ 2 filters". */
     filterCount: (n: number) => (n === 1 ? '1 filter' : `${n} filters`),
@@ -159,15 +158,11 @@ export const search = {
       { text: '-', help: 'exclude' },
     ],
     tokenLabel: (text: string, help: string) => `${text} filters by ${help}`,
-    category: 'Category',
-    paidBy: 'Paid by',
     /** A chip that opens its sheet, or selects its words in the field (gap 60). */
     editFilter: (label: string) => `Change filter ${label}`,
   },
   /** The Category and Paid by sheets (boards ExpensesFilterCategory, ExpensesFilterPaidBy). */
   sheet: {
-    close: 'Close',
-    searchCategories: 'Search categories',
     noCategory: 'No category matches.',
     me: (name: string) => `Me (${name})`,
     count: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
@@ -177,10 +172,8 @@ export const search = {
   },
   /** The Date sheet (board ExpensesDatePicker). */
   dateSheet: {
-    title: 'Date',
     modesLabel: 'Pick',
     modes: { range: 'Range', day: 'Day', after: 'After', before: 'Before' },
-    presetsLabel: 'Quick picks',
     presets: {
       today: 'Today',
       yesterday: 'Yesterday',

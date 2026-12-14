@@ -79,7 +79,7 @@ const toggle = (name: string) => screen.getByRole('button', { name: r.lineDetail
 describe('scan review with many lines', () => {
   it('shows 56 lines as one row each, with the details shut unless they hold a value', async () => {
     await openReview(draftOf(56));
-    expect(screen.getAllByLabelText(r.itemName)).toHaveLength(56);
+    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(56);
     expect(screen.getAllByRole('button', { name: /^Quantity and coupon of / })).toHaveLength(56);
     // Line 3 has a quantity and line 5 a coupon: their details open by themselves.
     expect(toggle('Item 3')).toHaveAttribute('aria-expanded', 'true');
@@ -132,7 +132,7 @@ describe('scan review with many lines', () => {
 
   it('links the error summary to the first row with a problem and focuses it', async () => {
     await openReview(draftOf(56));
-    const prices = screen.getAllByLabelText(r.itemPrice);
+    const prices = screen.getAllByLabelText(en.common.price);
     await userEvent.clear(prices[40] as HTMLElement);
     await userEvent.type(prices[40] as HTMLElement, 'abc');
     await userEvent.clear(prices[50] as HTMLElement);

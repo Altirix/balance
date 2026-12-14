@@ -60,17 +60,17 @@ export function BatchRollbackDialog({ prepared, groupId, memberId, onDone, onCan
           <caption className="sr-only">{u.countsLabel}</caption>
           <thead>
             <tr>
-              <th scope="col">{u.colWhat}</th>
+              <th scope="col">{t.common.what}</th>
               <th scope="col">{u.colCount}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">{u.expenses}</th>
+              <th scope="row">{t.common.expenses}</th>
               <td>{prepared.expenses}</td>
             </tr>
             <tr>
-              <th scope="row">{u.payments}</th>
+              <th scope="row">{t.common.payments}</th>
               <td>{prepared.payments}</td>
             </tr>
             <tr>
@@ -96,10 +96,10 @@ export function BatchRollbackDialog({ prepared, groupId, memberId, onDone, onCan
 
         <section aria-labelledby={`${titleId}-balances`}>
           <h3 id={`${titleId}-balances`} className="rollback__subtitle">
-            {u.balancesTitle}
+            {t.common.balancesAfterUndo}
           </h3>
           {prepared.effects.length === 0 ? (
-            <p>{u.balancesNone}</p>
+            <p>{t.common.balancesDoNotChange}</p>
           ) : (
             <ul className="rollback__effects">
               {prepared.effects.map((effect) => (
@@ -118,7 +118,7 @@ export function BatchRollbackDialog({ prepared, groupId, memberId, onDone, onCan
 
         <div className="button-row">
           <button type="button" className="button" disabled={busy} onClick={() => void confirm()}>
-            {busy ? u.saving : u.confirm}
+            {busy ? t.common.saving : t.common.undoImport}
           </button>
           <button
             type="button"
