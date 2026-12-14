@@ -99,10 +99,6 @@ a.app-brand:hover {
   height: var(--size-mark);
 }
 
-.brand-mark__tile {
-  fill: var(--color-brand);
-}
-
 .app-main {
   flex: 1;
   padding-block: var(--space-5) var(--space-4);

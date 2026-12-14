@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { openDemo } from '../../features/demo';
 import { formatSigned } from '../../features/settlements/money';
-import { BrandMark } from '../../components/BrandMark';
 import { ChildLink } from '../../components/ChildLink';
 import { InfoIcon, PlusIcon } from '../../components/icons';
 import { t } from '../../i18n';
@@ -21,7 +20,8 @@ interface FirstVisitProps {
 
 /**
  * The first visit: boards Landing (phone), LandingDesktop and, on a server where only the operator
- * makes groups, LandingClosed (no tile, the invite card in place of the actions). The demo stays
+ * makes groups, LandingClosed (the invite card in place of the actions). No logo tile: the
+ * header pill carries the mark. The demo stays
  * on a closed server too (D36), under the card.
  */
 export function FirstVisit({ closed, demo, wide }: FirstVisitProps) {
@@ -46,7 +46,6 @@ export function FirstVisit({ closed, demo, wide }: FirstVisitProps) {
   }
   return (
     <div className={closed ? 'landing-first landing-first--closed' : 'landing-first'}>
-      {closed ? null : <BrandMark tile className="landing__mark" />}
       <Title />
       <p className="landing__lead">{s.valueStatement}</p>
       <Points />

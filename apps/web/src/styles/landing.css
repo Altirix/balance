@@ -69,13 +69,6 @@
   letter-spacing: 0.08em;
 }
 
-.landing__mark {
-  display: block;
-  width: 56px;
-  height: 56px;
-  color: var(--color-on-brand);
-}
-
 .landing__title {
   margin: 22px 0 0;
   font-family: var(--font-mono);
@@ -547,7 +540,8 @@
 }
 
 /* Board LandingClosed: the title starts the page, and one card replaces the actions. */
-.landing-first--closed .landing__title {
+/* On the phone the title opens the page, right under the header pill (boards Landing, LandingClosed). */
+.landing-first:not(.landing-first--wide) .landing__title {
   margin-top: 0;
 }
 
