@@ -1,6 +1,9 @@
 import type { DemoInfo, StoredEvent } from '@balance/schema';
+import { screen, waitFor, type ByRoleOptions } from '@testing-library/react';
+import { expect } from 'vitest';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
+import { en } from '../src/i18n/en';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { saveGroup, toStoredEvent } from '../src/group/local';
 import { resetGroupCreation } from '../src/features/instance';
@@ -10,6 +13,9 @@ import { resetLinks } from '../src/features/account/links';
 import { pendingClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
 import { setAccountSession } from '../src/api/client';
 import { signedIn } from '../src/features/account/session';
+
+/** The title of group home (Balances) once loaded, "Hi, <name>"; while loading it is "Balances". */
+export const GROUP_HOME_TITLE = new RegExp(`^${en.balances.greeting}`);
 
 export const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
 
@@ -27,6 +33,14 @@ export async function resetAll(): Promise<void> {
   setAccountSession(null);
   signedIn.set(false);
   window.history.replaceState(null, '', '/');
+}
+
+/**
+ * Waits until a heading is on screen. A screen shows its loading state under the same title
+ * first, so a heading found by `findByRole` can be replaced before the next line checks it.
+ */
+export async function expectHeading(options: ByRoleOptions): Promise<void> {
+  await waitFor(() => expect(screen.getByRole('heading', options)).toBeVisible());
 }
 
 /** A group log as the server would return it: Ana (creator), Ben, Chloe. */

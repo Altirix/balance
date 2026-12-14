@@ -10,7 +10,7 @@ import { ASSIGN_ROUTE_PATTERN, LONG_PRESS_MS } from '../src/features/receipt-ass
 import { ReceiptAssign } from '../src/screens/receipt-assign';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';
 
 // The real writer, watched: a tap that the screen sends to the outbox goes through it.
@@ -79,7 +79,7 @@ describe('assign screen: reading the receipt', () => {
   it('names the lines, the state, and the totals', async () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
-    expect(await screen.findByRole('heading', { name: s.title })).toBeVisible();
+    await expectHeading({ name: s.title });
     expect(
       await screen.findByRole('button', { name: 'Pizza, £12.00, no one yet' }),
     ).toHaveAttribute('aria-pressed', 'false');
@@ -414,7 +414,7 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     // Another device deletes it; here the delete arrives through the outbox, as a pending event.
     await deleteExpense({ groupId: g.groupId, memberId: g.ben }, g.expenseId, 2);
-    expect(await screen.findByRole('heading', { name: s.deletedTitle })).toBeVisible();
+    await expectHeading({ name: s.deletedTitle });
     expect(screen.getByRole('alert')).toHaveTextContent(s.deletedBody);
     expect(screen.queryByRole('button', { name: /^Pizza, / })).toBeNull();
     expect(screen.getByRole('link', { name: en.common.backToExpenses })).toHaveAttribute(
@@ -434,7 +434,7 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     // is long here, so a busy machine cannot write the tap before the delete lands.
     await userEvent.click(line('Pizza'));
     await deleteExpense({ groupId: g.groupId, memberId: g.ben }, g.expenseId, 1);
-    expect(await screen.findByRole('heading', { name: s.deletedTitle })).toBeVisible();
+    await expectHeading({ name: s.deletedTitle });
     // Closing the screen writes every tap that still waits: the discarded one must not be among them.
     await closeScreen(router);
     expect(writes).not.toHaveBeenCalled();
@@ -482,7 +482,7 @@ describe('assign screen: offline and a receipt that changes under it', () => {
       items: [],
     };
     await updateExpense({ groupId: g.groupId, memberId: g.ben }, g.expenseId, 1, equal);
-    expect(await screen.findByRole('heading', { name: s.notItemTitle })).toBeVisible();
+    await expectHeading({ name: s.notItemTitle });
     expect(screen.getByRole('link', { name: s.notItemLink })).toHaveAttribute(
       'href',
       `/expenses/${g.expenseId}`,
@@ -492,6 +492,6 @@ describe('assign screen: offline and a receipt that changes under it', () => {
   it('an unknown expense ID says so', async () => {
     await seedReceipt();
     renderAssign('00000000-0000-7000-8000-00000000ffff');
-    expect(await screen.findByRole('heading', { name: en.common.expenseNotFound })).toBeVisible();
+    await expectHeading({ name: en.common.expenseNotFound });
   });
 });

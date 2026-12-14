@@ -91,8 +91,8 @@ export async function storePulledPage(
   after: number,
   events: readonly StoredEvent[],
 ): Promise<StoreResult> {
-  return db.transaction('rw', [db.groups, db.events, db.outbox, db.conflicts], async () => {
-    const group = await db.groups.get(groupId);
+  return db.transaction('rw', ['groups', 'events', 'outbox', 'conflicts'], async (tx) => {
+    const group = await tx.groups.get(groupId);
     if (group === undefined) throw new SyncStop('gone');
     if (group.cursor_seq !== after) {
       return { stale: true, stored: 0, gap: false, cursor: group.cursor_seq };
@@ -100,8 +100,8 @@ export async function storePulledPage(
     const { prefix, gap } = gaplessPrefix(groupId, after, events);
     if (prefix.length === 0) return { stale: false, stored: 0, gap, cursor: after };
     const cursor = after + prefix.length;
-    await storePrefix(db, groupId, after, prefix);
-    await db.groups.update(groupId, { cursor_seq: cursor });
+    await storePrefix(tx, groupId, after, prefix);
+    await tx.groups.update(groupId, { cursor_seq: cursor });
     return { stale: false, stored: prefix.length, gap, cursor };
   });
 }

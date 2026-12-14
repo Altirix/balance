@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
 import { getDb } from '../../db/schema';
 import { photoRowsOf, removePhoto } from '../../features/attachments/local';

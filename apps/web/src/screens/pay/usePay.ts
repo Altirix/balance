@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { loadEvents, loadOutbox } from '../../group/local';
 
 /**

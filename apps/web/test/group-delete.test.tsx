@@ -13,7 +13,7 @@ import { DELETED_NOTICE_KEY, deleteGroup, forgetDeletedGroup } from '../src/grou
 import { en } from '../src/i18n/en';
 import { LOCK_NAME_PREFIX } from '../src/sync/constants';
 import { activeEngine, startSync } from '../src/sync/runtime';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { FakeStream, until } from './sync/fake-stream';
 import {
   engineFor,
@@ -66,8 +66,8 @@ async function fill(db: BalanceDb, groupId: string): Promise<void> {
 /** Expects that nothing of the group is left on the device, and the notice waits. */
 async function expectGone(db: BalanceDb, groupId: string): Promise<void> {
   expect(await db.groups.get(groupId)).toBeUndefined();
-  expect(await db.events.where('group_id').equals(groupId).count()).toBe(0);
-  expect(await db.outbox.where('group_id').equals(groupId).count()).toBe(0);
+  expect(await db.events.filter((row) => row.group_id === groupId).count()).toBe(0);
+  expect(await db.outbox.filter((row) => row.group_id === groupId).count()).toBe(0);
   expect(await db.attachments.where('group_id').equals(groupId).count()).toBe(0);
   expect(await db.blobs.where('group_id').equals(groupId).count()).toBe(0);
   expect(await db.conflicts.where('group_id').equals(groupId).count()).toBe(0);
@@ -175,7 +175,7 @@ describe('a deleted group with unsent changes (T7)', () => {
   it('keeps the data, shows the count, and stops sync for the group', async () => {
     const db = await held(2);
     expect(await db.groups.get(w.groupId)).toMatchObject({ deleted_held: true });
-    expect(await db.outbox.where('group_id').equals(w.groupId).count()).toBe(2);
+    expect(await db.outbox.filter((row) => row.group_id === w.groupId).count()).toBe(2);
     expect(await db.attachments.where('group_id').equals(w.groupId).count()).toBe(1);
     const requests = w.server.requests.length;
     const stop = startSync(db, { stream: null, target: null });
@@ -185,7 +185,7 @@ describe('a deleted group with unsent changes (T7)', () => {
     expect(w.server.requests).toHaveLength(requests);
     stop();
     const router = renderAt('/group');
-    expect(await screen.findByRole('heading', { name: d.deleted.title })).toBeVisible();
+    await expectHeading({ name: d.deleted.title });
     expect(router.state.location.pathname).toBe('/deleted');
     expect(await screen.findByText(new RegExp(d.deleted.heldUnsent(2)))).toBeVisible();
   });
@@ -354,7 +354,7 @@ describe('screens', () => {
     await user.type(field, '2');
     expect(submit).toBeEnabled();
     await user.click(submit);
-    expect(await screen.findByRole('heading', { name: d.deleted.title })).toBeVisible();
+    await expectHeading({ name: d.deleted.title });
     expect(router.state.location.pathname).toBe('/deleted');
     expect(calls).toContain(`delete ${JSON.stringify({ confirm_name: 'Flat 12' })}`);
     expect(await db.groups.get(w.groupId)).toBeUndefined();
@@ -379,7 +379,7 @@ describe('screens', () => {
     const db = getDb();
     await db.meta.put({ key: DELETED_NOTICE_KEY, value: true });
     renderAt('/group');
-    expect(await screen.findByRole('heading', { name: d.deleted.title })).toBeVisible();
+    await expectHeading({ name: d.deleted.title });
   });
 
   it('shows the retention banner with the date, and "Keep group" hides it', async () => {

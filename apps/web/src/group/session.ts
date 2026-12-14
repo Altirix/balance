@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../db/live';
 import { getActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 
@@ -23,5 +23,5 @@ const LOADING: GroupSession = { status: 'loading' };
 
 /** Live view of the stored group and member choice. Updates when IndexedDB changes. */
 export function useGroupSession(): GroupSession {
-  return useLiveQuery(() => readSession(), [], LOADING);
+  return useLiveQuery(() => readSession(), [], LOADING, 'group-session');
 }

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { resetAll, seedGroup } from './helpers';
+import { GROUP_HOME_TITLE, resetAll, seedGroup, expectHeading } from './helpers';
 
 afterEach(resetAll);
 
@@ -18,9 +18,7 @@ function renderAt(path: string) {
 describe('app shell', () => {
   it('renders the landing route with landmarks', async () => {
     renderAt('/');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.screens.landing.titleText });
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: en.common.createGroup })).toHaveAttribute(
@@ -33,9 +31,7 @@ describe('app shell', () => {
   it('navigates from landing to create group', async () => {
     renderAt('/');
     await userEvent.click(await screen.findByRole('link', { name: en.common.createGroup }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.createGroup }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.createGroup });
   });
 
   it('bottom nav has five links and they navigate', async () => {
@@ -55,12 +51,12 @@ describe('app shell', () => {
       'page',
     );
 
-    const targets: [string, string][] = [
+    const targets: [string, string | RegExp][] = [
       [en.common.expenses, en.common.expenses],
       [en.common.activity, en.common.activity],
       [en.nav.summaries, en.screens.summaries.title],
       [en.common.moreText, en.common.moreText],
-      [en.common.balances, en.common.balances],
+      [en.common.balances, GROUP_HOME_TITLE],
     ];
     for (const [linkName, heading] of targets) {
       await userEvent.click(within(nav).getByRole('link', { name: linkName }));

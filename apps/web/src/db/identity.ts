@@ -5,11 +5,11 @@ const DEVICE_ID_KEY = 'device_id';
 
 /** Returns the device ID. Makes and stores a UUIDv7 on first call. Stable after that. */
 export async function getDeviceId(db: BalanceDb = getDb()): Promise<string> {
-  return db.transaction('rw', db.meta, async () => {
-    const row = await db.meta.get(DEVICE_ID_KEY);
+  return db.transaction('rw', ['meta'], async (tx) => {
+    const row = await tx.meta.get(DEVICE_ID_KEY);
     if (typeof row?.value === 'string') return row.value;
     const id = newId();
-    await db.meta.put({ key: DEVICE_ID_KEY, value: id });
+    await tx.meta.put({ key: DEVICE_ID_KEY, value: id });
     return id;
   });
 }

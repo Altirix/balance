@@ -67,11 +67,11 @@ export async function storeRates(db: BalanceDb, range: RatesRange): Promise<void
       rows.push({ date, quote, base: range.base, rate });
     }
   }
-  await db.transaction('rw', db.fx_rates, async () => {
-    await db.fx_rates.filter((r) => r.base !== range.base).delete();
+  await db.transaction('rw', ['fx_rates'], async (tx) => {
+    await tx.fx_rates.filter((r) => r.base !== range.base).delete();
     const dates = Object.keys(range.days);
-    if (dates.length > 0) await db.fx_rates.where('date').anyOf(dates).delete();
-    await db.fx_rates.bulkPut(rows);
+    if (dates.length > 0) await tx.fx_rates.where('date').anyOf(dates).delete();
+    await tx.fx_rates.bulkPut(rows);
   });
 }
 

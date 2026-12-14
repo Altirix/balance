@@ -13,7 +13,7 @@ import { saveAssignments } from '../src/features/receipt-assign/actions';
 import { en } from '../src/i18n/en';
 import { loadSyncNotices } from '../src/sync/notices';
 import { storePulledPage } from '../src/sync/pull';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { receiptPayload } from './receipt-support';
 import { FakeStream, until } from './sync/fake-stream';
 import {
@@ -193,7 +193,7 @@ describe('assign screen with a second phone', () => {
       }),
     ]);
     await engineFor(w, a).syncNow();
-    expect(await screen.findByRole('heading', { name: s.deletedTitle })).toBeVisible();
+    await expectHeading({ name: s.deletedTitle });
     await userEvent.setup();
   });
 });

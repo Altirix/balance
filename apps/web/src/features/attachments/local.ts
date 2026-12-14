@@ -64,16 +64,16 @@ export async function addPhoto(
     viewed_at: now,
   };
   const state: PhotoState = options.draft ? 'draft' : 'queued';
-  await db.transaction('rw', db.attachments, db.blobs, db.groups, async () => {
+  await db.transaction('rw', ['attachments', 'blobs', 'groups'], async (tx) => {
     // The group may have been left while the file was prepared.
-    if ((await db.groups.get(owner.groupId)) === undefined) throw new Error('Unknown group');
-    await db.blobs.put({
+    if ((await tx.groups.get(owner.groupId)) === undefined) throw new Error('Unknown group');
+    await tx.blobs.put({
       attachment_id: id,
       group_id: owner.groupId,
       state: 'queued',
       blob: prepared.blob,
     });
-    await db.attachments.put({
+    await tx.attachments.put({
       id,
       group_id: owner.groupId,
       owner_id: owner.ownerId,
@@ -86,8 +86,8 @@ export async function addPhoto(
 
 /** The expense is saved: its draft photos now wait for the upload. */
 export async function releaseDrafts(db: BalanceDb, ownerId: string): Promise<number> {
-  return db.transaction('rw', db.attachments, async () => {
-    return db.attachments
+  return db.transaction('rw', ['attachments'], async (tx) => {
+    return tx.attachments
       .where('owner_id')
       .equals(ownerId)
       .and((r) => r.state === 'draft')
@@ -96,9 +96,9 @@ export async function releaseDrafts(db: BalanceDb, ownerId: string): Promise<num
 }
 
 async function deleteRows(db: BalanceDb, ids: string[]): Promise<void> {
-  await db.transaction('rw', db.attachments, db.blobs, async () => {
-    await db.attachments.bulkDelete(ids);
-    await db.blobs.bulkDelete(ids);
+  await db.transaction('rw', ['attachments', 'blobs'], async (tx) => {
+    await tx.attachments.bulkDelete(ids);
+    await tx.blobs.bulkDelete(ids);
   });
 }
 
@@ -131,10 +131,10 @@ export async function purgeOldDrafts(
 
 /** Try a failed photo again. */
 export async function retryPhoto(db: BalanceDb, id: string): Promise<void> {
-  await db.transaction('rw', db.attachments, async () => {
-    const row = asPhotoRow(await db.attachments.get(id));
+  await db.transaction('rw', ['attachments'], async (tx) => {
+    const row = asPhotoRow(await tx.attachments.get(id));
     if (row?.state !== 'failed') return;
-    await db.attachments.put({
+    await tx.attachments.put({
       ...row,
       state: 'queued',
       data: { ...row.data, failure: null, notice: null, attempts: 0, retry_at: null },
@@ -181,9 +181,9 @@ export async function touchViewed(
   now: number = Date.now(),
   minAge = 0,
 ): Promise<void> {
-  await db.transaction('rw', db.attachments, async () => {
-    const row = asPhotoRow(await db.attachments.get(id));
+  await db.transaction('rw', ['attachments'], async (tx) => {
+    const row = asPhotoRow(await tx.attachments.get(id));
     if (row === null || now - row.data.viewed_at < minAge) return;
-    await db.attachments.put({ ...row, data: { ...row.data, viewed_at: now } });
+    await tx.attachments.put({ ...row, data: { ...row.data, viewed_at: now } });
   });
 }

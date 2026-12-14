@@ -11,7 +11,7 @@ import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { pickFormDate } from './date-sheet-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 
 afterEach(resetAll);
 
@@ -78,7 +78,7 @@ describe('preset screens', () => {
     await seedFlat();
     renderAt('/more');
     await userEvent.click(await screen.findByRole('link', { name: en.common.presets }));
-    expect(await screen.findByRole('heading', { level: 1, name: en.common.presets })).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.presets });
   });
 
   it('lists presets with their rows and leaves out deleted ones', async () => {

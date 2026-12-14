@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from '../../app/router';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {
   IMPORT_PATH,

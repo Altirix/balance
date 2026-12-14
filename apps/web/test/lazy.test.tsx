@@ -4,6 +4,7 @@ import { Component, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS, lazyScreen } from '../src/app/lazy';
 import { en } from '../src/i18n/en';
+import { expectHeading } from './helpers';
 
 function Hello() {
   return <h1>Loaded screen</h1>;
@@ -28,7 +29,7 @@ describe('lazyScreen', () => {
   it('shows the screen once the chunk loads', async () => {
     const Screen = lazyScreen(() => Promise.resolve({ default: Hello }));
     render(<Screen />);
-    expect(await screen.findByRole('heading', { name: 'Loaded screen' })).toBeVisible();
+    await expectHeading({ name: 'Loaded screen' });
   });
 
   describe('while loading', () => {
@@ -76,7 +77,7 @@ describe('lazyScreen', () => {
     expect(alert).toHaveTextContent(en.lazy.failed);
     expect(en.lazy.failed).not.toContain('—');
     await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
-    expect(await screen.findByRole('heading', { name: 'Loaded screen' })).toBeVisible();
+    await expectHeading({ name: 'Loaded screen' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(calls).toBe(2);
   });

@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie';
+import { liveQuery, type Subscription } from '../db/live';
 import { ApiError, classifyError, type ErrorTable, pullEvents, pushEvents } from '../api/client';
 import { openGroupStream, type StreamMessage } from '../api/stream';
 import { getDb, type BalanceDb } from '../db/schema';

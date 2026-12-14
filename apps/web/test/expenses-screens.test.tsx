@@ -18,7 +18,7 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/e
 import { en } from '../src/i18n/en';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { getSyncStatus } from '../src/state/sync-status';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
 
 afterEach(resetAll);
@@ -575,9 +575,7 @@ describe('category picker', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: pk.create('Boats') }));
     expect(sheet()).toBeNull();
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.newCategory }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.newCategory });
     expect(screen.getByRole('textbox', { name: en.common.name })).toHaveValue('Boats');
 
     // Back returns to the form as it was.
@@ -692,7 +690,7 @@ describe('category picker', () => {
     // The list shows the category as its tile (gap 53); the name is on the detail screen.
     expect(row.querySelector('.cat-tile[data-tone]')).not.toBeNull();
     await userEvent.click(row);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
+    await expectHeading({ level: 1, name: 'Groceries' });
     expect(screen.getByText('Other', { selector: 'dd' })).toHaveTextContent(/^\s*Other$/);
   });
 });
@@ -726,7 +724,7 @@ describe('expense detail', () => {
     const created = await seedExpense(g, 'Groceries');
     const router = renderAt(`/expenses/${created.entity_id}`);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
+    await expectHeading({ level: 1, name: 'Groceries' });
     expect(screen.getByText('£48.00')).toBeVisible();
     expect(screen.getAllByText('Ben').length).toBeGreaterThan(0);
 
@@ -777,7 +775,7 @@ describe('expense detail', () => {
   it('a deleted or unknown expense shows a not-found message', async () => {
     await seedWithDan();
     renderAt('/expenses/00000000-0000-7000-8000-0000000000ff');
-    expect(await screen.findByRole('heading', { name: en.common.expenseNotFound })).toBeVisible();
+    await expectHeading({ name: en.common.expenseNotFound });
   });
 });
 

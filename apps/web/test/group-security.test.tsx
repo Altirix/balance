@@ -15,7 +15,7 @@ import { buildGroupLink } from '../src/group/link';
 import { leaveGroupOnDevice, recoverCredentials, rotateLink, setPin } from '../src/group/security';
 import { en } from '../src/i18n/en';
 import { activeEngine, startSync } from '../src/sync/runtime';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { FakeServer } from './sync/fake-server';
 import {
   makeDevice,
@@ -206,7 +206,7 @@ describe('join with a PIN', () => {
     renderAt('/g');
     const user = userEvent.setup();
 
-    expect(await screen.findByRole('heading', { name: sec.unlock.title })).toBeVisible();
+    await expectHeading({ name: sec.unlock.title });
     const field = screen.getByLabelText(en.common.groupPin);
     expect(field).toHaveAttribute('type', 'password');
     expect(field).toHaveAttribute('inputmode', 'numeric');
@@ -216,7 +216,7 @@ describe('join with a PIN', () => {
 
     await user.type(screen.getByLabelText(en.common.groupPin), PIN);
     await user.click(screen.getByRole('button', { name: sec.unlock.submit }));
-    expect(await screen.findByRole('heading', { name: en.common.whoAreYou })).toBeVisible();
+    await expectHeading({ name: en.common.whoAreYou });
 
     const row = await getDb().groups.get(w.groupId);
     expect(row?.token).toBe(SYNC_TOKEN);
@@ -329,7 +329,7 @@ describe('Settings', () => {
     const db = await deviceB();
     renderAt('/more/settings');
     const user = userEvent.setup();
-    expect(await screen.findByRole('heading', { name: en.common.groupPin })).toBeVisible();
+    await expectHeading({ name: en.common.groupPin });
     expect(screen.getByText(sec.pin.about)).toBeVisible();
     expect(sec.pin.about).toContain('does not encrypt');
     expect(await screen.findByText(sec.pin.stateOff)).toBeVisible();
@@ -462,7 +462,7 @@ describe('held device', () => {
     await user.type(field, buildGroupLink(w.groupId, server.inner.token, 'https://app.example'));
     await user.click(screen.getByRole('button', { name: en.common.useThisLink }));
 
-    expect(await screen.findByRole('heading', { name: sec.unlock.title })).toBeVisible();
+    await expectHeading({ name: sec.unlock.title });
     await user.type(screen.getByLabelText(en.common.groupPin), PIN);
     await user.click(screen.getByRole('button', { name: sec.unlock.submit }));
     await vi.waitFor(() => expect(server.inner.pushedIds).toContain(queued.id), wait);

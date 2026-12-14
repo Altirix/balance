@@ -10,7 +10,7 @@ import { getDb } from '../src/db/schema';
 import { deviceTimeZone } from '../src/group/events';
 import { loadEvents } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { json, resetAll } from './helpers';
+import { json, resetAll, GROUP_HOME_TITLE, expectHeading } from './helpers';
 
 const s = en.screens.createGroup;
 
@@ -71,7 +71,7 @@ describe('create group', () => {
     expect(screen.getByLabelText(en.common.timeZone)).toHaveValue(deviceTimeZone());
     await user.click(screen.getByRole('button', { name: en.common.createGroup }));
 
-    expect(await screen.findByRole('heading', { name: s.shareTitle })).toBeVisible();
+    await expectHeading({ name: s.shareTitle });
 
     // The request: client token as Bearer, valid body, token not in the body.
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -153,9 +153,7 @@ describe('create group', () => {
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: link }));
 
     await user.click(screen.getByRole('button', { name: s.shareContinue }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.balances }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: GROUP_HOME_TITLE });
     expect(router.state.location.pathname).toBe('/group');
     Reflect.deleteProperty(navigator, 'share');
   });

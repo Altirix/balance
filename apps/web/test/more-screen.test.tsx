@@ -9,7 +9,7 @@ import { en } from '../src/i18n/en';
 import { pwaState } from '../src/state/pwa';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { toStoredEvent } from '../src/group/local';
-import { resetAll, seedGroup } from './helpers';
+import { resetAll, seedGroup, expectHeading } from './helpers';
 
 afterEach(async () => {
   pwaState.set(() => ({ updateReady: false }));
@@ -24,9 +24,7 @@ describe('More screen', () => {
   it('shows the group name and grouped rows that are whole-row links', async () => {
     await seedGroup();
     renderAt('/more');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.moreText }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.moreText });
     const m = en.screens.more;
     // The header pill holds the title; the group name is under it.
     await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(1));

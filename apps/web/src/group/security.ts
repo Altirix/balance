@@ -115,8 +115,8 @@ export async function recoverCredentials(
     grant: next.grant ?? row.grant ?? null,
   });
   if (ok === null || (!ok && callMayRun)) return 'unknown';
-  await db.transaction('rw', db.groups, async () => {
-    const current = await db.groups.get(groupId);
+  await db.transaction('rw', ['groups'], async (tx) => {
+    const current = await tx.groups.get(groupId);
     // Another tab settled it first.
     const same = current?.next_token === row.next_token && current?.next_grant === row.next_grant;
     if (current === undefined || !same) return;
@@ -124,7 +124,7 @@ export async function recoverCredentials(
       token: next.token ?? current.token,
       grant: next.grant ?? current.grant ?? null,
     };
-    await db.groups.update(groupId, ok ? { ...promoted, ...NO_NEXT_PAIR } : NO_NEXT_PAIR);
+    await tx.groups.update(groupId, ok ? { ...promoted, ...NO_NEXT_PAIR } : NO_NEXT_PAIR);
   });
   return ok ? 'promoted' : 'dropped';
 }
@@ -185,10 +185,10 @@ async function changeSecret(
     // The server answered: from now on a refusal of the saved pair may drop it. A newer call
     // (another tab) keeps its own window.
     if (error instanceof ApiError && error.kind !== 'network') {
-      await db.transaction('rw', db.groups, async () => {
-        const current = await db.groups.get(groupId);
+      await db.transaction('rw', ['groups'], async (tx) => {
+        const current = await tx.groups.get(groupId);
         if (current?.next_grant === change.next.next_grant) {
-          await db.groups.update(groupId, { next_call_until: null });
+          await tx.groups.update(groupId, { next_call_until: null });
         }
       });
     }
@@ -338,26 +338,34 @@ const GROUP_META_PREFIXES = [
  * The caller asks for confirmation first.
  */
 export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb()): Promise<void> {
-  const tables = [db.groups, db.meta, db.events, db.outbox, db.attachments, db.blobs, db.conflicts];
-  await db.transaction('rw', tables, async () => {
-    await db.blobs.where('group_id').equals(groupId).delete();
-    await db.attachments.where('group_id').equals(groupId).delete();
-    await db.events
+  const stores = [
+    'groups',
+    'meta',
+    'events',
+    'outbox',
+    'attachments',
+    'blobs',
+    'conflicts',
+  ] as const;
+  await db.transaction('rw', stores, async (tx) => {
+    await tx.blobs.where('group_id').equals(groupId).delete();
+    await tx.attachments.where('group_id').equals(groupId).delete();
+    await tx.events
       .where('[group_id+seq]')
       .between(...groupRange(groupId))
       .delete();
-    await db.outbox
+    await tx.outbox
       .where('[group_id+local_order]')
       .between(...groupRange(groupId))
       .delete();
-    await db.conflicts.where('group_id').equals(groupId).delete();
-    await db.groups.delete(groupId);
-    await db.meta.bulkDelete(GROUP_META_PREFIXES.map((prefix) => `${prefix}${groupId}`));
-    if ((await db.meta.get(ACTIVE_GROUP_KEY))?.value === groupId) {
-      await db.meta.delete(ACTIVE_GROUP_KEY);
+    await tx.conflicts.where('group_id').equals(groupId).delete();
+    await tx.groups.delete(groupId);
+    await tx.meta.bulkDelete(GROUP_META_PREFIXES.map((prefix) => `${prefix}${groupId}`));
+    if ((await tx.meta.get(ACTIVE_GROUP_KEY))?.value === groupId) {
+      await tx.meta.delete(ACTIVE_GROUP_KEY);
     }
-    if ((await db.meta.get(PENDING_GROUP_KEY))?.value === groupId) {
-      await db.meta.bulkDelete([PENDING_TOKEN_KEY, PENDING_GROUP_KEY, PENDING_GRANT_KEY]);
+    if ((await tx.meta.get(PENDING_GROUP_KEY))?.value === groupId) {
+      await tx.meta.bulkDelete([PENDING_TOKEN_KEY, PENDING_GROUP_KEY, PENDING_GRANT_KEY]);
     }
   });
   // The scan review draft (item names, amounts) lives in session storage, outside the database.

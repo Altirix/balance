@@ -20,7 +20,7 @@ import { en } from '../src/i18n/en';
 import { createCategory } from '../src/features/categories';
 import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { gbpDraft, restaurantDraft } from './scan-support';
 
 vi.mock('../src/api/scan', () => ({
@@ -120,9 +120,7 @@ describe('Back between add expense and scan (no loop)', () => {
     expect(router.state.location.pathname).toBe('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.description), 'Taxi');
     await userEvent.click(await screen.findByRole('link', { name: en.common.scanReceipt }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.scanReceipt });
 
     // Back on Scan pops to the same Add entry: the form still holds the description.
     await userEvent.click(screen.getByRole('link', { name: s.capture.back }));
@@ -134,9 +132,7 @@ describe('Back between add expense and scan (no loop)', () => {
     await userEvent.click(screen.getByRole('link', { name: en.common.back }));
     expect(router.state.location.pathname).toBe('/expenses');
     expect(router.state.historyAction).toBe('POP');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.expenses }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.expenses });
   });
 
   it('from the group home, Add then Scan then Back twice lands on the group home', async () => {
@@ -167,9 +163,7 @@ describe('the entry on the add expense screen', () => {
     expect(link).toHaveAttribute('href', '/group/scan');
     await userEvent.click(link);
     expect(router.state.location.pathname).toBe('/group/scan');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.scanReceipt });
   });
 
   it('shows the button, with no error, when the server scan is off', async () => {
@@ -241,14 +235,14 @@ describe('capture and progress', () => {
     renderAt('/group/scan');
     const file = photo();
     await pickPhoto(file);
-    expect(await screen.findByRole('heading', { name: s.progress.title })).toBeVisible();
+    await expectHeading({ name: s.progress.title });
     await waitFor(() => expect(screen.getByText(s.progress.running)).toBeVisible());
     expect(scan).toHaveBeenCalledWith(
       expect.objectContaining({ groupId: world.groupId, files: [file], limits: ENABLED }),
     );
     expect(screen.getByRole('progressbar', { name: s.progress.label })).toBeInTheDocument();
     finish({ kind: 'done', draft: gbpDraft(), warnings: [] });
-    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    await expectHeading({ name: r.heading });
   });
 
   it('cancels: the poll is aborted and the capture view returns', async () => {
@@ -264,7 +258,7 @@ describe('capture and progress', () => {
     await pickPhoto();
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     expect(signal?.aborted).toBe(true);
-    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
+    await expectHeading({ name: en.common.scanReceipt });
   });
 
   it('offers no choice when the server scan is off, and reads on the device', async () => {
@@ -327,7 +321,7 @@ describe('the reader on the device', () => {
     expect(scan).not.toHaveBeenCalled();
     expect(device).toHaveBeenCalledWith(expect.objectContaining({ currency: 'GBP' }));
     finish(lines());
-    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    await expectHeading({ name: r.heading });
     expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathDevice);
     expect(screen.getByText(r.introDevice)).toBeVisible();
     expect(status).toHaveBeenCalled();
@@ -404,7 +398,7 @@ describe('the reader on the device', () => {
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     expect(signal?.aborted).toBe(true);
     expect(terminate).toHaveBeenCalled();
-    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
+    await expectHeading({ name: en.common.scanReceipt });
   });
 });
 
@@ -469,7 +463,7 @@ describe('messages for every refusal and failure', () => {
     renderAt('/group/scan');
     await pickPhoto();
     await userEvent.click(await screen.findByRole('button', { name: s.failure.byHand }));
-    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    await expectHeading({ name: r.heading });
     expect(screen.getByText(r.introHand)).toBeVisible();
     expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(1);
     expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('');
@@ -482,7 +476,7 @@ describe('messages for every refusal and failure', () => {
     renderAt('/group/scan');
     await pickPhoto();
     await userEvent.click(await screen.findByRole('button', { name: s.failure.tryAgain }));
-    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
+    await expectHeading({ name: en.common.scanReceipt });
   });
 
   it('opens hand entry when the status of the server cannot be read', async () => {
@@ -808,13 +802,13 @@ describe('the review screen', () => {
     first.dispose();
     document.body.innerHTML = '';
     renderAt('/group/scan');
-    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    await expectHeading({ name: r.heading });
     expect(screen.getByText(r.restored)).toBeVisible();
     expect(screen.getByLabelText(en.common.description)).toHaveValue('Cafe');
     expect(lineNames().map((i) => (i as HTMLInputElement).value)).toEqual(['Tea', 'Cake']);
     // "Start over" throws the draft away.
     await userEvent.click(screen.getByRole('button', { name: r.startOver }));
-    expect(await screen.findByRole('heading', { name: en.common.scanReceipt })).toBeVisible();
+    await expectHeading({ name: en.common.scanReceipt });
     expect(window.sessionStorage.length).toBe(0);
   });
 });

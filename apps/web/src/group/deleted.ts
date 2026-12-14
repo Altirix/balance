@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../db/live';
 import { ApiError, classifyError, type ErrorTable, deleteGroupOnServer } from '../api/client';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 import { countWaiting } from './local';

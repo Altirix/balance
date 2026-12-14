@@ -9,7 +9,7 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { openEntry } from './activity-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { postRun, saveBill, seedFlat } from './recurring-support';
 
 const r = en.recurring;
@@ -58,7 +58,7 @@ describe('recurring bill list', () => {
     await seedFlat();
     renderAt('/more');
     await userEvent.click(await screen.findByRole('link', { name: r.title }));
-    expect(await screen.findByRole('heading', { level: 1, name: r.title })).toBeVisible();
+    await expectHeading({ level: 1, name: r.title });
     expect(await screen.findByText(r.empty)).toBeVisible();
     expect(screen.getByRole('link', { name: en.common.newRecurringBill })).toHaveAttribute(
       'href',
@@ -191,7 +191,7 @@ describe('recurring bill form', () => {
     expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
     await act(() => router.navigate('/more'));
     await act(() => router.navigate(-1));
-    expect(await screen.findByRole('heading', { level: 1, name: r.title })).toBeVisible();
+    await expectHeading({ level: 1, name: r.title });
     expect(screen.queryByText(r.saved('Rent'))).toBeNull();
   });
 

@@ -15,7 +15,7 @@ import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { fakePrepared } from './attachments-support';
 import { seedWithDan } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { gbpDraft } from './scan-support';
 
 vi.mock('../src/api/scan', () => ({
@@ -144,7 +144,7 @@ describe('capture of several photos', () => {
     device.mockResolvedValue(single());
     renderScan();
     await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
-    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    await expectHeading({ name: r.heading });
     expect(device).toHaveBeenCalledTimes(1);
     expect(stitch).not.toHaveBeenCalled();
     expect(screen.queryByTestId('scan-merge')).toBeNull();
@@ -177,7 +177,7 @@ describe('reading several photos', () => {
     expect(device).not.toHaveBeenCalled();
     expect(stitch.mock.calls[0]?.[0].photos).toHaveLength(3);
     finish(stitched());
-    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    await expectHeading({ name: r.heading });
     expect(screen.getByTestId('scan-merge-summary')).toHaveTextContent('3 photos, 2 items');
     const notes = within(screen.getByTestId('scan-merge-warnings')).getAllByRole('listitem');
     expect(notes.map((n) => n.textContent)).toEqual([
@@ -310,7 +310,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
     stitch.mockImplementationOnce(() => new Promise(() => undefined));
     await userEvent.click(screen.getByRole('button', { name: st.remove(1) }));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    expect(await screen.findByRole('heading', { name: r.heading })).toBeVisible();
+    await expectHeading({ name: r.heading });
     expect(screen.getByTestId('scan-merge-summary')).toHaveTextContent('3 photos');
     expect(within(screen.getByTestId('scan-photos')).getAllByRole('listitem')).toHaveLength(3);
   });

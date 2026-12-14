@@ -11,7 +11,7 @@ import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { ImportServer } from './export-server';
 import { blobText, LogMaker, richLog, seedLog } from './export-support';
-import { resetAll, TOKEN } from './helpers';
+import { resetAll, TOKEN, expectHeading } from './helpers';
 
 const s = en.exportData;
 
@@ -51,9 +51,7 @@ describe('settings entry point', () => {
     renderAt('/more/settings');
     const section = await screen.findByRole('region', { name: en.common.exportAndImport });
     await userEvent.click(within(section).getByRole('link', { name: en.common.exportAndImport }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.exportAndImport }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.exportAndImport });
   });
 });
 
@@ -176,7 +174,7 @@ describe('print view', () => {
     await seedLog(log, ana);
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     renderAt('/more/export/print');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Rich flat 2026' })).toBeVisible();
+    await expectHeading({ level: 1, name: 'Rich flat 2026' });
     for (const name of [
       en.common.balances,
       s.print.transfersTitle,
@@ -240,7 +238,7 @@ describe('restore screen', () => {
     renderAt('/import');
     expect(await screen.findByText(en.exportData.import.photosNote)).toBeVisible();
     await userEvent.upload(screen.getByLabelText(s.import.fileLabel), fileOf(log));
-    expect(await screen.findByRole('heading', { name: s.import.previewTitle })).toBeVisible();
+    await expectHeading({ name: s.import.previewTitle });
     const facts = document.querySelector('.export__facts') as HTMLElement;
     expect(within(facts).getByText('Rich flat 2026')).toBeVisible();
     expect(within(facts).getByText(en.common.members).nextSibling).toHaveTextContent('3');
@@ -301,7 +299,7 @@ describe('restore screen', () => {
     renderAt('/import');
     await userEvent.upload(await screen.findByLabelText(s.import.fileLabel), fileOf(log));
     await userEvent.click(await screen.findByRole('button', { name: s.import.confirm }));
-    expect(await screen.findByRole('heading', { name: 'Group created' })).toBeVisible();
+    await expectHeading({ name: 'Group created' });
 
     expect(server.groups.size).toBe(1);
     const [remote] = [...server.groups.values()];
@@ -314,8 +312,7 @@ describe('restore screen', () => {
     expect(row?.name).toBe('Rich flat');
     expect(link).toContain(row?.token as string);
     const stored = await getDb()
-      .events.where('group_id')
-      .equals(remote?.groupId as string)
+      .events.filter((e) => e.group_id === remote?.groupId)
       .toArray();
     expect(stored.every((e) => StoredEvent.safeParse(e).success)).toBe(true);
     expect(await getDb().outbox.count()).toBe(0);
@@ -332,7 +329,7 @@ describe('restore screen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(s.import.failedCreate);
     expect(await getDb().groups.count()).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
-    expect(await screen.findByRole('heading', { name: 'Group created' })).toBeVisible();
+    await expectHeading({ name: 'Group created' });
     expect(server.groups.size).toBe(1);
   });
 });

@@ -35,7 +35,7 @@ Each device keeps a full copy of its groups and works offline (F10). The server 
 ```mermaid
 flowchart LR
   subgraph browser["Member device (browser)"]
-    pwa["PWA<br/>React, Dexie"]
+    pwa["PWA<br/>React, IndexedDB"]
     sw["Service worker<br/>precache, reader cache"]
     idb[("IndexedDB")]
   end
@@ -633,7 +633,7 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 | `group` | Group on this device: session, local store access, security, join, delete |
 | `api` | HTTP client, stream client, attachment upload, rates, scan, group delete |
 | `fx` | Local rate cache over the `fx_rates` store |
-| `db`, `state` | Dexie schema and device id. Small external stores. |
+| `db`, `state` | IndexedDB schema, table layer (`store.ts`), live queries (`live.ts`) and device id. Small external stores. |
 | `i18n` | `en.ts` plus one `en.<area>.ts` per area. English only. |
 | `styles` | `fonts.css`, `tokens.css`, `base.css`, `components.css`, `forms.css`, `theme.css`, one CSS file per area |
 
@@ -662,11 +662,11 @@ flowchart TB
 | Part | Rule |
 |---|---|
 | Screens | Render the folded state. Read it with `useLiveQuery`. Never write the local store directly. |
-| Feature actions | Build an event with its envelope. Check schema and invariants with `core`. Write the outbox only, in one Dexie transaction. |
+| Feature actions | Build an event with its envelope. Check schema and invariants with `core`. Write the outbox only, in one IndexedDB transaction. |
 | Fold | Folds the confirmed log by `seq`, then the outbox in local order. `loadConfirmedState` keeps up to 4 groups in memory and folds only newer events. |
 | Sync engine | Pushes the outbox in order. Pulls after the cursor. Listens to the stream. Kicks uploads. |
 
-### 7.3 Local store (Dexie, IndexedDB, schema version 5)
+### 7.3 Local store (IndexedDB, schema version 5)
 
 | Store | Role |
 |---|---|
@@ -701,7 +701,7 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 | Update | `registerType: prompt`. `skipWaiting` and `clientsClaim` are off. The member taps update. |
 | No API cache | `/v1/` is denied in the navigate fallback. The service worker never answers `/v1` and never sees the token. Fetches use `cache: 'no-store'`. |
 | Only runtime cache | The device reader files: same origin, paths under `/ocr/ppocrv4-en-1-ort1.31.1/` and `/ocr/7.0.0/`, `CacheFirst`, one cache for each (section 13.1) |
-| Photos | Kept in the Dexie `blobs` store, not by the service worker |
+| Photos | Kept in the IndexedDB `blobs` store, not by the service worker |
 | Code splitting | `lazyScreen` (`app/lazy.tsx`) loads rare screens: activity, members, presets, categories, recurring, settings, summaries, pay, unlock, export and print, JSON import, Splitwise import, scan, receipt assign. |
 | First load | Home, balances, and the expense screens. `@balance/core` is marked free of side effects. |
 | Offline chunks | Every chunk is precached. A chunk that fails shows a retry (`LazyBoundary`). |
@@ -1647,7 +1647,7 @@ flowchart LR
 | Reference fold | `packages/core/test/projection/reference` | Vitest | Second fold compared on random programs |
 | API and worker | `apps/api/test`, `apps/worker/test` | Vitest, PGlite | Real migrations on in-memory Postgres |
 | Migrations on Postgres | `apps/api/test/db/migrations-postgres.test.ts`, `tools/ci/pg-major-upgrade.sh` | Vitest, Docker | Upgrades and parallel starts on Postgres 17 and 19. A dump from 17 restored on 19. |
-| Web | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip, Dexie upgrades, CSP text |
+| Web | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip, upgrades of databases that Dexie made, CSP text |
 | End to end | `tests/e2e/specs` (36 specs) | Playwright | Real API on PGlite, memory object storage, built web app |
 | Deploy config | `tools/ci/test/deploy-config.test.ts`, `deploy-scan.test.ts` | Vitest | Reads env examples and compose files |
 | Docs | `tools/docs` | Vitest, mermaid-cli | `lint:docs` checks Mermaid, em dashes, sentence length, release wording |

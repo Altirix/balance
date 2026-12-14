@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../db/live';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link, useInRouterContext, useLocation } from '../app/router';
 import { preloaded } from '../app/lazy';

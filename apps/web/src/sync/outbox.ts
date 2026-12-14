@@ -98,11 +98,11 @@ export function selectBatch(
 async function eachWaiting(
   db: BalanceDb,
   ids: readonly string[],
-  change: (row: OutboxRow) => Promise<unknown>,
+  change: (row: OutboxRow, tx: BalanceDb) => Promise<unknown>,
 ): Promise<void> {
-  await db.transaction('rw', db.outbox, async () => {
-    for (const row of await db.outbox.bulkGet([...ids])) {
-      if (row !== undefined && isWaiting(row)) await change(row);
+  await db.transaction('rw', ['outbox'], async (tx) => {
+    for (const row of await tx.outbox.bulkGet([...ids])) {
+      if (row !== undefined && isWaiting(row)) await change(row, tx);
     }
   });
 }
@@ -113,9 +113,9 @@ async function eachWaiting(
  */
 export async function markSending(db: BalanceDb, ids: readonly string[]): Promise<ClientEvent[]> {
   const events: ClientEvent[] = [];
-  await eachWaiting(db, ids, async (row) => {
+  await eachWaiting(db, ids, async (row, tx) => {
     events.push(row.event);
-    await db.outbox.update(row.id, { state: 'sending', attempts: (row.attempts ?? 0) + 1 });
+    await tx.outbox.update(row.id, { state: 'sending', attempts: (row.attempts ?? 0) + 1 });
   });
   return events;
 }
@@ -131,17 +131,17 @@ export async function rejectLocally(
   code: string,
   reason: string | null = null,
 ): Promise<void> {
-  await eachWaiting(db, [id], (row) =>
+  await eachWaiting(db, [id], (row, tx) =>
     isRateConfirmation(row.event)
-      ? db.outbox.delete(id)
-      : db.outbox.update(id, { state: 'rejected', error: reason, error_code: code }),
+      ? tx.outbox.delete(id)
+      : tx.outbox.update(id, { state: 'rejected', error: reason, error_code: code }),
   );
 }
 
 /** Removes a rejected row after the member saw it (02 Architecture 8.3: Rejected to Discarded). */
 export async function discardRejected(db: BalanceDb, id: string): Promise<void> {
-  await db.transaction('rw', db.outbox, async () => {
-    if ((await db.outbox.get(id))?.state === 'rejected') await db.outbox.delete(id);
+  await db.transaction('rw', ['outbox'], async (tx) => {
+    if ((await tx.outbox.get(id))?.state === 'rejected') await tx.outbox.delete(id);
   });
 }
 
@@ -217,9 +217,9 @@ export async function applyPushResults(
     gone: 0,
     clockAhead: 0,
   };
-  await db.transaction('rw', db.outbox, db.events, db.meta, db.fx_rates, async () => {
+  await db.transaction('rw', ['outbox', 'events', 'meta', 'fx_rates'], async (tx) => {
     for (const id of sentIds) {
-      const row = await db.outbox.get(id);
+      const row = await tx.outbox.get(id);
       if (row === undefined || row.group_id !== groupId || !isWaiting(row)) {
         tally.gone += 1;
         continue;
@@ -230,11 +230,11 @@ export async function applyPushResults(
       tally[verdict] += 1;
       if (verdict === 'confirmed' && r !== undefined) {
         if (r.clock_ahead) tally.clockAhead += 1;
-        await confirmRow(db, id, r);
+        await confirmRow(tx, id, r);
       } else if (verdict === 'rejected' && r !== undefined) {
-        await rejectRow(db, groupId, row, r);
+        await rejectRow(tx, groupId, row, r);
       } else {
-        await db.outbox.update(id, { state: 'pending' });
+        await tx.outbox.update(id, { state: 'pending' });
       }
     }
   });
@@ -344,7 +344,7 @@ export async function pushOutbox(
     summary.requests += 1;
     const outcome = await push(groupId, token, events).catch(async (err: unknown) => {
       // Back to `pending`: the reply was never read.
-      await eachWaiting(db, sentIds, (row) => db.outbox.update(row.id, { state: 'pending' }));
+      await eachWaiting(db, sentIds, (row, tx) => tx.outbox.update(row.id, { state: 'pending' }));
       maxEvents = (await afterFailedPush(db, err, sentIds, summary)) ?? maxEvents;
       return null;
     });

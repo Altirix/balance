@@ -23,7 +23,7 @@ import {
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { openEntry } from './activity-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import {
   fixtureBytes,
   fixtureText,
@@ -271,7 +271,7 @@ describe('Settle Up in the wizard', () => {
     await pick(settleUpFile('multi-currency'));
     await screen.findByRole('heading', { name: s.members.title });
     await next();
-    expect(await screen.findByRole('heading', { name: s.rates.title })).toBeVisible();
+    await expectHeading({ name: s.rates.title });
     // By default only the currency without a file rate is asked for.
     expect(screen.getByLabelText(s.rates.label('KWD', 'GBP'))).toBeVisible();
     expect(screen.queryByLabelText(s.rates.label('EUR', 'GBP'))).toBeNull();

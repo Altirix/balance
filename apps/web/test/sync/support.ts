@@ -215,12 +215,12 @@ export async function makeDevice(
 
 /** Writes an outbox row the way the command layer does: `pending`, next local order. */
 export async function queue(db: BalanceDb, event: ClientEvent): Promise<void> {
-  await db.transaction('rw', db.outbox, async () => {
-    const last = await db.outbox
+  await db.transaction('rw', ['outbox'], async (tx) => {
+    const last = await tx.outbox
       .where('[group_id+local_order]')
       .between([event.group_id, 0], [event.group_id, MAX_ORDER], true, true)
       .last();
-    await db.outbox.add({
+    await tx.outbox.add({
       id: event.id,
       group_id: event.group_id,
       local_order: (last?.local_order ?? 0) + 1,

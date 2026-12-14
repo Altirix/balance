@@ -7,7 +7,7 @@ import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 
 afterEach(resetAll);
 
@@ -50,7 +50,7 @@ describe('archive and restore a member', () => {
     await manage('Ben');
     await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
 
-    expect(await screen.findByRole('heading', { name: m.archive.title })).toBeVisible();
+    await expectHeading({ name: m.archive.title });
     expect(screen.getByText(m.archive.keepsBalance)).toBeVisible();
     expect(screen.getByText(m.archive.hidden)).toBeVisible();
     expect(screen.getByText(m.archive.owes('Ben', '£20.00'), { exact: false })).toBeVisible();
@@ -79,7 +79,7 @@ describe('archive and restore a member', () => {
     await manage('Ben');
     await userEvent.click(await screen.findByRole('button', { name: en.common.archiveMember }));
     await userEvent.click(await screen.findByRole('button', { name: en.common.goBack }));
-    expect(await screen.findByRole('heading', { name: 'Ben' })).toBeVisible();
+    await expectHeading({ name: 'Ben' });
     expect(await outboxEvents()).toHaveLength(0);
   });
 

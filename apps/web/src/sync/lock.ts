@@ -55,17 +55,17 @@ export function createGroupLock(
   const owner = newId();
   // `renew`: keep a lease this owner holds; fails if another owner took it meanwhile.
   const take = (renew: boolean): Promise<boolean> =>
-    db.transaction('rw', db.meta, async () => {
-      const held = leaseOf((await db.meta.get(name))?.value);
+    db.transaction('rw', ['meta'], async (tx) => {
+      const held = leaseOf((await tx.meta.get(name))?.value);
       if (held !== undefined && held.owner !== owner && (renew || held.expires > now())) {
         return false;
       }
-      await db.meta.put({ key: name, value: { owner, expires: now() + LOCK_LEASE_MS } });
+      await tx.meta.put({ key: name, value: { owner, expires: now() + LOCK_LEASE_MS } });
       return true;
     });
   const release = () =>
-    db.transaction('rw', db.meta, async () => {
-      if (leaseOf((await db.meta.get(name))?.value)?.owner === owner) await db.meta.delete(name);
+    db.transaction('rw', ['meta'], async (tx) => {
+      if (leaseOf((await tx.meta.get(name))?.value)?.owner === owner) await tx.meta.delete(name);
     });
 
   return {

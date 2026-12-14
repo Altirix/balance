@@ -10,7 +10,7 @@ const GROUP = 'group-1';
 /** The stored group row as the live query gives it. The test moves it on by hand. */
 const stored = vi.hoisted(() => ({ row: { token: 'old-token', pin_set: false } }));
 
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => stored.row }));
+vi.mock('../src/db/live', () => ({ useLiveQuery: () => stored.row }));
 vi.mock('../src/db/schema', () => ({ getDb: () => ({}) }));
 vi.mock('../src/group/security', () => ({
   rotateLink: () => Promise.resolve({ kind: 'done', pinSet: false }),

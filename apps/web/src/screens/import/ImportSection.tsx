@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { Link } from '../../app/router';
 import { getDb } from '../../db/schema';
 import { loadJob, SPLITWISE_IMPORT_PATH } from '../../features/import';

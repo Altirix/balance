@@ -11,7 +11,7 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/e
 import { buildExpensesCsv, idsOf } from '../src/features/export';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
 
 afterEach(resetAll);
@@ -232,7 +232,7 @@ describe('delete with refunds', () => {
     expect(screen.getByRole('alertdialog', { name: e.detail.confirmTitle })).toBeVisible();
     // The link back to the original stays on screen while the delete step is open.
     await userEvent.click(screen.getByRole('link', { name: r.refundOf('Dinner') }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dinner' })).toBeVisible();
+    await expectHeading({ level: 1, name: 'Dinner' });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.getByRole('button', { name: e.detail.delete })).toBeVisible();
   });

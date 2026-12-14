@@ -56,12 +56,12 @@ async function run(photo: RemotePhoto, deps: FetchDeps): Promise<FetchOutcome> {
   if (digest !== photo.data.sha256) return 'error';
   const typed = blob.type === photo.data.mime ? blob : blob.slice(0, blob.size, photo.data.mime);
 
-  await db.transaction('rw', db.groups, db.attachments, db.blobs, async () => {
+  await db.transaction('rw', ['groups', 'attachments', 'blobs'], async (tx) => {
     // The group may have been left while the file came in.
-    if ((await db.groups.get(photo.groupId)) === undefined) return;
-    const old = asPhotoRow(await db.attachments.get(photo.id));
-    const existing = await db.blobs.get(photo.id);
-    await db.blobs.put({
+    if ((await tx.groups.get(photo.groupId)) === undefined) return;
+    const old = asPhotoRow(await tx.attachments.get(photo.id));
+    const existing = await tx.blobs.get(photo.id);
+    await tx.blobs.put({
       attachment_id: photo.id,
       group_id: photo.groupId,
       state:
@@ -89,7 +89,7 @@ async function run(photo: RemotePhoto, deps: FetchDeps): Promise<FetchOutcome> {
         created_at: now,
         viewed_at: now,
       };
-      await db.attachments.put({
+      await tx.attachments.put({
         id: photo.id,
         group_id: photo.groupId,
         owner_id: photo.ownerId,
@@ -97,7 +97,7 @@ async function run(photo: RemotePhoto, deps: FetchDeps): Promise<FetchOutcome> {
         data,
       });
     } else {
-      await db.attachments.put({ ...old, data: { ...old.data, viewed_at: now } });
+      await tx.attachments.put({ ...old, data: { ...old.data, viewed_at: now } });
     }
   });
   await enforceCacheBound(db, { keepId: photo.id, now });

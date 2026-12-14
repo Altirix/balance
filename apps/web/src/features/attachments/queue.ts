@@ -126,25 +126,25 @@ async function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<
     },
   );
   const valid = ClientEvent.parse(event);
-  return db.transaction('rw', db.attachments, db.blobs, db.outbox, db.events, async () => {
-    const now = asPhotoRow(await db.attachments.get(row.id));
+  return db.transaction('rw', ['attachments', 'blobs', 'outbox', 'events'], async (tx) => {
+    const now = asPhotoRow(await tx.attachments.get(row.id));
     if (now === null || now.state !== 'uploading') return false;
-    await db.attachments.put({
+    await tx.attachments.put({
       ...now,
       state: 'uploaded',
       data: { ...now.data, retry_at: null, notice: null, failure: null },
     });
-    const blob = await db.blobs.get(row.id);
-    if (blob !== undefined) await db.blobs.put({ ...blob, state: 'uploaded' });
+    const blob = await tx.blobs.get(row.id);
+    if (blob !== undefined) await tx.blobs.put({ ...blob, state: 'uploaded' });
     const known =
-      (await db.outbox.get(valid.id)) !== undefined ||
-      (await db.events.get(valid.id as never)) !== undefined;
+      (await tx.outbox.get(valid.id)) !== undefined ||
+      (await tx.events.get(valid.id as never)) !== undefined;
     if (!known) {
-      const last = await db.outbox
+      const last = await tx.outbox
         .where('[group_id+local_order]')
         .between([valid.group_id, 0], [valid.group_id, Number.MAX_SAFE_INTEGER], true, true)
         .last();
-      await db.outbox.add({
+      await tx.outbox.add({
         id: valid.id,
         group_id: valid.group_id,
         local_order: (last?.local_order ?? 0) + 1,
@@ -167,8 +167,8 @@ async function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<
  * then fails as `missing_file`, as any queued photo does. Returns the photos put back.
  */
 async function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<number> {
-  return db.transaction('rw', db.outbox, db.attachments, db.blobs, async () => {
-    const refused = await db.outbox
+  return db.transaction('rw', ['outbox', 'attachments', 'blobs'], async (tx) => {
+    const refused = await tx.outbox
       .where('[group_id+local_order]')
       .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
       .filter(
@@ -180,16 +180,16 @@ async function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<numb
       .toArray();
     let count = 0;
     for (const row of refused) {
-      await db.outbox.delete(row.id);
-      const photo = asPhotoRow(await db.attachments.get(row.event.entity_id));
+      await tx.outbox.delete(row.id);
+      const photo = asPhotoRow(await tx.attachments.get(row.event.entity_id));
       if (photo === null || photo.state !== 'uploaded' || photo.data.event_id !== row.id) continue;
-      await db.attachments.put({
+      await tx.attachments.put({
         ...photo,
         state: 'queued',
         data: { ...photo.data, retry_at: null, notice: null, failure: null },
       });
-      const blob = await db.blobs.get(photo.id);
-      if (blob !== undefined) await db.blobs.put({ ...blob, state: 'queued' });
+      const blob = await tx.blobs.get(photo.id);
+      if (blob !== undefined) await tx.blobs.put({ ...blob, state: 'queued' });
       count += 1;
     }
     return count;
@@ -203,10 +203,10 @@ async function update(
   change: Partial<PhotoMeta>,
   from: PhotoRow['state'] = 'uploading',
 ): Promise<void> {
-  await db.transaction('rw', db.attachments, async () => {
-    const row = asPhotoRow(await db.attachments.get(id));
+  await db.transaction('rw', ['attachments'], async (tx) => {
+    const row = asPhotoRow(await tx.attachments.get(id));
     if (row === null || row.state !== from) return;
-    await db.attachments.put({ ...row, state, data: { ...row.data, ...change } });
+    await tx.attachments.put({ ...row, state, data: { ...row.data, ...change } });
   });
 }
 
@@ -407,7 +407,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
 
   result.waiting = rows.length - result.uploaded - result.failed;
   if (result.uploaded > 0) {
-    setPendingCount(await db.outbox.where('state').anyOf('pending', 'sending', 'error').count());
+    setPendingCount(await db.outbox.where('state').anyOf(['pending', 'sending', 'error']).count());
     await enforceCacheBound(db, { now: now() });
   }
   if (run.nextDelay !== null) schedule(groupId, run.nextDelay);
