@@ -26,7 +26,7 @@ function system(): Theme {
 }
 
 /** The theme in use now: the member's pick, else the system's. */
-export function currentTheme(): Theme {
+function currentTheme(): Theme {
   return stored() ?? system();
 }
 

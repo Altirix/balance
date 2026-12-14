@@ -4,7 +4,7 @@
  * where each one stands, so a chip's × can take its words out of the field again.
  */
 
-export type LexKind = 'word' | 'phrase' | 'open' | 'close' | 'and' | 'or' | 'not';
+type LexKind = 'word' | 'phrase' | 'open' | 'close' | 'and' | 'or' | 'not';
 
 export interface Lexeme {
   kind: LexKind;

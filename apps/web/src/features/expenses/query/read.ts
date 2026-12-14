@@ -30,7 +30,7 @@ const IS: readonly IsKind[] = ['recurring', 'pending', 'refund'];
 const SPLITS: readonly SplitKind[] = ['equal', 'shares', 'exact'];
 
 /** The keys the search knows, in the order the token row offers them. */
-export const QUERY_KEYS = [
+const QUERY_KEYS = [
   'paid',
   'with',
   'in',
@@ -50,7 +50,7 @@ export const QUERY_KEYS = [
 const KEYS: ReadonlySet<string> = new Set(QUERY_KEYS);
 
 /** A value without its quotes: `"eating out"` is `eating out`. */
-export function unquote(raw: string): string {
+function unquote(raw: string): string {
   return raw.replace(/"/g, '').trim().replace(/\s+/g, ' ');
 }
 

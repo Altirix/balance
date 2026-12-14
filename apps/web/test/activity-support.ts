@@ -29,11 +29,6 @@ export function entriesOf(list: HTMLElement, sentence: string): HTMLElement[] {
   return activityRows(list).filter((li) => sentenceOf(li) === sentence);
 }
 
-/** True when a row reads exactly `sentence`. */
-export function hasEntry(list: HTMLElement, sentence: string): boolean {
-  return activityRows(list).some((li) => sentenceOf(li) === sentence);
-}
-
 /** The feed list, once it shows. */
 export function feedList(): Promise<HTMLElement> {
   return screen.findByRole('list', { name: 'Activity, newest first' });

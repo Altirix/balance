@@ -41,7 +41,7 @@ const SPLIT_TAB: Readonly<Record<string, SplitKind>> = {
 };
 
 /** Expenses with a kept picture (a scanned receipt). */
-export function picturedExpenses(state: ProjectionState): ReadonlySet<string> {
+function picturedExpenses(state: ProjectionState): ReadonlySet<string> {
   const out = new Set<string>();
   for (const a of Object.values(state.attachments)) {
     if (!a.removed && a.data.owner_type === 'expense') out.add(a.data.owner_id);

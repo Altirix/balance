@@ -49,7 +49,7 @@ export type Filter =
   | { key: 'error'; problem: ValueProblem; value: string; op: string };
 
 /** Why a value could not be read: no such member or category, or not a date, amount or choice. */
-export type ValueProblem = 'member' | 'category' | 'date' | 'amount' | 'currency' | 'choice';
+type ValueProblem = 'member' | 'category' | 'date' | 'amount' | 'currency' | 'choice';
 
 /** The parsed query. `start` and `end` are where the node's words stand in the query. */
 export type QueryNode =

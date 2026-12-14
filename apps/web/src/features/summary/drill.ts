@@ -25,7 +25,7 @@ export type SummaryView =
 export type ViewShape = 'days' | 'months' | 'week' | 'day';
 
 /** A custom range up to this many days shows the day grid; a longer one shows months. */
-export const CUSTOM_DAYS_MAX = 62;
+const CUSTOM_DAYS_MAX = 62;
 
 const DAY_MS = 86_400_000;
 
@@ -78,7 +78,7 @@ export function formatSpan(from: string, to: string): string {
 
 /** "Mon 8 Jun 2026". */
 const weekday = dateFormat({ weekday: 'short' });
-export const formatDayFull = (date: string): string => `${weekday(date)} ${dayMonthYear(date)}`;
+const formatDayFull = (date: string): string => `${weekday(date)} ${dayMonthYear(date)}`;
 
 /** The view in the header pill: "Jun 2026", "2026", "All time", "1 – 7 Jun 2026", "Mon 8 Jun 2026". */
 export function headerOf(view: SummaryView, today: string): string {
