@@ -1,16 +1,23 @@
-import { ClientEvent, MAX_TITLE_LENGTH } from '@balance/schema';
-import { convertMinor } from '../../fx/convert';
+import type { ClientEvent } from '@balance/schema';
 import { SAME_CURRENCY_RATE } from '../../fx/limits';
 import { normalizeRate } from '../../fx/rate';
-import { cleanLabel, hasOwn, planMembers, validImportContext } from '../common';
-import { issue, type BlockerCode, type ImportIssue, type SkipReason } from '../issues';
 import {
-  type CurrencyCheck,
-  type ImportPlan,
-  type MemberBalanceCheck,
-  type PlannedMember,
-  type SkippedRow,
-  type SplitwiseImportOptions,
+  balanceMismatch,
+  belowOneMinorUnit,
+  currencyCheck,
+  hasOwn,
+  planMembers,
+  rowTitle,
+  skippedMemberBlockers,
+  startPlan,
+} from '../common';
+import { issue, type SkipReason } from '../issues';
+import type {
+  CurrencyCheck,
+  ImportPlan,
+  PlannedMember,
+  SkippedRow,
+  SplitwiseImportOptions,
 } from '../plan';
 import { settleUpCategoryEntityId } from './categories';
 import { settleUpRowLines, settleUpRowNets } from './lines';
@@ -32,18 +39,8 @@ export interface SettleUpImportOptions extends SplitwiseImportOptions {
   readonly useFileRates?: boolean;
 }
 
-/** Issues of the file and options that need no member or rate. */
-function fileIssues(file: SettleUpFile, options: SettleUpImportOptions, out: PlanIssues): void {
-  if (!validImportContext(options)) {
-    out.blockers.push(
-      issue('OPTIONS_INVALID', 'The group, author, device, time, or file hash is not valid'),
-    );
-  }
-  for (const e of file.rowErrors) {
-    out.blockers.push(
-      issue('ROW_ERROR', `A row could not be read: ${e.message}`, e.line, e.column),
-    );
-  }
+/** Warnings about the file that need no member or rate. */
+function fileWarnings(file: SettleUpFile, out: PlanIssues): void {
   for (const column of file.ignoredColumns) {
     out.warnings.push(
       issue('COLUMN_IGNORED', 'A column is not known and is ignored', null, column),
@@ -138,16 +135,6 @@ function rateOf(rates: PlanRates, row: SettleUpRow): string | undefined {
     : (rates.manual.get(row.currency) ?? rates.fileRates.byLine.get(row.line));
 }
 
-function worthLessThanOneUnit(rates: PlanRates, amount: number, row: SettleUpRow): boolean {
-  const rate = rateOf(rates, row);
-  if (row.currency === rates.base || rate === undefined) return false;
-  try {
-    return convertMinor(amount, rate, row.currency, rates.base) < 1;
-  } catch {
-    return false;
-  }
-}
-
 /** A row's lines as paid and owed by member index, signed: income rows count negative. */
 interface RowAmounts {
   readonly adjusted: boolean;
@@ -204,7 +191,8 @@ function transferPlan(ctx: RowContext, row: SettleUpRow, amounts: RowAmounts): R
     amount > 0
       ? { from: payer, to: receiver, amount }
       : { from: receiver, to: payer, amount: -amount };
-  if (worthLessThanOneUnit(ctx.rates, t.amount, row)) {
+  const { rates } = ctx;
+  if (belowOneMinorUnit(t.amount, rateOf(rates, row), row.currency, rates.base)) {
     ctx.out.warnings.push(
       issue(
         'PAYMENT_TOO_SMALL',
@@ -226,32 +214,6 @@ function transferPlan(ctx: RowContext, row: SettleUpRow, amounts: RowAmounts): R
   return { built: { row, entityId: ctx.options.nextId(), delta: amounts.delta, transfer: t } };
 }
 
-/** The title of an expense row, with a warning when its purpose was replaced or shortened. */
-function rowTitle(ctx: RowContext, row: SettleUpRow): string {
-  const purposeColumn = ctx.file.columns.purpose ?? null;
-  const title = cleanLabel(row.purpose, MAX_TITLE_LENGTH);
-  if (title === null && purposeColumn !== null) {
-    ctx.out.warnings.push(
-      issue(
-        'TITLE_REPLACED',
-        'A purpose could not be used as a title and was replaced',
-        row.line,
-        purposeColumn,
-      ),
-    );
-  } else if (title?.shortened === true) {
-    ctx.out.warnings.push(
-      issue(
-        'TITLE_SHORTENED',
-        'A purpose was shortened to the title length limit',
-        row.line,
-        purposeColumn,
-      ),
-    );
-  }
-  return title?.text ?? SETTLEUP_FALLBACK_TITLE;
-}
-
 function expenseBuilt(
   ctx: RowContext,
   row: SettleUpRow,
@@ -267,7 +229,16 @@ function expenseBuilt(
       ),
     );
   }
-  const title = rowTitle(ctx, row);
+  const title = rowTitle(
+    {
+      raw: row.purpose,
+      field: 'purpose',
+      fallback: SETTLEUP_FALLBACK_TITLE,
+      line: row.line,
+      column: ctx.file.columns.purpose ?? null,
+    },
+    ctx.out,
+  );
   const { amount, paid, owed, delta } = amounts;
   return { row, entityId: ctx.options.nextId(), delta, expense: { amount, paid, owed, title } };
 }
@@ -276,28 +247,6 @@ function expenseBuilt(
 function rowPlan(ctx: RowContext, row: SettleUpRow, amounts: RowAmounts): RowPlan {
   const transfer = row.type === 'transfer' ? transferPlan(ctx, row, amounts) : null;
   return transfer ?? { built: expenseBuilt(ctx, row, amounts) };
-}
-
-/** A skipped member must have no amounts in a planned row. */
-function skippedMemberBlockers(
-  members: readonly PlannedMember[],
-  line: number,
-  amounts: RowAmounts,
-  out: PlanIssues,
-): void {
-  amounts.paid.forEach((p, i) => {
-    const touched = p !== 0 || amounts.owed[i] !== 0;
-    if (touched && members[i]?.action === 'skip') {
-      out.blockers.push(
-        issue(
-          'SKIPPED_MEMBER_HAS_AMOUNTS',
-          'A skipped member has amounts',
-          line,
-          members[i]?.column ?? null,
-        ),
-      );
-    }
-  });
 }
 
 /** The rows of a plan, with the balances the file states and the balances they import. */
@@ -329,7 +278,7 @@ function planRows(ctx: RowContext, members: readonly PlannedMember[]): PlannedRo
       out.skipped.push({ line: row.line, reason: plan.skip });
       continue;
     }
-    skippedMemberBlockers(members, row.line, amounts as RowAmounts, ctx.out);
+    skippedMemberBlockers(members, plan.built, ctx.out);
     addTo(out.imported, row.currency, plan.built.delta);
     out.built.push(plan.built);
   }
@@ -361,15 +310,6 @@ function currencyRate(
   return first;
 }
 
-function balanceMismatch(code: string, column: number | null): ImportIssue<BlockerCode> {
-  return issue(
-    'BALANCE_MISMATCH',
-    `The imported ${code} balance of a member differs from the file`,
-    null,
-    column,
-  );
-}
-
 /** The balance table of each currency: the file's nets against the planned items. */
 function currencyChecks(
   ctx: RowContext,
@@ -377,34 +317,21 @@ function currencyChecks(
   planned: PlannedRows,
   codes: readonly string[],
 ): CurrencyCheck[] {
-  return codes.map((code) => {
-    const rate = currencyRate(ctx.file, ctx.rates, code, ctx.out);
-    const want = planned.expected.get(code);
-    const got = planned.imported.get(code);
-    const checks = ctx.file.members.map((m): MemberBalanceCheck => {
-      const columnSum = Number(want?.[m.index] ?? 0n);
-      const value = Number(got?.[m.index] ?? 0n);
-      if (value !== columnSum) ctx.out.blockers.push(balanceMismatch(code, m.column));
-      return {
-        index: m.index,
-        name: m.name,
-        memberId: members[m.index]?.memberId ?? null,
-        totalRow: null,
-        columnSum,
-        imported: value,
-        matches: value === columnSum,
-      };
-    });
-    return {
-      currency: code,
-      isBase: code === ctx.rates.base,
-      rate,
-      rowCount: planned.rowCounts.get(code) ?? 0,
-      totalRowPresent: false,
-      members: checks,
-      matches: checks.every((c) => c.matches),
-    };
-  });
+  return codes.map((code) =>
+    currencyCheck(
+      ctx.file.members,
+      members,
+      {
+        code,
+        base: ctx.rates.base,
+        rate: currencyRate(ctx.file, ctx.rates, code, ctx.out),
+        rowCount: planned.rowCounts.get(code) ?? 0,
+        columns: planned.expected.get(code),
+        imported: planned.imported.get(code),
+      },
+      ctx.out,
+    ),
+  );
 }
 
 /** Balance change of each member id per currency, from the built events themselves. */
@@ -466,19 +393,10 @@ function eventBalanceCheck(
  * sequence. Never throws on bad input.
  */
 export function planSettleUpImport(file: SettleUpFile, options: SettleUpImportOptions): ImportPlan {
-  const out: PlanIssues = { blockers: [], warnings: [] };
-  const { blockers, warnings } = out;
-  const batchId = options.nextId();
+  const { out, batchId } = startPlan(file, options);
   const useFileRates = options.useFileRates ?? true;
-  fileIssues(file, options, out);
-
-  // Members.
-  const plannedMembers = planMembers(file.members, options.mapping, options.existingMembers, () =>
-    options.nextId(),
-  );
-  const members = plannedMembers.members;
-  blockers.push(...plannedMembers.blockers);
-  warnings.push(...plannedMembers.warnings);
+  fileWarnings(file, out);
+  const members = planMembers(file.members, options, out);
 
   const rates = planRates(file, options, useFileRates, out);
   const ctx: RowContext = { file, options, rates, out };

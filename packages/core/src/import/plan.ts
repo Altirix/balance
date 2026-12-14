@@ -1,9 +1,17 @@
-import { MAX_TITLE_LENGTH, type ClientEvent } from '@balance/schema';
-import { convertMinor } from '../fx/convert';
+import type { ClientEvent } from '@balance/schema';
 import { SAME_CURRENCY_RATE } from '../fx/limits';
 import { normalizeRate } from '../fx/rate';
 import { splitwiseCategoryEntityId } from './categories';
-import { cleanLabel, hasOwn, normalName, planMembers, validImportContext } from './common';
+import {
+  belowOneMinorUnit,
+  currencyCheck,
+  hasOwn,
+  normalName,
+  planMembers,
+  rowTitle,
+  skippedMemberBlockers,
+  startPlan,
+} from './common';
 import { addTo, finishPlan, type BuiltRow, type PlanIssues } from './events';
 import {
   issue,
@@ -238,18 +246,6 @@ interface RowContext {
 
 type Built = BuiltRow<SplitwiseRow>;
 
-/** A settlement needs a base amount of 1 or more; a tiny foreign payment would have 0. */
-function worthLessThanOneUnit(ctx: RowContext, amount: number, currency: string): boolean {
-  const base = ctx.options.baseCurrency;
-  const rate = ctx.rates.get(currency);
-  if (currency === base || rate === undefined) return false;
-  try {
-    return convertMinor(amount, rate, currency, base) < 1;
-  } catch {
-    return false;
-  }
-}
-
 /** A clean payment row as a payment. Null when it is imported as an expense (with a warning). */
 function paymentBuilt(ctx: RowContext, row: SplitwiseRow): Built | null {
   const t = rebuildTransfer(row.nets);
@@ -263,7 +259,8 @@ function paymentBuilt(ctx: RowContext, row: SplitwiseRow): Built | null {
     );
     return null;
   }
-  if (worthLessThanOneUnit(ctx, t.amount, row.currency)) {
+  const base = ctx.options.baseCurrency;
+  if (belowOneMinorUnit(t.amount, ctx.rates.get(row.currency), row.currency, base)) {
     ctx.out.warnings.push(
       issue(
         'PAYMENT_TOO_SMALL',
@@ -288,31 +285,6 @@ function paymentBuilt(ctx: RowContext, row: SplitwiseRow): Built | null {
   return { row, entityId: ctx.options.nextId(), delta, transfer: t };
 }
 
-/** The title of an expense row, with a warning when its description was replaced or shortened. */
-function rowTitle(ctx: RowContext, row: SplitwiseRow): string {
-  const title = cleanLabel(row.description, MAX_TITLE_LENGTH);
-  if (title === null) {
-    ctx.out.warnings.push(
-      issue(
-        'TITLE_REPLACED',
-        'A description could not be used as a title and was replaced',
-        row.line,
-        2,
-      ),
-    );
-  } else if (title.shortened) {
-    ctx.out.warnings.push(
-      issue(
-        'TITLE_SHORTENED',
-        'A description was shortened to the title length limit',
-        row.line,
-        2,
-      ),
-    );
-  }
-  return title?.text ?? IMPORT_FALLBACK_TITLE;
-}
-
 /** An expense row rebuilt from its nets, or the reason it is skipped. */
 function expenseBuilt(ctx: RowContext, row: SplitwiseRow): Built | SkipReason {
   const r = rebuildExpense(row.cost, row.nets);
@@ -326,7 +298,16 @@ function expenseBuilt(ctx: RowContext, row: SplitwiseRow): Built | SkipReason {
       ),
     );
   }
-  const title = rowTitle(ctx, row);
+  const title = rowTitle(
+    {
+      raw: row.description,
+      field: 'description',
+      fallback: IMPORT_FALLBACK_TITLE,
+      line: row.line,
+      column: 2,
+    },
+    ctx.out,
+  );
   const delta = r.paid.map((p, i) => p - (r.owed[i] as number));
   return {
     row,
@@ -334,28 +315,6 @@ function expenseBuilt(ctx: RowContext, row: SplitwiseRow): Built | SkipReason {
     delta,
     expense: { amount: r.amount, paid: r.paid, owed: r.owed, title },
   };
-}
-
-/** A skipped column must have no amounts in a planned row. */
-function skippedColumnBlockers(
-  members: readonly PlannedMember[],
-  item: Built,
-  out: PlanIssues,
-): void {
-  item.delta.forEach((d, i) => {
-    const touched =
-      d !== 0 || (item.expense?.paid[i] ?? 0) !== 0 || (item.expense?.owed[i] ?? 0) !== 0;
-    if (touched && members[i]?.action === 'skip') {
-      out.blockers.push(
-        issue(
-          'SKIPPED_MEMBER_HAS_AMOUNTS',
-          'A skipped member column has amounts',
-          item.row.line,
-          members[i]?.column ?? null,
-        ),
-      );
-    }
-  });
 }
 
 /** The rows of a plan, with the column sums of the file and the balances they import. */
@@ -384,58 +343,11 @@ function planSplitwiseRows(ctx: RowContext, members: readonly PlannedMember[]): 
       out.skipped.push({ line: row.line, reason: item });
       continue;
     }
-    skippedColumnBlockers(members, item, ctx.out);
+    skippedMemberBlockers(members, item, ctx.out, 'column');
     addTo(out.imported, row.currency, item.delta);
     out.built.push(item);
   }
   return out;
-}
-
-/** One member's line of a currency table, with its blockers. */
-function memberCheck(
-  m: SplitwiseFile['members'][number],
-  members: readonly PlannedMember[],
-  code: string,
-  sums: {
-    columns: readonly bigint[] | undefined;
-    imported: readonly bigint[] | undefined;
-    total: SplitwiseFile['totals'][number] | undefined;
-  },
-  out: PlanIssues,
-): MemberBalanceCheck {
-  const { total } = sums;
-  const columnSum = Number(sums.columns?.[m.index] ?? 0n);
-  const value = Number(sums.imported?.[m.index] ?? 0n);
-  const totalRow = total === undefined ? null : (total.balances[m.index] as number);
-  if (totalRow !== null && totalRow !== columnSum) {
-    out.blockers.push(
-      issue(
-        'TOTAL_MISMATCH',
-        `The ${code} rows of a member do not add up to the total balance row`,
-        total?.line ?? null,
-        m.column,
-      ),
-    );
-  }
-  if (value !== columnSum) {
-    out.blockers.push(
-      issue(
-        'BALANCE_MISMATCH',
-        `The imported ${code} balance of a member differs from the file`,
-        null,
-        m.column,
-      ),
-    );
-  }
-  return {
-    index: m.index,
-    name: m.name,
-    memberId: members[m.index]?.memberId ?? null,
-    totalRow,
-    columnSum,
-    imported: value,
-    matches: value === columnSum && (totalRow === null || totalRow === columnSum),
-  };
 }
 
 /**
@@ -457,17 +369,20 @@ function splitwiseCurrencyChecks(
     if (total === undefined) {
       out.warnings.push(issue('TOTAL_MISSING', `The file has no total balance row for ${code}`));
     }
-    const sums = { columns: rows.columnSums.get(code), imported: rows.imported.get(code), total };
-    const checks = file.members.map((m) => memberCheck(m, members, code, sums, out));
-    return {
-      currency: code,
-      isBase: code === base,
-      rate: rates.get(code) ?? null,
-      rowCount: rows.rowCounts.get(code) ?? 0,
-      totalRowPresent: total !== undefined,
-      members: checks,
-      matches: checks.every((c) => c.matches),
-    };
+    return currencyCheck(
+      file.members,
+      members,
+      {
+        code,
+        base,
+        rate: rates.get(code) ?? null,
+        rowCount: rows.rowCounts.get(code) ?? 0,
+        columns: rows.columnSums.get(code),
+        imported: rows.imported.get(code),
+        total,
+      },
+      out,
+    );
   });
 }
 
@@ -494,29 +409,8 @@ export function planSplitwiseImport(
   file: SplitwiseFile,
   options: SplitwiseImportOptions,
 ): ImportPlan {
-  const out: PlanIssues = { blockers: [], warnings: [] };
-  const batchId = options.nextId();
-  if (!validImportContext(options)) {
-    out.blockers.push(
-      issue('OPTIONS_INVALID', 'The group, author, device, time, or file hash is not valid'),
-    );
-  }
-  for (const e of file.rowErrors) {
-    out.blockers.push(
-      issue('ROW_ERROR', `A row could not be read: ${e.message}`, e.line, e.column),
-    );
-  }
-
-  const planned = planMembers(
-    file.members,
-    options.mapping,
-    options.existingMembers,
-    () => options.nextId(),
-    'column',
-  );
-  const members = planned.members;
-  out.blockers.push(...planned.blockers);
-  out.warnings.push(...planned.warnings);
+  const { out, batchId } = startPlan(file, options);
+  const members = planMembers(file.members, options, out, 'column');
 
   const rates = splitwiseRates(file, options, out);
   const rows = planSplitwiseRows({ file, options, rates, out }, members);

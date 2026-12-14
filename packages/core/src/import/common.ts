@@ -4,6 +4,7 @@ import {
   DeviceId,
   GroupId,
   MAX_MEMBER_NAME_LENGTH,
+  MAX_TITLE_LENGTH,
   MemberId,
   Sha256Hex,
   Timestamp,
@@ -12,9 +13,17 @@ import {
 } from '@balance/schema';
 import { compareMemberIds } from '../money/allocate';
 import { isCurrencyCode } from '../money/currency';
+import { convertMinor } from '../fx/convert';
 import { computeShares } from '../split/compute';
-import { issue, type BlockerCode, type ImportIssue, type WarningCode } from './issues';
-import type { ExistingMember, MemberMapping, PlannedMember, SplitwiseImportOptions } from './plan';
+import type { PlanIssues } from './events';
+import { issue, type BlockerCode, type ImportIssue } from './issues';
+import type {
+  CurrencyCheck,
+  ExistingMember,
+  MemberBalanceCheck,
+  PlannedMember,
+  SplitwiseImportOptions,
+} from './plan';
 import type { SplitwiseMember } from './splitwise';
 
 /** Helpers that more than one import source uses (F13). */
@@ -87,19 +96,12 @@ export function chooseSplit(
   };
 }
 
-/** Result of `planMembers`. */
-export interface PlannedMembers {
-  readonly members: PlannedMember[];
-  readonly blockers: ImportIssue<BlockerCode>[];
-  readonly warnings: ImportIssue<WarningCode>[];
-}
-
 /** Wording of the mapping issues: Splitwise maps member columns, other sources members. */
 type MemberNoun = 'column' | 'member';
 
 /** The state of a mapping walk: issues so far, and the names and members already taken. */
 interface MappingWalk {
-  readonly out: { blockers: ImportIssue<BlockerCode>[]; warnings: ImportIssue<WarningCode>[] };
+  readonly out: PlanIssues;
   readonly noun: MemberNoun;
   readonly existingById: ReadonlyMap<string, ExistingMember>;
   readonly usedExisting: Set<string>;
@@ -191,21 +193,17 @@ function existingMember(walk: MappingWalk, planned: SourcePart, memberId: string
 }
 
 /**
- * Applies the wizard mapping to the source members (04 Algorithms sections 10.9 and 11). Takes
- * one ID from `nextId` for each member mapped "new", in member order. `noun` names what is
- * mapped in the issue texts: Splitwise maps member columns.
+ * Applies the wizard mapping to the source members (04 Algorithms sections 10.9 and 11), adding
+ * its issues to `out`. Takes one ID from `options.nextId` for each member mapped "new", in member
+ * order. `noun` names what is mapped in the issue texts: Splitwise maps member columns.
  */
 export function planMembers(
   sourceMembers: readonly SplitwiseMember[],
-  mapping: readonly MemberMapping[],
-  existing: readonly ExistingMember[],
-  nextId: () => string,
+  options: SplitwiseImportOptions,
+  out: PlanIssues,
   noun: MemberNoun = 'member',
-): PlannedMembers {
-  const out = {
-    blockers: [] as ImportIssue<BlockerCode>[],
-    warnings: [] as ImportIssue<WarningCode>[],
-  };
+): PlannedMember[] {
+  const { mapping, existingMembers: existing } = options;
   const mappingOk = mapping.length === sourceMembers.length;
   if (!mappingOk) {
     out.blockers.push(
@@ -220,14 +218,180 @@ export function planMembers(
     takenNames: new Set(existing.map((m) => normalName(m.name))),
     takenSkeletons: new Set(existing.map((m) => nameSkeleton(m.name))),
   };
-  const members = sourceMembers.map((m): PlannedMember => {
+  return sourceMembers.map((m): PlannedMember => {
     const map = mappingOk ? mapping[m.index] : undefined;
     const planned = { index: m.index, column: m.column, sourceName: m.name };
     if (map === undefined || map.kind === 'skip') {
       return { ...planned, action: 'skip', memberId: null, name: null };
     }
-    if (map.kind === 'new') return newMember(walk, planned, map.name, nextId());
+    if (map.kind === 'new') return newMember(walk, planned, map.name, options.nextId());
     return existingMember(walk, planned, map.memberId);
   });
-  return { members, ...out };
+}
+
+/**
+ * The start of every plan: takes the batch ID, then adds the blockers for an invalid context and
+ * for each row the reader left out.
+ */
+export function startPlan(
+  file: { readonly rowErrors: readonly ImportIssue[] },
+  options: SplitwiseImportOptions,
+): { out: PlanIssues; batchId: string } {
+  const out: PlanIssues = { blockers: [], warnings: [] };
+  const batchId = options.nextId();
+  if (!validImportContext(options)) {
+    out.blockers.push(
+      issue('OPTIONS_INVALID', 'The group, author, device, time, or file hash is not valid'),
+    );
+  }
+  for (const e of file.rowErrors) {
+    out.blockers.push(
+      issue('ROW_ERROR', `A row could not be read: ${e.message}`, e.line, e.column),
+    );
+  }
+  return { out, batchId };
+}
+
+/** True when a foreign amount converts to less than one base minor unit (a settlement needs 1). */
+export function belowOneMinorUnit(
+  amount: number,
+  rate: string | undefined,
+  currency: string,
+  base: string,
+): boolean {
+  if (currency === base || rate === undefined) return false;
+  try {
+    return convertMinor(amount, rate, currency, base) < 1;
+  } catch {
+    return false;
+  }
+}
+
+/** Where a row title comes from, for the warnings when it is replaced or shortened. */
+interface TitleSource {
+  readonly raw: string;
+  /** What the file calls the field: `description` (Splitwise) or `purpose` (Settle Up). */
+  readonly field: string;
+  readonly fallback: string;
+  readonly line: number;
+  /** The column of the field; no replaced warning without one. */
+  readonly column: number | null;
+}
+
+/** The title of an expense row, with a warning when the source text was replaced or shortened. */
+export function rowTitle(source: TitleSource, out: PlanIssues): string {
+  const { field, line, column } = source;
+  const title = cleanLabel(source.raw, MAX_TITLE_LENGTH);
+  if (title === null && column !== null) {
+    out.warnings.push(
+      issue(
+        'TITLE_REPLACED',
+        `A ${field} could not be used as a title and was replaced`,
+        line,
+        column,
+      ),
+    );
+  } else if (title?.shortened === true) {
+    out.warnings.push(
+      issue('TITLE_SHORTENED', `A ${field} was shortened to the title length limit`, line, column),
+    );
+  }
+  return title?.text ?? source.fallback;
+}
+
+/** A skipped member must have no amounts in a planned row. */
+export function skippedMemberBlockers(
+  members: readonly PlannedMember[],
+  item: { readonly row: { readonly line: number }; readonly delta: readonly number[] } & {
+    readonly expense?: { readonly paid: readonly number[]; readonly owed: readonly number[] };
+  },
+  out: PlanIssues,
+  noun: MemberNoun = 'member',
+): void {
+  item.delta.forEach((d, i) => {
+    const touched =
+      d !== 0 || (item.expense?.paid[i] ?? 0) !== 0 || (item.expense?.owed[i] ?? 0) !== 0;
+    if (touched && members[i]?.action === 'skip') {
+      out.blockers.push(
+        issue(
+          'SKIPPED_MEMBER_HAS_AMOUNTS',
+          noun === 'column'
+            ? 'A skipped member column has amounts'
+            : 'A skipped member has amounts',
+          item.row.line,
+          members[i]?.column ?? null,
+        ),
+      );
+    }
+  });
+}
+
+/** What the balance table of one currency compares. */
+export interface CurrencySums {
+  readonly code: string;
+  readonly base: string;
+  readonly rate: string | null;
+  readonly rowCount: number;
+  /** Balance change of each member index that the file states. */
+  readonly columns: readonly bigint[] | undefined;
+  /** The same, from the planned items. */
+  readonly imported: readonly bigint[] | undefined;
+  /** The Splitwise "Total balance" row of the currency, if any. */
+  readonly total?: { readonly line: number; readonly balances: readonly number[] };
+}
+
+/**
+ * The balance table of one currency: for each member, the imported balance change must equal
+ * the file's sum, and that sum must equal the "Total balance" row when there is one.
+ */
+export function currencyCheck(
+  sourceMembers: readonly SplitwiseMember[],
+  members: readonly PlannedMember[],
+  sums: CurrencySums,
+  out: PlanIssues,
+): CurrencyCheck {
+  const { code, total } = sums;
+  const checks = sourceMembers.map((m): MemberBalanceCheck => {
+    const columnSum = Number(sums.columns?.[m.index] ?? 0n);
+    const value = Number(sums.imported?.[m.index] ?? 0n);
+    const totalRow = total === undefined ? null : (total.balances[m.index] as number);
+    if (total !== undefined && totalRow !== columnSum) {
+      out.blockers.push(
+        issue(
+          'TOTAL_MISMATCH',
+          `The ${code} rows of a member do not add up to the total balance row`,
+          total.line,
+          m.column,
+        ),
+      );
+    }
+    if (value !== columnSum) out.blockers.push(balanceMismatch(code, m.column));
+    return {
+      index: m.index,
+      name: m.name,
+      memberId: members[m.index]?.memberId ?? null,
+      totalRow,
+      columnSum,
+      imported: value,
+      matches: value === columnSum && (totalRow === null || totalRow === columnSum),
+    };
+  });
+  return {
+    currency: code,
+    isBase: code === sums.base,
+    rate: sums.rate,
+    rowCount: sums.rowCount,
+    totalRowPresent: total !== undefined,
+    members: checks,
+    matches: checks.every((c) => c.matches),
+  };
+}
+
+export function balanceMismatch(code: string, column: number | null): ImportIssue<BlockerCode> {
+  return issue(
+    'BALANCE_MISMATCH',
+    `The imported ${code} balance of a member differs from the file`,
+    null,
+    column,
+  );
 }
