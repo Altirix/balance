@@ -468,7 +468,13 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         />
 
         {/* Date on its own row, then the Paid by card (boards AddExpense, AddExpenseMore). */}
-        <DateField value={draft.date} error={errors.date} onChange={changeDate} today={today} />
+        <DateField
+          value={draft.date}
+          error={errors.date}
+          onChange={changeDate}
+          today={today}
+          state={state}
+        />
         <PayersCard
           value={{ payerId: draft.payerId, payers: draft.payers }}
           evaluation={payersEvaluation}

@@ -162,6 +162,16 @@ export const expenses = {
       errors: payerErrors,
     },
     date: 'Date',
+    /** The form's Date sheet (board AddExpenseDate). */
+    dateSheet: {
+      close: 'Close, keep the date',
+      quickLabel: 'Quick picks',
+      today: 'Today',
+      yesterday: 'Yesterday',
+      ago: (n: number) =>
+        n === 0 ? 'today' : n === 1 ? 'yesterday' : n > 0 ? `${n} days ago` : `in ${-n} days`,
+      use: (day: string) => `Use ${day}`,
+    },
     category: 'Category',
     split: 'Split',
     splitSummary: (method: string) => `Split: ${method}`,

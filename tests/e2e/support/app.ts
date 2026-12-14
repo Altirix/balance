@@ -505,3 +505,33 @@ export async function downloadFile(
   const path = await file.path();
   return { name: file.suggestedFilename(), text: await readFile(path, 'utf8') };
 }
+
+const SHEET_MONTH = new Intl.DateTimeFormat('en-GB', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const SHEET_DAY = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+/** Picks a past day (YYYY-MM-DD) on the expense form's Date sheet (board AddExpenseDate). */
+export async function pickFormDate(page: Page, day: string): Promise<void> {
+  await page.getByLabel('Date', { exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Date' });
+  const at = new Date(`${day}T00:00:00Z`);
+  const want = SHEET_MONTH.format(at);
+  const title = sheet.getByRole('heading', { level: 3 });
+  for (let i = 0; i < 36 && (await title.textContent()) !== want; i++) {
+    const shown = Date.parse(`1 ${await title.textContent()}`);
+    const nav = shown < Date.parse(`1 ${want}`) ? 'Next month' : 'Previous month';
+    await sheet.getByRole('button', { name: nav }).click();
+  }
+  const days = sheet.getByRole('table');
+  await days.getByRole('button', { name: SHEET_DAY.format(at).replace(',', '') }).click();
+  await sheet.getByRole('button', { name: /^Use / }).click();
+  await expect(sheet).toBeHidden();
+}

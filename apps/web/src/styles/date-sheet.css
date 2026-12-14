@@ -52,6 +52,7 @@
 
 .date-sheet__month-title {
   margin: 0;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 600;
 }
@@ -141,4 +142,16 @@
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: 11px;
+}
+
+/* Today on the form's sheet: a ring until it is picked (board AddExpenseDate). */
+.date-sheet__day--today[aria-pressed='false'] {
+  border-radius: 19px;
+  box-shadow: inset 0 0 0 1.5px var(--color-primary);
+}
+
+.date-sheet__day:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.5;
+  cursor: default;
 }

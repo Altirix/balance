@@ -1,3 +1,4 @@
+import { expenseDates } from '../../features/expenses/date-chips';
 import { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
@@ -197,7 +198,11 @@ function OpenSheet(props: {
   return (
     <Suspense fallback={null}>
       {sheet === 'date' ? (
-        <DateSheet {...rest} today={props.ctx.today} expenseDays={expenseDaysOf(props.state)} />
+        <DateSheet
+          {...rest}
+          today={props.ctx.today}
+          expenseDays={new Set(expenseDates(props.state))}
+        />
       ) : (
         <PickSheet {...rest} pick={sheet} />
       )}
@@ -235,14 +240,6 @@ function sheetOf(chip: QueryChip, parsed: ParsedQuery, ctx: QueryContext): Sheet
 }
 
 /** Days that have a live expense: the Date sheet puts a dot under them. */
-function expenseDaysOf(state: ProjectionState): Set<string> {
-  return new Set(
-    Object.values(state.expenses)
-      .filter((e) => !e.deleted)
-      .map((e) => e.data.expense_date),
-  );
-}
-
 /** Notes under the field about what the search read in its own way (gap 55). */
 function Hints({ id, hints }: { id: string; hints: readonly QueryHint[] }) {
   return (

@@ -11,6 +11,7 @@ import {
   openTab,
   parseLink,
   pickCategory,
+  pickFormDate,
   pickSubcategory,
   shownLink,
   type GroupLink,
@@ -156,7 +157,7 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   await page.getByLabel('Amount', { exact: true }).fill(e.amount);
   await page.getByLabel('Description').fill(e.title);
   await page.getByLabel('Paid by').selectOption({ label: e.paidBy });
-  await page.getByLabel('Date').fill(e.day);
+  await pickFormDate(page, e.day);
   await pickCategory(page, e.category);
   // The split card on the form (boards AddExpense, AddExpenseShares).
   for (const name of e.skip ?? []) {

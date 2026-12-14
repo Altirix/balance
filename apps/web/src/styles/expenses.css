@@ -1342,6 +1342,10 @@ html:has(.app-shell--sheet .form-actions) {
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
   min-height: var(--size-field);
   padding: 0 var(--space-4);
   border: 1px solid var(--color-border-strong);
@@ -1355,18 +1359,10 @@ html:has(.app-shell--sheet .form-actions) {
   border-color: var(--color-error);
 }
 
-.date-field:focus-within {
+.date-field:focus-visible {
   border-color: var(--color-primary);
+  outline: none;
   box-shadow: 0 0 0 3px var(--color-accent-tint);
-}
-
-.date-field__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
 }
 
 /* Delete on Edit expense: a framed round button with a red trash (board EditExpense). */

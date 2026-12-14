@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { daysAgo, lastUsedDay } from '../src/features/expenses/date-chips';
 import {
   dateOperatorOf,
   dateWord,
@@ -78,5 +79,15 @@ describe('the Date sheet model', () => {
     expect(rangeOutside(pick, 2026, 6)).toEqual({ startsBefore: '2026-05-28', endsAfter: null });
     expect(rangeOutside(pick, 2026, 5)).toEqual({ startsBefore: null, endsAfter: '2026-06-03' });
     expect(rangeOutside(pick, 2026, 7)).toEqual({ startsBefore: null, endsAfter: null });
+  });
+});
+
+describe('the form Date sheet quick picks', () => {
+  it('offers the newest expense date before yesterday', () => {
+    const dates = ['2026-06-10', '2026-06-09', '2026-06-04', '2026-06-06', '2026-06-20'];
+    expect(lastUsedDay(dates, TODAY)).toBe('2026-06-06');
+    expect(lastUsedDay(['2026-06-10'], TODAY)).toBeNull();
+    expect(daysAgo('2026-06-02', TODAY)).toBe(8);
+    expect(daysAgo('2026-06-11', TODAY)).toBe(-1);
   });
 });

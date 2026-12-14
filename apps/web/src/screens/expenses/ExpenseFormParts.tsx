@@ -1,4 +1,6 @@
-import { MAX_TITLE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
+import { lazy, Suspense, useState } from 'react';
+import type { ProjectionState } from '@balance/core';
+import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { Notice } from './fields';
@@ -11,18 +13,7 @@ import type { SplitFooter } from './split-card-model';
 
 const f = t.expenses.form;
 
-/** Opens the system date picker where the browser can (a tap anywhere on the field). */
-function openPicker(input: HTMLInputElement): void {
-  try {
-    input.showPicker();
-  } catch {
-    // Not allowed here (no user gesture, or an old browser): the field still takes typing.
-  }
-}
-
-/** First and last date the date field accepts (same range as the schema). */
-const MIN_DATE = `${MIN_YEAR}-01-01`;
-const MAX_DATE = `${MAX_YEAR}-12-31`;
+const FormDateSheet = lazy(() => import('./FormDateSheet'));
 
 interface TextFieldProps {
   value: string;
@@ -58,37 +49,51 @@ export function TitleField({ value, error, onChange }: TextFieldProps) {
 }
 
 /**
- * The date as "6 Dec" in mono (board AddExpense). The native date input lies over the text,
- * transparent, so the system picker, the keyboard and screen readers all work on the real field.
+ * The date as "6 Dec" in mono (board AddExpense). A tap opens the Date sheet (board
+ * AddExpenseDate) instead of the system picker, so later days are greyed and the last date used
+ * is one tap away.
  */
-export function DateField({ value, error, onChange, today }: TextFieldProps & { today: string }) {
+export function DateField({
+  value,
+  error,
+  onChange,
+  today,
+  state,
+}: TextFieldProps & { today: string; state: ProjectionState }) {
   const id = FIELD_IDS.date;
+  const [open, setOpen] = useState(false);
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
         {f.date}
       </label>
-      <div className="date-field" data-invalid={error ? true : undefined}>
-        <span className="date-field__text" aria-hidden="true">
-          {value === '' ? '' : formatShortDate(value, today)}
-        </span>
-        <input
-          id={id}
-          className="date-field__input"
-          type="date"
-          min={MIN_DATE}
-          max={MAX_DATE}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onClick={(e) => openPicker(e.currentTarget)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-        />
-      </div>
+      <button
+        id={id}
+        type="button"
+        className="date-field"
+        data-invalid={error ? true : undefined}
+        aria-haspopup="dialog"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onClick={() => setOpen(true)}
+      >
+        {value === '' ? '' : formatShortDate(value, today)}
+      </button>
       {error ? (
         <p id={`${id}-error`} className="field__error">
           {error}
         </p>
+      ) : null}
+      {open ? (
+        <Suspense fallback={null}>
+          <FormDateSheet
+            value={value}
+            today={today}
+            state={state}
+            onUse={onChange}
+            onClose={() => setOpen(false)}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

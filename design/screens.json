@@ -220,7 +220,7 @@
           "name": "Add a payer"
         },
         {
-          "role": "textbox",
+          "role": "button",
           "name": "Date"
         },
         {
@@ -326,6 +326,33 @@
         },
         {
           "text": "/^£38\\.00 of £38\\.00$/"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-date",
+      "route": "/group/add",
+      "state": "the form's Date sheet open",
+      "boards": {
+        "light": "AddExpenseDate",
+        "dark": "AddExpenseDateDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "role": "group",
+          "name": "Quick picks"
+        },
+        {
+          "role": "button",
+          "name": "Yesterday"
+        },
+        {
+          "role": "button",
+          "name": "/^Use /"
         }
       ]
     },

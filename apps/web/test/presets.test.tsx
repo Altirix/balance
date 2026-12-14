@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
+import { pickFormDate } from './date-sheet-support';
 import { resetAll } from './helpers';
 
 afterEach(resetAll);
@@ -63,8 +64,7 @@ async function chloeLeaves(g: Awaited<ReturnType<typeof seedFlat>>) {
   await changeMemberPeriods(g.who, chloe, [{ join_date: '2025-09-01', leave_date: '2025-11-15' }]);
 }
 
-const setDate = (value: string) =>
-  fireEvent.change(screen.getByLabelText(e.form.date), { target: { value } });
+const setDate = pickFormDate;
 
 describe('preset screens', () => {
   it('shows the empty state with a link to the expense form', async () => {
@@ -182,7 +182,7 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '48.00');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Rent');
-    setDate('2025-11-20');
+    await setDate('2025-11-20');
     await choosePreset('Rent 50/30/20');
 
     const notes = screen.getByRole('status', { name: p.picker.warningsLabel });
@@ -195,12 +195,12 @@ describe('preset in the expense form', () => {
     expect(shares).not.toHaveTextContent('Chloe');
 
     // The date moves back to a day when Chloe was active: the preset applies without notes.
-    setDate('2025-11-10');
+    await setDate('2025-11-10');
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: p.picker.warningsLabel })).toBeNull(),
     );
     expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£9.60');
-    setDate('2025-11-20');
+    await setDate('2025-11-20');
 
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
@@ -229,7 +229,7 @@ describe('preset in the expense form', () => {
     await chloeLeaves(g);
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '10.00');
-    setDate('2025-11-20');
+    await setDate('2025-11-20');
     await choosePreset('Chloe only');
     expect(screen.getByRole('status', { name: p.picker.warningsLabel })).toHaveTextContent(
       p.picker.fallbackEqual,
@@ -257,7 +257,7 @@ describe('preset in the expense form', () => {
     await userEvent.type(chloe, '30');
 
     expect(screen.getByText(p.picker.editedNote('Rent 50/30/20'))).toBeVisible();
-    setDate('2025-10-01');
+    await setDate('2025-10-01');
     expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£40.00');
   });
 
@@ -267,7 +267,7 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '9.00');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Late bill');
-    setDate('2025-11-20');
+    await setDate('2025-11-20');
     // The default split leaves Chloe out, so there is no warning yet.
     expect(screen.queryByText(/not active on 20 Nov/)).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText(e.form.paidBy), 'Chloe');

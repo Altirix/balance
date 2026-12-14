@@ -67,7 +67,9 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await expect(a.page.getByText('The preset Flat 50/30/20 was saved.')).toBeVisible();
 
   // New expense dated tomorrow: Chloe is not a default participant. The preset drops her, and
-  // Ana and Ben keep their shares, 50 to 30 (D50).
+  // Ana and Ben keep their shares, 50 to 30 (D50). The form's Date sheet greys later days, so
+  // the phone's clock moves to tomorrow and the form opens on that day.
+  await a.page.clock.setFixedTime(new Date(`${tomorrow}T12:00:00`));
   await openTab(a.page, 'Expenses');
   await a.page
     .getByRole('link', { name: /^Add expense$/ })
@@ -75,7 +77,6 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
     .click();
   await a.page.getByLabel('Amount', { exact: true }).fill('40.00');
   await a.page.getByLabel('Description').fill('Cleaning');
-  await a.page.getByLabel('Date', { exact: true }).fill(tomorrow);
   const split = a.page.getByRole('list', { name: 'People in the split' });
   await expect(split).toContainText('Ben');
   await expect(split).not.toContainText('Chloe');

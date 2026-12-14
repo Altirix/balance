@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../../components/icons';
+import { CloseIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import {
   DATE_MODES,
@@ -8,7 +8,6 @@ import {
   datePickedOf,
   isHalf,
   isInside,
-  monthWeeks,
   pickOfPreset,
   presetsOf,
   rangeOutside,
@@ -21,6 +20,7 @@ import { withoutPicked } from '../../features/expenses/query/pick';
 import { t } from '../../i18n';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';
+import { longDay, MonthCalendar, movedMonth } from './MonthCalendar';
 
 interface DateSheetProps {
   query: string;
@@ -33,26 +33,16 @@ interface DateSheetProps {
   onClose: () => void;
 }
 
-const LONG = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const at = (day: string) => new Date(`${day}T00:00:00Z`);
-const long = (day: string) => LONG.format(at(day)).replace(',', '');
-
 /** "Wed 3 Jun – Sun 7 Jun", "After Wed 3 Jun": what a pick reads as. */
 function readbackOf(pick: DatePick): string | null {
   const d = t.search.dateSheet;
   if (pick.from === null) return null;
-  const from = long(pick.from);
+  const from = longDay(pick.from);
   if (pick.mode === 'after') return d.after(from);
   if (pick.mode === 'before') return d.before(from);
   if (pick.mode === 'day' || pick.to === pick.from) return from;
   if (pick.to === null) return d.pickEnd(from);
-  return d.range(from, long(pick.to));
+  return d.range(from, longDay(pick.to));
 }
 
 /**
@@ -76,10 +66,7 @@ export default function DateSheet(props: DateSheetProps) {
   const next = [rest, operator].filter((x) => x !== '').join(' ');
   const total = props.countOf(next);
   const [y, m] = month.split('-').map(Number) as [number, number];
-  const move = (by: number) => {
-    const shifted = new Date(Date.UTC(y, m - 1 + by, 1)).toISOString();
-    setMonth(shifted.slice(0, 7));
-  };
+  const outside = rangeOutside(pick, y, m);
 
   return createPortal(
     <div
@@ -139,13 +126,14 @@ export default function DateSheet(props: DateSheetProps) {
             </button>
           ))}
         </div>
-        <Calendar
-          year={y}
-          month={m}
-          pick={pick}
+        <MonthCalendar
+          month={month}
           expenseDays={props.expenseDays}
-          onMove={move}
+          isEnd={(day) => day === pick.from || (pick.mode === 'range' && day === pick.to)}
+          inside={(day) => isInside(pick, day)}
+          onMove={(by) => setMonth(movedMonth(month, by))}
           onTap={(day) => setPick(tapDay(pick, day))}
+          note={<OutsideNote {...outside} />}
         />
         <Readback pick={pick} operator={operator} total={total} />
         <div className="filter-sheet__actions">
@@ -195,88 +183,14 @@ function Readback(props: { pick: DatePick; operator: string; total: number }) {
   );
 }
 
-/** The month: ‹ June 2026 ›, the weekdays, and the days as buttons. */
-function Calendar(props: {
-  year: number;
-  month: number;
-  pick: DatePick;
-  expenseDays: ReadonlySet<string>;
-  onMove: (by: number) => void;
-  onTap: (day: string) => void;
-}) {
+/** Where a range starts or ends past the month shown (board ExpensesDatePickerMonths). */
+function OutsideNote(props: { startsBefore: string | null; endsAfter: string | null }) {
   const d = t.search.dateSheet;
-  const uid = useId();
-  const { pick } = props;
-  const inside = (day: string) => isInside(pick, day);
-  const outside = rangeOutside(pick, props.year, props.month);
-  const isEnd = (day: string) => day === pick.from || (pick.mode === 'range' && day === pick.to);
-  const title = MONTH.format(new Date(Date.UTC(props.year, props.month - 1, 1)));
+  if (props.startsBefore === null && props.endsAfter === null) return null;
   return (
-    <div className="date-sheet__calendar">
-      <div className="date-sheet__month">
-        <button
-          type="button"
-          className="date-sheet__nav"
-          aria-label={d.previous}
-          onClick={() => props.onMove(-1)}
-        >
-          <ChevronLeftIcon className="icon" />
-        </button>
-        <h3 id={`${uid}-month`} className="date-sheet__month-title">
-          {title}
-        </h3>
-        <button
-          type="button"
-          className="date-sheet__nav"
-          aria-label={d.next}
-          onClick={() => props.onMove(1)}
-        >
-          <ChevronRightIcon className="icon" />
-        </button>
-      </div>
-      <table className="date-sheet__grid" aria-labelledby={`${uid}-month`}>
-        <thead>
-          <tr>
-            {d.weekdays.map((w) => (
-              <th key={w} scope="col">
-                {w}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {monthWeeks(props.year, props.month).map((week, i) => (
-            <tr key={i}>
-              {week.map((day, j) => (
-                <td key={day ?? `pad-${j}`}>
-                  {day === null ? null : (
-                    <button
-                      type="button"
-                      className={`date-sheet__day${inside(day) ? ' date-sheet__day--in' : ''}`}
-                      aria-pressed={isEnd(day)}
-                      aria-label={`${LONG.format(at(day))}${
-                        props.expenseDays.has(day) ? `, ${d.hasExpenses}` : ''
-                      }`}
-                      onClick={() => props.onTap(day)}
-                    >
-                      {Number(day.slice(8))}
-                      {props.expenseDays.has(day) ? (
-                        <span className="date-sheet__dot" aria-hidden="true" />
-                      ) : null}
-                    </button>
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {outside.startsBefore === null && outside.endsAfter === null ? null : (
-        <p className="date-sheet__outside">
-          <span>{outside.startsBefore === null ? '' : d.startsOn(long(outside.startsBefore))}</span>
-          <span>{outside.endsAfter === null ? '' : d.endsOn(long(outside.endsAfter))}</span>
-        </p>
-      )}
-    </div>
+    <p className="date-sheet__outside">
+      <span>{props.startsBefore === null ? '' : d.startsOn(longDay(props.startsBefore))}</span>
+      <span>{props.endsAfter === null ? '' : d.endsOn(longDay(props.endsAfter))}</span>
+    </p>
   );
 }

@@ -126,6 +126,13 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Ana: amount paid').fill('25.58');
     await pill.click();
   },
+  'add-expense-date': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await page.getByLabel('Date', { exact: true }).click();
+  },
   'add-expense-payers': async (page) => {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Add expense' }).first().click();

@@ -1,4 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { isPickableDay } from '../src/features/expenses/date-chips';
+import { longDay } from '../src/screens/expenses/MonthCalendar';
+import { pickFormDate } from './date-sheet-support';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import {
@@ -205,12 +208,19 @@ describe('add expense form', () => {
     expect(event.payload.shares.map((s) => s.amount)).toEqual([-300, -300, -300, -300]);
   });
 
-  it('the date field limits the year to the schema range', async () => {
+  it('the Date sheet greys later days and days before the schema range', async () => {
+    expect(isPickableDay('1999-12-31', '2026-06-10')).toBe(false);
+    expect(isPickableDay('2000-01-01', '2026-06-10')).toBe(true);
+    expect(isPickableDay('2026-06-11', '2026-06-10')).toBe(false);
     await seedWithDan();
     renderAt('/group/add');
-    const date = await screen.findByLabelText(e.form.date);
-    expect(date).toHaveAttribute('min', '2000-01-01');
-    expect(date).toHaveAttribute('max', '2100-12-31');
+    fireEvent.click(await screen.findByLabelText(e.form.date));
+    const sheet = await screen.findByRole('dialog', { name: e.form.date });
+    const today = new Date().toISOString().slice(0, 10);
+    expect(within(sheet).getByRole('button', { name: longDay(today) })).toBeEnabled();
+    expect(within(sheet).getByRole('button', { name: /^Use / })).toHaveTextContent(
+      `Use ${longDay(today)}`,
+    );
   });
 
   it('default participants follow the date: Dan joins on 15 Oct 2025', async () => {
@@ -220,14 +230,14 @@ describe('add expense form', () => {
     const card = () => screen.getByRole('list', { name: en.sheets.split.rows });
     expect(within(card()).getAllByRole('listitem')).toHaveLength(4);
 
-    fireEvent.change(screen.getByLabelText(e.form.date), { target: { value: '2025-10-01' } });
+    await pickFormDate('2025-10-01');
     expect(within(card()).getAllByRole('listitem').map(rowText)).toEqual([
       'Ana£10.00',
       'Ben£10.00',
       'Chloe£10.00',
     ]);
 
-    fireEvent.change(screen.getByLabelText(e.form.date), { target: { value: '2025-10-15' } });
+    await pickFormDate('2025-10-15');
     expect(within(card()).getAllByRole('listitem')).toHaveLength(4);
   });
 });
@@ -347,7 +357,7 @@ describe('split card', () => {
     await seedWithDan();
     await openEditor('40');
     await userEvent.click(screen.getByRole('button', { name: c.remove('Ana') }));
-    fireEvent.change(screen.getByLabelText(e.form.date), { target: { value: '2025-10-01' } });
+    await pickFormDate('2025-10-01');
     expect(screen.getByText(c.notInGroup)).toBeVisible();
     expect(screen.getByText(c.notInNotice('Dan'))).toBeVisible();
   });
