@@ -60,52 +60,37 @@ export function createWorker(options: WorkerOptions): Worker {
   let timer: NodeJS.Timeout | null = null;
   let running: Promise<TickReport | null> | null = null;
 
-  const runRates = async (at: Date): Promise<void> => {
-    if (options.rates === undefined || stopping) return;
-    try {
-      await options.rates.run(at);
-    } catch (err) {
-      log('error', `rate job failed: ${safeErrorLabel(err)}`);
+  // Jobs beside the bills, with the log text of a failure. Demo and resets log their own.
+  const sideJobs: [job: { run(at: Date): Promise<unknown> } | undefined, failure: string | null][] =
+    [
+      [options.rates, 'rate job failed'],
+      [options.attachments, 'attachment clean up failed'],
+      [options.retention, 'retention failed'],
+      [options.demo, null],
+      [options.resets, null],
+    ];
+  const runSideJob = async (
+    job: { run(at: Date): Promise<unknown> } | undefined,
+    failure: string | null,
+    at: Date,
+  ): Promise<void> => {
+    if (job === undefined || stopping) return;
+    if (failure === null) {
+      await job.run(at);
+      return;
     }
-  };
-
-  const runAttachments = async (at: Date): Promise<void> => {
-    if (options.attachments === undefined || stopping) return;
     try {
-      await options.attachments.run(at);
+      await job.run(at);
     } catch (err) {
-      log('error', `attachment clean up failed: ${safeErrorLabel(err)}`);
+      log('error', `${failure}: ${safeErrorLabel(err)}`);
     }
-  };
-
-  const runRetention = async (at: Date): Promise<void> => {
-    if (options.retention === undefined || stopping) return;
-    try {
-      await options.retention.run(at);
-    } catch (err) {
-      log('error', `retention failed: ${safeErrorLabel(err)}`);
-    }
-  };
-
-  const runDemo = async (at: Date): Promise<void> => {
-    if (options.demo === undefined || stopping) return;
-    await options.demo.run(at);
-  };
-
-  const runResets = async (at: Date): Promise<void> => {
-    if (options.resets === undefined || stopping) return;
-    await options.resets.run(at);
   };
 
   const once = async (): Promise<TickReport | null> => {
     const at = options.now();
     // Started first and awaited last: a slow or failing provider or object store cannot hold up
     // the bills.
-    const ratesRun = runRates(at);
-    const attachmentsRun = runAttachments(at);
-    const retentionRun = runRetention(at);
-    const demoRun = runDemo(at);
-    const resetsRun = runResets(at);
+    const sideRuns = sideJobs.map(([job, failure]) => runSideJob(job, failure, at));
     try {
       const report = await runTick({ ...options, shouldStop: () => stopping }, at);
       log(
@@ -119,7 +104,7 @@ export function createWorker(options: WorkerOptions): Worker {
       log('error', `tick failed: ${safeErrorLabel(err)}`);
       return null;
     } finally {
-      await Promise.all([ratesRun, attachmentsRun, retentionRun, demoRun, resetsRun]);
+      await Promise.all(sideRuns);
     }
   };
 
