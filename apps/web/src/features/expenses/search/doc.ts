@@ -43,4 +43,3 @@ export function searchDocOf(state: ProjectionState, row: ExpenseRow): SearchDoc 
   words.push(...names);
   return { text: foldText(words.join('\n')), date: row.date, totals };
 }
-

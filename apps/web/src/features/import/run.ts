@@ -15,7 +15,7 @@ import {
 } from '../export/run-import';
 import { countedPlanBytes } from './batch-bytes';
 import { checkImportCapacity, type ImportCapacity } from './capacity';
-import { clearJob, loadJob, saveJob, type ImportJob } from './job';
+import { clearJob, saveJob, type ImportJob } from './job';
 
 /** Reason code of a run that was stopped before it began, because the group has no room. */
 export const NO_ROOM_CODE = 'IMPORT_NO_ROOM';

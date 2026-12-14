@@ -1,10 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  PENDING_TOKEN_KEY,
-  consumeLinkToken,
-  parseTokenFromHash,
-} from '../src/app/link-token';
+import { PENDING_TOKEN_KEY, consumeLinkToken, parseTokenFromHash } from '../src/app/link-token';
 import { BalanceDb } from '../src/db/schema';
 
 const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
