@@ -234,7 +234,7 @@
         },
         {
           "role": "button",
-          "name": "Add a person"
+          "name": "/^Preset:/"
         },
         {
           "role": "tab",
@@ -243,6 +243,48 @@
         {
           "role": "list",
           "name": "People in the split"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-shares",
+      "route": "/group/add",
+      "state": "an amount typed, the Shares tab",
+      "boards": {
+        "light": "AddExpenseShares",
+        "dark": "AddExpenseSharesDark"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Shares"
+        },
+        {
+          "role": "button",
+          "name": "/^One share more for/"
+        },
+        {
+          "role": "tab",
+          "name": "Items",
+          "drift": "The Items tab on a new expense (board AddExpenseItemsNew) is not built yet."
+        }
+      ]
+    },
+    {
+      "id": "add-expense-add-member",
+      "route": "/group/add",
+      "state": "one person taken out, Add a member open",
+      "boards": {
+        "light": "AddExpenseAddPerson"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Add a member"
+        },
+        {
+          "role": "button",
+          "name": "/^Add .* to the split$/"
         }
       ]
     },

@@ -15,7 +15,7 @@ import {
 import { PaidByField } from '../src/screens/expenses/PaidByField';
 import { filterMembers } from '../src/screens/expenses/MemberTools';
 import { SplitEditor } from '../src/screens/expenses/SplitEditor';
-import { PresetPicker } from '../src/screens/presets/PresetPicker';
+import { PresetMenu } from '../src/screens/presets/PresetMenu';
 import { naturalCompare, sortPresets } from '../src/screens/presets/sort';
 
 const e = en.expenses;
@@ -192,30 +192,25 @@ describe('preset picker', () => {
     ]);
   });
 
-  it('is one row until opened, then lists the presets in natural order', async () => {
+  it('lists the presets in natural order in the menu', async () => {
     const presets = Array.from({ length: 10 }, (_, i) => preset(`Preset ${i + 1}`));
     const onChoose = vi.fn();
     render(
-      <PresetPicker
+      <PresetMenu
         presets={presets}
         chosenId={null}
-        edited={false}
-        application={null}
-        dateLabel="5 Dec"
-        memberName={() => ''}
         onChoose={onChoose}
+        onSave={null}
+        canSave={false}
       />,
     );
     const p = en.presets.picker;
-    expect(screen.queryByRole('group', { name: p.group })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: p.trigger(p.none) }));
     const names = within(screen.getByRole('group', { name: p.group }))
       .getAllByRole('button')
       .map((b) => b.textContent);
-    expect(names).toEqual([p.none, ...Array.from({ length: 10 }, (_, i) => `Preset ${i + 1}`)]);
+    expect(names).toEqual(Array.from({ length: 10 }, (_, i) => `Preset ${i + 1}`));
     await userEvent.click(screen.getByRole('button', { name: 'Preset 10' }));
     expect(onChoose).toHaveBeenCalledWith(presets[9]?.id);
-    expect(screen.queryByRole('group', { name: p.group })).toBeNull();
   });
 });
 

@@ -110,7 +110,12 @@ export function MoneyField(props: MoneyFieldProps) {
         ) : null}
       </div>
       {props.hint ? (
-        <HintText id={hintId} visible={props.hintWhen !== 'focus' || focus.focused}>
+        // The big amount (board AddExpense) keeps its hint for screen readers only: shown on focus
+        // it would move the form when the field is left, under the finger that is tapping.
+        <HintText
+          id={hintId}
+          visible={props.hero !== true && (props.hintWhen !== 'focus' || focus.focused)}
+        >
           {props.hint}
         </HintText>
       ) : null}

@@ -56,10 +56,15 @@ describe('add expense form', () => {
     renderAt('/group/add');
     const amount = await amountField();
     await userEvent.type(screen.getByLabelText(e.form.description), 'Dinner');
-    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+    // No amount yet: Save waits, and the line above it says why (board AddExpenseNoAmount).
+    const save = screen.getByRole('button', { name: e.form.save });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription(en.sheets.expense.waysNoAmount(4));
+    await userEvent.type(amount, '0');
+    await userEvent.click(save);
 
     expect(amount).toHaveAttribute('aria-invalid', 'true');
-    const message = screen.getByText(e.form.errors.amountEmpty);
+    const message = screen.getByText(e.form.errors.amountInvalid);
     expect(amount.getAttribute('aria-describedby')).toContain(message.id);
     expect(screen.getByLabelText(e.form.description)).toHaveValue('Dinner');
     expect(screen.getByRole('alert')).toHaveTextContent(e.form.fixErrors);
@@ -123,14 +128,13 @@ describe('add expense form', () => {
     // The example is a placeholder, not the label.
     expect(description).toHaveAttribute('placeholder', e.form.descriptionHint);
     expect(screen.queryByText(e.form.descriptionHint)).toBeNull();
-    // The amount hint stays linked, and shows only while the field has focus.
+    // The hero amount hint stays linked but is never drawn: the board has none, and showing it on
+    // focus shifted the split card under the pointer.
     const hintId = amount.getAttribute('aria-describedby') ?? '';
     const hint = document.getElementById(hintId) as HTMLElement;
     expect(hint).toHaveTextContent(e.form.amountHint);
     expect(hint).toHaveClass('sr-only');
     await userEvent.click(amount);
-    expect(hint).toHaveClass('field__hint');
-    await userEvent.click(description);
     expect(hint).toHaveClass('sr-only');
     // Scan receipt is a link whose description is the hint.
     expect(screen.getByRole('link', { name: en.scan.entry.button })).toHaveAccessibleDescription(
@@ -311,6 +315,41 @@ describe('split card', () => {
     await userEvent.click(screen.getByRole('button', { name: c.remove('Ben') }));
     expect(within(rows).getAllByRole('listitem')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: c.remove('Chloe') })).toBeNull();
+  });
+
+  it('adds people back with the Add a member chips', async () => {
+    await seedWithDan();
+    const rows = await openEditor('40');
+    expect(screen.queryByRole('group', { name: c.addMember })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
+    await userEvent.click(screen.getByRole('button', { name: c.remove('Chloe') }));
+    await userEvent.click(screen.getByRole('button', { name: c.addMember }));
+    const chips = within(screen.getByRole('group', { name: c.addMember }));
+    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      c.everyone,
+      c.addOne('Chloe'),
+      c.addOne('Dan'),
+    ]);
+    await userEvent.click(chips.getByRole('button', { name: c.addOneLabel('Dan') }));
+    expect(within(rows).getAllByRole('listitem').map(rowText)).toEqual([
+      'Ana£13.34',
+      'Ben£13.33',
+      'Dan£13.33',
+    ]);
+    // One left to add: no "+ Everyone".
+    expect(screen.queryByRole('button', { name: c.everyoneLabel })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: c.addOneLabel('Chloe') }));
+    expect(within(rows).getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.queryByRole('group', { name: c.addMember })).toBeNull();
+  });
+
+  it('marks a person in the split who is not in the group on the date', async () => {
+    await seedWithDan();
+    await openEditor('40');
+    await userEvent.click(screen.getByRole('button', { name: c.remove('Ana') }));
+    fireEvent.change(screen.getByLabelText(e.form.date), { target: { value: '2025-10-01' } });
+    expect(screen.getByText(c.notInGroup)).toBeVisible();
+    expect(screen.getByText(c.notInNotice('Dan'))).toBeVisible();
   });
 
   it('says "or" when equal shares differ by the rounding', async () => {

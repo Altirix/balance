@@ -29,7 +29,6 @@ import {
   evaluateExpense,
   newExpenseDraft,
   type ExpenseDraft,
-  type ExpenseEvaluation,
 } from '../../features/expenses/expense-draft';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
@@ -52,11 +51,10 @@ import {
   payerOptionsOf,
   presetNameMessage,
   savedManualRate,
-  splitNote,
 } from './expense-form-model';
-import { DateField, SaveFooter, SplitCard, TitleField } from './ExpenseFormParts';
+import { DateField, SaveFooter, TitleField } from './ExpenseFormParts';
 import { PaidByField } from './PaidByField';
-import { SplitPanel } from './SplitPanel';
+import { SplitSection } from './SplitSection';
 import { splitFooter } from './split-card-model';
 
 // The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
@@ -77,7 +75,6 @@ import {
   type PresetApplication,
 } from '../../features/presets';
 import { joinNames } from '../../features/roster';
-import { PresetPicker } from '../presets/PresetPicker';
 import { releaseDrafts } from '../../features/attachments/local';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
@@ -226,10 +223,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   );
 
   // Members named by the expense who are not active on its date: allowed, with a soft warning.
-  const sharesNow = evaluation.split.shares;
   const inactiveNames = useMemo(
-    () => inactiveNamesOf(state, draft, sharesNow),
-    [state, draft, sharesNow],
+    // Payers only: the split card marks the people in the split itself (board AddExpenseExact).
+    () => inactiveNamesOf(state, draft, []),
+    [state, draft],
   );
 
   const savePreset = async (name: string, split: PresetSplit): Promise<string | null> => {
@@ -408,7 +405,13 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   // The line above Save. Exact amounts that do not add up say so there and in the card, not again
   // as an error under the card (board AddExpenseExact).
-  const footer = splitFooter(draft.split, evaluation.split, evaluation.total, currency);
+  const footer = splitFooter(
+    draft.split,
+    evaluation.split,
+    evaluation.total,
+    currency,
+    draft.amount.trim() === '',
+  );
   return (
     <section aria-labelledby="screen-title">
       <PageHeader
@@ -513,27 +516,20 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           onCreate={setCreating}
         />
 
-        {presets.length > 0 ? (
-          <PresetPicker
-            presets={presets}
-            chosenId={livePreset?.id ?? null}
-            edited={draft.presetEdited}
-            application={application}
-            dateLabel={formatShortDate(draft.date, today)}
-            memberName={(id) => memberName(state, id)}
-            onChoose={choosePreset}
-          />
-        ) : null}
-
         <SplitSection
           draft={draft}
           evaluation={evaluation}
           state={state}
+          meId={ctx.memberId}
           currency={currency}
-          note={splitNote(draft, livePreset, today)}
-          presetFills={livePreset !== undefined && !draft.presetEdited}
+          today={today}
+          presets={presets}
+          livePreset={livePreset}
+          application={application}
           error={footer.blocked ? null : errors.split}
           onChange={changeSplit}
+          onChoosePreset={choosePreset}
+          onSavePreset={savePreset}
           onOpenEditor={() => setView('split')}
         />
 
@@ -616,50 +612,5 @@ function ScanEntry({
         {t.scan.entry.hint}
       </span>
     </>
-  );
-}
-
-interface SplitSectionProps {
-  draft: ExpenseDraft;
-  evaluation: ExpenseEvaluation;
-  state: ExpenseScreenContext['state'];
-  currency: string;
-  note: string;
-  /** A preset fills the split: its note shows in the card. */
-  presetFills: boolean;
-  error: string | null;
-  onChange: (split: SplitDraft) => void;
-  onOpenEditor: () => void;
-}
-
-/** The split card on the form; an item split (a receipt) keeps its summary and Edit. */
-function SplitSection(props: SplitSectionProps) {
-  const { draft, evaluation, state, currency } = props;
-  if (draft.split.method === 'item') {
-    return (
-      <SplitCard
-        state={state}
-        method={draft.split.method}
-        shares={evaluation.split.shares}
-        needsAmount={false}
-        currency={currency}
-        note={props.note}
-        error={props.error}
-        onEdit={props.onOpenEditor}
-      />
-    );
-  }
-  return (
-    <SplitPanel
-      split={draft.split}
-      evaluation={evaluation.split}
-      total={evaluation.total}
-      currency={currency}
-      members={membersForSplit(state, draft.date, draft.split.included)}
-      note={props.presetFills ? props.note : null}
-      error={props.error}
-      onChange={props.onChange}
-      onAdd={props.onOpenEditor}
-    />
   );
 }

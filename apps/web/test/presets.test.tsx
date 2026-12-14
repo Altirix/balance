@@ -274,20 +274,20 @@ describe('preset in the expense form', () => {
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
   });
 
-  it('saves a Shares split as a preset from the split editor, and only Shares', async () => {
+  it('saves a Shares split as a preset from the Preset menu, and only Shares', async () => {
     await seedFlat();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
-    // Until the Preset menu (board AddExpenseMore) is approved, the full split editor behind
-    // "Add a person" saves presets.
-    await userEvent.click(screen.getByRole('button', { name: en.sheets.split.add }));
-    // The editor loads on first use.
-    await screen.findByRole('tab', { name: e.methods.weight, selected: false });
-    expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
-
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
+    const pill = () => screen.getByRole('button', { name: /^Preset:/ });
+    const saveSplit = en.sheets.split.saveSplit;
+    // Board AddExpenseMore: "Preset ▾" opens the menu in the card; Equal cannot be saved.
+    await userEvent.click(pill());
+    expect(screen.queryByRole('button', { name: saveSplit })).toBeNull();
+    await userEvent.click(pill());
     await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
-    expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
+    await userEvent.click(pill());
+    expect(screen.queryByRole('button', { name: saveSplit })).toBeNull();
+    await userEvent.click(pill());
     await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
 
     for (const [name, value] of [
@@ -299,7 +299,8 @@ describe('preset in the expense form', () => {
       await userEvent.clear(field);
       await userEvent.type(field, value);
     }
-    await userEvent.click(screen.getByRole('button', { name: p.saveAs.button }));
+    await userEvent.click(pill());
+    await userEvent.click(screen.getByRole('button', { name: saveSplit }));
     await userEvent.type(screen.getByLabelText(p.saveAs.nameLabel), 'Flat split');
     await userEvent.click(screen.getByRole('button', { name: p.saveAs.save }));
 
@@ -309,9 +310,7 @@ describe('preset in the expense form', () => {
       type: 'preset.created',
       payload: { name: 'Flat split', split: { method: 'weight' } },
     });
-    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
-    await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
-    expect(screen.getByRole('button', { name: 'Flat split' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Flat split' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );

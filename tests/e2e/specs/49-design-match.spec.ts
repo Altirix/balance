@@ -60,6 +60,26 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Add expense' }).first().click();
   },
+  'add-expense-shares': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByRole('tab', { name: 'Shares' }).click();
+    await page
+      .getByRole('button', { name: /^One share more for/ })
+      .first()
+      .click();
+  },
+  'add-expense-add-member': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page
+      .getByRole('button', { name: /^Remove .* from the split$/ })
+      .last()
+      .click();
+    await page.getByRole('button', { name: 'Add a member' }).click();
+  },
   'add-expense-category': async (page) => {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Add expense' }).first().click();

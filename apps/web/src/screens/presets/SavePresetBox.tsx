@@ -6,12 +6,14 @@ interface SavePresetBoxProps {
   canSave: boolean;
   /** Save the split under a name. Returns an error message, or null when it was saved. */
   onSave: (name: string) => Promise<string | null>;
+  /** Opens on the name field ("Save this split…" in the preset menu). */
+  startOpen?: boolean;
 }
 
 /** "Save as preset" in the split editor (wireframe wf-split-editor, element 6). */
-export function SavePresetBox({ canSave, onSave }: SavePresetBoxProps) {
+export function SavePresetBox({ canSave, onSave, startOpen = false }: SavePresetBoxProps) {
   const s = t.presets.saveAs;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

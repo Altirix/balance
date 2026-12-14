@@ -1,4 +1,5 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { SplitMethod } from '@balance/schema';
 import { CloseIcon, PlusIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
@@ -15,6 +16,7 @@ import {
 import { t } from '../../i18n';
 import { FIELD_IDS } from './expense-form-model';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
+import { Notice } from './fields';
 import '../../styles/split-card.css';
 
 interface SplitPanelProps {
@@ -25,34 +27,157 @@ interface SplitPanelProps {
   currency: string;
   /** Members who can be in the split, in order. */
   members: readonly MemberOption[];
-  /** The preset that fills the split, said under the head; null for none. */
-  note: string | null;
+  /** Members not in the split, most often split with first. */
+  addable: readonly MemberOption[];
+  /** How often each member shares an expense with you; avatar tones. */
+  counts: ReadonlyMap<string, number>;
+  tones: ReadonlyMap<string, number>;
+  /**
+   * People in the split who are not in the group on the date: the day they left ("5 Jun"), or
+   * null when they were not in it for another reason.
+   */
+  absent: ReadonlyMap<string, string | null>;
+  /** "Preset: Rent. Change": the name of the Preset pill. */
+  presetLabel: string;
+  /** The preset menu (`PresetMenu`), shown in place of the rows while open. */
+  presetMenu: (close: () => void) => ReactNode;
+  /** Notes of the chosen preset (`PresetNotes`). */
+  presetNotes: ReactNode;
   error: string | null;
   onChange: (split: SplitDraft) => void;
-  /** "+ Add a person". */
-  onAdd: () => void;
 }
 
 /**
- * The split card of Add expense (boards AddExpense, AddExpenseShares, AddExpenseExact): "Split ·
- * N people", the Equal / Shares / Exact switch, one row per person in the split with × to take
- * them out, and "Add a person". Equal rows are read-only; Shares rows have a stepper and their
- * percent; Exact rows an amount, with the total line saying what is left or over.
+ * The split card of Add expense (boards AddExpense, AddExpenseShares, AddExpenseExact,
+ * AddExpenseAddPerson, AddExpenseAddMany, AddExpenseNoAmount): "Split · N people" with Preset ▾,
+ * the Equal / Shares / Exact switch, one row per person in the split with × to take them out,
+ * and "Add a member". Equal rows are read-only; Shares rows have a stepper and their percent;
+ * Exact rows an amount, with the total line saying what is left or over.
  */
 export function SplitPanel(props: SplitPanelProps) {
   const { split, evaluation, total, currency } = props;
   const c = t.sheets.split;
   const order = props.members.map((m) => m.id);
   const rows = props.members.filter((m) => split.included.includes(m.id));
-  // The field to focus on a split problem: the chosen tab, or the first when none is (a percent
-  // split from a preset shows its amounts until a tab is chosen).
-  const focusTab = EDITOR_METHODS.includes(split.method) ? split.method : EDITOR_METHODS[0];
-  const tabId = (method: SplitMethod) =>
-    method === focusTab ? FIELD_IDS.split : `split-card-tab-${method}`;
-  const tabRefs = useRef<Partial<Record<SplitMethod, HTMLButtonElement | null>>>({});
+  const [menu, setMenu] = useState(false);
   const choose = (method: SplitMethod) =>
     props.onChange(selectMethod(split, method, { total, currency }));
+  const shareOf = (id: string) =>
+    evaluation.shares?.find((s) => s.member_id === id)?.amount ?? null;
+  const setValue = (kind: 'exact' | 'weight', id: string, value: string) =>
+    props.onChange({ ...split, [kind]: { ...split[kind], [id]: value } });
+  const add = (ids: readonly string[]) =>
+    props.onChange(ids.reduce((d, id) => toggleIncluded(d, id, order), split));
+  const absentOnes = rows.filter((m) => props.absent.has(m.id));
 
+  return (
+    <>
+      <section className="split-card" aria-labelledby="split-card-title">
+        <div className="split-card__head">
+          <h2 id="split-card-title" className="split-card__title">
+            {c.title} <span className="split-card__count">· {c.people(rows.length)}</span>
+          </h2>
+          <button
+            type="button"
+            className="split-card__preset"
+            aria-label={props.presetLabel}
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            {c.preset} <span aria-hidden="true">▾</span>
+          </button>
+        </div>
+        {props.presetNotes}
+        {menu ? (
+          props.presetMenu(() => setMenu(false))
+        ) : (
+          <>
+            <MethodTabs method={split.method} onChoose={choose} />
+            <div
+              id="split-card-rows"
+              role="tabpanel"
+              aria-labelledby={tabIdOf(split.method, split.method)}
+            >
+              <ul aria-label={c.rows} className="split-card__rows">
+                {rows.map((m) => (
+                  <li key={m.id} className="split-line">
+                    <span className="split-line__who">
+                      <span className="split-line__name">{m.name}</span>
+                      {props.absent.has(m.id) ? (
+                        <span className="split-line__left">
+                          {absentLine(props.absent.get(m.id) ?? null)}
+                        </span>
+                      ) : null}
+                    </span>
+                    <RowValue
+                      split={split}
+                      member={m}
+                      share={shareOf(m.id)}
+                      currency={currency}
+                      onValue={(kind, value) => setValue(kind, m.id, value)}
+                    />
+                    {rows.length > 1 ? (
+                      <button
+                        type="button"
+                        className="split-line__remove"
+                        aria-label={c.remove(m.name)}
+                        onClick={() => props.onChange(toggleIncluded(split, m.id, order))}
+                      >
+                        <CloseIcon className="icon" />
+                      </button>
+                    ) : (
+                      <span className="split-line__remove" aria-hidden="true" />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <TotalLine split={split} evaluation={evaluation} total={total} currency={currency} />
+            {props.error ? (
+              <p id="split-card-error" className="field__error">
+                {props.error}
+              </p>
+            ) : null}
+            <AddMembers
+              addable={props.addable}
+              everyone={props.members.length}
+              counts={props.counts}
+              tones={props.tones}
+              onAdd={add}
+            />
+          </>
+        )}
+      </section>
+      {absentOnes.map((m) => (
+        <Notice key={m.id} tone="error" role="status">
+          {absentNotice(m.name, props.absent.get(m.id) ?? null)}
+        </Notice>
+      ))}
+    </>
+  );
+}
+
+function absentLine(left: string | null): string {
+  return left === null ? t.sheets.split.notInGroup : t.sheets.split.leftOn(left);
+}
+
+function absentNotice(name: string, left: string | null): string {
+  const c = t.sheets.split;
+  return left === null ? c.notInNotice(name) : c.leftNotice(name, left);
+}
+
+/**
+ * The id of a method's tab. The chosen one is FIELD_IDS.split, focused on a split problem; a
+ * percent split from a preset shows its amounts until a tab is chosen, so then the first is.
+ */
+function tabIdOf(method: SplitMethod, chosen: SplitMethod): string {
+  const focus = EDITOR_METHODS.includes(chosen) ? chosen : EDITOR_METHODS[0];
+  return method === focus ? FIELD_IDS.split : `split-card-tab-${method}`;
+}
+
+/** Equal / Shares / Exact, a full-width segmented row; arrow keys move and choose. */
+function MethodTabs(props: { method: SplitMethod; onChoose: (method: SplitMethod) => void }) {
+  const tabRefs = useRef<Partial<Record<SplitMethod, HTMLButtonElement | null>>>({});
   const onTabKey = (event: KeyboardEvent, index: number) => {
     const last = EDITOR_METHODS.length - 1;
     const targets: Record<string, number> = {
@@ -65,82 +190,123 @@ export function SplitPanel(props: SplitPanelProps) {
     const method = target === undefined ? undefined : EDITOR_METHODS[target];
     if (method === undefined) return;
     event.preventDefault();
-    choose(method);
+    props.onChoose(method);
     tabRefs.current[method]?.focus();
   };
-
-  const shareOf = (id: string) =>
-    evaluation.shares?.find((s) => s.member_id === id)?.amount ?? null;
-  const setValue = (kind: 'exact' | 'weight', id: string, value: string) =>
-    props.onChange({ ...split, [kind]: { ...split[kind], [id]: value } });
-
   return (
-    <section className="split-card" aria-labelledby="split-card-title">
-      <div className="split-card__head">
-        <h2 id="split-card-title" className="split-card__title">
-          {c.title} <span className="split-card__count">· {c.people(rows.length)}</span>
-        </h2>
-        <div role="tablist" aria-label={c.methods} className="split-card__methods">
-          {EDITOR_METHODS.map((method, index) => (
-            <button
-              key={method}
-              id={tabId(method)}
-              ref={(el) => {
-                tabRefs.current[method] = el;
-              }}
-              type="button"
-              role="tab"
-              aria-selected={split.method === method}
-              aria-controls="split-card-rows"
-              tabIndex={method === focusTab ? 0 : -1}
-              onClick={() => choose(method)}
-              onKeyDown={(e) => onTabKey(e, index)}
-            >
-              {t.expenses.methods[method]}
-            </button>
-          ))}
-        </div>
-      </div>
-      {props.note === null ? null : <p className="split-card__note">{props.note}</p>}
-      <div id="split-card-rows" role="tabpanel" aria-labelledby={tabId(split.method)}>
-        <ul aria-label={c.rows} className="split-card__rows">
-          {rows.map((m) => (
-            <li key={m.id} className="split-line">
-              <span className="split-line__name">{m.name}</span>
-              <RowValue
-                split={split}
-                member={m}
-                share={shareOf(m.id)}
-                currency={currency}
-                onValue={(kind, value) => setValue(kind, m.id, value)}
-              />
-              {rows.length > 1 ? (
-                <button
-                  type="button"
-                  className="split-line__remove"
-                  aria-label={c.remove(m.name)}
-                  onClick={() => props.onChange(toggleIncluded(split, m.id, order))}
-                >
-                  <CloseIcon className="icon" />
-                </button>
-              ) : (
-                <span className="split-line__remove" aria-hidden="true" />
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <TotalLine split={split} evaluation={evaluation} total={total} currency={currency} />
-      {props.error ? (
-        <p id="split-card-error" className="field__error">
-          {props.error}
-        </p>
-      ) : null}
-      <button type="button" className="split-card__add" onClick={props.onAdd}>
+    <div role="tablist" aria-label={t.sheets.split.methods} className="split-card__methods">
+      {EDITOR_METHODS.map((method, index) => (
+        <button
+          key={method}
+          id={tabIdOf(method, props.method)}
+          ref={(el) => {
+            tabRefs.current[method] = el;
+          }}
+          type="button"
+          role="tab"
+          aria-selected={props.method === method}
+          aria-controls="split-card-rows"
+          tabIndex={tabIdOf(method, props.method) === FIELD_IDS.split ? 0 : -1}
+          onClick={() => props.onChoose(method)}
+          onKeyDown={(e) => onTabKey(e, index)}
+        >
+          {t.expenses.methods[method]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// "All N members…" opens the sheet, which loads when first opened.
+const AddToSplitSheet = lazy(() =>
+  import('./AddToSplitSheet').then((m) => ({ default: m.AddToSplitSheet })),
+);
+
+/** Chips shown under "Add a member" before the "All N members…" sheet takes over. */
+const ADD_CHIPS = 3;
+
+/**
+ * "+ Add a member", then the chips (boards AddExpenseAddPerson, AddExpenseAddMany): "+ Everyone"
+ * when two or more can join, each person, and past three, "All N members…", which opens the
+ * "Add to the split" sheet.
+ */
+function AddMembers(props: {
+  addable: readonly MemberOption[];
+  everyone: number;
+  counts: ReadonlyMap<string, number>;
+  tones: ReadonlyMap<string, number>;
+  onAdd: (ids: readonly string[]) => void;
+}) {
+  const c = t.sheets.split;
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const allRef = useRef<HTMLButtonElement>(null);
+  const many = props.addable.length > ADD_CHIPS;
+  if (props.addable.length === 0) return null;
+  if (!open) {
+    return (
+      <button type="button" className="split-card__add" onClick={() => setOpen(true)}>
         <PlusIcon className="icon" />
-        {c.add}
+        {c.addMember}
       </button>
-    </section>
+    );
+  }
+  return (
+    <div className="split-card__adding" role="group" aria-label={c.addMember}>
+      <span className="split-card__adding-label" aria-hidden="true">
+        {c.addLabel}
+      </span>
+      {!many && props.addable.length > 1 ? (
+        <button
+          type="button"
+          className="cat-chip split-chip--all"
+          aria-label={c.everyoneLabel}
+          onClick={() => props.onAdd(props.addable.map((m) => m.id))}
+        >
+          {c.everyone}
+        </button>
+      ) : null}
+      {props.addable.slice(0, ADD_CHIPS).map((m) => (
+        <button
+          key={m.id}
+          type="button"
+          className="cat-chip"
+          aria-label={c.addOneLabel(m.name)}
+          onClick={() => props.onAdd([m.id])}
+        >
+          {c.addOne(m.name)}
+        </button>
+      ))}
+      {many ? (
+        <button
+          ref={allRef}
+          type="button"
+          className="cat-chip cat-chip--more"
+          aria-haspopup="dialog"
+          onClick={() => setSheet(true)}
+        >
+          {c.allMembers(props.everyone)}
+        </button>
+      ) : null}
+      {sheet
+        ? createPortal(
+            <Suspense fallback={null}>
+              <AddToSplitSheet
+                members={props.addable}
+                counts={props.counts}
+                tones={props.tones}
+                returnRef={allRef}
+                onClose={() => setSheet(false)}
+                onAdd={(ids) => {
+                  setSheet(false);
+                  props.onAdd(ids);
+                }}
+              />
+            </Suspense>,
+            document.body,
+          )
+        : null}
+    </div>
   );
 }
 
@@ -217,7 +383,7 @@ function RowValue({ split, member: m, share, currency, onValue }: RowValueProps)
       aria-label={share === null ? undefined : c.pays(m.name, `${symbol}${amount}`)}
     >
       <span aria-hidden="true">{symbol}</span>
-      <span aria-hidden="true">{amount}</span>
+      <span aria-hidden="true">{share === null ? c.dash : amount}</span>
     </span>
   );
 }

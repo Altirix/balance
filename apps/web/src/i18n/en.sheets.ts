@@ -21,6 +21,9 @@ export const sheets = {
     exactOver: (gap: string) => `Take off the ${gap} over before saving`,
     /** No valid amount yet. */
     noAmount: 'Enter an amount to see the split.',
+    /** No amount yet, people chosen (board AddExpenseNoAmount): "Split 4 ways · enter the amount". */
+    waysNoAmount: (people: number) =>
+      `Split ${people} ${people === 1 ? 'way' : 'ways'} · enter the amount`,
   },
   /** The split card of Add expense (boards AddExpense, AddExpenseShares, AddExpenseExact). */
   split: {
@@ -43,6 +46,38 @@ export const sheets = {
     left: (gap: string) => `${gap} left`,
     over: (gap: string) => `${gap} over`,
     noAmount: 'Enter the amount to see each share.',
+    /** No amount yet: the rows show a dash. */
+    dash: '–',
+    /** Red line under a person who is not in the group on the date (board AddExpenseExact). */
+    leftOn: (date: string) => `left on ${date}, before this date`,
+    notInGroup: 'not in the group on this date',
+    leftNotice: (name: string, date: string) =>
+      `${name} left the group on ${date}, before this expense. Remove ${name}, or change the date.`,
+    notInNotice: (name: string) =>
+      `${name} is not in the group on this date. Remove ${name}, or change the date.`,
+    /** "+ Add a member" and its chips (boards AddExpenseAddPerson, AddExpenseAddMany). */
+    addMember: 'Add a member',
+    addLabel: 'Add a member:',
+    addOne: (name: string) => `+ ${name}`,
+    addOneLabel: (name: string) => `Add ${name} to the split`,
+    everyone: '+ Everyone',
+    everyoneLabel: 'Add everyone to the split',
+    allMembers: (n: number) => `All ${n} members…`,
+    /** The sheet (board AddExpenseMembers). */
+    addTitle: 'Add to the split',
+    close: 'Close',
+    notIn: (n: number) =>
+      n === 1 ? '1 member is not in this split.' : `${n} members are not in this split.`,
+    search: 'Search members',
+    everyoneNotIn: 'Everyone not in the split',
+    splitWithYou: (n: number) => (n === 1 ? 'split with you once' : `split with you ${n} times`),
+    oftenFirst: 'Most often split with you first',
+    noMatch: 'No member has this name.',
+    addPeople: (n: number) => (n === 1 ? 'Add 1 person' : `Add ${n} people`),
+    /** "Preset ▾" on the head line (board AddExpenseMore). */
+    preset: 'Preset',
+    presetMenu: 'Presets',
+    saveSplit: 'Save this split…',
   },
   settle: {
     summary: 'Records the payment for everyone in the group.',

@@ -42,8 +42,13 @@ export function splitFooter(
   evaluation: SplitEvaluation,
   total: number | null,
   currency: string,
+  /** The amount field is empty: Save waits for it (board AddExpenseNoAmount). */
+  amountEmpty = false,
 ): SplitFooter {
   const e = t.sheets.expense;
+  if (amountEmpty && split.method !== 'item') {
+    return { text: e.waysNoAmount(split.included.length), blocked: true };
+  }
   const shares = evaluation.shares;
   const { balance } = evaluation;
   if (split.method === 'exact' && balance.unit === 'money' && total !== null) {
