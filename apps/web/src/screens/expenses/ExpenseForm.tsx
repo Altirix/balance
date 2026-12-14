@@ -29,6 +29,7 @@ import {
   evaluateExpense,
   newExpenseDraft,
   type ExpenseDraft,
+  type ExpenseEvaluation,
 } from '../../features/expenses/expense-draft';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
@@ -55,7 +56,11 @@ import {
 } from './expense-form-model';
 import { DateField, SaveFooter, SplitCard, TitleField } from './ExpenseFormParts';
 import { PaidByField } from './PaidByField';
-import { SplitEditor } from './SplitEditor';
+import { SplitPanel } from './SplitPanel';
+import { splitFooter } from './split-card-model';
+
+// The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
+const SplitEditor = lazy(() => import('./SplitEditor').then((m) => ({ default: m.SplitEditor })));
 
 // "Create …" in the category sheet opens the New category page; its editor loads when first used.
 const NewCategoryView = lazy(() =>
@@ -315,6 +320,15 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     setView('form');
   };
 
+  // A change in the split card: the same as applying the split editor, without leaving the form.
+  const changeSplit = (split: SplitDraft) =>
+    setDraft((d) => ({
+      ...d,
+      split,
+      splitTouched: true,
+      presetEdited: d.presetEdited || JSON.stringify(split) !== JSON.stringify(d.split),
+    }));
+
   const errors = expenseErrors(draft, evaluation, attempted, currency);
   const payersEvaluation = evaluation.payers;
 
@@ -370,27 +384,31 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   if (view === 'split') {
     const alsoIds = draft.split.included;
     return (
-      <SplitEditor
-        initial={draft.split}
-        total={evaluation.total}
-        refund={draft.refund}
-        currency={currency}
-        groupMemberIds={groupMemberIds}
-        members={membersForSplit(state, draft.date, alsoIds)}
-        dateLabel={formatShortDate(draft.date, today)}
-        payerName={
-          payersEvaluation === null
-            ? memberName(state, draft.payerId)
-            : f.payers.names(namesByAmount(state, payersEvaluation.amounts))
-        }
-        onApply={applySplit}
-        onCancel={() => setView('form')}
-        onSavePreset={savePreset}
-      />
+      <Suspense fallback={null}>
+        <SplitEditor
+          initial={draft.split}
+          total={evaluation.total}
+          refund={draft.refund}
+          currency={currency}
+          groupMemberIds={groupMemberIds}
+          members={membersForSplit(state, draft.date, alsoIds)}
+          dateLabel={formatShortDate(draft.date, today)}
+          payerName={
+            payersEvaluation === null
+              ? memberName(state, draft.payerId)
+              : f.payers.names(namesByAmount(state, payersEvaluation.amounts))
+          }
+          onApply={applySplit}
+          onCancel={() => setView('form')}
+          onSavePreset={savePreset}
+        />
+      </Suspense>
     );
   }
 
-  const shares = evaluation.split.shares;
+  // The line above Save. Exact amounts that do not add up say so there and in the card, not again
+  // as an error under the card (board AddExpenseExact).
+  const footer = splitFooter(draft.split, evaluation.split, evaluation.total, currency);
   return (
     <section aria-labelledby="screen-title">
       <PageHeader
@@ -507,15 +525,16 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           />
         ) : null}
 
-        <SplitCard
+        <SplitSection
+          draft={draft}
+          evaluation={evaluation}
           state={state}
-          method={draft.split.method}
-          shares={shares}
-          needsAmount={evaluation.total === null && draft.split.method !== 'item'}
           currency={currency}
           note={splitNote(draft, livePreset, today)}
-          error={errors.split}
-          onEdit={() => setView('split')}
+          presetFills={livePreset !== undefined && !draft.presetEdited}
+          error={footer.blocked ? null : errors.split}
+          onChange={changeSplit}
+          onOpenEditor={() => setView('split')}
         />
 
         <PhotoSection
@@ -544,9 +563,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           rateBlocked={rateBlocked}
           busy={busy}
           errors={errors}
-          total={evaluation.total}
-          shares={shares}
-          currency={currency}
+          footer={footer}
         />
       </form>
     </section>
@@ -599,5 +616,50 @@ function ScanEntry({
         {t.scan.entry.hint}
       </span>
     </>
+  );
+}
+
+interface SplitSectionProps {
+  draft: ExpenseDraft;
+  evaluation: ExpenseEvaluation;
+  state: ExpenseScreenContext['state'];
+  currency: string;
+  note: string;
+  /** A preset fills the split: its note shows in the card. */
+  presetFills: boolean;
+  error: string | null;
+  onChange: (split: SplitDraft) => void;
+  onOpenEditor: () => void;
+}
+
+/** The split card on the form; an item split (a receipt) keeps its summary and Edit. */
+function SplitSection(props: SplitSectionProps) {
+  const { draft, evaluation, state, currency } = props;
+  if (draft.split.method === 'item') {
+    return (
+      <SplitCard
+        state={state}
+        method={draft.split.method}
+        shares={evaluation.split.shares}
+        needsAmount={false}
+        currency={currency}
+        note={props.note}
+        error={props.error}
+        onEdit={props.onOpenEditor}
+      />
+    );
+  }
+  return (
+    <SplitPanel
+      split={draft.split}
+      evaluation={evaluation.split}
+      total={evaluation.total}
+      currency={currency}
+      members={membersForSplit(state, draft.date, draft.split.included)}
+      note={props.presetFills ? props.note : null}
+      error={props.error}
+      onChange={props.onChange}
+      onAdd={props.onOpenEditor}
+    />
   );
 }

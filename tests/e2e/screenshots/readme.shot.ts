@@ -157,16 +157,15 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   await page.getByLabel('Paid by').selectOption({ label: e.paidBy });
   await page.getByLabel('Date').fill(e.day);
   await pickCategory(page, e.category);
-  if (e.skip !== undefined || e.shares !== undefined) {
-    await page.getByRole('button', { name: 'Edit split' }).click();
-    if (e.shares !== undefined) {
-      await page.getByRole('tab', { name: 'Shares' }).click();
-      for (const [member, value] of Object.entries(e.shares)) {
-        await page.getByLabel(`${member}: shares`).fill(value);
-      }
+  // The split card on the form (boards AddExpense, AddExpenseShares).
+  for (const name of e.skip ?? []) {
+    await page.getByRole('button', { name: `Remove ${name} from the split` }).click();
+  }
+  if (e.shares !== undefined) {
+    await page.getByRole('tab', { name: 'Shares' }).click();
+    for (const [member, value] of Object.entries(e.shares)) {
+      await page.getByLabel(`${member}: shares`).fill(value);
     }
-    for (const name of e.skip ?? []) await page.getByLabel(`Include ${name}`).uncheck();
-    await page.getByRole('button', { name: 'Apply split' }).click();
   }
 }
 
@@ -402,14 +401,12 @@ test('README screenshots', async ({ browser }) => {
   });
   // The category field and the split card, with the fields above them.
   await shot(page, '02-add-expense', {});
-  await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Shares' }).click();
   const shares = { Marta: '2', Tiago: '1', Ines: '1', Jonas: '1' };
   for (const [member, value] of Object.entries(shares)) {
     await page.getByLabel(`${member}: shares`).fill(value);
   }
-  await shot(page, '03-split-editor');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await shot(page, '03-split-editor', { scrollTo: 'Category', offset: 64 });
   // Add expense is a sheet with no tab bar (D44): leave it with Back.
   await leaveSheet(page);
   await openTab(page, 'Balances');

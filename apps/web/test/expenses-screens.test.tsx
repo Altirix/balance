@@ -44,7 +44,7 @@ async function seedExpense(g: Awaited<ReturnType<typeof seedWithDan>>, title = '
 }
 
 /** Text of a list row without the round letter of the member. */
-const rowText = (li: HTMLElement) => (li.textContent ?? '').slice(1);
+const rowText = (li: HTMLElement) => li.textContent ?? '';
 
 async function amountField() {
   return screen.findByLabelText(e.form.amount);
@@ -156,7 +156,7 @@ describe('add expense form', () => {
     await userEvent.type(await amountField(), '48');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Groceries');
 
-    const card = screen.getByRole('region', { name: e.form.splitSummary('Equal') });
+    const card = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(within(card).getAllByRole('listitem').map(rowText)).toEqual([
       'Ana£12.00',
       'Ben£12.00',
@@ -213,7 +213,7 @@ describe('add expense form', () => {
     await seedWithDan();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '30');
-    const card = () => screen.getByRole('region', { name: e.form.splitSummary('Equal') });
+    const card = () => screen.getByRole('list', { name: en.sheets.split.rows });
     expect(within(card()).getAllByRole('listitem')).toHaveLength(4);
 
     fireEvent.change(screen.getByLabelText(e.form.date), { target: { value: '2025-10-01' } });
@@ -228,33 +228,39 @@ describe('add expense form', () => {
   });
 });
 
-describe('split editor', () => {
+describe('split card', () => {
+  const c = en.sheets.split;
+  const footer = () => screen.getByText((_, el) => el?.id === 'save-summary');
   async function openEditor(amount = '48') {
     renderAt('/group/add');
     await userEvent.type(await amountField(), amount);
     await userEvent.type(screen.getByLabelText(e.form.description), 'Groceries');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    return screen.findByRole('heading', { name: e.split.title });
+    return screen.getByRole('list', { name: c.rows });
   }
 
-  it('Shares tab: live shares from the numbers, saved as a weight split (D50)', async () => {
+  it('Shares tab: steppers, each percent, the total, saved as a weight split (D50)', async () => {
     const g = await seedWithDan();
     await openEditor();
     await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
     const fields = ['Ana', 'Ben', 'Chloe', 'Dan'].map((n) =>
       screen.getByLabelText(e.split.weightLabel(n)),
     );
+    expect(fields.map((f) => (f as HTMLInputElement).value)).toEqual(['1', '1', '1', '1']);
+    // − stops at 1; + adds one share.
+    expect(screen.getByRole('button', { name: c.less('Ana') })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: c.more('Ana') }));
+    expect(fields[0]).toHaveValue('2');
     for (const [i, value] of ['4', '3', '2', '1'].entries()) {
       const field = fields[i] as HTMLElement;
       await userEvent.clear(field);
       await userEvent.type(field, value);
     }
-    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
-      e.split.balancedWeight,
-    );
-    expect(screen.getByLabelText(e.split.shareOf('Dan', '£4.80'))).toBeInTheDocument();
+    const rows = screen.getByRole('list', { name: c.rows });
+    expect(within(rows).getAllByRole('listitem')[3]).toHaveTextContent('10%£4.80');
+    expect(screen.getByText(c.sharesTotal('10'))).toBeVisible();
+    expect(screen.getByText(c.percentTip)).toBeVisible();
+    expect(footer()).toHaveTextContent(en.sheets.expense.byShares('£48.00', '10', '£4.80'));
 
-    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -268,32 +274,50 @@ describe('split editor', () => {
     });
   });
 
-  it('Exact tab shows the remaining amount and maps core errors to text', async () => {
+  it('Exact tab says what is left or over, and Save waits until it adds up', async () => {
     await seedWithDan();
     await openEditor('48');
     await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
     const ana = screen.getByLabelText(e.split.exactLabel('Ana'));
+    expect(ana).toHaveValue('12.00');
     await userEvent.clear(ana);
     await userEvent.type(ana, '30');
-    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
-      /^!£66\.00 of £48\.00 split\. £18\.00 too much\.$/,
-    );
+    expect(screen.getByText(c.exactOf('£66.00', '£48.00'))).toBeVisible();
+    expect(screen.getByText(c.over('£18.00'))).toBeVisible();
+    expect(footer()).toHaveTextContent(en.sheets.expense.exactOver('£18.00'));
+    expect(screen.getByRole('button', { name: e.form.save })).toBeDisabled();
     await userEvent.type(ana, 'x');
     expect(ana).toHaveValue('30');
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '6');
+    expect(screen.getByText(c.left('£6.00'))).toBeVisible();
+    expect(footer()).toHaveTextContent(en.sheets.expense.exactLeft('£6.00'));
+    await userEvent.type(ana, '.00');
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '12');
+    expect(screen.queryByText(c.left('£0.00'))).toBeNull();
+    expect(screen.getByRole('button', { name: e.form.save })).toBeEnabled();
   });
 
-  it('member checkboxes include and exclude participants', async () => {
+  it('× takes a person out; the last one stays; Equal rows are read-only', async () => {
     await seedWithDan();
-    await openEditor('30');
-    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Dan') }));
-    expect(screen.getByLabelText(e.split.shareOf('Ana', '£10.00'))).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Ana') }));
-    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Ben') }));
-    await userEvent.click(screen.getByRole('checkbox', { name: e.split.include('Chloe') }));
-    expect(screen.getByRole('status', { name: e.split.totalCheck })).toHaveTextContent(
-      e.split.errors.NO_PARTICIPANTS,
-    );
-    expect(screen.getByRole('button', { name: e.split.apply })).toBeDisabled();
+    const rows = await openEditor('30');
+    expect(screen.getByRole('heading', { name: `${c.title} · ${c.people(4)}` })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
+    expect(screen.getByLabelText(c.pays('Ana', '£10.00'))).toBeInTheDocument();
+    expect(within(rows).queryByRole('textbox')).toBeNull();
+    expect(footer()).toHaveTextContent(en.sheets.expense.even('£30.00', 3, '£10.00'));
+    await userEvent.click(screen.getByRole('button', { name: c.remove('Ana') }));
+    await userEvent.click(screen.getByRole('button', { name: c.remove('Ben') }));
+    expect(within(rows).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: c.remove('Chloe') })).toBeNull();
+  });
+
+  it('says "or" when equal shares differ by the rounding', async () => {
+    await seedWithDan();
+    await openEditor('10');
+    await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
+    expect(footer()).toHaveTextContent(en.sheets.expense.nearlyEven('£10.00', 3, '£3.34', '£3.33'));
   });
 
   it('tabs work with the arrow keys', async () => {

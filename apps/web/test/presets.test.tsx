@@ -186,7 +186,7 @@ describe('preset in the expense form', () => {
     const notes = screen.getByRole('status', { name: p.picker.warningsLabel });
     expect(notes).toHaveTextContent(/Chloe is not active on 20 Nov.* left out of the split/);
     expect(notes).toHaveTextContent(p.picker.percentRescaled);
-    const shares = screen.getByRole('list', { name: e.form.sharesLabel });
+    const shares = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(shares).toHaveTextContent('Ana');
     expect(shares).toHaveTextContent('£30.00');
     expect(shares).toHaveTextContent('£18.00');
@@ -197,7 +197,7 @@ describe('preset in the expense form', () => {
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: p.picker.warningsLabel })).toBeNull(),
     );
-    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£9.60');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£9.60');
     setDate('2025-11-20');
 
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
@@ -232,7 +232,7 @@ describe('preset in the expense form', () => {
     expect(screen.getByRole('status', { name: p.picker.warningsLabel })).toHaveTextContent(
       p.picker.fallbackEqual,
     );
-    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£5.00');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£5.00');
   });
 
   it('lets the person edit the split from the preset, and then stops re-applying it', async () => {
@@ -241,8 +241,7 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
     await choosePreset('Rent 50/30/20');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    // The percent preset opens as Shares with the same numbers (D50).
+    // The percent preset shows as Shares with the same numbers (D50), on the form's split card.
     expect(screen.getByRole('tab', { name: e.methods.weight })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -254,11 +253,10 @@ describe('preset in the expense form', () => {
     const chloe = screen.getByLabelText(e.split.weightLabel('Chloe'));
     await userEvent.clear(chloe);
     await userEvent.type(chloe, '30');
-    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
 
     expect(screen.getByText(p.picker.editedNote('Rent 50/30/20'))).toBeVisible();
     setDate('2025-10-01');
-    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£40.00');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£40.00');
   });
 
   it('warns softly when a payer is not active on the date, and still saves', async () => {
@@ -280,7 +278,11 @@ describe('preset in the expense form', () => {
     await seedFlat();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
+    // Until the Preset menu (board AddExpenseMore) is approved, the full split editor behind
+    // "Add a person" saves presets.
+    await userEvent.click(screen.getByRole('button', { name: en.sheets.split.add }));
+    // The editor loads on first use.
+    await screen.findByRole('tab', { name: e.methods.weight, selected: false });
     expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
 
     await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));

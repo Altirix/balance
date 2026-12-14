@@ -76,7 +76,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await a.page.getByLabel('Amount', { exact: true }).fill('40.00');
   await a.page.getByLabel('Description').fill('Cleaning');
   await a.page.getByLabel('Date', { exact: true }).fill(tomorrow);
-  const split = a.page.getByRole('list', { name: 'Shares' });
+  const split = a.page.getByRole('list', { name: 'People in the split' });
   await expect(split).toContainText('Ben');
   await expect(split).not.toContainText('Chloe');
   await a.page.getByRole('button', { name: /^Preset:/ }).click();

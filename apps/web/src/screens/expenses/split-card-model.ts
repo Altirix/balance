@@ -1,0 +1,79 @@
+import { formatAmount } from '../../features/expenses/format';
+import type { SplitDraft, SplitEvaluation } from '../../features/expenses/split-draft';
+import { t } from '../../i18n';
+import { footerSummary } from './expense-form-model';
+
+/*
+ * What the split card of Add expense says (boards AddExpense, AddExpenseShares, AddExpenseExact):
+ * the line above Save, the Shares total, and each row's percent. Plain functions of the draft.
+ */
+
+/** A number of shares as typed ("1,5" is 1.5); 0 for anything that is not a number. */
+export function sharesOf(text: string | undefined): number {
+  const value = Number((text ?? '').trim().replace(',', '.'));
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** Shares as short text: 4, 2.5. */
+export function sharesText(value: number): string {
+  return String(Math.round(value * 1000) / 1000);
+}
+
+/** The sum of the shares of the people in the split. */
+export function totalShares(split: SplitDraft): number {
+  return split.included.reduce((n, id) => n + sharesOf(split.weight[id]), 0);
+}
+
+/** "50%", "33.3%": a row's part of the shares. */
+export function percentText(part: number, whole: number): string {
+  if (whole <= 0) return '';
+  return `${String(Math.round((part / whole) * 1000) / 10)}%`;
+}
+
+export interface SplitFooter {
+  text: string;
+  /** Exact amounts that do not add up: Save waits (board AddExpenseExact). */
+  blocked: boolean;
+}
+
+/** The line above Save. */
+export function splitFooter(
+  split: SplitDraft,
+  evaluation: SplitEvaluation,
+  total: number | null,
+  currency: string,
+): SplitFooter {
+  const e = t.sheets.expense;
+  const shares = evaluation.shares;
+  const { balance } = evaluation;
+  if (split.method === 'exact' && balance.unit === 'money' && total !== null) {
+    const gap = formatAmount(balance.gap, currency);
+    if (balance.kind === 'short') return { text: e.exactLeft(gap), blocked: true };
+    if (balance.kind === 'over') return { text: e.exactOver(gap), blocked: true };
+  }
+  if (total === null || shares === null) return { text: e.noAmount, blocked: false };
+  const amount = formatAmount(total, currency);
+  if (split.method === 'weight') {
+    const whole = totalShares(split);
+    if (whole > 0) {
+      const each = formatAmount(Math.round(total / whole), currency);
+      return { text: e.byShares(amount, sharesText(whole), each), blocked: false };
+    }
+  }
+  const parts = shares.map((s) => s.amount).filter((a) => a !== 0);
+  const high = Math.max(...parts.map(Math.abs));
+  const low = Math.min(...parts.map(Math.abs));
+  if (split.method === 'equal' && parts.length > 1 && high - low === 1) {
+    const sign = total < 0 ? -1 : 1;
+    return {
+      text: e.nearlyEven(
+        amount,
+        parts.length,
+        formatAmount(sign * high, currency),
+        formatAmount(sign * low, currency),
+      ),
+      blocked: false,
+    };
+  }
+  return { text: footerSummary(total, shares, currency), blocked: false };
+}

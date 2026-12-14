@@ -233,14 +233,16 @@
           "name": "New expense"
         },
         {
-          "role": "radio",
-          "name": "Equal",
-          "drift": "The board shows the split open: Equal, Shares, Exact and one row per person. The app hides it behind Edit."
+          "role": "button",
+          "name": "Add a person"
         },
         {
-          "role": "button",
-          "name": "Add a person",
-          "drift": "The board lists only the people in the split, with x to remove and 'Add a person' to bring others in."
+          "role": "tab",
+          "name": "Equal"
+        },
+        {
+          "role": "list",
+          "name": "People in the split"
         }
       ]
     },

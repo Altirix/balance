@@ -211,12 +211,11 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
   if (input.paidBy !== undefined)
     await page.getByLabel('Paid by').selectOption({ label: input.paidBy });
   if (input.shares !== undefined) {
-    await page.getByRole('button', { name: 'Edit split' }).click();
+    // The split card on the form (board AddExpenseShares): no Apply step.
     await page.getByRole('tab', { name: 'Shares' }).click();
     for (const [member, value] of Object.entries(input.shares)) {
       await page.getByLabel(`${member}: shares`).fill(value);
     }
-    await page.getByRole('button', { name: 'Apply split' }).click();
   }
   await page.getByRole('button', { name: 'Save expense' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();

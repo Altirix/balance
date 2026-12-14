@@ -7,7 +7,8 @@ import type { SplitMethod } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { Avatar, Notice } from './fields';
-import { FIELD_IDS, footerSummary, type ExpenseErrors } from './expense-form-model';
+import { FIELD_IDS, type ExpenseErrors } from './expense-form-model';
+import type { SplitFooter } from './split-card-model';
 
 /*
  * Parts of the expense form (`ExpenseForm`) that only show the draft and pass edits up.
@@ -172,9 +173,8 @@ interface SaveFooterProps {
   rateBlocked: boolean;
   busy: boolean;
   errors: ExpenseErrors;
-  total: number | null;
-  shares: ExpenseEvaluation['split']['shares'];
-  currency: string;
+  /** The line above Save; `blocked` holds Save back (Exact amounts that do not add up). */
+  footer: SplitFooter;
 }
 
 /** Why the save stopped, the summary line and Save. */
@@ -185,9 +185,7 @@ export function SaveFooter({
   rateBlocked,
   busy,
   errors,
-  total,
-  shares,
-  currency,
+  footer,
 }: SaveFooterProps) {
   const payersReason = errors.payers;
   return (
@@ -214,12 +212,14 @@ export function SaveFooter({
         </p>
       ) : null}
       <div className="form-actions">
-        <p className="form-actions__summary">{footerSummary(total, shares, currency)}</p>
+        <p id="save-summary" className="form-actions__summary">
+          {footer.text}
+        </p>
         <button
           type="submit"
           className="button button--block"
-          disabled={busy || payersReason !== null}
-          aria-describedby={payersReason ? 'save-blocked' : undefined}
+          disabled={busy || payersReason !== null || footer.blocked}
+          aria-describedby={payersReason ? 'save-blocked' : 'save-summary'}
         >
           {busy ? f.saving : f.save}
         </button>

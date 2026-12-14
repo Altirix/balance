@@ -132,7 +132,7 @@ describe('expense form in another currency', () => {
     ).toBeVisible();
     expect(screen.getByText(c.rate.converted('£34.28'))).toBeVisible();
     // The split rows stay in euros.
-    const card = screen.getByRole('region', { name: e.form.splitSummary('Equal') });
+    const card = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(within(card).getAllByRole('listitem')[0]).toHaveTextContent('€10.00');
 
     await user.click(screen.getByRole('button', { name: e.form.save }));
