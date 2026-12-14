@@ -1,19 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
 import { monthWeeks } from '../../features/expenses/query/date-pick';
+import { formatDayHeading } from '../../group/format';
 import { t } from '../../i18n';
 import '../../styles/date-sheet.css';
 
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const LONG = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-
 /** "Wed 3 Jun": a day as the date sheets read it. */
-export const longDay = (day: string) => LONG.format(new Date(`${day}T00:00:00Z`)).replace(',', '');
+export const longDay = (day: string) => formatDayHeading(day);
 
 /** The month shown, as "2026-06", moved by some months. */
 export function movedMonth(month: string, by: number): string {
