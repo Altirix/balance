@@ -16,16 +16,6 @@ export function toolConfig<T>(name: string): T {
   return readJson<T>(resolve(PACKAGE_ROOT, name));
 }
 
-/** Settings for the request audit, from request-audit.config.json. */
-export interface AuditConfig {
-  /** Extra origins (for example "https://example.com") that pages may contact. */
-  allowedOrigins: string[];
-  /** Page paths the audit opens. */
-  defaultPaths: string[];
-  /** Extra wait in milliseconds after network idle. */
-  settleMs: number;
-}
-
 /** Runs `main` when the file at `url` is the script that was started, not when a test imports it. */
 export function runIfMain(url: string, main: () => void | Promise<void>): void {
   if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(url)) {
