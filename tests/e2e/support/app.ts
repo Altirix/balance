@@ -117,14 +117,16 @@ export function parseLink(url: string): GroupLink {
 
 /** Device creates a group on the Create group form and returns the link from the share step. */
 export async function createGroup(
-  device: Device,
-  watch: Watch,
-  input: { group: string; you: string; others: string[] },
+  { page }: Pick<Device, 'page'>,
+  input: { group: string; currency?: string; you: string; others: string[] },
+  watch?: Watch,
 ): Promise<GroupLink> {
-  const { page } = device;
   await page.goto('/');
   await page.getByRole('link', { name: 'Create group' }).click();
   await page.getByLabel('Group name').fill(input.group);
+  if (input.currency !== undefined) {
+    await page.getByLabel('Base currency').selectOption(input.currency);
+  }
   await page.getByLabel('Your name').fill(input.you);
   // Enter in the last member field adds the next one (docs/05 flow a).
   for (const [index, name] of input.others.entries()) {
@@ -141,7 +143,7 @@ export async function createGroup(
   const shown = await shownLink(page);
   expect(copied).toBe(shown);
   const link = parseLink(shown);
-  watch.secrets.add(link.token);
+  watch?.secrets.add(link.token);
 
   await page.getByRole('button', { name: 'Continue to group' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
@@ -501,11 +503,11 @@ export async function startFlat(
 ): Promise<Flat> {
   const a = await newDevice('A');
   const b = await newDevice('B');
-  const link = await createGroup(a, watch, {
-    group: 'Flat 12',
-    you: 'Ana',
-    others: ['Ben', 'Chloe'],
-  });
+  const link = await createGroup(
+    a,
+    { group: 'Flat 12', you: 'Ana', others: ['Ben', 'Chloe'] },
+    watch,
+  );
   await joinAs(b, link, 'Ben');
   return { a, b, link };
 }

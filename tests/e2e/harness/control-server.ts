@@ -1,5 +1,5 @@
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { listenLocal } from '@balance/tools-ci/static-server';
 
 /** What a test sees of one worker tick. */
 export interface TickResult {
@@ -66,67 +66,55 @@ export async function startControlServer(
   scanCalls?: () => ScanCall[],
   demo?: DemoControl,
 ): Promise<{ server: Server; port: number }> {
+  const body = async <T>(req: IncomingMessage): Promise<T> => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as T;
+  };
+  // "METHOD /path" to the JSON answer. Only the controls this run passed get a route.
+  type Route = (req: IncomingMessage) => Promise<unknown>;
+  const routes = new Map<string, Route>();
+  if (seedRates !== undefined) {
+    routes.set('POST /rates', async (req) => {
+      const days = await body<Record<string, Record<string, string>>>(req);
+      return { rows: await seedRates(days) };
+    });
+  }
+  if (scanCalls !== undefined) routes.set('GET /scan', async () => ({ calls: scanCalls() }));
+  if (setScan !== undefined) {
+    routes.set('POST /scan', async (req) => {
+      setScan(await body<ScanControl>(req));
+      return {};
+    });
+  }
+  if (demo !== undefined) {
+    routes.set('POST /demo', async (req) => {
+      await demo.set((await body<{ on?: unknown }>(req)).on === true);
+      return {};
+    });
+    routes.set('POST /demo/reset', () => demo.reset());
+  }
+
   const server = createServer((req, res) => {
     void (async () => {
       try {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-        if (req.method === 'POST' && url.pathname === '/rates' && seedRates !== undefined) {
-          const chunks: Buffer[] = [];
-          for await (const chunk of req) chunks.push(chunk as Buffer);
-          const days = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<
-            string,
-            Record<string, string>
-          >;
-          const rows = await seedRates(days);
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ rows }));
-          return;
-        }
-        if (req.method === 'GET' && url.pathname === '/scan' && scanCalls !== undefined) {
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ calls: scanCalls() }));
-          return;
-        }
-        if (req.method === 'POST' && url.pathname === '/scan' && setScan !== undefined) {
-          const chunks: Buffer[] = [];
-          for await (const chunk of req) chunks.push(chunk as Buffer);
-          setScan(JSON.parse(Buffer.concat(chunks).toString('utf8')) as ScanControl);
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end('{}');
-          return;
-        }
-        if (req.method === 'POST' && url.pathname === '/demo' && demo !== undefined) {
-          const chunks: Buffer[] = [];
-          for await (const chunk of req) chunks.push(chunk as Buffer);
-          const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { on?: unknown };
-          await demo.set(body.on === true);
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end('{}');
-          return;
-        }
-        if (req.method === 'POST' && url.pathname === '/demo/reset' && demo !== undefined) {
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify(await demo.reset()));
-          return;
-        }
+        const route = routes.get(`${req.method} ${url.pathname}`);
         const now = new Date(url.searchParams.get('now') ?? '');
-        if (req.method !== 'POST' || url.pathname !== '/tick' || Number.isNaN(now.getTime())) {
+        const isTick = req.method === 'POST' && url.pathname === '/tick';
+        if (route === undefined && (!isTick || Number.isNaN(now.getTime()))) {
           res.writeHead(400, { 'content-type': 'text/plain' });
           res.end('POST /tick?now=<ISO time>');
           return;
         }
-        const report = await tick(now);
+        const answer = route === undefined ? await tick(now) : await route(req);
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify(report));
+        res.end(JSON.stringify(answer));
       } catch {
         res.writeHead(500, { 'content-type': 'text/plain' });
         res.end('tick failed');
       }
     })();
   });
-  await new Promise<void>((ok, fail) => {
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', ok);
-  });
-  return { server, port: (server.address() as AddressInfo).port };
+  return { server, port: await listenLocal(server) };
 }

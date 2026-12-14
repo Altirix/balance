@@ -1,5 +1,5 @@
-import { readFile, readdir, stat } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { glob, readFile, readdir, stat } from 'node:fs/promises';
+import { extname, join, relative, resolve, sep } from 'node:path';
 
 /** One allowed start of an http:// or https:// text. */
 export interface AllowedPrefix {
@@ -15,37 +15,26 @@ export interface AllowedPrefix {
   reason: string;
 }
 
+/** Files to read for addresses, and the addresses they may hold. */
+export interface OriginScan {
+  paths: string[];
+  extensions: string[];
+  allowedPrefixes: AllowedPrefix[];
+}
+
 /** The parts of tools/ci/privacy-guards.config.json that the checks use. */
 export interface PrivacyConfig {
   denyDependencies: Record<string, string[]>;
-  originScan: {
-    paths: string[];
-    extensions: string[];
-    allowedPrefixes: AllowedPrefix[];
-    paymentConfigFile: string;
-    paymentHosts: string[];
-  };
-  /** Built output of the web app. Optional so an older config still loads. */
-  builtOutputScan?: {
-    path: string;
-    extensions: string[];
-    allowedPrefixes: AllowedPrefix[];
-  };
-  /**
-   * The server code (API and worker): every outbound host it may name. Optional so an older
-   * config still loads. A test requires it in the repository config.
-   */
-  serverOutboundScan?: {
-    paths: string[];
-    extensions: string[];
-    allowedPrefixes: AllowedPrefix[];
-  };
+  originScan: OriginScan & { paymentConfigFile: string; paymentHosts: string[] };
+  /** The built web app: one folder, skipped when there is no build. */
+  builtOutputScan: Omit<OriginScan, 'paths'> & { path: string };
+  /** The server code (API and worker): every outbound host it may name. */
+  serverOutboundScan: OriginScan;
   cspFile: string;
   cspAllowedSources: string[];
   forbiddenFieldWords: { words: string[] };
 }
 
-/** One dependency that is on the deny-list. */
 export interface DeniedDependency {
   /** Path of the package.json, relative to the scan root. */
   file: string;
@@ -54,7 +43,6 @@ export interface DeniedDependency {
   group: string;
 }
 
-/** One http:// or https:// text that is not allowed. */
 export interface OriginFinding {
   file: string;
   line: number;
@@ -77,15 +65,11 @@ export function matchesDeniedName(name: string, denied: string): boolean {
   return name === denied;
 }
 
-/** The deny-list groups that name a dependency, by its key or its pnpm alias target. */
-function deniedGroups(name: string, value: unknown, deny: Record<string, string[]>): string[] {
-  // pnpm aliases such as "npm:@sentry/browser@8" hide the real name in the value.
-  const real = typeof value === 'string' && value.startsWith('npm:') ? aliasName(value) : name;
+/** The deny-list groups that name any of `names`. */
+function deniedGroups(names: string[], deny: Record<string, string[]>): string[] {
   return Object.entries(deny)
-    .filter(([group, names]) => !group.startsWith('_') && Array.isArray(names))
-    .filter(([, names]) =>
-      names.some((d) => matchesDeniedName(name, d) || matchesDeniedName(real, d)),
-    )
+    .filter(([group, denied]) => !group.startsWith('_') && Array.isArray(denied))
+    .filter(([, denied]) => denied.some((d) => names.some((name) => matchesDeniedName(name, d))))
     .map(([group]) => group);
 }
 
@@ -102,7 +86,9 @@ export function deniedDependencies(
     const deps = record[field];
     if (typeof deps !== 'object' || deps === null) continue;
     for (const [name, value] of Object.entries(deps)) {
-      for (const group of deniedGroups(name, value, deny)) found.push({ file, name, group });
+      // pnpm aliases such as "npm:@sentry/browser@8" hide the real name in the value.
+      const real = typeof value === 'string' && value.startsWith('npm:') ? aliasName(value) : name;
+      for (const group of deniedGroups([name, real], deny)) found.push({ file, name, group });
     }
   }
   return found;
@@ -116,26 +102,11 @@ function aliasName(value: string): string {
 
 /** Paths of every workspace package.json (root, packages, apps, tools, tests). */
 export async function workspaceManifests(root: string): Promise<string[]> {
-  const files = [join(root, 'package.json')];
-  for (const group of ['packages', 'apps', 'tools', 'tests']) {
-    let entries;
-    try {
-      entries = await readdir(join(root, group), { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const file = join(root, group, entry.name, 'package.json');
-      try {
-        await stat(file);
-        files.push(file);
-      } catch {
-        // no manifest in this folder
-      }
-    }
+  const found: string[] = [];
+  for await (const file of glob('{packages,apps,tools,tests}/*/package.json', { cwd: root })) {
+    found.push(file);
   }
-  return files;
+  return ['package.json', ...found.sort()].map((file) => join(root, file));
 }
 
 /** Denied dependencies in every workspace manifest under `root`. */
@@ -160,7 +131,6 @@ const SCHEME_URL = /(?:https?|wss?):\/\/[^\s'"`)<>\\]*/g;
 const RELATIVE_URL = /(?<=['"`(=,])\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s'"`)<>\\]*/gi;
 const JOINED_SCHEME = /['"`](?:https?|wss?):['"`]\s*\+/g;
 
-/** Every http(s)://, ws(s)://, `//host`, or joined scheme text in `text` that no allowed prefix covers. */
 /** True when `file` is `pattern`, where a `*` in the pattern is any run of characters but `/`. */
 export function fileMatches(pattern: string, file: string): boolean {
   if (!pattern.includes('*')) return pattern === file;
@@ -168,6 +138,7 @@ export function fileMatches(pattern: string, file: string): boolean {
   return new RegExp(`^${parts.join('[^/]*')}$`).test(file);
 }
 
+/** Every address in `text` that no allowed prefix covers. */
 export function scanOrigins(text: string, file: string, allowed: AllowedPrefix[]): OriginFinding[] {
   const findings: OriginFinding[] = [];
   const prefixes = allowed.filter(
@@ -188,69 +159,31 @@ export function scanOrigins(text: string, file: string, allowed: AllowedPrefix[]
   return findings;
 }
 
-async function collectFiles(path: string, extensions: string[], out: string[]): Promise<void> {
-  let s;
-  try {
-    s = await stat(path);
-  } catch {
-    return;
-  }
-  const ext = (name: string): string => {
-    const dot = name.lastIndexOf('.');
-    return dot <= 0 ? '' : name.slice(dot).toLowerCase();
-  };
-  if (s.isFile()) {
-    out.push(path);
-    return;
-  }
-  for (const entry of await readdir(path, { withFileTypes: true })) {
-    if (entry.name === 'node_modules') continue;
-    const full = join(path, entry.name);
-    if (entry.isDirectory()) await collectFiles(full, extensions, out);
-    else if (extensions.includes(ext(entry.name))) out.push(full);
-  }
+/** The files under `path` (or `path` itself) with one of the extensions, sorted. */
+async function filesIn(path: string, extensions: string[]): Promise<string[]> {
+  const info = await stat(path).catch(() => null);
+  if (info === null) return [];
+  if (info.isFile()) return [path];
+  const entries = await readdir(path, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((e) => e.isFile() && extensions.includes(extname(e.name).toLowerCase()))
+    .map((e) => join(e.parentPath, e.name))
+    .filter((file) => !file.split(sep).includes('node_modules'));
 }
 
-/**
- * Scans the configured paths of the repository for origins that are not allowed. Used for the web
- * source (`originScan`) and the server source (`serverOutboundScan`).
- */
+/** Scans files of the repository for addresses that no allowed prefix covers. */
 export async function scanRepositoryOrigins(
   root: string,
-  config: Pick<PrivacyConfig['originScan'], 'paths' | 'extensions' | 'allowedPrefixes'>,
+  config: OriginScan,
 ): Promise<{ findings: OriginFinding[]; filesScanned: number }> {
   const files: string[] = [];
-  for (const p of config.paths) await collectFiles(resolve(root, p), config.extensions, files);
+  for (const p of config.paths) files.push(...(await filesIn(resolve(root, p), config.extensions)));
   const findings: OriginFinding[] = [];
   for (const file of files.sort()) {
     const text = await readFile(file, 'utf8');
     findings.push(...scanOrigins(text, relative(root, file), config.allowedPrefixes));
   }
   return { findings, filesScanned: files.length };
-}
-
-/**
- * Scans the built web app (with the `ocr/` reader files) for addresses that are not allowed.
- * `scanned` is false when the folder does not exist (no build yet), so a test can skip.
- */
-export async function scanBuiltOutput(
-  root: string,
-  config: NonNullable<PrivacyConfig['builtOutputScan']>,
-): Promise<{ findings: OriginFinding[]; filesScanned: number; scanned: boolean }> {
-  const base = resolve(root, config.path);
-  try {
-    await stat(base);
-  } catch {
-    return { findings: [], filesScanned: 0, scanned: false };
-  }
-  const files: string[] = [];
-  await collectFiles(base, config.extensions, files);
-  const findings: OriginFinding[] = [];
-  for (const file of files.sort()) {
-    const text = await readFile(file, 'utf8');
-    findings.push(...scanOrigins(text, relative(root, file), config.allowedPrefixes));
-  }
-  return { findings, filesScanned: files.length, scanned: true };
 }
 
 /**
@@ -283,14 +216,9 @@ export function deniedLockfilePackages(
   lockfileText: string,
   deny: Record<string, string[]>,
 ): { name: string; group: string }[] {
-  const found: { name: string; group: string }[] = [];
-  for (const name of lockfilePackageNames(lockfileText)) {
-    for (const [group, denied] of Object.entries(deny)) {
-      if (group.startsWith('_') || !Array.isArray(denied)) continue;
-      if (denied.some((d) => matchesDeniedName(name, d))) found.push({ name, group });
-    }
-  }
-  return found;
+  return lockfilePackageNames(lockfileText).flatMap((name) =>
+    deniedGroups([name], deny).map((group) => ({ name, group })),
+  );
 }
 
 /** Hosts written as `host: 'name'` in the payment provider table. */

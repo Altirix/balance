@@ -30,13 +30,11 @@ export interface RequiredRule {
   reason: string;
 }
 
-/** Settings of the release wording lint. */
 export interface ReleaseWordingConfig {
   banned: BannedRule[];
   required: RequiredRule[];
 }
 
-/** One failure of the release wording lint. */
 export interface WordingIssue {
   kind: 'banned-wording' | 'missing-statement';
   id: string;
@@ -96,7 +94,6 @@ export function findMissingStatements(
   return issues;
 }
 
-/** Both checks for one file. */
 export function checkReleaseWording(
   markdown: string,
   file: string,

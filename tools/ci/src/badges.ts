@@ -7,10 +7,10 @@
  *          [--mutation <dir of shard reports>] [--lighthouse <manifest.json>]
  * An input that is missing is skipped with a warning, so the other badges still update.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { readJson, REPO_ROOT, runIfMain, toolConfig } from './config';
 
 export interface BadgeStyle {
   label: string;
@@ -102,13 +102,13 @@ export function lighthousePercent(manifest: LighthouseRun[], category: string): 
 
 /** Reads the shard reports named in stryker.shards.json. Throws when one is missing. */
 function readMutationReports(dir: string, root: string): MutationReport[] {
-  const shards = Object.keys(
-    JSON.parse(readFileSync(path.join(root, 'stryker.shards.json'), 'utf8')) as object,
-  ).filter((name) => !name.startsWith('_'));
+  const shards = Object.keys(readJson<object>(path.join(root, 'stryker.shards.json'))).filter(
+    (name) => !name.startsWith('_'),
+  );
   return shards.map((shard) => {
     const file = path.join(dir, `${shard}.json`);
     if (!existsSync(file)) throw new Error(`mutation reports: no ${shard}.json in ${dir}`);
-    return JSON.parse(readFileSync(file, 'utf8')) as MutationReport;
+    return readJson<MutationReport>(file);
   });
 }
 
@@ -128,7 +128,6 @@ function parseArgs(argv: string[]): { out: string; inputs: Map<string, string> }
 
 /** Badge name to its percent, for each input that is there. */
 function percents(inputs: Map<string, string>, root: string): Map<string, number> {
-  const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));
   const out = new Map<string, number>();
   const usable = (name: string): string | undefined => {
     const file = inputs.get(name);
@@ -149,7 +148,7 @@ function percents(inputs: Map<string, string>, root: string): Map<string, number
   }
   const lighthouse = usable('lighthouse');
   if (lighthouse !== undefined) {
-    const manifest = readJson(lighthouse) as LighthouseRun[];
+    const manifest = readJson<LighthouseRun[]>(lighthouse);
     out.set('lighthouse-performance', lighthousePercent(manifest, 'performance'));
     out.set('lighthouse-accessibility', lighthousePercent(manifest, 'accessibility'));
   }
@@ -158,13 +157,9 @@ function percents(inputs: Map<string, string>, root: string): Map<string, number
 
 function main(): void {
   const { out, inputs } = parseArgs(process.argv.slice(2));
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const root = path.join(here, '..', '..', '..');
-  const config = JSON.parse(
-    readFileSync(path.join(here, '..', 'badges.config.json'), 'utf8'),
-  ) as BadgesConfig;
+  const config = toolConfig<BadgesConfig>('badges.config.json');
   mkdirSync(out, { recursive: true });
-  for (const [name, percent] of percents(inputs, root)) {
+  for (const [name, percent] of percents(inputs, REPO_ROOT)) {
     const style = config.badges[name];
     if (style === undefined) throw new Error(`badges.config.json: no badge ${name}`);
     const file = badge(style, percent);
@@ -173,9 +168,4 @@ function main(): void {
   }
 }
 
-if (
-  process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  main();
-}
+runIfMain(import.meta.url, main);

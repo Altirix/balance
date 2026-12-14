@@ -25,7 +25,7 @@ test('the description picks the category until one is chosen by hand', async ({
   watch,
 }) => {
   const a = await newDevice('A');
-  await createGroup(a, watch, { group: 'Flat 12', you: 'Ana', others: ['Ben'] });
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
   const { page } = a;
 
   // Built-in words: a water company is Utilities › Water.

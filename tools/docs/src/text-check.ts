@@ -19,7 +19,6 @@ export interface TextCheckResult {
   warnings: TextIssue[];
 }
 
-/** Number of whitespace-separated words. */
 export function countWords(text: string): number {
   return text.split(/\s+/).filter((word) => word !== '').length;
 }

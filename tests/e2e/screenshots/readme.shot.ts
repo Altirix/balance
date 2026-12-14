@@ -1,19 +1,17 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT } from '../harness/paths.ts';
+import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT, required } from '../harness/paths.ts';
 import {
   addDays,
+  createGroup,
   addReceiptExtra,
   leaveSheet,
   openMember,
   openTab,
-  parseLink,
   pickCategory,
   pickFormDate,
   pickSubcategory,
-  shownLink,
-  type GroupLink,
   openAddExpense,
   pickCurrency,
   joinAs,
@@ -35,12 +33,6 @@ const NOON = 'T12:00:00+01:00';
 
 /** The trip: seven days ending today. Marta is the person holding the first phone. */
 const TRIP_DAYS = 6;
-
-function required(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === '') throw new Error(`${name} is not set by global setup`);
-  return value;
-}
 
 /** Today in the time zone of the demo phones, as `YYYY-MM-DD`. */
 function today(): string {
@@ -115,29 +107,6 @@ async function seedRates(days: Record<string, Record<string, string>>): Promise<
   if (!response.ok) throw new Error(`seeding rates failed with status ${response.status}`);
 }
 
-/** Creates a group with the form and returns its link. The phone then shows the balances. */
-async function createGroup(
-  page: Page,
-  input: { group: string; currency: string; you: string; others: string[] },
-): Promise<GroupLink> {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Create group' }).click();
-  await page.getByLabel('Group name').fill(input.group);
-  await page.getByLabel('Base currency').selectOption(input.currency);
-  await page.getByLabel('Your name').fill(input.you);
-  for (const [index, name] of input.others.entries()) {
-    const field = page.getByLabel(`Member ${index + 1}`);
-    await field.fill(name);
-    if (index < input.others.length - 1) await field.press('Enter');
-  }
-  await page.getByRole('button', { name: 'Create group' }).click();
-  await expect(page.getByRole('heading', { name: 'Group created' })).toBeVisible();
-  const link = parseLink(await shownLink(page));
-  await page.getByRole('button', { name: 'Continue to group' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
-  return link;
-}
-
 interface Expense {
   title: string;
   amount: string;
@@ -202,12 +171,15 @@ test('README screenshots', async ({ browser }) => {
   // ---- The Lisbon trip: four friends, EUR, one phone each for the people we need ----
   const marta = await newPhone(browser, appUrl, day(0));
   const { page } = marta;
-  const link = await createGroup(page, {
-    group: 'Lisbon trip',
-    currency: 'EUR',
-    you: 'Marta',
-    others: ['Tiago', 'Ines', 'Jonas'],
-  });
+  const link = await createGroup(
+    { page },
+    {
+      group: 'Lisbon trip',
+      currency: 'EUR',
+      you: 'Marta',
+      others: ['Tiago', 'Ines', 'Jonas'],
+    },
+  );
   await dismissHint(page);
 
   // One custom category of the group, used by one expense below.
@@ -441,7 +413,7 @@ test('README screenshots', async ({ browser }) => {
 
   // ---- A flat with recurring bills ----
   const flat = await newPhone(browser, appUrl, end);
-  await createGroup(flat.page, {
+  await createGroup(flat, {
     group: 'Flat 3B',
     currency: 'EUR',
     you: 'Marta',

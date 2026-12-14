@@ -11,7 +11,6 @@ export interface Violation {
   resourceType: string;
 }
 
-/** Options for runtimeAudit. */
 export interface RuntimeAuditOptions {
   /** Base URL of the app, such as http://127.0.0.1:4173 */
   baseUrl: string;
