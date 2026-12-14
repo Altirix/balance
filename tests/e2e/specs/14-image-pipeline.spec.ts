@@ -4,7 +4,10 @@ import { installImageFixtures } from '../support/image-fixtures.ts';
 import { bundleImagePipeline, PIPELINE_GLOBAL, PIPELINE_PATH } from '../support/image-bundle.ts';
 
 type Pipeline = typeof import('../../../apps/web/src/features/attachments/image.ts') &
-  Pick<typeof import('../../../packages/schema/src/image-file.ts'), 'isCleanImage' | 'readImageFile'>;
+  Pick<
+    typeof import('../../../packages/schema/src/image-file.ts'),
+    'isCleanImage' | 'readImageFile'
+  >;
 
 declare global {
   interface Window {
