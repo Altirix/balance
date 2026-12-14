@@ -184,9 +184,9 @@ function addContribution(
   } else if (type === 'settlement') {
     const settlement = record as SettlementRecord;
     if (settlement.deleted) return;
-    const { from_member_id: from, to_member_id: to, base_amount: amount } = settlement.data;
-    out.set(from, (out.get(from) ?? 0n) + sign * BigInt(amount));
-    out.set(to, (out.get(to) ?? 0n) - sign * BigInt(amount));
+    const { from_member_id, to_member_id, base_amount } = settlement.data;
+    addLines(out, [{ member_id: from_member_id, base_amount }], sign);
+    addLines(out, [{ member_id: to_member_id, base_amount }], -sign);
   }
 }
 
@@ -202,23 +202,23 @@ function balanceEffect(
   return toBalances(totals);
 }
 
+/** The fields that differ between two objects, except `skip`. */
+function changedFields(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  skip?: string,
+): FieldChange[] {
+  return [...new Set([...Object.keys(after), ...Object.keys(before)])]
+    .filter((field) => field !== skip && !sameValue(before[field], after[field]))
+    .map((field) => ({ field, before: before[field], after: after[field] }));
+}
+
 function fieldChanges(before: EntityRecord, after: EntityRecord): FieldChange[] {
   const b = recordContent(before) as Record<string, unknown>;
   const a = recordContent(after) as Record<string, unknown>;
-  const out: FieldChange[] = [];
-  const bData = b['data'] as Record<string, unknown>;
-  const aData = a['data'] as Record<string, unknown>;
-  for (const field of new Set([...Object.keys(aData), ...Object.keys(bData)])) {
-    if (!sameValue(bData[field], aData[field])) {
-      out.push({ field, before: bData[field], after: aData[field] });
-    }
-  }
-  for (const field of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (field !== 'data' && !sameValue(b[field], a[field])) {
-      out.push({ field, before: b[field], after: a[field] });
-    }
-  }
-  return out;
+  const beforeData = b['data'] as Record<string, unknown>;
+  const afterData = a['data'] as Record<string, unknown>;
+  return [...changedFields(beforeData, afterData), ...changedFields(b, a, 'data')];
 }
 
 /**
@@ -260,15 +260,10 @@ export function planRollback(
     entity_version: record.version + 1,
     conflict: false,
   } as AppliedEvent;
+  // The draft copies what it writes, so `state` stays as it is and the draft is dropped.
   const draft = new Draft(state);
-  draft.begin();
-  let after: EntityRecord | undefined;
-  try {
-    applyResolved(draft, applied);
-    after = getRecord(draft, type, target.entity_id);
-  } finally {
-    draft.rollback();
-  }
+  applyResolved(draft, applied);
+  const after = getRecord(draft, type, target.entity_id);
   if (after === undefined) {
     throw new ProjectionError('UNKNOWN_ENTITY', `${type} ${target.entity_id} not found`);
   }
