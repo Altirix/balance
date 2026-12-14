@@ -91,16 +91,9 @@ jobs:
         run: pnpm --filter @balance/web build
 
       - name: Bundle size
-        id: bundle-size
         run: |
           pnpm --filter @balance/web size
           pnpm --filter @balance/tools-ci precache-size --dir "$GITHUB_WORKSPACE/apps/web/dist"
-
-      - name: Start chunk sources (when the bundle size check fails)
-        if: failure() && steps.bundle-size.outcome == 'failure'
-        run: |
-          pnpm --filter @balance/web exec vite build --sourcemap --outDir "$RUNNER_TEMP/web-map" --emptyOutDir
-          pnpm --filter @balance/tools-ci chunk-sources --dir "$RUNNER_TEMP/web-map/assets"
 
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
