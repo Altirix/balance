@@ -38,7 +38,11 @@ async function openCategories(page: Page): Promise<void> {
 
 async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<void> {
   // A sheet that an earlier state opened closes first.
-  if ((await page.getByRole('dialog').count()) > 0) await page.keyboard.press('Escape');
+  const open = async () =>
+    (await page.getByRole('dialog').count()) + (await page.getByRole('alertdialog').count());
+  if ((await open()) > 0) await page.keyboard.press('Escape');
+  // Escape reaches a sheet only while focus is in it; else leave the page.
+  if ((await open()) > 0) await page.goto('/group');
   if ((await page.getByRole('navigation', { name: 'Group' }).count()) === 0)
     await page.goto('/group');
   await openTab(page, name);
@@ -110,7 +114,6 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Preset name').fill('Everyone equally');
     await page.getByRole('button', { name: 'Save preset' }).click();
     await page.getByRole('button', { name: 'Everyone equally' }).click();
-    await page.getByRole('button', { name: 'Add a payer', exact: true }).click();
     await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
     await page.getByLabel('Ana: amount paid').fill('25.58');
     await pill.click();
@@ -120,7 +123,6 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Add expense' }).first().click();
     await page.getByLabel('Amount', { exact: true }).fill('38.00');
     await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
-    await page.getByRole('button', { name: 'Add a payer', exact: true }).click();
     await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
     await page.getByLabel('Ana: amount paid').fill('30.00');
     await page.getByLabel('Ana: amount paid').blur();
@@ -345,6 +347,13 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Edit expense' }).click();
     await page.getByRole('button', { name: 'Save changes' }).waitFor();
   },
+  'edit-expense-delete': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByRole('button', { name: 'Delete expense' }).click();
+    await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
+  },
   'category-edit': async (page) => {
     // Surf, inside Entertainment (picked from More…), with the waves icon: board CategoryEdit.
     await openCategories(page);
@@ -447,7 +456,9 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       await reach(page);
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
-      if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+      const sheets =
+        (await page.getByRole('dialog').count()) + (await page.getByRole('alertdialog').count());
+      if (sheets > 0) await page.keyboard.press('Escape');
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
     });
   }

@@ -13,24 +13,43 @@
   margin: 6px 0 0;
 }
 
-/* "+ Add a payer" under Paid by and Date (board AddExpense). */
-.add-payer {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  margin-top: -6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent-text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
+/* The one payer (G122): name, the whole amount and a ▾; a native select over the row picks. */
+.payer-one {
+  position: relative;
+}
+
+.payer-one__amount {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.payer-one__amount--none {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.payer-one__chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-muted);
+}
+
+.payer-one__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
   cursor: pointer;
 }
 
-.add-payer .icon {
-  width: 16px;
-  height: 16px;
+.payer-one:has(.payer-one__select:focus-visible) {
+  border-radius: 8px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.payer-one__error {
+  flex-basis: 100%;
+  margin: 0;
 }

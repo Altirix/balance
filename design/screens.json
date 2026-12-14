@@ -212,6 +212,14 @@
           "name": "Paid by"
         },
         {
+          "role": "heading",
+          "name": "/^Paid by · 1 person/"
+        },
+        {
+          "role": "group",
+          "name": "Add a payer"
+        },
+        {
           "role": "textbox",
           "name": "Date"
         },
@@ -299,7 +307,7 @@
     {
       "id": "add-expense-payers",
       "route": "/group/add",
-      "state": "+ Add a payer, then a second payer: Date on its own row, then the Paid by card",
+      "state": "a second payer added with the chips: Date on its own row, then the Paid by card",
       "boards": {
         "light": "AddExpensePayers"
       },
@@ -552,6 +560,32 @@
         {
           "role": "button",
           "name": "Save changes"
+        }
+      ]
+    },
+    {
+      "id": "edit-expense-delete",
+      "route": "/expenses/:expenseId/edit",
+      "state": "the trash in the header: the delete sheet over the form",
+      "boards": {
+        "light": "EditExpenseDelete",
+        "dark": "EditExpenseDeleteDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Delete this expense?"
+        },
+        {
+          "role": "button",
+          "name": "Close, keep the expense"
+        },
+        {
+          "role": "button",
+          "name": "Yes, delete it"
+        },
+        {
+          "text": "/You can undo this from Activity\\.$/"
         }
       ]
     },

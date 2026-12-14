@@ -39,8 +39,6 @@ interface PaidByFieldProps {
   label?: string;
   /** Avatar tones by member (`memberTones`): the one payer shows their avatar (board AddExpense). */
   tones?: ReadonlyMap<string, number>;
-  /** No "Add a person" field: the form adds payers with "+ Add a payer" (board AddExpense). */
-  hideAdd?: boolean;
 }
 
 /**
@@ -96,7 +94,7 @@ export function PaidByField(props: PaidByFieldProps) {
   // The amount field being typed in shows the text as typed, also while it is empty.
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const setDraft = (next: PaidBy['payers']) => props.onChange({ ...value, payers: next });
-  const showEmpty = props.hideAdd !== true && ids.length > 0 && candidates.length > 0;
+  const showEmpty = ids.length > 0 && candidates.length > 0;
 
   return (
     <div className="field paid-by" id="expense-payers" ref={root}>

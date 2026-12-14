@@ -1317,14 +1317,6 @@ html:has(.app-shell--sheet .form-actions) {
   color: var(--color-text-muted);
 }
 
-/* Paid by and Date side by side (board AddExpense): Paid by takes the wider column. */
-.paid-date {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
-}
-
 /* The one payer's avatar sits inside the select, before the name. */
 .payer-row {
   position: relative;

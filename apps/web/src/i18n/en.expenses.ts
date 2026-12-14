@@ -149,7 +149,6 @@ export const expenses = {
       cardTotal: (paid: string, total: string) => `${paid} of ${total}`,
       addAsPayer: (name: string) => `Add ${name} as a payer`,
       addPayerLabel: 'Add a payer:',
-      keepOne: 'Close, keep one payer',
       payerN: (n: number) => `Payer ${n}`,
       remove: (name: string) => `Remove ${name} as payer`,
       amountLabel: (name: string) => `${name}: amount paid`,
@@ -324,6 +323,13 @@ export const expenses = {
     confirmBody: 'Balances change. The activity log keeps the history.',
     confirmYes: 'Yes, delete it',
     confirmNo: 'Keep expense',
+    // The delete sheet of Edit expense (board EditExpenseDelete)
+    sheetClose: 'Close, keep the expense',
+    sheetMeta: (date: string, paid: string, ways: number) =>
+      ways === 1 ? `${date} · ${paid}` : `${date} · ${paid} · split ${ways} ways`,
+    sheetBalances: (names: string) => `Balances change for ${names}.`,
+    sheetRefunds: (n: number) => (n === 1 ? 'Its 1 refund goes too.' : `Its ${n} refunds go too.`),
+    sheetUndo: 'You can undo this from Activity.',
     deleteFailed: 'The expense was not deleted. Try again.',
     sharedBy: (names: string) => `Shared by ${names}`,
   },

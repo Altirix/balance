@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { CloseIcon, PlusIcon } from '../../components/icons';
+import { useState } from 'react';
+import { ChevronDownIcon, CloseIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { formatAmount } from '../../features/expenses/format';
 import type { MemberOption } from '../../features/expenses/members';
@@ -9,6 +9,7 @@ import {
   payerAmountText,
   payerIdsOf,
   removePayer,
+  replacePayer,
   setPayerAmount,
   type PaidBy,
   type PayersEvaluation,
@@ -31,15 +32,18 @@ interface PayersCardProps {
   /** Members who can be added as a payer now. */
   addable: readonly MemberOption[];
   onChange: (value: PaidBy) => void;
-  /** With one payer left and no one being added, the form goes back to the one Paid by field. */
-  onClose: () => void;
+  /** ID of the one payer's picker, so the form can move focus to it on an error. */
+  pickerId: string;
+  /** Why the one payer is not valid, or null. */
+  error: string | null;
 }
 
 /**
- * The Paid by card (board AddExpenseMore): "Paid by · N people" and what is paid of the amount,
- * a row per payer with their amount and ×, and "+ Add a payer" with a chip per member who does
- * not pay yet. Each payer starts with an equal part; typing an amount pins it and the others
- * share the rest; clearing it unpins it.
+ * The Paid by card (boards AddExpense, AddExpenseMore). One payer: "Paid by · 1 person" and a row
+ * "Marta  €38.00 ▾" that picks who paid (G122). Two or more: what is paid of the amount, a row per
+ * payer with their amount and ×. Then "Add a payer:" with a chip per member who does not pay yet.
+ * Each payer starts with an equal part; typing an amount pins it and the others share the rest;
+ * clearing it unpins it.
  */
 export function PayersCard(props: PayersCardProps) {
   const { value, evaluation, currency, members } = props;
@@ -53,14 +57,10 @@ export function PayersCard(props: PayersCardProps) {
   const symbol = currencySymbol(currency);
 
   const add = (id: string) => props.onChange(addPayer(value, id, order));
-  const remove = (id: string) => {
-    const next = removePayer(value, id, order);
-    props.onChange(next);
-    if (!next.payers.several) props.onClose();
-  };
+  const remove = (id: string) => props.onChange(removePayer(value, id, order));
 
   return (
-    <section className="split-card payers-card" aria-labelledby="payers-card-title">
+    <section className="split-card payers-card">
       <div className="split-card__head">
         <h2 id="payers-card-title" className="split-card__title">
           {t.expenses.form.paidBy}{' '}
@@ -69,12 +69,13 @@ export function PayersCard(props: PayersCardProps) {
         {several ? <PaidOf {...props} evaluation={evaluation} /> : null}
       </div>
       <ul aria-label={p.names(ids.map(nameOf))} className="split-card__rows">
-        {ids.map((id) => (
+        {several ? null : <OnePayer {...props} id={ids[0] ?? ''} order={order} />}
+        {(several ? ids : []).map((id) => (
           <li key={id} className="split-line">
             <span className="split-line__who">
               <span className="split-line__name">{nameOf(id)}</span>
             </span>
-            {several ? (
+            {evaluation !== null ? (
               <label className="split-line__money">
                 <span aria-hidden="true">{symbol}</span>
                 <input
@@ -103,12 +104,11 @@ export function PayersCard(props: PayersCardProps) {
                 />
               </label>
             ) : null}
-            {/* With one payer the x closes the card: back to the one Paid by field. */}
             <button
               type="button"
               className="split-line__remove"
-              aria-label={several ? p.remove(nameOf(id)) : p.keepOne}
-              onClick={() => (several ? remove(id) : props.onClose())}
+              aria-label={p.remove(nameOf(id))}
+              onClick={() => remove(id)}
             >
               <CloseIcon className="icon" />
             </button>
@@ -174,47 +174,52 @@ function PaidProblem(props: PayersCardProps & { evaluation: PayersEvaluation }) 
   return <p className="field__error payers-card__problem">{text}</p>;
 }
 
-interface PaidAndDateProps {
-  value: PaidBy;
-  evaluation: PayersEvaluation | null;
-  total: number | null;
-  currency: string;
-  members: readonly MemberOption[];
-  addable: readonly MemberOption[];
-  onChange: (value: PaidBy) => void;
-  /** The one Paid by field. */
-  single: ReactNode;
-  /** The Date field. */
-  date: ReactNode;
-}
-
 /**
- * One payer: Paid by and Date side by side, then "+ Add a payer" (board AddExpense). Two or more,
- * or a payer being added: Date on its own row, then the Paid by card (board AddExpenseMore).
+ * The one payer (G122): their name and the whole amount, muted while there is none, and a ▾. The
+ * row is a picker: a native select over it changes who paid.
  */
-export function PaidAndDate(props: PaidAndDateProps) {
-  const [open, setOpen] = useState(false);
-  if (props.value.payers.several || open) {
-    return (
-      <>
-        {props.date}
-        <PayersCard {...props} onClose={() => setOpen(false)} />
-      </>
-    );
-  }
-  const canAdd = props.addable.some((m) => m.id !== props.value.payerId);
+function OnePayer(props: PayersCardProps & { id: string; order: readonly string[] }) {
+  const { value, members, id, currency } = props;
+  const own = members.find((m) => m.id === id);
+  const options = [
+    ...(own !== undefined && !props.addable.some((a) => a.id === id) ? [own] : []),
+    ...props.addable,
+  ];
+  const errorId = `${props.pickerId}-error`;
   return (
-    <>
-      <div className="paid-date">
-        {props.single}
-        {props.date}
-      </div>
-      {canAdd ? (
-        <button type="button" className="add-payer" onClick={() => setOpen(true)}>
-          <PlusIcon className="icon" />
-          {t.expenses.form.payers.addPayer}
-        </button>
+    <li className="split-line payer-one">
+      <span className="split-line__who">
+        <span className="split-line__name">{own?.name ?? ''}</span>
+      </span>
+      <span
+        className={
+          props.total === null ? 'payer-one__amount payer-one__amount--none' : 'payer-one__amount'
+        }
+        aria-hidden="true"
+      >
+        {formatAmount(Math.abs(props.total ?? 0), currency)}
+      </span>
+      <ChevronDownIcon className="icon payer-one__chevron" />
+      <select
+        id={props.pickerId}
+        className="payer-one__select"
+        aria-label={t.expenses.form.paidBy}
+        aria-invalid={props.error ? true : undefined}
+        aria-describedby={props.error ? errorId : undefined}
+        value={id}
+        onChange={(e) => props.onChange(replacePayer(value, id, e.target.value, props.order))}
+      >
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </select>
+      {props.error ? (
+        <p id={errorId} className="field__error payer-one__error">
+          {props.error}
+        </p>
       ) : null}
-    </>
+    </li>
   );
 }

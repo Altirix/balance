@@ -779,12 +779,20 @@ describe('edit expense (board EditExpense)', () => {
     const router = renderAt(`/expenses/${created.entity_id}/edit`);
     expect(await screen.findByRole('button', { name: e.form.saveChanges })).toBeVisible();
     expect(screen.queryByRole('button', { name: e.form.save })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: e.detail.delete }));
-    const confirm = screen.getByRole('alertdialog', { name: e.detail.confirmTitle });
-    await userEvent.click(within(confirm).getByRole('button', { name: e.detail.confirmNo }));
+    const trash = screen.getByRole('button', { name: e.detail.delete });
+    await userEvent.click(trash);
+    // The sheet (board EditExpenseDelete): the expense, who it moves, undo from Activity.
+    const sheet = await screen.findByRole('alertdialog', { name: e.detail.confirmTitle });
+    expect(sheet).toHaveTextContent('Lunch');
+    expect(sheet).toHaveTextContent('Ana paid · split 3 ways');
+    expect(sheet).toHaveAccessibleDescription(
+      `${e.detail.sheetBalances('Ana, Ben and Chloe')} ${e.detail.sheetUndo}`,
+    );
+    await userEvent.click(within(sheet).getByRole('button', { name: e.detail.sheetClose }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: e.detail.delete }));
-    await userEvent.click(screen.getByRole('button', { name: e.detail.confirmYes }));
+    expect(trash).toHaveFocus();
+    await userEvent.click(trash);
+    await userEvent.click(await screen.findByRole('button', { name: e.detail.confirmYes }));
     await waitFor(async () => expect((await outboxEvents()).at(-1)?.type).toBe('expense.deleted'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
   });

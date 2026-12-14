@@ -55,10 +55,8 @@ async function seedPayers(
 /** The live "paid so far" line. */
 const status = () => document.getElementById('expense-payers-status') as HTMLElement;
 
-/** "+ Add a payer" under Paid by when there is one payer, then the member's chip in the card. */
+/** The member's "Add a payer:" chip in the Paid by card. */
 async function addPayer(name: string) {
-  const link = screen.queryByRole('button', { name: p.addPayer });
-  if (link !== null) await userEvent.click(link);
   await userEvent.click(await screen.findByRole('button', { name: p.addAsPayer(name) }));
 }
 
@@ -79,26 +77,21 @@ function offered(select: HTMLElement): string[] {
 }
 
 describe('add expense with several payers', () => {
-  it('keeps one payer as the default, with "+ Add a payer" under it', async () => {
+  it('keeps one payer as the default, in the Paid by card with chips to add more', async () => {
     const g = await seedWithDan();
     renderAt('/group/add');
     const paidBy = await screen.findByLabelText(e.form.paidBy);
-    expect(paidBy).toBeVisible();
     expect(paidBy.tagName).toBe('SELECT');
     expect(paidBy).toHaveValue(g.ana);
     expect(offered(paidBy)).toEqual(['Ana', 'Ben', 'Chloe', 'Dan']);
-    // One payer: no x, no card, no switch.
-    expect(screen.queryByRole('button', { name: /as payer$/ })).toBeNull();
+    // One payer (G122): "Paid by · 1 person", no total, no amount field, no x.
+    const card = screen.getByRole('heading', { name: /^Paid by/ });
+    expect(card).toHaveTextContent('1 person');
+    expect(status()).toBeNull();
+    expect(screen.queryAllByLabelText(/amount paid$/)).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /^Remove .* as payer$/ })).toBeNull();
     expect(screen.getByRole('radiogroup')).toHaveAccessibleName(e.form.category);
-    expect(screen.queryByRole('switch', { name: /paid/i })).toBeNull();
-    // "+ Add a payer" opens the Paid by card with a chip for each member who does not pay.
-    await userEvent.click(screen.getByRole('button', { name: p.addPayer }));
-    expect(screen.getByRole('heading', { name: /^Paid by/ })).toBeVisible();
     expect(offeredChips()).toEqual(['Ben', 'Chloe', 'Dan']);
-    // Its x with one payer goes back to the one Paid by field.
-    await userEvent.click(screen.getByRole('button', { name: p.keepOne }));
-    expect(screen.getByLabelText(e.form.paidBy)).toHaveValue(g.ana);
-    expect(screen.queryByRole('heading', { name: /^Paid by/ })).toBeNull();
   });
 
   it('changes who paid in place in the same dropdown', async () => {
@@ -111,7 +104,7 @@ describe('add expense with several payers', () => {
     expect(paidBy).toHaveValue(g.ben);
     expect(paidBy).toHaveFocus();
     // Still one payer.
-    expect(screen.queryByRole('heading', { name: /^Paid by/ })).toBeNull();
+    expect(screen.getByRole('heading', { name: /^Paid by/ })).toHaveTextContent('1 person');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -157,7 +150,7 @@ describe('add expense with several payers', () => {
     expect(screen.queryByRole('button', { name: /as payer$/ })).toBeNull();
     expect(screen.queryByLabelText(p.amountLabel('Ben'))).toBeNull();
     expect(document.getElementById('expense-payers-status')).toBeNull();
-    expect(screen.getByRole('button', { name: p.addPayer })).toBeVisible();
+    expect(screen.getByRole('heading', { name: /^Paid by/ })).toHaveTextContent('1 person');
 
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));

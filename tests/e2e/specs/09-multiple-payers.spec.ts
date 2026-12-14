@@ -18,10 +18,9 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   await a.page.getByRole('link', { name: 'Add the first expense' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('60.00');
   await a.page.getByLabel('Description').fill('Dinner');
-  // One payer to start; "+ Add a payer" opens the Paid by card, and Ben's chip adds him.
+  // One payer to start, in the Paid by card; Ben's chip adds him.
   await expect(a.page.getByLabel('Paid by')).toHaveValue(/.+/);
   await expect(a.page.getByRole('button', { name: /as payer$/ })).toHaveCount(0);
-  await a.page.getByRole('button', { name: 'Add a payer', exact: true }).click();
   await a.page.getByRole('button', { name: 'Add Ben as a payer' }).click();
   await expect(a.page.getByRole('heading', { name: /^Paid by · 2 people/ })).toBeVisible();
   // The two payers share the total equally until an amount is typed.

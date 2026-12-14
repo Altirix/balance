@@ -1,0 +1,68 @@
+/* Delete on Edit expense (board EditExpenseDelete): a short sheet, the expense as a card, the
+   body, and one red button. */
+.cat-sheet.delete-sheet {
+  height: auto;
+  gap: 14px;
+  padding: 0 20px 20px;
+}
+
+.delete-sheet .cat-sheet__head {
+  padding: 6px 0 0;
+}
+
+.delete-sheet__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.delete-sheet__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.delete-sheet__name {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete-sheet__meta {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.delete-sheet__amount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.delete-sheet__body {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.delete-sheet__yes {
+  gap: 8px;
+}
+
+.delete-sheet__yes .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.delete-sheet .cat-sheet__head .icon {
+  width: 16px;
+  height: 16px;
+}
