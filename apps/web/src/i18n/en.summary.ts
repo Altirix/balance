@@ -71,6 +71,15 @@ export const summary = {
   /** The line under the grid for the chosen day: "Sat 8 Jun · €148.00 · 4 expenses". */
   dayReadout: (day: string, amount: string | null, count: string) =>
     amount === null ? `${day} · nothing spent` : `${day} · ${amount} · ${count}`,
+  /** The last column of the day grid: each week's total (gap 95). */
+  weekColumn: 'Week',
+  /** An opened week's days (board SummaryWeekOpened). */
+  dayHint: 'Tap a day to see its expenses.',
+  openDay: (day: string, amount: string) => `${day}, ${amount}. Show its expenses`,
+  /** An opened day (board SummaryDayOpened). */
+  expensesCard: 'Expenses',
+  seeInExpenses: 'See in Expenses',
+  weekCell: (first: string, amount: string) => `Week of ${first}, ${amount}`,
   heatLess: 'less',
   heatMore: 'more',
   heatPeak: (day: string, amount: string) => `peak: ${day}, ${amount}`,

@@ -675,6 +675,83 @@
       ]
     },
     {
+      "id": "summary-week-opened",
+      "route": "/summaries",
+      "state": "a week opened from the Week column",
+      "boards": {
+        "light": "SummaryWeekOpened",
+        "dark": "SummaryWeekOpenedDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Back to /"
+        },
+        {
+          "role": "region",
+          "name": "By day"
+        },
+        {
+          "role": "region",
+          "name": "By category"
+        }
+      ]
+    },
+    {
+      "id": "summary-day-opened",
+      "route": "/summaries",
+      "state": "a day opened from the day grid",
+      "boards": {
+        "light": "SummaryDayOpened",
+        "dark": "SummaryDayOpenedDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Back to /"
+        },
+        {
+          "role": "region",
+          "name": "Expenses"
+        },
+        {
+          "role": "link",
+          "name": "See in Expenses"
+        },
+        {
+          "role": "region",
+          "name": "By member"
+        }
+      ]
+    },
+    {
+      "id": "summary-custom",
+      "route": "/summaries",
+      "state": "Custom picked: From and To",
+      "boards": {
+        "light": "SummaryCustom",
+        "dark": "SummaryCustomDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Custom"
+        },
+        {
+          "role": "textbox",
+          "name": "From"
+        },
+        {
+          "role": "region",
+          "name": "By day"
+        },
+        {
+          "role": "region",
+          "name": "By category"
+        }
+      ]
+    },
+    {
       "id": "more",
       "route": "/more",
       "boards": {

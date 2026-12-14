@@ -50,6 +50,12 @@ export function Expenses() {
   return <ExpensesBody ctx={ctx} />;
 }
 
+/** Summary's "See in Expenses" opens the list searched for one day (gap 95). */
+function askedFilters(state: unknown): ListFilters {
+  const query = (state as { query?: unknown } | null)?.query;
+  return typeof query === 'string' ? { query } : NO_FILTERS;
+}
+
 function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const s = t.expenses.list;
   const location = useLocation();
@@ -58,7 +64,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     navType === 'POP' || (location.state as { restoreList?: boolean } | null)?.restoreList === true;
   // Read once: the place Back returns to. A fresh visit starts at the top with no filters.
   const [start] = useState(() => (comingBack ? recalledList(ctx.groupId) : null));
-  const [filters, setFilters] = useState<ListFilters>(start?.filters ?? NO_FILTERS);
+  const [filters, setFilters] = useState(() => start?.filters ?? askedFilters(location.state));
   // What is in the search field now. The search runs on `filters.query`, a moment later.
   const [typed, setTyped] = useState(filters.query);
   const [limit, setLimit] = useState(start?.limit ?? PAGE_SIZE);

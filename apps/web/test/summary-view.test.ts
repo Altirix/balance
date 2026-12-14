@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Summary } from '@balance/core';
-import { heatModel } from '../src/features/summary';
-import { categoryById } from '@balance/schema';
 import {
-  categoryRows,
-  formatWhole,
-  monthBars,
-  periodLabel,
-  spanLine,
-} from '../src/features/summary/view';
+  budgetScopeOf,
+  formatSpan,
+  headerOf,
+  heatModel,
+  rangeOfView,
+  shapeOf,
+} from '../src/features/summary';
+import { categoryById } from '@balance/schema';
+import { categoryRows, formatWhole, monthBars, spanLine } from '../src/features/summary/view';
 
 function result(over: Partial<Summary>): Summary {
   return {
@@ -24,11 +25,40 @@ function result(over: Partial<Summary>): Summary {
 }
 
 describe('summary header and total (board Summaries)', () => {
-  it('names the period in the header pill', () => {
-    expect(periodLabel('thisMonth', { from: '2026-06-01', to: '2026-06-30' })).toBe('Jun 2026');
-    expect(periodLabel('lastMonth', { from: '2026-05-01', to: '2026-05-31' })).toBe('May 2026');
-    expect(periodLabel('thisYear', { from: '2026-01-01', to: '2026-12-31' })).toBe('2026');
-    expect(periodLabel('all', { from: null, to: null })).toBe('All time');
+  it('names the view in the header pill (gap 95)', () => {
+    const today = '2026-06-10';
+    expect(headerOf({ kind: 'preset', key: 'thisMonth' }, today)).toBe('Jun 2026');
+    expect(headerOf({ kind: 'preset', key: 'thisYear' }, today)).toBe('2026');
+    expect(headerOf({ kind: 'preset', key: 'all' }, today)).toBe('All time');
+    expect(headerOf({ kind: 'month', month: '2026-05' }, today)).toBe('May 2026');
+    expect(headerOf({ kind: 'week', from: '2026-06-01', to: '2026-06-07' }, today)).toBe(
+      '1 – 7 Jun 2026',
+    );
+    expect(headerOf({ kind: 'day', date: '2026-06-08' }, today)).toBe('Mon 8 Jun 2026');
+  });
+
+  it('writes spans across months and years', () => {
+    expect(formatSpan('2026-06-29', '2026-07-05')).toBe('29 Jun – 5 Jul 2026');
+    expect(formatSpan('2025-12-29', '2026-01-04')).toBe('29 Dec 2025 – 4 Jan 2026');
+  });
+
+  it('shows a custom range up to 62 days as days, longer as months (gap 95)', () => {
+    expect(shapeOf({ kind: 'custom', from: '2026-05-01', to: '2026-07-01' })).toBe('days');
+    expect(shapeOf({ kind: 'custom', from: '2026-05-01', to: '2026-07-02' })).toBe('months');
+    expect(shapeOf({ kind: 'week', from: '2026-06-01', to: '2026-06-07' })).toBe('week');
+    expect(rangeOfView({ kind: 'day', date: '2026-06-08' }, '2026-06-10')).toEqual({
+      from: '2026-06-08',
+      to: '2026-06-08',
+    });
+  });
+
+  it('applies monthly budgets to a month or a year, not to a week (gap 95)', () => {
+    const today = '2026-06-10';
+    expect(budgetScopeOf({ kind: 'preset', key: 'thisMonth' }, today)?.months).toBe(1);
+    expect(budgetScopeOf({ kind: 'preset', key: 'thisYear' }, today)?.months).toBe(12);
+    expect(budgetScopeOf({ kind: 'month', month: '2026-05' }, today)?.period).toBe('in May');
+    expect(budgetScopeOf({ kind: 'week', from: '2026-06-01', to: '2026-06-07' }, today)).toBeNull();
+    expect(budgetScopeOf({ kind: 'preset', key: 'all' }, today)).toBeNull();
   });
 
   it('rounds to whole units for averages and month bars', () => {
@@ -46,7 +76,7 @@ describe('summary header and total (board Summaries)', () => {
         { date: '2026-06-10', total: 3940, count: 2 },
       ],
     });
-    expect(spanLine(month, 'thisMonth')).toEqual({
+    expect(spanLine(month, 'days', { from: '2026-06-01', to: '2026-06-30' })).toEqual({
       text: '23 expenses over 9 days',
       perDay: '€72',
     });
@@ -58,7 +88,7 @@ describe('summary header and total (board Summaries)', () => {
         { date: '2026-06-12', total: 100, count: 1 },
       ],
     });
-    expect(spanLine(year, 'thisYear')).toEqual({
+    expect(spanLine(year, 'months', { from: '2026-01-01', to: '2026-12-31' })).toEqual({
       text: '168 expenses over 6 months',
       perDay: null,
     });

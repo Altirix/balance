@@ -11,8 +11,8 @@ import {
 import { categoryVisual, type CategoryVisual } from '../categories/visual';
 import { formatAmount } from '../currency/format';
 import { decimalsOf } from '../settlements/money';
-import { formatMonth, formatMonthShort } from './range';
-import type { RangeKey } from './constants';
+import { formatMonthShort } from './range';
+import { daysIn, type BudgetScope, type ViewShape } from './drill';
 import { t } from '../../i18n';
 
 /** Categories the By category card shows before "All N categories" (gap 69). */
@@ -21,19 +21,10 @@ export const TOP_CATEGORIES = 5;
 /** A budget is "near" from this share of it on (gap 85: amber bar). */
 export const BUDGET_NEAR_PERCENT = 90;
 
-const DAY_MS = 86_400_000;
-
 /** "€72", "€1,180": an amount rounded to whole units, for averages and bar labels. */
 export function formatWhole(amount: number, currency: string): string {
   const unit = 10 ** decimalsOf(currency);
   return formatAmount(Math.round(amount / unit) * unit, currency).replace(/\.\d+$/, '');
-}
-
-/** The period in the header pill: "Jun 2026", "2026" or "All time". */
-export function periodLabel(key: RangeKey, range: SummaryRange): string {
-  if (key === 'all' || range.from === null) return t.summary.ranges.allTime;
-  if (key === 'thisYear') return range.from.slice(0, 4);
-  return formatMonth(range.from.slice(0, 7));
 }
 
 function months(from: string, to: string): number {
@@ -43,20 +34,31 @@ function months(from: string, to: string): number {
 }
 
 /**
- * The line under the total (board Summaries): "23 expenses over 9 days, €72 a day" for a month,
- * "168 expenses over 6 months" for a year or all time. The span runs from the first to the last
- * day (or month) with spending.
+ * The line under the total (boards Summaries, SummaryWeekOpened, SummaryCustom, SummaryDayOpened):
+ * "23 expenses over 9 days, €72 a day" for a month (first to last day with spending), "16 expenses
+ * over 7 days, €63 a day" for a week or a custom range (all its days), "168 expenses over 6
+ * months" for months, "4 expenses" for a day.
  */
-export function spanLine(result: Summary, key: RangeKey): { text: string; perDay: string | null } {
+export function spanLine(
+  result: Summary,
+  shape: ViewShape,
+  range: SummaryRange,
+  whole = false,
+): { text: string; perDay: string | null } {
   const s = t.summary;
   const count = s.expenseCount(result.count);
   const first = result.byDay[0]?.date;
   const last = result.byDay[result.byDay.length - 1]?.date;
-  if (first === undefined || last === undefined) return { text: count, perDay: null };
-  if (key === 'thisYear' || key === 'all') {
+  if (first === undefined || last === undefined || shape === 'day') {
+    return { text: count, perDay: null };
+  }
+  if (shape === 'months') {
     return { text: s.overMonths(count, months(first, last)), perDay: null };
   }
-  const days = Math.round((Date.parse(last) - Date.parse(first)) / DAY_MS) + 1;
+  const days =
+    whole && range.from !== null && range.to !== null
+      ? daysIn(range.from, range.to)
+      : daysIn(first, last);
   return {
     text: s.overDays(count, days),
     perDay: formatWhole(Math.round(result.total / days), result.currency),
@@ -84,15 +86,6 @@ export interface CategoryRow {
 export function formatWholePercent(hundredths: number): string {
   if (hundredths > 0 && hundredths < 50) return '<1%';
   return `${Math.floor((hundredths + 50) / 100)}%`;
-}
-
-/**
- * The budgets that apply to the shown period: monthly budgets, times `months` (a year is 12 ×
- * monthly, user 13 Dec). `period` ends the note: "this month", "in May", "a year".
- */
-export interface BudgetScope {
-  period: string;
-  months: number;
 }
 
 function budgetOf(line: BudgetLine, currency: string, scope: BudgetScope) {

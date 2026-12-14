@@ -118,7 +118,30 @@ const REACH: Record<string, Reach> = {
   'summary-month-opened': async (page) => {
     await tab(page, 'Summary');
     await page.getByRole('button', { name: 'This year' }).click();
-    await page.getByRole('button', { name: /Show its days$/ }).last().click();
+    await page
+      .getByRole('button', { name: /Show its days$/ })
+      .last()
+      .click();
+  },
+  'summary-week-opened': async (page) => {
+    await tab(page, 'Summary');
+    await page
+      .getByRole('button', { name: /^Week of / })
+      .first()
+      .click();
+  },
+  'summary-day-opened': async (page) => {
+    await tab(page, 'Summary');
+    await page.getByRole('button', { name: 'This month' }).click();
+    await page
+      .getByRole('region', { name: 'By day' })
+      .getByRole('button', { name: /\d expenses?$/ })
+      .first()
+      .click();
+  },
+  'summary-custom': async (page) => {
+    await tab(page, 'Summary');
+    await page.getByRole('button', { name: 'Custom' }).click();
   },
   more: async (page) => {
     await tab(page, 'More');

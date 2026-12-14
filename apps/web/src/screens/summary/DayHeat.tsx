@@ -12,6 +12,7 @@ import {
 } from '../../features/summary';
 import { formatWhole } from '../../features/summary/view';
 import { t } from '../../i18n';
+import { ChevronRightIcon } from '../../components/icons';
 
 interface DayHeatProps {
   byDay: readonly DaySpend[];
@@ -19,6 +20,10 @@ interface DayHeatProps {
   currency: string;
   /** Today, `YYYY-MM-DD`: picked first when the grid shows it (gap 81). */
   today?: string;
+  /** Opens a day with spending (gap 95). Without it a tap only picks the day. */
+  onOpenDay?: (date: string) => void;
+  /** Opens a week from its total at the end of the row (gap 95, option B). */
+  onOpenWeek?: (from: string, to: string) => void;
 }
 
 /** Moves of the arrow keys, in days. */
@@ -29,7 +34,7 @@ const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
  * the amount and the count. The chosen day shows in a line under the grid. One day is in the tab
  * order at a time; the arrow keys move between days.
  */
-export function DayHeat({ byDay, range, currency, today }: DayHeatProps) {
+export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }: DayHeatProps) {
   const s = t.summary;
   const model = useMemo(() => heatModel(byDay, range, today), [byDay, range, today]);
   const [picked, setPicked] = useState<string | null>(null);
@@ -61,14 +66,24 @@ export function DayHeat({ byDay, range, currency, today }: DayHeatProps) {
 
   return (
     <div className="heat">
-      <div ref={grid} className="heat__grid" role="group" aria-label={s.dayGrid}>
+      <div
+        ref={grid}
+        className={onOpenWeek === undefined ? 'heat__grid' : 'heat__grid heat__grid--weeks'}
+        role="group"
+        aria-label={s.dayGrid}
+      >
         {s.weekdays.map((w) => (
           <span key={w} className="heat__weekday" aria-hidden="true">
             {w}
           </span>
         ))}
-        {model.weeks.flatMap((week, w) =>
-          week.map((day, i) =>
+        {onOpenWeek === undefined ? null : (
+          <span className="heat__weekday" aria-hidden="true">
+            {s.weekColumn}
+          </span>
+        )}
+        {model.weeks.flatMap((week, w) => [
+          ...week.map((day, i) =>
             day === null ? (
               <span key={`pad-${w}-${i}`} className="heat__pad" aria-hidden="true" />
             ) : (
@@ -84,14 +99,20 @@ export function DayHeat({ byDay, range, currency, today }: DayHeatProps) {
                 )}
                 aria-pressed={day.date === chosen.date}
                 tabIndex={day.date === chosen.date ? 0 : -1}
-                onClick={() => setPicked(day.date)}
+                onClick={() => {
+                  setPicked(day.date);
+                  if (day.count > 0) onOpenDay?.(day.date);
+                }}
                 onKeyDown={(e) => move(e, day)}
               >
                 {dayOfMonth(day.date)}
               </button>
             ),
           ),
-        )}
+          onOpenWeek === undefined ? null : (
+            <WeekCell key={`week-${w}`} week={week} currency={currency} onOpen={onOpenWeek} />
+          ),
+        ])}
       </div>
       <p className="heat__readout" aria-live="polite">
         {s.dayReadout(formatDayShort(chosen.date), amountOf(chosen), s.expenseCount(chosen.count))}
@@ -109,4 +130,39 @@ export function DayHeat({ byDay, range, currency, today }: DayHeatProps) {
       {model.capped ? <p className="summary__meta">{s.heatCapped(HEAT_MAX_WEEKS)}</p> : null}
     </div>
   );
+}
+
+/** The week's total at the end of its row, "€443 ›": opens the week (gap 95). */
+function WeekCell({
+  week,
+  currency,
+  onOpen,
+}: {
+  week: readonly (HeatDay | null)[];
+  currency: string;
+  onOpen: (from: string, to: string) => void;
+}) {
+  const days = week.filter((d): d is HeatDay => d !== null);
+  const first = days[0];
+  const last = days[days.length - 1];
+  const total = days.reduce((sum, d) => sum + Math.max(0, d.total), 0);
+  if (first === undefined || last === undefined || total === 0) {
+    return <span className="heat__week heat__week--none" aria-hidden="true" />;
+  }
+  return (
+    <button
+      type="button"
+      className="heat__week"
+      aria-label={t.summary.weekCell(formatDayMonth(first.date), formatAmount(total, currency))}
+      onClick={() => onOpen(first.date, last.date)}
+    >
+      {formatWhole(total, currency)}
+      <ChevronRightIcon className="heat__week-icon" />
+    </button>
+  );
+}
+
+/** "1 June". */
+function formatDayMonth(date: string): string {
+  return formatDayLong(date).replace(/^\S+ /, '');
 }

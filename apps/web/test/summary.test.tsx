@@ -1,5 +1,5 @@
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -191,7 +191,40 @@ describe('summary screen', () => {
     );
   });
 
-  it('offers three periods, with the period in the header pill', async () => {
+  it('opens a week, then a day, and goes back (gap 95, boards SummaryWeekOpened, SummaryDayOpened)', async () => {
+    await seedBalancesGroup(GROUP);
+    renderSummary();
+    await screen.findByText('£120.00', { selector: 'p' });
+    await userEvent.click(screen.getByRole('button', { name: /^Week of .*£120/ }));
+    const week = screen.getByText(/ – /, { selector: '.summary__period' }).textContent ?? '';
+    expect(screen.queryByRole('region', { name: s.byDay })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /£120.00\. Show its expenses$/ }));
+    const card = await screen.findByRole('region', { name: s.expensesCard });
+    expect(within(card).getByText('Vet')).toBeInTheDocument();
+    expect(within(card).getByText('Bus')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /See in Expenses/ })).toHaveAttribute(
+      'href',
+      '/expenses',
+    );
+    expect(screen.queryByRole('region', { name: s.byCategory })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: s.backTo(week) }));
+    expect(await screen.findByText(week, { selector: '.summary__period' })).toBeInTheDocument();
+  });
+
+  it('shows a custom range from the 1st of this month to today (gap 95, board SummaryCustom)', async () => {
+    await seedBalancesGroup(GROUP);
+    renderSummary();
+    await screen.findByText('£120.00', { selector: 'p' });
+    await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
+    const from = screen.getByLabelText(s.customFrom);
+    expect(from).toHaveValue(`${TODAY.slice(0, 7)}-01`);
+    expect(screen.getByLabelText(s.customTo)).toHaveValue(TODAY);
+    expect(await screen.findByText('£120.00', { selector: 'p' })).toBeInTheDocument();
+    fireEvent.change(from, { target: { value: lastMonthDate() } });
+    expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+  });
+
+  it('offers four periods, with the period in the header pill (gap 82)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
     const periods = await screen.findByRole('group', { name: s.rangeLabel });
@@ -199,7 +232,7 @@ describe('summary screen', () => {
       within(periods)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['This month', 'This year', 'All']);
+    ).toEqual(['This month', 'This year', 'All', 'Custom']);
     await userEvent.click(within(periods).getByRole('button', { name: 'All' }));
     expect(await screen.findByText(s.ranges.allTime)).toBeVisible();
   });
