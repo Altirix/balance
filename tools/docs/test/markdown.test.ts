@@ -4,7 +4,7 @@ import {
   extractMermaidBlocks,
   extractProseParagraphs,
   extractProseSentences,
-} from '../src/extract';
+} from '../src/lint';
 
 describe('extractFencedBlocks', () => {
   it('returns each fenced block with its language, lines and code', () => {
