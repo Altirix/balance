@@ -15,12 +15,10 @@ export const ENTITY_TYPES = [
 ] as const;
 /** Entity type enum schema. */
 export const EntityType = z.enum(ENTITY_TYPES);
-/** Entity type. */
 export type EntityType = z.infer<typeof EntityType>;
 
 /** Payload for events that carry no fields (`none` in the catalogue). */
 export const EmptyPayload = z.strictObject({});
-/** Empty payload type. */
 export type EmptyPayload = z.infer<typeof EmptyPayload>;
 
 /**

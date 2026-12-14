@@ -5,7 +5,6 @@ import { EmptyPayload, eventBody } from './common';
 
 /** Payment handle providers and copy-only bank fields (F11, D22). */
 export const PaymentProvider = z.enum(['monzo', 'revolut', 'paypal', 'venmo', 'iban', 'bank']);
-/** Payment provider type. */
 export type PaymentProvider = z.infer<typeof PaymentProvider>;
 
 /** One stored payment handle. Provider-specific patterns are checked where links are built. */
@@ -13,7 +12,6 @@ export const PaymentHandle = z.strictObject({
   provider: PaymentProvider,
   value: label(MAX_PAYMENT_HANDLE_LENGTH),
 });
-/** Payment handle type. */
 export type PaymentHandle = z.infer<typeof PaymentHandle>;
 
 /** List of payment handles with at most one for each provider (F11-A1). */
@@ -35,7 +33,6 @@ export const MemberPeriod = z
     message: 'Leave date is before join date',
     path: ['leave_date'],
   });
-/** Member period type. */
 export type MemberPeriod = z.infer<typeof MemberPeriod>;
 
 /** List of 1 to `MAX_MEMBER_PERIODS` active periods. The size check aborts. */
@@ -47,7 +44,6 @@ export const MemberAddedPayload = z.strictObject({
   periods: MemberPeriods,
   payment_handles: PaymentHandles,
 });
-/** `member.added` payload type. */
 export type MemberAddedPayload = z.infer<typeof MemberAddedPayload>;
 
 /** Payload of `member.updated`. */
@@ -55,14 +51,12 @@ export const MemberUpdatedPayload = z.strictObject({
   name: label(MAX_MEMBER_NAME_LENGTH),
   payment_handles: PaymentHandles,
 });
-/** `member.updated` payload type. */
 export type MemberUpdatedPayload = z.infer<typeof MemberUpdatedPayload>;
 
 /** Payload of `member.period_changed`: the full new list of periods. */
 export const MemberPeriodChangedPayload = z.strictObject({
   periods: MemberPeriods,
 });
-/** `member.period_changed` payload type. */
 export type MemberPeriodChangedPayload = z.infer<typeof MemberPeriodChangedPayload>;
 
 /** Reason for archiving a member (D30). */
@@ -70,7 +64,6 @@ export const MemberArchiveReason = z.enum(['import_rollback', 'manual']);
 
 /** Payload of `member.archived`. */
 export const MemberArchivedPayload = z.strictObject({ reason: MemberArchiveReason });
-/** `member.archived` payload type. */
 export type MemberArchivedPayload = z.infer<typeof MemberArchivedPayload>;
 
 const entity = z.literal('member');

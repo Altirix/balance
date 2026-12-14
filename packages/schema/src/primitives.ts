@@ -38,12 +38,10 @@ export const CurrencyCode = z
   .string()
   .length(3, { abort: true })
   .regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code');
-/** Currency code type. */
 export type CurrencyCode = z.infer<typeof CurrencyCode>;
 
 /** Signed integer money value in minor units, within the core range limit (D09, I11). */
 export const MinorAmount = z.int().min(-MAX_MINOR_AMOUNT).max(MAX_MINOR_AMOUNT);
-/** Minor-unit amount type. */
 export type MinorAmount = z.infer<typeof MinorAmount>;
 
 /** Minor-unit amount that is 0 or more. */
@@ -66,7 +64,6 @@ export const IsoDate = z
   .max(ISO_DATE_LENGTH, { abort: true })
   .regex(z.regexes.date, { message: 'Expected a date YYYY-MM-DD', abort: true })
   .refine(yearInRange, YEAR_RANGE_MESSAGE);
-/** Calendar date type. */
 export type IsoDate = z.infer<typeof IsoDate>;
 
 /** UTC timestamp in ISO 8601 form with a `Z` suffix, years 2000 to 2100. */
@@ -75,7 +72,6 @@ export const Timestamp = z
   .max(MAX_TIMESTAMP_LENGTH, { abort: true })
   .regex(z.regexes.datetime({}), { message: 'Expected an ISO UTC timestamp', abort: true })
   .refine(yearInRange, YEAR_RANGE_MESSAGE);
-/** Timestamp type. */
 export type Timestamp = z.infer<typeof Timestamp>;
 
 /** Time zones this runtime is known to accept. Holds only valid names, so its size is bounded. */
@@ -108,7 +104,6 @@ export const TimeZone = z
     abort: true,
   })
   .refine(isKnownTimeZone, 'Unknown time zone');
-/** Time zone type. */
 export type TimeZone = z.infer<typeof TimeZone>;
 
 /** Largest number of significant digits in a rate (04 Algorithms section 4.2). */
@@ -147,12 +142,10 @@ export const Rate = z
     (s) => significantDigits(s) <= MAX_RATE_SIGNIFICANT_DIGITS,
     `Rate has more than ${MAX_RATE_SIGNIFICANT_DIGITS} significant digits`,
   );
-/** Rate type. */
 export type Rate = z.infer<typeof Rate>;
 
 /** Source of an expense rate, as named in the `expenses.rate_source` column. */
 export const RateSource = z.enum(['provider', 'manual', 'provisional']);
-/** Rate source type. */
 export type RateSource = z.infer<typeof RateSource>;
 
 /**
@@ -193,7 +186,6 @@ export const Sha256Hex = z
 export const SPLIT_METHODS = ['equal', 'exact', 'percent', 'weight', 'item'] as const;
 /** Split method enum schema. */
 export const SplitMethod = z.enum(SPLIT_METHODS);
-/** Split method type. */
 export type SplitMethod = z.infer<typeof SplitMethod>;
 
 /** 100% in basis points (04 Algorithms section 2.2). */
@@ -262,7 +254,6 @@ export const TaxCode = z
   .string()
   .max(MAX_TAX_CODE_LENGTH, { abort: true })
   .regex(/^[A-Z0-9]{1,4}$/, 'Expected a tax code of 1 to 4 letters or digits');
-/** Tax code type. */
 export type TaxCode = z.infer<typeof TaxCode>;
 
 /** True when a plain decimal percent text is at most 100. */
@@ -285,7 +276,6 @@ export const TaxRatePercent = z
     abort: true,
   })
   .refine(percentAtMost100, 'Rate must be at most 100');
-/** Tax rate type. */
 export type TaxRatePercent = z.infer<typeof TaxRatePercent>;
 
 /**
@@ -298,7 +288,6 @@ export const ItemTaxGroup = z.strictObject({
   rate: TaxRatePercent.optional(),
   amount: NonNegativeMinorAmount,
 });
-/** Tax group type. */
 export type ItemTaxGroup = z.infer<typeof ItemTaxGroup>;
 
 /** One edge of a stored receipt box: 0 to `RECEIPT_BOX_SCALE` (ten-thousandths of the picture). */
@@ -312,7 +301,6 @@ const BoxEdge = z.int().min(0).max(RECEIPT_BOX_SCALE);
 export const ReceiptBox = z
   .strictObject({ x0: BoxEdge, y0: BoxEdge, x1: BoxEdge, y1: BoxEdge })
   .refine((b) => b.x0 < b.x1 && b.y0 < b.y1, 'Expected a box with a size');
-/** Receipt box type. */
 export type ReceiptBox = z.infer<typeof ReceiptBox>;
 
 /**
@@ -328,7 +316,6 @@ export const ReceiptLinePosition = z.strictObject({
   box: ReceiptBox,
   coupon: ReceiptBox.optional(),
 });
-/** Receipt line position type. */
 export type ReceiptLinePosition = z.infer<typeof ReceiptLinePosition>;
 
 /**
@@ -342,7 +329,6 @@ export const ReceiptPicture = z.strictObject({
   attachment_id: UuidV7,
   top: z.int().min(0).max(MAX_RECEIPT_PICTURE_TOP),
 });
-/** Receipt picture type. */
 export type ReceiptPicture = z.infer<typeof ReceiptPicture>;
 
 /**
@@ -397,7 +383,6 @@ export function positionsNamePictures(inputs: {
  * with an item, `member` all of it to one member. Absent means `proportional`.
  */
 export const ServiceSplitMode = z.enum(['proportional', 'equal', 'member']);
-/** Service split mode type. */
 export type ServiceSplitMode = z.infer<typeof ServiceSplitMode>;
 
 /** The service split of an item split: the mode, and the member who pays for `member`. */
@@ -406,7 +391,6 @@ export const ServiceSplit = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal(ServiceSplitMode.enum.equal) }),
   z.strictObject({ mode: z.literal(ServiceSplitMode.enum.member), member_id: MemberId }),
 ]);
-/** Service split type. */
 export type ServiceSplit = z.infer<typeof ServiceSplit>;
 
 /**
@@ -453,7 +437,6 @@ export const Split = z.discriminatedUnion('method', [
   z.strictObject({ method: z.literal('weight'), inputs: WeightSplitInputs }),
   z.strictObject({ method: z.literal('item'), inputs: ItemSplitInputs }),
 ]);
-/** Split type. */
 export type Split = z.infer<typeof Split>;
 
 /** Split rule for a preset: percent or weight only (04 Algorithms section 6.3). */
@@ -461,7 +444,6 @@ export const PresetSplit = z.discriminatedUnion('method', [
   z.strictObject({ method: z.literal('percent'), inputs: PercentSplitInputs }),
   z.strictObject({ method: z.literal('weight'), inputs: WeightSplitInputs }),
 ]);
-/** Preset split type. */
 export type PresetSplit = z.infer<typeof PresetSplit>;
 
 /** One share line: original and base amounts (data model `shares` table). Sign rule is in core. */
@@ -470,7 +452,6 @@ export const Share = z.strictObject({
   amount: MinorAmount,
   base_amount: MinorAmount,
 });
-/** Share type. */
 export type Share = z.infer<typeof Share>;
 
 /** One payer line: original and base amounts (data model `expense_payers` table). */
@@ -479,12 +460,10 @@ export const Payer = z.strictObject({
   amount: MinorAmount,
   base_amount: MinorAmount,
 });
-/** Payer type. */
 export type Payer = z.infer<typeof Payer>;
 
 /** Kinds of expense item rows (data model `expense_items.kind`). */
 export const ItemKind = z.enum(['item', 'discount', 'tax', 'service', 'tip']);
-/** Item kind type. */
 export type ItemKind = z.infer<typeof ItemKind>;
 
 /** One expense item row as shown on the expense (data model `expense_items` table). */
@@ -495,7 +474,6 @@ export const Item = z.strictObject({
   amount: MinorAmount,
   assignee_ids: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
 });
-/** Item type. */
 export type Item = z.infer<typeof Item>;
 
 /** List of 1 to `MAX_MEMBERS_PER_GROUP` rows whose rows each name a member at most once. */

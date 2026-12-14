@@ -22,7 +22,6 @@ export const AttachmentAddedPayload = z.strictObject({
   height: z.int().min(1).max(1600),
   sha256: Sha256Hex,
 });
-/** `attachment.added` payload type. */
 export type AttachmentAddedPayload = z.infer<typeof AttachmentAddedPayload>;
 
 const entity = z.literal('attachment');

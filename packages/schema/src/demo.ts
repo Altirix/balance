@@ -8,8 +8,6 @@ import { Timestamp } from './primitives';
  * `off` (the default): no demo route, no start page entry, no demo rows.
  */
 export const DEMO_GROUP_MODES = ['off', 'on'] as const;
-/** Demo group switch type. */
-export type DemoGroupMode = (typeof DEMO_GROUP_MODES)[number];
 
 /**
  * Error code (403) of a request that the demo group refuses: an upload, a receipt scan on the
@@ -30,5 +28,4 @@ export const DemoInfo = z.strictObject({
   resets_at: Timestamp,
   reset_hours: DemoResetHours,
 });
-/** Demo info type. */
 export type DemoInfo = z.infer<typeof DemoInfo>;

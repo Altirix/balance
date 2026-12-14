@@ -13,7 +13,6 @@ export const BudgetSetPayload = z.strictObject({
   category_id: CategoryId.nullable(),
   amount: PositiveMinorAmount,
 });
-/** `budget.set` payload type. */
 export type BudgetSetPayload = z.infer<typeof BudgetSetPayload>;
 
 const entity = z.literal('budget');

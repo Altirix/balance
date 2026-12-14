@@ -64,7 +64,6 @@ export const SCAN_TOO_MANY_PHOTOS_CODE = 'scan_too_many_photos';
  * letters, digits and dashes.
  */
 export const ScanProviderId = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
-/** Scan provider id type. */
 export type ScanProviderId = z.infer<typeof ScanProviderId>;
 
 /**
@@ -98,7 +97,6 @@ export const ScanModelItem = z.strictObject({
   /** The tax or VAT code letter printed on the line, such as `A` or `Z`. Null when none. */
   tax_code: z.string().max(SCAN_MAX_MODEL_CODE_LENGTH, { abort: true }).nullish(),
 });
-/** Model output line type. */
 export type ScanModelItem = z.infer<typeof ScanModelItem>;
 
 /** One row of the tax or VAT summary printed at the end of a receipt, as the model returns it. */
@@ -115,7 +113,6 @@ export const ScanModelTaxRow = z.strictObject({
   /** Amount with tax of the lines with this code. */
   gross: Amount.nullish(),
 });
-/** Model tax row type. */
 export type ScanModelTaxRow = z.infer<typeof ScanModelTaxRow>;
 
 /**
@@ -141,7 +138,6 @@ export const ScanModelOutput = z.strictObject({
   /** Printed total of savings or coupons, as a positive amount. */
   savings: Amount.nullish(),
 });
-/** Model output type. */
 export type ScanModelOutput = z.infer<typeof ScanModelOutput>;
 
 /**
@@ -172,7 +168,6 @@ export const ScanDraftItem = z.strictObject({
   /** Coupons printed right under this line (a negative line), as a positive amount. */
   coupon_minor: PositiveMinorAmount.optional(),
 });
-/** Draft line type. */
 export type ScanDraftItem = z.infer<typeof ScanDraftItem>;
 
 /**
@@ -188,7 +183,6 @@ export const ScanDraftTaxGroup = z
     tax_minor: NonNegativeMinorAmount.optional(),
   })
   .refine((g) => g.rate !== undefined || g.tax_minor !== undefined, 'Rate or tax needed');
-/** Draft tax group type. */
 export type ScanDraftTaxGroup = z.infer<typeof ScanDraftTaxGroup>;
 
 /**
@@ -220,7 +214,6 @@ export const ScanDraft = z.strictObject({
   /** Printed savings (coupons and discounts), positive, for a check. */
   savings_minor: NonNegativeMinorAmount.optional(),
 });
-/** Draft type. */
 export type ScanDraft = z.infer<typeof ScanDraft>;
 
 /**
@@ -279,7 +272,6 @@ export const ScanWarningCode = z.enum([
   /** Coupons plus discount differ from the printed savings. Has `difference_minor`. */
   'savings_mismatch',
 ]);
-/** Warning code type. */
 export type ScanWarningCode = z.infer<typeof ScanWarningCode>;
 
 /** One warning. `index` is the item index when the warning is about one item. */
@@ -296,7 +288,6 @@ export const ScanWarning = z.strictObject({
   /** The tax group for the tax warnings. */
   tax_code: TaxCode.optional(),
 });
-/** Warning type. */
 export type ScanWarning = z.infer<typeof ScanWarning>;
 
 /** Job IDs are 16 random bytes in base64url. */
@@ -320,7 +311,6 @@ export const ScanFailureReason = z.enum([
   /** The API failed on its own. */
   'internal',
 ]);
-/** Failure reason type. */
 export type ScanFailureReason = z.infer<typeof ScanFailureReason>;
 
 /** Response (202) of `POST /v1/groups/{id}/scan`. */
@@ -328,7 +318,6 @@ export const ScanJobCreatedResponse = z.strictObject({
   job_id: ScanJobId,
   status: z.literal('queued'),
 });
-/** Job created response type. */
 export type ScanJobCreatedResponse = z.infer<typeof ScanJobCreatedResponse>;
 
 /**
@@ -350,7 +339,6 @@ export const ScanJobResponse = z.discriminatedUnion('status', [
     reason: ScanFailureReason,
   }),
 ]);
-/** Job response type. */
 export type ScanJobResponse = z.infer<typeof ScanJobResponse>;
 
 /**
@@ -372,5 +360,4 @@ export const ScanStatusResponse = z.discriminatedUnion('enabled', [
     max_total_image_bytes: z.int().min(1).max(MAX_SCAN_TOTAL_IMAGE_BYTES).optional(),
   }),
 ]);
-/** Scan status response type. */
 export type ScanStatusResponse = z.infer<typeof ScanStatusResponse>;

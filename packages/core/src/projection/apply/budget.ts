@@ -1,6 +1,6 @@
 import { isSeedCategory } from '@balance/schema';
 import type { Draft } from '../draft';
-import { ProjectionError } from '../errors';
+import { throwIfViolations } from '../errors';
 import { createdMeta, getRecord, touchedMeta } from '../records';
 import type { AppliedEventOf, BudgetRecord, ProjectionState } from '../state';
 import { current, requireEntity } from './common';
@@ -21,24 +21,16 @@ function checkScope(
   const scope = event.payload.category_id;
   if (prev !== undefined) {
     if (prev.data.category_id !== scope) {
-      throw new ProjectionError(
-        'INVARIANT_VIOLATION',
-        'I22 the scope of a budget never changes',
-        event.id,
-        [{ invariant: 'I22', message: 'the scope of a budget never changes' }],
-      );
+      const message = 'the scope of a budget never changes';
+      throwIfViolations([{ invariant: 'I22', message }], event.id);
     }
     return;
   }
   if (scope !== null && !isSeedCategory(scope)) requireEntity(state, 'category', scope, event);
   for (const other of Object.values(state.budgets)) {
     if (other.data.category_id === scope) {
-      throw new ProjectionError(
-        'INVARIANT_VIOLATION',
-        `I22 budget ${other.id} has this scope`,
-        event.id,
-        [{ invariant: 'I22', message: `budget ${other.id} has this scope` }],
-      );
+      const message = `budget ${other.id} has this scope`;
+      throwIfViolations([{ invariant: 'I22', message }], event.id);
     }
   }
 }

@@ -52,5 +52,4 @@ export const AttachmentUploadResponse = z.strictObject({
   height: z.int().min(1).max(MAX_ATTACHMENT_SIDE),
   sha256: Sha256Hex,
 });
-/** Upload response type. */
 export type AttachmentUploadResponse = z.infer<typeof AttachmentUploadResponse>;

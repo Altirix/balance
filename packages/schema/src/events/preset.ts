@@ -9,21 +9,15 @@ export const PresetStatePayload = z.strictObject({
   split: PresetSplit,
 });
 
-/** Payload of `preset.created`. */
+/** Payload of `preset.created` and `preset.updated`. */
 export const PresetCreatedPayload = PresetStatePayload;
-/** `preset.created` payload type. */
 export type PresetCreatedPayload = z.infer<typeof PresetCreatedPayload>;
-
-/** Payload of `preset.updated`: same fields as `preset.created`. */
-export const PresetUpdatedPayload = PresetStatePayload;
-/** `preset.updated` payload type. */
-export type PresetUpdatedPayload = z.infer<typeof PresetUpdatedPayload>;
 
 const entity = z.literal('preset');
 
 /** Event bodies for the preset entity. */
 export const presetEventBodies = [
   eventBody('preset.created', entity, PresetCreatedPayload),
-  eventBody('preset.updated', entity, PresetUpdatedPayload),
+  eventBody('preset.updated', entity, PresetCreatedPayload),
   eventBody('preset.deleted', entity, EmptyPayload),
 ] as const;

@@ -29,14 +29,12 @@ export const RatesQuery = z
     message: `Range is longer than ${MAX_RATES_RANGE_DAYS} days`,
     path: ['to'],
   });
-/** Rates query type. */
 export type RatesQuery = z.infer<typeof RatesQuery>;
 
 /** Rates of one published day against the provider base: quote code to decimal string. */
 export const DayRates = z
   .record(CurrencyCode, Rate)
   .refine((r) => Object.keys(r).length <= MAX_RATES_PER_DAY, 'Too many currencies in one day');
-/** Rates of one day type. */
 export type DayRates = z.infer<typeof DayRates>;
 
 /**
@@ -54,5 +52,4 @@ export const RatesResponse = z.strictObject({
   to: IsoDate,
   rates: z.record(IsoDate, DayRates),
 });
-/** Rates response type. */
 export type RatesResponse = z.infer<typeof RatesResponse>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExpenseCreatedPayload, ExpenseUpdatedPayload, newId } from '../src/index';
+import { ExpenseCreatedPayload, newId } from '../src/index';
 import { expenseState, ids, refundState } from './fixtures';
 
 /*
@@ -16,10 +16,9 @@ describe('refund_of on an expense state', () => {
     }
   });
 
-  it('keeps the link of a negative expense on create and on update', () => {
+  it('keeps the link of a negative expense (created and updated share the payload)', () => {
     const linked = { ...refundState, refund_of: ids.expense };
     expect(ExpenseCreatedPayload.parse(linked).refund_of).toBe(ids.expense);
-    expect(ExpenseUpdatedPayload.parse(linked).refund_of).toBe(ids.expense);
   });
 
   it('refuses a link on a positive expense', () => {

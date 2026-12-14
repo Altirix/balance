@@ -6,14 +6,13 @@ import { EmptyPayload, eventBody } from './common';
 
 /** Recurring bill frequencies (D18). */
 export const Frequency = z.enum(['weekly', 'monthly', 'yearly']);
-/** Frequency type. */
 export type Frequency = z.infer<typeof Frequency>;
 
 /**
- * Full recurring bill state. Exactly one of `preset_id` and `split` is set.
+ * Full recurring bill state, carried by `recurring.created` and `recurring.updated`. Exactly one of `preset_id` and `split` is set.
  * Check (trivial cross-field): `end_date` is not before `anchor_date`.
  */
-export const RecurringStatePayload = z
+export const RecurringCreatedPayload = z
   .strictObject({
     title: label(MAX_TITLE_LENGTH),
     amount: PositiveMinorAmount,
@@ -36,20 +35,10 @@ export const RecurringStatePayload = z
     message: 'End date is before anchor date',
     path: ['end_date'],
   });
-
-/** Payload of `recurring.created`. */
-export const RecurringCreatedPayload = RecurringStatePayload;
-/** `recurring.created` payload type. */
 export type RecurringCreatedPayload = z.infer<typeof RecurringCreatedPayload>;
-
-/** Payload of `recurring.updated`: same fields as `recurring.created`. */
-export const RecurringUpdatedPayload = RecurringStatePayload;
-/** `recurring.updated` payload type. */
-export type RecurringUpdatedPayload = z.infer<typeof RecurringUpdatedPayload>;
 
 /** Payload of `recurring.resumed`: first date from which the bill posts again. */
 export const RecurringResumedPayload = z.strictObject({ resume_from: IsoDate });
-/** `recurring.resumed` payload type. */
 export type RecurringResumedPayload = z.infer<typeof RecurringResumedPayload>;
 
 const entity = z.literal('recurring');
@@ -57,7 +46,7 @@ const entity = z.literal('recurring');
 /** Event bodies for the recurring bill entity. */
 export const recurringEventBodies = [
   eventBody('recurring.created', entity, RecurringCreatedPayload),
-  eventBody('recurring.updated', entity, RecurringUpdatedPayload),
+  eventBody('recurring.updated', entity, RecurringCreatedPayload),
   eventBody('recurring.paused', entity, EmptyPayload),
   eventBody('recurring.resumed', entity, RecurringResumedPayload),
   eventBody('recurring.deleted', entity, EmptyPayload),
