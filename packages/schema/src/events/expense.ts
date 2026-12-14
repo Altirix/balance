@@ -14,6 +14,7 @@ import {
   Share,
   Split,
   label,
+  uniqueBy,
   uniqueMemberList,
 } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
@@ -106,11 +107,6 @@ export const ItemAssignmentChange = z.strictObject({
 });
 export type ItemAssignmentChange = z.infer<typeof ItemAssignmentChange>;
 
-/** Check (trivial cross-field): each (item, member) pair appears at most once in one event. */
-function uniquePairs(rows: readonly { item_id: string; member_id: string }[]): boolean {
-  return new Set(rows.map((r) => `${r.item_id}/${r.member_id}`)).size === rows.length;
-}
-
 /**
  * Payload of `expense.items_assigned` (D21): tap-to-assign rows for an item split. The fold
  * applies each row to the line with that `item_id` (last writer wins for each item and member, by
@@ -121,7 +117,10 @@ export const ExpenseItemsAssignedPayload = z.strictObject({
     .array(ItemAssignmentChange)
     .max(MAX_ITEM_ASSIGNMENTS_PER_EVENT, { abort: true })
     .min(1)
-    .refine(uniquePairs, 'Duplicate item and member pair'),
+    .refine(
+      uniqueBy((row: ItemAssignmentChange) => `${row.item_id}/${row.member_id}`),
+      'Duplicate item and member pair',
+    ),
 });
 export type ExpenseItemsAssignedPayload = z.infer<typeof ExpenseItemsAssignedPayload>;
 

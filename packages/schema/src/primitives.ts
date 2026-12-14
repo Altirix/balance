@@ -194,15 +194,17 @@ export const BASIS_POINTS_TOTAL = 10_000;
 export const MAX_WEIGHT_THOUSANDTHS = 1_000_000_000;
 
 /**
- * Check (trivial cross-field, not a money invariant): each member appears at most once in a list.
- * Sum rules such as I04, I05, I14, I15 stay in packages/core.
+ * Check (trivial cross-field, not a money invariant): no two rows have the same key, such as a
+ * member at most once in a list. Sum rules such as I04, I05, I14, I15 stay in packages/core.
  */
-function uniqueMembers<T extends { member_id: string }>(rows: T[]): boolean {
-  return new Set(rows.map((r) => r.member_id)).size === rows.length;
+export function uniqueBy<T>(key: (row: T) => string) {
+  return (rows: readonly T[]): boolean => new Set(rows.map(key)).size === rows.length;
 }
 
+const uniqueMembers = uniqueBy((row: { member_id: string }) => row.member_id);
+
 /** List of 1 to `MAX_MEMBERS_PER_GROUP` rows, each member at most once. The size check aborts. */
-function memberRows<T extends z.ZodType<{ member_id: string }>>(row: T) {
+export function uniqueMemberList<T extends z.ZodType<{ member_id: string }>>(row: T) {
   return z
     .array(row)
     .max(MAX_MEMBERS_PER_GROUP, { abort: true })
@@ -212,17 +214,17 @@ function memberRows<T extends z.ZodType<{ member_id: string }>>(row: T) {
 
 /** Equal split input: the included participants. */
 export const EqualSplitInputs = z.strictObject({
-  participants: memberRows(z.strictObject({ member_id: MemberId })),
+  participants: uniqueMemberList(z.strictObject({ member_id: MemberId })),
 });
 
 /** Exact split input: one amount in minor units for each participant. */
 export const ExactSplitInputs = z.strictObject({
-  participants: memberRows(z.strictObject({ member_id: MemberId, amount: MinorAmount })),
+  participants: uniqueMemberList(z.strictObject({ member_id: MemberId, amount: MinorAmount })),
 });
 
 /** Percent split input: basis points (1% = 100) for each participant, 0 to 10000 each. */
 export const PercentSplitInputs = z.strictObject({
-  participants: memberRows(
+  participants: uniqueMemberList(
     z.strictObject({
       member_id: MemberId,
       basis_points: z.int().min(0).max(BASIS_POINTS_TOTAL),
@@ -232,7 +234,7 @@ export const PercentSplitInputs = z.strictObject({
 
 /** Weight split input: thousandths (1.5 = 1500) for each participant. */
 export const WeightSplitInputs = z.strictObject({
-  participants: memberRows(
+  participants: uniqueMemberList(
     z.strictObject({
       member_id: MemberId,
       thousandths: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
@@ -355,16 +357,6 @@ export const ItemSplitLine = z.strictObject({
     .refine(uniqueMembers, 'Duplicate member'),
 });
 
-/** True when every tax group code appears once. */
-function uniqueCodes(groups: readonly { code: string }[]): boolean {
-  return new Set(groups.map((g) => g.code)).size === groups.length;
-}
-
-/** True when every receipt picture names a different attachment. */
-function uniquePictures(pictures: readonly { attachment_id: string }[]): boolean {
-  return new Set(pictures.map((p) => p.attachment_id)).size === pictures.length;
-}
-
 /**
  * Check (structural cross-field, I24): every line position names a picture of `receipt_pictures`
  * (its index is below the length of the list; no list means no position).
@@ -413,7 +405,10 @@ export const ItemSplitInputs = z
     tax_groups: z
       .array(ItemTaxGroup)
       .max(MAX_RECEIPT_TAX_GROUPS, { abort: true })
-      .refine(uniqueCodes, 'Duplicate tax code')
+      .refine(
+        uniqueBy((group: { code: string }) => group.code),
+        'Duplicate tax code',
+      )
       .optional(),
     service: NonNegativeMinorAmount.optional(),
     service_split: ServiceSplit.optional(),
@@ -421,7 +416,10 @@ export const ItemSplitInputs = z
     receipt_pictures: z
       .array(ReceiptPicture)
       .max(MAX_RECEIPT_PICTURES, { abort: true })
-      .refine(uniquePictures, 'Duplicate receipt picture')
+      .refine(
+        uniqueBy((picture: { attachment_id: string }) => picture.attachment_id),
+        'Duplicate receipt picture',
+      )
       .optional(),
   })
   .refine(positionsNamePictures, {
@@ -475,11 +473,6 @@ export const Item = z.strictObject({
   assignee_ids: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
 });
 export type Item = z.infer<typeof Item>;
-
-/** List of 1 to `MAX_MEMBERS_PER_GROUP` rows whose rows each name a member at most once. */
-export function uniqueMemberList<T extends z.ZodType<{ member_id: string }>>(row: T) {
-  return memberRows(row);
-}
 
 /** Expense item rows: receipt lines plus discount, tax, service, and tip rows. */
 export const ExpenseItems = z.array(Item).max(MAX_EXPENSE_ITEM_ROWS, { abort: true });
