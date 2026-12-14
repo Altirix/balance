@@ -271,6 +271,30 @@
       ]
     },
     {
+      "id": "add-expense-more",
+      "route": "/group/add",
+      "state": "a preset saved and chosen, the Preset menu open",
+      "boards": {
+        "light": "AddExpenseMore",
+        "dark": "AddExpenseMoreDark"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Presets"
+        },
+        {
+          "role": "button",
+          "name": "+ Save this split as a preset…"
+        },
+        {
+          "role": "button",
+          "name": "Add a payer",
+          "drift": "The Paid by card with several payers (board AddExpenseMore) is not built yet."
+        }
+      ]
+    },
+    {
       "id": "add-expense-add-member",
       "route": "/group/add",
       "state": "one person taken out, Add a member open",

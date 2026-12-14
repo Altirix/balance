@@ -77,7 +77,6 @@ export const sheets = {
     /** "Preset ▾" on the head line (board AddExpenseMore). */
     preset: 'Preset',
     presetMenu: 'Presets',
-    saveSplit: 'Save this split…',
   },
   settle: {
     summary: 'Records the payment for everyone in the group.',

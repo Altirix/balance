@@ -1,18 +1,24 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import type { PresetRecord, ProjectionState } from '@balance/core';
-import type { PresetSplit } from '@balance/schema';
+import type { PresetSplit, Split } from '@balance/schema';
 import type { ExpenseDraft, ExpenseEvaluation } from '../../features/expenses/expense-draft';
 import { inactiveOnDate, memberName, membersForSplit } from '../../features/expenses/members';
 import type { SplitDraft } from '../../features/expenses/split-draft';
 import { byOftenSplit, leftBefore, splitCounts } from '../../features/expenses/split-people';
-import type { PresetApplication } from '../../features/presets';
+import { presetLine, type PresetApplication } from '../../features/presets';
 import { formatShortDate } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
-import { PresetMenu, PresetNotes } from '../presets/PresetMenu';
+import { PresetNotes } from '../presets/PresetNotes';
 import { SplitCard } from './ExpenseFormParts';
 import { splitNote } from './expense-form-model';
 import { SplitPanel } from './SplitPanel';
+
+/** The Preset ▾ menu loads on first open, with its styles. */
+const PresetMenu = lazy(() => import('../presets/PresetMenu'));
+
+/** One share, in thousandths: how an Equal split is saved as a preset. */
+const ONE_SHARE = 1000;
 
 interface SplitSectionProps {
   draft: ExpenseDraft;
@@ -54,6 +60,10 @@ export function SplitSection(props: SplitSectionProps) {
     );
     return order.flatMap((id) => out.filter((m) => m.id === id));
   }, [members, split.included, counts]);
+  const activeIds = useMemo(
+    () => membersForSplit(state, draft.date, []).map((m) => m.id),
+    [state, draft.date],
+  );
   const absent = useMemo(() => {
     const ids = inactiveOnDate(state, draft.date, split.included);
     return new Map(
@@ -78,8 +88,7 @@ export function SplitSection(props: SplitSectionProps) {
       />
     );
   }
-  const saved = evaluation.split.split;
-  const shares = saved?.method === 'percent' || saved?.method === 'weight' ? saved : null;
+  const shares = asPresetSplit(evaluation.split.split);
   const p = t.presets.picker;
   return (
     <SplitPanel
@@ -94,23 +103,26 @@ export function SplitSection(props: SplitSectionProps) {
       absent={absent}
       presetLabel={p.trigger(livePreset?.data.name ?? p.none)}
       presetMenu={(close) => (
-        <PresetMenu
-          presets={props.presets}
-          chosenId={livePreset?.id ?? null}
-          onChoose={(id) => {
-            props.onChoosePreset(id);
-            close();
-          }}
-          onSave={
-            split.method === 'weight' || split.method === 'percent'
-              ? (name) =>
-                  shares === null
-                    ? Promise.resolve(t.presets.saveAs.unavailable)
-                    : props.onSavePreset(name, shares)
-              : null
-          }
-          canSave={shares !== null && evaluation.split.valid}
-        />
+        <Suspense fallback={null}>
+          <PresetMenu
+            presets={props.presets}
+            chosenId={livePreset?.id ?? null}
+            onChoose={(id) => {
+              props.onChoosePreset(id);
+              close();
+            }}
+            lineOf={(preset) => presetLine(preset, (id) => memberName(state, id), activeIds)}
+            onSave={
+              split.method === 'exact'
+                ? null
+                : (name) =>
+                    shares === null
+                      ? Promise.resolve(t.presets.saveAs.unavailable)
+                      : props.onSavePreset(name, shares)
+            }
+            canSave={shares !== null && evaluation.split.valid}
+          />
+        </Suspense>
       )}
       presetNotes={
         <PresetNotes
@@ -125,4 +137,23 @@ export function SplitSection(props: SplitSectionProps) {
       onChange={props.onChange}
     />
   );
+}
+
+/**
+ * The split as a preset: Shares as they are, Equal as one share each (board AddExpenseMore saves
+ * "Everyone equally" from an Equal split). Exact cannot be a preset.
+ */
+function asPresetSplit(split: Split | null): PresetSplit | null {
+  if (split === null) return null;
+  if (split.method === 'percent' || split.method === 'weight') return split;
+  if (split.method !== 'equal') return null;
+  return {
+    method: 'weight',
+    inputs: {
+      participants: split.inputs.participants.map((p) => ({
+        member_id: p.member_id,
+        thousandths: ONE_SHARE,
+      })),
+    },
+  };
 }

@@ -33,7 +33,9 @@ async function seedFlat(): Promise<Seeded & { who: { groupId: string; memberId: 
 async function choosePreset(name: string) {
   await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
   await userEvent.click(
-    within(screen.getByRole('group', { name: p.picker.group })).getByRole('button', { name }),
+    within(await screen.findByRole('group', { name: p.picker.group })).getByRole('button', {
+      name,
+    }),
   );
 }
 
@@ -279,10 +281,12 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
     const pill = () => screen.getByRole('button', { name: /^Preset:/ });
-    const saveSplit = en.sheets.split.saveSplit;
-    // Board AddExpenseMore: "Preset ▾" opens the menu in the card; Equal cannot be saved.
+    const saveSplit = p.picker.saveSplit;
+    // Board AddExpenseMore: "Preset ▾" opens the menu over the card; Equal and Shares can be
+    // saved, Exact cannot.
     await userEvent.click(pill());
-    expect(screen.queryByRole('button', { name: saveSplit })).toBeNull();
+    expect(await screen.findByRole('button', { name: saveSplit })).toBeEnabled();
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toBeVisible();
     await userEvent.click(pill());
     await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
     await userEvent.click(pill());
@@ -310,9 +314,44 @@ describe('preset in the expense form', () => {
       type: 'preset.created',
       payload: { name: 'Flat split', split: { method: 'weight' } },
     });
-    expect(await screen.findByRole('button', { name: 'Flat split' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+    const saved = await screen.findByRole('button', { name: 'Flat split' });
+    expect(saved).toHaveAttribute('aria-pressed', 'false');
+    expect(saved).toHaveAccessibleDescription(p.picker.lineRatio(['50', '30', '20']));
+  });
+
+  it('saves an Equal split as one share each, and says how each preset splits', async () => {
+    const g = await seedFlat();
+    await savePercentPreset(g, 'Ana and Ben');
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '30.00');
+    await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
+    await userEvent.click(await screen.findByRole('button', { name: p.picker.saveSplit }));
+    await userEvent.type(screen.getByLabelText(p.saveAs.nameLabel), 'Everyone');
+    await userEvent.click(screen.getByRole('button', { name: p.saveAs.save }));
+    expect(await screen.findByRole('button', { name: 'Everyone' })).toHaveAccessibleDescription(
+      p.picker.lineEqualAll,
+    );
+    expect((await outboxEvents()).at(-1)).toMatchObject({
+      type: 'preset.created',
+      payload: {
+        split: {
+          method: 'weight',
+          inputs: {
+            participants: [{ thousandths: 1000 }, { thousandths: 1000 }, { thousandths: 1000 }],
+          },
+        },
+      },
+    });
+    // Escape closes the menu and gives focus back to the pill.
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: p.picker.group })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Preset:/ })).toHaveFocus();
+    // One share each opens on the Equal tab.
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
+    await choosePreset('Everyone');
+    expect(screen.getByRole('tab', { name: e.methods.equal })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
   });
 });

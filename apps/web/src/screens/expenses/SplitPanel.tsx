@@ -1,4 +1,13 @@
-import { lazy, Suspense, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type { SplitMethod } from '@balance/schema';
 import { CloseIcon, PlusIcon } from '../../components/icons';
@@ -60,6 +69,7 @@ export function SplitPanel(props: SplitPanelProps) {
   const order = props.members.map((m) => m.id);
   const rows = props.members.filter((m) => split.included.includes(m.id));
   const [menu, setMenu] = useState(false);
+  const pillRef = useRef<HTMLButtonElement>(null);
   const choose = (method: SplitMethod) =>
     props.onChange(selectMethod(split, method, { total, currency }));
   const shareOf = (id: string) =>
@@ -82,71 +92,71 @@ export function SplitPanel(props: SplitPanelProps) {
             className="split-card__preset"
             aria-label={props.presetLabel}
             aria-expanded={menu}
+            ref={pillRef}
             onClick={() => setMenu(!menu)}
           >
             {c.preset} <span aria-hidden="true">▾</span>
           </button>
         </div>
-        {props.presetNotes}
         {menu ? (
-          props.presetMenu(() => setMenu(false))
-        ) : (
-          <>
-            <MethodTabs method={split.method} onChoose={choose} />
-            <div
-              id="split-card-rows"
-              role="tabpanel"
-              aria-labelledby={tabIdOf(split.method, split.method)}
-            >
-              <ul aria-label={c.rows} className="split-card__rows">
-                {rows.map((m) => (
-                  <li key={m.id} className="split-line">
-                    <span className="split-line__who">
-                      <span className="split-line__name">{m.name}</span>
-                      {props.absent.has(m.id) ? (
-                        <span className="split-line__left">
-                          {absentLine(props.absent.get(m.id) ?? null)}
-                        </span>
-                      ) : null}
+          <PresetDropdown pillRef={pillRef} onClose={() => setMenu(false)}>
+            {props.presetMenu(() => setMenu(false))}
+          </PresetDropdown>
+        ) : null}
+        {props.presetNotes}
+        <MethodTabs method={split.method} onChoose={choose} />
+        <div
+          id="split-card-rows"
+          role="tabpanel"
+          aria-labelledby={tabIdOf(split.method, split.method)}
+        >
+          <ul aria-label={c.rows} className="split-card__rows">
+            {rows.map((m) => (
+              <li key={m.id} className="split-line">
+                <span className="split-line__who">
+                  <span className="split-line__name">{m.name}</span>
+                  {props.absent.has(m.id) ? (
+                    <span className="split-line__left">
+                      {absentLine(props.absent.get(m.id) ?? null)}
                     </span>
-                    <RowValue
-                      split={split}
-                      member={m}
-                      share={shareOf(m.id)}
-                      currency={currency}
-                      onValue={(kind, value) => setValue(kind, m.id, value)}
-                    />
-                    {rows.length > 1 ? (
-                      <button
-                        type="button"
-                        className="split-line__remove"
-                        aria-label={c.remove(m.name)}
-                        onClick={() => props.onChange(toggleIncluded(split, m.id, order))}
-                      >
-                        <CloseIcon className="icon" />
-                      </button>
-                    ) : (
-                      <span className="split-line__remove" aria-hidden="true" />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <TotalLine split={split} evaluation={evaluation} total={total} currency={currency} />
-            {props.error ? (
-              <p id="split-card-error" className="field__error">
-                {props.error}
-              </p>
-            ) : null}
-            <AddMembers
-              addable={props.addable}
-              everyone={props.members.length}
-              counts={props.counts}
-              tones={props.tones}
-              onAdd={add}
-            />
-          </>
-        )}
+                  ) : null}
+                </span>
+                <RowValue
+                  split={split}
+                  member={m}
+                  share={shareOf(m.id)}
+                  currency={currency}
+                  onValue={(kind, value) => setValue(kind, m.id, value)}
+                />
+                {rows.length > 1 ? (
+                  <button
+                    type="button"
+                    className="split-line__remove"
+                    aria-label={c.remove(m.name)}
+                    onClick={() => props.onChange(toggleIncluded(split, m.id, order))}
+                  >
+                    <CloseIcon className="icon" />
+                  </button>
+                ) : (
+                  <span className="split-line__remove" aria-hidden="true" />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <TotalLine split={split} evaluation={evaluation} total={total} currency={currency} />
+        {props.error ? (
+          <p id="split-card-error" className="field__error">
+            {props.error}
+          </p>
+        ) : null}
+        <AddMembers
+          addable={props.addable}
+          everyone={props.members.length}
+          counts={props.counts}
+          tones={props.tones}
+          onAdd={add}
+        />
       </section>
       {absentOnes.map((m) => (
         <Notice key={m.id} tone="error" role="status">
@@ -173,6 +183,43 @@ function absentNotice(name: string, left: string | null): string {
 function tabIdOf(method: SplitMethod, chosen: SplitMethod): string {
   const focus = EDITOR_METHODS.includes(chosen) ? chosen : EDITOR_METHODS[0];
   return method === focus ? FIELD_IDS.split : `split-card-tab-${method}`;
+}
+
+/**
+ * The Preset ▾ menu, anchored under the pill over the split rows, which stay in place. Escape or a
+ * tap outside closes it and gives focus back to the pill.
+ */
+function PresetDropdown(props: {
+  pillRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { pillRef, onClose } = props;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (ref.current?.contains(target) || pillRef.current?.contains(target)) return;
+      onClose();
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [onClose, pillRef]);
+  return (
+    <div
+      ref={ref}
+      className="preset-menu"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        onClose();
+        pillRef.current?.focus();
+      }}
+    >
+      {props.children}
+    </div>
+  );
 }
 
 /** Equal / Shares / Exact, a full-width segmented row; arrow keys move and choose. */

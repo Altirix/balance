@@ -45,3 +45,35 @@ export function presetNameProblem(
   );
   return clash ? 'duplicate' : null;
 }
+
+/** How a preset splits, for its sub-line in the Preset menu (board AddExpenseMore). */
+export type PresetLine =
+  | { kind: 'equal-all' }
+  | { kind: 'equal'; count: number }
+  | { kind: 'named'; rows: { name: string; value: string }[] }
+  | { kind: 'ratio'; values: string[] };
+
+/** Shares named per person up to this many people; more show as a ratio ("2 : 2 : 1"). */
+const NAMED_UP_TO = 2;
+
+/**
+ * The sub-line of a preset: the same value for everyone is Equal (all active members, or a count),
+ * two people are named with their values, more are a ratio in stored order.
+ */
+export function presetLine(
+  preset: PresetRecord,
+  nameOf: (id: string) => string,
+  activeIds: readonly string[],
+): PresetLine {
+  const rows = presetRows(preset);
+  const values = rows.map((r) => r.value);
+  if (values.every((v) => v === values[0])) {
+    const ids = new Set(rows.map((r) => r.memberId));
+    const all = activeIds.length === ids.size && activeIds.every((id) => ids.has(id));
+    return all ? { kind: 'equal-all' } : { kind: 'equal', count: rows.length };
+  }
+  if (rows.length <= NAMED_UP_TO) {
+    return { kind: 'named', rows: rows.map((r) => ({ name: nameOf(r.memberId), value: r.value })) };
+  }
+  return { kind: 'ratio', values };
+}

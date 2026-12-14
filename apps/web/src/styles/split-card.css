@@ -3,6 +3,7 @@
  * the method switch, one row per person, the total line, and "Add a person".
  */
 .split-card {
+  position: relative;
   padding: 14px 16px 6px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -44,13 +45,6 @@
 
 .split-card__preset[aria-expanded='true'] {
   outline: 1px solid var(--color-accent-soft-border);
-}
-
-.preset-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 4px 0 10px;
 }
 
 /* Equal / Shares / Exact: a full-width segmented row, the chosen one raised. */

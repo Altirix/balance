@@ -76,6 +76,14 @@ export const presets = {
       'This preset does not fit this expense. Pick another preset or edit the split by hand.',
     noActive: 'Nobody is active on this date, so the preset cannot fill the split.',
     warningsLabel: 'Preset notes',
+    /** The Preset ▾ menu on the split card (board AddExpenseMore). */
+    menuTitle: 'Presets',
+    lineEqualAll: 'Equal · all members',
+    lineEqual: (count: number) => `Equal · ${count} people`,
+    lineNamed: (rows: string) => `Shares · ${rows}`,
+    lineRatio: (values: readonly string[]) => `Shares · ${values.join(' : ')}`,
+    namedRow: (name: string, value: string) => `${name} ${value}`,
+    saveSplit: '+ Save this split as a preset…',
   },
   /** "Save as preset" in the split editor. */
   saveAs: {

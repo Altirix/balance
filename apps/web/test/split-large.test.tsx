@@ -15,7 +15,7 @@ import {
 import { PaidByField } from '../src/screens/expenses/PaidByField';
 import { filterMembers } from '../src/screens/expenses/MemberTools';
 import { SplitEditor } from '../src/screens/expenses/SplitEditor';
-import { PresetMenu } from '../src/screens/presets/PresetMenu';
+import PresetMenu from '../src/screens/presets/PresetMenu';
 import { naturalCompare, sortPresets } from '../src/screens/presets/sort';
 
 const e = en.expenses;
@@ -199,6 +199,7 @@ describe('preset picker', () => {
       <PresetMenu
         presets={presets}
         chosenId={null}
+        lineOf={() => ({ kind: 'equal-all' })}
         onChoose={onChoose}
         onSave={null}
         canSave={false}
@@ -207,7 +208,7 @@ describe('preset picker', () => {
     const p = en.presets.picker;
     const names = within(screen.getByRole('group', { name: p.group }))
       .getAllByRole('button')
-      .map((b) => b.textContent);
+      .map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(Array.from({ length: 10 }, (_, i) => `Preset ${i + 1}`));
     await userEvent.click(screen.getByRole('button', { name: 'Preset 10' }));
     expect(onChoose).toHaveBeenCalledWith(presets[9]?.id);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 
 interface SavePresetBoxProps {
@@ -6,14 +6,17 @@ interface SavePresetBoxProps {
   canSave: boolean;
   /** Save the split under a name. Returns an error message, or null when it was saved. */
   onSave: (name: string) => Promise<string | null>;
-  /** Opens on the name field ("Save this split…" in the preset menu). */
-  startOpen?: boolean;
+  /**
+   * In the Preset menu: opens on the name field and, instead of closing to its button, hands back
+   * the saved name (or null on Cancel).
+   */
+  onDone?: (savedName: string | null) => void;
 }
 
 /** "Save as preset" in the split editor (wireframe wf-split-editor, element 6). */
-export function SavePresetBox({ canSave, onSave, startOpen = false }: SavePresetBoxProps) {
+export function SavePresetBox({ canSave, onSave, onDone }: SavePresetBoxProps) {
   const s = t.presets.saveAs;
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(onDone !== undefined);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,14 +27,18 @@ export function SavePresetBox({ canSave, onSave, startOpen = false }: SavePreset
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  // Not a <form>: the box sits inside the expense form, and a nested form would submit that one.
+  async function submit() {
     setBusy(true);
     const problem = await onSave(name);
     setBusy(false);
     if (problem !== null) {
       setError(problem);
       inputRef.current?.focus();
+      return;
+    }
+    if (onDone !== undefined) {
+      onDone(name.trim());
       return;
     }
     setSavedName(name.trim());
@@ -66,7 +73,7 @@ export function SavePresetBox({ canSave, onSave, startOpen = false }: SavePreset
   }
 
   return (
-    <form className="save-preset" onSubmit={(e) => void submit(e)} noValidate>
+    <div role="group" aria-label={s.button} className="save-preset">
       <div className="field">
         <label className="field__label" htmlFor="save-preset-name">
           {s.nameLabel}
@@ -78,6 +85,11 @@ export function SavePresetBox({ canSave, onSave, startOpen = false }: SavePreset
           autoComplete="off"
           ref={inputRef}
           onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            void submit();
+          }}
           aria-invalid={error ? true : undefined}
           aria-describedby={`save-preset-hint${error ? ' save-preset-error' : ''}`}
         />
@@ -91,13 +103,17 @@ export function SavePresetBox({ canSave, onSave, startOpen = false }: SavePreset
         ) : null}
       </div>
       <div className="button-row">
-        <button type="submit" className="button" disabled={busy}>
+        <button type="button" className="button" disabled={busy} onClick={() => void submit()}>
           {s.save}
         </button>
         <button
           type="button"
           className="button button--secondary"
           onClick={() => {
+            if (onDone !== undefined) {
+              onDone(null);
+              return;
+            }
             setOpen(false);
             setError(null);
           }}
@@ -105,6 +121,6 @@ export function SavePresetBox({ canSave, onSave, startOpen = false }: SavePreset
           {s.cancel}
         </button>
       </div>
-    </form>
+    </div>
   );
 }

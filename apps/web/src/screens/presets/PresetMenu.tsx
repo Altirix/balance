@@ -1,110 +1,112 @@
 import { useMemo, useState } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { t } from '../../i18n';
-import type { PresetApplication } from '../../features/presets';
-import { Notice } from '../expenses/fields';
+import type { PresetLine } from '../../features/presets';
 import { SavePresetBox } from './SavePresetBox';
 import { sortPresets } from './sort';
+import '../../styles/preset-menu.css';
 
 interface PresetMenuProps {
   presets: readonly PresetRecord[];
   chosenId: string | null;
+  /** The sub-line of each preset: how it splits. */
+  lineOf: (preset: PresetRecord) => PresetLine;
+  /** Choosing the ticked preset again chooses none. */
   onChoose: (presetId: string | null) => void;
-  /** Shares splits can be saved as a preset (F07); null hides "Save this split…". */
+  /** Equal and Shares splits can be saved as a preset (F07); null hides "Save this split…". */
   onSave: ((name: string) => Promise<string | null>) | null;
   canSave: boolean;
 }
 
+/** The text of a preset's sub-line. */
+export function presetLineText(line: PresetLine): string {
+  const p = t.presets.picker;
+  switch (line.kind) {
+    case 'equal-all':
+      return p.lineEqualAll;
+    case 'equal':
+      return p.lineEqual(line.count);
+    case 'named':
+      return p.lineNamed(line.rows.map((r) => p.namedRow(r.name, r.value)).join(', '));
+    case 'ratio':
+      return p.lineRatio(line.values);
+  }
+}
+
 /**
- * The preset menu of the split card (board AddExpenseMore): a chip per preset in natural name
- * order, "No preset", and "Save this split…", which asks for a name. One tap fills the split.
+ * The Preset ▾ menu of the split card (board AddExpenseMore): a "Presets" list in natural name
+ * order, each with how it splits and a tick on the one in use, then "+ Save this split as a
+ * preset…", which asks for a name in the same menu. One tap fills the split.
  */
-export function PresetMenu(props: PresetMenuProps) {
+export default function PresetMenu(props: PresetMenuProps) {
   const p = t.presets.picker;
   const sorted = useMemo(() => sortPresets(props.presets), [props.presets]);
   const [saving, setSaving] = useState(false);
-  return (
-    <div className="preset-menu">
-      <div role="group" aria-label={p.group} className="cat-chips__row">
-        {sorted.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            className="cat-chip"
-            aria-pressed={preset.id === props.chosenId}
-            onClick={() => props.onChoose(preset.id)}
-          >
-            <span>{preset.data.name}</span>
-          </button>
-        ))}
-        {props.chosenId === null ? null : (
-          <button
-            type="button"
-            className="cat-chip"
-            aria-pressed={false}
-            onClick={() => props.onChoose(null)}
-          >
-            <span>{p.none}</span>
-          </button>
-        )}
-        {props.onSave === null || saving ? null : (
-          <button type="button" className="cat-chip cat-chip--more" onClick={() => setSaving(true)}>
-            {t.sheets.split.saveSplit}
-          </button>
-        )}
+  const [savedName, setSavedName] = useState<string | null>(null);
+  if (props.onSave !== null && saving) {
+    return (
+      <div className="preset-menu__save">
+        <SavePresetBox
+          canSave={props.canSave}
+          onSave={props.onSave}
+          onDone={(name) => {
+            setSaving(false);
+            setSavedName(name);
+          }}
+        />
       </div>
-      {props.onSave !== null && saving ? (
-        <SavePresetBox canSave={props.canSave} onSave={props.onSave} startOpen />
-      ) : null}
-    </div>
-  );
-}
-
-interface PresetNotesProps {
-  chosen: PresetRecord | undefined;
-  edited: boolean;
-  application: PresetApplication | null;
-  dateLabel: string;
-  memberName: (id: string) => string;
-}
-
-/**
- * What the chosen preset did, from core `applyPreset`: changed by hand, dropped members, percents
- * scaled to 100, an equal split instead, or why it could not fill the split.
- */
-export function PresetNotes({
-  chosen,
-  edited,
-  application,
-  dateLabel,
-  memberName,
-}: PresetNotesProps) {
-  const p = t.presets.picker;
+    );
+  }
   return (
     <>
-      {chosen !== undefined && edited ? (
-        <p className="split-card__note">{p.editedNote(chosen.data.name)}</p>
+      <p className="preset-menu__title" aria-hidden="true">
+        {p.menuTitle}
+      </p>
+      <div role="group" aria-label={p.group} className="preset-menu__list">
+        {sorted.map((preset) => {
+          const chosen = preset.id === props.chosenId;
+          const line = presetLineText(props.lineOf(preset));
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className="preset-menu__item"
+              aria-pressed={chosen}
+              aria-label={preset.data.name}
+              aria-describedby={`preset-line-${preset.id}`}
+              onClick={() => props.onChoose(chosen ? null : preset.id)}
+            >
+              <span className="preset-menu__name">{preset.data.name}</span>
+              <span id={`preset-line-${preset.id}`} className="preset-menu__line">
+                {line}
+              </span>
+              {chosen ? (
+                <span className="preset-menu__tick" aria-hidden="true">
+                  ✓
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      {savedName !== null ? (
+        <p role="status" className="preset-menu__status">
+          {t.presets.saveAs.saved(savedName)}
+        </p>
       ) : null}
-      {application !== null && !application.ok ? (
-        <Notice tone="error" role="alert">
-          {application.error.code === 'NO_ACTIVE_MEMBERS' ? p.noActive : p.cannotApply}
-        </Notice>
-      ) : null}
-      {application?.ok === true && application.warnings.length > 0 ? (
-        <div role="status" aria-label={p.warningsLabel} className="notice">
-          <ul className="preset-notes">
-            {application.warnings.map((w) => (
-              <li key={`${w.code}-${w.memberId ?? ''}`}>
-                {w.code === 'MEMBER_DROPPED'
-                  ? p.memberDropped(memberName(w.memberId ?? ''), dateLabel)
-                  : w.code === 'PERCENT_RESCALED'
-                    ? p.percentRescaled
-                    : p.fallbackEqual}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {props.onSave === null ? null : (
+        <button
+          type="button"
+          className="preset-menu__save-link"
+          disabled={!props.canSave}
+          onClick={() => {
+            setSavedName(null);
+            setSaving(true);
+          }}
+        >
+          {p.saveSplit}
+        </button>
+      )}
     </>
   );
 }

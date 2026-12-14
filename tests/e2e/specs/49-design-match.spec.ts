@@ -70,6 +70,18 @@ const REACH: Record<string, Reach> = {
       .first()
       .click();
   },
+  'add-expense-more': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('32.40');
+    const pill = page.getByRole('button', { name: /^Preset:/ });
+    await pill.click();
+    await page.getByRole('button', { name: '+ Save this split as a preset…' }).click();
+    await page.getByLabel('Preset name').fill('Everyone equally');
+    await page.getByRole('button', { name: 'Save preset' }).click();
+    await page.getByRole('button', { name: 'Everyone equally' }).click();
+    await pill.click();
+  },
   'add-expense-add-member': async (page) => {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Add expense' }).first().click();
