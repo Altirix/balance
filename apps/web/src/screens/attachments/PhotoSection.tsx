@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react';
-import { SectionLabel } from '../../components/Card';
 import type { ProjectionState } from '@balance/core';
 import { MAX_ATTACHMENTS_PER_OWNER, type AttachmentAddedPayload } from '@balance/schema';
 import { useLiveQuery } from '../../db/live';
